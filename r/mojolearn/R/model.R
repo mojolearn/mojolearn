@@ -52,10 +52,13 @@ centers <- function(model, ...) UseMethod("centers")
 # accepts them as it does for every adapter; .ml_na_words names R's NA in its refusal); the column count is the
 # core's to compare. A data frame (a tibble and a grouped_df are data frames) is read in its column order: double,
 # integer and logical columns (TRUE 1, FALSE 0: R's own as.matrix / model.matrix reading, and the Python adapter's
-# for a boolean column); any other column (factor, character, Date, date-time, list, bit64::integer64, a matrix
-# column) is refused naming the column, never read as its codes. Row names, when the table has its own, stay on
-# the matrix and so on every output (.ml_output).
-.check_x <- function(X, arg = "X") {
+# for a boolean column); a data frame with a character or factor column is THE TABLE X (`.ml_table`, R/frames.R:
+# lane forms-c, lent to the core column by column); any other column (Date, date-time, list, bit64::integer64, a
+# matrix column) is refused naming the column. Row names, when the table has its own, stay on the matrix (or the
+# table) and so on every output (.ml_output).
+# `table`: whether the method takes a table X (lane forms-c: the generated method data's `x_table = FALSE` says it does
+# not: an admission of typed arrays, an X of a stated dtype; any other method does).
+.check_x <- function(X, arg = "X", table = TRUE) {
   # ABI 10 (decision (g)): a sparse matrix of the Matrix package (dgCMatrix, dgRMatrix, dgTMatrix and their pattern
   # forms) goes to the core AS IT IS, its slots read in place by the glue (src/mojolearn_glue.c `ml_sparse`: no copy);
   # the glue names any other S4 class in its refusal, and the core refuses sparse X where the method takes none
@@ -64,14 +67,19 @@ centers <- function(model, ...) UseMethod("centers")
   if (is.array(X) && length(dim(X)) == 3L) return(X)
   if (is.data.frame(X)) {
     kinds <- vapply(X, .ml_column_kind, character(1))
-    bad <- nzchar(kinds)
+    # lane forms-c (ABI 15, THE TABLE X): a character or factor column makes the data frame a table (`.ml_table`),
+    # whose text and factor columns gradient boosting reads as categories (cat_features); any other estimator's core
+    # refuses such a column in words
+    cells <- kinds %in% .ml_table_kinds
+    bad <- nzchar(kinds) & (!cells | !table)
     if (any(bad)) {
-      stop(sprintf(paste0("%s: every column must be numeric or logical; %s. Encode %s as numbers first (for example ",
-                          "with stats::model.matrix() or recipes::step_dummy(), or as integer codes for ",
-                          "one_hot_encoder() / ordinal_encoder()): a factor is never read as its codes"),
-                   arg, paste(sprintf("column '%s' is %s", names(X)[bad], kinds[bad]), collapse = "; "),
-                   if (sum(bad) == 1L) "it" else "them"), call. = FALSE)
+      stop(sprintf(paste0("%s: every column must be numeric, logical%s; %s. Convert %s first (for example ",
+                          "as.numeric()%s)"),
+                   arg, if (table) ", character or a factor" else " (this method takes numbers)",
+                   paste(sprintf("column '%s' is %s", names(X)[bad], kinds[bad]), collapse = "; "),
+                   if (sum(bad) == 1L) "it" else "them", if (table) " or as.character()" else ""), call. = FALSE)
     }
+    if (any(cells)) return(.ml_table(X))
     X <- as.matrix(X)
   }
   if (!is.matrix(X)) {
@@ -834,7 +842,7 @@ tuple_texts <- function(tuples) {
   } else if (identical(rich$x_dtype, "I64") && !is.null(X)) {
     X <- structure(as.double(.ml_tensor_ids(X)), mojolearn_dtype = "I64")
   } else if (!is.null(X)) {
-    x3 <- .ml_x3(.check_x(X))
+    x3 <- .ml_x3(.check_x(X, table = !identical(meth$x_table, FALSE)))
     X <- x3$X
     steps <- x3$steps
   }
@@ -1059,27 +1067,29 @@ is_live <- function(model) {
 # labels); a vector -> named by the rows of X; a matrix of X's width under the manifest's "[n,d]" -> X's dimnames;
 # any other matrix -> the rows' names.
 .ml_output <- function(model, method, role, out, X, positioned = FALSE) {
-  # every output keeps the rows' names of X (a data frame's own row names; none for a tibble or an unnamed matrix)
+  # every output keeps the rows' names of X (a data frame's own row names; none for a tibble or an unnamed matrix).
+  # lane forms-c: a table X (a data frame) names them as its matrix would: its own row names only (`.ml_table_rows`)
+  rn <- if (is.data.frame(X)) .ml_table_rows(X) else rownames(X)
   if (role == .ml_roles[["class_codes"]] && !is.null(model$classes)) {
     f <- factor(as.vector(out), levels = model$classes)
-    names(f) <- rownames(X)
+    names(f) <- rn
     return(f)
   }
   if (role == .ml_roles[["class_codes"]] && isTRUE(model$logical_labels)) {
     v <- as.vector(out) != 0
-    names(v) <- rownames(X)
+    names(v) <- rn
     return(v)
   }
   if (role == .ml_roles[["cluster_labels"]]) {
     v <- as.vector(out) + 1L
-    names(v) <- rownames(X)
+    names(v) <- rn
     return(v)
   }
   # a method whose output is row / node positions (the manifest's "positions": a tree's apply): from 1, as R counts
   # (`positioned`: a RESULT field already converted by its own name, `.ml_result_value`)
   if (!positioned && method %in% .ml_spec(model$estimator)$positions) out <- .ml_positions(out)
   if (!is.matrix(out)) {
-    if (!is.null(X) && length(out) == NROW(X)) names(out) <- rownames(X)
+    if (!is.null(X) && length(out) == NROW(X)) names(out) <- rn
     return(out)
   }
   shape <- .ml_spec(model$estimator)$methods[[method]]$shape
@@ -1087,9 +1097,9 @@ is_live <- function(model) {
   # (a sparse X keeps its dimnames too: Matrix's dimnames(); none without X)
   # (a rank-3 X's dimnames name its steps: only its row names carry over)
   if (d_shaped && length(dim(X)) == 2L && isTRUE(ncol(out) == ncol(X))) {
-    dimnames(out) <- dimnames(X)
+    dimnames(out) <- if (is.data.frame(X)) list(rn, colnames(X)) else dimnames(X)
   } else {
-    rownames(out) <- rownames(X)
+    rownames(out) <- rn
   }
   out
 }
@@ -1136,7 +1146,7 @@ is_live <- function(model) {
   if (.ml_bit(inputs, .ml_inputs[["no_x"]]) && is.null(X)) {
     x3 <- list(X = NULL, steps = 0)
   } else {
-    x3 <- .ml_x3(.check_x(X))
+    x3 <- .ml_x3(.check_x(X, table = !identical(.ml_spec(model$estimator)$methods[[method]]$x_table, FALSE)))
   }
   X <- x3$X
   # ABI 14 (core-labels-out row 4; lane adapters2): y AS R HOLDS IT (`.ml_y`: R's types only), with classes
@@ -1291,7 +1301,7 @@ is_live <- function(model) {
   state <- .ml_live_state(model)
   m <- .ml_method(model, method)
   x3 <- list(X = NULL, steps = 0)
-  if (!is.null(X)) x3 <- .ml_x3(.check_x(X, "newdata"))
+  if (!is.null(X)) x3 <- .ml_x3(.check_x(X, "newdata", table = !identical(spec$x_table, FALSE)))
   X <- x3$X
   # ABI 14 (row 32; lane adapters2): a model fitted on named columns hands X's names to the core (reserved keyword
   # "feature_names_by_name", R's convention: adapters3, wire6 W6-1), which matches the columns by name in R's rule and
@@ -1701,6 +1711,9 @@ vendor_used <- function(model) .Call(C_ml_used, .ml_used_state(model))$vendor
     return(v)
   }
   if (k == kinds[["texts"]]) return(if (is.null(p$texts)) character(0) else strsplit(p$texts, "\x1f", fixed = TRUE)[[1L]])
+  # ABI 15 (lane forms-c item 2f): a DATETIMES value, its whole seconds since 1970 as the core answers them
+  # (mojolearn_estimator_get_param_times in the glue), as R's date-time
+  if (k == kinds[["datetimes"]]) return(.POSIXct(p$numbers, tz = "UTC"))
   if (k == kinds[["estimator"]] || k == kinds[["estimator_list"]]) return(params[[key]])
   stop(sprintf("%s: a parameter value of kind %d, which this package does not read", key, k), call. = FALSE)
 }
@@ -1814,6 +1827,9 @@ load_model <- function(file, estimator, device = NULL) {
     stop(sprintf("TypeError: this model file holds a %s, not a %s: load it with the class it was saved from", held,
                  name), call. = FALSE)
   }
+  # ABI 15 (lane forms-c item 2d): the load's warnings (a .npy header's invalid escape: DeprecationWarning), kept on the
+  # state until its first call or fit, read once here (none: one count call)
+  .ml_warn_notices(state)
   model <- .ml_wrap_state(state, name)
   model$n_features_in <- tryCatch(.Call(C_ml_shape, state)[[1L]], error = function(e) NA_integer_)
   if ("classes_" %in% .ml_spec(name)$attributes) {
@@ -1882,6 +1898,9 @@ print.mojolearn_model <- function(x, ...) {
 # as R holds it (MOJOLEARN_LAYOUT_COLUMN_MAJOR: the core reads it once, no copy here); an array of rank above 2 is
 # given ROW-MAJOR (one aperm: the core reads a volume row-major only).
 .ml_function_array <- function(a) {
+  # lane forms-c (ABI 15): a data frame given as an array (a fit's eval_set X) is THE TABLE X (`.ml_table`; the glue's
+  # form "table": rank 2, rows x cols, MOJOLEARN_X_TABLE); the core refuses a table given as any other array in words
+  if (is.data.frame(a)) return(list(.ml_table(a, "an array argument"), as.integer(dim(a)), FALSE, "table"))
   # ABI 10 (decision (c)): text labels (a character vector or a factor's labels) as the TEXT form, packed once by the
   # glue; a bit64::integer64 vector or matrix as exact int64 words, as they are (no copy)
   if (is.factor(a)) a <- as.character(a)

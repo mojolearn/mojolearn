@@ -3,6 +3,7 @@ classdef SLearner < mojolearn.Model
 %
 %   m = mojolearn.SLearner(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     overall_model: A LinearRegression or Ridge whose parameters fit the outcome model; None is LinearRegression() (estimator|str|None, default null).

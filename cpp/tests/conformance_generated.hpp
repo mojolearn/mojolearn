@@ -14,7 +14,7 @@
 
 namespace conformance {
 
-inline constexpr std::int64_t schema_hash = 78453080586769821LL;
+inline constexpr std::int64_t schema_hash = 1093449585099977346LL;
 
 struct Fixture {
     const char *name;
@@ -5632,270 +5632,271 @@ inline constexpr double function_456_1_a0[] = {1.0, 2.0, 3.0, 4.0, 5.0, 6.0};
 inline constexpr double function_457_0_e0[] = {34.0, 105.0, 100.0, 101.0, 110.0, 116.0, 105.0, 99.0, 97.0, 108.0, 34.0};
 inline constexpr double function_457_1_e0[] = {34.0, 105.0, 100.0, 101.0, 110.0, 116.0, 105.0, 99.0, 97.0, 108.0, 34.0};
 inline constexpr double function_457_2_e0[] = {34.0, 105.0, 100.0, 101.0, 110.0, 116.0, 105.0, 99.0, 97.0, 108.0, 34.0};
-inline constexpr float function_462_0_a0[] = {0.0f, 1.0f, 2.0f, 3.0f};
-inline constexpr std::int64_t function_462_0_a1[] = {0LL, 0LL, 1LL, 1LL};
-inline constexpr float function_463_0_a0[] = {-1.0f, 0.5f, 9.0f, std::numeric_limits<float>::quiet_NaN()};
-inline constexpr double function_463_0_a1[] = {20261206.0, 2.0, 1.0, 0.0, 0.0, 9.0, 2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.75, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
-inline constexpr double function_463_0_e0[] = {-1.0, 1.0, 0.0, 0.0};
-inline constexpr double function_464_0_a0[] = {20261206.0, 20261206.0, 2.0, 2.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 9.0, 9.0, 2.0, 2.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.8, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.25, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.75, 0.75, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
-inline constexpr double function_464_0_e0[] = {1.0, 0.0};
-inline constexpr double function_465_0_a0[] = {20261206.0, 2.0, 1.0, 0.0, 0.0, 9.0, 2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.75, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
-inline constexpr float function_465_0_a1[] = {2.0f};
-inline constexpr double function_465_0_e0[] = {-2.0, 2.0, 0.5, 1.5, 0.0};
-inline constexpr double function_465_0_e1[] = {1.0};
-inline constexpr double function_465_0_e2[] = {0.0};
-inline constexpr double function_465_0_e3[] = {-2.0};
-inline constexpr double function_465_0_e4[] = {2.0};
-inline constexpr double function_465_0_e5[] = {0.0};
-inline constexpr double function_465_1_a0[] = {20261206.0, 20261206.0, 2.0, 2.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 9.0, 9.0, 2.0, 2.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.8, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.25, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.75, 0.75, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
-inline constexpr float function_465_1_a1[] = {1.0f, 1.0f};
-inline constexpr float function_466_0_a0[] = {-1.0f, 0.5f, 9.0f, std::numeric_limits<float>::quiet_NaN()};
-inline constexpr double function_466_0_a1[] = {20261206.0, 2.0, 1.0, 0.0, 0.0, 9.0, 2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.75, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
-inline constexpr double function_466_0_a2[] = {20261207.0, 1.0, 0.0, -2.0, 2.0, 100.0, 10.0, 20.0, 30.0, 40.0, 0.0};
-inline constexpr double function_466_0_e0[] = {110.0, 120.0, 130.0, 140.0};
-inline constexpr float function_467_0_a0[] = {0.0f, 1.0f, 2.0f, 3.0f};
-inline constexpr float function_467_0_a1[] = {0.0f, 1.0f, 2.0f, 3.0f};
-inline constexpr double function_467_0_e0[] = {0.0};
-inline constexpr float function_467_1_a0[] = {0.0f, 1.0f, 2.0f, 3.0f};
-inline constexpr float function_467_1_a1[] = {0.0f, 1.0f, 2.0f, 3.0f};
-inline constexpr double function_467_1_e0[] = {0.0};
-inline constexpr double function_467_1_e1[] = {1.5};
-inline constexpr double function_467_1_e2[] = {2.0, 2.0, 0.0};
-inline constexpr double function_467_1_e3[] = {2.0, 2.0, 0.0};
-inline constexpr float function_467_2_a0[] = {0.0f, 1.0f, 2.0f, 3.0f};
-inline constexpr float function_467_2_a1[] = {0.0f, 1.0f, 2.0f, 3.0f};
-inline constexpr float function_468_0_a0[] = {0.0f, 10.0f, 1.0f, 11.0f, 2.0f, 12.0f, 3.0f, 13.0f};
-inline constexpr float function_468_0_a1[] = {0.0f, 10.0f, 1.0f, 11.0f, 2.0f, 12.0f, 3.0f, 13.0f};
-inline constexpr double function_468_0_e0[] = {0.0, 0.0};
-inline constexpr float function_469_0_a0[] = {1.0f, 2.0f, 3.0f};
-inline constexpr float function_469_0_a1[] = {4.0f, 5.0f, 6.0f};
-inline constexpr double function_469_0_e0[] = {1.0};
-inline constexpr double function_469_0_e1[] = {0.1};
-inline constexpr double function_469_0_e2[] = {3.0};
-inline constexpr double function_469_0_e3[] = {1.0};
-inline constexpr float function_469_1_a0[] = {1.0f, 2.0f, 3.0f};
-inline constexpr float function_469_1_a1[] = {4.0f, 5.0f, 6.0f};
-inline constexpr std::int64_t function_470_0_a0[] = {0LL, 0LL, 1LL, 1LL};
-inline constexpr float function_470_0_a1[] = {0.1f, 0.2f, 0.8f, 0.9f};
+inline constexpr float function_462_0_a0[] = {1.0f, 2.0f};
+inline constexpr float function_463_0_a0[] = {0.0f, 1.0f, 2.0f, 3.0f};
+inline constexpr std::int64_t function_463_0_a1[] = {0LL, 0LL, 1LL, 1LL};
+inline constexpr float function_464_0_a0[] = {-1.0f, 0.5f, 9.0f, std::numeric_limits<float>::quiet_NaN()};
+inline constexpr double function_464_0_a1[] = {20261206.0, 2.0, 1.0, 0.0, 0.0, 9.0, 2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.75, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+inline constexpr double function_464_0_e0[] = {-1.0, 1.0, 0.0, 0.0};
+inline constexpr double function_465_0_a0[] = {20261206.0, 20261206.0, 2.0, 2.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 9.0, 9.0, 2.0, 2.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.8, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.25, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.75, 0.75, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+inline constexpr double function_465_0_e0[] = {1.0, 0.0};
+inline constexpr double function_466_0_a0[] = {20261206.0, 2.0, 1.0, 0.0, 0.0, 9.0, 2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.75, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+inline constexpr float function_466_0_a1[] = {2.0f};
+inline constexpr double function_466_0_e0[] = {-2.0, 2.0, 0.5, 1.5, 0.0};
+inline constexpr double function_466_0_e1[] = {1.0};
+inline constexpr double function_466_0_e2[] = {0.0};
+inline constexpr double function_466_0_e3[] = {-2.0};
+inline constexpr double function_466_0_e4[] = {2.0};
+inline constexpr double function_466_0_e5[] = {0.0};
+inline constexpr double function_466_1_a0[] = {20261206.0, 20261206.0, 2.0, 2.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 9.0, 9.0, 2.0, 2.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.8, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.25, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.75, 0.75, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+inline constexpr float function_466_1_a1[] = {1.0f, 1.0f};
+inline constexpr float function_467_0_a0[] = {-1.0f, 0.5f, 9.0f, std::numeric_limits<float>::quiet_NaN()};
+inline constexpr double function_467_0_a1[] = {20261206.0, 2.0, 1.0, 0.0, 0.0, 9.0, 2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.75, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+inline constexpr double function_467_0_a2[] = {20261207.0, 1.0, 0.0, -2.0, 2.0, 100.0, 10.0, 20.0, 30.0, 40.0, 0.0};
+inline constexpr double function_467_0_e0[] = {110.0, 120.0, 130.0, 140.0};
+inline constexpr float function_468_0_a0[] = {0.0f, 1.0f, 2.0f, 3.0f};
+inline constexpr float function_468_0_a1[] = {0.0f, 1.0f, 2.0f, 3.0f};
+inline constexpr double function_468_0_e0[] = {0.0};
+inline constexpr float function_468_1_a0[] = {0.0f, 1.0f, 2.0f, 3.0f};
+inline constexpr float function_468_1_a1[] = {0.0f, 1.0f, 2.0f, 3.0f};
+inline constexpr double function_468_1_e0[] = {0.0};
+inline constexpr double function_468_1_e1[] = {1.5};
+inline constexpr double function_468_1_e2[] = {2.0, 2.0, 0.0};
+inline constexpr double function_468_1_e3[] = {2.0, 2.0, 0.0};
+inline constexpr float function_468_2_a0[] = {0.0f, 1.0f, 2.0f, 3.0f};
+inline constexpr float function_468_2_a1[] = {0.0f, 1.0f, 2.0f, 3.0f};
+inline constexpr float function_469_0_a0[] = {0.0f, 10.0f, 1.0f, 11.0f, 2.0f, 12.0f, 3.0f, 13.0f};
+inline constexpr float function_469_0_a1[] = {0.0f, 10.0f, 1.0f, 11.0f, 2.0f, 12.0f, 3.0f, 13.0f};
+inline constexpr double function_469_0_e0[] = {0.0, 0.0};
+inline constexpr float function_470_0_a0[] = {1.0f, 2.0f, 3.0f};
+inline constexpr float function_470_0_a1[] = {4.0f, 5.0f, 6.0f};
 inline constexpr double function_470_0_e0[] = {1.0};
-inline constexpr double function_470_0_e1[] = {0.3333333333333333};
-inline constexpr double function_470_0_e2[] = {2.0};
-inline constexpr double function_470_0_e3[] = {2.0};
-inline constexpr float function_471_0_a0[] = {0.0f, 1.0f, 2.0f, 3.0f};
-inline constexpr std::int64_t function_471_0_a1[] = {0LL, 1LL, 0LL, 1LL};
-inline constexpr double function_473_0_a0[] = {0.5, 0.5};
-inline constexpr double function_473_0_a1[] = {1.0};
-inline constexpr float function_473_0_a2[] = {1.0f, 2.0f, 3.0f, 4.0f};
-inline constexpr double function_473_0_e0[] = {0.5, 1.5, 2.5, 3.5};
-inline constexpr double function_474_0_a0[] = {1.0, 0.0, 0.0, 1.0, 0.0, 0.0};
-inline constexpr float function_474_0_a1[] = {1.0f, 2.0f, 3.0f};
-inline constexpr double function_474_0_e0[] = {1.0, 2.0, 3.0};
-inline constexpr double function_475_0_a0[] = {0.5, 0.5};
-inline constexpr double function_475_0_a1[] = {1.0};
-inline constexpr float function_475_0_a2[] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f};
-inline constexpr double function_475_1_a0[] = {0.5, 0.5};
-inline constexpr double function_475_1_a1[] = {1.0};
-inline constexpr float function_475_1_a2[] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f};
-inline constexpr double function_476_0_a0[] = {1.0, 0.0, 0.0, 2.0, 0.0, 0.0};
-inline constexpr float function_476_0_a1[] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f};
-inline constexpr double function_477_0_a0[] = {1.0};
-inline constexpr float function_477_0_a1[] = {1.0f, 2.0f, 3.0f};
-inline constexpr double function_477_0_e0[] = {1.0, 0.0, 2.0, 0.0, 3.0};
-inline constexpr float function_478_0_a0[] = {1.0f, 2.0f, 3.0f};
-inline constexpr double function_478_0_e0[] = {1.0, 2.0, 3.0};
-inline constexpr float function_478_1_a0[] = {1.0f, 2.0f, 3.0f};
-inline constexpr double function_478_1_e0[] = {1.0, 2.0, 3.0};
-inline constexpr double function_479_0_e0[] = {1.0, 1.0, 1.0, 1.0};
-inline constexpr double function_479_1_e0[] = {1.0, 1.0, 1.0};
-inline constexpr double function_479_2_e0[] = {0.0, 0.9045084971874737, 1.0, 1.0, 0.9045084971874737};
-inline constexpr double function_479_3_e0[] = {1.0, 1.0, 1.0};
-inline constexpr double function_480_1_e0[] = {-0.1156328347, 0.8, -0.1156328347};
-inline constexpr double function_481_0_e0[] = {0.5, 0.5};
-inline constexpr double function_481_0_e1[] = {1.0, 0.0};
-inline constexpr double function_481_1_e0[] = {-1.0, 0.0};
-inline constexpr double function_481_1_e1[] = {0.0, 0.0};
-inline constexpr double function_481_1_e2[] = {0.5};
-inline constexpr double function_484_0_a0[] = {0.5, 0.5};
-inline constexpr double function_484_0_a1[] = {1.0, 0.0};
-inline constexpr double function_484_0_e0[] = {0.5};
-inline constexpr double function_485_0_a0[] = {0.5, 0.5, 0.0, 1.0, 0.0, 0.0};
-inline constexpr double function_485_0_e0[] = {0.5, 0.0};
-inline constexpr float function_486_0_a0[] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f};
-inline constexpr float function_486_1_a0[] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f};
-inline constexpr float function_487_0_a0[] = {1.0f, 1.0f, 1.0f, 1.0f};
-inline constexpr double function_487_0_e0[] = {0.0, 0.25, 0.5};
-inline constexpr double function_487_0_e1[] = {1.0, 0.0, 0.0};
-inline constexpr float function_488_0_a0[] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f};
-inline constexpr float function_488_1_a0[] = {1.0f, 1.0f, 1.0f, 1.0f};
-inline constexpr double function_488_1_e0[] = {0.0, 0.25, 0.5};
-inline constexpr double function_488_1_e1[] = {2.0};
-inline constexpr double function_488_1_e2[] = {1.0, 0.0, 0.0, 0.0, 0.0, 0.0};
-inline constexpr float function_489_0_a0[] = {1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f};
-inline constexpr float function_489_1_a0[] = {1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f};
-inline constexpr float function_490_0_a0[] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f};
-inline constexpr float function_491_0_a0[] = {1.0f, 2.0f, 3.0f, 4.0f};
-inline constexpr float function_491_0_a1[] = {1.0f, 2.0f, 3.0f};
-inline constexpr float function_491_1_a0[] = {1.0f, 1.0f, 1.0f, 1.0f};
-inline constexpr float function_491_1_a1[] = {1.0f, 1.0f, 1.0f, 1.0f};
-inline constexpr double function_491_1_e0[] = {0.0, 0.25, 0.5};
-inline constexpr double function_491_1_e1[] = {1.0, 0.0, 0.0, 0.0, 0.0, 0.0};
-inline constexpr float function_492_0_a0[] = {1.0f, 1.0f};
-inline constexpr double function_492_0_e0[] = {1.4142135623730951};
-inline constexpr double function_492_0_e1[] = {0.0};
-inline constexpr float function_493_0_a0[] = {1.4142135623730951f};
-inline constexpr float function_493_0_a1[] = {0.0f};
-inline constexpr double function_493_0_e0[] = {1.0, 1.0};
-inline constexpr float function_493_1_a0[] = {1.4142135623730951f};
-inline constexpr double function_493_1_e0[] = {1.0, 1.0};
-inline constexpr float function_494_0_a0[] = {1.0f, 1.0f, 1.0f, 1.0f};
-inline constexpr double function_494_0_e0[] = {2.0};
-inline constexpr double function_494_0_e1[] = {0.0};
-inline constexpr double function_494_0_e2[] = {0.0, 0.0};
-inline constexpr float function_495_0_a0[] = {2.0f};
-inline constexpr float function_495_0_a1[] = {0.0f};
-inline constexpr float function_495_0_a2[] = {0.0f, 0.0f};
-inline constexpr double function_495_0_e0[] = {1.0, 1.0, 1.0, 1.0};
-inline constexpr float function_495_1_a0[] = {2.0f};
-inline constexpr float function_495_1_a1[] = {0.0f, 0.0f, 0.0f};
-inline constexpr float function_496_0_a0[] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f};
-inline constexpr float function_497_0_a0[] = {1.0f, 2.0f, 3.0f};
-inline constexpr double function_497_0_e0[] = {1.0, 3.0, 6.0};
-inline constexpr double function_497_0_e1[] = {0.0, 0.0, 0.0};
-inline constexpr double function_498_0_a0[] = {1.0, 2.0, 3.0, 4.0};
-inline constexpr float function_499_0_a0[] = {1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f};
-inline constexpr float function_499_1_a0[] = {1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f};
-inline constexpr float function_500_0_a0[] = {0.0f, 1.05f, 0.1f, -0.85f, 0.2f, 1.25f, 0.3f, -0.65f, 0.4f, 1.45f, 0.5f, -0.45f, 0.6f, 1.65f, 0.7f, -0.25f, 1.0f, 0.03f, -0.94f, 0.09f, 1.12f, 0.15f, -0.82f, 0.21f, 1.24f, 0.27f, -0.7f, 0.33f, 1.36f, 0.39f, -0.58f, 0.45f, 0.0f, 0.55f, 0.1f, -0.35f, 0.2f, 0.75f, 0.3f, -0.15f, 0.4f, 0.95f, 0.5f, 0.05f, 0.6f, 1.15f, 0.7f, 0.25f, 0.8f, -0.17f, -1.14f, -0.11f, 0.92f, -0.05f, -1.02f, 0.01f, 1.04f, 0.07f, -0.9f, 0.13f, 1.16f, 0.19f, -0.78f, 0.25f};
-inline constexpr float function_501_0_a0[] = {1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f};
-inline constexpr double function_501_0_a1[] = {60.0};
-inline constexpr float function_501_1_a0[] = {1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f};
-inline constexpr double function_501_1_a1[] = {10.0};
+inline constexpr double function_470_0_e1[] = {0.1};
+inline constexpr double function_470_0_e2[] = {3.0};
+inline constexpr double function_470_0_e3[] = {1.0};
+inline constexpr float function_470_1_a0[] = {1.0f, 2.0f, 3.0f};
+inline constexpr float function_470_1_a1[] = {4.0f, 5.0f, 6.0f};
+inline constexpr std::int64_t function_471_0_a0[] = {0LL, 0LL, 1LL, 1LL};
+inline constexpr float function_471_0_a1[] = {0.1f, 0.2f, 0.8f, 0.9f};
+inline constexpr double function_471_0_e0[] = {1.0};
+inline constexpr double function_471_0_e1[] = {0.3333333333333333};
+inline constexpr double function_471_0_e2[] = {2.0};
+inline constexpr double function_471_0_e3[] = {2.0};
+inline constexpr float function_472_0_a0[] = {0.0f, 1.0f, 2.0f, 3.0f};
+inline constexpr std::int64_t function_472_0_a1[] = {0LL, 1LL, 0LL, 1LL};
+inline constexpr double function_474_0_a0[] = {0.5, 0.5};
+inline constexpr double function_474_0_a1[] = {1.0};
+inline constexpr float function_474_0_a2[] = {1.0f, 2.0f, 3.0f, 4.0f};
+inline constexpr double function_474_0_e0[] = {0.5, 1.5, 2.5, 3.5};
+inline constexpr double function_475_0_a0[] = {1.0, 0.0, 0.0, 1.0, 0.0, 0.0};
+inline constexpr float function_475_0_a1[] = {1.0f, 2.0f, 3.0f};
+inline constexpr double function_475_0_e0[] = {1.0, 2.0, 3.0};
+inline constexpr double function_476_0_a0[] = {0.5, 0.5};
+inline constexpr double function_476_0_a1[] = {1.0};
+inline constexpr float function_476_0_a2[] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f};
+inline constexpr double function_476_1_a0[] = {0.5, 0.5};
+inline constexpr double function_476_1_a1[] = {1.0};
+inline constexpr float function_476_1_a2[] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f};
+inline constexpr double function_477_0_a0[] = {1.0, 0.0, 0.0, 2.0, 0.0, 0.0};
+inline constexpr float function_477_0_a1[] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f};
+inline constexpr double function_478_0_a0[] = {1.0};
+inline constexpr float function_478_0_a1[] = {1.0f, 2.0f, 3.0f};
+inline constexpr double function_478_0_e0[] = {1.0, 0.0, 2.0, 0.0, 3.0};
+inline constexpr float function_479_0_a0[] = {1.0f, 2.0f, 3.0f};
+inline constexpr double function_479_0_e0[] = {1.0, 2.0, 3.0};
+inline constexpr float function_479_1_a0[] = {1.0f, 2.0f, 3.0f};
+inline constexpr double function_479_1_e0[] = {1.0, 2.0, 3.0};
+inline constexpr double function_480_0_e0[] = {1.0, 1.0, 1.0, 1.0};
+inline constexpr double function_480_1_e0[] = {1.0, 1.0, 1.0};
+inline constexpr double function_480_2_e0[] = {0.0, 0.9045084971874737, 1.0, 1.0, 0.9045084971874737};
+inline constexpr double function_480_3_e0[] = {1.0, 1.0, 1.0};
+inline constexpr double function_481_1_e0[] = {-0.1156328347, 0.8, -0.1156328347};
+inline constexpr double function_482_0_e0[] = {0.5, 0.5};
+inline constexpr double function_482_0_e1[] = {1.0, 0.0};
+inline constexpr double function_482_1_e0[] = {-1.0, 0.0};
+inline constexpr double function_482_1_e1[] = {0.0, 0.0};
+inline constexpr double function_482_1_e2[] = {0.5};
+inline constexpr double function_485_0_a0[] = {0.5, 0.5};
+inline constexpr double function_485_0_a1[] = {1.0, 0.0};
+inline constexpr double function_485_0_e0[] = {0.5};
+inline constexpr double function_486_0_a0[] = {0.5, 0.5, 0.0, 1.0, 0.0, 0.0};
+inline constexpr double function_486_0_e0[] = {0.5, 0.0};
+inline constexpr float function_487_0_a0[] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f};
+inline constexpr float function_487_1_a0[] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f};
+inline constexpr float function_488_0_a0[] = {1.0f, 1.0f, 1.0f, 1.0f};
+inline constexpr double function_488_0_e0[] = {0.0, 0.25, 0.5};
+inline constexpr double function_488_0_e1[] = {1.0, 0.0, 0.0};
+inline constexpr float function_489_0_a0[] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f};
+inline constexpr float function_489_1_a0[] = {1.0f, 1.0f, 1.0f, 1.0f};
+inline constexpr double function_489_1_e0[] = {0.0, 0.25, 0.5};
+inline constexpr double function_489_1_e1[] = {2.0};
+inline constexpr double function_489_1_e2[] = {1.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+inline constexpr float function_490_0_a0[] = {1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f};
+inline constexpr float function_490_1_a0[] = {1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f};
+inline constexpr float function_491_0_a0[] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f};
+inline constexpr float function_492_0_a0[] = {1.0f, 2.0f, 3.0f, 4.0f};
+inline constexpr float function_492_0_a1[] = {1.0f, 2.0f, 3.0f};
+inline constexpr float function_492_1_a0[] = {1.0f, 1.0f, 1.0f, 1.0f};
+inline constexpr float function_492_1_a1[] = {1.0f, 1.0f, 1.0f, 1.0f};
+inline constexpr double function_492_1_e0[] = {0.0, 0.25, 0.5};
+inline constexpr double function_492_1_e1[] = {1.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+inline constexpr float function_493_0_a0[] = {1.0f, 1.0f};
+inline constexpr double function_493_0_e0[] = {1.4142135623730951};
+inline constexpr double function_493_0_e1[] = {0.0};
+inline constexpr float function_494_0_a0[] = {1.4142135623730951f};
+inline constexpr float function_494_0_a1[] = {0.0f};
+inline constexpr double function_494_0_e0[] = {1.0, 1.0};
+inline constexpr float function_494_1_a0[] = {1.4142135623730951f};
+inline constexpr double function_494_1_e0[] = {1.0, 1.0};
+inline constexpr float function_495_0_a0[] = {1.0f, 1.0f, 1.0f, 1.0f};
+inline constexpr double function_495_0_e0[] = {2.0};
+inline constexpr double function_495_0_e1[] = {0.0};
+inline constexpr double function_495_0_e2[] = {0.0, 0.0};
+inline constexpr float function_496_0_a0[] = {2.0f};
+inline constexpr float function_496_0_a1[] = {0.0f};
+inline constexpr float function_496_0_a2[] = {0.0f, 0.0f};
+inline constexpr double function_496_0_e0[] = {1.0, 1.0, 1.0, 1.0};
+inline constexpr float function_496_1_a0[] = {2.0f};
+inline constexpr float function_496_1_a1[] = {0.0f, 0.0f, 0.0f};
+inline constexpr float function_497_0_a0[] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f};
+inline constexpr float function_498_0_a0[] = {1.0f, 2.0f, 3.0f};
+inline constexpr double function_498_0_e0[] = {1.0, 3.0, 6.0};
+inline constexpr double function_498_0_e1[] = {0.0, 0.0, 0.0};
+inline constexpr double function_499_0_a0[] = {1.0, 2.0, 3.0, 4.0};
+inline constexpr float function_500_0_a0[] = {1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f};
+inline constexpr float function_500_1_a0[] = {1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f};
+inline constexpr float function_501_0_a0[] = {0.0f, 1.05f, 0.1f, -0.85f, 0.2f, 1.25f, 0.3f, -0.65f, 0.4f, 1.45f, 0.5f, -0.45f, 0.6f, 1.65f, 0.7f, -0.25f, 1.0f, 0.03f, -0.94f, 0.09f, 1.12f, 0.15f, -0.82f, 0.21f, 1.24f, 0.27f, -0.7f, 0.33f, 1.36f, 0.39f, -0.58f, 0.45f, 0.0f, 0.55f, 0.1f, -0.35f, 0.2f, 0.75f, 0.3f, -0.15f, 0.4f, 0.95f, 0.5f, 0.05f, 0.6f, 1.15f, 0.7f, 0.25f, 0.8f, -0.17f, -1.14f, -0.11f, 0.92f, -0.05f, -1.02f, 0.01f, 1.04f, 0.07f, -0.9f, 0.13f, 1.16f, 0.19f, -0.78f, 0.25f};
 inline constexpr float function_502_0_a0[] = {1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f};
-inline constexpr float function_503_0_a0[] = {1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, -1.0f, -1.0f};
-inline constexpr double function_503_0_e0[] = {1.0, 0.0, 0.0, 1.0};
-inline constexpr float function_503_1_a0[] = {1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, -1.0f, -1.0f};
-inline constexpr double function_503_1_e0[] = {1.3333333333333333, 0.0, 0.0, 1.3333333333333333};
-inline constexpr float function_503_2_a0[] = {1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, -1.0f, -1.0f};
-inline constexpr double function_503_2_e0[] = {1.0, 0.0, 0.0, 1.0};
-inline constexpr float function_503_3_a0[] = {1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, -1.0f, -1.0f};
-inline constexpr double function_504_0_e0[] = {0.7071067811865476, 0.7071067811865476};
-inline constexpr double function_504_1_e0[] = {0.8888888888888888, 0.8888888888888888};
-inline constexpr double function_504_2_e0[] = {1.0};
-inline constexpr double function_505_0_a0[] = {0.0, 1.0, 2.0, 3.0};
-inline constexpr double function_505_0_a1[] = {1.0, 0.0, -1.0, 0.0};
-inline constexpr double function_505_0_a2[] = {1.5707963267948966};
-inline constexpr double function_505_0_e0[] = {1.0};
-inline constexpr double function_505_1_a0[] = {0.0, 1.0, 2.0, 3.0};
-inline constexpr double function_505_1_a1[] = {1.0, 0.0, -1.0, 0.0};
-inline constexpr double function_505_1_a2[] = {0.25};
-inline constexpr double function_505_1_e0[] = {1.0};
-inline constexpr double function_505_2_a0[] = {0.0, 1.0, 2.0, 3.0};
-inline constexpr double function_505_2_a1[] = {1.0, 0.0, -1.0, 0.0};
-inline constexpr double function_505_2_a2[] = {0.25};
-inline constexpr double function_505_2_e0[] = {1.0, 0.0};
+inline constexpr double function_502_0_a1[] = {60.0};
+inline constexpr float function_502_1_a0[] = {1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f};
+inline constexpr double function_502_1_a1[] = {10.0};
+inline constexpr float function_503_0_a0[] = {1.0f, 0.0f, -1.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f};
+inline constexpr float function_504_0_a0[] = {1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, -1.0f, -1.0f};
+inline constexpr double function_504_0_e0[] = {1.0, 0.0, 0.0, 1.0};
+inline constexpr float function_504_1_a0[] = {1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, -1.0f, -1.0f};
+inline constexpr double function_504_1_e0[] = {1.3333333333333333, 0.0, 0.0, 1.3333333333333333};
+inline constexpr float function_504_2_a0[] = {1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, -1.0f, -1.0f};
+inline constexpr double function_504_2_e0[] = {1.0, 0.0, 0.0, 1.0};
+inline constexpr float function_504_3_a0[] = {1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, -1.0f, -1.0f};
+inline constexpr double function_505_0_e0[] = {0.7071067811865476, 0.7071067811865476};
+inline constexpr double function_505_1_e0[] = {0.8888888888888888, 0.8888888888888888};
+inline constexpr double function_505_2_e0[] = {1.0};
 inline constexpr double function_506_0_a0[] = {0.0, 1.0, 2.0, 3.0};
 inline constexpr double function_506_0_a1[] = {1.0, 0.0, -1.0, 0.0};
-inline constexpr double function_506_0_a2[] = {0.0, 1.0, 2.0, 3.0};
-inline constexpr double function_506_0_e0[] = {1.0, 0.0, -1.0, 0.0};
-inline constexpr double function_507_0_a0[] = {0.0, 0.5, 1.0};
-inline constexpr double function_507_0_a1[] = {0.0, 1.0, 2.5, 3.0, 4.5};
-inline constexpr double function_507_0_e0[] = {1.0, 0.5, 0.0};
-inline constexpr float function_508_0_a0[] = {0.0f, 1.05f, 0.1f, -0.85f, 0.2f, 1.25f, 0.3f, -0.65f, 0.4f, 1.45f, 0.5f, -0.45f, 0.6f, 1.65f, 0.7f, -0.25f, 0.8f, 1.85f, 0.9f, -0.05f, 1.0f, 2.05f, 1.1f, 0.15f, 1.2f, 2.25f, 1.3f, 0.35f, 1.4f, 2.45f, 1.5f, 0.55f};
+inline constexpr double function_506_0_a2[] = {1.5707963267948966};
+inline constexpr double function_506_0_e0[] = {1.0};
+inline constexpr double function_506_1_a0[] = {0.0, 1.0, 2.0, 3.0};
+inline constexpr double function_506_1_a1[] = {1.0, 0.0, -1.0, 0.0};
+inline constexpr double function_506_1_a2[] = {0.25};
+inline constexpr double function_506_1_e0[] = {1.0};
+inline constexpr double function_506_2_a0[] = {0.0, 1.0, 2.0, 3.0};
+inline constexpr double function_506_2_a1[] = {1.0, 0.0, -1.0, 0.0};
+inline constexpr double function_506_2_a2[] = {0.25};
+inline constexpr double function_506_2_e0[] = {1.0, 0.0};
+inline constexpr double function_507_0_a0[] = {0.0, 1.0, 2.0, 3.0};
+inline constexpr double function_507_0_a1[] = {1.0, 0.0, -1.0, 0.0};
+inline constexpr double function_507_0_a2[] = {0.0, 1.0, 2.0, 3.0};
+inline constexpr double function_507_0_e0[] = {1.0, 0.0, -1.0, 0.0};
+inline constexpr double function_508_0_a0[] = {0.0, 0.5, 1.0};
+inline constexpr double function_508_0_a1[] = {0.0, 1.0, 2.5, 3.0, 4.5};
+inline constexpr double function_508_0_e0[] = {1.0, 0.5, 0.0};
 inline constexpr float function_509_0_a0[] = {0.0f, 1.05f, 0.1f, -0.85f, 0.2f, 1.25f, 0.3f, -0.65f, 0.4f, 1.45f, 0.5f, -0.45f, 0.6f, 1.65f, 0.7f, -0.25f, 0.8f, 1.85f, 0.9f, -0.05f, 1.0f, 2.05f, 1.1f, 0.15f, 1.2f, 2.25f, 1.3f, 0.35f, 1.4f, 2.45f, 1.5f, 0.55f};
-inline constexpr double function_510_0_a0[] = {19.0, 22.0, 16.0, 29.0, 24.0};
-inline constexpr double function_510_0_a1[] = {20.0, 11.0, 17.0, 12.0};
-inline constexpr double function_510_0_e0[] = {17.0};
-inline constexpr double function_510_0_e1[] = {0.1111111111111111};
-inline constexpr double function_511_0_a0[] = {1.0, 2.0, 3.0};
-inline constexpr double function_511_0_a1[] = {4.0, 5.0, 6.0};
-inline constexpr double function_511_0_e0[] = {-1.9639610121239315};
-inline constexpr double function_512_0_a0[] = {6.0, 8.0, 14.0, 16.0, 23.0, 24.0, 28.0, 29.0, 41.0, -48.0, 49.0, 56.0, 60.0, -67.0, 75.0};
-inline constexpr double function_512_0_e0[] = {24.0};
-inline constexpr double function_512_0_e1[] = {0.041259765625};
-inline constexpr double function_513_0_a0[] = {20.0, 11.0, 17.0, 12.0};
-inline constexpr double function_513_0_a1[] = {19.0, 22.0, 16.0, 29.0, 24.0};
-inline constexpr double function_513_0_e0[] = {7.0};
-inline constexpr double function_513_0_e1[] = {-7.0};
-inline constexpr double function_513_1_a0[] = {20.0, 11.0, 17.0, 12.0};
-inline constexpr double function_513_1_a1[] = {19.0, 22.0, 16.0, 29.0, 24.0};
-inline constexpr double function_513_1_e0[] = {6.928837482846501};
-inline constexpr double function_513_1_e1[] = {-2.2831460877545715};
-inline constexpr double function_513_1_e2[] = {-7.0};
-inline constexpr double function_514_0_a0[] = {5.0, 6.0, 7.0, 9.0};
-inline constexpr double function_514_0_a1[] = {4.0, 6.5, 5.0, 7.0};
-inline constexpr double function_514_0_e0[] = {3.0};
-inline constexpr double function_514_0_e1[] = {1.125};
-inline constexpr double function_515_0_a0[] = {5.1, 4.9, 5.6, 5.8, 6.0};
-inline constexpr double function_515_0_a1[] = {5.0};
-inline constexpr double function_515_0_e0[] = {4.0};
-inline constexpr double function_516_0_a0[] = {0.01, 0.04, 0.03, 0.5};
-inline constexpr double function_516_0_e0[] = {0.04, 0.05333333333333334, 0.05333333333333334, 0.5};
-inline constexpr double function_517_0_a0[] = {0.01, 0.02, 0.3};
-inline constexpr double function_517_0_e0[] = {1.0, 1.0, 0.0};
-inline constexpr double function_517_0_e1[] = {0.03, 0.04, 0.3};
-inline constexpr double function_517_0_e2[] = {0.0169524275};
-inline constexpr double function_517_0_e3[] = {0.016666666666666666};
-inline constexpr double function_519_0_a0[] = {6.0, 7.0, 10.0, 15.0, 19.0, 25.0};
-inline constexpr double function_519_0_a1[] = {1.0, 3.0, 4.0, 5.0, 8.0, 9.0};
-inline constexpr double function_519_0_e0[] = {1.0};
-inline constexpr double function_519_0_e1[] = {2.0};
-inline constexpr double function_519_0_e2[] = {6.0656108};
-inline constexpr double function_519_0_e3[] = {0.013785};
-inline constexpr double function_519_1_a0[] = {1.0, 2.0, 3.0};
-inline constexpr double function_519_1_a1[] = {4.0, 5.0, 6.0};
-inline constexpr double function_520_0_a0[] = {3.0, 5.0, 7.0, 2.0, 8.0, 9.0, 4.0, 6.0, 10.0};
-inline constexpr std::int64_t function_520_0_a1[] = {0LL, 0LL, 0LL, 1LL, 1LL, 1LL, 2LL, 2LL, 2LL};
-inline constexpr double function_520_0_e0[] = {2.0};
-inline constexpr double function_520_0_e1[] = {3.0};
-inline constexpr double function_521_0_a0[] = {1.0, 2.0, 3.0, 4.0};
-inline constexpr double function_521_0_a1[] = {1.0, 2.0, 3.0, 4.0};
-inline constexpr double function_521_0_e0[] = {1.0};
-inline constexpr double function_521_1_a0[] = {1.0, 2.0, 3.0, 4.0};
-inline constexpr double function_521_1_a1[] = {1.0, 2.0, 3.0, 4.0};
-inline constexpr double function_521_1_e0[] = {1.0};
-inline constexpr std::int64_t function_522_0_a0[] = {1LL, 1LL, 0LL};
-inline constexpr double function_522_0_a1[] = {1.0, 2.0, 3.0};
-inline constexpr double function_522_0_a2[] = {3.0, 2.0, 1.0};
+inline constexpr float function_510_0_a0[] = {0.0f, 1.05f, 0.1f, -0.85f, 0.2f, 1.25f, 0.3f, -0.65f, 0.4f, 1.45f, 0.5f, -0.45f, 0.6f, 1.65f, 0.7f, -0.25f, 0.8f, 1.85f, 0.9f, -0.05f, 1.0f, 2.05f, 1.1f, 0.15f, 1.2f, 2.25f, 1.3f, 0.35f, 1.4f, 2.45f, 1.5f, 0.55f};
+inline constexpr double function_511_0_a0[] = {19.0, 22.0, 16.0, 29.0, 24.0};
+inline constexpr double function_511_0_a1[] = {20.0, 11.0, 17.0, 12.0};
+inline constexpr double function_511_0_e0[] = {17.0};
+inline constexpr double function_511_0_e1[] = {0.1111111111111111};
+inline constexpr double function_512_0_a0[] = {1.0, 2.0, 3.0};
+inline constexpr double function_512_0_a1[] = {4.0, 5.0, 6.0};
+inline constexpr double function_512_0_e0[] = {-1.9639610121239315};
+inline constexpr double function_513_0_a0[] = {6.0, 8.0, 14.0, 16.0, 23.0, 24.0, 28.0, 29.0, 41.0, -48.0, 49.0, 56.0, 60.0, -67.0, 75.0};
+inline constexpr double function_513_0_e0[] = {24.0};
+inline constexpr double function_513_0_e1[] = {0.041259765625};
+inline constexpr double function_514_0_a0[] = {20.0, 11.0, 17.0, 12.0};
+inline constexpr double function_514_0_a1[] = {19.0, 22.0, 16.0, 29.0, 24.0};
+inline constexpr double function_514_0_e0[] = {7.0};
+inline constexpr double function_514_0_e1[] = {-7.0};
+inline constexpr double function_514_1_a0[] = {20.0, 11.0, 17.0, 12.0};
+inline constexpr double function_514_1_a1[] = {19.0, 22.0, 16.0, 29.0, 24.0};
+inline constexpr double function_514_1_e0[] = {6.928837482846501};
+inline constexpr double function_514_1_e1[] = {-2.2831460877545715};
+inline constexpr double function_514_1_e2[] = {-7.0};
+inline constexpr double function_515_0_a0[] = {5.0, 6.0, 7.0, 9.0};
+inline constexpr double function_515_0_a1[] = {4.0, 6.5, 5.0, 7.0};
+inline constexpr double function_515_0_e0[] = {3.0};
+inline constexpr double function_515_0_e1[] = {1.125};
+inline constexpr double function_516_0_a0[] = {5.1, 4.9, 5.6, 5.8, 6.0};
+inline constexpr double function_516_0_a1[] = {5.0};
+inline constexpr double function_516_0_e0[] = {4.0};
+inline constexpr double function_517_0_a0[] = {0.01, 0.04, 0.03, 0.5};
+inline constexpr double function_517_0_e0[] = {0.04, 0.05333333333333334, 0.05333333333333334, 0.5};
+inline constexpr double function_518_0_a0[] = {0.01, 0.02, 0.3};
+inline constexpr double function_518_0_e0[] = {1.0, 1.0, 0.0};
+inline constexpr double function_518_0_e1[] = {0.03, 0.04, 0.3};
+inline constexpr double function_518_0_e2[] = {0.0169524275};
+inline constexpr double function_518_0_e3[] = {0.016666666666666666};
+inline constexpr double function_520_0_a0[] = {6.0, 7.0, 10.0, 15.0, 19.0, 25.0};
+inline constexpr double function_520_0_a1[] = {1.0, 3.0, 4.0, 5.0, 8.0, 9.0};
+inline constexpr double function_520_0_e0[] = {1.0};
+inline constexpr double function_520_0_e1[] = {2.0};
+inline constexpr double function_520_0_e2[] = {6.0656108};
+inline constexpr double function_520_0_e3[] = {0.013785};
+inline constexpr double function_520_1_a0[] = {1.0, 2.0, 3.0};
+inline constexpr double function_520_1_a1[] = {4.0, 5.0, 6.0};
+inline constexpr double function_521_0_a0[] = {3.0, 5.0, 7.0, 2.0, 8.0, 9.0, 4.0, 6.0, 10.0};
+inline constexpr std::int64_t function_521_0_a1[] = {0LL, 0LL, 0LL, 1LL, 1LL, 1LL, 2LL, 2LL, 2LL};
+inline constexpr double function_521_0_e0[] = {2.0};
+inline constexpr double function_521_0_e1[] = {3.0};
+inline constexpr double function_522_0_a0[] = {1.0, 2.0, 3.0, 4.0};
+inline constexpr double function_522_0_a1[] = {1.0, 2.0, 3.0, 4.0};
 inline constexpr double function_522_0_e0[] = {1.0};
-inline constexpr double function_522_0_e1[] = {3.0};
-inline constexpr double function_522_0_e2[] = {0.0};
-inline constexpr double function_522_0_e3[] = {0.0};
-inline constexpr double function_522_0_e4[] = {0.0};
-inline constexpr double function_523_0_a0[] = {1.0, 1.0, 1.0, 1.0, 2.0, 3.0};
-inline constexpr double function_523_0_a1[] = {1.0, 1.0, 0.0, 1.0, 2.0, 3.0};
+inline constexpr double function_522_1_a0[] = {1.0, 2.0, 3.0, 4.0};
+inline constexpr double function_522_1_a1[] = {1.0, 2.0, 3.0, 4.0};
+inline constexpr double function_522_1_e0[] = {1.0};
+inline constexpr std::int64_t function_523_0_a0[] = {1LL, 1LL, 0LL};
+inline constexpr double function_523_0_a1[] = {1.0, 2.0, 3.0};
 inline constexpr double function_523_0_a2[] = {3.0, 2.0, 1.0};
 inline constexpr double function_523_0_e0[] = {1.0};
 inline constexpr double function_523_0_e1[] = {3.0};
 inline constexpr double function_523_0_e2[] = {0.0};
-inline constexpr double function_524_0_a0[] = {1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 3.0, 4.0};
-inline constexpr double function_524_0_a1[] = {1.0, 1.0, 1.0, 0.0, 1.0, 2.0, 3.0, 4.0};
-inline constexpr double function_524_0_a2[] = {4.0, 3.0, 2.0, 1.0};
-inline constexpr double function_524_0_a3[] = {1.5};
+inline constexpr double function_523_0_e3[] = {0.0};
+inline constexpr double function_523_0_e4[] = {0.0};
+inline constexpr double function_524_0_a0[] = {1.0, 1.0, 1.0, 1.0, 2.0, 3.0};
+inline constexpr double function_524_0_a1[] = {1.0, 1.0, 0.0, 1.0, 2.0, 3.0};
+inline constexpr double function_524_0_a2[] = {3.0, 2.0, 1.0};
 inline constexpr double function_524_0_e0[] = {1.0};
-inline constexpr double function_524_0_e1[] = {1.0};
+inline constexpr double function_524_0_e1[] = {3.0};
+inline constexpr double function_524_0_e2[] = {0.0};
 inline constexpr double function_525_0_a0[] = {1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 3.0, 4.0};
 inline constexpr double function_525_0_a1[] = {1.0, 1.0, 1.0, 0.0, 1.0, 2.0, 3.0, 4.0};
-inline constexpr double function_525_0_a2[] = {0.5, 0.5, 0.5, 0.5};
+inline constexpr double function_525_0_a2[] = {4.0, 3.0, 2.0, 1.0};
 inline constexpr double function_525_0_a3[] = {1.5};
-inline constexpr double function_525_0_e0[] = {1.5};
-inline constexpr double function_525_0_e1[] = {0.25};
+inline constexpr double function_525_0_e0[] = {1.0};
+inline constexpr double function_525_0_e1[] = {1.0};
 inline constexpr double function_526_0_a0[] = {1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 3.0, 4.0};
 inline constexpr double function_526_0_a1[] = {1.0, 1.0, 1.0, 0.0, 1.0, 2.0, 3.0, 4.0};
-inline constexpr double function_526_0_a2[] = {0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5};
-inline constexpr double function_526_0_a3[] = {1.5, 2.5};
-inline constexpr double function_526_0_e0[] = {0.25};
-inline constexpr float function_527_0_a0[] = {2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f};
-inline constexpr double function_527_0_e0[] = {1.0};
-inline constexpr double function_527_0_e1[] = {0.0};
-inline constexpr float function_527_1_a0[] = {2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f};
-inline constexpr double function_527_1_e0[] = {1.0, 1.0};
-inline constexpr double function_527_1_e1[] = {0.0, 0.0};
-inline constexpr float function_528_0_a0[] = {1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f};
-inline constexpr double function_528_0_e0[] = {0.0, 0.0};
-inline constexpr float function_528_1_a0[] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f};
+inline constexpr double function_526_0_a2[] = {0.5, 0.5, 0.5, 0.5};
+inline constexpr double function_526_0_a3[] = {1.5};
+inline constexpr double function_526_0_e0[] = {1.5};
+inline constexpr double function_526_0_e1[] = {0.25};
+inline constexpr double function_527_0_a0[] = {1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 3.0, 4.0};
+inline constexpr double function_527_0_a1[] = {1.0, 1.0, 1.0, 0.0, 1.0, 2.0, 3.0, 4.0};
+inline constexpr double function_527_0_a2[] = {0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5};
+inline constexpr double function_527_0_a3[] = {1.5, 2.5};
+inline constexpr double function_527_0_e0[] = {0.25};
+inline constexpr float function_528_0_a0[] = {2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f, 2.5f};
+inline constexpr double function_528_0_e0[] = {1.0};
+inline constexpr double function_528_0_e1[] = {0.0};
+inline constexpr float function_528_1_a0[] = {2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f, 2.5f, -1.0f};
+inline constexpr double function_528_1_e0[] = {1.0, 1.0};
+inline constexpr double function_528_1_e1[] = {0.0, 0.0};
+inline constexpr float function_529_0_a0[] = {1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f, 1.0f, -3.0f};
+inline constexpr double function_529_0_e0[] = {0.0, 0.0};
+inline constexpr float function_529_1_a0[] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f};
 
 inline std::vector<FunctionEntry> function_entries() {
     std::vector<FunctionEntry> out;
-    out.reserve(548);
+    out.reserve(549);
     out.push_back(FunctionEntry{"refine", nullptr, false, "TypeError: refine() got an unexpected keyword argument 'bogus'",
                                 true, "metric", mojolearn::Value("inner_product"), "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'",
                                 true, 3,
@@ -7950,50 +7951,54 @@ inline std::vector<FunctionEntry> function_entries() {
                                 false, nullptr, mojolearn::Value(), nullptr,
                                 true, 0,
                                 {}});
+    out.push_back(FunctionEntry{"models.safetensors.widen_f16", nullptr, false, "TypeError: widen_f16() got an unexpected keyword argument 'bogus'",
+                                true, "device", mojolearn::Value("tpu"), "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'",
+                                true, 1,
+                                {FunctionCase{"bindings/causal_checkpoint_door.mojo:721-724 at 838ad63a2e (checkpoint_widen_f16: storage that is not two-byte float16 or uint16 is refused; a float32 array here)", mojolearn::Keywords{}, {FunctionArray{"bits", MOJOLEARN_DTYPE_F32, 2LL, 0LL, function_462_0_a0, {}}}, {}, "TypeError: widen_f16 requires little-endian float16 or uint16 bit storage"}}});
     out.push_back(FunctionEntry{"woe_binning", nullptr, false, "TypeError: woe_binning() got an unexpected keyword argument 'bogus'",
                                 true, "max_pvalue", mojolearn::Value(0.05), "NotImplementedError: woe_binning: max_pvalue is not supported (the bin p-value constraint needs a statistical test between bins)",
                                 true, 2,
-                                {FunctionCase{"the door's refusal, bindings/prep_scorecard_native_door.mojo:198-200 (gamma must be 0)", mojolearn::Keywords{{"gamma", mojolearn::Value(double(1.0))}}, {FunctionArray{"X", MOJOLEARN_DTYPE_F32, 4LL, 1LL, function_462_0_a0, {}}, FunctionArray{"y", MOJOLEARN_DTYPE_I64, 4LL, 0LL, function_462_0_a1, {}}}, {}, "NotImplementedError: woe_binning: gamma (the IV regularization) must be 0"}}});
+                                {FunctionCase{"the door's refusal, bindings/prep_scorecard_native_door.mojo:198-200 (gamma must be 0)", mojolearn::Keywords{{"gamma", mojolearn::Value(double(1.0))}}, {FunctionArray{"X", MOJOLEARN_DTYPE_F32, 4LL, 1LL, function_463_0_a0, {}}, FunctionArray{"y", MOJOLEARN_DTYPE_I64, 4LL, 0LL, function_463_0_a1, {}}}, {}, "NotImplementedError: woe_binning: gamma (the IV regularization) must be 0"}}});
     out.push_back(FunctionEntry{"woe_transform", nullptr, false, "TypeError: woe_transform() got an unexpected keyword argument 'bogus'",
                                 true, "metric", mojolearn::Value("bins"), "NotImplementedError: woe_transform: metric 'bins' (the bins' text labels) is not supported; use 'indices'",
                                 true, 2,
-                                {FunctionCase{"x_prep/scorecard.mojo sc_bin_row / sc_apply_unit on the hand-made binning (source note): -1 below the split is bin 0 (WoE -1), 0.5 bin 1 (WoE 1), 9 the special code and NaN missing take metric_special / metric_missing, default 0 (bindings/mojolearn/_prep_scorecard.py:119)", mojolearn::Keywords{}, {FunctionArray{"X", MOJOLEARN_DTYPE_F32, 4LL, 1LL, function_463_0_a0, {}}, FunctionArray{"binning", MOJOLEARN_DTYPE_F64, 57LL, 1LL, function_463_0_a1, {}}}, {FunctionExpect{"transformed", function_463_0_e0, 4, 0.0, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"x_prep/scorecard.mojo sc_bin_row / sc_apply_unit on the hand-made binning (source note): -1 below the split is bin 0 (WoE -1), 0.5 bin 1 (WoE 1), 9 the special code and NaN missing take metric_special / metric_missing, default 0 (bindings/mojolearn/_prep_scorecard.py:119)", mojolearn::Keywords{}, {FunctionArray{"X", MOJOLEARN_DTYPE_F32, 4LL, 1LL, function_464_0_a0, {}}, FunctionArray{"binning", MOJOLEARN_DTYPE_F64, 57LL, 1LL, function_464_0_a1, {}}}, {FunctionExpect{"transformed", function_464_0_e0, 4, 0.0, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"select_features_by_iv", nullptr, false, "TypeError: select_features_by_iv() got an unexpected keyword argument 'bogus'",
                                 true, "top", mojolearn::Value(2.5), "TypeError: select_features_by_iv: top must be an integer, got 2.5",
                                 true, 1,
-                                {FunctionCase{"x_prep/scorecard.mojo sc_iv_rank_unit on two hand-made features (the source note's binning, IV 0.5 and 0.8): both above min_iv 0.02, highest first (bindings/mojolearn/_prep_scorecard.py:183-184)", mojolearn::Keywords{}, {FunctionArray{"binning", MOJOLEARN_DTYPE_F64, 57LL, 2LL, function_464_0_a0, {}}}, {FunctionExpect{"indices", function_464_0_e0, 2, 0.0, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"x_prep/scorecard.mojo sc_iv_rank_unit on two hand-made features (the source note's binning, IV 0.5 and 0.8): both above min_iv 0.02, highest first (bindings/mojolearn/_prep_scorecard.py:183-184)", mojolearn::Keywords{}, {FunctionArray{"binning", MOJOLEARN_DTYPE_F64, 57LL, 2LL, function_465_0_a0, {}}}, {FunctionExpect{"indices", function_465_0_e0, 2, 0.0, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"scorecard_points", nullptr, false, "TypeError: scorecard_points() got an unexpected keyword argument 'bogus'",
                                 true, "scaling_method", mojolearn::Value("linear"), "ValueError: scorecard_points: scaling_method must be 'pdo_odds', 'min_max' or None",
                                 true, 2,
-                                {FunctionCase{"x_prep/scorecard.mojo sc_points_scale_unit / _sc_scaled with scaling_method None (optbinning scorecard.py:706, the unscaled coef * WoE): coef 2 times the WoE -1, 1, 0.25, 0.75 of the present rows, the absent others row 0; factor 1, offset 0, the log-odds range [-2, 2]", mojolearn::Keywords{{"intercept", mojolearn::Value(double(0.0))}}, {FunctionArray{"binning", MOJOLEARN_DTYPE_F64, 57LL, 1LL, function_465_0_a0, {}}, FunctionArray{"coef", MOJOLEARN_DTYPE_F32, 1LL, 0LL, function_465_0_a1, {}}}, {FunctionExpect{"points", function_465_0_e0, 5, 0.0, nullptr, -1, false, {}}, FunctionExpect{"factor", function_465_0_e1, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"offset", function_465_0_e2, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"min_log_odds", function_465_0_e3, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"max_log_odds", function_465_0_e4, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"intercept_points", function_465_0_e5, 1, 0.0, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"audit-p3-f2b: a (2, 1) coef for a two-feature binning (the select_features_by_iv case's) is refused by its rank, as the door's `coef.ndim == 2 and coef.rows != 1`, bindings/prep_scorecard_native_door.mojo:626-628", mojolearn::Keywords{{"intercept", mojolearn::Value(double(0.0))}}, {FunctionArray{"binning", MOJOLEARN_DTYPE_F64, 57LL, 2LL, function_465_1_a0, {}}, FunctionArray{"coef", MOJOLEARN_DTYPE_F32, 2LL, 1LL, function_465_1_a1, {}}}, {}, "ValueError: scorecard_points: coef must hold one coefficient per binned feature (2), as an (n_features,) or (1, n_features) array"}}});
+                                {FunctionCase{"x_prep/scorecard.mojo sc_points_scale_unit / _sc_scaled with scaling_method None (optbinning scorecard.py:706, the unscaled coef * WoE): coef 2 times the WoE -1, 1, 0.25, 0.75 of the present rows, the absent others row 0; factor 1, offset 0, the log-odds range [-2, 2]", mojolearn::Keywords{{"intercept", mojolearn::Value(double(0.0))}}, {FunctionArray{"binning", MOJOLEARN_DTYPE_F64, 57LL, 1LL, function_466_0_a0, {}}, FunctionArray{"coef", MOJOLEARN_DTYPE_F32, 1LL, 0LL, function_466_0_a1, {}}}, {FunctionExpect{"points", function_466_0_e0, 5, 0.0, nullptr, -1, false, {}}, FunctionExpect{"factor", function_466_0_e1, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"offset", function_466_0_e2, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"min_log_odds", function_466_0_e3, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"max_log_odds", function_466_0_e4, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"intercept_points", function_466_0_e5, 1, 0.0, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"audit-p3-f2b: a (2, 1) coef for a two-feature binning (the select_features_by_iv case's) is refused by its rank, as the door's `coef.ndim == 2 and coef.rows != 1`, bindings/prep_scorecard_native_door.mojo:626-628", mojolearn::Keywords{{"intercept", mojolearn::Value(double(0.0))}}, {FunctionArray{"binning", MOJOLEARN_DTYPE_F64, 57LL, 2LL, function_466_1_a0, {}}, FunctionArray{"coef", MOJOLEARN_DTYPE_F32, 2LL, 1LL, function_466_1_a1, {}}}, {}, "ValueError: scorecard_points: coef must hold one coefficient per binned feature (2), as an (n_features,) or (1, n_features) array"}}});
     out.push_back(FunctionEntry{"scorecard_score", nullptr, false, "TypeError: scorecard_score() got an unexpected keyword argument 'bogus'",
                                 true, "device", mojolearn::Value("tpu"), "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'",
                                 true, 3,
-                                {FunctionCase{"x_prep/scorecard.mojo sc_score_unit on the hand-made binning and points (row 5 of the points matrix the intercept points 100, the table's rows 10, 20, 30, 40, 0): each row's points plus 100 (bindings/mojolearn/_prep_scorecard.py:259)", mojolearn::Keywords{}, {FunctionArray{"X", MOJOLEARN_DTYPE_F32, 4LL, 1LL, function_466_0_a0, {}}, FunctionArray{"binning", MOJOLEARN_DTYPE_F64, 57LL, 1LL, function_466_0_a1, {}}, FunctionArray{"points", MOJOLEARN_DTYPE_F64, 11LL, 1LL, function_466_0_a2, {}}}, {FunctionExpect{"score", function_466_0_e0, 4, 0.0, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"x_prep/scorecard.mojo sc_score_unit on the hand-made binning and points (row 5 of the points matrix the intercept points 100, the table's rows 10, 20, 30, 40, 0): each row's points plus 100 (bindings/mojolearn/_prep_scorecard.py:259)", mojolearn::Keywords{}, {FunctionArray{"X", MOJOLEARN_DTYPE_F32, 4LL, 1LL, function_467_0_a0, {}}, FunctionArray{"binning", MOJOLEARN_DTYPE_F64, 57LL, 1LL, function_467_0_a1, {}}, FunctionArray{"points", MOJOLEARN_DTYPE_F64, 11LL, 1LL, function_467_0_a2, {}}}, {FunctionExpect{"score", function_467_0_e0, 4, 0.0, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"population_stability_index", nullptr, false, "TypeError: population_stability_index() got an unexpected keyword argument 'bogus'",
                                 true, "strategy", mojolearn::Value("kmeans"), "ValueError: population_stability_index: strategy must be 'quantile' or 'uniform'",
                                 true, 2,
-                                {FunctionCase{"checks/oracle_fixtures/prep/population_stability_index.oracle's invariant (tools/oracle/endpoint_map.tsv:297): PSI(x, x) = 0", mojolearn::Keywords{{"bins", mojolearn::Value(std::int64_t(2LL))}}, {FunctionArray{"expected", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_467_0_a0, {}}, FunctionArray{"actual", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_467_0_a1, {}}}, {FunctionExpect{"psi", function_467_0_e0, 1, 1e-06, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"audit-p3-f2b: bins as interior edges (the union's array form; bindings/prep_scorecard_native_door.mojo:768-775 SC_PSI_GIVEN): edge 1.5, a value equal to an edge goes above it (bindings/mojolearn/_prep_scorecard.py:294), so 0, 1 fall in bin 0 and 2, 3 in bin 1, no missing; the same sample on both sides: PSI 0", mojolearn::Keywords{{"bins", mojolearn::Value::numbers({1.5})}}, {FunctionArray{"expected", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_467_1_a0, {}}, FunctionArray{"actual", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_467_1_a1, {}}}, {FunctionExpect{"psi", function_467_1_e0, 1, 1e-06, nullptr, -1, false, {}}, FunctionExpect{"edges", function_467_1_e1, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"expected_count", function_467_1_e2, 3, 0.0, nullptr, -1, false, {}}, FunctionExpect{"actual_count", function_467_1_e3, 3, 0.0, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"audit-p3-f2b: the rank the caller gave decides (rank_pack): a (4, 1) matrix is 2-D, refused in the door's words, bindings/prep_scorecard_native_door.mojo:750-752", mojolearn::Keywords{}, {FunctionArray{"expected", MOJOLEARN_DTYPE_F32, 4LL, 1LL, function_467_2_a0, {}}, FunctionArray{"actual", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_467_2_a1, {}}}, {}, "ValueError: population_stability_index: expected and actual must be 1-D; use characteristic_stability_index for columns"}}});
+                                {FunctionCase{"checks/oracle_fixtures/prep/population_stability_index.oracle's invariant (tools/oracle/endpoint_map.tsv:297): PSI(x, x) = 0", mojolearn::Keywords{{"bins", mojolearn::Value(std::int64_t(2LL))}}, {FunctionArray{"expected", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_468_0_a0, {}}, FunctionArray{"actual", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_468_0_a1, {}}}, {FunctionExpect{"psi", function_468_0_e0, 1, 1e-06, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"audit-p3-f2b: bins as interior edges (the union's array form; bindings/prep_scorecard_native_door.mojo:768-775 SC_PSI_GIVEN): edge 1.5, a value equal to an edge goes above it (bindings/mojolearn/_prep_scorecard.py:294), so 0, 1 fall in bin 0 and 2, 3 in bin 1, no missing; the same sample on both sides: PSI 0", mojolearn::Keywords{{"bins", mojolearn::Value::numbers({1.5})}}, {FunctionArray{"expected", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_468_1_a0, {}}, FunctionArray{"actual", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_468_1_a1, {}}}, {FunctionExpect{"psi", function_468_1_e0, 1, 1e-06, nullptr, -1, false, {}}, FunctionExpect{"edges", function_468_1_e1, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"expected_count", function_468_1_e2, 3, 0.0, nullptr, -1, false, {}}, FunctionExpect{"actual_count", function_468_1_e3, 3, 0.0, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"audit-p3-f2b: the rank the caller gave decides (rank_pack): a (4, 1) matrix is 2-D, refused in the door's words, bindings/prep_scorecard_native_door.mojo:750-752", mojolearn::Keywords{}, {FunctionArray{"expected", MOJOLEARN_DTYPE_F32, 4LL, 1LL, function_468_2_a0, {}}, FunctionArray{"actual", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_468_2_a1, {}}}, {}, "ValueError: population_stability_index: expected and actual must be 1-D; use characteristic_stability_index for columns"}}});
     out.push_back(FunctionEntry{"characteristic_stability_index", nullptr, false, "TypeError: characteristic_stability_index() got an unexpected keyword argument 'bogus'",
                                 true, "strategy", mojolearn::Value("kmeans"), "ValueError: characteristic_stability_index: strategy must be 'quantile' or 'uniform'",
                                 true, 2,
-                                {FunctionCase{"checks/oracle_fixtures/prep/characteristic_stability_index.oracle's invariant (tools/oracle/endpoint_map.tsv:298): CSI(X, X) = 0 for every column", mojolearn::Keywords{{"bins", mojolearn::Value(std::int64_t(2LL))}}, {FunctionArray{"expected", MOJOLEARN_DTYPE_F32, 4LL, 2LL, function_468_0_a0, {}}, FunctionArray{"actual", MOJOLEARN_DTYPE_F32, 4LL, 2LL, function_468_0_a1, {}}}, {FunctionExpect{"csi", function_468_0_e0, 2, 1e-06, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"checks/oracle_fixtures/prep/characteristic_stability_index.oracle's invariant (tools/oracle/endpoint_map.tsv:298): CSI(X, X) = 0 for every column", mojolearn::Keywords{{"bins", mojolearn::Value(std::int64_t(2LL))}}, {FunctionArray{"expected", MOJOLEARN_DTYPE_F32, 4LL, 2LL, function_469_0_a0, {}}, FunctionArray{"actual", MOJOLEARN_DTYPE_F32, 4LL, 2LL, function_469_0_a1, {}}}, {FunctionExpect{"csi", function_469_0_e0, 2, 1e-06, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"ks_2samp", nullptr, false, "TypeError: ks_2samp() got an unexpected keyword argument 'bogus'",
                                 true, "method", mojolearn::Value("permutation"), "ValueError: ks_2samp: method must be 'auto', 'exact' or 'asymp'",
                                 true, 2,
-                                {FunctionCase{"scipy 1.18.1 stats.ks_2samp by its definition on disjoint samples (tools/oracle/endpoint_map.tsv:299): D = 1 at 3 (data1's distribution function above), the exact two-sided p 2 / C(6, 3) = 0.1", mojolearn::Keywords{}, {FunctionArray{"data1", MOJOLEARN_DTYPE_F32, 3LL, 0LL, function_469_0_a0, {}}, FunctionArray{"data2", MOJOLEARN_DTYPE_F32, 3LL, 0LL, function_469_0_a1, {}}}, {FunctionExpect{"statistic", function_469_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"pvalue", function_469_0_e1, 1, 1e-06, nullptr, -1, false, {}}, FunctionExpect{"statistic_location", function_469_0_e2, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"statistic_sign", function_469_0_e3, 1, 0.0, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"audit-p3-f2b: a 1-D data1 and a (3, 1) data2 differ in rank: the door's words, bindings/prep_scorecard_native_door.mojo:948-949", mojolearn::Keywords{}, {FunctionArray{"data1", MOJOLEARN_DTYPE_F32, 3LL, 0LL, function_469_1_a0, {}}, FunctionArray{"data2", MOJOLEARN_DTYPE_F32, 3LL, 1LL, function_469_1_a1, {}}}, {}, "ValueError: ks_2samp: data1 and data2 must both be 1-D, or 2-D with the same columns"}}});
+                                {FunctionCase{"scipy 1.18.1 stats.ks_2samp by its definition on disjoint samples (tools/oracle/endpoint_map.tsv:299): D = 1 at 3 (data1's distribution function above), the exact two-sided p 2 / C(6, 3) = 0.1", mojolearn::Keywords{}, {FunctionArray{"data1", MOJOLEARN_DTYPE_F32, 3LL, 0LL, function_470_0_a0, {}}, FunctionArray{"data2", MOJOLEARN_DTYPE_F32, 3LL, 0LL, function_470_0_a1, {}}}, {FunctionExpect{"statistic", function_470_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"pvalue", function_470_0_e1, 1, 1e-06, nullptr, -1, false, {}}, FunctionExpect{"statistic_location", function_470_0_e2, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"statistic_sign", function_470_0_e3, 1, 0.0, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"audit-p3-f2b: a 1-D data1 and a (3, 1) data2 differ in rank: the door's words, bindings/prep_scorecard_native_door.mojo:948-949", mojolearn::Keywords{}, {FunctionArray{"data1", MOJOLEARN_DTYPE_F32, 3LL, 0LL, function_470_1_a0, {}}, FunctionArray{"data2", MOJOLEARN_DTYPE_F32, 3LL, 1LL, function_470_1_a1, {}}}, {}, "ValueError: ks_2samp: data1 and data2 must both be 1-D, or 2-D with the same columns"}}});
     out.push_back(FunctionEntry{"scorecard_ks", nullptr, false, "TypeError: scorecard_ks() got an unexpected keyword argument 'bogus'",
                                 true, "device", mojolearn::Value("tpu"), "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'",
                                 true, 2,
-                                {FunctionCase{"the definition (bindings/mojolearn/_prep_scorecard.py:404-408) on separated scores: D = 1 between the two events and the two non-events, ks_2samp's exact two-sided p 2 / C(4, 2) = 1/3", mojolearn::Keywords{}, {FunctionArray{"y_true", MOJOLEARN_DTYPE_I64, 4LL, 0LL, function_470_0_a0, {}}, FunctionArray{"y_score", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_470_0_a1, {}}}, {FunctionExpect{"statistic", function_470_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"pvalue", function_470_0_e1, 1, 1e-06, nullptr, -1, false, {}}, FunctionExpect{"n_event", function_470_0_e2, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"n_non_event", function_470_0_e3, 1, 0.0, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"the definition (bindings/mojolearn/_prep_scorecard.py:404-408) on separated scores: D = 1 between the two events and the two non-events, ks_2samp's exact two-sided p 2 / C(4, 2) = 1/3", mojolearn::Keywords{}, {FunctionArray{"y_true", MOJOLEARN_DTYPE_I64, 4LL, 0LL, function_471_0_a0, {}}, FunctionArray{"y_score", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_471_0_a1, {}}}, {FunctionExpect{"statistic", function_471_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"pvalue", function_471_0_e1, 1, 1e-06, nullptr, -1, false, {}}, FunctionExpect{"n_event", function_471_0_e2, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"n_non_event", function_471_0_e3, 1, 0.0, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"logistic_inference", nullptr, false, "TypeError: logistic_inference() got an unexpected keyword argument 'bogus'",
                                 true, "cov_type", mojolearn::Value("HC3"), "NotImplementedError: logistic_inference: cov_type 'HC3' is not supported",
                                 true, 2,
-                                {FunctionCase{"Python's own TypeError for an unknown keyword (bindings/mojolearn/_prep_scorecard.py:436: the def takes no 'penalty'; core/function_call.mojo function_admit_keys words)", mojolearn::Keywords{{"penalty", mojolearn::Value("l2")}}, {FunctionArray{"X", MOJOLEARN_DTYPE_F32, 4LL, 1LL, function_471_0_a0, {}}, FunctionArray{"y", MOJOLEARN_DTYPE_I64, 4LL, 0LL, function_471_0_a1, {}}}, {}, "TypeError: logistic_inference() got an unexpected keyword argument 'penalty'"}}});
+                                {FunctionCase{"Python's own TypeError for an unknown keyword (bindings/mojolearn/_prep_scorecard.py:436: the def takes no 'penalty'; core/function_call.mojo function_admit_keys words)", mojolearn::Keywords{{"penalty", mojolearn::Value("l2")}}, {FunctionArray{"X", MOJOLEARN_DTYPE_F32, 4LL, 1LL, function_472_0_a0, {}}, FunctionArray{"y", MOJOLEARN_DTYPE_I64, 4LL, 0LL, function_472_0_a1, {}}}, {}, "TypeError: logistic_inference() got an unexpected keyword argument 'penalty'"}}});
     out.push_back(FunctionEntry{"logistic_conf_int", nullptr, true, "TypeError: logistic_conf_int() got an unexpected keyword argument 'bogus'",
                                 true, "alpha", mojolearn::Value(1.5), "ValueError: conf_int: alpha must be in (0, 1)",
                                 true, 2,
@@ -8001,46 +8006,46 @@ inline std::vector<FunctionEntry> function_entries() {
     out.push_back(FunctionEntry{"signal.lfilter", nullptr, false, "TypeError: lfilter() got an unexpected keyword argument 'bogus'",
                                 true, "axis", mojolearn::Value(true), "TypeError: mojolearn.signal.lfilter: axis must be an integer, not bool",
                                 true, 3,
-                                {FunctionCase{"the definition of an FIR lfilter: y[n] = 0.5 x[n] + 0.5 x[n - 1], x[-1] = 0", mojolearn::Keywords{}, {FunctionArray{"b", MOJOLEARN_DTYPE_F64, 2LL, 0LL, function_473_0_a0, {}}, FunctionArray{"a", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_473_0_a1, {}}, FunctionArray{"x", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_473_0_a2, {}}}, {FunctionExpect{"y", function_473_0_e0, 4, 0.0, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"the definition of an FIR lfilter: y[n] = 0.5 x[n] + 0.5 x[n - 1], x[-1] = 0", mojolearn::Keywords{}, {FunctionArray{"b", MOJOLEARN_DTYPE_F64, 2LL, 0LL, function_474_0_a0, {}}, FunctionArray{"a", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_474_0_a1, {}}, FunctionArray{"x", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_474_0_a2, {}}}, {FunctionExpect{"y", function_474_0_e0, 4, 0.0, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"signal.sosfilt", nullptr, false, "TypeError: sosfilt() got an unexpected keyword argument 'bogus'",
                                 true, "axis", mojolearn::Value(0.5), "TypeError: mojolearn.signal.sosfilt: axis must be an integer, got 0.5",
                                 true, 2,
-                                {FunctionCase{"the definition: the section [1, 0, 0, 1, 0, 0] is the identity", mojolearn::Keywords{}, {FunctionArray{"sos", MOJOLEARN_DTYPE_F64, 1LL, 6LL, function_474_0_a0, {}}, FunctionArray{"x", MOJOLEARN_DTYPE_F32, 3LL, 0LL, function_474_0_a1, {}}}, {FunctionExpect{"y", function_474_0_e0, 3, 0.0, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"the definition: the section [1, 0, 0, 1, 0, 0] is the identity", mojolearn::Keywords{}, {FunctionArray{"sos", MOJOLEARN_DTYPE_F64, 1LL, 6LL, function_475_0_a0, {}}, FunctionArray{"x", MOJOLEARN_DTYPE_F32, 3LL, 0LL, function_475_0_a1, {}}}, {FunctionExpect{"y", function_475_0_e0, 3, 0.0, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"signal.filtfilt", nullptr, false, "TypeError: filtfilt() got an unexpected keyword argument 'bogus'",
                                 true, "method", mojolearn::Value("fast"), "ValueError: method must be 'pad' or 'gust'.",
                                 true, 3,
-                                {FunctionCase{"bindings/signal_door.mojo:548-550 (method='gust')", mojolearn::Keywords{{"method", mojolearn::Value("gust")}}, {FunctionArray{"b", MOJOLEARN_DTYPE_F64, 2LL, 0LL, function_475_0_a0, {}}, FunctionArray{"a", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_475_0_a1, {}}, FunctionArray{"x", MOJOLEARN_DTYPE_F32, 8LL, 0LL, function_475_0_a2, {}}}, {}, "ValueError: mojolearn.signal.filtfilt: method='gust' (Gustafsson's initial conditions) is not available; use method='pad'"},
-                                 FunctionCase{"bindings/signal_door.mojo:531-536 -> signal/sig_decide.mojo:51-54: padlen=-2**63 is an int Python refuses as negative (the lane packed None as exactly that number and filtered with the default)", mojolearn::Keywords{{"padlen", mojolearn::Value(std::int64_t((-9223372036854775807LL - 1)))}}, {FunctionArray{"b", MOJOLEARN_DTYPE_F64, 2LL, 0LL, function_475_1_a0, {}}, FunctionArray{"a", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_475_1_a1, {}}, FunctionArray{"x", MOJOLEARN_DTYPE_F32, 8LL, 0LL, function_475_1_a2, {}}}, {}, "ValueError: mojolearn.signal.filtfilt: padlen must be non-negative, got -9223372036854775808"}}});
+                                {FunctionCase{"bindings/signal_door.mojo:548-550 (method='gust')", mojolearn::Keywords{{"method", mojolearn::Value("gust")}}, {FunctionArray{"b", MOJOLEARN_DTYPE_F64, 2LL, 0LL, function_476_0_a0, {}}, FunctionArray{"a", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_476_0_a1, {}}, FunctionArray{"x", MOJOLEARN_DTYPE_F32, 8LL, 0LL, function_476_0_a2, {}}}, {}, "ValueError: mojolearn.signal.filtfilt: method='gust' (Gustafsson's initial conditions) is not available; use method='pad'"},
+                                 FunctionCase{"bindings/signal_door.mojo:531-536 -> signal/sig_decide.mojo:51-54: padlen=-2**63 is an int Python refuses as negative (the lane packed None as exactly that number and filtered with the default)", mojolearn::Keywords{{"padlen", mojolearn::Value(std::int64_t((-9223372036854775807LL - 1)))}}, {FunctionArray{"b", MOJOLEARN_DTYPE_F64, 2LL, 0LL, function_476_1_a0, {}}, FunctionArray{"a", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_476_1_a1, {}}, FunctionArray{"x", MOJOLEARN_DTYPE_F32, 8LL, 0LL, function_476_1_a2, {}}}, {}, "ValueError: mojolearn.signal.filtfilt: padlen must be non-negative, got -9223372036854775808"}}});
     out.push_back(FunctionEntry{"signal.sosfiltfilt", nullptr, false, "TypeError: sosfiltfilt() got an unexpected keyword argument 'bogus'",
                                 true, "padtype", mojolearn::Value("wrap"), "ValueError: Unknown value 'wrap' given to padtype. padtype must be 'even', 'odd', 'constant', or None.",
                                 true, 2,
-                                {FunctionCase{"bindings/signal_door.mojo:481-483 `_sos` (sos[:, 3] not all ones)", mojolearn::Keywords{}, {FunctionArray{"sos", MOJOLEARN_DTYPE_F64, 1LL, 6LL, function_476_0_a0, {}}, FunctionArray{"x", MOJOLEARN_DTYPE_F32, 8LL, 0LL, function_476_0_a1, {}}}, {}, "ValueError: sos[:, 3] should be all ones"}}});
+                                {FunctionCase{"bindings/signal_door.mojo:481-483 `_sos` (sos[:, 3] not all ones)", mojolearn::Keywords{}, {FunctionArray{"sos", MOJOLEARN_DTYPE_F64, 1LL, 6LL, function_477_0_a0, {}}, FunctionArray{"x", MOJOLEARN_DTYPE_F32, 8LL, 0LL, function_477_0_a1, {}}}, {}, "ValueError: sos[:, 3] should be all ones"}}});
     out.push_back(FunctionEntry{"signal.upfirdn", nullptr, false, "TypeError: upfirdn() got an unexpected keyword argument 'bogus'",
                                 true, "mode", mojolearn::Value("wrap"), "ValueError: mojolearn.signal.upfirdn: only the 'constant' extension (zeros) is available, got 'wrap'",
                                 true, 2,
-                                {FunctionCase{"scipy.signal.upfirdn([1], [1, 2, 3], 2) -> [1, 0, 2, 0, 3] (its docstring's upsampling example form)", mojolearn::Keywords{{"up", mojolearn::Value(std::int64_t(2LL))}}, {FunctionArray{"h", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_477_0_a0, {}}, FunctionArray{"x", MOJOLEARN_DTYPE_F32, 3LL, 0LL, function_477_0_a1, {}}}, {FunctionExpect{"y", function_477_0_e0, 5, 0.0, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"scipy.signal.upfirdn([1], [1, 2, 3], 2) -> [1, 0, 2, 0, 3] (its docstring's upsampling example form)", mojolearn::Keywords{{"up", mojolearn::Value(std::int64_t(2LL))}}, {FunctionArray{"h", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_478_0_a0, {}}, FunctionArray{"x", MOJOLEARN_DTYPE_F32, 3LL, 0LL, function_478_0_a1, {}}}, {FunctionExpect{"y", function_478_0_e0, 5, 0.0, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"signal.resample_poly", nullptr, false, "TypeError: resample_poly() got an unexpected keyword argument 'bogus'",
                                 true, "up", mojolearn::Value(1.5), "TypeError: mojolearn.signal.resample_poly: up must be an integer, got 1.5",
                                 true, 1,
-                                {FunctionCase{"the definition (scipy returns a copy when up / down reduce to 1 / 1; signal/sig_decide.mojo:126-129)", mojolearn::Keywords{{"up", mojolearn::Value(std::int64_t(2LL))}, {"down", mojolearn::Value(std::int64_t(2LL))}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 3LL, 0LL, function_478_0_a0, {}}}, {FunctionExpect{"y", function_478_0_e0, 3, 0.0, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"bindings/signal_door.mojo:643-655: with up / down reducing to 1 / 1 the window is never read (scipy returns the copy), so an unknown window name is not refused (the lane parsed it always)", mojolearn::Keywords{{"up", mojolearn::Value(std::int64_t(3LL))}, {"down", mojolearn::Value(std::int64_t(3LL))}, {"window", mojolearn::Value("no_such_window")}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 3LL, 0LL, function_478_1_a0, {}}}, {FunctionExpect{"y", function_478_1_e0, 3, 0.0, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"the definition (scipy returns a copy when up / down reduce to 1 / 1; signal/sig_decide.mojo:126-129)", mojolearn::Keywords{{"up", mojolearn::Value(std::int64_t(2LL))}, {"down", mojolearn::Value(std::int64_t(2LL))}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 3LL, 0LL, function_479_0_a0, {}}}, {FunctionExpect{"y", function_479_0_e0, 3, 0.0, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"bindings/signal_door.mojo:643-655: with up / down reducing to 1 / 1 the window is never read (scipy returns the copy), so an unknown window name is not refused (the lane parsed it always)", mojolearn::Keywords{{"up", mojolearn::Value(std::int64_t(3LL))}, {"down", mojolearn::Value(std::int64_t(3LL))}, {"window", mojolearn::Value("no_such_window")}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 3LL, 0LL, function_479_1_a0, {}}}, {FunctionExpect{"y", function_479_1_e0, 3, 0.0, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"signal.get_window", nullptr, false, "TypeError: get_window() got an unexpected keyword argument 'bogus'",
                                 true, "Nx", mojolearn::Value("8"), "TypeError: mojolearn.signal.get_window: Nx must be an integer, got '8'",
                                 true, 0,
-                                {FunctionCase{"the definition: the boxcar of length 4 is ones", mojolearn::Keywords{{"window", mojolearn::Value("boxcar")}, {"Nx", mojolearn::Value(std::int64_t(4LL))}}, {}, {FunctionExpect{"out", function_479_0_e0, 4, 0.0, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"the definition: Kaiser's window with beta 0 is I0(0) / I0(0) = 1 everywhere; Python's ('kaiser', 0.0) as the one tuple form, a TEXT LIST (audit P3-F4: the lane's comma text is gone; the old entry reads 'kaiser\\u001f0.0' as one unknown name)", mojolearn::Keywords{{"window", mojolearn::Value::texts({std::string("kaiser"), std::string("0.0")})}, {"Nx", mojolearn::Value(std::int64_t(3LL))}}, {}, {FunctionExpect{"out", function_479_1_e0, 3, 1e-12, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"bindings/signal_door.mojo:752-798 `_window_spec`: ('tukey', 0.5) of length 5, sym=False (fftbins True: the periodic window = the first 5 of the symmetric 6-point Tukey): scipy tukey(6, 0.5) = [0, 0.9045084972, 1, 1, 0.9045084972, 0] -> [0, 0.9045084972, 1, 1, 0.9045084972] (width = alpha (M - 1) / 2 = 1.25; w[1] = 0.5 (1 + cos(pi (-1 + 2 * 1 / (0.5 * 5)))) = 0.5 (1 + cos(-0.2 pi)))", mojolearn::Keywords{{"window", mojolearn::Value::texts({std::string("tukey"), std::string("0.5")})}, {"Nx", mojolearn::Value(std::int64_t(5LL))}}, {}, {FunctionExpect{"out", function_479_2_e0, 5, 1e-09, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"scipy.signal.get_window: a number is Kaiser's beta (bindings/signal_door.mojo:766-772); beta 0 gives ones", mojolearn::Keywords{{"window", mojolearn::Value(double(0.0))}, {"Nx", mojolearn::Value(std::int64_t(3LL))}}, {}, {FunctionExpect{"out", function_479_3_e0, 3, 1e-12, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"the definition: the boxcar of length 4 is ones", mojolearn::Keywords{{"window", mojolearn::Value("boxcar")}, {"Nx", mojolearn::Value(std::int64_t(4LL))}}, {}, {FunctionExpect{"out", function_480_0_e0, 4, 0.0, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"the definition: Kaiser's window with beta 0 is I0(0) / I0(0) = 1 everywhere; Python's ('kaiser', 0.0) as the one tuple form, a TEXT LIST (audit P3-F4: the lane's comma text is gone; the old entry reads 'kaiser\\u001f0.0' as one unknown name)", mojolearn::Keywords{{"window", mojolearn::Value::texts({std::string("kaiser"), std::string("0.0")})}, {"Nx", mojolearn::Value(std::int64_t(3LL))}}, {}, {FunctionExpect{"out", function_480_1_e0, 3, 1e-12, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"bindings/signal_door.mojo:752-798 `_window_spec`: ('tukey', 0.5) of length 5, sym=False (fftbins True: the periodic window = the first 5 of the symmetric 6-point Tukey): scipy tukey(6, 0.5) = [0, 0.9045084972, 1, 1, 0.9045084972, 0] -> [0, 0.9045084972, 1, 1, 0.9045084972] (width = alpha (M - 1) / 2 = 1.25; w[1] = 0.5 (1 + cos(pi (-1 + 2 * 1 / (0.5 * 5)))) = 0.5 (1 + cos(-0.2 pi)))", mojolearn::Keywords{{"window", mojolearn::Value::texts({std::string("tukey"), std::string("0.5")})}, {"Nx", mojolearn::Value(std::int64_t(5LL))}}, {}, {FunctionExpect{"out", function_480_2_e0, 5, 1e-09, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"scipy.signal.get_window: a number is Kaiser's beta (bindings/signal_door.mojo:766-772); beta 0 gives ones", mojolearn::Keywords{{"window", mojolearn::Value(double(0.0))}, {"Nx", mojolearn::Value(std::int64_t(3LL))}}, {}, {FunctionExpect{"out", function_480_3_e0, 3, 1e-12, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"signal.firwin", nullptr, false, "TypeError: firwin() got an unexpected keyword argument 'bogus'",
                                 true, "pass_zero", mojolearn::Value("notch"), "ValueError: pass_zero must be True, False, \"bandpass\", \"lowpass\", \"highpass\", or \"bandstop\", got notch",
                                 true, 0,
                                 {FunctionCase{"bindings/signal_door.mojo:847-849 (pass_zero 'lowpass' with two cutoffs)", mojolearn::Keywords{{"numtaps", mojolearn::Value(std::int64_t(5LL))}, {"cutoff", mojolearn::Value::numbers({0.2, 0.4})}, {"pass_zero", mojolearn::Value("lowpass")}}, {}, {}, "ValueError: cutoff must have one element if pass_zero==\"lowpass\", got 2"},
-                                 FunctionCase{"bindings/signal_door.mojo:866 (an int pass_zero is its truth): pass_zero=-1000001 is True (the lane's in-band 'lowpass' code refused it with the cutoff words), so bands (0, 0.2) and (0.4, 1); scipy's sum of band sincs at m = [-1, 0, 1], boxcar, scale=False: h[0] = 0.2 + 1 - 0.4 = 0.8, h[+-1] = 0.2 sinc(0.2) + sinc(1) - 0.4 sinc(0.4) = 0.2 (0.9354892838) + 0 - 0.4 (0.7568267286) = -0.1156328347", mojolearn::Keywords{{"numtaps", mojolearn::Value(std::int64_t(3LL))}, {"cutoff", mojolearn::Value::numbers({0.2, 0.4})}, {"pass_zero", mojolearn::Value(std::int64_t(-1000001LL))}, {"window", mojolearn::Value("boxcar")}, {"scale", mojolearn::Value(false)}}, {}, {FunctionExpect{"out", function_480_1_e0, 3, 1e-09, nullptr, -1, false, {}}}, nullptr}}});
+                                 FunctionCase{"bindings/signal_door.mojo:866 (an int pass_zero is its truth): pass_zero=-1000001 is True (the lane's in-band 'lowpass' code refused it with the cutoff words), so bands (0, 0.2) and (0.4, 1); scipy's sum of band sincs at m = [-1, 0, 1], boxcar, scale=False: h[0] = 0.2 + 1 - 0.4 = 0.8, h[+-1] = 0.2 sinc(0.2) + sinc(1) - 0.4 sinc(0.4) = 0.2 (0.9354892838) + 0 - 0.4 (0.7568267286) = -0.1156328347", mojolearn::Keywords{{"numtaps", mojolearn::Value(std::int64_t(3LL))}, {"cutoff", mojolearn::Value::numbers({0.2, 0.4})}, {"pass_zero", mojolearn::Value(std::int64_t(-1000001LL))}, {"window", mojolearn::Value("boxcar")}, {"scale", mojolearn::Value(false)}}, {}, {FunctionExpect{"out", function_481_1_e0, 3, 1e-09, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"signal.butter", nullptr, false, "TypeError: butter() got an unexpected keyword argument 'bogus'",
                                 true, "output", mojolearn::Value("tf"), "ValueError: 'tf' is not a valid output form.",
                                 true, 0,
-                                {FunctionCase{"the definition (scipy.signal.butter, bilinear transform with prewarping): order 1 at half the Nyquist is H(z) = (1 + z^-1) / 2: b [0.5, 0.5], a [1, 0]", mojolearn::Keywords{{"N", mojolearn::Value(std::int64_t(1LL))}, {"Wn", mojolearn::Value(double(0.5))}}, {}, {FunctionExpect{"b", function_481_0_e0, 2, 1e-12, nullptr, -1, false, {}}, FunctionExpect{"a", function_481_0_e1, 2, 1e-12, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"the same filter as zpk (scipy.signal.butter -> bilinear_zpk, fs = 2): analog prototype pole -1 warped to -4 (4 tan(pi 0.5 / 2)), gain 4; bilinear: p = (4 + (-4)) / (4 - (-4)) = 0, one zero at -1, k = 4 / (4 + 4) = 0.5. Python returns z = [(-1+0j)], p = [0j] (lists of complex: complex128 fields, read as (re, im) float64 parts), k = 0.5", mojolearn::Keywords{{"N", mojolearn::Value(std::int64_t(1LL))}, {"Wn", mojolearn::Value(double(0.5))}, {"output", mojolearn::Value("zpk")}}, {}, {FunctionExpect{"z", function_481_1_e0, 2, 1e-12, nullptr, MOJOLEARN_DTYPE_C128, false, {}}, FunctionExpect{"p", function_481_1_e1, 2, 1e-12, nullptr, MOJOLEARN_DTYPE_C128, false, {}}, FunctionExpect{"k", function_481_1_e2, 1, 1e-12, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"the definition (scipy.signal.butter, bilinear transform with prewarping): order 1 at half the Nyquist is H(z) = (1 + z^-1) / 2: b [0.5, 0.5], a [1, 0]", mojolearn::Keywords{{"N", mojolearn::Value(std::int64_t(1LL))}, {"Wn", mojolearn::Value(double(0.5))}}, {}, {FunctionExpect{"b", function_482_0_e0, 2, 1e-12, nullptr, -1, false, {}}, FunctionExpect{"a", function_482_0_e1, 2, 1e-12, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"the same filter as zpk (scipy.signal.butter -> bilinear_zpk, fs = 2): analog prototype pole -1 warped to -4 (4 tan(pi 0.5 / 2)), gain 4; bilinear: p = (4 + (-4)) / (4 - (-4)) = 0, one zero at -1, k = 4 / (4 + 4) = 0.5. Python returns z = [(-1+0j)], p = [0j] (lists of complex: complex128 fields, read as (re, im) float64 parts), k = 0.5", mojolearn::Keywords{{"N", mojolearn::Value(std::int64_t(1LL))}, {"Wn", mojolearn::Value(double(0.5))}, {"output", mojolearn::Value("zpk")}}, {}, {FunctionExpect{"z", function_482_1_e0, 2, 1e-12, nullptr, MOJOLEARN_DTYPE_C128, false, {}}, FunctionExpect{"p", function_482_1_e1, 2, 1e-12, nullptr, MOJOLEARN_DTYPE_C128, false, {}}, FunctionExpect{"k", function_482_1_e2, 1, 1e-12, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"signal.cheby1", nullptr, false, "TypeError: cheby1() got an unexpected keyword argument 'bogus'",
                                 true, "btype", mojolearn::Value("notch"), "ValueError: 'notch' is an invalid bandtype for filter.",
                                 true, 0,
@@ -8052,157 +8057,157 @@ inline std::vector<FunctionEntry> function_entries() {
     out.push_back(FunctionEntry{"signal.lfilter_zi", nullptr, false, "TypeError: lfilter_zi() got an unexpected keyword argument 'bogus'",
                                 true, "device", mojolearn::Value("tpu"), "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'",
                                 true, 2,
-                                {FunctionCase{"scipy.signal.lfilter_zi's definition solve(I - companion(a).T, b[1:] - a[1:] b[0]) for b [0.5, 0.5], a [1, 0]: [0.5]", mojolearn::Keywords{}, {FunctionArray{"b", MOJOLEARN_DTYPE_F64, 2LL, 0LL, function_484_0_a0, {}}, FunctionArray{"a", MOJOLEARN_DTYPE_F64, 2LL, 0LL, function_484_0_a1, {}}}, {FunctionExpect{"out", function_484_0_e0, 1, 1e-12, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"scipy.signal.lfilter_zi's definition solve(I - companion(a).T, b[1:] - a[1:] b[0]) for b [0.5, 0.5], a [1, 0]: [0.5]", mojolearn::Keywords{}, {FunctionArray{"b", MOJOLEARN_DTYPE_F64, 2LL, 0LL, function_485_0_a0, {}}, FunctionArray{"a", MOJOLEARN_DTYPE_F64, 2LL, 0LL, function_485_0_a1, {}}}, {FunctionExpect{"out", function_485_0_e0, 1, 1e-12, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"signal.sosfilt_zi", nullptr, false, "TypeError: sosfilt_zi() got an unexpected keyword argument 'bogus'",
                                 true, "device", mojolearn::Value(std::int64_t(1LL)), "ValueError: device must be 'gpu', 'cpu' or None, got 1",
                                 true, 1,
-                                {FunctionCase{"scipy.signal.sosfilt_zi's definition: the one section's lfilter_zi of b [0.5, 0.5, 0], a [1, 0, 0]: solve([[1, -1], [0, 1]], [0.5, 0]) = [0.5, 0]", mojolearn::Keywords{}, {FunctionArray{"sos", MOJOLEARN_DTYPE_F64, 1LL, 6LL, function_485_0_a0, {}}}, {FunctionExpect{"out", function_485_0_e0, 2, 1e-12, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"scipy.signal.sosfilt_zi's definition: the one section's lfilter_zi of b [0.5, 0.5, 0], a [1, 0, 0]: solve([[1, -1], [0, 1]], [0.5, 0]) = [0.5, 0]", mojolearn::Keywords{}, {FunctionArray{"sos", MOJOLEARN_DTYPE_F64, 1LL, 6LL, function_486_0_a0, {}}}, {FunctionExpect{"out", function_486_0_e0, 2, 1e-12, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"signal.welch", nullptr, false, "TypeError: welch() got an unexpected keyword argument 'bogus'",
                                 true, "scaling", mojolearn::Value("power"), "ValueError: Unknown scaling: 'power'",
                                 true, 1,
-                                {FunctionCase{"bindings/signal_door.mojo:1113-1118 `_average_mean` (average='median')", mojolearn::Keywords{{"average", mojolearn::Value("median")}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 8LL, 0LL, function_486_0_a0, {}}}, {}, "ValueError: mojolearn.signal.welch: average='median' is not available; use average='mean'"},
-                                 FunctionCase{"bindings/signal_door.mojo:1090-1093: an empty list is the window's values, refused 'window must not be empty' (the lane read an empty list's address 0 as None and refused it as NoneType)", mojolearn::Keywords{{"window", mojolearn::Value::numbers({})}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 8LL, 0LL, function_486_1_a0, {}}}, {}, "ValueError: window must not be empty"}}});
+                                {FunctionCase{"bindings/signal_door.mojo:1113-1118 `_average_mean` (average='median')", mojolearn::Keywords{{"average", mojolearn::Value("median")}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 8LL, 0LL, function_487_0_a0, {}}}, {}, "ValueError: mojolearn.signal.welch: average='median' is not available; use average='mean'"},
+                                 FunctionCase{"bindings/signal_door.mojo:1090-1093: an empty list is the window's values, refused 'window must not be empty' (the lane read an empty list's address 0 as None and refused it as NoneType)", mojolearn::Keywords{{"window", mojolearn::Value::numbers({})}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 8LL, 0LL, function_487_1_a0, {}}}, {}, "ValueError: window must not be empty"}}});
     out.push_back(FunctionEntry{"signal.periodogram", nullptr, false, "TypeError: periodogram() got an unexpected keyword argument 'bogus'",
                                 true, "detrend", mojolearn::Value("quadratic"), "ValueError: Trend type must be 'linear' or 'constant'.",
                                 true, 1,
-                                {FunctionCase{"the definition (scipy.signal.periodogram, scaling 'spectrum', boxcar, no detrend): x = ones(4): rfftfreq(4) = [0, 0.25, 0.5]; |fft|^2 / (sum w)^2 = [1, 0, 0], the DC and Nyquist bins not doubled", mojolearn::Keywords{{"detrend", mojolearn::Value(false)}, {"scaling", mojolearn::Value("spectrum")}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_487_0_a0, {}}}, {FunctionExpect{"f", function_487_0_e0, 3, 1e-12, nullptr, -1, false, {}}, FunctionExpect{"Pxx", function_487_0_e1, 3, 1e-06, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"the definition (scipy.signal.periodogram, scaling 'spectrum', boxcar, no detrend): x = ones(4): rfftfreq(4) = [0, 0.25, 0.5]; |fft|^2 / (sum w)^2 = [1, 0, 0], the DC and Nyquist bins not doubled", mojolearn::Keywords{{"detrend", mojolearn::Value(false)}, {"scaling", mojolearn::Value("spectrum")}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_488_0_a0, {}}}, {FunctionExpect{"f", function_488_0_e0, 3, 1e-12, nullptr, -1, false, {}}, FunctionExpect{"Pxx", function_488_0_e1, 3, 1e-06, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"signal.stft", nullptr, false, "TypeError: stft() got an unexpected keyword argument 'bogus'",
                                 true, "boundary", mojolearn::Value("wrap"), "ValueError: Unknown boundary option 'wrap', must be one of: ['even', 'odd', 'constant', 'zeros', None]",
                                 true, 1,
-                                {FunctionCase{"bindings/signal_door.mojo:1247-1248 (detrend with a boundary extension)", mojolearn::Keywords{{"detrend", mojolearn::Value("constant")}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 8LL, 0LL, function_488_0_a0, {}}}, {}, "ValueError: mojolearn.signal.stft: detrend is available with boundary=None only"},
-                                 FunctionCase{"the definition (scipy.signal.stft, scaling 'spectrum' = 1 / sum(w)): x = ones(4), boxcar, nperseg 4, noverlap 0, boundary None, padded False: one segment, rfft = [4, 0, 0], scaled by 1 / 4 = [1, 0, 0]; f = rfftfreq(4) = [0, 0.25, 0.5]; t = [nperseg / 2] / fs = [2]. Zxx is complex64 (Python's dtype; the lane returned float32 pairs), read as its (re, im) parts", mojolearn::Keywords{{"window", mojolearn::Value("boxcar")}, {"nperseg", mojolearn::Value(std::int64_t(4LL))}, {"noverlap", mojolearn::Value(std::int64_t(0LL))}, {"boundary", mojolearn::Value(mojolearn::none)}, {"padded", mojolearn::Value(false)}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_488_1_a0, {}}}, {FunctionExpect{"f", function_488_1_e0, 3, 1e-12, nullptr, -1, false, {}}, FunctionExpect{"t", function_488_1_e1, 1, 1e-12, nullptr, -1, false, {}}, FunctionExpect{"Zxx", function_488_1_e2, 6, 1e-06, nullptr, MOJOLEARN_DTYPE_C64, false, {}}}, nullptr}}});
+                                {FunctionCase{"bindings/signal_door.mojo:1247-1248 (detrend with a boundary extension)", mojolearn::Keywords{{"detrend", mojolearn::Value("constant")}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 8LL, 0LL, function_489_0_a0, {}}}, {}, "ValueError: mojolearn.signal.stft: detrend is available with boundary=None only"},
+                                 FunctionCase{"the definition (scipy.signal.stft, scaling 'spectrum' = 1 / sum(w)): x = ones(4), boxcar, nperseg 4, noverlap 0, boundary None, padded False: one segment, rfft = [4, 0, 0], scaled by 1 / 4 = [1, 0, 0]; f = rfftfreq(4) = [0, 0.25, 0.5]; t = [nperseg / 2] / fs = [2]. Zxx is complex64 (Python's dtype; the lane returned float32 pairs), read as its (re, im) parts", mojolearn::Keywords{{"window", mojolearn::Value("boxcar")}, {"nperseg", mojolearn::Value(std::int64_t(4LL))}, {"noverlap", mojolearn::Value(std::int64_t(0LL))}, {"boundary", mojolearn::Value(mojolearn::none)}, {"padded", mojolearn::Value(false)}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_489_1_a0, {}}}, {FunctionExpect{"f", function_489_1_e0, 3, 1e-12, nullptr, -1, false, {}}, FunctionExpect{"t", function_489_1_e1, 1, 1e-12, nullptr, -1, false, {}}, FunctionExpect{"Zxx", function_489_1_e2, 6, 1e-06, nullptr, MOJOLEARN_DTYPE_C64, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"signal.istft", nullptr, false, "TypeError: istft() got an unexpected keyword argument 'bogus'",
                                 true, "scaling", mojolearn::Value("density"), "ValueError: Parameter scaling='density' not in ['spectrum', 'psd']!",
                                 true, 1,
-                                {FunctionCase{"bindings/signal_door.mojo:1358-1360 (input_onesided=False)", mojolearn::Keywords{{"input_onesided", mojolearn::Value(false)}}, {FunctionArray{"Zxx", MOJOLEARN_DTYPE_F32, 3LL, 2LL, function_489_0_a0, {}}}, {}, "ValueError: mojolearn.signal.istft: input_onesided=False is not available; pass the one-sided STFT of a real signal"},
-                                 FunctionCase{"bindings/signal_door.mojo:1371 -> bindings/x_fft_door.mojo:227-230 (`_admit_input`, _WANT_COMPLEX_ONLY, pairs False): a real Zxx is refused (the lane took a float array whose last axis is 2 as (re, im) pairs, a form Python's istft does not have)", mojolearn::Keywords{}, {FunctionArray{"Zxx", MOJOLEARN_DTYPE_F32, 3LL, 2LL, function_489_1_a0, {}}}, {}, "TypeError: mojolearn.fft.istft: a is real ('<f4'); this transform takes complex coefficients (complex64), or float32 (re, im) pairs with pairs=True"}}});
+                                {FunctionCase{"bindings/signal_door.mojo:1358-1360 (input_onesided=False)", mojolearn::Keywords{{"input_onesided", mojolearn::Value(false)}}, {FunctionArray{"Zxx", MOJOLEARN_DTYPE_F32, 3LL, 2LL, function_490_0_a0, {}}}, {}, "ValueError: mojolearn.signal.istft: input_onesided=False is not available; pass the one-sided STFT of a real signal"},
+                                 FunctionCase{"bindings/signal_door.mojo:1371 -> bindings/x_fft_door.mojo:227-230 (`_admit_input`, _WANT_COMPLEX_ONLY, pairs False): a real Zxx is refused (the lane took a float array whose last axis is 2 as (re, im) pairs, a form Python's istft does not have)", mojolearn::Keywords{}, {FunctionArray{"Zxx", MOJOLEARN_DTYPE_F32, 3LL, 2LL, function_490_1_a0, {}}}, {}, "TypeError: mojolearn.fft.istft: a is real ('<f4'); this transform takes complex coefficients (complex64), or float32 (re, im) pairs with pairs=True"}}});
     out.push_back(FunctionEntry{"signal.spectrogram", nullptr, false, "TypeError: spectrogram() got an unexpected keyword argument 'bogus'",
                                 true, "mode", mojolearn::Value("power"), "ValueError: unknown value for mode power, must be one of ['psd', 'complex', 'magnitude', 'angle', 'phase']",
                                 true, 1,
-                                {FunctionCase{"bindings/signal_door.mojo:1274-1277 (mode='complex')", mojolearn::Keywords{{"mode", mojolearn::Value("complex")}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 8LL, 0LL, function_490_0_a0, {}}}, {}, "ValueError: mojolearn.signal.spectrogram: mode='complex' is not available; use mode='psd' (or stft for the complex values)"}}});
+                                {FunctionCase{"bindings/signal_door.mojo:1274-1277 (mode='complex')", mojolearn::Keywords{{"mode", mojolearn::Value("complex")}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 8LL, 0LL, function_491_0_a0, {}}}, {}, "ValueError: mojolearn.signal.spectrogram: mode='complex' is not available; use mode='psd' (or stft for the complex values)"}}});
     out.push_back(FunctionEntry{"signal.csd", nullptr, false, "TypeError: csd() got an unexpected keyword argument 'bogus'",
                                 true, "average", mojolearn::Value("mode"), "ValueError: average must be \"median\" or \"mean\", got mode",
                                 true, 2,
-                                {FunctionCase{"bindings/signal_door.mojo:1314-1321 (x and y of different shapes)", mojolearn::Keywords{}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_491_0_a0, {}}, FunctionArray{"y", MOJOLEARN_DTYPE_F32, 3LL, 0LL, function_491_0_a1, {}}}, {}, "ValueError: mojolearn.signal.csd: x and y must have the same shape, got (4,) and (3,)"},
-                                 FunctionCase{"the definition (scipy.signal.csd, scaling 'spectrum' = 1 / sum(w)^2, detrend False): x = y = ones(4), boxcar, nperseg 4 (noverlap 2: one segment, (4 - 2) // 2): conj(X) Y / 16 = [16, 0, 0] / 16; the one-sided doubling of bins 1 .. -2 (even nfft) leaves [1, 0, 0]; Pxy complex64 (Python's), read as (re, im) parts", mojolearn::Keywords{{"window", mojolearn::Value("boxcar")}, {"nperseg", mojolearn::Value(std::int64_t(4LL))}, {"detrend", mojolearn::Value(false)}, {"scaling", mojolearn::Value("spectrum")}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_491_1_a0, {}}, FunctionArray{"y", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_491_1_a1, {}}}, {FunctionExpect{"f", function_491_1_e0, 3, 1e-12, nullptr, -1, false, {}}, FunctionExpect{"Pxy", function_491_1_e1, 6, 1e-06, nullptr, MOJOLEARN_DTYPE_C64, false, {}}}, nullptr}}});
+                                {FunctionCase{"bindings/signal_door.mojo:1314-1321 (x and y of different shapes)", mojolearn::Keywords{}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_492_0_a0, {}}, FunctionArray{"y", MOJOLEARN_DTYPE_F32, 3LL, 0LL, function_492_0_a1, {}}}, {}, "ValueError: mojolearn.signal.csd: x and y must have the same shape, got (4,) and (3,)"},
+                                 FunctionCase{"the definition (scipy.signal.csd, scaling 'spectrum' = 1 / sum(w)^2, detrend False): x = y = ones(4), boxcar, nperseg 4 (noverlap 2: one segment, (4 - 2) // 2): conj(X) Y / 16 = [16, 0, 0] / 16; the one-sided doubling of bins 1 .. -2 (even nfft) leaves [1, 0, 0]; Pxy complex64 (Python's), read as (re, im) parts", mojolearn::Keywords{{"window", mojolearn::Value("boxcar")}, {"nperseg", mojolearn::Value(std::int64_t(4LL))}, {"detrend", mojolearn::Value(false)}, {"scaling", mojolearn::Value("spectrum")}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_492_1_a0, {}}, FunctionArray{"y", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_492_1_a1, {}}}, {FunctionExpect{"f", function_492_1_e0, 3, 1e-12, nullptr, -1, false, {}}, FunctionExpect{"Pxy", function_492_1_e1, 6, 1e-06, nullptr, MOJOLEARN_DTYPE_C64, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"signal.dwt", nullptr, false, "TypeError: dwt() got an unexpected keyword argument 'bogus'",
                                 true, "mode", mojolearn::Value("wrap"), "ValueError: Unknown mode name 'wrap'.",
                                 true, 1,
-                                {FunctionCase{"pywt.dwt([1, 1], 'haar') -> (array([1.41421356]), array([0.])): (1 + 1) / sqrt(2) and (1 - 1) / sqrt(2)", mojolearn::Keywords{{"wavelet", mojolearn::Value("haar")}}, {FunctionArray{"data", MOJOLEARN_DTYPE_F32, 2LL, 0LL, function_492_0_a0, {}}}, {FunctionExpect{"cA", function_492_0_e0, 1, 1e-06, nullptr, -1, false, {}}, FunctionExpect{"cD", function_492_0_e1, 1, 1e-06, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"pywt.dwt([1, 1], 'haar') -> (array([1.41421356]), array([0.])): (1 + 1) / sqrt(2) and (1 - 1) / sqrt(2)", mojolearn::Keywords{{"wavelet", mojolearn::Value("haar")}}, {FunctionArray{"data", MOJOLEARN_DTYPE_F32, 2LL, 0LL, function_493_0_a0, {}}}, {FunctionExpect{"cA", function_493_0_e0, 1, 1e-06, nullptr, -1, false, {}}, FunctionExpect{"cD", function_493_0_e1, 1, 1e-06, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"signal.idwt", nullptr, false, "TypeError: idwt() got an unexpected keyword argument 'bogus'",
                                 true, "wavelet", mojolearn::Value(std::int64_t(4LL)), "TypeError: mojolearn.signal.idwt: wavelet must be a wavelet name (str), got 4",
                                 true, 0,
-                                {FunctionCase{"pywt.idwt([sqrt(2)], [0], 'haar') -> [1, 1] (the inverse of the dwt case)", mojolearn::Keywords{{"wavelet", mojolearn::Value("haar")}}, {FunctionArray{"cA", MOJOLEARN_DTYPE_F32, 1LL, 0LL, function_493_0_a0, {}}, FunctionArray{"cD", MOJOLEARN_DTYPE_F32, 1LL, 0LL, function_493_0_a1, {}}}, {FunctionExpect{"y", function_493_0_e0, 2, 1e-06, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"pywt.idwt([sqrt(2)], None, 'haar') -> [1, 1] (bindings/signal_door.mojo:1638-1644: cD None is zeros of cA's shape; C: cD not given)", mojolearn::Keywords{{"wavelet", mojolearn::Value("haar")}}, {FunctionArray{"cA", MOJOLEARN_DTYPE_F32, 1LL, 0LL, function_493_1_a0, {}}}, {FunctionExpect{"y", function_493_1_e0, 2, 1e-06, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"pywt.idwt([sqrt(2)], [0], 'haar') -> [1, 1] (the inverse of the dwt case)", mojolearn::Keywords{{"wavelet", mojolearn::Value("haar")}}, {FunctionArray{"cA", MOJOLEARN_DTYPE_F32, 1LL, 0LL, function_494_0_a0, {}}, FunctionArray{"cD", MOJOLEARN_DTYPE_F32, 1LL, 0LL, function_494_0_a1, {}}}, {FunctionExpect{"y", function_494_0_e0, 2, 1e-06, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"pywt.idwt([sqrt(2)], None, 'haar') -> [1, 1] (bindings/signal_door.mojo:1638-1644: cD None is zeros of cA's shape; C: cD not given)", mojolearn::Keywords{{"wavelet", mojolearn::Value("haar")}}, {FunctionArray{"cA", MOJOLEARN_DTYPE_F32, 1LL, 0LL, function_494_1_a0, {}}}, {FunctionExpect{"y", function_494_1_e0, 2, 1e-06, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"signal.wavedec", nullptr, false, "TypeError: wavedec() got an unexpected keyword argument 'bogus'",
                                 true, "level", mojolearn::Value(2.0), "TypeError: mojolearn.signal.wavedec: level must be an integer, got 2.0",
                                 true, 1,
-                                {FunctionCase{"pywt.wavedec([1, 1, 1, 1], 'haar', level=2) -> [array([2.]), array([0.]), array([0., 0.])]: level 1 cA = [sqrt 2, sqrt 2], cD = [0, 0]; level 2 cA = [2], cD = [0]; Python's list order [cA_2, cD_2, cD_1] = the fields coeffs_0, coeffs_1, coeffs_2 (the lane's one block and lengths are gone)", mojolearn::Keywords{{"wavelet", mojolearn::Value("haar")}, {"level", mojolearn::Value(std::int64_t(2LL))}}, {FunctionArray{"data", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_494_0_a0, {}}}, {FunctionExpect{"coeffs_0", function_494_0_e0, 1, 1e-06, nullptr, -1, false, {}}, FunctionExpect{"coeffs_1", function_494_0_e1, 1, 1e-06, nullptr, -1, false, {}}, FunctionExpect{"coeffs_2", function_494_0_e2, 2, 1e-06, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"pywt.wavedec([1, 1, 1, 1], 'haar', level=2) -> [array([2.]), array([0.]), array([0., 0.])]: level 1 cA = [sqrt 2, sqrt 2], cD = [0, 0]; level 2 cA = [2], cD = [0]; Python's list order [cA_2, cD_2, cD_1] = the fields coeffs_0, coeffs_1, coeffs_2 (the lane's one block and lengths are gone)", mojolearn::Keywords{{"wavelet", mojolearn::Value("haar")}, {"level", mojolearn::Value(std::int64_t(2LL))}}, {FunctionArray{"data", MOJOLEARN_DTYPE_F32, 4LL, 0LL, function_495_0_a0, {}}}, {FunctionExpect{"coeffs_0", function_495_0_e0, 1, 1e-06, nullptr, -1, false, {}}, FunctionExpect{"coeffs_1", function_495_0_e1, 1, 1e-06, nullptr, -1, false, {}}, FunctionExpect{"coeffs_2", function_495_0_e2, 2, 1e-06, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"signal.waverec", nullptr, false, "TypeError: waverec() got an unexpected keyword argument 'bogus'",
                                 true, "mode", mojolearn::Value("wrap"), "ValueError: Unknown mode name 'wrap'.",
                                 true, 1,
-                                {FunctionCase{"pywt.waverec([[2.], [0.], [0., 0.]], 'haar') -> [1, 1, 1, 1]: the wavedec case's fields given back in order as the ARRAY LIST coeffs (the key once per array); level 2: idwt([2], [0]) = [sqrt 2, sqrt 2]; level 1: idwt([sqrt 2, sqrt 2], [0, 0]) = [1, 1, 1, 1]", mojolearn::Keywords{{"wavelet", mojolearn::Value("haar")}}, {FunctionArray{"coeffs", MOJOLEARN_DTYPE_F32, 1LL, 0LL, function_495_0_a0, {}}, FunctionArray{"coeffs", MOJOLEARN_DTYPE_F32, 1LL, 0LL, function_495_0_a1, {}}, FunctionArray{"coeffs", MOJOLEARN_DTYPE_F32, 2LL, 0LL, function_495_0_a2, {}}}, {FunctionExpect{"out", function_495_0_e0, 4, 1e-06, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"bindings/signal_door.mojo:1689-1690: a detail whose length is neither cA's nor cA's minus one is refused (the lane's flat block checked only the total)", mojolearn::Keywords{{"wavelet", mojolearn::Value("haar")}}, {FunctionArray{"coeffs", MOJOLEARN_DTYPE_F32, 1LL, 0LL, function_495_1_a0, {}}, FunctionArray{"coeffs", MOJOLEARN_DTYPE_F32, 3LL, 0LL, function_495_1_a1, {}}}, {}, "ValueError: coefficient shape mismatch"}}});
+                                {FunctionCase{"pywt.waverec([[2.], [0.], [0., 0.]], 'haar') -> [1, 1, 1, 1]: the wavedec case's fields given back in order as the ARRAY LIST coeffs (the key once per array); level 2: idwt([2], [0]) = [sqrt 2, sqrt 2]; level 1: idwt([sqrt 2, sqrt 2], [0, 0]) = [1, 1, 1, 1]", mojolearn::Keywords{{"wavelet", mojolearn::Value("haar")}}, {FunctionArray{"coeffs", MOJOLEARN_DTYPE_F32, 1LL, 0LL, function_496_0_a0, {}}, FunctionArray{"coeffs", MOJOLEARN_DTYPE_F32, 1LL, 0LL, function_496_0_a1, {}}, FunctionArray{"coeffs", MOJOLEARN_DTYPE_F32, 2LL, 0LL, function_496_0_a2, {}}}, {FunctionExpect{"out", function_496_0_e0, 4, 1e-06, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"bindings/signal_door.mojo:1689-1690: a detail whose length is neither cA's nor cA's minus one is refused (the lane's flat block checked only the total)", mojolearn::Keywords{{"wavelet", mojolearn::Value("haar")}}, {FunctionArray{"coeffs", MOJOLEARN_DTYPE_F32, 1LL, 0LL, function_496_1_a0, {}}, FunctionArray{"coeffs", MOJOLEARN_DTYPE_F32, 3LL, 0LL, function_496_1_a1, {}}}, {}, "ValueError: coefficient shape mismatch"}}});
     out.push_back(FunctionEntry{"signal.cwt", nullptr, false, "TypeError: cwt() got an unexpected keyword argument 'bogus'",
                                 true, "method", mojolearn::Value("fft"), "ValueError: mojolearn.signal.cwt: method='fft' is not available; use method='conv'",
                                 true, 1,
-                                {FunctionCase{"bindings/signal_door.mojo:1916-1918 (a scale that is not positive)", mojolearn::Keywords{{"scales", mojolearn::Value::numbers({1.0, 0.0})}, {"wavelet", mojolearn::Value("morl")}}, {FunctionArray{"data", MOJOLEARN_DTYPE_F32, 8LL, 0LL, function_496_0_a0, {}}}, {}, "ValueError: `scales` must only include positive values"}}});
+                                {FunctionCase{"bindings/signal_door.mojo:1916-1918 (a scale that is not positive)", mojolearn::Keywords{{"scales", mojolearn::Value::numbers({1.0, 0.0})}, {"wavelet", mojolearn::Value("morl")}}, {FunctionArray{"data", MOJOLEARN_DTYPE_F32, 8LL, 0LL, function_497_0_a0, {}}}, {}, "ValueError: `scales` must only include positive values"}}});
     out.push_back(FunctionEntry{"signal.cusum", nullptr, false, "TypeError: cusum() got an unexpected keyword argument 'bogus'",
                                 true, "target", mojolearn::Value(mojolearn::none), "TypeError: mojolearn.signal.cusum: target must be a real number, got None",
                                 true, 1,
-                                {FunctionCase{"bindings/mojolearn/_signal_api.py:956-957: s_pos[t] = max(0, s_pos[t-1] + x[t] - target - k), s_neg[t] = max(0, s_neg[t-1] + target - x[t] - k)", mojolearn::Keywords{}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 3LL, 0LL, function_497_0_a0, {}}}, {FunctionExpect{"s_pos", function_497_0_e0, 3, 0.0, nullptr, -1, false, {}}, FunctionExpect{"s_neg", function_497_0_e1, 3, 0.0, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"bindings/mojolearn/_signal_api.py:956-957: s_pos[t] = max(0, s_pos[t-1] + x[t] - target - k), s_neg[t] = max(0, s_neg[t-1] + target - x[t] - k)", mojolearn::Keywords{}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 3LL, 0LL, function_498_0_a0, {}}}, {FunctionExpect{"s_pos", function_498_0_e0, 3, 0.0, nullptr, -1, false, {}}, FunctionExpect{"s_neg", function_498_0_e1, 3, 0.0, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"signal.online_changepoint_detection", nullptr, false, "TypeError: online_changepoint_detection() got an unexpected keyword argument 'bogus'",
                                 true, "lam", mojolearn::Value("many"), "TypeError: mojolearn.signal.online_changepoint_detection: lam must be a real number, got 'many'",
                                 true, 1,
-                                {FunctionCase{"bindings/signal_door.mojo:2079-2081 (lam below 1)", mojolearn::Keywords{{"lam", mojolearn::Value(double(0.5))}}, {FunctionArray{"data", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_498_0_a0, {}}}, {}, "ValueError: mojolearn.signal.online_changepoint_detection: lam must be at least 1 and alpha, beta, kappa positive"}}});
+                                {FunctionCase{"bindings/signal_door.mojo:2079-2081 (lam below 1)", mojolearn::Keywords{{"lam", mojolearn::Value(double(0.5))}}, {FunctionArray{"data", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_499_0_a0, {}}}, {}, "ValueError: mojolearn.signal.online_changepoint_detection: lam must be at least 1 and alpha, beta, kappa positive"}}});
     out.push_back(FunctionEntry{"signal.csd_array_multitaper", nullptr, false, "TypeError: csd_array_multitaper() got an unexpected keyword argument 'bogus'",
                                 true, "bandwidth", mojolearn::Value(-2.0), "ValueError: csd_array_multitaper: bandwidth must be positive or None, got -2.0",
                                 true, 1,
-                                {FunctionCase{"MNE _prepare_csd_array: tmax <= tmin is refused in its words before any spectrum", mojolearn::Keywords{{"sfreq", mojolearn::Value(double(64.0))}, {"tmin", mojolearn::Value(double(0.5))}, {"tmax", mojolearn::Value(double(0.1))}}, {FunctionArray{"X", MOJOLEARN_DTYPE_F32, 1LL, 64LL, function_499_0_a0, {std::int64_t(1LL), std::int64_t(1LL), std::int64_t(64LL)}}}, {}, "ValueError: tmax must be larger than tmin"},
-                                 FunctionCase{"numpy's rfft refusal of n_fft < 1 (its words), reached after the window", mojolearn::Keywords{{"sfreq", mojolearn::Value(double(64.0))}, {"n_fft", mojolearn::Value(std::int64_t(0LL))}}, {FunctionArray{"X", MOJOLEARN_DTYPE_F32, 1LL, 64LL, function_499_1_a0, {std::int64_t(1LL), std::int64_t(1LL), std::int64_t(64LL)}}}, {}, "ValueError: Invalid number of FFT data points (0) specified."}}});
+                                {FunctionCase{"MNE _prepare_csd_array: tmax <= tmin is refused in its words before any spectrum", mojolearn::Keywords{{"sfreq", mojolearn::Value(double(64.0))}, {"tmin", mojolearn::Value(double(0.5))}, {"tmax", mojolearn::Value(double(0.1))}}, {FunctionArray{"X", MOJOLEARN_DTYPE_F32, 1LL, 64LL, function_500_0_a0, {std::int64_t(1LL), std::int64_t(1LL), std::int64_t(64LL)}}}, {}, "ValueError: tmax must be larger than tmin"},
+                                 FunctionCase{"numpy's rfft refusal of n_fft < 1 (its words), reached after the window", mojolearn::Keywords{{"sfreq", mojolearn::Value(double(64.0))}, {"n_fft", mojolearn::Value(std::int64_t(0LL))}}, {FunctionArray{"X", MOJOLEARN_DTYPE_F32, 1LL, 64LL, function_500_1_a0, {std::int64_t(1LL), std::int64_t(1LL), std::int64_t(64LL)}}}, {}, "ValueError: Invalid number of FFT data points (0) specified."}}});
     out.push_back(FunctionEntry{"signal.coherence_multitaper", nullptr, false, "TypeError: coherence_multitaper() got an unexpected keyword argument 'bogus'",
                                 true, "sfreq", mojolearn::Value("bogus"), "TypeError: coherence_multitaper: sfreq must be a real number, got 'bogus'",
                                 true, 1,
-                                {FunctionCase{"lane VERIFY-COVER: two epochs of two channels of 16 samples at 100 Hz, quarter-rate tones of different phase and amplitude on different ramps", mojolearn::Keywords{{"sfreq", mojolearn::Value(double(100.0))}}, {FunctionArray{"X", MOJOLEARN_DTYPE_F32, 2LL, 32LL, function_500_0_a0, {std::int64_t(2LL), std::int64_t(2LL), std::int64_t(16LL)}}}, {}, nullptr}}});
+                                {FunctionCase{"lane VERIFY-COVER: two epochs of two channels of 16 samples at 100 Hz, quarter-rate tones of different phase and amplitude on different ramps", mojolearn::Keywords{{"sfreq", mojolearn::Value(double(100.0))}}, {FunctionArray{"X", MOJOLEARN_DTYPE_F32, 2LL, 32LL, function_501_0_a0, {std::int64_t(2LL), std::int64_t(2LL), std::int64_t(16LL)}}}, {}, nullptr}}});
     out.push_back(FunctionEntry{"signal.tfr_array_multitaper", nullptr, false, "TypeError: tfr_array_multitaper() got an unexpected keyword argument 'bogus'",
                                 true, "time_bandwidth", mojolearn::Value(1.5), "ValueError: time_bandwidth should be >= 2.0 for good tapers",
                                 true, 2,
-                                {FunctionCase{"MNE _compute_tfr: freqs above sfreq / 2 are refused, its words with one decimal (sfreq 100: 50.0 Hz; freqs.max() 60.0)", mojolearn::Keywords{{"sfreq", mojolearn::Value(double(100.0))}, {"output", mojolearn::Value("power")}}, {FunctionArray{"data", MOJOLEARN_DTYPE_F32, 1LL, 8LL, function_501_0_a0, {std::int64_t(1LL), std::int64_t(1LL), std::int64_t(8LL)}}, FunctionArray{"freqs", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_501_0_a1, {}}}, {}, "ValueError: Cannot compute freq above Nyquist freq of the data (50.0 Hz), got 60.0 Hz"},
-                                 FunctionCase{"MNE _make_dpss: time_bandwidth < 2 is refused in its words", mojolearn::Keywords{{"sfreq", mojolearn::Value(double(100.0))}, {"time_bandwidth", mojolearn::Value(double(1.5))}, {"output", mojolearn::Value("power")}}, {FunctionArray{"data", MOJOLEARN_DTYPE_F32, 1LL, 8LL, function_501_1_a0, {std::int64_t(1LL), std::int64_t(1LL), std::int64_t(8LL)}}, FunctionArray{"freqs", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_501_1_a1, {}}}, {}, "ValueError: time_bandwidth should be >= 2.0 for good tapers"}}});
+                                {FunctionCase{"MNE _compute_tfr: freqs above sfreq / 2 are refused, its words with one decimal (sfreq 100: 50.0 Hz; freqs.max() 60.0)", mojolearn::Keywords{{"sfreq", mojolearn::Value(double(100.0))}, {"output", mojolearn::Value("power")}}, {FunctionArray{"data", MOJOLEARN_DTYPE_F32, 1LL, 8LL, function_502_0_a0, {std::int64_t(1LL), std::int64_t(1LL), std::int64_t(8LL)}}, FunctionArray{"freqs", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_502_0_a1, {}}}, {}, "ValueError: Cannot compute freq above Nyquist freq of the data (50.0 Hz), got 60.0 Hz"},
+                                 FunctionCase{"MNE _make_dpss: time_bandwidth < 2 is refused in its words", mojolearn::Keywords{{"sfreq", mojolearn::Value(double(100.0))}, {"time_bandwidth", mojolearn::Value(double(1.5))}, {"output", mojolearn::Value("power")}}, {FunctionArray{"data", MOJOLEARN_DTYPE_F32, 1LL, 8LL, function_502_1_a0, {std::int64_t(1LL), std::int64_t(1LL), std::int64_t(8LL)}}, FunctionArray{"freqs", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_502_1_a1, {}}}, {}, "ValueError: time_bandwidth should be >= 2.0 for good tapers"}}});
     out.push_back(FunctionEntry{"signal.multitaper_jackknife", nullptr, false, "TypeError: multitaper_jackknife() got an unexpected keyword argument 'bogus'",
                                 true, "sfreq", mojolearn::Value("bogus"), "TypeError: multitaper_jackknife: sfreq must be a real number, got 'bogus'",
                                 true, 1,
-                                {FunctionCase{"the schema's alpha bound (core/schema/functions/signal_cross.json multitaper_jackknife.alpha.max), raised before the size call", mojolearn::Keywords{{"sfreq", mojolearn::Value(double(64.0))}, {"alpha", mojolearn::Value(double(1.5))}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 1LL, 8LL, function_502_0_a0, {}}}, {}, "ValueError: multitaper_jackknife: alpha must be in (0, 1), got 1.5"}}});
+                                {FunctionCase{"the schema's alpha bound (core/schema/functions/signal_cross.json multitaper_jackknife.alpha.max), raised before the size call", mojolearn::Keywords{{"sfreq", mojolearn::Value(double(64.0))}, {"alpha", mojolearn::Value(double(1.5))}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 1LL, 8LL, function_503_0_a0, {}}}, {}, "ValueError: multitaper_jackknife: alpha must be in (0, 1), got 1.5"}}});
     out.push_back(FunctionEntry{"signal.covariances", nullptr, false, "TypeError: covariances() got an unexpected keyword argument 'bogus'",
                                 true, "estimator", mojolearn::Value("sch"), "NotImplementedError: covariances: estimator='sch' (Schaefer-Strimmer) is not served yet; use 'lwf', 'oas', 'cov', 'scm' or 'corr'",
                                 true, 1,
-                                {FunctionCase{"derivation (pyriemann covariance_scm: X X' / T): one epoch, ch0 = [1,-1,1,-1], ch1 = [1,1,-1,-1] (orthogonal, |ch|^2 = 4): [[4, 0], [0, 4]] / 4 = I", mojolearn::Keywords{{"estimator", mojolearn::Value("scm")}}, {FunctionArray{"X", MOJOLEARN_DTYPE_F32, 1LL, 8LL, function_503_0_a0, {std::int64_t(1LL), std::int64_t(2LL), std::int64_t(4LL)}}}, {FunctionExpect{"covmats", function_503_0_e0, 4, 1e-06, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"derivation (np.cov: centred (both channels have mean 0), divisor T - 1 = 3): [[4, 0], [0, 4]] / 3", mojolearn::Keywords{{"estimator", mojolearn::Value("cov")}}, {FunctionArray{"X", MOJOLEARN_DTYPE_F32, 1LL, 8LL, function_503_1_a0, {std::int64_t(1LL), std::int64_t(2LL), std::int64_t(4LL)}}}, {FunctionExpect{"covmats", function_503_1_e0, 4, 1e-06, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"derivation (np.corrcoef): C_ab / sqrt(C_aa C_bb) of a diagonal covariance with equal diagonal: I", mojolearn::Keywords{{"estimator", mojolearn::Value("corr")}}, {FunctionArray{"X", MOJOLEARN_DTYPE_F32, 1LL, 8LL, function_503_2_a0, {std::int64_t(1LL), std::int64_t(2LL), std::int64_t(4LL)}}}, {FunctionExpect{"covmats", function_503_2_e0, 4, 1e-06, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"the schema's refusal of an estimator Mojolearn does not serve yet (core/schema/functions/signal_cross.json covariances.estimator.refused)", mojolearn::Keywords{{"estimator", mojolearn::Value("sch")}}, {FunctionArray{"X", MOJOLEARN_DTYPE_F32, 1LL, 8LL, function_503_3_a0, {std::int64_t(1LL), std::int64_t(2LL), std::int64_t(4LL)}}}, {}, "NotImplementedError: covariances: estimator='sch' (Schaefer-Strimmer) is not served yet; use 'lwf', 'oas', 'cov', 'scm' or 'corr'"}}});
+                                {FunctionCase{"derivation (pyriemann covariance_scm: X X' / T): one epoch, ch0 = [1,-1,1,-1], ch1 = [1,1,-1,-1] (orthogonal, |ch|^2 = 4): [[4, 0], [0, 4]] / 4 = I", mojolearn::Keywords{{"estimator", mojolearn::Value("scm")}}, {FunctionArray{"X", MOJOLEARN_DTYPE_F32, 1LL, 8LL, function_504_0_a0, {std::int64_t(1LL), std::int64_t(2LL), std::int64_t(4LL)}}}, {FunctionExpect{"covmats", function_504_0_e0, 4, 1e-06, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"derivation (np.cov: centred (both channels have mean 0), divisor T - 1 = 3): [[4, 0], [0, 4]] / 3", mojolearn::Keywords{{"estimator", mojolearn::Value("cov")}}, {FunctionArray{"X", MOJOLEARN_DTYPE_F32, 1LL, 8LL, function_504_1_a0, {std::int64_t(1LL), std::int64_t(2LL), std::int64_t(4LL)}}}, {FunctionExpect{"covmats", function_504_1_e0, 4, 1e-06, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"derivation (np.corrcoef): C_ab / sqrt(C_aa C_bb) of a diagonal covariance with equal diagonal: I", mojolearn::Keywords{{"estimator", mojolearn::Value("corr")}}, {FunctionArray{"X", MOJOLEARN_DTYPE_F32, 1LL, 8LL, function_504_2_a0, {std::int64_t(1LL), std::int64_t(2LL), std::int64_t(4LL)}}}, {FunctionExpect{"covmats", function_504_2_e0, 4, 1e-06, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"the schema's refusal of an estimator Mojolearn does not serve yet (core/schema/functions/signal_cross.json covariances.estimator.refused)", mojolearn::Keywords{{"estimator", mojolearn::Value("sch")}}, {FunctionArray{"X", MOJOLEARN_DTYPE_F32, 1LL, 8LL, function_504_3_a0, {std::int64_t(1LL), std::int64_t(2LL), std::int64_t(4LL)}}}, {}, "NotImplementedError: covariances: estimator='sch' (Schaefer-Strimmer) is not served yet; use 'lwf', 'oas', 'cov', 'scm' or 'corr'"}}});
     out.push_back(FunctionEntry{"signal.dpss", nullptr, false, "TypeError: dpss() got an unexpected keyword argument 'bogus'",
                                 true, "NW", mojolearn::Value(300.0), "ValueError: NW must be less than M/2.",
                                 true, 0,
-                                {FunctionCase{"derivation (scipy.signal.windows.dpss): M = 2, NW = 0.5: the tridiagonal matrix [[a, 1/2], [1/2, a]], a = cos(pi / 2) / 4; its largest eigenvalue a + 1/2 has the eigenvector (1, 1) / sqrt(2) (positive sum: SciPy's sign); Kmax = 1 so norm None is 2 (unit energy)", mojolearn::Keywords{{"M", mojolearn::Value(std::int64_t(2LL))}, {"NW", mojolearn::Value(double(0.5))}, {"Kmax", mojolearn::Value(std::int64_t(1LL))}}, {}, {FunctionExpect{"windows", function_504_0_e0, 2, 1e-12, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"derivation (scipy.signal.windows.dpss): M = 2, NW = 0.5, Kmax None: norm 'approximate', the taper (1, 1) / sqrt(2) divided by its largest value (1, 1), M even, times M^2 / (M^2 + NW) = 4 / 4.5", mojolearn::Keywords{{"M", mojolearn::Value(std::int64_t(2LL))}, {"NW", mojolearn::Value(double(0.5))}}, {}, {FunctionExpect{"window", function_504_1_e0, 2, 1e-12, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"scipy.signal.windows.dpss's length guard (_len_guards): M = 1 returns ones(1) before any other check", mojolearn::Keywords{{"M", mojolearn::Value(std::int64_t(1LL))}, {"NW", mojolearn::Value(double(4.0))}}, {}, {FunctionExpect{"window", function_504_2_e0, 1, 0.0, nullptr, -1, false, {}}}, nullptr},
+                                {FunctionCase{"derivation (scipy.signal.windows.dpss): M = 2, NW = 0.5: the tridiagonal matrix [[a, 1/2], [1/2, a]], a = cos(pi / 2) / 4; its largest eigenvalue a + 1/2 has the eigenvector (1, 1) / sqrt(2) (positive sum: SciPy's sign); Kmax = 1 so norm None is 2 (unit energy)", mojolearn::Keywords{{"M", mojolearn::Value(std::int64_t(2LL))}, {"NW", mojolearn::Value(double(0.5))}, {"Kmax", mojolearn::Value(std::int64_t(1LL))}}, {}, {FunctionExpect{"windows", function_505_0_e0, 2, 1e-12, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"derivation (scipy.signal.windows.dpss): M = 2, NW = 0.5, Kmax None: norm 'approximate', the taper (1, 1) / sqrt(2) divided by its largest value (1, 1), M even, times M^2 / (M^2 + NW) = 4 / 4.5", mojolearn::Keywords{{"M", mojolearn::Value(std::int64_t(2LL))}, {"NW", mojolearn::Value(double(0.5))}}, {}, {FunctionExpect{"window", function_505_1_e0, 2, 1e-12, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"scipy.signal.windows.dpss's length guard (_len_guards): M = 1 returns ones(1) before any other check", mojolearn::Keywords{{"M", mojolearn::Value(std::int64_t(1LL))}, {"NW", mojolearn::Value(double(4.0))}}, {}, {FunctionExpect{"window", function_505_2_e0, 1, 0.0, nullptr, -1, false, {}}}, nullptr},
                                  FunctionCase{"scipy/signal/windows/_windows.py dpss: raise ValueError(f'norm must be one of {known_norms}, got {norm}') with known_norms = (2, 'approximate', 'subsample')", mojolearn::Keywords{{"M", mojolearn::Value(std::int64_t(16LL))}, {"NW", mojolearn::Value(double(2.0))}, {"Kmax", mojolearn::Value(std::int64_t(2LL))}, {"norm", mojolearn::Value(std::int64_t(0LL))}}, {}, {}, "ValueError: norm must be one of (2, 'approximate', 'subsample'), got 0"},
                                  FunctionCase{"scipy/signal/windows/_windows.py dpss: if not 0 < Kmax <= M: raise ValueError('Kmax must be greater than 0 and less than M')", mojolearn::Keywords{{"M", mojolearn::Value(std::int64_t(16LL))}, {"NW", mojolearn::Value(double(2.0))}, {"Kmax", mojolearn::Value(std::int64_t(-1LL))}}, {}, {}, "ValueError: Kmax must be greater than 0 and less than M"}}});
     out.push_back(FunctionEntry{"signal.lombscargle", nullptr, false, "TypeError: lombscargle() got an unexpected keyword argument 'bogus'",
                                 true, "frequency_unit", mojolearn::Value("hertz"), "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got 'hertz'",
                                 true, 3,
-                                {FunctionCase{"derivation (scipy.signal.lombscargle, its equation numbers): t = 0, 1, 2, 3, y = cos(pi t / 2) = (1, 0, -1, 0), w = pi / 2, equal weights 1/4: CC = SS = 1/2, CS = 0, YC = 1/2, YS = 0, so a = 1, b = 0 and 2 (a YC + b YS) = 1; 'power' multiplies by N / 4 = 1", mojolearn::Keywords{}, {FunctionArray{"x", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_505_0_a0, {}}, FunctionArray{"y", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_505_0_a1, {}}, FunctionArray{"freqs", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_505_0_a2, {}}}, {FunctionExpect{"pgram", function_505_0_e0, 1, 1e-12, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"derivation (scipy.signal.lombscargle eq. 20): the same data in cycles (f = 1/4 cycle per unit of t, frequency_unit='cycles'), normalize=True: YY = 1/2, so 1 x 0.5 / YY = 1", mojolearn::Keywords{{"normalize", mojolearn::Value(true)}, {"frequency_unit", mojolearn::Value("cycles")}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_505_1_a0, {}}, FunctionArray{"y", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_505_1_a1, {}}, FunctionArray{"freqs", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_505_1_a2, {}}}, {FunctionExpect{"pgram", function_505_1_e0, 1, 1e-12, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"derivation (scipy.signal.lombscargle, normalize='amplitude'): the same data, (a + i b) e^{i tau} with the fit y = cos(w t) exact: amplitude 1, phase 0", mojolearn::Keywords{{"normalize", mojolearn::Value("amplitude")}, {"frequency_unit", mojolearn::Value("cycles")}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_505_2_a0, {}}, FunctionArray{"y", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_505_2_a1, {}}, FunctionArray{"freqs", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_505_2_a2, {}}}, {FunctionExpect{"amplitude", function_505_2_e0, 2, 1e-12, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"derivation (scipy.signal.lombscargle, its equation numbers): t = 0, 1, 2, 3, y = cos(pi t / 2) = (1, 0, -1, 0), w = pi / 2, equal weights 1/4: CC = SS = 1/2, CS = 0, YC = 1/2, YS = 0, so a = 1, b = 0 and 2 (a YC + b YS) = 1; 'power' multiplies by N / 4 = 1", mojolearn::Keywords{}, {FunctionArray{"x", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_506_0_a0, {}}, FunctionArray{"y", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_506_0_a1, {}}, FunctionArray{"freqs", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_506_0_a2, {}}}, {FunctionExpect{"pgram", function_506_0_e0, 1, 1e-12, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"derivation (scipy.signal.lombscargle eq. 20): the same data in cycles (f = 1/4 cycle per unit of t, frequency_unit='cycles'), normalize=True: YY = 1/2, so 1 x 0.5 / YY = 1", mojolearn::Keywords{{"normalize", mojolearn::Value(true)}, {"frequency_unit", mojolearn::Value("cycles")}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_506_1_a0, {}}, FunctionArray{"y", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_506_1_a1, {}}, FunctionArray{"freqs", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_506_1_a2, {}}}, {FunctionExpect{"pgram", function_506_1_e0, 1, 1e-12, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"derivation (scipy.signal.lombscargle, normalize='amplitude'): the same data, (a + i b) e^{i tau} with the fit y = cos(w t) exact: amplitude 1, phase 0", mojolearn::Keywords{{"normalize", mojolearn::Value("amplitude")}, {"frequency_unit", mojolearn::Value("cycles")}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_506_2_a0, {}}, FunctionArray{"y", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_506_2_a1, {}}, FunctionArray{"freqs", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_506_2_a2, {}}}, {FunctionExpect{"amplitude", function_506_2_e0, 2, 1e-12, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"signal.lombscargle_model", nullptr, false, "TypeError: lombscargle_model() got an unexpected keyword argument 'bogus'",
                                 true, "frequency", mojolearn::Value("bogus"), "TypeError: lombscargle_model: frequency must be a real number, got 'bogus'",
                                 true, 3,
-                                {FunctionCase{"derivation (astropy LombScargle.model, fit_mean=True): the same data are exactly cos(pi t / 2), so the least-squares sinusoid plus offset at w = pi / 2 reproduces them at t = 0, 1, 2, 3 (offset 0)", mojolearn::Keywords{{"frequency", mojolearn::Value(double(1.5707963267948966))}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_506_0_a0, {}}, FunctionArray{"y", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_506_0_a1, {}}, FunctionArray{"x_fit", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_506_0_a2, {}}}, {FunctionExpect{"y_fit", function_506_0_e0, 4, 1e-12, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"derivation (astropy LombScargle.model, fit_mean=True): the same data are exactly cos(pi t / 2), so the least-squares sinusoid plus offset at w = pi / 2 reproduces them at t = 0, 1, 2, 3 (offset 0)", mojolearn::Keywords{{"frequency", mojolearn::Value(double(1.5707963267948966))}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_507_0_a0, {}}, FunctionArray{"y", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_507_0_a1, {}}, FunctionArray{"x_fit", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_507_0_a2, {}}}, {FunctionExpect{"y_fit", function_507_0_e0, 4, 1e-12, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"signal.lombscargle_false_alarm_probability", nullptr, false, "TypeError: lombscargle_false_alarm_probability() got an unexpected keyword argument 'bogus'",
                                 true, "fmax", mojolearn::Value("bogus"), "TypeError: lombscargle_false_alarm_probability: fmax must be a real number, got 'bogus'",
                                 true, 2,
-                                {FunctionCase{"derivation (astropy.timeseries _statistics fap_single, normalization 'standard'): N = 5 observations, NK = N - 3 = 2, so fap_single(z) = (1 - z)^(NK / 2) = 1 - z: 1, 0.5, 0 at z = 0, 0.5, 1", mojolearn::Keywords{{"fmax", mojolearn::Value(double(1.0))}, {"method", mojolearn::Value("single")}}, {FunctionArray{"power", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_507_0_a0, {}}, FunctionArray{"x", MOJOLEARN_DTYPE_F64, 5LL, 0LL, function_507_0_a1, {}}}, {FunctionExpect{"false_alarm_probability", function_507_0_e0, 3, 1e-15, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"derivation (astropy.timeseries _statistics fap_single, normalization 'standard'): N = 5 observations, NK = N - 3 = 2, so fap_single(z) = (1 - z)^(NK / 2) = 1 - z: 1, 0.5, 0 at z = 0, 0.5, 1", mojolearn::Keywords{{"fmax", mojolearn::Value(double(1.0))}, {"method", mojolearn::Value("single")}}, {FunctionArray{"power", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_508_0_a0, {}}, FunctionArray{"x", MOJOLEARN_DTYPE_F64, 5LL, 0LL, function_508_0_a1, {}}}, {FunctionExpect{"false_alarm_probability", function_508_0_e0, 3, 1e-15, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"signal.psd_array_multitaper", nullptr, false, "TypeError: psd_array_multitaper() got an unexpected keyword argument 'bogus'",
                                 true, "sfreq", mojolearn::Value("bogus"), "TypeError: psd_array_multitaper: sfreq must be a real number, got 'bogus'",
                                 true, 1,
-                                {FunctionCase{"lane VERIFY-COVER: one signal of 32 samples at 100 Hz, a quarter-rate tone on a slow ramp (finite power at every frequency)", mojolearn::Keywords{{"sfreq", mojolearn::Value(double(100.0))}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 1LL, 32LL, function_508_0_a0, {}}}, {}, nullptr}}});
+                                {FunctionCase{"lane VERIFY-COVER: one signal of 32 samples at 100 Hz, a quarter-rate tone on a slow ramp (finite power at every frequency)", mojolearn::Keywords{{"sfreq", mojolearn::Value(double(100.0))}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 1LL, 32LL, function_509_0_a0, {}}}, {}, nullptr}}});
     out.push_back(FunctionEntry{"signal.multitaper_ftest", nullptr, false, "TypeError: multitaper_ftest() got an unexpected keyword argument 'bogus'",
                                 true, "sfreq", mojolearn::Value("bogus"), "TypeError: multitaper_ftest: sfreq must be a real number, got 'bogus'",
                                 true, 1,
-                                {FunctionCase{"lane VERIFY-COVER: the psd_array_multitaper case's signal", mojolearn::Keywords{{"sfreq", mojolearn::Value(double(100.0))}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 1LL, 32LL, function_509_0_a0, {}}}, {}, nullptr}}});
+                                {FunctionCase{"lane VERIFY-COVER: the psd_array_multitaper case's signal", mojolearn::Keywords{{"sfreq", mojolearn::Value(double(100.0))}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F32, 1LL, 32LL, function_510_0_a0, {}}}, {}, nullptr}}});
     out.push_back(FunctionEntry{"mannwhitneyu", nullptr, false, "TypeError: mannwhitneyu() got an unexpected keyword argument 'bogus'",
                                 true, "alternative", mojolearn::Value("sideways"), "ValueError: mannwhitneyu: `alternative` must be one of {'two-sided', 'less', 'greater'}.",
                                 true, 2,
-                                {FunctionCase{"SciPy's mannwhitneyu docstring example (males / females): U1 = 17.0, p = 0.1111111111111111 exact (two-sided; method 'auto' takes the exact test: sizes 5 and 4, no ties); bindings/mojolearn/_stats.py:330-332 (statistic 17.0)", mojolearn::Keywords{}, {FunctionArray{"x", MOJOLEARN_DTYPE_F64, 5LL, 0LL, function_510_0_a0, {}}, FunctionArray{"y", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_510_0_a1, {}}}, {FunctionExpect{"statistic", function_510_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"pvalue", function_510_0_e1, 1, 1e-12, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"SciPy's mannwhitneyu docstring example (males / females): U1 = 17.0, p = 0.1111111111111111 exact (two-sided; method 'auto' takes the exact test: sizes 5 and 4, no ties); bindings/mojolearn/_stats.py:330-332 (statistic 17.0)", mojolearn::Keywords{}, {FunctionArray{"x", MOJOLEARN_DTYPE_F64, 5LL, 0LL, function_511_0_a0, {}}, FunctionArray{"y", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_511_0_a1, {}}}, {FunctionExpect{"statistic", function_511_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"pvalue", function_511_0_e1, 1, 1e-12, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"ranksums", nullptr, false, "TypeError: ranksums() got an unexpected keyword argument 'bogus'",
                                 true, "nan_policy", mojolearn::Value("skip"), "ValueError: ranksums: `nan_policy` must be one of {'propagate', 'omit', 'raise'}.",
                                 true, 2,
-                                {FunctionCase{"the definition (scipy.stats.ranksums: z = (R1 - n1 (N + 1) / 2) / sqrt(n1 n2 (N + 1) / 12)) on exact inputs; bindings/mojolearn/_stats.py:368-371 (statistic < 0)", mojolearn::Keywords{{"alternative", mojolearn::Value("less")}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_511_0_a0, {}}, FunctionArray{"y", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_511_0_a1, {}}}, {FunctionExpect{"statistic", function_511_0_e0, 1, 1e-06, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"the definition (scipy.stats.ranksums: z = (R1 - n1 (N + 1) / 2) / sqrt(n1 n2 (N + 1) / 12)) on exact inputs; bindings/mojolearn/_stats.py:368-371 (statistic < 0)", mojolearn::Keywords{{"alternative", mojolearn::Value("less")}}, {FunctionArray{"x", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_512_0_a0, {}}, FunctionArray{"y", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_512_0_a1, {}}}, {FunctionExpect{"statistic", function_512_0_e0, 1, 1e-06, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"wilcoxon", nullptr, false, "TypeError: wilcoxon() got an unexpected keyword argument 'bogus'",
                                 true, "zero_method", mojolearn::Value("drop"), "ValueError: wilcoxon: `zero_method` must be one of {'wilcox', 'pratt', 'zsplit'}.",
                                 true, 1,
-                                {FunctionCase{"SciPy's wilcoxon docstring example: statistic 24.0, p-value 0.041259765625 (exact, two-sided: 15 differences, no zero, no tie); bindings/mojolearn/_stats.py:426-428 (statistic 24.0)", mojolearn::Keywords{}, {FunctionArray{"x", MOJOLEARN_DTYPE_F64, 15LL, 0LL, function_512_0_a0, {}}}, {FunctionExpect{"statistic", function_512_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"pvalue", function_512_0_e1, 1, 1e-12, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"SciPy's wilcoxon docstring example: statistic 24.0, p-value 0.041259765625 (exact, two-sided: 15 differences, no zero, no tie); bindings/mojolearn/_stats.py:426-428 (statistic 24.0)", mojolearn::Keywords{}, {FunctionArray{"x", MOJOLEARN_DTYPE_F64, 15LL, 0LL, function_513_0_a0, {}}}, {FunctionExpect{"statistic", function_513_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"pvalue", function_513_0_e1, 1, 1e-12, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"ttest_ind", nullptr, false, "TypeError: ttest_ind() got an unexpected keyword argument 'bogus'",
                                 true, "trim", mojolearn::Value(0.5), "ValueError: ttest_ind: Trimming percentage should be 0 <= `trim` < .5.",
                                 true, 2,
-                                {FunctionCase{"bindings/mojolearn/_stats.py:474-477 (df 7.0) and the definition: Student's test, df = 4 + 5 - 2, estimate = mean(a) - mean(b) = 15 - 22", mojolearn::Keywords{{"alternative", mojolearn::Value("less")}}, {FunctionArray{"a", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_513_0_a0, {}}, FunctionArray{"b", MOJOLEARN_DTYPE_F64, 5LL, 0LL, function_513_0_a1, {}}}, {FunctionExpect{"df", function_513_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"estimate", function_513_0_e1, 1, 0.0, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"audit-p3-f2a: Welch's test (equal_var=False) by the definition (scipy.stats.ttest_ind `_unequal_var_ttest_denom`) on SciPy's docstring samples: var(a) = 54 / 3 = 18, var(b) = 98 / 4 = 24.5, se^2 = 18 / 4 + 24.5 / 5 = 9.4, df = 9.4^2 / ((18/4)^2 / 3 + (24.5/5)^2 / 4) = 88.36 / 12.7525, t = -7 / sqrt(9.4)", mojolearn::Keywords{{"equal_var", mojolearn::Value(false)}}, {FunctionArray{"a", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_513_1_a0, {}}, FunctionArray{"b", MOJOLEARN_DTYPE_F64, 5LL, 0LL, function_513_1_a1, {}}}, {FunctionExpect{"df", function_513_1_e0, 1, 0.0001, nullptr, -1, false, {}}, FunctionExpect{"statistic", function_513_1_e1, 1, 1e-05, nullptr, -1, false, {}}, FunctionExpect{"estimate", function_513_1_e2, 1, 0.0, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"bindings/mojolearn/_stats.py:474-477 (df 7.0) and the definition: Student's test, df = 4 + 5 - 2, estimate = mean(a) - mean(b) = 15 - 22", mojolearn::Keywords{{"alternative", mojolearn::Value("less")}}, {FunctionArray{"a", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_514_0_a0, {}}, FunctionArray{"b", MOJOLEARN_DTYPE_F64, 5LL, 0LL, function_514_0_a1, {}}}, {FunctionExpect{"df", function_514_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"estimate", function_514_0_e1, 1, 0.0, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"audit-p3-f2a: Welch's test (equal_var=False) by the definition (scipy.stats.ttest_ind `_unequal_var_ttest_denom`) on SciPy's docstring samples: var(a) = 54 / 3 = 18, var(b) = 98 / 4 = 24.5, se^2 = 18 / 4 + 24.5 / 5 = 9.4, df = 9.4^2 / ((18/4)^2 / 3 + (24.5/5)^2 / 4) = 88.36 / 12.7525, t = -7 / sqrt(9.4)", mojolearn::Keywords{{"equal_var", mojolearn::Value(false)}}, {FunctionArray{"a", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_514_1_a0, {}}, FunctionArray{"b", MOJOLEARN_DTYPE_F64, 5LL, 0LL, function_514_1_a1, {}}}, {FunctionExpect{"df", function_514_1_e0, 1, 0.0001, nullptr, -1, false, {}}, FunctionExpect{"statistic", function_514_1_e1, 1, 1e-05, nullptr, -1, false, {}}, FunctionExpect{"estimate", function_514_1_e2, 1, 0.0, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"ttest_rel", nullptr, false, "TypeError: ttest_rel() got an unexpected keyword argument 'bogus'",
                                 true, "alternative", mojolearn::Value(std::int64_t(1LL)), "ValueError: ttest_rel: `alternative` must be one of {'two-sided', 'less', 'greater'}",
                                 true, 2,
-                                {FunctionCase{"bindings/mojolearn/_stats.py:512-515 (df 3.0) and the definition: the differences 1, -0.5, 2, 2 have mean 1.125", mojolearn::Keywords{}, {FunctionArray{"a", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_514_0_a0, {}}, FunctionArray{"b", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_514_0_a1, {}}}, {FunctionExpect{"df", function_514_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"estimate", function_514_0_e1, 1, 1e-06, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"bindings/mojolearn/_stats.py:512-515 (df 3.0) and the definition: the differences 1, -0.5, 2, 2 have mean 1.125", mojolearn::Keywords{}, {FunctionArray{"a", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_515_0_a0, {}}, FunctionArray{"b", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_515_0_a1, {}}}, {FunctionExpect{"df", function_515_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"estimate", function_515_0_e1, 1, 1e-06, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"ttest_1samp", nullptr, false, "TypeError: ttest_1samp() got an unexpected keyword argument 'bogus'",
                                 true, "axis", mojolearn::Value(0.5), "ValueError: ttest_1samp: `axis` must be an integer or None.",
                                 true, 2,
-                                {FunctionCase{"bindings/mojolearn/_stats.py:551-554 (df 4.0); popmean 5.0 given as a one-element vector", mojolearn::Keywords{}, {FunctionArray{"a", MOJOLEARN_DTYPE_F64, 5LL, 0LL, function_515_0_a0, {}}, FunctionArray{"popmean", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_515_0_a1, {}}}, {FunctionExpect{"df", function_515_0_e0, 1, 0.0, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"bindings/mojolearn/_stats.py:551-554 (df 4.0); popmean 5.0 given as a one-element vector", mojolearn::Keywords{}, {FunctionArray{"a", MOJOLEARN_DTYPE_F64, 5LL, 0LL, function_516_0_a0, {}}, FunctionArray{"popmean", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_516_0_a1, {}}}, {FunctionExpect{"df", function_516_0_e0, 1, 0.0, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"false_discovery_control", nullptr, false, "TypeError: false_discovery_control() got an unexpected keyword argument 'bogus'",
                                 true, "method", mojolearn::Value("holm"), "ValueError: false_discovery_control: `method` must be one of {'bh', 'by'}",
                                 true, 1,
-                                {FunctionCase{"the definition (Benjamini-Hochberg, scipy.stats.false_discovery_control): sorted 0.01, 0.03, 0.04, 0.5 times m / i = 0.04, 0.06, 0.0533..., 0.5, the running minimum from the top; bindings/mojolearn/_stats.py:593-595 (shape (4,))", mojolearn::Keywords{}, {FunctionArray{"ps", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_516_0_a0, {}}}, {FunctionExpect{"ps_adjusted", function_516_0_e0, 4, 1e-12, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"the definition (Benjamini-Hochberg, scipy.stats.false_discovery_control): sorted 0.01, 0.03, 0.04, 0.5 times m / i = 0.04, 0.06, 0.0533..., 0.5, the running minimum from the top; bindings/mojolearn/_stats.py:593-595 (shape (4,))", mojolearn::Keywords{}, {FunctionArray{"ps", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_517_0_a0, {}}}, {FunctionExpect{"ps_adjusted", function_517_0_e0, 4, 1e-12, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"multipletests", nullptr, false, "TypeError: multipletests() got an unexpected keyword argument 'bogus'",
                                 true, "method", mojolearn::Value("lfdr"), "ValueError: multipletests: method 'lfdr' (statsmodels' support-line local FDR, an isotonic Grenander fit) is not supported; use 'fdr_bh', 'fdr_by', 'fdr_tsbh', 'fdr_tsbky' or 'fdr_gbs'",
                                 true, 1,
-                                {FunctionCase{"bindings/mojolearn/_stats.py:643-646 (alphacBonf 0.016666666666666666) and the definition of statsmodels' holm: sorted p times (m - i) = 0.03, 0.04, 0.3 (running maximum), reject where p <= alpha / (m - i); alphacSidak = 1 - 0.95 ** (1 / 3)", mojolearn::Keywords{{"method", mojolearn::Value("holm")}}, {FunctionArray{"pvals", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_517_0_a0, {}}}, {FunctionExpect{"reject", function_517_0_e0, 3, 0.0, nullptr, -1, false, {}}, FunctionExpect{"pvals_corrected", function_517_0_e1, 3, 1e-12, nullptr, -1, false, {}}, FunctionExpect{"alphac_sidak", function_517_0_e2, 1, 1e-09, nullptr, -1, false, {}}, FunctionExpect{"alphac_bonf", function_517_0_e3, 1, 0.0, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"bindings/mojolearn/_stats.py:643-646 (alphacBonf 0.016666666666666666) and the definition of statsmodels' holm: sorted p times (m - i) = 0.03, 0.04, 0.3 (running maximum), reject where p <= alpha / (m - i); alphacSidak = 1 - 0.95 ** (1 / 3)", mojolearn::Keywords{{"method", mojolearn::Value("holm")}}, {FunctionArray{"pvals", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_518_0_a0, {}}}, {FunctionExpect{"reject", function_518_0_e0, 3, 0.0, nullptr, -1, false, {}}, FunctionExpect{"pvals_corrected", function_518_0_e1, 3, 1e-12, nullptr, -1, false, {}}, FunctionExpect{"alphac_sidak", function_518_0_e2, 1, 1e-09, nullptr, -1, false, {}}, FunctionExpect{"alphac_bonf", function_518_0_e3, 1, 0.0, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"ttest_confidence_interval", nullptr, true, "TypeError: ttest_confidence_interval() got an unexpected keyword argument 'bogus'",
                                 true, "confidence_level", mojolearn::Value(1.5), "ValueError: `confidence_level` must be a number between 0 and 1.",
                                 true, 3,
@@ -8210,47 +8215,47 @@ inline std::vector<FunctionEntry> function_entries() {
     out.push_back(FunctionEntry{"logrank_test", nullptr, false, "TypeError: logrank_test() got an unexpected keyword argument 'bogus'",
                                 true, "weightings", mojolearn::Value("gehan"), "ValueError: weightings must be None, 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington'",
                                 true, 2,
-                                {FunctionCase{"lifelines 0.30.3 statistics.logrank_test docstring example (bindings/mojolearn/_survival.py:280-283: degrees_of_freedom 1); test_statistic and p_value by the log-rank definition (survival/logrank.mojo module note, weight 1), re-derived independently by audit-p3-f2b: the pooled times 1 3 4 5 (B) 6 7 (A) 8 9 (B) 10 15 19 25 (A), one event each, so E_A = sum n_A / n over them = 6/12 + 6/11 + 6/10 + 6/9 + 6/8 + 5/7 + 4/6 + 4/5 + 1 + 1 + 1 + 1 = 9.243073593 and V = sum n_A n_B / n^2 (d = 1: (n - d) / (n - 1) = 1) = 36/144 + 30/121 + 24/100 + 18/81 + 12/64 + 10/49 + 8/36 + 4/25 = 1.733959961; O_A = 6; Z^2 / V = 3.243073593^2 / 1.733959961 = 6.0656108; p = chi2.sf(6.0656108, 1) = erfc(sqrt(6.0656108 / 2)) = 2 Q(2.462846) = 0.013785 (normal tail tables, to 1e-4)", mojolearn::Keywords{}, {FunctionArray{"durations_A", MOJOLEARN_DTYPE_F64, 6LL, 0LL, function_519_0_a0, {}}, FunctionArray{"durations_B", MOJOLEARN_DTYPE_F64, 6LL, 0LL, function_519_0_a1, {}}}, {FunctionExpect{"degrees_of_freedom", function_519_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"n_groups", function_519_0_e1, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"test_statistic", function_519_0_e2, 1, 0.0001, nullptr, -1, false, {}}, FunctionExpect{"p_value", function_519_0_e3, 1, 0.0001, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"audit-p3-f2b: p=None is the absent-value flag, not a value: the door's words, bindings/survival_native_door.mojo:283-284 (_fh: p_word is None -> needs p and q)", mojolearn::Keywords{{"weightings", mojolearn::Value("fleming-harrington")}, {"p", mojolearn::Value(mojolearn::none)}, {"q", mojolearn::Value(double(1.0))}}, {FunctionArray{"durations_A", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_519_1_a0, {}}, FunctionArray{"durations_B", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_519_1_a1, {}}}, {}, "ValueError: weightings='fleming-harrington' needs p and q"}}});
+                                {FunctionCase{"lifelines 0.30.3 statistics.logrank_test docstring example (bindings/mojolearn/_survival.py:280-283: degrees_of_freedom 1); test_statistic and p_value by the log-rank definition (survival/logrank.mojo module note, weight 1), re-derived independently by audit-p3-f2b: the pooled times 1 3 4 5 (B) 6 7 (A) 8 9 (B) 10 15 19 25 (A), one event each, so E_A = sum n_A / n over them = 6/12 + 6/11 + 6/10 + 6/9 + 6/8 + 5/7 + 4/6 + 4/5 + 1 + 1 + 1 + 1 = 9.243073593 and V = sum n_A n_B / n^2 (d = 1: (n - d) / (n - 1) = 1) = 36/144 + 30/121 + 24/100 + 18/81 + 12/64 + 10/49 + 8/36 + 4/25 = 1.733959961; O_A = 6; Z^2 / V = 3.243073593^2 / 1.733959961 = 6.0656108; p = chi2.sf(6.0656108, 1) = erfc(sqrt(6.0656108 / 2)) = 2 Q(2.462846) = 0.013785 (normal tail tables, to 1e-4)", mojolearn::Keywords{}, {FunctionArray{"durations_A", MOJOLEARN_DTYPE_F64, 6LL, 0LL, function_520_0_a0, {}}, FunctionArray{"durations_B", MOJOLEARN_DTYPE_F64, 6LL, 0LL, function_520_0_a1, {}}}, {FunctionExpect{"degrees_of_freedom", function_520_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"n_groups", function_520_0_e1, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"test_statistic", function_520_0_e2, 1, 0.0001, nullptr, -1, false, {}}, FunctionExpect{"p_value", function_520_0_e3, 1, 0.0001, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"audit-p3-f2b: p=None is the absent-value flag, not a value: the door's words, bindings/survival_native_door.mojo:283-284 (_fh: p_word is None -> needs p and q)", mojolearn::Keywords{{"weightings", mojolearn::Value("fleming-harrington")}, {"p", mojolearn::Value(mojolearn::none)}, {"q", mojolearn::Value(double(1.0))}}, {FunctionArray{"durations_A", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_520_1_a0, {}}, FunctionArray{"durations_B", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_520_1_a1, {}}}, {}, "ValueError: weightings='fleming-harrington' needs p and q"}}});
     out.push_back(FunctionEntry{"multivariate_logrank_test", nullptr, false, "TypeError: multivariate_logrank_test() got an unexpected keyword argument 'bogus'",
                                 true, "weightings", mojolearn::Value("gehan"), "ValueError: weightings must be None, 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington'",
                                 true, 2,
-                                {FunctionCase{"lifelines 0.30.3 statistics.multivariate_logrank_test docstring example (bindings/mojolearn/_survival.py:323-326: degrees_of_freedom 2 for three groups)", mojolearn::Keywords{}, {FunctionArray{"event_durations", MOJOLEARN_DTYPE_F64, 9LL, 0LL, function_520_0_a0, {}}, FunctionArray{"groups", MOJOLEARN_DTYPE_I64, 9LL, 0LL, function_520_0_a1, {}}}, {FunctionExpect{"degrees_of_freedom", function_520_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"n_groups", function_520_0_e1, 1, 0.0, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"lifelines 0.30.3 statistics.multivariate_logrank_test docstring example (bindings/mojolearn/_survival.py:323-326: degrees_of_freedom 2 for three groups)", mojolearn::Keywords{}, {FunctionArray{"event_durations", MOJOLEARN_DTYPE_F64, 9LL, 0LL, function_521_0_a0, {}}, FunctionArray{"groups", MOJOLEARN_DTYPE_I64, 9LL, 0LL, function_521_0_a1, {}}}, {FunctionExpect{"degrees_of_freedom", function_521_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"n_groups", function_521_0_e1, 1, 0.0, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"concordance_index", nullptr, false, "TypeError: concordance_index() got an unexpected keyword argument 'bogus'",
                                 true, "device", mojolearn::Value("tpu"), "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'",
                                 true, 2,
-                                {FunctionCase{"lifelines 0.30.3 utils.concordance_index docstring example (bindings/mojolearn/_survival_metrics.py:44-46)", mojolearn::Keywords{}, {FunctionArray{"event_times", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_521_0_a0, {}}, FunctionArray{"predicted_scores", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_521_0_a1, {}}}, {FunctionExpect{"cindex", function_521_0_e0, 1, 0.0, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"audit-p3-f2b: an (n, 1) column is taken as Python's _vec takes it (bindings/survival_unpack.mojo:57: cols 1 accepted); the lifelines docstring example's value (bindings/mojolearn/_survival_metrics.py:44-46)", mojolearn::Keywords{}, {FunctionArray{"event_times", MOJOLEARN_DTYPE_F64, 4LL, 1LL, function_521_1_a0, {}}, FunctionArray{"predicted_scores", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_521_1_a1, {}}}, {FunctionExpect{"cindex", function_521_1_e0, 1, 0.0, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"lifelines 0.30.3 utils.concordance_index docstring example (bindings/mojolearn/_survival_metrics.py:44-46)", mojolearn::Keywords{}, {FunctionArray{"event_times", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_522_0_a0, {}}, FunctionArray{"predicted_scores", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_522_0_a1, {}}}, {FunctionExpect{"cindex", function_522_0_e0, 1, 0.0, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"audit-p3-f2b: an (n, 1) column is taken as Python's _vec takes it (bindings/survival_unpack.mojo:57: cols 1 accepted); the lifelines docstring example's value (bindings/mojolearn/_survival_metrics.py:44-46)", mojolearn::Keywords{}, {FunctionArray{"event_times", MOJOLEARN_DTYPE_F64, 4LL, 1LL, function_522_1_a0, {}}, FunctionArray{"predicted_scores", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_522_1_a1, {}}}, {FunctionExpect{"cindex", function_522_1_e0, 1, 0.0, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"concordance_index_censored", nullptr, false, "TypeError: concordance_index_censored() got an unexpected keyword argument 'bogus'",
                                 true, "device", mojolearn::Value("tpu"), "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'",
                                 true, 3,
-                                {FunctionCase{"scikit-survival 0.28.0 metrics.concordance_index_censored docstring example (bindings/mojolearn/_survival_metrics.py:73-76: cindex 1.0); the counts by the definition: the comparable pairs (1,2), (1,3), (2,3) are all concordant", mojolearn::Keywords{}, {FunctionArray{"event_indicator", MOJOLEARN_DTYPE_I64, 3LL, 0LL, function_522_0_a0, {}}, FunctionArray{"event_time", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_522_0_a1, {}}, FunctionArray{"estimate", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_522_0_a2, {}}}, {FunctionExpect{"cindex", function_522_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"concordant", function_522_0_e1, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"discordant", function_522_0_e2, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"tied_risk", function_522_0_e3, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"tied_time", function_522_0_e4, 1, 0.0, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"scikit-survival 0.28.0 metrics.concordance_index_censored docstring example (bindings/mojolearn/_survival_metrics.py:73-76: cindex 1.0); the counts by the definition: the comparable pairs (1,2), (1,3), (2,3) are all concordant", mojolearn::Keywords{}, {FunctionArray{"event_indicator", MOJOLEARN_DTYPE_I64, 3LL, 0LL, function_523_0_a0, {}}, FunctionArray{"event_time", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_523_0_a1, {}}, FunctionArray{"estimate", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_523_0_a2, {}}}, {FunctionExpect{"cindex", function_523_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"concordant", function_523_0_e1, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"discordant", function_523_0_e2, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"tied_risk", function_523_0_e3, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"tied_time", function_523_0_e4, 1, 0.0, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"concordance_index_ipcw", nullptr, false, "TypeError: concordance_index_ipcw() got an unexpected keyword argument 'bogus'",
                                 true, "device", mojolearn::Value("tpu"), "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'",
                                 true, 3,
-                                {FunctionCase{"the definition (bindings/mojolearn/_survival_metrics.py:85-89) on exact inputs: a training set without censoring has G = 1, so every weight 1 / G(t_i)^2 is 1 and Uno's C is Harrell's C of the test set: the pairs (1,2), (1,3), (2,3) concordant", mojolearn::Keywords{}, {FunctionArray{"survival_train", MOJOLEARN_DTYPE_F64, 2LL, 3LL, function_523_0_a0, {}}, FunctionArray{"survival_test", MOJOLEARN_DTYPE_F64, 2LL, 3LL, function_523_0_a1, {}}, FunctionArray{"estimate", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_523_0_a2, {}}}, {FunctionExpect{"cindex", function_523_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"concordant", function_523_0_e1, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"discordant", function_523_0_e2, 1, 0.0, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"the definition (bindings/mojolearn/_survival_metrics.py:85-89) on exact inputs: a training set without censoring has G = 1, so every weight 1 / G(t_i)^2 is 1 and Uno's C is Harrell's C of the test set: the pairs (1,2), (1,3), (2,3) concordant", mojolearn::Keywords{}, {FunctionArray{"survival_train", MOJOLEARN_DTYPE_F64, 2LL, 3LL, function_524_0_a0, {}}, FunctionArray{"survival_test", MOJOLEARN_DTYPE_F64, 2LL, 3LL, function_524_0_a1, {}}, FunctionArray{"estimate", MOJOLEARN_DTYPE_F64, 3LL, 0LL, function_524_0_a2, {}}}, {FunctionExpect{"cindex", function_524_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"concordant", function_524_0_e1, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"discordant", function_524_0_e2, 1, 0.0, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"cumulative_dynamic_auc", nullptr, false, "TypeError: cumulative_dynamic_auc() got an unexpected keyword argument 'bogus'",
                                 true, "device", mojolearn::Value("tpu"), "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'",
                                 true, 4,
-                                {FunctionCase{"the definition (bindings/mojolearn/_survival_metrics.py:120-123) on exact inputs: at t = 1.5 the one case (time 1) has a higher risk than each control (times 2, 3, 4), G = 1 (no training censoring): AUC 1; one time: mean_auc is that AUC (survival/metrics.mojo mean_auc, scikit-survival's)", mojolearn::Keywords{}, {FunctionArray{"survival_train", MOJOLEARN_DTYPE_F64, 2LL, 4LL, function_524_0_a0, {}}, FunctionArray{"survival_test", MOJOLEARN_DTYPE_F64, 2LL, 4LL, function_524_0_a1, {}}, FunctionArray{"estimate", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_524_0_a2, {}}, FunctionArray{"times", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_524_0_a3, {}}}, {FunctionExpect{"auc", function_524_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"mean_auc", function_524_0_e1, 1, 0.0, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"the definition (bindings/mojolearn/_survival_metrics.py:120-123) on exact inputs: at t = 1.5 the one case (time 1) has a higher risk than each control (times 2, 3, 4), G = 1 (no training censoring): AUC 1; one time: mean_auc is that AUC (survival/metrics.mojo mean_auc, scikit-survival's)", mojolearn::Keywords{}, {FunctionArray{"survival_train", MOJOLEARN_DTYPE_F64, 2LL, 4LL, function_525_0_a0, {}}, FunctionArray{"survival_test", MOJOLEARN_DTYPE_F64, 2LL, 4LL, function_525_0_a1, {}}, FunctionArray{"estimate", MOJOLEARN_DTYPE_F64, 4LL, 0LL, function_525_0_a2, {}}, FunctionArray{"times", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_525_0_a3, {}}}, {FunctionExpect{"auc", function_525_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"mean_auc", function_525_0_e1, 1, 0.0, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"brier_score", nullptr, false, "TypeError: brier_score() got an unexpected keyword argument 'bogus'",
                                 true, "device", mojolearn::Value("tpu"), "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'",
                                 true, 4,
-                                {FunctionCase{"the definition (scikit-survival metrics.brier_score, bindings/mojolearn/_survival_metrics.py:156) on exact inputs: G = 1, every predicted survival 0.5: the event before 1.5 contributes 0.5^2, each subject past 1.5 (1 - 0.5)^2, the mean 0.25", mojolearn::Keywords{}, {FunctionArray{"survival_train", MOJOLEARN_DTYPE_F64, 2LL, 4LL, function_525_0_a0, {}}, FunctionArray{"survival_test", MOJOLEARN_DTYPE_F64, 2LL, 4LL, function_525_0_a1, {}}, FunctionArray{"estimate", MOJOLEARN_DTYPE_F64, 4LL, 1LL, function_525_0_a2, {}}, FunctionArray{"times", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_525_0_a3, {}}}, {FunctionExpect{"times", function_525_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"brier_scores", function_525_0_e1, 1, 1e-15, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"the definition (scikit-survival metrics.brier_score, bindings/mojolearn/_survival_metrics.py:156) on exact inputs: G = 1, every predicted survival 0.5: the event before 1.5 contributes 0.5^2, each subject past 1.5 (1 - 0.5)^2, the mean 0.25", mojolearn::Keywords{}, {FunctionArray{"survival_train", MOJOLEARN_DTYPE_F64, 2LL, 4LL, function_526_0_a0, {}}, FunctionArray{"survival_test", MOJOLEARN_DTYPE_F64, 2LL, 4LL, function_526_0_a1, {}}, FunctionArray{"estimate", MOJOLEARN_DTYPE_F64, 4LL, 1LL, function_526_0_a2, {}}, FunctionArray{"times", MOJOLEARN_DTYPE_F64, 1LL, 0LL, function_526_0_a3, {}}}, {FunctionExpect{"times", function_526_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"brier_scores", function_526_0_e1, 1, 1e-15, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"integrated_brier_score", nullptr, false, "TypeError: integrated_brier_score() got an unexpected keyword argument 'bogus'",
                                 true, "device", mojolearn::Value("tpu"), "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'",
                                 true, 4,
-                                {FunctionCase{"the definition (bindings/mojolearn/_survival_metrics.py:187-188) on exact inputs: the Brier score is 0.25 at 1.5 and at 2.5 (as brier_score's case), so its trapezoid integral over [1.5, 2.5] divided by the range is 0.25", mojolearn::Keywords{}, {FunctionArray{"survival_train", MOJOLEARN_DTYPE_F64, 2LL, 4LL, function_526_0_a0, {}}, FunctionArray{"survival_test", MOJOLEARN_DTYPE_F64, 2LL, 4LL, function_526_0_a1, {}}, FunctionArray{"estimate", MOJOLEARN_DTYPE_F64, 4LL, 2LL, function_526_0_a2, {}}, FunctionArray{"times", MOJOLEARN_DTYPE_F64, 2LL, 0LL, function_526_0_a3, {}}}, {FunctionExpect{"score", function_526_0_e0, 1, 1e-15, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"the definition (bindings/mojolearn/_survival_metrics.py:187-188) on exact inputs: the Brier score is 0.25 at 1.5 and at 2.5 (as brier_score's case), so its trapezoid integral over [1.5, 2.5] divided by the range is 0.25", mojolearn::Keywords{}, {FunctionArray{"survival_train", MOJOLEARN_DTYPE_F64, 2LL, 4LL, function_527_0_a0, {}}, FunctionArray{"survival_test", MOJOLEARN_DTYPE_F64, 2LL, 4LL, function_527_0_a1, {}}, FunctionArray{"estimate", MOJOLEARN_DTYPE_F64, 4LL, 2LL, function_527_0_a2, {}}, FunctionArray{"times", MOJOLEARN_DTYPE_F64, 2LL, 0LL, function_527_0_a3, {}}}, {FunctionExpect{"score", function_527_0_e0, 1, 1e-15, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"kpss_test", nullptr, false, "TypeError: kpss_test() got an unexpected keyword argument 'bogus'",
                                 true, "d", mojolearn::Value("one"), "ValueError: invalid literal for int() with base 10: 'one'",
                                 true, 1,
-                                {FunctionCase{"bindings/mojolearn/_tsa_impl.py:165-167, :176-178 (a constant series has statistic 0.0 and is judged stationary)", mojolearn::Keywords{{"return_statistic", mojolearn::Value(true)}}, {FunctionArray{"y", MOJOLEARN_DTYPE_F32, 24LL, 0LL, function_527_0_a0, {}}}, {FunctionExpect{"stationary", function_527_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"statistic", function_527_0_e1, 1, 0.0, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"audit P3-F9: two constant series given row-major (one per column, interleaved in memory); bindings/mojolearn/_tsa_impl.py:165-167, :176-178 (a constant series has statistic 0.0); a series read in the wrong order alternates 2.5, -1.0 and its statistic is not 0, so this case fails when the layout is wrong", mojolearn::Keywords{{"return_statistic", mojolearn::Value(true)}}, {FunctionArray{"y", MOJOLEARN_DTYPE_F32, 24LL, 2LL, function_527_1_a0, {}}}, {FunctionExpect{"stationary", function_527_1_e0, 2, 0.0, nullptr, -1, false, {}}, FunctionExpect{"statistic", function_527_1_e1, 2, 0.0, nullptr, -1, false, {}}}, nullptr}}});
+                                {FunctionCase{"bindings/mojolearn/_tsa_impl.py:165-167, :176-178 (a constant series has statistic 0.0 and is judged stationary)", mojolearn::Keywords{{"return_statistic", mojolearn::Value(true)}}, {FunctionArray{"y", MOJOLEARN_DTYPE_F32, 24LL, 0LL, function_528_0_a0, {}}}, {FunctionExpect{"stationary", function_528_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"statistic", function_528_0_e1, 1, 0.0, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"audit P3-F9: two constant series given row-major (one per column, interleaved in memory); bindings/mojolearn/_tsa_impl.py:165-167, :176-178 (a constant series has statistic 0.0); a series read in the wrong order alternates 2.5, -1.0 and its statistic is not 0, so this case fails when the layout is wrong", mojolearn::Keywords{{"return_statistic", mojolearn::Value(true)}}, {FunctionArray{"y", MOJOLEARN_DTYPE_F32, 24LL, 2LL, function_528_1_a0, {}}}, {FunctionExpect{"stationary", function_528_1_e0, 2, 0.0, nullptr, -1, false, {}}, FunctionExpect{"statistic", function_528_1_e1, 2, 0.0, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"select_d", nullptr, false, "TypeError: select_d() got an unexpected keyword argument 'bogus'",
                                 true, "D", mojolearn::Value(mojolearn::none), "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'",
                                 true, 1,
-                                {FunctionCase{"bindings/mojolearn/_tsa_impl.py:262-264 with :176-178 (a constant series tests stationary at d = 0)", mojolearn::Keywords{}, {FunctionArray{"y", MOJOLEARN_DTYPE_F32, 24LL, 2LL, function_528_0_a0, {}}}, {FunctionExpect{"d", function_528_0_e0, 2, 0.0, nullptr, -1, false, {}}}, nullptr},
-                                 FunctionCase{"bindings/tsa_public_native_door.mojo:261-265 (the d_max bound, refused by name)", mojolearn::Keywords{{"d_max", mojolearn::Value(std::int64_t(3LL))}}, {FunctionArray{"y", MOJOLEARN_DTYPE_F32, 8LL, 0LL, function_528_1_a0, {}}}, {}, "ValueError: select_d: d_max must satisfy 0 <= d_max <= 2 - D (d_max=3, D=0), refused by name"}}});
+                                {FunctionCase{"bindings/mojolearn/_tsa_impl.py:262-264 with :176-178 (a constant series tests stationary at d = 0)", mojolearn::Keywords{}, {FunctionArray{"y", MOJOLEARN_DTYPE_F32, 24LL, 2LL, function_529_0_a0, {}}}, {FunctionExpect{"d", function_529_0_e0, 2, 0.0, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"bindings/tsa_public_native_door.mojo:261-265 (the d_max bound, refused by name)", mojolearn::Keywords{{"d_max", mojolearn::Value(std::int64_t(3LL))}}, {FunctionArray{"y", MOJOLEARN_DTYPE_F32, 8LL, 0LL, function_529_1_a0, {}}}, {}, "ValueError: select_d: d_max must satisfy 0 <= d_max <= 2 - D (d_max=3, D=0), refused by name"}}});
     out.push_back(FunctionEntry{"verify_lanes", nullptr, false, "TypeError: verify_lanes() got an unexpected keyword argument 'bogus'",
                                 true, "lanes", mojolearn::Value(true), "TypeError: verify_lanes: lanes is comma-separated lane names (str) or None",
                                 false, 0,

@@ -3,6 +3,7 @@ classdef AalenJohansenFitter < mojolearn.Model
 %
 %   m = mojolearn.AalenJohansenFitter(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     alpha: The band covers the cumulative incidence with level 1 - alpha (0 < alpha <= 1, checked at fit after the data) (float, default 0.05).

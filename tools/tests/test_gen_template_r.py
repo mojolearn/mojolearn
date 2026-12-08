@@ -220,6 +220,20 @@ def test_never_raises_on_sparse_manifest():
     assert "bare <- function() {" in files["r/mojolearn/R/estimators_generated.R"]
 
 
+def test_x_table_data_and_man_page():
+    """lane forms-c (plan TABLE_FORM): a method whose X is no table (a stated X dtype, plan x_table false) is written
+    `x_table = FALSE` (R/model.R `.check_x` then refuses a data frame of text columns in R's words); a method whose X
+    may be a table writes nothing (the common case); a method without X writes nothing. The man page of an estimator
+    whose family reads text columns (text_x: GBDT) names the table; another estimator's does not."""
+    assert "x_table" not in r_template.method_data(method("predict"))
+    assert "x_table" not in r_template.method_data(method("sample", inputs=()))
+    assert ", x_table = FALSE" in r_template.method_data(method("embed", x_dtype="given"))
+    pages = render(manifest([estimator(name="Gb", family="GBDT"), estimator(name="Lin")]))
+    man = {k: v for k, v in pages.items() if "/man/" in k}
+    assert any("cat_features" in v and "estimator Gb " in v for v in man.values())
+    assert not any("cat_features" in v and "estimator Lin " in v for v in man.values())
+
+
 def test_only_given_values_are_sent():
     """adapters-cost round 2: a constructor shows its defaults in its formals but sends only what the caller gave."""
     e = estimator(name="Scaler", params=[{"name": "copy", "doc": "Copy.", "value": "bool", "default": True,

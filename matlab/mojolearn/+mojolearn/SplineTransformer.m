@@ -3,6 +3,7 @@ classdef SplineTransformer < mojolearn.Model
 %
 %   m = mojolearn.SplineTransformer(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     n_knots: Number of base knots, at least 2 (``ValueError`` otherwise) (int, default 5).

@@ -64,6 +64,20 @@ Inputs are borrowed, never copied by this crate. `MatrixView::new(&data, rows, c
 library. With the `ndarray` feature, contiguous `ArrayView1` / `ArrayView2` convert with `try_from` (C or Fortran
 order, no copy).
 
+A table X (text and categorical columns) is a `Table` of `TableColumn`s, built once with `Table::new(rows,
+columns)` and given as `&table` wherever X goes (and as a fit's `eval_set` X through `Options::keyword_array`):
+`TableColumn::numbers(&slice)` lends the slice by pointer, `TableColumn::texts(&[Some("a"), None, ..])` lays the
+texts out once (a tag and a word per row, the bytes back to back, their offsets; `None` is missing), and
+`TableColumn::categorical(&codes, categories)` (codes from 0, negative missing; `.one_based()` for codes from 1) lends
+its codes by pointer with its categories as one texts or numbers column. Only GradientBoosting reads text and
+categorical columns (its `cat_features`); any other estimator refuses them in words. Lifetime: the table borrows the
+caller's slices for as long as it lives, every column is lent for the one call, and the core copies what a fitted
+model keeps (its category map).
+
+A one-column `MatrixView::new(&y, n, 1)` is an (n, 1) matrix: a fit whose y is a vector ravels it and leaves a
+`DataConversionWarning` in `warnings()`, as scikit-learn does; give a slice for a vector y. `warnings()` also holds a
+construction's or a load's warnings until the first fit.
+
 Outputs are a `Matrix<T>` (one `Vec`, row-major), or written into your own buffer by `<method>_into(x,
 MatrixViewMut)`, in its element type and layout, with no allocation.
 

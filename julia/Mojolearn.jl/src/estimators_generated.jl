@@ -3415,6 +3415,8 @@ Approximate nearest-neighbor index with inverted lists and product-quantized row
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `n_lists` (required): Number of inverted lists (k-means clusters); in [1, n_samples], checked at `fit`.
 - `n_probes` (required): Number of lists scanned per query; in [1, n_lists].
@@ -3449,9 +3451,9 @@ _positions(::Type{Estimator{:IVFPQIndex}}) = ("list_indices_",)
 _param_names(::Type{Estimator{:IVFPQIndex}}) = ("n_lists", "n_probes", "pq_dim", "pq_bits", "n_neighbors", "kmeans_n_iters", "pq_kmeans_n_iters", "random_state", "device")
 _attribute_names(::Type{Estimator{:IVFPQIndex}}) = (Symbol("n_features_in_"), Symbol("centers_"), Symbol("list_offsets_"), Symbol("list_indices_"), Symbol("codebooks_"), Symbol("codes_"), Symbol("n_candidates_"), Symbol("n_rows_"), Symbol("n_lists_"), Symbol("pq_dim_"), Symbol("pq_bits_"), Symbol("pq_len_"))
 _methods(::Type{Estimator{:IVFPQIndex}}) = ("fit", "search")
-const _M_IVFPQIndex_fit = _Method("IVFPQIndex", "fit", :none, _NO_TYPES)
+const _M_IVFPQIndex_fit = _Method("IVFPQIndex", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::IVFPQIndex, X, y = nothing; kwargs...) = _fit!(model, _M_IVFPQIndex_fit, X, y, nothing, kwargs)
-const _M_IVFPQIndex_search = _Method("IVFPQIndex", "search", :k, _NO_TYPES; call = :result, outputs = String["distances", "indices"], positions = String["indices"], rich = _Rich(String["X", "filter"], Tuple{String,Vector{String},Bool,Bool}[("filter", String["U8"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("distances", :array, "", "", false), ("indices", :array, "", "", false)], :core, false, Dict{String,String}("queries" => "X")))
+const _M_IVFPQIndex_search = _Method("IVFPQIndex", "search", :k, _NO_TYPES; call = :result, outputs = String["distances", "indices"], positions = String["indices"], x_table = true, rich = _Rich(String["X", "filter"], Tuple{String,Vector{String},Bool,Bool}[("filter", String["U8"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("distances", :array, "", "", false), ("indices", :array, "", "", false)], :core, false, Dict{String,String}("queries" => "X")))
 search(model::IVFPQIndex, args...; kwargs...) = _call_rich(model, _M_IVFPQIndex_search, args, kwargs)
 export IVFPQIndex
 
@@ -3461,6 +3463,8 @@ export IVFPQIndex
 Approximate nearest-neighbor index with inverted lists and scalar-quantized rows (IVF-SQ).
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_lists` (required): Number of inverted lists; in [1, n_samples], checked at `fit`.
@@ -3492,9 +3496,9 @@ _positions(::Type{Estimator{:IVFSQIndex}}) = ("list_indices_",)
 _param_names(::Type{Estimator{:IVFSQIndex}}) = ("n_lists", "n_probes", "n_neighbors", "kmeans_n_iters", "random_state", "max_train_points_per_cluster", "device")
 _attribute_names(::Type{Estimator{:IVFSQIndex}}) = (Symbol("n_features_in_"), Symbol("centers_"), Symbol("list_offsets_"), Symbol("list_indices_"), Symbol("codes_"), Symbol("sq_vmin_"), Symbol("sq_delta_"), Symbol("n_candidates_"), Symbol("n_rows_"), Symbol("n_lists_"))
 _methods(::Type{Estimator{:IVFSQIndex}}) = ("fit", "search")
-const _M_IVFSQIndex_fit = _Method("IVFSQIndex", "fit", :none, _NO_TYPES)
+const _M_IVFSQIndex_fit = _Method("IVFSQIndex", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::IVFSQIndex, X, y = nothing; kwargs...) = _fit!(model, _M_IVFSQIndex_fit, X, y, nothing, kwargs)
-const _M_IVFSQIndex_search = _Method("IVFSQIndex", "search", :k, _NO_TYPES; call = :result, outputs = String["distances", "indices"], positions = String["indices"], rich = _Rich(String["X", "filter"], Tuple{String,Vector{String},Bool,Bool}[("filter", String["U8"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("distances", :array, "", "", false), ("indices", :array, "", "", false)], :core, false, Dict{String,String}("queries" => "X")))
+const _M_IVFSQIndex_search = _Method("IVFSQIndex", "search", :k, _NO_TYPES; call = :result, outputs = String["distances", "indices"], positions = String["indices"], x_table = true, rich = _Rich(String["X", "filter"], Tuple{String,Vector{String},Bool,Bool}[("filter", String["U8"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("distances", :array, "", "", false), ("indices", :array, "", "", false)], :core, false, Dict{String,String}("queries" => "X")))
 search(model::IVFSQIndex, args...; kwargs...) = _call_rich(model, _M_IVFSQIndex_search, args, kwargs)
 export IVFSQIndex
 
@@ -3504,6 +3508,8 @@ export IVFSQIndex
 Approximate nearest-neighbor index with inverted lists and one-bit RaBitQ codes (IVF-RaBitQ).
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_lists` (required): Number of inverted lists; in [1, n_samples], checked at `fit`.
@@ -3535,9 +3541,9 @@ _positions(::Type{Estimator{:IVFRaBitQIndex}}) = ("list_indices_",)
 _param_names(::Type{Estimator{:IVFRaBitQIndex}}) = ("n_lists", "n_probes", "n_neighbors", "kmeans_n_iters", "random_state", "device")
 _attribute_names(::Type{Estimator{:IVFRaBitQIndex}}) = (Symbol("n_features_in_"), Symbol("centers_"), Symbol("list_offsets_"), Symbol("list_indices_"), Symbol("codes_"), Symbol("norms_"), Symbol("ip_factors_"), Symbol("n_candidates_"), Symbol("n_rows_"), Symbol("n_lists_"), Symbol("seed_"))
 _methods(::Type{Estimator{:IVFRaBitQIndex}}) = ("fit", "search")
-const _M_IVFRaBitQIndex_fit = _Method("IVFRaBitQIndex", "fit", :none, _NO_TYPES)
+const _M_IVFRaBitQIndex_fit = _Method("IVFRaBitQIndex", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::IVFRaBitQIndex, X, y = nothing; kwargs...) = _fit!(model, _M_IVFRaBitQIndex_fit, X, y, nothing, kwargs)
-const _M_IVFRaBitQIndex_search = _Method("IVFRaBitQIndex", "search", :k, _NO_TYPES; call = :result, outputs = String["distances", "indices"], positions = String["indices"], rich = _Rich(String["X", "filter"], Tuple{String,Vector{String},Bool,Bool}[("filter", String["U8"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("distances", :array, "", "", false), ("indices", :array, "", "", false)], :core, false, Dict{String,String}("queries" => "X")))
+const _M_IVFRaBitQIndex_search = _Method("IVFRaBitQIndex", "search", :k, _NO_TYPES; call = :result, outputs = String["distances", "indices"], positions = String["indices"], x_table = true, rich = _Rich(String["X", "filter"], Tuple{String,Vector{String},Bool,Bool}[("filter", String["U8"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("distances", :array, "", "", false), ("indices", :array, "", "", false)], :core, false, Dict{String,String}("queries" => "X")))
 search(model::IVFRaBitQIndex, args...; kwargs...) = _call_rich(model, _M_IVFRaBitQIndex_search, args, kwargs)
 export IVFRaBitQIndex
 
@@ -3547,6 +3553,8 @@ export IVFRaBitQIndex
 Approximate nearest-neighbor index over a k-nearest-neighbor graph (CAGRA).
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `graph_degree` (default `32`): Degree of the pruned search graph (at most the intermediate degree).
@@ -3574,9 +3582,9 @@ const CagraIndex = Estimator{:CagraIndex}
 _param_names(::Type{Estimator{:CagraIndex}}) = ("graph_degree", "intermediate_graph_degree", "n_neighbors", "itopk_size", "search_width", "max_iterations", "n_seeds", "random_state", "device")
 _attribute_names(::Type{Estimator{:CagraIndex}}) = (Symbol("n_features_in_"), Symbol("dataset_"), Symbol("graph_"), Symbol("n_rows_"), Symbol("graph_degree_"))
 _methods(::Type{Estimator{:CagraIndex}}) = ("fit", "search")
-const _M_CagraIndex_fit = _Method("CagraIndex", "fit", :none, _NO_TYPES)
+const _M_CagraIndex_fit = _Method("CagraIndex", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::CagraIndex, X, y = nothing; kwargs...) = _fit!(model, _M_CagraIndex_fit, X, y, nothing, kwargs)
-const _M_CagraIndex_search = _Method("CagraIndex", "search", :k, _NO_TYPES; call = :result, outputs = String["distances", "indices"], positions = String["indices"], rich = _Rich(String["X", "filter"], Tuple{String,Vector{String},Bool,Bool}[("filter", String["U8"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("distances", :array, "", "", false), ("indices", :array, "", "", false)], :core, false, Dict{String,String}("queries" => "X")))
+const _M_CagraIndex_search = _Method("CagraIndex", "search", :k, _NO_TYPES; call = :result, outputs = String["distances", "indices"], positions = String["indices"], x_table = true, rich = _Rich(String["X", "filter"], Tuple{String,Vector{String},Bool,Bool}[("filter", String["U8"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("distances", :array, "", "", false), ("indices", :array, "", "", false)], :core, false, Dict{String,String}("queries" => "X")))
 search(model::CagraIndex, args...; kwargs...) = _call_rich(model, _M_CagraIndex_search, args, kwargs)
 export CagraIndex
 
@@ -3796,6 +3804,8 @@ Cox proportional hazards regression with time-varying covariates on (start, stop
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `alpha` (default `0.05`): Confidence intervals cover each coefficient with level 1 - alpha.
 - `penalizer` (default `0.0`): Strength of the elastic-net penalty on the standardized coefficients: n_rows * penalizer * ((1 - l1_ratio) / 2 * beta**2 + l1_ratio * |beta|), n_rows the table's intervals, the absolute value smoothed as lifelines' CoxTimeVaryingFitter does (sharpness 1.5**iteration).
@@ -3847,11 +3857,11 @@ _model_file(::Type{Estimator{:CoxTimeVaryingFitter}}) = false
 _param_names(::Type{Estimator{:CoxTimeVaryingFitter}}) = ("alpha", "penalizer", "l1_ratio", "strata", "ties", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:CoxTimeVaryingFitter}}) = (Symbol("n_features_in_"), Symbol("n_samples_"), Symbol("n_subjects_"), Symbol("log_likelihood_"), Symbol("log_likelihood_null_"), Symbol("n_events_"), Symbol("iterations_"), Symbol("converged_"), Symbol("concordance_index_"), Symbol("AIC_partial_"), Symbol("log_likelihood_ratio_test_statistic_"), Symbol("log_likelihood_ratio_test_p_value_"), Symbol("params_"), Symbol("hazard_ratios_"), Symbol("standard_errors_"), Symbol("variance_matrix_"), Symbol("confidence_intervals_"), Symbol("summary_z_"), Symbol("summary_p_"), Symbol("summary_log2p_"), Symbol("summary_exp_coef_lower_"), Symbol("summary_exp_coef_upper_"), Symbol("baseline_timeline_"), Symbol("baseline_cumulative_hazard_"), Symbol("baseline_survival_"), Symbol("baseline_hazard_"), Symbol("norm_mean_"), Symbol("norm_std_"), Symbol("score_"), Symbol("covariate_columns_"), Symbol("strata_"))
 _methods(::Type{Estimator{:CoxTimeVaryingFitter}}) = ("fit", "predict_partial_hazard", "predict_log_partial_hazard")
-const _M_CoxTimeVaryingFitter_fit = _Method("CoxTimeVaryingFitter", "fit", :none, Dict{String,String}("initial_point" => "array|None", "fit_options" => "dict|None"))
+const _M_CoxTimeVaryingFitter_fit = _Method("CoxTimeVaryingFitter", "fit", :none, Dict{String,String}("initial_point" => "array|None", "fit_options" => "dict|None"); x_table = true)
 fit!(model::CoxTimeVaryingFitter, X, y = nothing; kwargs...) = _fit!(model, _M_CoxTimeVaryingFitter_fit, X, y, nothing, kwargs)
-const _M_CoxTimeVaryingFitter_predict_partial_hazard = _Method("CoxTimeVaryingFitter", "predict_partial_hazard", :one, _NO_TYPES)
+const _M_CoxTimeVaryingFitter_predict_partial_hazard = _Method("CoxTimeVaryingFitter", "predict_partial_hazard", :one, _NO_TYPES; x_table = true)
 predict_partial_hazard(model::CoxTimeVaryingFitter, X; kwargs...) = _apply(model, _M_CoxTimeVaryingFitter_predict_partial_hazard, X, nothing, nothing, kwargs)
-const _M_CoxTimeVaryingFitter_predict_log_partial_hazard = _Method("CoxTimeVaryingFitter", "predict_log_partial_hazard", :one, _NO_TYPES)
+const _M_CoxTimeVaryingFitter_predict_log_partial_hazard = _Method("CoxTimeVaryingFitter", "predict_log_partial_hazard", :one, _NO_TYPES; x_table = true)
 predict_log_partial_hazard(model::CoxTimeVaryingFitter, X; kwargs...) = _apply(model, _M_CoxTimeVaryingFitter_predict_log_partial_hazard, X, nothing, nothing, kwargs)
 export CoxTimeVaryingFitter
 
@@ -3862,6 +3872,8 @@ const _T_ComBat = Dict{String,String}("categorical_cols" => "int|list|tuple|None
 ComBat harmonization of multisite feature matrices: removes site (batch) location and scale effects while keeping the effects of the covariates given (neuroCombat), fitted on training subjects and applied to held-out ones.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `batch_col` (required): Position of the column holding each subject's site (batch) label.
@@ -3906,11 +3918,11 @@ _param_types(::Type{Estimator{:ComBat}}) = _T_ComBat
 _param_names(::Type{Estimator{:ComBat}}) = ("batch_col", "categorical_cols", "continuous_cols", "eb", "parametric", "mean_only", "ref_batch", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:ComBat}}) = (Symbol("n_features_"), Symbol("n_batches_"), Symbol("n_iter_"), Symbol("mean_only_"), Symbol("site_covariate_r2_"), Symbol("site_covariate_column_"), Symbol("batches_"), Symbol("var_pooled_"), Symbol("grand_mean_"), Symbol("B_hat_"), Symbol("gamma_star_"), Symbol("delta_star_"), Symbol("gamma_hat_"), Symbol("delta_hat_"), Symbol("gamma_bar_"), Symbol("t2_"), Symbol("a_prior_"), Symbol("b_prior_"), Symbol("feature_columns_"), Symbol("mod_mean_"))
 _methods(::Type{Estimator{:ComBat}}) = ("fit", "fit_transform", "transform")
-const _M_ComBat_fit = _Method("ComBat", "fit", :none, _NO_TYPES)
+const _M_ComBat_fit = _Method("ComBat", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::ComBat, X, y = nothing; kwargs...) = _fit!(model, _M_ComBat_fit, X, y, nothing, kwargs)
-const _M_ComBat_fit_transform = _Method("ComBat", "fit_transform", :d, _NO_TYPES)
+const _M_ComBat_fit_transform = _Method("ComBat", "fit_transform", :d, _NO_TYPES; x_table = true)
 fit_transform!(model::ComBat, X, y = nothing; kwargs...) = _fit!(model, _M_ComBat_fit_transform, X, y, nothing, kwargs)
-const _M_ComBat_transform = _Method("ComBat", "transform", :d, _NO_TYPES)
+const _M_ComBat_transform = _Method("ComBat", "transform", :d, _NO_TYPES; x_table = true)
 transform(model::ComBat, X; kwargs...) = _apply(model, _M_ComBat_transform, X, nothing, nothing, kwargs)
 export ComBat
 
@@ -3921,6 +3933,8 @@ const _T_LogisticRegressionPropensityModel = Dict{String,String}("clip_bounds" =
 Propensity model: the probability of treatment given covariates, from a logistic regression whose predicted probabilities are clipped to clip_bounds (causalml's LogisticRegressionPropensityModel with C fixed).
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `C` (default `1.0`): Inverse regularization strength, > 0.
@@ -3947,11 +3961,11 @@ _param_types(::Type{Estimator{:LogisticRegressionPropensityModel}}) = _T_Logisti
 _param_names(::Type{Estimator{:LogisticRegressionPropensityModel}}) = ("C", "penalty", "tol", "max_iter", "fit_intercept", "clip_bounds", "device")
 _attribute_names(::Type{Estimator{:LogisticRegressionPropensityModel}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LogisticRegressionPropensityModel}}) = ("fit", "predict", "fit_predict")
-const _M_LogisticRegressionPropensityModel_fit = _Method("LogisticRegressionPropensityModel", "fit", :none, _NO_TYPES)
+const _M_LogisticRegressionPropensityModel_fit = _Method("LogisticRegressionPropensityModel", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::LogisticRegressionPropensityModel, X, y = nothing; kwargs...) = _fit!(model, _M_LogisticRegressionPropensityModel_fit, X, y, nothing, kwargs)
-const _M_LogisticRegressionPropensityModel_predict = _Method("LogisticRegressionPropensityModel", "predict", :none, _NO_TYPES; call = :result, outputs = String["p"])
+const _M_LogisticRegressionPropensityModel_predict = _Method("LogisticRegressionPropensityModel", "predict", :none, _NO_TYPES; call = :result, outputs = String["p"], x_table = true)
 predict(model::LogisticRegressionPropensityModel, X; kwargs...) = _apply(model, _M_LogisticRegressionPropensityModel_predict, X, nothing, nothing, kwargs)
-const _M_LogisticRegressionPropensityModel_fit_predict = _Method("LogisticRegressionPropensityModel", "fit_predict", :none, _NO_TYPES; call = :result, outputs = String["p"])
+const _M_LogisticRegressionPropensityModel_fit_predict = _Method("LogisticRegressionPropensityModel", "fit_predict", :none, _NO_TYPES; call = :result, outputs = String["p"], x_table = true)
 fit_predict!(model::LogisticRegressionPropensityModel, X, y = nothing; kwargs...) = _fit!(model, _M_LogisticRegressionPropensityModel_fit_predict, X, y, nothing, kwargs)
 export LogisticRegressionPropensityModel
 
@@ -3999,6 +4013,8 @@ Linear regression with a combined l1 and l2 penalty, fitted by coordinate descen
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `alpha` (default `1.0`): Overall penalty strength, >= 0.
 - `l1_ratio` (default `0.5`): The l1 share of the penalty, in [0, 1]; 1.0 is the lasso.
@@ -4030,11 +4046,11 @@ const ElasticNet = Estimator{:ElasticNet}
 _param_names(::Type{Estimator{:ElasticNet}}) = ("alpha", "l1_ratio", "fit_intercept", "max_iter", "tol", "solver", "selection", "precompute", "copy_X", "warm_start", "positive", "random_state", "numeric_mode")
 _attribute_names(::Type{Estimator{:ElasticNet}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"), Symbol("input_copied_"), Symbol("fortran_copied_"))
 _methods(::Type{Estimator{:ElasticNet}}) = ("fit", "predict", "score")
-const _M_ElasticNet_fit = _Method("ElasticNet", "fit", :none, _NO_TYPES)
+const _M_ElasticNet_fit = _Method("ElasticNet", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::ElasticNet, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_ElasticNet_fit, X, y, sample_weight, kwargs)
-const _M_ElasticNet_predict = _Method("ElasticNet", "predict", :one, _NO_TYPES)
+const _M_ElasticNet_predict = _Method("ElasticNet", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::ElasticNet, X; kwargs...) = _apply(model, _M_ElasticNet_predict, X, nothing, nothing, kwargs)
-const _M_ElasticNet_score = _Method("ElasticNet", "score", :none, _NO_TYPES)
+const _M_ElasticNet_score = _Method("ElasticNet", "score", :none, _NO_TYPES; x_table = true)
 score(model::ElasticNet, X, y = nothing; kwargs...) = _apply(model, _M_ElasticNet_score, X, y, nothing, kwargs)
 export ElasticNet
 
@@ -4044,6 +4060,8 @@ export ElasticNet
 Linear regression with an l1 penalty, fitted by coordinate descent.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `alpha` (default `1.0`): Penalty strength, finite and >= 0.
@@ -4075,11 +4093,11 @@ const Lasso = Estimator{:Lasso}
 _param_names(::Type{Estimator{:Lasso}}) = ("alpha", "fit_intercept", "max_iter", "tol", "solver", "selection", "precompute", "copy_X", "warm_start", "positive", "random_state", "numeric_mode")
 _attribute_names(::Type{Estimator{:Lasso}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"), Symbol("input_copied_"), Symbol("fortran_copied_"))
 _methods(::Type{Estimator{:Lasso}}) = ("fit", "predict", "score")
-const _M_Lasso_fit = _Method("Lasso", "fit", :none, _NO_TYPES)
+const _M_Lasso_fit = _Method("Lasso", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::Lasso, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_Lasso_fit, X, y, sample_weight, kwargs)
-const _M_Lasso_predict = _Method("Lasso", "predict", :one, _NO_TYPES)
+const _M_Lasso_predict = _Method("Lasso", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::Lasso, X; kwargs...) = _apply(model, _M_Lasso_predict, X, nothing, nothing, kwargs)
-const _M_Lasso_score = _Method("Lasso", "score", :none, _NO_TYPES)
+const _M_Lasso_score = _Method("Lasso", "score", :none, _NO_TYPES; x_table = true)
 score(model::Lasso, X, y = nothing; kwargs...) = _apply(model, _M_Lasso_score, X, y, nothing, kwargs)
 export Lasso
 
@@ -4089,6 +4107,8 @@ export Lasso
 Cholesky factorization ``A + jitter * I = L @ L.T`` of a symmetric positive-definite matrix, then solves.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `jitter` (default `nothing`): Ridge added to the diagonal before factoring; None uses the profile's fixed ridge, 0.0 adds none.
@@ -4111,9 +4131,9 @@ const Cholesky = Estimator{:Cholesky}
 _param_names(::Type{Estimator{:Cholesky}}) = ("jitter", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:Cholesky}}) = (Symbol("L_"), Symbol("n_"), Symbol("info_"), Symbol("nb_"), Symbol("logdet_"), Symbol("jitter_"))
 _methods(::Type{Estimator{:Cholesky}}) = ("fit", "solve")
-const _M_Cholesky_fit = _Method("Cholesky", "fit", :none, _NO_TYPES)
+const _M_Cholesky_fit = _Method("Cholesky", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::Cholesky, X, y = nothing; kwargs...) = _fit!(model, _M_Cholesky_fit, X, y, nothing, kwargs)
-const _M_Cholesky_solve = _Method("Cholesky", "solve", :k, _NO_TYPES)
+const _M_Cholesky_solve = _Method("Cholesky", "solve", :k, _NO_TYPES; x_table = true)
 solve(model::Cholesky, X; kwargs...) = _apply(model, _M_Cholesky_solve, X, nothing, nothing, kwargs)
 export Cholesky
 
@@ -4124,6 +4144,8 @@ const _T_CNNClassifier = Dict{String,String}("input_shape" => "tuple", "conv_cha
 A small convolutional image classifier with the scikit-learn interface.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `input_shape` (required): ``(C, H, W)`` of each image.
@@ -4165,11 +4187,11 @@ _param_types(::Type{Estimator{:CNNClassifier}}) = _T_CNNClassifier
 _param_names(::Type{Estimator{:CNNClassifier}}) = ("input_shape", "conv_channels", "kernel_size", "pool_size", "learning_rate", "momentum", "weight_decay", "batch_size", "max_iter", "shuffle", "random_state", "numeric_mode", "optimizer", "dampening", "nesterov", "betas", "eps", "device")
 _attribute_names(::Type{Estimator{:CNNClassifier}}) = (Symbol("classes_"), Symbol("loss_curve_"), Symbol("losses_"), Symbol("fit_loop_"), Symbol("weight_shapes_"), Symbol("weights"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:CNNClassifier}}) = ("fit", "predict", "predict_proba")
-const _M_CNNClassifier_fit = _Method("CNNClassifier", "fit", :none, _NO_TYPES)
+const _M_CNNClassifier_fit = _Method("CNNClassifier", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::CNNClassifier, X, y = nothing; kwargs...) = _fit!(model, _M_CNNClassifier_fit, X, y, nothing, kwargs)
-const _M_CNNClassifier_predict = _Method("CNNClassifier", "predict", :one, _NO_TYPES)
+const _M_CNNClassifier_predict = _Method("CNNClassifier", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::CNNClassifier, X; kwargs...) = _apply(model, _M_CNNClassifier_predict, X, nothing, nothing, kwargs)
-const _M_CNNClassifier_predict_proba = _Method("CNNClassifier", "predict_proba", :k, _NO_TYPES)
+const _M_CNNClassifier_predict_proba = _Method("CNNClassifier", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::CNNClassifier, X; kwargs...) = _apply(model, _M_CNNClassifier_predict_proba, X, nothing, nothing, kwargs)
 export CNNClassifier
 
@@ -4343,6 +4365,8 @@ The Gaussian copula, after statsmodels.distributions.copula.api.GaussianCopula.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `corr` (default `nothing`): The correlation (a scalar for two dimensions). None is the identity.
 - `k_dim` (default `2`): The dimension, at least 2.
@@ -4363,7 +4387,7 @@ _param_types(::Type{Estimator{:GaussianCopula}}) = _T_GaussianCopula
 _param_names(::Type{Estimator{:GaussianCopula}}) = ("corr", "k_dim", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:GaussianCopula}}) = (Symbol("theta"), Symbol("df"))
 _methods(::Type{Estimator{:GaussianCopula}}) = ("fit_corr_param",)
-const _M_GaussianCopula_fit_corr_param = _Method("GaussianCopula", "fit_corr_param", :none, _NO_TYPES; call = :result, outputs = String["param"])
+const _M_GaussianCopula_fit_corr_param = _Method("GaussianCopula", "fit_corr_param", :none, _NO_TYPES; call = :result, outputs = String["param"], x_table = true)
 fit_corr_param(model::GaussianCopula, X; kwargs...) = _apply(model, _M_GaussianCopula_fit_corr_param, X, nothing, nothing, kwargs)
 export GaussianCopula
 
@@ -4374,6 +4398,8 @@ const _T_StudentTCopula = Dict{String,String}("corr" => "float|array|None")
 The Student t copula, after statsmodels.distributions.copula.api.StudentTCopula.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `corr` (default `nothing`): The correlation (a scalar for two dimensions). None is the identity.
@@ -4395,7 +4421,7 @@ _param_types(::Type{Estimator{:StudentTCopula}}) = _T_StudentTCopula
 _param_names(::Type{Estimator{:StudentTCopula}}) = ("corr", "df", "k_dim", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:StudentTCopula}}) = (Symbol("theta"),)
 _methods(::Type{Estimator{:StudentTCopula}}) = ("fit_corr_param",)
-const _M_StudentTCopula_fit_corr_param = _Method("StudentTCopula", "fit_corr_param", :none, _NO_TYPES; call = :result, outputs = String["param"])
+const _M_StudentTCopula_fit_corr_param = _Method("StudentTCopula", "fit_corr_param", :none, _NO_TYPES; call = :result, outputs = String["param"], x_table = true)
 fit_corr_param(model::StudentTCopula, X; kwargs...) = _apply(model, _M_StudentTCopula_fit_corr_param, X, nothing, nothing, kwargs)
 export StudentTCopula
 
@@ -4405,6 +4431,8 @@ export StudentTCopula
 The Clayton copula, C(u) = (sum u_i^-theta - k_dim + 1)^(-1/theta), after statsmodels' ClaytonCopula for theta > 0.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `theta` (default `nothing`): The dependence parameter (positive).
@@ -4425,7 +4453,7 @@ _model_file(::Type{Estimator{:ClaytonCopula}}) = false
 _param_names(::Type{Estimator{:ClaytonCopula}}) = ("theta", "k_dim", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:ClaytonCopula}}) = (Symbol("corr"), Symbol("df"))
 _methods(::Type{Estimator{:ClaytonCopula}}) = ("fit_corr_param",)
-const _M_ClaytonCopula_fit_corr_param = _Method("ClaytonCopula", "fit_corr_param", :none, _NO_TYPES; call = :result, outputs = String["param"])
+const _M_ClaytonCopula_fit_corr_param = _Method("ClaytonCopula", "fit_corr_param", :none, _NO_TYPES; call = :result, outputs = String["param"], x_table = true)
 fit_corr_param(model::ClaytonCopula, X; kwargs...) = _apply(model, _M_ClaytonCopula_fit_corr_param, X, nothing, nothing, kwargs)
 export ClaytonCopula
 
@@ -4435,6 +4463,8 @@ export ClaytonCopula
 The Gumbel copula, C(u) = exp(-(sum (-log u_i)^theta)^(1/theta)), after statsmodels' GumbelCopula (theta >= 1).
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `theta` (default `nothing`): The dependence parameter (at least 1).
@@ -4455,7 +4485,7 @@ _model_file(::Type{Estimator{:GumbelCopula}}) = false
 _param_names(::Type{Estimator{:GumbelCopula}}) = ("theta", "k_dim", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:GumbelCopula}}) = (Symbol("corr"), Symbol("df"))
 _methods(::Type{Estimator{:GumbelCopula}}) = ("fit_corr_param",)
-const _M_GumbelCopula_fit_corr_param = _Method("GumbelCopula", "fit_corr_param", :none, _NO_TYPES; call = :result, outputs = String["param"])
+const _M_GumbelCopula_fit_corr_param = _Method("GumbelCopula", "fit_corr_param", :none, _NO_TYPES; call = :result, outputs = String["param"], x_table = true)
 fit_corr_param(model::GumbelCopula, X; kwargs...) = _apply(model, _M_GumbelCopula_fit_corr_param, X, nothing, nothing, kwargs)
 export GumbelCopula
 
@@ -4465,6 +4495,8 @@ export GumbelCopula
 The Frank copula, after statsmodels' FrankCopula (any nonzero theta; positive for sampling).
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `theta` (default `nothing`): The dependence parameter (nonzero; positive for sampling).
@@ -4485,7 +4517,7 @@ _model_file(::Type{Estimator{:FrankCopula}}) = false
 _param_names(::Type{Estimator{:FrankCopula}}) = ("theta", "k_dim", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:FrankCopula}}) = (Symbol("corr"), Symbol("df"))
 _methods(::Type{Estimator{:FrankCopula}}) = ("fit_corr_param",)
-const _M_FrankCopula_fit_corr_param = _Method("FrankCopula", "fit_corr_param", :none, _NO_TYPES; call = :result, outputs = String["param"])
+const _M_FrankCopula_fit_corr_param = _Method("FrankCopula", "fit_corr_param", :none, _NO_TYPES; call = :result, outputs = String["param"], x_table = true)
 fit_corr_param(model::FrankCopula, X; kwargs...) = _apply(model, _M_FrankCopula_fit_corr_param, X, nothing, nothing, kwargs)
 export FrankCopula
 
@@ -4495,6 +4527,8 @@ export FrankCopula
 Maximum likelihood covariance estimator.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `store_precision` (default `true`): Whether `precision_` is published (the precision is always computed: `mahalanobis`, `score` and `get_precision` read it).
@@ -4517,13 +4551,13 @@ _model_file(::Type{Estimator{:EmpiricalCovariance}}) = false
 _param_names(::Type{Estimator{:EmpiricalCovariance}}) = ("store_precision", "assume_centered", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:EmpiricalCovariance}}) = (Symbol("location_"), Symbol("covariance_"), Symbol("precision_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:EmpiricalCovariance}}) = ("fit", "score", "mahalanobis", "error_norm", "get_precision")
-const _M_EmpiricalCovariance_fit = _Method("EmpiricalCovariance", "fit", :none, _NO_TYPES)
+const _M_EmpiricalCovariance_fit = _Method("EmpiricalCovariance", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::EmpiricalCovariance, X, y = nothing; kwargs...) = _fit!(model, _M_EmpiricalCovariance_fit, X, y, nothing, kwargs)
-const _M_EmpiricalCovariance_score = _Method("EmpiricalCovariance", "score", :none, _NO_TYPES)
+const _M_EmpiricalCovariance_score = _Method("EmpiricalCovariance", "score", :none, _NO_TYPES; x_table = true)
 score(model::EmpiricalCovariance, X, y = nothing; kwargs...) = _apply(model, _M_EmpiricalCovariance_score, X, y, nothing, kwargs)
-const _M_EmpiricalCovariance_mahalanobis = _Method("EmpiricalCovariance", "mahalanobis", :one, _NO_TYPES)
+const _M_EmpiricalCovariance_mahalanobis = _Method("EmpiricalCovariance", "mahalanobis", :one, _NO_TYPES; x_table = true)
 mahalanobis(model::EmpiricalCovariance, X; kwargs...) = _apply(model, _M_EmpiricalCovariance_mahalanobis, X, nothing, nothing, kwargs)
-const _M_EmpiricalCovariance_error_norm = _Method("EmpiricalCovariance", "error_norm", :none, _NO_TYPES)
+const _M_EmpiricalCovariance_error_norm = _Method("EmpiricalCovariance", "error_norm", :none, _NO_TYPES; x_table = true)
 error_norm(model::EmpiricalCovariance, X; kwargs...) = _apply(model, _M_EmpiricalCovariance_error_norm, X, nothing, nothing, kwargs)
 const _M_EmpiricalCovariance_get_precision = _Method("EmpiricalCovariance", "get_precision", :d, _NO_TYPES; call = :result)
 get_precision(model::EmpiricalCovariance; kwargs...) = _apply(model, _M_EmpiricalCovariance_get_precision, nothing, nothing, nothing, kwargs)
@@ -4535,6 +4569,8 @@ export EmpiricalCovariance
 Covariance estimator with shrinkage towards a scaled identity.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `store_precision` (default `true`): Whether `precision_` is published.
@@ -4558,13 +4594,13 @@ _model_file(::Type{Estimator{:ShrunkCovariance}}) = false
 _param_names(::Type{Estimator{:ShrunkCovariance}}) = ("store_precision", "assume_centered", "shrinkage", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:ShrunkCovariance}}) = (Symbol("location_"), Symbol("covariance_"), Symbol("precision_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:ShrunkCovariance}}) = ("fit", "score", "mahalanobis", "error_norm", "get_precision")
-const _M_ShrunkCovariance_fit = _Method("ShrunkCovariance", "fit", :none, _NO_TYPES)
+const _M_ShrunkCovariance_fit = _Method("ShrunkCovariance", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::ShrunkCovariance, X, y = nothing; kwargs...) = _fit!(model, _M_ShrunkCovariance_fit, X, y, nothing, kwargs)
-const _M_ShrunkCovariance_score = _Method("ShrunkCovariance", "score", :none, _NO_TYPES)
+const _M_ShrunkCovariance_score = _Method("ShrunkCovariance", "score", :none, _NO_TYPES; x_table = true)
 score(model::ShrunkCovariance, X, y = nothing; kwargs...) = _apply(model, _M_ShrunkCovariance_score, X, y, nothing, kwargs)
-const _M_ShrunkCovariance_mahalanobis = _Method("ShrunkCovariance", "mahalanobis", :one, _NO_TYPES)
+const _M_ShrunkCovariance_mahalanobis = _Method("ShrunkCovariance", "mahalanobis", :one, _NO_TYPES; x_table = true)
 mahalanobis(model::ShrunkCovariance, X; kwargs...) = _apply(model, _M_ShrunkCovariance_mahalanobis, X, nothing, nothing, kwargs)
-const _M_ShrunkCovariance_error_norm = _Method("ShrunkCovariance", "error_norm", :none, _NO_TYPES)
+const _M_ShrunkCovariance_error_norm = _Method("ShrunkCovariance", "error_norm", :none, _NO_TYPES; x_table = true)
 error_norm(model::ShrunkCovariance, X; kwargs...) = _apply(model, _M_ShrunkCovariance_error_norm, X, nothing, nothing, kwargs)
 const _M_ShrunkCovariance_get_precision = _Method("ShrunkCovariance", "get_precision", :d, _NO_TYPES; call = :result)
 get_precision(model::ShrunkCovariance; kwargs...) = _apply(model, _M_ShrunkCovariance_get_precision, nothing, nothing, nothing, kwargs)
@@ -4576,6 +4612,8 @@ export ShrunkCovariance
 Ledoit-Wolf shrinkage covariance estimator.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `store_precision` (default `true`): Whether `precision_` is published.
@@ -4600,13 +4638,13 @@ _model_file(::Type{Estimator{:LedoitWolf}}) = false
 _param_names(::Type{Estimator{:LedoitWolf}}) = ("store_precision", "assume_centered", "block_size", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:LedoitWolf}}) = (Symbol("location_"), Symbol("covariance_"), Symbol("precision_"), Symbol("shrinkage_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LedoitWolf}}) = ("fit", "score", "mahalanobis", "error_norm", "get_precision")
-const _M_LedoitWolf_fit = _Method("LedoitWolf", "fit", :none, _NO_TYPES)
+const _M_LedoitWolf_fit = _Method("LedoitWolf", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::LedoitWolf, X, y = nothing; kwargs...) = _fit!(model, _M_LedoitWolf_fit, X, y, nothing, kwargs)
-const _M_LedoitWolf_score = _Method("LedoitWolf", "score", :none, _NO_TYPES)
+const _M_LedoitWolf_score = _Method("LedoitWolf", "score", :none, _NO_TYPES; x_table = true)
 score(model::LedoitWolf, X, y = nothing; kwargs...) = _apply(model, _M_LedoitWolf_score, X, y, nothing, kwargs)
-const _M_LedoitWolf_mahalanobis = _Method("LedoitWolf", "mahalanobis", :one, _NO_TYPES)
+const _M_LedoitWolf_mahalanobis = _Method("LedoitWolf", "mahalanobis", :one, _NO_TYPES; x_table = true)
 mahalanobis(model::LedoitWolf, X; kwargs...) = _apply(model, _M_LedoitWolf_mahalanobis, X, nothing, nothing, kwargs)
-const _M_LedoitWolf_error_norm = _Method("LedoitWolf", "error_norm", :none, _NO_TYPES)
+const _M_LedoitWolf_error_norm = _Method("LedoitWolf", "error_norm", :none, _NO_TYPES; x_table = true)
 error_norm(model::LedoitWolf, X; kwargs...) = _apply(model, _M_LedoitWolf_error_norm, X, nothing, nothing, kwargs)
 const _M_LedoitWolf_get_precision = _Method("LedoitWolf", "get_precision", :d, _NO_TYPES; call = :result)
 get_precision(model::LedoitWolf; kwargs...) = _apply(model, _M_LedoitWolf_get_precision, nothing, nothing, nothing, kwargs)
@@ -4618,6 +4656,8 @@ export LedoitWolf
 Oracle Approximating Shrinkage covariance estimator.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `store_precision` (default `true`): Whether `precision_` is published.
@@ -4641,13 +4681,13 @@ _model_file(::Type{Estimator{:OAS}}) = false
 _param_names(::Type{Estimator{:OAS}}) = ("store_precision", "assume_centered", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:OAS}}) = (Symbol("location_"), Symbol("covariance_"), Symbol("precision_"), Symbol("shrinkage_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:OAS}}) = ("fit", "score", "mahalanobis", "error_norm", "get_precision")
-const _M_OAS_fit = _Method("OAS", "fit", :none, _NO_TYPES)
+const _M_OAS_fit = _Method("OAS", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::OAS, X, y = nothing; kwargs...) = _fit!(model, _M_OAS_fit, X, y, nothing, kwargs)
-const _M_OAS_score = _Method("OAS", "score", :none, _NO_TYPES)
+const _M_OAS_score = _Method("OAS", "score", :none, _NO_TYPES; x_table = true)
 score(model::OAS, X, y = nothing; kwargs...) = _apply(model, _M_OAS_score, X, y, nothing, kwargs)
-const _M_OAS_mahalanobis = _Method("OAS", "mahalanobis", :one, _NO_TYPES)
+const _M_OAS_mahalanobis = _Method("OAS", "mahalanobis", :one, _NO_TYPES; x_table = true)
 mahalanobis(model::OAS, X; kwargs...) = _apply(model, _M_OAS_mahalanobis, X, nothing, nothing, kwargs)
-const _M_OAS_error_norm = _Method("OAS", "error_norm", :none, _NO_TYPES)
+const _M_OAS_error_norm = _Method("OAS", "error_norm", :none, _NO_TYPES; x_table = true)
 error_norm(model::OAS, X; kwargs...) = _apply(model, _M_OAS_error_norm, X, nothing, nothing, kwargs)
 const _M_OAS_get_precision = _Method("OAS", "get_precision", :d, _NO_TYPES; call = :result)
 get_precision(model::OAS; kwargs...) = _apply(model, _M_OAS_get_precision, nothing, nothing, nothing, kwargs)
@@ -4883,6 +4923,8 @@ Common spatial patterns: spatial filters (combinations of EEG / MEG channels) wh
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `n_components` (default `4`): The number of filters (components) used by `transform` and in `mean_` / `std_`; at most the data rank.
 - `reg` (default `nothing`): Covariance regularization (scikit-learn's estimators with assume_centered=True): None or 'empirical' the empirical covariance; a float in [0, 1] the shrinkage (1 - reg) S + reg mu I ('shrinkage': 0.1); 'ledoit_wolf' and 'oas' their data-driven shrinkage; 'shrunk' the shrinkage of np.logspace(-4, 0, 30) with the best held-out log-likelihood (5-fold). One of: "empirical", "ledoit_wolf", "oas", "shrunk", "shrinkage", "diagonal_fixed", "factor_analysis", "pca".
@@ -4915,13 +4957,13 @@ _param_types(::Type{Estimator{:CSP}}) = _T_CSP
 _param_names(::Type{Estimator{:CSP}}) = ("n_components", "reg", "log", "cov_est", "transform_into", "norm_trace", "cov_method_params", "rank", "component_order", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:CSP}}) = (Symbol("filters_"), Symbol("patterns_"), Symbol("mean_"), Symbol("std_"), Symbol("eigenvalues_"), Symbol("rank_"), Symbol("classes_"))
 _methods(::Type{Estimator{:CSP}}) = ("fit", "transform", "fit_transform", "inverse_transform")
-const _M_CSP_fit = _Method("CSP", "fit", :none, _NO_TYPES)
+const _M_CSP_fit = _Method("CSP", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::CSP, X, y = nothing; kwargs...) = _fit!(model, _M_CSP_fit, X, y, nothing, kwargs)
-const _M_CSP_transform = _Method("CSP", "transform", :k, _NO_TYPES)
+const _M_CSP_transform = _Method("CSP", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::CSP, X; kwargs...) = _apply(model, _M_CSP_transform, X, nothing, nothing, kwargs)
-const _M_CSP_fit_transform = _Method("CSP", "fit_transform", :k, _NO_TYPES)
+const _M_CSP_fit_transform = _Method("CSP", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::CSP, X, y = nothing; kwargs...) = _fit!(model, _M_CSP_fit_transform, X, y, nothing, kwargs)
-const _M_CSP_inverse_transform = _Method("CSP", "inverse_transform", :k, _NO_TYPES)
+const _M_CSP_inverse_transform = _Method("CSP", "inverse_transform", :k, _NO_TYPES; x_table = true)
 inverse_transform(model::CSP, X; kwargs...) = _apply(model, _M_CSP_inverse_transform, X, nothing, nothing, kwargs)
 export CSP
 
@@ -4932,6 +4974,8 @@ const _T_SPoC = Dict{String,String}("cov_method_params" => "dict|None", "rank" =
 Source power comodulation: spatial filters whose signals' power co-varies most with a continuous target.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_components` (default `4`): The number of filters used by `transform` and in `mean_` / `std_`.
@@ -4960,13 +5004,13 @@ _param_types(::Type{Estimator{:SPoC}}) = _T_SPoC
 _param_names(::Type{Estimator{:SPoC}}) = ("n_components", "reg", "log", "transform_into", "cov_method_params", "rank", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:SPoC}}) = (Symbol("filters_"), Symbol("patterns_"), Symbol("mean_"), Symbol("std_"), Symbol("eigenvalues_"))
 _methods(::Type{Estimator{:SPoC}}) = ("fit", "transform", "fit_transform", "inverse_transform")
-const _M_SPoC_fit = _Method("SPoC", "fit", :none, _NO_TYPES)
+const _M_SPoC_fit = _Method("SPoC", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::SPoC, X, y = nothing; kwargs...) = _fit!(model, _M_SPoC_fit, X, y, nothing, kwargs)
-const _M_SPoC_transform = _Method("SPoC", "transform", :k, _NO_TYPES)
+const _M_SPoC_transform = _Method("SPoC", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::SPoC, X; kwargs...) = _apply(model, _M_SPoC_transform, X, nothing, nothing, kwargs)
-const _M_SPoC_fit_transform = _Method("SPoC", "fit_transform", :k, _NO_TYPES)
+const _M_SPoC_fit_transform = _Method("SPoC", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::SPoC, X, y = nothing; kwargs...) = _fit!(model, _M_SPoC_fit_transform, X, y, nothing, kwargs)
-const _M_SPoC_inverse_transform = _Method("SPoC", "inverse_transform", :k, _NO_TYPES)
+const _M_SPoC_inverse_transform = _Method("SPoC", "inverse_transform", :k, _NO_TYPES; x_table = true)
 inverse_transform(model::SPoC, X; kwargs...) = _apply(model, _M_SPoC_inverse_transform, X, nothing, nothing, kwargs)
 export SPoC
 
@@ -4977,6 +5021,8 @@ const _T_Xdawn = Dict{String,String}("classes" => "list|None", "baseline_cov" =>
 xDAWN spatial filters (Rivet et al. 2009), as pyriemann.spatialfilters.Xdawn: for each class, the filters that maximize the signal-to-signal-plus-noise ratio of the class's average evoked response (the generalized eigenvectors of the evoked response's covariance against the data's covariance, largest first, each of unit norm). transform projects every epoch on every class's nfilter filters: (epochs, classes x nfilter, times), returned flattened through C. Example: Xdawn(nfilter=2).fit(epochs, y).transform(epochs).
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `nfilter` (default `4`): The number of filters per class (at most the channel count).
@@ -5002,11 +5048,11 @@ _param_types(::Type{Estimator{:Xdawn}}) = _T_Xdawn
 _param_names(::Type{Estimator{:Xdawn}}) = ("nfilter", "classes", "estimator", "baseline_cov", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:Xdawn}}) = (Symbol("filters_"), Symbol("patterns_"), Symbol("evokeds_"), Symbol("classes_"))
 _methods(::Type{Estimator{:Xdawn}}) = ("fit", "transform", "fit_transform")
-const _M_Xdawn_fit = _Method("Xdawn", "fit", :none, _NO_TYPES)
+const _M_Xdawn_fit = _Method("Xdawn", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::Xdawn, X, y = nothing; kwargs...) = _fit!(model, _M_Xdawn_fit, X, y, nothing, kwargs)
-const _M_Xdawn_transform = _Method("Xdawn", "transform", :k, _NO_TYPES)
+const _M_Xdawn_transform = _Method("Xdawn", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::Xdawn, X; kwargs...) = _apply(model, _M_Xdawn_transform, X, nothing, nothing, kwargs)
-const _M_Xdawn_fit_transform = _Method("Xdawn", "fit_transform", :k, _NO_TYPES)
+const _M_Xdawn_fit_transform = _Method("Xdawn", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::Xdawn, X, y = nothing; kwargs...) = _fit!(model, _M_Xdawn_fit_transform, X, y, nothing, kwargs)
 export Xdawn
 
@@ -5016,6 +5062,8 @@ export Xdawn
 Gradient boosting with DART dropout, squared-error loss.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_estimators` (default `100`): Number of boosting iterations; must be at least 1.
@@ -5057,11 +5105,11 @@ _answers(::Type{Estimator{:DARTRegressor}}) = Dict{String,Tuple}("tree_weights_"
 _param_names(::Type{Estimator{:DARTRegressor}}) = ("n_estimators", "learning_rate", "num_leaves", "max_depth", "min_child_samples", "reg_lambda", "max_bin", "drop_rate", "max_drop", "skip_drop", "xgboost_dart_mode", "uniform_drop", "drop_seed", "random_state", "reg_alpha", "max_delta_step", "colsample_bytree", "subsample", "subsample_freq", "feature_fraction_seed", "bagging_seed", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:DARTRegressor}}) = (Symbol("n_features_in_"), Symbol("init_score_"), Symbol("tree_weights_"))
 _methods(::Type{Estimator{:DARTRegressor}}) = ("fit", "predict", "score")
-const _M_DARTRegressor_fit = _Method("DARTRegressor", "fit", :none, _NO_TYPES)
+const _M_DARTRegressor_fit = _Method("DARTRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::DARTRegressor, X, y = nothing; kwargs...) = _fit!(model, _M_DARTRegressor_fit, X, y, nothing, kwargs)
-const _M_DARTRegressor_predict = _Method("DARTRegressor", "predict", :one, _NO_TYPES)
+const _M_DARTRegressor_predict = _Method("DARTRegressor", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::DARTRegressor, X; kwargs...) = _apply(model, _M_DARTRegressor_predict, X, nothing, nothing, kwargs)
-const _M_DARTRegressor_score = _Method("DARTRegressor", "score", :none, _NO_TYPES)
+const _M_DARTRegressor_score = _Method("DARTRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::DARTRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_DARTRegressor_score, X, y, sample_weight, kwargs)
 export DARTRegressor
 
@@ -5071,6 +5119,8 @@ export DARTRegressor
 Gradient boosting with DART dropout, classification.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_estimators` (default `100`): Number of boosting iterations; must be at least 1.
@@ -5114,15 +5164,15 @@ _answers(::Type{Estimator{:DARTClassifier}}) = Dict{String,Tuple}("tree_weights_
 _param_names(::Type{Estimator{:DARTClassifier}}) = ("n_estimators", "learning_rate", "num_leaves", "max_depth", "min_child_samples", "reg_lambda", "max_bin", "drop_rate", "max_drop", "skip_drop", "xgboost_dart_mode", "uniform_drop", "drop_seed", "random_state", "reg_alpha", "max_delta_step", "colsample_bytree", "subsample", "subsample_freq", "feature_fraction_seed", "bagging_seed", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:DARTClassifier}}) = (Symbol("n_features_in_"), Symbol("n_classes_"), Symbol("classes_"), Symbol("init_score_"), Symbol("tree_weights_"))
 _methods(::Type{Estimator{:DARTClassifier}}) = ("fit", "predict", "predict_proba", "decision_function", "score")
-const _M_DARTClassifier_fit = _Method("DARTClassifier", "fit", :none, _NO_TYPES)
+const _M_DARTClassifier_fit = _Method("DARTClassifier", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::DARTClassifier, X, y = nothing; kwargs...) = _fit!(model, _M_DARTClassifier_fit, X, y, nothing, kwargs)
-const _M_DARTClassifier_predict = _Method("DARTClassifier", "predict", :one, _NO_TYPES)
+const _M_DARTClassifier_predict = _Method("DARTClassifier", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::DARTClassifier, X; kwargs...) = _apply(model, _M_DARTClassifier_predict, X, nothing, nothing, kwargs)
-const _M_DARTClassifier_predict_proba = _Method("DARTClassifier", "predict_proba", :k, _NO_TYPES)
+const _M_DARTClassifier_predict_proba = _Method("DARTClassifier", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::DARTClassifier, X; kwargs...) = _apply(model, _M_DARTClassifier_predict_proba, X, nothing, nothing, kwargs)
-const _M_DARTClassifier_decision_function = _Method("DARTClassifier", "decision_function", :t, _NO_TYPES)
+const _M_DARTClassifier_decision_function = _Method("DARTClassifier", "decision_function", :t, _NO_TYPES; x_table = true)
 decision_function(model::DARTClassifier, X; kwargs...) = _apply(model, _M_DARTClassifier_decision_function, X, nothing, nothing, kwargs)
-const _M_DARTClassifier_score = _Method("DARTClassifier", "score", :none, _NO_TYPES)
+const _M_DARTClassifier_score = _Method("DARTClassifier", "score", :none, _NO_TYPES; x_table = true)
 score(model::DARTClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_DARTClassifier_score, X, y, sample_weight, kwargs)
 export DARTClassifier
 
@@ -5132,6 +5182,8 @@ export DARTClassifier
 Principal component analysis.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_components` (default `nothing`): Number of components to keep: an int in [1, n_features], None for min(n_samples, n_features), a float in (0, 1) for an explained-variance fraction, or 'mle'.
@@ -5166,13 +5218,13 @@ const PCA = Estimator{:PCA}
 _param_names(::Type{Estimator{:PCA}}) = ("n_components", "copy", "whiten", "svd_solver", "tol", "iterated_power", "n_oversamples", "power_iteration_normalizer", "random_state", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:PCA}}) = (Symbol("input_copied_"), Symbol("components_"), Symbol("mean_"), Symbol("explained_variance_"), Symbol("explained_variance_ratio_"), Symbol("singular_values_"), Symbol("noise_variance_"), Symbol("n_components_"), Symbol("n_samples_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:PCA}}) = ("fit", "transform", "fit_transform", "inverse_transform")
-const _M_PCA_fit = _Method("PCA", "fit", :none, _NO_TYPES)
+const _M_PCA_fit = _Method("PCA", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::PCA, X, y = nothing; kwargs...) = _fit!(model, _M_PCA_fit, X, y, nothing, kwargs)
-const _M_PCA_transform = _Method("PCA", "transform", :k, _NO_TYPES)
+const _M_PCA_transform = _Method("PCA", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::PCA, X; kwargs...) = _apply(model, _M_PCA_transform, X, nothing, nothing, kwargs)
-const _M_PCA_fit_transform = _Method("PCA", "fit_transform", :k, _NO_TYPES)
+const _M_PCA_fit_transform = _Method("PCA", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::PCA, X, y = nothing; kwargs...) = _fit!(model, _M_PCA_fit_transform, X, y, nothing, kwargs)
-const _M_PCA_inverse_transform = _Method("PCA", "inverse_transform", :d, _NO_TYPES)
+const _M_PCA_inverse_transform = _Method("PCA", "inverse_transform", :d, _NO_TYPES; x_table = true)
 inverse_transform(model::PCA, X; kwargs...) = _apply(model, _M_PCA_inverse_transform, X, nothing, nothing, kwargs)
 export PCA
 
@@ -5182,6 +5234,8 @@ export PCA
 Dimensionality reduction by truncated singular value decomposition.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_components` (default `2`): Number of components, in [1, n_features].
@@ -5211,13 +5265,13 @@ const TruncatedSVD = Estimator{:TruncatedSVD}
 _param_names(::Type{Estimator{:TruncatedSVD}}) = ("n_components", "algorithm", "n_iter", "n_oversamples", "power_iteration_normalizer", "random_state", "tol", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:TruncatedSVD}}) = (Symbol("input_copied_"), Symbol("components_"), Symbol("explained_variance_"), Symbol("explained_variance_ratio_"), Symbol("singular_values_"), Symbol("n_components_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:TruncatedSVD}}) = ("fit", "transform", "fit_transform", "inverse_transform")
-const _M_TruncatedSVD_fit = _Method("TruncatedSVD", "fit", :none, _NO_TYPES)
+const _M_TruncatedSVD_fit = _Method("TruncatedSVD", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::TruncatedSVD, X, y = nothing; kwargs...) = _fit!(model, _M_TruncatedSVD_fit, X, y, nothing, kwargs)
-const _M_TruncatedSVD_transform = _Method("TruncatedSVD", "transform", :k, _NO_TYPES)
+const _M_TruncatedSVD_transform = _Method("TruncatedSVD", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::TruncatedSVD, X; kwargs...) = _apply(model, _M_TruncatedSVD_transform, X, nothing, nothing, kwargs)
-const _M_TruncatedSVD_fit_transform = _Method("TruncatedSVD", "fit_transform", :k, _NO_TYPES)
+const _M_TruncatedSVD_fit_transform = _Method("TruncatedSVD", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::TruncatedSVD, X, y = nothing; kwargs...) = _fit!(model, _M_TruncatedSVD_fit_transform, X, y, nothing, kwargs)
-const _M_TruncatedSVD_inverse_transform = _Method("TruncatedSVD", "inverse_transform", :d, _NO_TYPES)
+const _M_TruncatedSVD_inverse_transform = _Method("TruncatedSVD", "inverse_transform", :d, _NO_TYPES; x_table = true)
 inverse_transform(model::TruncatedSVD, X; kwargs...) = _apply(model, _M_TruncatedSVD_inverse_transform, X, nothing, nothing, kwargs)
 export TruncatedSVD
 
@@ -5228,6 +5282,8 @@ const _T_KernelDensity = Dict{String,String}("metric_params" => "dict|None")
 Kernel density estimation.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `bandwidth` (default `1.0`): Kernel bandwidth; a rule name ('scott', 'silverman') is refused: compute it and pass the float.
@@ -5255,11 +5311,11 @@ _param_types(::Type{Estimator{:KernelDensity}}) = _T_KernelDensity
 _param_names(::Type{Estimator{:KernelDensity}}) = ("bandwidth", "algorithm", "kernel", "metric", "atol", "rtol", "breadth_first", "leaf_size", "metric_params", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:KernelDensity}}) = (Symbol("n_samples_fit_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:KernelDensity}}) = ("fit", "score_samples", "score")
-const _M_KernelDensity_fit = _Method("KernelDensity", "fit", :none, _NO_TYPES)
+const _M_KernelDensity_fit = _Method("KernelDensity", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::KernelDensity, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_KernelDensity_fit, X, y, sample_weight, kwargs)
-const _M_KernelDensity_score_samples = _Method("KernelDensity", "score_samples", :one, _NO_TYPES)
+const _M_KernelDensity_score_samples = _Method("KernelDensity", "score_samples", :one, _NO_TYPES; x_table = true)
 score_samples(model::KernelDensity, X; kwargs...) = _apply(model, _M_KernelDensity_score_samples, X, nothing, nothing, kwargs)
-const _M_KernelDensity_score = _Method("KernelDensity", "score", :none, _NO_TYPES)
+const _M_KernelDensity_score = _Method("KernelDensity", "score", :none, _NO_TYPES; x_table = true)
 score(model::KernelDensity, X, y = nothing; kwargs...) = _apply(model, _M_KernelDensity_score, X, y, nothing, kwargs)
 export KernelDensity
 
@@ -5269,6 +5325,8 @@ export KernelDensity
 Density-based clustering (DBSCAN).
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `eps` (default `0.5`): Neighborhood radius.
@@ -5298,11 +5356,11 @@ _positions(::Type{Estimator{:DBSCAN}}) = ("core_sample_indices_",)
 _param_names(::Type{Estimator{:DBSCAN}}) = ("eps", "min_samples", "metric", "algorithm", "max_mbytes_per_batch", "max_iterations", "prediction_data", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:DBSCAN}}) = (Symbol("labels_"), Symbol("core_sample_indices_"), Symbol("components_"), Symbol("n_iter_"), Symbol("n_samples_fit_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:DBSCAN}}) = ("fit", "fit_predict", "predict")
-const _M_DBSCAN_fit = _Method("DBSCAN", "fit", :none, _NO_TYPES)
+const _M_DBSCAN_fit = _Method("DBSCAN", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::DBSCAN, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_DBSCAN_fit, X, y, sample_weight, kwargs)
-const _M_DBSCAN_fit_predict = _Method("DBSCAN", "fit_predict", :one, _NO_TYPES)
+const _M_DBSCAN_fit_predict = _Method("DBSCAN", "fit_predict", :one, _NO_TYPES; x_table = true)
 fit_predict!(model::DBSCAN, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_DBSCAN_fit_predict, X, y, sample_weight, kwargs)
-const _M_DBSCAN_predict = _Method("DBSCAN", "predict", :one, _NO_TYPES)
+const _M_DBSCAN_predict = _Method("DBSCAN", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::DBSCAN, X; kwargs...) = _apply(model, _M_DBSCAN_predict, X, nothing, nothing, kwargs)
 export DBSCAN
 
@@ -5313,6 +5371,8 @@ const _T_LinearDiscriminantAnalysis = Dict{String,String}("priors" => "list|None
 Linear discriminant analysis classifier and supervised dimensionality reduction.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `solver` (default `"svd"`): 'svd' needs no covariance matrix; 'lsqr' solves with the pooled class covariance and has no transform; 'eigen' solves the generalized eigenproblem between the between-class and within-class scatter. One of: "svd", "lsqr", "eigen".
@@ -5348,23 +5408,23 @@ _param_types(::Type{Estimator{:LinearDiscriminantAnalysis}}) = _T_LinearDiscrimi
 _param_names(::Type{Estimator{:LinearDiscriminantAnalysis}}) = ("solver", "shrinkage", "priors", "n_components", "store_covariance", "tol", "covariance_estimator", "device")
 _attribute_names(::Type{Estimator{:LinearDiscriminantAnalysis}}) = (Symbol("classes_"), Symbol("coef_"), Symbol("intercept_"), Symbol("means_"), Symbol("priors_"), Symbol("xbar_"), Symbol("scalings_"), Symbol("explained_variance_ratio_"), Symbol("covariance_"), Symbol("n_features_in_"), Symbol("numeric_mode_"), Symbol("_max_components"))
 _methods(::Type{Estimator{:LinearDiscriminantAnalysis}}) = ("fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "decision_function", "transform", "fit_transform", "score")
-const _M_LinearDiscriminantAnalysis_fit = _Method("LinearDiscriminantAnalysis", "fit", :none, _NO_TYPES)
+const _M_LinearDiscriminantAnalysis_fit = _Method("LinearDiscriminantAnalysis", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::LinearDiscriminantAnalysis, X, y = nothing; kwargs...) = _fit!(model, _M_LinearDiscriminantAnalysis_fit, X, y, nothing, kwargs)
-const _M_LinearDiscriminantAnalysis_predict = _Method("LinearDiscriminantAnalysis", "predict", :one, _NO_TYPES)
+const _M_LinearDiscriminantAnalysis_predict = _Method("LinearDiscriminantAnalysis", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::LinearDiscriminantAnalysis, X; kwargs...) = _apply(model, _M_LinearDiscriminantAnalysis_predict, X, nothing, nothing, kwargs)
-const _M_LinearDiscriminantAnalysis_predict_proba = _Method("LinearDiscriminantAnalysis", "predict_proba", :k, _NO_TYPES)
+const _M_LinearDiscriminantAnalysis_predict_proba = _Method("LinearDiscriminantAnalysis", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::LinearDiscriminantAnalysis, X; kwargs...) = _apply(model, _M_LinearDiscriminantAnalysis_predict_proba, X, nothing, nothing, kwargs)
-const _M_LinearDiscriminantAnalysis_predict_log_proba = _Method("LinearDiscriminantAnalysis", "predict_log_proba", :k, _NO_TYPES)
+const _M_LinearDiscriminantAnalysis_predict_log_proba = _Method("LinearDiscriminantAnalysis", "predict_log_proba", :k, _NO_TYPES; x_table = true)
 predict_log_proba(model::LinearDiscriminantAnalysis, X; kwargs...) = _apply(model, _M_LinearDiscriminantAnalysis_predict_log_proba, X, nothing, nothing, kwargs)
-const _M_LinearDiscriminantAnalysis_predict_joint_log_proba = _Method("LinearDiscriminantAnalysis", "predict_joint_log_proba", :k, _NO_TYPES)
+const _M_LinearDiscriminantAnalysis_predict_joint_log_proba = _Method("LinearDiscriminantAnalysis", "predict_joint_log_proba", :k, _NO_TYPES; x_table = true)
 predict_joint_log_proba(model::LinearDiscriminantAnalysis, X; kwargs...) = _apply(model, _M_LinearDiscriminantAnalysis_predict_joint_log_proba, X, nothing, nothing, kwargs)
-const _M_LinearDiscriminantAnalysis_decision_function = _Method("LinearDiscriminantAnalysis", "decision_function", :k, _NO_TYPES)
+const _M_LinearDiscriminantAnalysis_decision_function = _Method("LinearDiscriminantAnalysis", "decision_function", :k, _NO_TYPES; x_table = true)
 decision_function(model::LinearDiscriminantAnalysis, X; kwargs...) = _apply(model, _M_LinearDiscriminantAnalysis_decision_function, X, nothing, nothing, kwargs)
-const _M_LinearDiscriminantAnalysis_transform = _Method("LinearDiscriminantAnalysis", "transform", :k, _NO_TYPES)
+const _M_LinearDiscriminantAnalysis_transform = _Method("LinearDiscriminantAnalysis", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::LinearDiscriminantAnalysis, X; kwargs...) = _apply(model, _M_LinearDiscriminantAnalysis_transform, X, nothing, nothing, kwargs)
-const _M_LinearDiscriminantAnalysis_fit_transform = _Method("LinearDiscriminantAnalysis", "fit_transform", :k, _NO_TYPES)
+const _M_LinearDiscriminantAnalysis_fit_transform = _Method("LinearDiscriminantAnalysis", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::LinearDiscriminantAnalysis, X, y = nothing; kwargs...) = _fit!(model, _M_LinearDiscriminantAnalysis_fit_transform, X, y, nothing, kwargs)
-const _M_LinearDiscriminantAnalysis_score = _Method("LinearDiscriminantAnalysis", "score", :none, _NO_TYPES)
+const _M_LinearDiscriminantAnalysis_score = _Method("LinearDiscriminantAnalysis", "score", :none, _NO_TYPES; x_table = true)
 score(model::LinearDiscriminantAnalysis, X, y = nothing; kwargs...) = _apply(model, _M_LinearDiscriminantAnalysis_score, X, y, nothing, kwargs)
 export LinearDiscriminantAnalysis
 
@@ -5375,6 +5435,8 @@ const _T_QuadraticDiscriminantAnalysis = Dict{String,String}("priors" => "list|N
 Quadratic discriminant analysis classifier.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `solver` (default `"svd"`): 'svd' regularizes with reg_param; 'eigen' uses the empirical (optionally shrunk) class covariances and ignores reg_param. One of: "svd", "eigen".
@@ -5406,19 +5468,19 @@ _param_types(::Type{Estimator{:QuadraticDiscriminantAnalysis}}) = _T_QuadraticDi
 _param_names(::Type{Estimator{:QuadraticDiscriminantAnalysis}}) = ("solver", "shrinkage", "priors", "reg_param", "store_covariance", "tol", "covariance_estimator", "device")
 _attribute_names(::Type{Estimator{:QuadraticDiscriminantAnalysis}}) = (Symbol("classes_"), Symbol("means_"), Symbol("priors_"), Symbol("rotations_"), Symbol("scalings_"), Symbol("covariance_"), Symbol("n_features_in_"), Symbol("numeric_mode_"))
 _methods(::Type{Estimator{:QuadraticDiscriminantAnalysis}}) = ("fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "decision_function", "score")
-const _M_QuadraticDiscriminantAnalysis_fit = _Method("QuadraticDiscriminantAnalysis", "fit", :none, _NO_TYPES)
+const _M_QuadraticDiscriminantAnalysis_fit = _Method("QuadraticDiscriminantAnalysis", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::QuadraticDiscriminantAnalysis, X, y = nothing; kwargs...) = _fit!(model, _M_QuadraticDiscriminantAnalysis_fit, X, y, nothing, kwargs)
-const _M_QuadraticDiscriminantAnalysis_predict = _Method("QuadraticDiscriminantAnalysis", "predict", :one, _NO_TYPES)
+const _M_QuadraticDiscriminantAnalysis_predict = _Method("QuadraticDiscriminantAnalysis", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::QuadraticDiscriminantAnalysis, X; kwargs...) = _apply(model, _M_QuadraticDiscriminantAnalysis_predict, X, nothing, nothing, kwargs)
-const _M_QuadraticDiscriminantAnalysis_predict_proba = _Method("QuadraticDiscriminantAnalysis", "predict_proba", :k, _NO_TYPES)
+const _M_QuadraticDiscriminantAnalysis_predict_proba = _Method("QuadraticDiscriminantAnalysis", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::QuadraticDiscriminantAnalysis, X; kwargs...) = _apply(model, _M_QuadraticDiscriminantAnalysis_predict_proba, X, nothing, nothing, kwargs)
-const _M_QuadraticDiscriminantAnalysis_predict_log_proba = _Method("QuadraticDiscriminantAnalysis", "predict_log_proba", :k, _NO_TYPES)
+const _M_QuadraticDiscriminantAnalysis_predict_log_proba = _Method("QuadraticDiscriminantAnalysis", "predict_log_proba", :k, _NO_TYPES; x_table = true)
 predict_log_proba(model::QuadraticDiscriminantAnalysis, X; kwargs...) = _apply(model, _M_QuadraticDiscriminantAnalysis_predict_log_proba, X, nothing, nothing, kwargs)
-const _M_QuadraticDiscriminantAnalysis_predict_joint_log_proba = _Method("QuadraticDiscriminantAnalysis", "predict_joint_log_proba", :k, _NO_TYPES)
+const _M_QuadraticDiscriminantAnalysis_predict_joint_log_proba = _Method("QuadraticDiscriminantAnalysis", "predict_joint_log_proba", :k, _NO_TYPES; x_table = true)
 predict_joint_log_proba(model::QuadraticDiscriminantAnalysis, X; kwargs...) = _apply(model, _M_QuadraticDiscriminantAnalysis_predict_joint_log_proba, X, nothing, nothing, kwargs)
-const _M_QuadraticDiscriminantAnalysis_decision_function = _Method("QuadraticDiscriminantAnalysis", "decision_function", :k, _NO_TYPES)
+const _M_QuadraticDiscriminantAnalysis_decision_function = _Method("QuadraticDiscriminantAnalysis", "decision_function", :k, _NO_TYPES; x_table = true)
 decision_function(model::QuadraticDiscriminantAnalysis, X; kwargs...) = _apply(model, _M_QuadraticDiscriminantAnalysis_decision_function, X, nothing, nothing, kwargs)
-const _M_QuadraticDiscriminantAnalysis_score = _Method("QuadraticDiscriminantAnalysis", "score", :none, _NO_TYPES)
+const _M_QuadraticDiscriminantAnalysis_score = _Method("QuadraticDiscriminantAnalysis", "score", :none, _NO_TYPES; x_table = true)
 score(model::QuadraticDiscriminantAnalysis, X, y = nothing; kwargs...) = _apply(model, _M_QuadraticDiscriminantAnalysis_score, X, y, nothing, kwargs)
 export QuadraticDiscriminantAnalysis
 
@@ -5428,6 +5490,8 @@ export QuadraticDiscriminantAnalysis
 A bagging ensemble of classifiers.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `estimator` (default `nothing`): The member to clone. None uses DecisionTreeClassifier(). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator.
@@ -5463,13 +5527,13 @@ _readings(::Type{Estimator{:BaggingClassifier}}) = Dict{String,String}("estimato
 _param_names(::Type{Estimator{:BaggingClassifier}}) = ("estimator", "n_estimators", "max_samples", "max_features", "bootstrap", "bootstrap_features", "oob_score", "warm_start", "n_jobs", "random_state", "verbose", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:BaggingClassifier}}) = (Symbol("classes_"), Symbol("n_classes_"), Symbol("n_features_in_"), Symbol("oob_score_"), Symbol("oob_decision_function_"), Symbol("estimators_features_"), Symbol("fit_loop_"))
 _methods(::Type{Estimator{:BaggingClassifier}}) = ("fit", "predict", "predict_proba", "score")
-const _M_BaggingClassifier_fit = _Method("BaggingClassifier", "fit", :none, _NO_TYPES)
+const _M_BaggingClassifier_fit = _Method("BaggingClassifier", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::BaggingClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_BaggingClassifier_fit, X, y, sample_weight, kwargs)
-const _M_BaggingClassifier_predict = _Method("BaggingClassifier", "predict", :one, _NO_TYPES)
+const _M_BaggingClassifier_predict = _Method("BaggingClassifier", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::BaggingClassifier, X; kwargs...) = _apply(model, _M_BaggingClassifier_predict, X, nothing, nothing, kwargs)
-const _M_BaggingClassifier_predict_proba = _Method("BaggingClassifier", "predict_proba", :k, _NO_TYPES)
+const _M_BaggingClassifier_predict_proba = _Method("BaggingClassifier", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::BaggingClassifier, X; kwargs...) = _apply(model, _M_BaggingClassifier_predict_proba, X, nothing, nothing, kwargs)
-const _M_BaggingClassifier_score = _Method("BaggingClassifier", "score", :none, _NO_TYPES)
+const _M_BaggingClassifier_score = _Method("BaggingClassifier", "score", :none, _NO_TYPES; x_table = true)
 score(model::BaggingClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_BaggingClassifier_score, X, y, sample_weight, kwargs)
 export BaggingClassifier
 
@@ -5479,6 +5543,8 @@ export BaggingClassifier
 A bagging ensemble of regressors.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `estimator` (default `nothing`): The member to clone. None uses DecisionTreeRegressor(). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator.
@@ -5512,11 +5578,11 @@ _readings(::Type{Estimator{:BaggingRegressor}}) = Dict{String,String}("estimator
 _param_names(::Type{Estimator{:BaggingRegressor}}) = ("estimator", "n_estimators", "max_samples", "max_features", "bootstrap", "bootstrap_features", "oob_score", "warm_start", "n_jobs", "random_state", "verbose", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:BaggingRegressor}}) = (Symbol("n_features_in_"), Symbol("oob_score_"), Symbol("oob_prediction_"), Symbol("estimators_features_"), Symbol("fit_loop_"))
 _methods(::Type{Estimator{:BaggingRegressor}}) = ("fit", "predict", "score")
-const _M_BaggingRegressor_fit = _Method("BaggingRegressor", "fit", :none, _NO_TYPES)
+const _M_BaggingRegressor_fit = _Method("BaggingRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::BaggingRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_BaggingRegressor_fit, X, y, sample_weight, kwargs)
-const _M_BaggingRegressor_predict = _Method("BaggingRegressor", "predict", :one, _NO_TYPES)
+const _M_BaggingRegressor_predict = _Method("BaggingRegressor", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::BaggingRegressor, X; kwargs...) = _apply(model, _M_BaggingRegressor_predict, X, nothing, nothing, kwargs)
-const _M_BaggingRegressor_score = _Method("BaggingRegressor", "score", :none, _NO_TYPES)
+const _M_BaggingRegressor_score = _Method("BaggingRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::BaggingRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_BaggingRegressor_score, X, y, sample_weight, kwargs)
 export BaggingRegressor
 
@@ -5526,6 +5592,8 @@ export BaggingRegressor
 An AdaBoost classifier (SAMME).
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `estimator` (default `nothing`): The member to clone. None uses DecisionTreeClassifier(max_depth=1). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator.
@@ -5554,15 +5622,15 @@ _readings(::Type{Estimator{:AdaBoostClassifier}}) = Dict{String,String}("estimat
 _param_names(::Type{Estimator{:AdaBoostClassifier}}) = ("estimator", "n_estimators", "learning_rate", "algorithm", "random_state", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:AdaBoostClassifier}}) = (Symbol("classes_"), Symbol("n_classes_"), Symbol("n_features_in_"), Symbol("estimator_weights_"), Symbol("estimator_errors_"), Symbol("fit_loop_"))
 _methods(::Type{Estimator{:AdaBoostClassifier}}) = ("fit", "decision_function", "predict_proba", "predict", "score")
-const _M_AdaBoostClassifier_fit = _Method("AdaBoostClassifier", "fit", :none, _NO_TYPES)
+const _M_AdaBoostClassifier_fit = _Method("AdaBoostClassifier", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::AdaBoostClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_AdaBoostClassifier_fit, X, y, sample_weight, kwargs)
-const _M_AdaBoostClassifier_decision_function = _Method("AdaBoostClassifier", "decision_function", :t, _NO_TYPES)
+const _M_AdaBoostClassifier_decision_function = _Method("AdaBoostClassifier", "decision_function", :t, _NO_TYPES; x_table = true)
 decision_function(model::AdaBoostClassifier, X; kwargs...) = _apply(model, _M_AdaBoostClassifier_decision_function, X, nothing, nothing, kwargs)
-const _M_AdaBoostClassifier_predict_proba = _Method("AdaBoostClassifier", "predict_proba", :k, _NO_TYPES)
+const _M_AdaBoostClassifier_predict_proba = _Method("AdaBoostClassifier", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::AdaBoostClassifier, X; kwargs...) = _apply(model, _M_AdaBoostClassifier_predict_proba, X, nothing, nothing, kwargs)
-const _M_AdaBoostClassifier_predict = _Method("AdaBoostClassifier", "predict", :one, _NO_TYPES)
+const _M_AdaBoostClassifier_predict = _Method("AdaBoostClassifier", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::AdaBoostClassifier, X; kwargs...) = _apply(model, _M_AdaBoostClassifier_predict, X, nothing, nothing, kwargs)
-const _M_AdaBoostClassifier_score = _Method("AdaBoostClassifier", "score", :none, _NO_TYPES)
+const _M_AdaBoostClassifier_score = _Method("AdaBoostClassifier", "score", :none, _NO_TYPES; x_table = true)
 score(model::AdaBoostClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_AdaBoostClassifier_score, X, y, sample_weight, kwargs)
 export AdaBoostClassifier
 
@@ -5572,6 +5640,8 @@ export AdaBoostClassifier
 An AdaBoost regressor (AdaBoost.R2).
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `estimator` (default `nothing`): The member to clone. None uses DecisionTreeRegressor(max_depth=3). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator.
@@ -5598,11 +5668,11 @@ _readings(::Type{Estimator{:AdaBoostRegressor}}) = Dict{String,String}("estimato
 _param_names(::Type{Estimator{:AdaBoostRegressor}}) = ("estimator", "n_estimators", "learning_rate", "loss", "random_state", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:AdaBoostRegressor}}) = (Symbol("n_features_in_"), Symbol("estimator_weights_"), Symbol("estimator_errors_"), Symbol("fit_loop_"))
 _methods(::Type{Estimator{:AdaBoostRegressor}}) = ("fit", "predict", "score")
-const _M_AdaBoostRegressor_fit = _Method("AdaBoostRegressor", "fit", :none, _NO_TYPES)
+const _M_AdaBoostRegressor_fit = _Method("AdaBoostRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::AdaBoostRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_AdaBoostRegressor_fit, X, y, sample_weight, kwargs)
-const _M_AdaBoostRegressor_predict = _Method("AdaBoostRegressor", "predict", :one, _NO_TYPES)
+const _M_AdaBoostRegressor_predict = _Method("AdaBoostRegressor", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::AdaBoostRegressor, X; kwargs...) = _apply(model, _M_AdaBoostRegressor_predict, X, nothing, nothing, kwargs)
-const _M_AdaBoostRegressor_score = _Method("AdaBoostRegressor", "score", :none, _NO_TYPES)
+const _M_AdaBoostRegressor_score = _Method("AdaBoostRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::AdaBoostRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_AdaBoostRegressor_score, X, y, sample_weight, kwargs)
 export AdaBoostRegressor
 
@@ -5613,6 +5683,8 @@ const _T_GridSearchCV = Dict{String,String}("param_grid" => "dict|list")
 Exhaustive search over a parameter grid by cross-validation.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `estimator` (required): The estimator whose parameters are searched: a state made by name (its handle). Each candidate is a clone of it with the candidate's parameters.
@@ -5641,17 +5713,17 @@ _param_names(::Type{Estimator{:GridSearchCV}}) = ("estimator", "param_grid", "sc
 _tree_params(::Type{Estimator{:GridSearchCV}}) = ("param_grid",)
 _attribute_names(::Type{Estimator{:GridSearchCV}}) = (Symbol("classes_"),)
 _methods(::Type{Estimator{:GridSearchCV}}) = ("fit", "predict", "predict_proba", "decision_function", "transform", "score")
-const _M_GridSearchCV_fit = _Method("GridSearchCV", "fit", :none, Dict{String,String}("groups" => "array|list|None"))
+const _M_GridSearchCV_fit = _Method("GridSearchCV", "fit", :none, Dict{String,String}("groups" => "array|list|None"); x_table = true)
 fit!(model::GridSearchCV, X, y = nothing; kwargs...) = _fit!(model, _M_GridSearchCV_fit, X, y, nothing, kwargs)
-const _M_GridSearchCV_predict = _Method("GridSearchCV", "predict", :one, _NO_TYPES)
+const _M_GridSearchCV_predict = _Method("GridSearchCV", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::GridSearchCV, X; kwargs...) = _apply(model, _M_GridSearchCV_predict, X, nothing, nothing, kwargs)
-const _M_GridSearchCV_predict_proba = _Method("GridSearchCV", "predict_proba", :k, _NO_TYPES)
+const _M_GridSearchCV_predict_proba = _Method("GridSearchCV", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::GridSearchCV, X; kwargs...) = _apply(model, _M_GridSearchCV_predict_proba, X, nothing, nothing, kwargs)
-const _M_GridSearchCV_decision_function = _Method("GridSearchCV", "decision_function", :k, _NO_TYPES)
+const _M_GridSearchCV_decision_function = _Method("GridSearchCV", "decision_function", :k, _NO_TYPES; x_table = true)
 decision_function(model::GridSearchCV, X; kwargs...) = _apply(model, _M_GridSearchCV_decision_function, X, nothing, nothing, kwargs)
-const _M_GridSearchCV_transform = _Method("GridSearchCV", "transform", :k, _NO_TYPES)
+const _M_GridSearchCV_transform = _Method("GridSearchCV", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::GridSearchCV, X; kwargs...) = _apply(model, _M_GridSearchCV_transform, X, nothing, nothing, kwargs)
-const _M_GridSearchCV_score = _Method("GridSearchCV", "score", :none, _NO_TYPES)
+const _M_GridSearchCV_score = _Method("GridSearchCV", "score", :none, _NO_TYPES; x_table = true)
 score(model::GridSearchCV, X, y = nothing; kwargs...) = _apply(model, _M_GridSearchCV_score, X, y, nothing, kwargs)
 export GridSearchCV
 
@@ -5662,6 +5734,8 @@ const _T_RandomizedSearchCV = Dict{String,String}("param_distributions" => "dict
 Randomized search over parameter lists by cross-validation.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `estimator` (required): The estimator whose parameters are searched: a state made by name (its handle).
@@ -5692,17 +5766,17 @@ _param_names(::Type{Estimator{:RandomizedSearchCV}}) = ("estimator", "param_dist
 _tree_params(::Type{Estimator{:RandomizedSearchCV}}) = ("param_distributions",)
 _attribute_names(::Type{Estimator{:RandomizedSearchCV}}) = (Symbol("classes_"),)
 _methods(::Type{Estimator{:RandomizedSearchCV}}) = ("fit", "predict", "predict_proba", "decision_function", "transform", "score")
-const _M_RandomizedSearchCV_fit = _Method("RandomizedSearchCV", "fit", :none, Dict{String,String}("groups" => "array|list|None"))
+const _M_RandomizedSearchCV_fit = _Method("RandomizedSearchCV", "fit", :none, Dict{String,String}("groups" => "array|list|None"); x_table = true)
 fit!(model::RandomizedSearchCV, X, y = nothing; kwargs...) = _fit!(model, _M_RandomizedSearchCV_fit, X, y, nothing, kwargs)
-const _M_RandomizedSearchCV_predict = _Method("RandomizedSearchCV", "predict", :one, _NO_TYPES)
+const _M_RandomizedSearchCV_predict = _Method("RandomizedSearchCV", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::RandomizedSearchCV, X; kwargs...) = _apply(model, _M_RandomizedSearchCV_predict, X, nothing, nothing, kwargs)
-const _M_RandomizedSearchCV_predict_proba = _Method("RandomizedSearchCV", "predict_proba", :k, _NO_TYPES)
+const _M_RandomizedSearchCV_predict_proba = _Method("RandomizedSearchCV", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::RandomizedSearchCV, X; kwargs...) = _apply(model, _M_RandomizedSearchCV_predict_proba, X, nothing, nothing, kwargs)
-const _M_RandomizedSearchCV_decision_function = _Method("RandomizedSearchCV", "decision_function", :k, _NO_TYPES)
+const _M_RandomizedSearchCV_decision_function = _Method("RandomizedSearchCV", "decision_function", :k, _NO_TYPES; x_table = true)
 decision_function(model::RandomizedSearchCV, X; kwargs...) = _apply(model, _M_RandomizedSearchCV_decision_function, X, nothing, nothing, kwargs)
-const _M_RandomizedSearchCV_transform = _Method("RandomizedSearchCV", "transform", :k, _NO_TYPES)
+const _M_RandomizedSearchCV_transform = _Method("RandomizedSearchCV", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::RandomizedSearchCV, X; kwargs...) = _apply(model, _M_RandomizedSearchCV_transform, X, nothing, nothing, kwargs)
-const _M_RandomizedSearchCV_score = _Method("RandomizedSearchCV", "score", :none, _NO_TYPES)
+const _M_RandomizedSearchCV_score = _Method("RandomizedSearchCV", "score", :none, _NO_TYPES; x_table = true)
 score(model::RandomizedSearchCV, X, y = nothing; kwargs...) = _apply(model, _M_RandomizedSearchCV_score, X, y, nothing, kwargs)
 export RandomizedSearchCV
 
@@ -5712,6 +5786,8 @@ export RandomizedSearchCV
 Feature ranking with recursive feature elimination.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `estimator` (required): A Mojolearn estimator whose fit exposes ``coef_`` or ``feature_importances_``, such as Ridge, BayesianRidge or SVR with a linear kernel.
@@ -5737,19 +5813,19 @@ _readings(::Type{Estimator{:RFE}}) = Dict{String,String}("estimator" => "estimat
 _param_names(::Type{Estimator{:RFE}}) = ("estimator", "n_features_to_select", "step", "verbose", "importance_getter", "device")
 _attribute_names(::Type{Estimator{:RFE}}) = (Symbol("n_features_in_"), Symbol("n_features_"), Symbol("support_"), Symbol("ranking_"), Symbol("numeric_mode_"))
 _methods(::Type{Estimator{:RFE}}) = ("fit", "predict", "predict_proba", "decision_function", "score", "transform", "fit_transform", "get_support", "get_support_indices")
-const _M_RFE_fit = _Method("RFE", "fit", :none, _NO_TYPES)
+const _M_RFE_fit = _Method("RFE", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::RFE, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_RFE_fit, X, y, sample_weight, kwargs)
-const _M_RFE_predict = _Method("RFE", "predict", :one, _NO_TYPES)
+const _M_RFE_predict = _Method("RFE", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::RFE, X; kwargs...) = _apply(model, _M_RFE_predict, X, nothing, nothing, kwargs)
-const _M_RFE_predict_proba = _Method("RFE", "predict_proba", :k, _NO_TYPES)
+const _M_RFE_predict_proba = _Method("RFE", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::RFE, X; kwargs...) = _apply(model, _M_RFE_predict_proba, X, nothing, nothing, kwargs)
-const _M_RFE_decision_function = _Method("RFE", "decision_function", :k, _NO_TYPES)
+const _M_RFE_decision_function = _Method("RFE", "decision_function", :k, _NO_TYPES; x_table = true)
 decision_function(model::RFE, X; kwargs...) = _apply(model, _M_RFE_decision_function, X, nothing, nothing, kwargs)
-const _M_RFE_score = _Method("RFE", "score", :none, _NO_TYPES)
+const _M_RFE_score = _Method("RFE", "score", :none, _NO_TYPES; x_table = true)
 score(model::RFE, X, y = nothing; kwargs...) = _apply(model, _M_RFE_score, X, y, nothing, kwargs)
-const _M_RFE_transform = _Method("RFE", "transform", :k, _NO_TYPES)
+const _M_RFE_transform = _Method("RFE", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::RFE, X; kwargs...) = _apply(model, _M_RFE_transform, X, nothing, nothing, kwargs)
-const _M_RFE_fit_transform = _Method("RFE", "fit_transform", :k, _NO_TYPES)
+const _M_RFE_fit_transform = _Method("RFE", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::RFE, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_RFE_fit_transform, X, y, sample_weight, kwargs)
 const _M_RFE_get_support = _Method("RFE", "get_support", :none, _NO_TYPES; call = :result, outputs = String["support"])
 get_support(model::RFE; kwargs...) = _apply(model, _M_RFE_get_support, nothing, nothing, nothing, kwargs)
@@ -5764,6 +5840,8 @@ const _T_IterativeImputer = Dict{String,String}("min_value" => "float|array", "m
 Impute missing values by modeling each feature from the others, round by round.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `estimator` (default `nothing`): A Mojolearn regressor, cloned for each step. None uses the built-in Bayesian ridge regression.
@@ -5802,11 +5880,11 @@ _readings(::Type{Estimator{:IterativeImputer}}) = Dict{String,String}("estimator
 _param_names(::Type{Estimator{:IterativeImputer}}) = ("estimator", "missing_values", "sample_posterior", "max_iter", "tol", "n_nearest_features", "initial_strategy", "fill_value", "imputation_order", "skip_complete", "min_value", "max_value", "verbose", "random_state", "add_indicator", "keep_empty_features", "device")
 _attribute_names(::Type{Estimator{:IterativeImputer}}) = (Symbol("n_features_in_"), Symbol("n_iter_"), Symbol("n_features_with_missing_"), Symbol("initial_imputer_"), Symbol("numeric_mode_"))
 _methods(::Type{Estimator{:IterativeImputer}}) = ("fit", "transform", "fit_transform")
-const _M_IterativeImputer_fit = _Method("IterativeImputer", "fit", :none, _NO_TYPES)
+const _M_IterativeImputer_fit = _Method("IterativeImputer", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::IterativeImputer, X, y = nothing; kwargs...) = _fit!(model, _M_IterativeImputer_fit, X, y, nothing, kwargs)
-const _M_IterativeImputer_transform = _Method("IterativeImputer", "transform", :k, _NO_TYPES)
+const _M_IterativeImputer_transform = _Method("IterativeImputer", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::IterativeImputer, X; kwargs...) = _apply(model, _M_IterativeImputer_transform, X, nothing, nothing, kwargs)
-const _M_IterativeImputer_fit_transform = _Method("IterativeImputer", "fit_transform", :k, _NO_TYPES)
+const _M_IterativeImputer_fit_transform = _Method("IterativeImputer", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::IterativeImputer, X, y = nothing; kwargs...) = _fit!(model, _M_IterativeImputer_fit_transform, X, y, nothing, kwargs)
 export IterativeImputer
 
@@ -5817,6 +5895,8 @@ const _T_VotingClassifier = Dict{String,String}("weights" => "list|None")
 Combine classifiers by a weighted majority vote or averaged probabilities.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `estimators` (required): Named classifiers, cloned at construction (the handles may be freed at once). Names must be unique; an entry 'drop' is skipped.
@@ -5843,17 +5923,17 @@ _readings(::Type{Estimator{:VotingClassifier}}) = Dict{String,String}("estimator
 _param_names(::Type{Estimator{:VotingClassifier}}) = ("estimators", "voting", "weights", "n_jobs", "flatten_transform", "verbose", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:VotingClassifier}}) = (Symbol("classes_"), Symbol("n_classes_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:VotingClassifier}}) = ("fit", "predict", "predict_proba", "score", "transform", "fit_transform")
-const _M_VotingClassifier_fit = _Method("VotingClassifier", "fit", :none, _NO_TYPES)
+const _M_VotingClassifier_fit = _Method("VotingClassifier", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::VotingClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_VotingClassifier_fit, X, y, sample_weight, kwargs)
-const _M_VotingClassifier_predict = _Method("VotingClassifier", "predict", :one, _NO_TYPES)
+const _M_VotingClassifier_predict = _Method("VotingClassifier", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::VotingClassifier, X; kwargs...) = _apply(model, _M_VotingClassifier_predict, X, nothing, nothing, kwargs)
-const _M_VotingClassifier_predict_proba = _Method("VotingClassifier", "predict_proba", :k, _NO_TYPES)
+const _M_VotingClassifier_predict_proba = _Method("VotingClassifier", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::VotingClassifier, X; kwargs...) = _apply(model, _M_VotingClassifier_predict_proba, X, nothing, nothing, kwargs)
-const _M_VotingClassifier_score = _Method("VotingClassifier", "score", :none, _NO_TYPES)
+const _M_VotingClassifier_score = _Method("VotingClassifier", "score", :none, _NO_TYPES; x_table = true)
 score(model::VotingClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_VotingClassifier_score, X, y, sample_weight, kwargs)
-const _M_VotingClassifier_transform = _Method("VotingClassifier", "transform", :k, _NO_TYPES)
+const _M_VotingClassifier_transform = _Method("VotingClassifier", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::VotingClassifier, X; kwargs...) = _apply(model, _M_VotingClassifier_transform, X, nothing, nothing, kwargs)
-const _M_VotingClassifier_fit_transform = _Method("VotingClassifier", "fit_transform", :k, _NO_TYPES)
+const _M_VotingClassifier_fit_transform = _Method("VotingClassifier", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::VotingClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_VotingClassifier_fit_transform, X, y, sample_weight, kwargs)
 export VotingClassifier
 
@@ -5864,6 +5944,8 @@ const _T_VotingRegressor = Dict{String,String}("weights" => "list|None")
 Average the predictions of several regressors.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `estimators` (required): Named regressors, cloned at construction (the handles may be freed at once). Names must be unique; an entry 'drop' is skipped.
@@ -5886,15 +5968,15 @@ _readings(::Type{Estimator{:VotingRegressor}}) = Dict{String,String}("estimators
 _param_names(::Type{Estimator{:VotingRegressor}}) = ("estimators", "weights", "n_jobs", "verbose", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:VotingRegressor}}) = (Symbol("n_features_in_"),)
 _methods(::Type{Estimator{:VotingRegressor}}) = ("fit", "predict", "score", "transform", "fit_transform")
-const _M_VotingRegressor_fit = _Method("VotingRegressor", "fit", :none, _NO_TYPES)
+const _M_VotingRegressor_fit = _Method("VotingRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::VotingRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_VotingRegressor_fit, X, y, sample_weight, kwargs)
-const _M_VotingRegressor_predict = _Method("VotingRegressor", "predict", :one, _NO_TYPES)
+const _M_VotingRegressor_predict = _Method("VotingRegressor", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::VotingRegressor, X; kwargs...) = _apply(model, _M_VotingRegressor_predict, X, nothing, nothing, kwargs)
-const _M_VotingRegressor_score = _Method("VotingRegressor", "score", :none, _NO_TYPES)
+const _M_VotingRegressor_score = _Method("VotingRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::VotingRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_VotingRegressor_score, X, y, sample_weight, kwargs)
-const _M_VotingRegressor_transform = _Method("VotingRegressor", "transform", :k, _NO_TYPES)
+const _M_VotingRegressor_transform = _Method("VotingRegressor", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::VotingRegressor, X; kwargs...) = _apply(model, _M_VotingRegressor_transform, X, nothing, nothing, kwargs)
-const _M_VotingRegressor_fit_transform = _Method("VotingRegressor", "fit_transform", :k, _NO_TYPES)
+const _M_VotingRegressor_fit_transform = _Method("VotingRegressor", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::VotingRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_VotingRegressor_fit_transform, X, y, sample_weight, kwargs)
 export VotingRegressor
 
@@ -5904,6 +5986,8 @@ export VotingRegressor
 Stack classifiers and train a final classifier on their cross-validated outputs.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `estimators` (required): Named classifiers, cloned at construction (the handles may be freed at once). Names must be unique; an entry 'drop' is skipped.
@@ -5930,17 +6014,17 @@ _readings(::Type{Estimator{:StackingClassifier}}) = Dict{String,String}("estimat
 _param_names(::Type{Estimator{:StackingClassifier}}) = ("estimators", "final_estimator", "cv", "stack_method", "n_jobs", "passthrough", "verbose", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:StackingClassifier}}) = (Symbol("classes_"), Symbol("n_features_in_"), Symbol("stack_method_"))
 _methods(::Type{Estimator{:StackingClassifier}}) = ("fit", "predict", "predict_proba", "score", "transform", "fit_transform")
-const _M_StackingClassifier_fit = _Method("StackingClassifier", "fit", :none, _NO_TYPES)
+const _M_StackingClassifier_fit = _Method("StackingClassifier", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::StackingClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_StackingClassifier_fit, X, y, sample_weight, kwargs)
-const _M_StackingClassifier_predict = _Method("StackingClassifier", "predict", :one, _NO_TYPES)
+const _M_StackingClassifier_predict = _Method("StackingClassifier", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::StackingClassifier, X; kwargs...) = _apply(model, _M_StackingClassifier_predict, X, nothing, nothing, kwargs)
-const _M_StackingClassifier_predict_proba = _Method("StackingClassifier", "predict_proba", :k, _NO_TYPES)
+const _M_StackingClassifier_predict_proba = _Method("StackingClassifier", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::StackingClassifier, X; kwargs...) = _apply(model, _M_StackingClassifier_predict_proba, X, nothing, nothing, kwargs)
-const _M_StackingClassifier_score = _Method("StackingClassifier", "score", :none, _NO_TYPES)
+const _M_StackingClassifier_score = _Method("StackingClassifier", "score", :none, _NO_TYPES; x_table = true)
 score(model::StackingClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_StackingClassifier_score, X, y, sample_weight, kwargs)
-const _M_StackingClassifier_transform = _Method("StackingClassifier", "transform", :k, _NO_TYPES)
+const _M_StackingClassifier_transform = _Method("StackingClassifier", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::StackingClassifier, X; kwargs...) = _apply(model, _M_StackingClassifier_transform, X, nothing, nothing, kwargs)
-const _M_StackingClassifier_fit_transform = _Method("StackingClassifier", "fit_transform", :k, _NO_TYPES)
+const _M_StackingClassifier_fit_transform = _Method("StackingClassifier", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::StackingClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_StackingClassifier_fit_transform, X, y, sample_weight, kwargs)
 export StackingClassifier
 
@@ -5950,6 +6034,8 @@ export StackingClassifier
 Stack regressors and train a final regressor on their cross-validated outputs.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `estimators` (required): Named regressors, cloned at construction (the handles may be freed at once). Names must be unique; an entry 'drop' is skipped.
@@ -5974,15 +6060,15 @@ _readings(::Type{Estimator{:StackingRegressor}}) = Dict{String,String}("estimato
 _param_names(::Type{Estimator{:StackingRegressor}}) = ("estimators", "final_estimator", "cv", "n_jobs", "passthrough", "verbose", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:StackingRegressor}}) = (Symbol("n_features_in_"), Symbol("stack_method_"))
 _methods(::Type{Estimator{:StackingRegressor}}) = ("fit", "predict", "score", "transform", "fit_transform")
-const _M_StackingRegressor_fit = _Method("StackingRegressor", "fit", :none, _NO_TYPES)
+const _M_StackingRegressor_fit = _Method("StackingRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::StackingRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_StackingRegressor_fit, X, y, sample_weight, kwargs)
-const _M_StackingRegressor_predict = _Method("StackingRegressor", "predict", :one, _NO_TYPES)
+const _M_StackingRegressor_predict = _Method("StackingRegressor", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::StackingRegressor, X; kwargs...) = _apply(model, _M_StackingRegressor_predict, X, nothing, nothing, kwargs)
-const _M_StackingRegressor_score = _Method("StackingRegressor", "score", :none, _NO_TYPES)
+const _M_StackingRegressor_score = _Method("StackingRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::StackingRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_StackingRegressor_score, X, y, sample_weight, kwargs)
-const _M_StackingRegressor_transform = _Method("StackingRegressor", "transform", :k, _NO_TYPES)
+const _M_StackingRegressor_transform = _Method("StackingRegressor", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::StackingRegressor, X; kwargs...) = _apply(model, _M_StackingRegressor_transform, X, nothing, nothing, kwargs)
-const _M_StackingRegressor_fit_transform = _Method("StackingRegressor", "fit_transform", :k, _NO_TYPES)
+const _M_StackingRegressor_fit_transform = _Method("StackingRegressor", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::StackingRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_StackingRegressor_fit_transform, X, y, sample_weight, kwargs)
 export StackingRegressor
 
@@ -5992,6 +6078,8 @@ export StackingRegressor
 Multiclass classification with one binary classifier per class.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `estimator` (required): A binary classifier, cloned at construction (the handle may be freed at once).
@@ -6013,13 +6101,13 @@ _readings(::Type{Estimator{:OneVsRestClassifier}}) = Dict{String,String}("estima
 _param_names(::Type{Estimator{:OneVsRestClassifier}}) = ("estimator", "n_jobs", "verbose", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:OneVsRestClassifier}}) = (Symbol("classes_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:OneVsRestClassifier}}) = ("fit", "predict", "predict_proba", "score")
-const _M_OneVsRestClassifier_fit = _Method("OneVsRestClassifier", "fit", :none, _NO_TYPES)
+const _M_OneVsRestClassifier_fit = _Method("OneVsRestClassifier", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::OneVsRestClassifier, X, y = nothing; kwargs...) = _fit!(model, _M_OneVsRestClassifier_fit, X, y, nothing, kwargs)
-const _M_OneVsRestClassifier_predict = _Method("OneVsRestClassifier", "predict", :one, _NO_TYPES)
+const _M_OneVsRestClassifier_predict = _Method("OneVsRestClassifier", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::OneVsRestClassifier, X; kwargs...) = _apply(model, _M_OneVsRestClassifier_predict, X, nothing, nothing, kwargs)
-const _M_OneVsRestClassifier_predict_proba = _Method("OneVsRestClassifier", "predict_proba", :k, _NO_TYPES)
+const _M_OneVsRestClassifier_predict_proba = _Method("OneVsRestClassifier", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::OneVsRestClassifier, X; kwargs...) = _apply(model, _M_OneVsRestClassifier_predict_proba, X, nothing, nothing, kwargs)
-const _M_OneVsRestClassifier_score = _Method("OneVsRestClassifier", "score", :none, _NO_TYPES)
+const _M_OneVsRestClassifier_score = _Method("OneVsRestClassifier", "score", :none, _NO_TYPES; x_table = true)
 score(model::OneVsRestClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_OneVsRestClassifier_score, X, y, sample_weight, kwargs)
 export OneVsRestClassifier
 
@@ -6029,6 +6117,8 @@ export OneVsRestClassifier
 Calibrate a classifier's probabilities with cross-validation.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `estimator` (default `nothing`): The classifier to calibrate, cloned at construction (the handle may be freed at once); None uses LinearSVC().
@@ -6052,13 +6142,13 @@ _readings(::Type{Estimator{:CalibratedClassifierCV}}) = Dict{String,String}("est
 _param_names(::Type{Estimator{:CalibratedClassifierCV}}) = ("estimator", "method", "cv", "n_jobs", "ensemble", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:CalibratedClassifierCV}}) = (Symbol("classes_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:CalibratedClassifierCV}}) = ("fit", "predict", "predict_proba", "score")
-const _M_CalibratedClassifierCV_fit = _Method("CalibratedClassifierCV", "fit", :none, _NO_TYPES)
+const _M_CalibratedClassifierCV_fit = _Method("CalibratedClassifierCV", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::CalibratedClassifierCV, X, y = nothing; kwargs...) = _fit!(model, _M_CalibratedClassifierCV_fit, X, y, nothing, kwargs)
-const _M_CalibratedClassifierCV_predict = _Method("CalibratedClassifierCV", "predict", :one, _NO_TYPES)
+const _M_CalibratedClassifierCV_predict = _Method("CalibratedClassifierCV", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::CalibratedClassifierCV, X; kwargs...) = _apply(model, _M_CalibratedClassifierCV_predict, X, nothing, nothing, kwargs)
-const _M_CalibratedClassifierCV_predict_proba = _Method("CalibratedClassifierCV", "predict_proba", :k, _NO_TYPES)
+const _M_CalibratedClassifierCV_predict_proba = _Method("CalibratedClassifierCV", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::CalibratedClassifierCV, X; kwargs...) = _apply(model, _M_CalibratedClassifierCV_predict_proba, X, nothing, nothing, kwargs)
-const _M_CalibratedClassifierCV_score = _Method("CalibratedClassifierCV", "score", :none, _NO_TYPES)
+const _M_CalibratedClassifierCV_score = _Method("CalibratedClassifierCV", "score", :none, _NO_TYPES; x_table = true)
 score(model::CalibratedClassifierCV, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_CalibratedClassifierCV_score, X, y, sample_weight, kwargs)
 export CalibratedClassifierCV
 
@@ -6068,6 +6158,8 @@ export CalibratedClassifierCV
 Fit one regressor per target column.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `estimator` (required): A regressor, cloned at construction (the handle may be freed at once).
@@ -6087,11 +6179,11 @@ _readings(::Type{Estimator{:MultiOutputRegressor}}) = Dict{String,String}("estim
 _param_names(::Type{Estimator{:MultiOutputRegressor}}) = ("estimator", "n_jobs", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:MultiOutputRegressor}}) = (Symbol("n_features_in_"),)
 _methods(::Type{Estimator{:MultiOutputRegressor}}) = ("fit", "predict", "score")
-const _M_MultiOutputRegressor_fit = _Method("MultiOutputRegressor", "fit", :none, _NO_TYPES)
+const _M_MultiOutputRegressor_fit = _Method("MultiOutputRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::MultiOutputRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_MultiOutputRegressor_fit, X, y, sample_weight, kwargs)
-const _M_MultiOutputRegressor_predict = _Method("MultiOutputRegressor", "predict", :t, _NO_TYPES)
+const _M_MultiOutputRegressor_predict = _Method("MultiOutputRegressor", "predict", :t, _NO_TYPES; x_table = true)
 predict(model::MultiOutputRegressor, X; kwargs...) = _apply(model, _M_MultiOutputRegressor_predict, X, nothing, nothing, kwargs)
-const _M_MultiOutputRegressor_score = _Method("MultiOutputRegressor", "score", :none, _NO_TYPES)
+const _M_MultiOutputRegressor_score = _Method("MultiOutputRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::MultiOutputRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_MultiOutputRegressor_score, X, y, sample_weight, kwargs)
 export MultiOutputRegressor
 
@@ -6101,6 +6193,8 @@ export MultiOutputRegressor
 Fit one classifier per label column.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `estimator` (required): A classifier, cloned at construction (the handle may be freed at once).
@@ -6120,13 +6214,13 @@ _readings(::Type{Estimator{:MultiOutputClassifier}}) = Dict{String,String}("esti
 _param_names(::Type{Estimator{:MultiOutputClassifier}}) = ("estimator", "n_jobs", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:MultiOutputClassifier}}) = (Symbol("n_features_in_"),)
 _methods(::Type{Estimator{:MultiOutputClassifier}}) = ("fit", "predict", "predict_proba", "score")
-const _M_MultiOutputClassifier_fit = _Method("MultiOutputClassifier", "fit", :none, _NO_TYPES)
+const _M_MultiOutputClassifier_fit = _Method("MultiOutputClassifier", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::MultiOutputClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_MultiOutputClassifier_fit, X, y, sample_weight, kwargs)
-const _M_MultiOutputClassifier_predict = _Method("MultiOutputClassifier", "predict", :t, _NO_TYPES)
+const _M_MultiOutputClassifier_predict = _Method("MultiOutputClassifier", "predict", :t, _NO_TYPES; x_table = true)
 predict(model::MultiOutputClassifier, X; kwargs...) = _apply(model, _M_MultiOutputClassifier_predict, X, nothing, nothing, kwargs)
-const _M_MultiOutputClassifier_predict_proba = _Method("MultiOutputClassifier", "predict_proba", :k, _NO_TYPES)
+const _M_MultiOutputClassifier_predict_proba = _Method("MultiOutputClassifier", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::MultiOutputClassifier, X; kwargs...) = _apply(model, _M_MultiOutputClassifier_predict_proba, X, nothing, nothing, kwargs)
-const _M_MultiOutputClassifier_score = _Method("MultiOutputClassifier", "score", :none, _NO_TYPES)
+const _M_MultiOutputClassifier_score = _Method("MultiOutputClassifier", "score", :none, _NO_TYPES; x_table = true)
 score(model::MultiOutputClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_MultiOutputClassifier_score, X, y, sample_weight, kwargs)
 export MultiOutputClassifier
 
@@ -6247,6 +6341,8 @@ A tree ensemble trained by XGBoost or LightGBM, predicted by mojolearn.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `model_file` (default `nothing`): Path of the saved model (read by the core).
 - `model_str` (default `nothing`): The model's text (XGBoost JSON or LightGBM text).
@@ -6274,7 +6370,7 @@ _model_file(::Type{Estimator{:ImportedTreeModel}}) = false
 _param_names(::Type{Estimator{:ImportedTreeModel}}) = ("model_file", "model_str", "format", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:ImportedTreeModel}}) = (Symbol("n_features_in_"), Symbol("n_outputs_"), Symbol("n_trees_"), Symbol("n_iterations_"), Symbol("n_classes_"), Symbol("objective_"), Symbol("format_"), Symbol("feature_names"), Symbol("classes_"))
 _methods(::Type{Estimator{:ImportedTreeModel}}) = ("predict",)
-const _M_ImportedTreeModel_predict = _Method("ImportedTreeModel", "predict", :k, Dict{String,String}("iteration_range" => "tuple|list|None"))
+const _M_ImportedTreeModel_predict = _Method("ImportedTreeModel", "predict", :k, Dict{String,String}("iteration_range" => "tuple|list|None"); x_table = true)
 predict(model::ImportedTreeModel, X; kwargs...) = _apply(model, _M_ImportedTreeModel_predict, X, nothing, nothing, kwargs)
 export ImportedTreeModel
 
@@ -6285,6 +6381,8 @@ const _T_ExtraTreesClassifier = Dict{String,String}("class_weight" => "str|dict|
 Extra-trees classifier with scikit-learn's defaults.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_estimators` (default `100`): Number of trees.
@@ -6327,19 +6425,19 @@ _param_types(::Type{Estimator{:ExtraTreesClassifier}}) = _T_ExtraTreesClassifier
 _param_names(::Type{Estimator{:ExtraTreesClassifier}}) = ("n_estimators", "criterion", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "max_features", "max_leaf_nodes", "min_impurity_decrease", "bootstrap", "oob_score", "n_jobs", "random_state", "verbose", "warm_start", "class_weight", "ccp_alpha", "max_samples", "monotonic_cst", "device", "inference_engine", "numeric_mode")
 _attribute_names(::Type{Estimator{:ExtraTreesClassifier}}) = (Symbol("n_features_in_"), Symbol("fit_loop_"), Symbol("inference_engine_"), Symbol("n_classes_"), Symbol("classes_"))
 _methods(::Type{Estimator{:ExtraTreesClassifier}}) = ("fit", "predict", "predict_proba", "score", "apply", "staged_predict", "predict_with_leaves")
-const _M_ExtraTreesClassifier_fit = _Method("ExtraTreesClassifier", "fit", :none, _NO_TYPES)
+const _M_ExtraTreesClassifier_fit = _Method("ExtraTreesClassifier", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::ExtraTreesClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_ExtraTreesClassifier_fit, X, y, sample_weight, kwargs)
-const _M_ExtraTreesClassifier_predict = _Method("ExtraTreesClassifier", "predict", :one, _NO_TYPES)
+const _M_ExtraTreesClassifier_predict = _Method("ExtraTreesClassifier", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::ExtraTreesClassifier, X; kwargs...) = _apply(model, _M_ExtraTreesClassifier_predict, X, nothing, nothing, kwargs)
-const _M_ExtraTreesClassifier_predict_proba = _Method("ExtraTreesClassifier", "predict_proba", :k, _NO_TYPES)
+const _M_ExtraTreesClassifier_predict_proba = _Method("ExtraTreesClassifier", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::ExtraTreesClassifier, X; kwargs...) = _apply(model, _M_ExtraTreesClassifier_predict_proba, X, nothing, nothing, kwargs)
-const _M_ExtraTreesClassifier_score = _Method("ExtraTreesClassifier", "score", :none, _NO_TYPES)
+const _M_ExtraTreesClassifier_score = _Method("ExtraTreesClassifier", "score", :none, _NO_TYPES; x_table = true)
 score(model::ExtraTreesClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_ExtraTreesClassifier_score, X, y, sample_weight, kwargs)
-const _M_ExtraTreesClassifier_apply = _Method("ExtraTreesClassifier", "apply", :t, _NO_TYPES; positions = String["apply"])
+const _M_ExtraTreesClassifier_apply = _Method("ExtraTreesClassifier", "apply", :t, _NO_TYPES; positions = String["apply"], x_table = true)
 apply(model::ExtraTreesClassifier, X; kwargs...) = _apply(model, _M_ExtraTreesClassifier_apply, X, nothing, nothing, kwargs)
-const _M_ExtraTreesClassifier_staged_predict = _Method("ExtraTreesClassifier", "staged_predict", :k, _NO_TYPES)
+const _M_ExtraTreesClassifier_staged_predict = _Method("ExtraTreesClassifier", "staged_predict", :k, _NO_TYPES; x_table = true)
 staged_predict(model::ExtraTreesClassifier, X; kwargs...) = _apply(model, _M_ExtraTreesClassifier_staged_predict, X, nothing, nothing, kwargs)
-const _M_ExtraTreesClassifier_predict_with_leaves = _Method("ExtraTreesClassifier", "predict_with_leaves", :k, _NO_TYPES; call = :result, outputs = String["prediction", "leaves"], positions = String["leaves"])
+const _M_ExtraTreesClassifier_predict_with_leaves = _Method("ExtraTreesClassifier", "predict_with_leaves", :k, _NO_TYPES; call = :result, outputs = String["prediction", "leaves"], positions = String["leaves"], x_table = true)
 predict_with_leaves(model::ExtraTreesClassifier, X; kwargs...) = _apply(model, _M_ExtraTreesClassifier_predict_with_leaves, X, nothing, nothing, kwargs)
 export ExtraTreesClassifier
 
@@ -6349,6 +6447,8 @@ export ExtraTreesClassifier
 Extra-trees regressor with scikit-learn's defaults.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_estimators` (default `100`): Number of trees.
@@ -6387,17 +6487,17 @@ _answers(::Type{Estimator{:ExtraTreesRegressor}}) = Dict{String,Tuple}("fit_loop
 _param_names(::Type{Estimator{:ExtraTreesRegressor}}) = ("n_estimators", "criterion", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "max_features", "max_leaf_nodes", "min_impurity_decrease", "bootstrap", "oob_score", "n_jobs", "random_state", "verbose", "warm_start", "ccp_alpha", "max_samples", "monotonic_cst", "device", "inference_engine", "numeric_mode")
 _attribute_names(::Type{Estimator{:ExtraTreesRegressor}}) = (Symbol("n_features_in_"), Symbol("fit_loop_"), Symbol("inference_engine_"))
 _methods(::Type{Estimator{:ExtraTreesRegressor}}) = ("fit", "predict", "score", "apply", "staged_predict", "predict_with_leaves")
-const _M_ExtraTreesRegressor_fit = _Method("ExtraTreesRegressor", "fit", :none, _NO_TYPES)
+const _M_ExtraTreesRegressor_fit = _Method("ExtraTreesRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::ExtraTreesRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_ExtraTreesRegressor_fit, X, y, sample_weight, kwargs)
-const _M_ExtraTreesRegressor_predict = _Method("ExtraTreesRegressor", "predict", :one, _NO_TYPES)
+const _M_ExtraTreesRegressor_predict = _Method("ExtraTreesRegressor", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::ExtraTreesRegressor, X; kwargs...) = _apply(model, _M_ExtraTreesRegressor_predict, X, nothing, nothing, kwargs)
-const _M_ExtraTreesRegressor_score = _Method("ExtraTreesRegressor", "score", :none, _NO_TYPES)
+const _M_ExtraTreesRegressor_score = _Method("ExtraTreesRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::ExtraTreesRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_ExtraTreesRegressor_score, X, y, sample_weight, kwargs)
-const _M_ExtraTreesRegressor_apply = _Method("ExtraTreesRegressor", "apply", :t, _NO_TYPES; positions = String["apply"])
+const _M_ExtraTreesRegressor_apply = _Method("ExtraTreesRegressor", "apply", :t, _NO_TYPES; positions = String["apply"], x_table = true)
 apply(model::ExtraTreesRegressor, X; kwargs...) = _apply(model, _M_ExtraTreesRegressor_apply, X, nothing, nothing, kwargs)
-const _M_ExtraTreesRegressor_staged_predict = _Method("ExtraTreesRegressor", "staged_predict", :k, _NO_TYPES)
+const _M_ExtraTreesRegressor_staged_predict = _Method("ExtraTreesRegressor", "staged_predict", :k, _NO_TYPES; x_table = true)
 staged_predict(model::ExtraTreesRegressor, X; kwargs...) = _apply(model, _M_ExtraTreesRegressor_staged_predict, X, nothing, nothing, kwargs)
-const _M_ExtraTreesRegressor_predict_with_leaves = _Method("ExtraTreesRegressor", "predict_with_leaves", :k, _NO_TYPES; call = :result, outputs = String["prediction", "leaves"], positions = String["leaves"])
+const _M_ExtraTreesRegressor_predict_with_leaves = _Method("ExtraTreesRegressor", "predict_with_leaves", :k, _NO_TYPES; call = :result, outputs = String["prediction", "leaves"], positions = String["leaves"], x_table = true)
 predict_with_leaves(model::ExtraTreesRegressor, X; kwargs...) = _apply(model, _M_ExtraTreesRegressor_predict_with_leaves, X, nothing, nothing, kwargs)
 export ExtraTreesRegressor
 
@@ -6444,6 +6544,8 @@ Inverse scalar spherical harmonic transform to real fields, as torch-harmonics' 
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `nlat` (required): Number of latitudes of the grid.
 - `nlon` (required): Number of equally spaced longitudes of the grid.
@@ -6471,7 +6573,7 @@ _model_file(::Type{Estimator{:InverseRealSHT}}) = false
 _param_names(::Type{Estimator{:InverseRealSHT}}) = ("nlat", "nlon", "lmax", "mmax", "grid", "norm", "csphase", "device")
 _attribute_names(::Type{Estimator{:InverseRealSHT}}) = (Symbol("nlat"), Symbol("nlon"), Symbol("lmax"), Symbol("mmax"), Symbol("csphase"), Symbol("norm"))
 _methods(::Type{Estimator{:InverseRealSHT}}) = ("__call__",)
-const _M_InverseRealSHT___call__ = _Method("InverseRealSHT", "__call__", :k, _NO_TYPES; x_dtype = :C64)
+const _M_InverseRealSHT___call__ = _Method("InverseRealSHT", "__call__", :k, _NO_TYPES; x_dtype = :C64, x_table = true)
 (model::InverseRealSHT)(X = nothing; kwargs...) = _apply(model, _M_InverseRealSHT___call__, X, nothing, nothing, kwargs)
 export InverseRealSHT
 
@@ -6518,6 +6620,8 @@ Inverse vector spherical harmonic transform to real tangent fields, as torch-har
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `nlat` (required): Number of latitudes of the grid.
 - `nlon` (required): Number of equally spaced longitudes of the grid.
@@ -6545,7 +6649,7 @@ _model_file(::Type{Estimator{:InverseRealVectorSHT}}) = false
 _param_names(::Type{Estimator{:InverseRealVectorSHT}}) = ("nlat", "nlon", "lmax", "mmax", "grid", "norm", "csphase", "device")
 _attribute_names(::Type{Estimator{:InverseRealVectorSHT}}) = (Symbol("nlat"), Symbol("nlon"), Symbol("lmax"), Symbol("mmax"), Symbol("csphase"), Symbol("norm"))
 _methods(::Type{Estimator{:InverseRealVectorSHT}}) = ("__call__",)
-const _M_InverseRealVectorSHT___call__ = _Method("InverseRealVectorSHT", "__call__", :k, _NO_TYPES; x_dtype = :C64)
+const _M_InverseRealVectorSHT___call__ = _Method("InverseRealVectorSHT", "__call__", :k, _NO_TYPES; x_dtype = :C64, x_table = true)
 (model::InverseRealVectorSHT)(X = nothing; kwargs...) = _apply(model, _M_InverseRealVectorSHT___call__, X, nothing, nothing, kwargs)
 export InverseRealVectorSHT
 
@@ -6655,6 +6759,8 @@ Random forest classifier with cuML's defaults.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `n_estimators` (default `100`): Number of trees.
 - `criterion` (default `"gini"`): Split criterion; 'log_loss' is a second spelling of 'entropy'. One of: "gini", "entropy", "log_loss".
@@ -6703,19 +6809,19 @@ _param_types(::Type{Estimator{:RandomForestClassifier}}) = _T_RandomForestClassi
 _param_names(::Type{Estimator{:RandomForestClassifier}}) = ("n_estimators", "criterion", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "max_features", "max_leaf_nodes", "min_impurity_decrease", "bootstrap", "oob_score", "n_jobs", "random_state", "verbose", "warm_start", "class_weight", "ccp_alpha", "max_samples", "monotonic_cst", "max_leaves", "n_bins", "n_streams", "max_batch_size", "device", "inference_engine", "numeric_mode")
 _attribute_names(::Type{Estimator{:RandomForestClassifier}}) = (Symbol("fit_loop_"), Symbol("inference_engine_"), Symbol("n_features_in_"), Symbol("feature_importances_"), Symbol("n_classes_"), Symbol("classes_"), Symbol("oob_score_"), Symbol("oob_decision_function_"))
 _methods(::Type{Estimator{:RandomForestClassifier}}) = ("fit", "predict", "predict_proba", "score", "apply", "staged_predict", "predict_with_leaves")
-const _M_RandomForestClassifier_fit = _Method("RandomForestClassifier", "fit", :none, _NO_TYPES)
+const _M_RandomForestClassifier_fit = _Method("RandomForestClassifier", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::RandomForestClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_RandomForestClassifier_fit, X, y, sample_weight, kwargs)
-const _M_RandomForestClassifier_predict = _Method("RandomForestClassifier", "predict", :one, _NO_TYPES)
+const _M_RandomForestClassifier_predict = _Method("RandomForestClassifier", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::RandomForestClassifier, X; kwargs...) = _apply(model, _M_RandomForestClassifier_predict, X, nothing, nothing, kwargs)
-const _M_RandomForestClassifier_predict_proba = _Method("RandomForestClassifier", "predict_proba", :k, _NO_TYPES)
+const _M_RandomForestClassifier_predict_proba = _Method("RandomForestClassifier", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::RandomForestClassifier, X; kwargs...) = _apply(model, _M_RandomForestClassifier_predict_proba, X, nothing, nothing, kwargs)
-const _M_RandomForestClassifier_score = _Method("RandomForestClassifier", "score", :none, _NO_TYPES)
+const _M_RandomForestClassifier_score = _Method("RandomForestClassifier", "score", :none, _NO_TYPES; x_table = true)
 score(model::RandomForestClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_RandomForestClassifier_score, X, y, sample_weight, kwargs)
-const _M_RandomForestClassifier_apply = _Method("RandomForestClassifier", "apply", :t, _NO_TYPES; positions = String["apply"])
+const _M_RandomForestClassifier_apply = _Method("RandomForestClassifier", "apply", :t, _NO_TYPES; positions = String["apply"], x_table = true)
 apply(model::RandomForestClassifier, X; kwargs...) = _apply(model, _M_RandomForestClassifier_apply, X, nothing, nothing, kwargs)
-const _M_RandomForestClassifier_staged_predict = _Method("RandomForestClassifier", "staged_predict", :k, _NO_TYPES)
+const _M_RandomForestClassifier_staged_predict = _Method("RandomForestClassifier", "staged_predict", :k, _NO_TYPES; x_table = true)
 staged_predict(model::RandomForestClassifier, X; kwargs...) = _apply(model, _M_RandomForestClassifier_staged_predict, X, nothing, nothing, kwargs)
-const _M_RandomForestClassifier_predict_with_leaves = _Method("RandomForestClassifier", "predict_with_leaves", :k, _NO_TYPES; call = :result, outputs = String["prediction", "leaves"], positions = String["leaves"])
+const _M_RandomForestClassifier_predict_with_leaves = _Method("RandomForestClassifier", "predict_with_leaves", :k, _NO_TYPES; call = :result, outputs = String["prediction", "leaves"], positions = String["leaves"], x_table = true)
 predict_with_leaves(model::RandomForestClassifier, X; kwargs...) = _apply(model, _M_RandomForestClassifier_predict_with_leaves, X, nothing, nothing, kwargs)
 export RandomForestClassifier
 
@@ -6725,6 +6831,8 @@ export RandomForestClassifier
 Random forest regressor with cuML's defaults.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_estimators` (default `100`): Number of trees.
@@ -6770,17 +6878,17 @@ _answers(::Type{Estimator{:RandomForestRegressor}}) = Dict{String,Tuple}("fit_lo
 _param_names(::Type{Estimator{:RandomForestRegressor}}) = ("n_estimators", "criterion", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "max_features", "max_leaf_nodes", "min_impurity_decrease", "bootstrap", "oob_score", "n_jobs", "random_state", "verbose", "warm_start", "ccp_alpha", "max_samples", "monotonic_cst", "max_leaves", "n_bins", "n_streams", "max_batch_size", "device", "inference_engine", "numeric_mode")
 _attribute_names(::Type{Estimator{:RandomForestRegressor}}) = (Symbol("fit_loop_"), Symbol("inference_engine_"), Symbol("n_features_in_"), Symbol("feature_importances_"), Symbol("oob_score_"), Symbol("oob_prediction_"))
 _methods(::Type{Estimator{:RandomForestRegressor}}) = ("fit", "predict", "score", "apply", "staged_predict", "predict_with_leaves")
-const _M_RandomForestRegressor_fit = _Method("RandomForestRegressor", "fit", :none, _NO_TYPES)
+const _M_RandomForestRegressor_fit = _Method("RandomForestRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::RandomForestRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_RandomForestRegressor_fit, X, y, sample_weight, kwargs)
-const _M_RandomForestRegressor_predict = _Method("RandomForestRegressor", "predict", :one, _NO_TYPES)
+const _M_RandomForestRegressor_predict = _Method("RandomForestRegressor", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::RandomForestRegressor, X; kwargs...) = _apply(model, _M_RandomForestRegressor_predict, X, nothing, nothing, kwargs)
-const _M_RandomForestRegressor_score = _Method("RandomForestRegressor", "score", :none, _NO_TYPES)
+const _M_RandomForestRegressor_score = _Method("RandomForestRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::RandomForestRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_RandomForestRegressor_score, X, y, sample_weight, kwargs)
-const _M_RandomForestRegressor_apply = _Method("RandomForestRegressor", "apply", :t, _NO_TYPES; positions = String["apply"])
+const _M_RandomForestRegressor_apply = _Method("RandomForestRegressor", "apply", :t, _NO_TYPES; positions = String["apply"], x_table = true)
 apply(model::RandomForestRegressor, X; kwargs...) = _apply(model, _M_RandomForestRegressor_apply, X, nothing, nothing, kwargs)
-const _M_RandomForestRegressor_staged_predict = _Method("RandomForestRegressor", "staged_predict", :k, _NO_TYPES)
+const _M_RandomForestRegressor_staged_predict = _Method("RandomForestRegressor", "staged_predict", :k, _NO_TYPES; x_table = true)
 staged_predict(model::RandomForestRegressor, X; kwargs...) = _apply(model, _M_RandomForestRegressor_staged_predict, X, nothing, nothing, kwargs)
-const _M_RandomForestRegressor_predict_with_leaves = _Method("RandomForestRegressor", "predict_with_leaves", :k, _NO_TYPES; call = :result, outputs = String["prediction", "leaves"], positions = String["leaves"])
+const _M_RandomForestRegressor_predict_with_leaves = _Method("RandomForestRegressor", "predict_with_leaves", :k, _NO_TYPES; call = :result, outputs = String["prediction", "leaves"], positions = String["leaves"], x_table = true)
 predict_with_leaves(model::RandomForestRegressor, X; kwargs...) = _apply(model, _M_RandomForestRegressor_predict_with_leaves, X, nothing, nothing, kwargs)
 export RandomForestRegressor
 
@@ -6790,6 +6898,8 @@ export RandomForestRegressor
 Ordered-boosting RMSE regressor with an explicit row permutation.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table: a NamedTuple of column vectors (a Tables.jl column table, as `Tables.columntable(df)` gives it). Number columns are read as they are; text columns (strings, with `missing`) and CategoricalArrays are categories, read where `cat_features` names them.
 
 # Keywords
 - `n_estimators` (default `100`): Number of trees.
@@ -6821,13 +6931,13 @@ const OrderedRMSE = Estimator{:OrderedRMSE}
 _param_names(::Type{Estimator{:OrderedRMSE}}) = ("n_estimators", "max_depth", "learning_rate", "l2_leaf_reg", "border_count", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:OrderedRMSE}}) = (Symbol("n_features_in_"), Symbol("feature_importances_"), Symbol("bias_"), Symbol("stopped_early_"), Symbol("best_iteration_"), Symbol("boosting_type_"), Symbol("fit_loop_"), Symbol("learning_rate_"), Symbol("loss_curve_"), Symbol("test_loss_curve_"), Symbol("model_"))
 _methods(::Type{Estimator{:OrderedRMSE}}) = ("fit", "predict", "predict_proba", "predict_classes", "get_tree_leaf_counts", "get_leaf_values")
-const _M_OrderedRMSE_fit = _Method("OrderedRMSE", "fit", :none, Dict{String,String}("permutation" => "array|list|None"))
+const _M_OrderedRMSE_fit = _Method("OrderedRMSE", "fit", :none, Dict{String,String}("permutation" => "array|list|None"); x_table = true)
 fit!(model::OrderedRMSE, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_OrderedRMSE_fit, X, y, sample_weight, kwargs)
-const _M_OrderedRMSE_predict = _Method("OrderedRMSE", "predict", :one, _NO_TYPES)
+const _M_OrderedRMSE_predict = _Method("OrderedRMSE", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::OrderedRMSE, X; kwargs...) = _apply(model, _M_OrderedRMSE_predict, X, nothing, nothing, kwargs)
-const _M_OrderedRMSE_predict_proba = _Method("OrderedRMSE", "predict_proba", :k, _NO_TYPES)
+const _M_OrderedRMSE_predict_proba = _Method("OrderedRMSE", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::OrderedRMSE, X; kwargs...) = _apply(model, _M_OrderedRMSE_predict_proba, X, nothing, nothing, kwargs)
-const _M_OrderedRMSE_predict_classes = _Method("OrderedRMSE", "predict_classes", :one, _NO_TYPES)
+const _M_OrderedRMSE_predict_classes = _Method("OrderedRMSE", "predict_classes", :one, _NO_TYPES; x_table = true)
 predict_classes(model::OrderedRMSE, X; kwargs...) = _apply(model, _M_OrderedRMSE_predict_classes, X, nothing, nothing, kwargs)
 const _M_OrderedRMSE_get_tree_leaf_counts = _Method("OrderedRMSE", "get_tree_leaf_counts", :none, _NO_TYPES; call = :result, outputs = String["leaf_counts"])
 get_tree_leaf_counts(model::OrderedRMSE; kwargs...) = _apply(model, _M_OrderedRMSE_get_tree_leaf_counts, nothing, nothing, nothing, kwargs)
@@ -6842,6 +6952,8 @@ const _T_ExperimentalTwoLevelFeatureFreq = Dict{String,String}("sources" => "arr
 One-tree, depth-two RMSE model over a combination of categorical source columns.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table: a NamedTuple of column vectors (a Tables.jl column table, as `Tables.columntable(df)` gives it). Number columns are read as they are; text columns (strings, with `missing`) and CategoricalArrays are categories, read where `cat_features` names them.
 
 # Keywords
 - `sources` (required): At least two distinct column indices holding dense category codes 0..k-1.
@@ -6875,13 +6987,13 @@ _param_types(::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}}) = _T_Experimen
 _param_names(::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}}) = ("sources", "learning_rate", "l2_leaf_reg", "random_state", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}}) = (Symbol("n_features_in_"), Symbol("feature_importances_"), Symbol("bias_"), Symbol("best_iteration_"), Symbol("stopped_early_"), Symbol("boosting_type_"), Symbol("fit_loop_"), Symbol("learning_rate_"), Symbol("loss_curve_"), Symbol("test_loss_curve_"), Symbol("model_"))
 _methods(::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}}) = ("fit", "predict", "predict_proba", "predict_classes", "get_tree_leaf_counts", "get_leaf_values")
-const _M_ExperimentalTwoLevelFeatureFreq_fit = _Method("ExperimentalTwoLevelFeatureFreq", "fit", :none, _NO_TYPES)
+const _M_ExperimentalTwoLevelFeatureFreq_fit = _Method("ExperimentalTwoLevelFeatureFreq", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::ExperimentalTwoLevelFeatureFreq, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_ExperimentalTwoLevelFeatureFreq_fit, X, y, sample_weight, kwargs)
-const _M_ExperimentalTwoLevelFeatureFreq_predict = _Method("ExperimentalTwoLevelFeatureFreq", "predict", :one, _NO_TYPES)
+const _M_ExperimentalTwoLevelFeatureFreq_predict = _Method("ExperimentalTwoLevelFeatureFreq", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::ExperimentalTwoLevelFeatureFreq, X; kwargs...) = _apply(model, _M_ExperimentalTwoLevelFeatureFreq_predict, X, nothing, nothing, kwargs)
-const _M_ExperimentalTwoLevelFeatureFreq_predict_proba = _Method("ExperimentalTwoLevelFeatureFreq", "predict_proba", :k, _NO_TYPES)
+const _M_ExperimentalTwoLevelFeatureFreq_predict_proba = _Method("ExperimentalTwoLevelFeatureFreq", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::ExperimentalTwoLevelFeatureFreq, X; kwargs...) = _apply(model, _M_ExperimentalTwoLevelFeatureFreq_predict_proba, X, nothing, nothing, kwargs)
-const _M_ExperimentalTwoLevelFeatureFreq_predict_classes = _Method("ExperimentalTwoLevelFeatureFreq", "predict_classes", :one, _NO_TYPES)
+const _M_ExperimentalTwoLevelFeatureFreq_predict_classes = _Method("ExperimentalTwoLevelFeatureFreq", "predict_classes", :one, _NO_TYPES; x_table = true)
 predict_classes(model::ExperimentalTwoLevelFeatureFreq, X; kwargs...) = _apply(model, _M_ExperimentalTwoLevelFeatureFreq_predict_classes, X, nothing, nothing, kwargs)
 const _M_ExperimentalTwoLevelFeatureFreq_get_tree_leaf_counts = _Method("ExperimentalTwoLevelFeatureFreq", "get_tree_leaf_counts", :none, _NO_TYPES; call = :result, outputs = String["leaf_counts"])
 get_tree_leaf_counts(model::ExperimentalTwoLevelFeatureFreq; kwargs...) = _apply(model, _M_ExperimentalTwoLevelFeatureFreq_get_tree_leaf_counts, nothing, nothing, nothing, kwargs)
@@ -6896,6 +7008,8 @@ const _T_HostGBDT = Dict{String,String}("category_map" => "array|tuple|None")
 CPU inference for a saved gradient-boosting model.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table: a NamedTuple of column vectors (a Tables.jl column table, as `Tables.columntable(df)` gives it). Number columns are read as they are; text columns (strings, with `missing`) and CategoricalArrays are categories, read where `cat_features` names them.
 
 # Keywords
 - `loss` (required): The loss the model was fitted with.
@@ -6929,9 +7043,9 @@ _param_types(::Type{Estimator{:HostGBDT}}) = _T_HostGBDT
 _param_names(::Type{Estimator{:HostGBDT}}) = ("loss", "text", "n_features_in", "approx_dim", "n_classes", "numeric_mode", "bias", "estimator", "category_map")
 _attribute_names(::Type{Estimator{:HostGBDT}}) = (Symbol("n_features_in_"), Symbol("approx_dim_"), Symbol("n_classes_"), Symbol("bias_"), Symbol("model_"), Symbol("feature_importances_"), Symbol("n_trees"), Symbol("model_sha256"), Symbol("inference_engine"))
 _methods(::Type{Estimator{:HostGBDT}}) = ("predict", "predict_proba")
-const _M_HostGBDT_predict = _Method("HostGBDT", "predict", :t, _NO_TYPES)
+const _M_HostGBDT_predict = _Method("HostGBDT", "predict", :t, _NO_TYPES; x_table = true)
 predict(model::HostGBDT, X; kwargs...) = _apply(model, _M_HostGBDT_predict, X, nothing, nothing, kwargs)
-const _M_HostGBDT_predict_proba = _Method("HostGBDT", "predict_proba", :k, _NO_TYPES)
+const _M_HostGBDT_predict_proba = _Method("HostGBDT", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::HostGBDT, X; kwargs...) = _apply(model, _M_HostGBDT_predict_proba, X, nothing, nothing, kwargs)
 export HostGBDT
 
@@ -6956,6 +7070,8 @@ from_file(::Type{Estimator{:HostGBDT}}; path, kwargs...) = _construct(Estimator{
 A variogram model, its least-squares fit to an empirical variogram and its evaluation.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `model` (default `"spherical"`): 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'.
@@ -6985,11 +7101,11 @@ _model_file(::Type{Estimator{:VariogramModel}}) = false
 _param_names(::Type{Estimator{:VariogramModel}}) = ("model", "psill", "range", "nugget", "nu", "weight", "loss", "device")
 _attribute_names(::Type{Estimator{:VariogramModel}}) = (Symbol("psill_"), Symbol("range_"), Symbol("nugget_"), Symbol("sill_"), Symbol("n_iter_"), Symbol("converged_"), Symbol("variogram_model_parameters_"))
 _methods(::Type{Estimator{:VariogramModel}}) = ("fit", "variogram", "covariance")
-const _M_VariogramModel_fit = _Method("VariogramModel", "fit", :none, _NO_TYPES)
+const _M_VariogramModel_fit = _Method("VariogramModel", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::VariogramModel, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_VariogramModel_fit, X, y, sample_weight, kwargs)
-const _M_VariogramModel_variogram = _Method("VariogramModel", "variogram", :d, _NO_TYPES)
+const _M_VariogramModel_variogram = _Method("VariogramModel", "variogram", :d, _NO_TYPES; x_table = true)
 variogram(model::VariogramModel, X; kwargs...) = _apply(model, _M_VariogramModel_variogram, X, nothing, nothing, kwargs)
-const _M_VariogramModel_covariance = _Method("VariogramModel", "covariance", :d, _NO_TYPES)
+const _M_VariogramModel_covariance = _Method("VariogramModel", "covariance", :d, _NO_TYPES; x_table = true)
 covariance(model::VariogramModel, X; kwargs...) = _apply(model, _M_VariogramModel_covariance, X, nothing, nothing, kwargs)
 export VariogramModel
 
@@ -7000,6 +7116,8 @@ const _T_SimpleKriging = Dict{String,String}("x" => "array|list", "y" => "array|
 Simple kriging in two dimensions: kriging with a known mean, with PyKrige's OrdinaryKriging interface.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `x` (required): x coordinates of the data.
@@ -7044,7 +7162,7 @@ _param_types(::Type{Estimator{:SimpleKriging}}) = _T_SimpleKriging
 _param_names(::Type{Estimator{:SimpleKriging}}) = ("x", "y", "z", "mean", "variogram_model", "variogram_parameters", "variogram_function", "nlags", "weight", "anisotropy_scaling", "anisotropy_angle", "verbose", "enable_plotting", "enable_statistics", "coordinates_type", "exact_values", "pseudo_inv", "pseudo_inv_type", "device")
 _attribute_names(::Type{Estimator{:SimpleKriging}}) = (Symbol("lags"), Symbol("semivariance"), Symbol("variogram_model_parameters"), Symbol("XCENTER"), Symbol("YCENTER"), Symbol("X_ADJUSTED"), Symbol("Y_ADJUSTED"), Symbol("Z"), Symbol("n_iter_"), Symbol("converged_"))
 _methods(::Type{Estimator{:SimpleKriging}}) = ("fit",)
-const _M_SimpleKriging_fit = _Method("SimpleKriging", "fit", :none, _NO_TYPES)
+const _M_SimpleKriging_fit = _Method("SimpleKriging", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::SimpleKriging, X, y = nothing; kwargs...) = _fit!(model, _M_SimpleKriging_fit, X, y, nothing, kwargs)
 export SimpleKriging
 
@@ -7055,6 +7173,8 @@ const _T_OrdinaryKriging = Dict{String,String}("x" => "array|list", "y" => "arra
 Ordinary kriging in two dimensions, as PyKrige's OrdinaryKriging.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `x` (required): x coordinates of the data.
@@ -7098,7 +7218,7 @@ _param_types(::Type{Estimator{:OrdinaryKriging}}) = _T_OrdinaryKriging
 _param_names(::Type{Estimator{:OrdinaryKriging}}) = ("x", "y", "z", "variogram_model", "variogram_parameters", "variogram_function", "nlags", "weight", "anisotropy_scaling", "anisotropy_angle", "verbose", "enable_plotting", "enable_statistics", "coordinates_type", "exact_values", "pseudo_inv", "pseudo_inv_type", "device")
 _attribute_names(::Type{Estimator{:OrdinaryKriging}}) = (Symbol("lags"), Symbol("semivariance"), Symbol("variogram_model_parameters"), Symbol("XCENTER"), Symbol("YCENTER"), Symbol("X_ADJUSTED"), Symbol("Y_ADJUSTED"), Symbol("Z"), Symbol("n_iter_"), Symbol("converged_"))
 _methods(::Type{Estimator{:OrdinaryKriging}}) = ("fit",)
-const _M_OrdinaryKriging_fit = _Method("OrdinaryKriging", "fit", :none, _NO_TYPES)
+const _M_OrdinaryKriging_fit = _Method("OrdinaryKriging", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::OrdinaryKriging, X, y = nothing; kwargs...) = _fit!(model, _M_OrdinaryKriging_fit, X, y, nothing, kwargs)
 export OrdinaryKriging
 
@@ -7109,6 +7229,8 @@ const _T_UniversalKriging = Dict{String,String}("x" => "array|list", "y" => "arr
 Universal kriging in two dimensions, as PyKrige's UniversalKriging: ordinary kriging with drift terms.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `x` (required): x coordinates of the data.
@@ -7157,7 +7279,7 @@ _param_types(::Type{Estimator{:UniversalKriging}}) = _T_UniversalKriging
 _param_names(::Type{Estimator{:UniversalKriging}}) = ("x", "y", "z", "variogram_model", "variogram_parameters", "variogram_function", "nlags", "weight", "anisotropy_scaling", "anisotropy_angle", "drift_terms", "point_drift", "external_drift", "external_drift_x", "external_drift_y", "specified_drift", "functional_drift", "verbose", "enable_plotting", "exact_values", "pseudo_inv", "pseudo_inv_type", "device")
 _attribute_names(::Type{Estimator{:UniversalKriging}}) = (Symbol("lags"), Symbol("semivariance"), Symbol("variogram_model_parameters"), Symbol("XCENTER"), Symbol("YCENTER"), Symbol("X_ADJUSTED"), Symbol("Y_ADJUSTED"), Symbol("Z"), Symbol("n_iter_"), Symbol("converged_"))
 _methods(::Type{Estimator{:UniversalKriging}}) = ("fit",)
-const _M_UniversalKriging_fit = _Method("UniversalKriging", "fit", :none, _NO_TYPES)
+const _M_UniversalKriging_fit = _Method("UniversalKriging", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::UniversalKriging, X, y = nothing; kwargs...) = _fit!(model, _M_UniversalKriging_fit, X, y, nothing, kwargs)
 export UniversalKriging
 
@@ -7168,6 +7290,8 @@ const _T_OrdinaryKriging3D = Dict{String,String}("x" => "array|list", "y" => "ar
 Ordinary kriging in three dimensions, as PyKrige's OrdinaryKriging3D.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `x` (required): x coordinates of the data.
@@ -7214,7 +7338,7 @@ _param_types(::Type{Estimator{:OrdinaryKriging3D}}) = _T_OrdinaryKriging3D
 _param_names(::Type{Estimator{:OrdinaryKriging3D}}) = ("x", "y", "z", "val", "variogram_model", "variogram_parameters", "variogram_function", "nlags", "weight", "anisotropy_scaling_y", "anisotropy_scaling_z", "anisotropy_angle_x", "anisotropy_angle_y", "anisotropy_angle_z", "verbose", "enable_plotting", "exact_values", "pseudo_inv", "pseudo_inv_type", "device")
 _attribute_names(::Type{Estimator{:OrdinaryKriging3D}}) = (Symbol("lags"), Symbol("semivariance"), Symbol("variogram_model_parameters"), Symbol("XCENTER"), Symbol("YCENTER"), Symbol("X_ADJUSTED"), Symbol("Y_ADJUSTED"), Symbol("Z_ADJUSTED"), Symbol("VALUES"), Symbol("n_iter_"), Symbol("converged_"))
 _methods(::Type{Estimator{:OrdinaryKriging3D}}) = ("fit",)
-const _M_OrdinaryKriging3D_fit = _Method("OrdinaryKriging3D", "fit", :none, _NO_TYPES)
+const _M_OrdinaryKriging3D_fit = _Method("OrdinaryKriging3D", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::OrdinaryKriging3D, X, y = nothing; kwargs...) = _fit!(model, _M_OrdinaryKriging3D_fit, X, y, nothing, kwargs)
 export OrdinaryKriging3D
 
@@ -7224,6 +7348,8 @@ export OrdinaryKriging3D
 Exact Gaussian process regression on the GPU.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `kernel` (default `nothing`): A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0, 'fixed') * RBF(1.0, 'fixed').
@@ -7262,15 +7388,15 @@ _readings(::Type{Estimator{:GaussianProcessRegressor}}) = Dict{String,String}("k
 _param_names(::Type{Estimator{:GaussianProcessRegressor}}) = ("kernel", "alpha", "optimizer", "n_restarts_optimizer", "normalize_y", "copy_X_train", "n_targets", "random_state", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:GaussianProcessRegressor}}) = (Symbol("X_train_"), Symbol("y_train_"), Symbol("L_"), Symbol("alpha_"), Symbol("log_marginal_likelihood_value_"), Symbol("info_"), Symbol("nb_"), Symbol("optimizer_runs_"), Symbol("n_features_in_"), Symbol("clamped_"), Symbol("n_clamped_"), Symbol("kernel_"), Symbol("input_copied_"))
 _methods(::Type{Estimator{:GaussianProcessRegressor}}) = ("fit", "predict", "predict_std", "predict_cov", "score")
-const _M_GaussianProcessRegressor_fit = _Method("GaussianProcessRegressor", "fit", :none, _NO_TYPES)
+const _M_GaussianProcessRegressor_fit = _Method("GaussianProcessRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::GaussianProcessRegressor, X, y = nothing; kwargs...) = _fit!(model, _M_GaussianProcessRegressor_fit, X, y, nothing, kwargs)
-const _M_GaussianProcessRegressor_predict = _Method("GaussianProcessRegressor", "predict", :one, _NO_TYPES)
+const _M_GaussianProcessRegressor_predict = _Method("GaussianProcessRegressor", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::GaussianProcessRegressor, X; kwargs...) = _apply(model, _M_GaussianProcessRegressor_predict, X, nothing, nothing, kwargs)
-const _M_GaussianProcessRegressor_predict_std = _Method("GaussianProcessRegressor", "predict_std", :one, _NO_TYPES; call = :result, outputs = String["std", "mean"])
+const _M_GaussianProcessRegressor_predict_std = _Method("GaussianProcessRegressor", "predict_std", :one, _NO_TYPES; call = :result, outputs = String["std", "mean"], x_table = true)
 predict_std(model::GaussianProcessRegressor, X; kwargs...) = _apply(model, _M_GaussianProcessRegressor_predict_std, X, nothing, nothing, kwargs)
-const _M_GaussianProcessRegressor_predict_cov = _Method("GaussianProcessRegressor", "predict_cov", :k, _NO_TYPES; call = :result, outputs = String["cov", "mean"])
+const _M_GaussianProcessRegressor_predict_cov = _Method("GaussianProcessRegressor", "predict_cov", :k, _NO_TYPES; call = :result, outputs = String["cov", "mean"], x_table = true)
 predict_cov(model::GaussianProcessRegressor, X; kwargs...) = _apply(model, _M_GaussianProcessRegressor_predict_cov, X, nothing, nothing, kwargs)
-const _M_GaussianProcessRegressor_score = _Method("GaussianProcessRegressor", "score", :none, _NO_TYPES)
+const _M_GaussianProcessRegressor_score = _Method("GaussianProcessRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::GaussianProcessRegressor, X, y = nothing; kwargs...) = _apply(model, _M_GaussianProcessRegressor_score, X, y, nothing, kwargs)
 export GaussianProcessRegressor
 
@@ -7280,6 +7406,8 @@ export GaussianProcessRegressor
 Gaussian process classification by the Laplace approximation.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `kernel` (default `nothing`): A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0) * RBF(1.0).
@@ -7320,15 +7448,15 @@ _readings(::Type{Estimator{:GaussianProcessClassifier}}) = Dict{String,String}("
 _param_names(::Type{Estimator{:GaussianProcessClassifier}}) = ("kernel", "optimizer", "n_restarts_optimizer", "max_iter_predict", "warm_start", "copy_X_train", "random_state", "multi_class", "n_jobs", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:GaussianProcessClassifier}}) = (Symbol("classes_"), Symbol("n_classes_"), Symbol("X_train_"), Symbol("log_marginal_likelihood_value_"), Symbol("n_iter_"), Symbol("nb_"), Symbol("n_features_in_"), Symbol("y_train_"), Symbol("L_"), Symbol("pi_"), Symbol("W_sr_"), Symbol("kernel_"), Symbol("estimators_"), Symbol("input_copied_"))
 _methods(::Type{Estimator{:GaussianProcessClassifier}}) = ("fit", "predict", "predict_proba", "latent_mean_and_variance", "score")
-const _M_GaussianProcessClassifier_fit = _Method("GaussianProcessClassifier", "fit", :none, _NO_TYPES)
+const _M_GaussianProcessClassifier_fit = _Method("GaussianProcessClassifier", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::GaussianProcessClassifier, X, y = nothing; kwargs...) = _fit!(model, _M_GaussianProcessClassifier_fit, X, y, nothing, kwargs)
-const _M_GaussianProcessClassifier_predict = _Method("GaussianProcessClassifier", "predict", :one, _NO_TYPES)
+const _M_GaussianProcessClassifier_predict = _Method("GaussianProcessClassifier", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::GaussianProcessClassifier, X; kwargs...) = _apply(model, _M_GaussianProcessClassifier_predict, X, nothing, nothing, kwargs)
-const _M_GaussianProcessClassifier_predict_proba = _Method("GaussianProcessClassifier", "predict_proba", :k, _NO_TYPES)
+const _M_GaussianProcessClassifier_predict_proba = _Method("GaussianProcessClassifier", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::GaussianProcessClassifier, X; kwargs...) = _apply(model, _M_GaussianProcessClassifier_predict_proba, X, nothing, nothing, kwargs)
-const _M_GaussianProcessClassifier_latent_mean_and_variance = _Method("GaussianProcessClassifier", "latent_mean_and_variance", :one, _NO_TYPES; call = :result, outputs = String["mean", "var"])
+const _M_GaussianProcessClassifier_latent_mean_and_variance = _Method("GaussianProcessClassifier", "latent_mean_and_variance", :one, _NO_TYPES; call = :result, outputs = String["mean", "var"], x_table = true)
 latent_mean_and_variance(model::GaussianProcessClassifier, X; kwargs...) = _apply(model, _M_GaussianProcessClassifier_latent_mean_and_variance, X, nothing, nothing, kwargs)
-const _M_GaussianProcessClassifier_score = _Method("GaussianProcessClassifier", "score", :none, _NO_TYPES)
+const _M_GaussianProcessClassifier_score = _Method("GaussianProcessClassifier", "score", :none, _NO_TYPES; x_table = true)
 score(model::GaussianProcessClassifier, X, y = nothing; kwargs...) = _apply(model, _M_GaussianProcessClassifier_score, X, y, nothing, kwargs)
 export GaussianProcessClassifier
 
@@ -7571,6 +7699,8 @@ PageRank scores of a directed graph by power iteration.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `alpha` (default `0.85`): Damping factor.
 - `personalization` (default `nothing`): Teleport distribution, normalized to sum to one; None is uniform.
@@ -7596,7 +7726,7 @@ _param_types(::Type{Estimator{:PageRank}}) = _T_PageRank
 _param_names(::Type{Estimator{:PageRank}}) = ("alpha", "personalization", "max_iter", "tol", "nstart", "weight", "dangling", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:PageRank}}) = (Symbol("pagerank_"), Symbol("n_iter_"))
 _methods(::Type{Estimator{:PageRank}}) = ("fit",)
-const _M_PageRank_fit = _Method("PageRank", "fit", :none, _NO_TYPES)
+const _M_PageRank_fit = _Method("PageRank", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::PageRank, X, y = nothing; kwargs...) = _fit!(model, _M_PageRank_fit, X, y, nothing, kwargs)
 export PageRank
 
@@ -7606,6 +7736,8 @@ export PageRank
 Louvain community detection on an undirected weighted graph.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `resolution` (default `1.0`): Resolution of the modularity; larger values favor smaller communities.
@@ -7631,9 +7763,9 @@ _model_file(::Type{Estimator{:Louvain}}) = false
 _param_names(::Type{Estimator{:Louvain}}) = ("resolution", "threshold", "max_level", "seed", "label_order", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:Louvain}}) = (Symbol("labels_"), Symbol("n_communities_"), Symbol("modularity_"), Symbol("n_levels_"))
 _methods(::Type{Estimator{:Louvain}}) = ("fit", "fit_predict")
-const _M_Louvain_fit = _Method("Louvain", "fit", :none, _NO_TYPES)
+const _M_Louvain_fit = _Method("Louvain", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::Louvain, X, y = nothing; kwargs...) = _fit!(model, _M_Louvain_fit, X, y, nothing, kwargs)
-const _M_Louvain_fit_predict = _Method("Louvain", "fit_predict", :one, _NO_TYPES)
+const _M_Louvain_fit_predict = _Method("Louvain", "fit_predict", :one, _NO_TYPES; x_table = true)
 fit_predict!(model::Louvain, X, y = nothing; kwargs...) = _fit!(model, _M_Louvain_fit_predict, X, y, nothing, kwargs)
 export Louvain
 
@@ -7643,6 +7775,8 @@ export Louvain
 Leiden community detection on an undirected weighted graph.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `resolution` (default `1.0`): Resolution of the quality function; None is 1.0.
@@ -7670,9 +7804,9 @@ _model_file(::Type{Estimator{:Leiden}}) = false
 _param_names(::Type{Estimator{:Leiden}}) = ("resolution", "objective_function", "n_iterations", "random_state", "label_order", "directed", "use_weights", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:Leiden}}) = (Symbol("labels_"), Symbol("n_communities_"), Symbol("quality_"), Symbol("n_iterations_"))
 _methods(::Type{Estimator{:Leiden}}) = ("fit", "fit_predict")
-const _M_Leiden_fit = _Method("Leiden", "fit", :none, _NO_TYPES)
+const _M_Leiden_fit = _Method("Leiden", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::Leiden, X, y = nothing; kwargs...) = _fit!(model, _M_Leiden_fit, X, y, nothing, kwargs)
-const _M_Leiden_fit_predict = _Method("Leiden", "fit_predict", :one, _NO_TYPES)
+const _M_Leiden_fit_predict = _Method("Leiden", "fit_predict", :one, _NO_TYPES; x_table = true)
 fit_predict!(model::Leiden, X, y = nothing; kwargs...) = _fit!(model, _M_Leiden_fit_predict, X, y, nothing, kwargs)
 export Leiden
 
@@ -7682,6 +7816,8 @@ export Leiden
 Partition-based graph abstraction of a neighbor graph and its groups.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `model` (default `"v1.2"`): The PAGA connectivity model. One of: "v1.2".
@@ -7704,7 +7840,7 @@ _answers(::Type{Estimator{:PAGA}}) = Dict{String,Tuple}("connectivities_" => (:c
 _param_names(::Type{Estimator{:PAGA}}) = ("model", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:PAGA}}) = (Symbol("connectivities_"), Symbol("connectivities_tree_"), Symbol("group_sizes_"), Symbol("n_groups_"))
 _methods(::Type{Estimator{:PAGA}}) = ("fit",)
-const _M_PAGA_fit = _Method("PAGA", "fit", :none, _NO_TYPES)
+const _M_PAGA_fit = _Method("PAGA", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::PAGA, X, y = nothing; kwargs...) = _fit!(model, _M_PAGA_fit, X, y, nothing, kwargs)
 export PAGA
 
@@ -7714,6 +7850,8 @@ export PAGA
 PhenoGraph clustering of single-cell or cytometry data.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `clustering_algo` (default `"louvain"`): Community detection on the graph: 'louvain' or 'leiden'. One of: "louvain", "leiden".
@@ -7752,9 +7890,9 @@ _answers(::Type{Estimator{:PhenoGraph}}) = Dict{String,Tuple}("graph_" => (:cont
 _param_names(::Type{Estimator{:PhenoGraph}}) = ("clustering_algo", "k", "directed", "prune", "min_cluster_size", "jaccard", "primary_metric", "n_jobs", "q_tol", "louvain_time_limit", "nn_method", "partition_type", "resolution_parameter", "n_iterations", "use_weights", "seed", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:PhenoGraph}}) = (Symbol("labels_"), Symbol("n_communities_"), Symbol("Q_"), Symbol("n_iterations_"), Symbol("graph_"))
 _methods(::Type{Estimator{:PhenoGraph}}) = ("fit", "fit_predict")
-const _M_PhenoGraph_fit = _Method("PhenoGraph", "fit", :none, _NO_TYPES)
+const _M_PhenoGraph_fit = _Method("PhenoGraph", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::PhenoGraph, X, y = nothing; kwargs...) = _fit!(model, _M_PhenoGraph_fit, X, y, nothing, kwargs)
-const _M_PhenoGraph_fit_predict = _Method("PhenoGraph", "fit_predict", :one, _NO_TYPES)
+const _M_PhenoGraph_fit_predict = _Method("PhenoGraph", "fit_predict", :one, _NO_TYPES; x_table = true)
 fit_predict!(model::PhenoGraph, X, y = nothing; kwargs...) = _fit!(model, _M_PhenoGraph_fit_predict, X, y, nothing, kwargs)
 export PhenoGraph
 
@@ -7764,6 +7902,8 @@ export PhenoGraph
 Hierarchical density-based clustering (HDBSCAN).
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `min_cluster_size` (default `5`): Smallest group of points that counts as a cluster.
@@ -7796,13 +7936,13 @@ const HDBSCAN = Estimator{:HDBSCAN}
 _param_names(::Type{Estimator{:HDBSCAN}}) = ("min_cluster_size", "min_samples", "cluster_selection_epsilon", "max_cluster_size", "metric", "alpha", "cluster_selection_method", "allow_single_cluster", "prediction_data", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:HDBSCAN}}) = (Symbol("labels_"), Symbol("core_distances_"), Symbol("probabilities_"), Symbol("n_clusters_"), Symbol("n_outliers_"), Symbol("n_boruvka_rounds_"), Symbol("n_condensed_clusters_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:HDBSCAN}}) = ("fit", "fit_predict", "approximate_predict", "membership_vector", "all_points_membership_vectors")
-const _M_HDBSCAN_fit = _Method("HDBSCAN", "fit", :none, _NO_TYPES)
+const _M_HDBSCAN_fit = _Method("HDBSCAN", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::HDBSCAN, X, y = nothing; kwargs...) = _fit!(model, _M_HDBSCAN_fit, X, y, nothing, kwargs)
-const _M_HDBSCAN_fit_predict = _Method("HDBSCAN", "fit_predict", :one, _NO_TYPES)
+const _M_HDBSCAN_fit_predict = _Method("HDBSCAN", "fit_predict", :one, _NO_TYPES; x_table = true)
 fit_predict!(model::HDBSCAN, X, y = nothing; kwargs...) = _fit!(model, _M_HDBSCAN_fit_predict, X, y, nothing, kwargs)
-const _M_HDBSCAN_approximate_predict = _Method("HDBSCAN", "approximate_predict", :one, _NO_TYPES; call = :result, outputs = String["labels", "probabilities"])
+const _M_HDBSCAN_approximate_predict = _Method("HDBSCAN", "approximate_predict", :one, _NO_TYPES; call = :result, outputs = String["labels", "probabilities"], x_table = true)
 approximate_predict(model::HDBSCAN, X; kwargs...) = _apply(model, _M_HDBSCAN_approximate_predict, X, nothing, nothing, kwargs)
-const _M_HDBSCAN_membership_vector = _Method("HDBSCAN", "membership_vector", :k, _NO_TYPES)
+const _M_HDBSCAN_membership_vector = _Method("HDBSCAN", "membership_vector", :k, _NO_TYPES; x_table = true)
 membership_vector(model::HDBSCAN, X; kwargs...) = _apply(model, _M_HDBSCAN_membership_vector, X, nothing, nothing, kwargs)
 const _M_HDBSCAN_all_points_membership_vectors = _Method("HDBSCAN", "all_points_membership_vectors", :k, _NO_TYPES; call = :result)
 all_points_membership_vectors(model::HDBSCAN; kwargs...) = _apply(model, _M_HDBSCAN_all_points_membership_vectors, nothing, nothing, nothing, kwargs)
@@ -7815,6 +7955,8 @@ const _T_AgglomerativeClustering = Dict{String,String}("connectivity" => "str|ar
 Hierarchical clustering by merging the closest pairs of clusters.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_clusters` (default `2`): Number of clusters, between 1 and the number of samples; None with `distance_threshold`.
@@ -7848,11 +7990,11 @@ _param_types(::Type{Estimator{:AgglomerativeClustering}}) = _T_AgglomerativeClus
 _param_names(::Type{Estimator{:AgglomerativeClustering}}) = ("n_clusters", "metric", "connectivity", "linkage", "c", "memory", "compute_full_tree", "distance_threshold", "compute_distances", "prediction_data")
 _attribute_names(::Type{Estimator{:AgglomerativeClustering}}) = (Symbol("labels_"), Symbol("children_"), Symbol("distances_"), Symbol("n_clusters_"), Symbol("n_boruvka_rounds_"), Symbol("n_connected_components_"), Symbol("n_leaves_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:AgglomerativeClustering}}) = ("fit", "fit_predict", "predict")
-const _M_AgglomerativeClustering_fit = _Method("AgglomerativeClustering", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y"], Tuple{String,Vector{String},Bool,Bool}[("connectivity", String["SPARSE"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
+const _M_AgglomerativeClustering_fit = _Method("AgglomerativeClustering", "fit", :none, _NO_TYPES; x_table = true, rich = _Rich(String["X", "y"], Tuple{String,Vector{String},Bool,Bool}[("connectivity", String["SPARSE"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
 fit!(model::AgglomerativeClustering, args...; kwargs...) = _call_rich(model, _M_AgglomerativeClustering_fit, args, kwargs)
-const _M_AgglomerativeClustering_fit_predict = _Method("AgglomerativeClustering", "fit_predict", :one, _NO_TYPES; rich = _Rich(String["X", "y"], Tuple{String,Vector{String},Bool,Bool}[("connectivity", String["SPARSE"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("fit_predict", :array, "", "", false)], :core, false, Dict{String,String}()))
+const _M_AgglomerativeClustering_fit_predict = _Method("AgglomerativeClustering", "fit_predict", :one, _NO_TYPES; x_table = true, rich = _Rich(String["X", "y"], Tuple{String,Vector{String},Bool,Bool}[("connectivity", String["SPARSE"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("fit_predict", :array, "", "", false)], :core, false, Dict{String,String}()))
 fit_predict!(model::AgglomerativeClustering, args...; kwargs...) = _call_rich(model, _M_AgglomerativeClustering_fit_predict, args, kwargs)
-const _M_AgglomerativeClustering_predict = _Method("AgglomerativeClustering", "predict", :one, _NO_TYPES)
+const _M_AgglomerativeClustering_predict = _Method("AgglomerativeClustering", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::AgglomerativeClustering, X; kwargs...) = _apply(model, _M_AgglomerativeClustering_predict, X, nothing, nothing, kwargs)
 export AgglomerativeClustering
 
@@ -7862,6 +8004,8 @@ export AgglomerativeClustering
 Isolation Forest anomaly detector with scikit-learn's interface.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_estimators` (default `100`): Number of trees; at least 1.
@@ -7893,15 +8037,15 @@ _answers(::Type{Estimator{:IsolationForest}}) = Dict{String,Tuple}("fit_loop_" =
 _param_names(::Type{Estimator{:IsolationForest}}) = ("n_estimators", "max_samples", "max_depth", "max_features", "bootstrap", "contamination", "random_state", "warm_start", "n_jobs", "verbose", "output_type", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:IsolationForest}}) = (Symbol("offset_"), Symbol("max_samples_"), Symbol("n_features_in_"), Symbol("fit_loop_"))
 _methods(::Type{Estimator{:IsolationForest}}) = ("fit", "score_samples", "decision_function", "predict", "fit_predict")
-const _M_IsolationForest_fit = _Method("IsolationForest", "fit", :none, _NO_TYPES)
+const _M_IsolationForest_fit = _Method("IsolationForest", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::IsolationForest, X, y = nothing; kwargs...) = _fit!(model, _M_IsolationForest_fit, X, y, nothing, kwargs)
-const _M_IsolationForest_score_samples = _Method("IsolationForest", "score_samples", :one, _NO_TYPES)
+const _M_IsolationForest_score_samples = _Method("IsolationForest", "score_samples", :one, _NO_TYPES; x_table = true)
 score_samples(model::IsolationForest, X; kwargs...) = _apply(model, _M_IsolationForest_score_samples, X, nothing, nothing, kwargs)
-const _M_IsolationForest_decision_function = _Method("IsolationForest", "decision_function", :one, _NO_TYPES)
+const _M_IsolationForest_decision_function = _Method("IsolationForest", "decision_function", :one, _NO_TYPES; x_table = true)
 decision_function(model::IsolationForest, X; kwargs...) = _apply(model, _M_IsolationForest_decision_function, X, nothing, nothing, kwargs)
-const _M_IsolationForest_predict = _Method("IsolationForest", "predict", :one, _NO_TYPES)
+const _M_IsolationForest_predict = _Method("IsolationForest", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::IsolationForest, X; kwargs...) = _apply(model, _M_IsolationForest_predict, X, nothing, nothing, kwargs)
-const _M_IsolationForest_fit_predict = _Method("IsolationForest", "fit_predict", :one, _NO_TYPES)
+const _M_IsolationForest_fit_predict = _Method("IsolationForest", "fit_predict", :one, _NO_TYPES; x_table = true)
 fit_predict!(model::IsolationForest, X, y = nothing; kwargs...) = _fit!(model, _M_IsolationForest_fit_predict, X, y, nothing, kwargs)
 export IsolationForest
 
@@ -7911,6 +8055,8 @@ export IsolationForest
 Approximate a kernel map with the Nystroem method.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `kernel` (default `"rbf"`): One of 'linear', 'poly', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2' or 'additive_chi2'. One of: "linear", "poly", "polynomial", "rbf", "sigmoid", "laplacian", "cosine", "chi2", "additive_chi2".
@@ -7940,11 +8086,11 @@ _positions(::Type{Estimator{:Nystroem}}) = ("component_indices_",)
 _param_names(::Type{Estimator{:Nystroem}}) = ("kernel", "gamma", "degree", "coef0", "n_components", "random_state", "n_jobs", "numeric_mode")
 _attribute_names(::Type{Estimator{:Nystroem}}) = (Symbol("components_"), Symbol("component_indices_"), Symbol("normalization_"), Symbol("eigenvalues_"), Symbol("eigenvectors_"), Symbol("sweeps_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:Nystroem}}) = ("fit", "transform", "fit_transform")
-const _M_Nystroem_fit = _Method("Nystroem", "fit", :none, _NO_TYPES)
+const _M_Nystroem_fit = _Method("Nystroem", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::Nystroem, X, y = nothing; kwargs...) = _fit!(model, _M_Nystroem_fit, X, y, nothing, kwargs)
-const _M_Nystroem_transform = _Method("Nystroem", "transform", :k, _NO_TYPES)
+const _M_Nystroem_transform = _Method("Nystroem", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::Nystroem, X; kwargs...) = _apply(model, _M_Nystroem_transform, X, nothing, nothing, kwargs)
-const _M_Nystroem_fit_transform = _Method("Nystroem", "fit_transform", :k, _NO_TYPES)
+const _M_Nystroem_fit_transform = _Method("Nystroem", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::Nystroem, X, y = nothing; kwargs...) = _fit!(model, _M_Nystroem_fit_transform, X, y, nothing, kwargs)
 export Nystroem
 
@@ -7954,6 +8100,8 @@ export Nystroem
 Approximate the RBF kernel with random Fourier features.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `gamma` (default `1.0`): RBF kernel coefficient, positive; 'scale' is 1 / (n_features * X.var()) (1.0 when the variance is zero). One of: "scale".
@@ -7976,11 +8124,11 @@ const RBFSampler = Estimator{:RBFSampler}
 _param_names(::Type{Estimator{:RBFSampler}}) = ("gamma", "n_components", "random_state", "numeric_mode")
 _attribute_names(::Type{Estimator{:RBFSampler}}) = (Symbol("random_weights_"), Symbol("random_offset_"), Symbol("sigma_"), Symbol("scale_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:RBFSampler}}) = ("fit", "transform", "fit_transform")
-const _M_RBFSampler_fit = _Method("RBFSampler", "fit", :none, _NO_TYPES)
+const _M_RBFSampler_fit = _Method("RBFSampler", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::RBFSampler, X, y = nothing; kwargs...) = _fit!(model, _M_RBFSampler_fit, X, y, nothing, kwargs)
-const _M_RBFSampler_transform = _Method("RBFSampler", "transform", :k, _NO_TYPES)
+const _M_RBFSampler_transform = _Method("RBFSampler", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::RBFSampler, X; kwargs...) = _apply(model, _M_RBFSampler_transform, X, nothing, nothing, kwargs)
-const _M_RBFSampler_fit_transform = _Method("RBFSampler", "fit_transform", :k, _NO_TYPES)
+const _M_RBFSampler_fit_transform = _Method("RBFSampler", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::RBFSampler, X, y = nothing; kwargs...) = _fit!(model, _M_RBFSampler_fit_transform, X, y, nothing, kwargs)
 export RBFSampler
 
@@ -7990,6 +8138,8 @@ export RBFSampler
 Kernel ridge regression.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `alpha` (default `1.0`): Regularization strength, added to the kernel matrix diagonal; must be >= 0.
@@ -8014,11 +8164,11 @@ const KernelRidge = Estimator{:KernelRidge}
 _param_names(::Type{Estimator{:KernelRidge}}) = ("alpha", "kernel", "gamma", "degree", "coef0", "numeric_mode")
 _attribute_names(::Type{Estimator{:KernelRidge}}) = (Symbol("dual_coef_"), Symbol("X_fit_"), Symbol("info_"), Symbol("n_features_in_"), Symbol("n_targets_"))
 _methods(::Type{Estimator{:KernelRidge}}) = ("fit", "predict", "score")
-const _M_KernelRidge_fit = _Method("KernelRidge", "fit", :none, _NO_TYPES)
+const _M_KernelRidge_fit = _Method("KernelRidge", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::KernelRidge, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_KernelRidge_fit, X, y, sample_weight, kwargs)
-const _M_KernelRidge_predict = _Method("KernelRidge", "predict", :t, _NO_TYPES)
+const _M_KernelRidge_predict = _Method("KernelRidge", "predict", :t, _NO_TYPES; x_table = true)
 predict(model::KernelRidge, X; kwargs...) = _apply(model, _M_KernelRidge_predict, X, nothing, nothing, kwargs)
-const _M_KernelRidge_score = _Method("KernelRidge", "score", :none, _NO_TYPES)
+const _M_KernelRidge_score = _Method("KernelRidge", "score", :none, _NO_TYPES; x_table = true)
 score(model::KernelRidge, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_KernelRidge_score, X, y, sample_weight, kwargs)
 export KernelRidge
 
@@ -8029,6 +8179,8 @@ const _T_SVC = Dict{String,String}("class_weight" => "str|dict|None")
 C-support vector classification.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `C` (default `1.0`): Regularization: the penalty of a misclassified row, positive and finite.
@@ -8072,17 +8224,17 @@ _param_types(::Type{Estimator{:SVC}}) = _T_SVC
 _param_names(::Type{Estimator{:SVC}}) = ("C", "kernel", "degree", "gamma", "coef0", "tol", "cache_size", "max_iter", "nochange_steps", "verbose", "output_type", "random_state", "class_weight", "decision_function_shape", "probability", "break_ties", "numeric_mode")
 _attribute_names(::Type{Estimator{:SVC}}) = (Symbol("classes_"), Symbol("support_"), Symbol("support_vectors_"), Symbol("dual_coef_"), Symbol("intercept_"), Symbol("coef_"), Symbol("n_support_"), Symbol("n_iter_"), Symbol("probA_"), Symbol("probB_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SVC}}) = ("fit", "decision_function", "predict", "predict_proba", "predict_log_proba", "score")
-const _M_SVC_fit = _Method("SVC", "fit", :none, _NO_TYPES)
+const _M_SVC_fit = _Method("SVC", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::SVC, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_SVC_fit, X, y, sample_weight, kwargs)
-const _M_SVC_decision_function = _Method("SVC", "decision_function", :k, _NO_TYPES)
+const _M_SVC_decision_function = _Method("SVC", "decision_function", :k, _NO_TYPES; x_table = true)
 decision_function(model::SVC, X; kwargs...) = _apply(model, _M_SVC_decision_function, X, nothing, nothing, kwargs)
-const _M_SVC_predict = _Method("SVC", "predict", :one, _NO_TYPES)
+const _M_SVC_predict = _Method("SVC", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::SVC, X; kwargs...) = _apply(model, _M_SVC_predict, X, nothing, nothing, kwargs)
-const _M_SVC_predict_proba = _Method("SVC", "predict_proba", :k, _NO_TYPES)
+const _M_SVC_predict_proba = _Method("SVC", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::SVC, X; kwargs...) = _apply(model, _M_SVC_predict_proba, X, nothing, nothing, kwargs)
-const _M_SVC_predict_log_proba = _Method("SVC", "predict_log_proba", :k, _NO_TYPES)
+const _M_SVC_predict_log_proba = _Method("SVC", "predict_log_proba", :k, _NO_TYPES; x_table = true)
 predict_log_proba(model::SVC, X; kwargs...) = _apply(model, _M_SVC_predict_log_proba, X, nothing, nothing, kwargs)
-const _M_SVC_score = _Method("SVC", "score", :none, _NO_TYPES)
+const _M_SVC_score = _Method("SVC", "score", :none, _NO_TYPES; x_table = true)
 score(model::SVC, X, y = nothing; kwargs...) = _apply(model, _M_SVC_score, X, y, nothing, kwargs)
 export SVC
 
@@ -8092,6 +8244,8 @@ export SVC
 Epsilon-support vector regression.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `kernel` (default `"rbf"`): The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit). One of: "linear", "poly", "rbf", "sigmoid", "precomputed", "tanimoto", "minmax".
@@ -8127,11 +8281,11 @@ _positions(::Type{Estimator{:SVR}}) = ("support_",)
 _param_names(::Type{Estimator{:SVR}}) = ("kernel", "degree", "gamma", "coef0", "tol", "C", "epsilon", "cache_size", "verbose", "max_iter", "nochange_steps", "output_type", "numeric_mode")
 _attribute_names(::Type{Estimator{:SVR}}) = (Symbol("support_"), Symbol("support_vectors_"), Symbol("dual_coef_"), Symbol("intercept_"), Symbol("coef_"), Symbol("n_support_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SVR}}) = ("fit", "predict", "score")
-const _M_SVR_fit = _Method("SVR", "fit", :none, _NO_TYPES)
+const _M_SVR_fit = _Method("SVR", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::SVR, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_SVR_fit, X, y, sample_weight, kwargs)
-const _M_SVR_predict = _Method("SVR", "predict", :one, _NO_TYPES)
+const _M_SVR_predict = _Method("SVR", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::SVR, X; kwargs...) = _apply(model, _M_SVR_predict, X, nothing, nothing, kwargs)
-const _M_SVR_score = _Method("SVR", "score", :none, _NO_TYPES)
+const _M_SVR_score = _Method("SVR", "score", :none, _NO_TYPES; x_table = true)
 score(model::SVR, X, y = nothing; kwargs...) = _apply(model, _M_SVR_score, X, y, nothing, kwargs)
 export SVR
 
@@ -8142,6 +8296,8 @@ const _T_KMeans = Dict{String,String}("init" => "str|array", "init_centroids" =>
 K-means clustering.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_clusters` (default `8`): Number of clusters.
@@ -8178,17 +8334,17 @@ _param_types(::Type{Estimator{:KMeans}}) = _T_KMeans
 _param_names(::Type{Estimator{:KMeans}}) = ("n_clusters", "init", "n_init", "max_iter", "tol", "random_state", "init_centroids", "metric", "oversampling_factor", "verbose", "copy_x", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:KMeans}}) = (Symbol("cluster_centers_"), Symbol("labels_"), Symbol("inertia_"), Symbol("n_iter_"), Symbol("fit_loop_"), Symbol("sum_scale_"), Symbol("weight_scale_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:KMeans}}) = ("fit", "predict", "fit_predict", "transform", "fit_transform", "score")
-const _M_KMeans_fit = _Method("KMeans", "fit", :none, _NO_TYPES)
+const _M_KMeans_fit = _Method("KMeans", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::KMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_KMeans_fit, X, y, sample_weight, kwargs)
-const _M_KMeans_predict = _Method("KMeans", "predict", :one, _NO_TYPES)
+const _M_KMeans_predict = _Method("KMeans", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::KMeans, X; kwargs...) = _apply(model, _M_KMeans_predict, X, nothing, nothing, kwargs)
-const _M_KMeans_fit_predict = _Method("KMeans", "fit_predict", :one, _NO_TYPES)
+const _M_KMeans_fit_predict = _Method("KMeans", "fit_predict", :one, _NO_TYPES; x_table = true)
 fit_predict!(model::KMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_KMeans_fit_predict, X, y, sample_weight, kwargs)
-const _M_KMeans_transform = _Method("KMeans", "transform", :k, _NO_TYPES)
+const _M_KMeans_transform = _Method("KMeans", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::KMeans, X; kwargs...) = _apply(model, _M_KMeans_transform, X, nothing, nothing, kwargs)
-const _M_KMeans_fit_transform = _Method("KMeans", "fit_transform", :k, _NO_TYPES)
+const _M_KMeans_fit_transform = _Method("KMeans", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::KMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_KMeans_fit_transform, X, y, sample_weight, kwargs)
-const _M_KMeans_score = _Method("KMeans", "score", :none, _NO_TYPES)
+const _M_KMeans_score = _Method("KMeans", "score", :none, _NO_TYPES; x_table = true)
 score(model::KMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_KMeans_score, X, y, sample_weight, kwargs)
 export KMeans
 
@@ -8198,6 +8354,8 @@ export KMeans
 Ordinary least squares linear regression.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `fit_intercept` (default `true`): Whether to fit an intercept.
@@ -8218,11 +8376,11 @@ const LinearRegression = Estimator{:LinearRegression}
 _param_names(::Type{Estimator{:LinearRegression}}) = ("fit_intercept", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:LinearRegression}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_features_in_"), Symbol("input_copied_"))
 _methods(::Type{Estimator{:LinearRegression}}) = ("fit", "predict", "score")
-const _M_LinearRegression_fit = _Method("LinearRegression", "fit", :none, _NO_TYPES)
+const _M_LinearRegression_fit = _Method("LinearRegression", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::LinearRegression, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_LinearRegression_fit, X, y, sample_weight, kwargs)
-const _M_LinearRegression_predict = _Method("LinearRegression", "predict", :one, _NO_TYPES)
+const _M_LinearRegression_predict = _Method("LinearRegression", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::LinearRegression, X; kwargs...) = _apply(model, _M_LinearRegression_predict, X, nothing, nothing, kwargs)
-const _M_LinearRegression_score = _Method("LinearRegression", "score", :none, _NO_TYPES)
+const _M_LinearRegression_score = _Method("LinearRegression", "score", :none, _NO_TYPES; x_table = true)
 score(model::LinearRegression, X, y = nothing; kwargs...) = _apply(model, _M_LinearRegression_score, X, y, nothing, kwargs)
 export LinearRegression
 
@@ -8232,6 +8390,8 @@ export LinearRegression
 Linear least squares with l2 regularization.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `alpha` (default `1.0`): Regularization strength, non-negative.
@@ -8256,11 +8416,11 @@ const Ridge = Estimator{:Ridge}
 _param_names(::Type{Estimator{:Ridge}}) = ("alpha", "solver", "fit_intercept", "normalize", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:Ridge}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("solver_"), Symbol("n_features_in_"), Symbol("input_copied_"))
 _methods(::Type{Estimator{:Ridge}}) = ("fit", "predict", "score")
-const _M_Ridge_fit = _Method("Ridge", "fit", :none, _NO_TYPES)
+const _M_Ridge_fit = _Method("Ridge", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::Ridge, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_Ridge_fit, X, y, sample_weight, kwargs)
-const _M_Ridge_predict = _Method("Ridge", "predict", :t, _NO_TYPES)
+const _M_Ridge_predict = _Method("Ridge", "predict", :t, _NO_TYPES; x_table = true)
 predict(model::Ridge, X; kwargs...) = _apply(model, _M_Ridge_predict, X, nothing, nothing, kwargs)
-const _M_Ridge_score = _Method("Ridge", "score", :none, _NO_TYPES)
+const _M_Ridge_score = _Method("Ridge", "score", :none, _NO_TYPES; x_table = true)
 score(model::Ridge, X, y = nothing; kwargs...) = _apply(model, _M_Ridge_score, X, y, nothing, kwargs)
 export Ridge
 
@@ -8271,6 +8431,8 @@ const _T_LinearSVC = Dict{String,String}("class_weight" => "dict|str|None")
 Linear support vector classification.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `penalty` (default `"l2"`): The regularization term; 'l1' uses OWL-QN and gives exact zeros. One of: "l1", "l2".
@@ -8307,13 +8469,13 @@ _param_types(::Type{Estimator{:LinearSVC}}) = _T_LinearSVC
 _param_names(::Type{Estimator{:LinearSVC}}) = ("penalty", "loss", "C", "fit_intercept", "penalized_intercept", "class_weight", "tol", "max_iter", "linesearch_max_iter", "lbfgs_memory", "multi_class", "verbose", "numeric_mode")
 _attribute_names(::Type{Estimator{:LinearSVC}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("objective_"), Symbol("retcode_"), Symbol("classes_"), Symbol("n_features_in_"), Symbol("input_copied_"))
 _methods(::Type{Estimator{:LinearSVC}}) = ("fit", "decision_function", "predict", "score")
-const _M_LinearSVC_fit = _Method("LinearSVC", "fit", :none, _NO_TYPES)
+const _M_LinearSVC_fit = _Method("LinearSVC", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::LinearSVC, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_LinearSVC_fit, X, y, sample_weight, kwargs)
-const _M_LinearSVC_decision_function = _Method("LinearSVC", "decision_function", :t, _NO_TYPES)
+const _M_LinearSVC_decision_function = _Method("LinearSVC", "decision_function", :t, _NO_TYPES; x_table = true)
 decision_function(model::LinearSVC, X; kwargs...) = _apply(model, _M_LinearSVC_decision_function, X, nothing, nothing, kwargs)
-const _M_LinearSVC_predict = _Method("LinearSVC", "predict", :one, _NO_TYPES)
+const _M_LinearSVC_predict = _Method("LinearSVC", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::LinearSVC, X; kwargs...) = _apply(model, _M_LinearSVC_predict, X, nothing, nothing, kwargs)
-const _M_LinearSVC_score = _Method("LinearSVC", "score", :none, _NO_TYPES)
+const _M_LinearSVC_score = _Method("LinearSVC", "score", :none, _NO_TYPES; x_table = true)
 score(model::LinearSVC, X, y = nothing; kwargs...) = _apply(model, _M_LinearSVC_score, X, y, nothing, kwargs)
 export LinearSVC
 
@@ -8323,6 +8485,8 @@ export LinearSVC
 Linear support vector regression.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `epsilon` (default `0.0`): Width of the insensitive zone, finite and >= 0.
@@ -8356,11 +8520,11 @@ _model_file(::Type{Estimator{:LinearSVR}}) = false
 _param_names(::Type{Estimator{:LinearSVR}}) = ("epsilon", "penalty", "loss", "C", "fit_intercept", "penalized_intercept", "tol", "max_iter", "linesearch_max_iter", "lbfgs_memory", "verbose", "numeric_mode")
 _attribute_names(::Type{Estimator{:LinearSVR}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("objective_"), Symbol("retcode_"), Symbol("n_features_in_"), Symbol("input_copied_"))
 _methods(::Type{Estimator{:LinearSVR}}) = ("fit", "predict", "score")
-const _M_LinearSVR_fit = _Method("LinearSVR", "fit", :none, _NO_TYPES)
+const _M_LinearSVR_fit = _Method("LinearSVR", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::LinearSVR, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_LinearSVR_fit, X, y, sample_weight, kwargs)
-const _M_LinearSVR_predict = _Method("LinearSVR", "predict", :one, _NO_TYPES)
+const _M_LinearSVR_predict = _Method("LinearSVR", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::LinearSVR, X; kwargs...) = _apply(model, _M_LinearSVR_predict, X, nothing, nothing, kwargs)
-const _M_LinearSVR_score = _Method("LinearSVR", "score", :none, _NO_TYPES)
+const _M_LinearSVR_score = _Method("LinearSVR", "score", :none, _NO_TYPES; x_table = true)
 score(model::LinearSVR, X, y = nothing; kwargs...) = _apply(model, _M_LinearSVR_score, X, y, nothing, kwargs)
 export LinearSVR
 
@@ -8460,6 +8624,8 @@ FP32 decoder language model trainer (AdamW, mean cross-entropy).
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `parameters` (required): Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry.
 - `data_schedule` (required): The JSON object describing the data (corpus, token order, batch offsets, planned steps); when it records a vocabulary its n_vocab must equal shape.vocab_size. Kept canonical; covered by a checkpoint's SHA-256.
@@ -8488,15 +8654,15 @@ _param_types(::Type{Estimator{:SmallByteLanguageModelTrainer}}) = _T_SmallByteLa
 _param_names(::Type{Estimator{:SmallByteLanguageModelTrainer}}) = ("parameters", "data_schedule", "lr", "betas", "eps", "weight_decay", "shape", "resident", "step_result", "device")
 _attribute_names(::Type{Estimator{:SmallByteLanguageModelTrainer}}) = (Symbol("step_"), Symbol("parameters_"), Symbol("data_schedule"))
 _methods(::Type{Estimator{:SmallByteLanguageModelTrainer}}) = ("train_step", "train_steps", "evaluate", "logits", "next_bytes", "export_state", "state_dict", "attention_stage_report", "run_metadata", "load_parameters", "load_state_dict", "save_checkpoint", "export_checkpoint", "export_checkpoint_binary")
-const _M_SmallByteLanguageModelTrainer_train_step = _Method("SmallByteLanguageModelTrainer", "train_step", :none, _NO_TYPES; call = :result, outputs = String["loss", "step", "completed_steps", "next_batch_index", "flags", "flat_gradients"], x_dtype = :given)
+const _M_SmallByteLanguageModelTrainer_train_step = _Method("SmallByteLanguageModelTrainer", "train_step", :none, _NO_TYPES; call = :result, outputs = String["loss", "step", "completed_steps", "next_batch_index", "flags", "flat_gradients"], x_dtype = :given, x_table = true)
 train_step(model::SmallByteLanguageModelTrainer, X; kwargs...) = _apply(model, _M_SmallByteLanguageModelTrainer_train_step, X, nothing, nothing, kwargs)
-const _M_SmallByteLanguageModelTrainer_train_steps = _Method("SmallByteLanguageModelTrainer", "train_steps", :none, _NO_TYPES; call = :result, outputs = String["losses", "loss", "step", "completed_steps", "next_batch_index", "flags", "flat_gradients"], x_dtype = :given)
+const _M_SmallByteLanguageModelTrainer_train_steps = _Method("SmallByteLanguageModelTrainer", "train_steps", :none, _NO_TYPES; call = :result, outputs = String["losses", "loss", "step", "completed_steps", "next_batch_index", "flags", "flat_gradients"], x_dtype = :given, x_table = true)
 train_steps(model::SmallByteLanguageModelTrainer, X; kwargs...) = _apply(model, _M_SmallByteLanguageModelTrainer_train_steps, X, nothing, nothing, kwargs)
-const _M_SmallByteLanguageModelTrainer_evaluate = _Method("SmallByteLanguageModelTrainer", "evaluate", :none, _NO_TYPES; x_dtype = :given)
+const _M_SmallByteLanguageModelTrainer_evaluate = _Method("SmallByteLanguageModelTrainer", "evaluate", :none, _NO_TYPES; x_dtype = :given, x_table = true)
 evaluate(model::SmallByteLanguageModelTrainer, X; kwargs...) = _apply(model, _M_SmallByteLanguageModelTrainer_evaluate, X, nothing, nothing, kwargs)
-const _M_SmallByteLanguageModelTrainer_logits = _Method("SmallByteLanguageModelTrainer", "logits", :none, Dict{String,String}("lengths" => "list|None"); call = :result, outputs = String["logits"], x_dtype = :given)
+const _M_SmallByteLanguageModelTrainer_logits = _Method("SmallByteLanguageModelTrainer", "logits", :none, Dict{String,String}("lengths" => "list|None"); call = :result, outputs = String["logits"], x_dtype = :given, x_table = true)
 logits(model::SmallByteLanguageModelTrainer, X; kwargs...) = _apply(model, _M_SmallByteLanguageModelTrainer_logits, X, nothing, nothing, kwargs)
-const _M_SmallByteLanguageModelTrainer_next_bytes = _Method("SmallByteLanguageModelTrainer", "next_bytes", :none, Dict{String,String}("lengths" => "list|None"); call = :result, outputs = String["next"], x_dtype = :given)
+const _M_SmallByteLanguageModelTrainer_next_bytes = _Method("SmallByteLanguageModelTrainer", "next_bytes", :none, Dict{String,String}("lengths" => "list|None"); call = :result, outputs = String["next"], x_dtype = :given, x_table = true)
 next_bytes(model::SmallByteLanguageModelTrainer, X; kwargs...) = _apply(model, _M_SmallByteLanguageModelTrainer_next_bytes, X, nothing, nothing, kwargs)
 const _M_SmallByteLanguageModelTrainer_export_state = _Method("SmallByteLanguageModelTrainer", "export_state", :none, _NO_TYPES; call = :result, outputs = String["state", "parameters", "m", "v", "flags"])
 export_state(model::SmallByteLanguageModelTrainer; kwargs...) = _apply(model, _M_SmallByteLanguageModelTrainer_export_state, nothing, nothing, nothing, kwargs)
@@ -8526,6 +8692,8 @@ FP32 decoder language model trainer (the same class as SmallByteLanguageModelTra
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `parameters` (required): Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry.
 - `data_schedule` (required): The JSON object describing the data (corpus, token order, batch offsets, planned steps); when it records a vocabulary its n_vocab must equal shape.vocab_size. Kept canonical; covered by a checkpoint's SHA-256.
@@ -8554,15 +8722,15 @@ _param_types(::Type{Estimator{:LanguageModelTrainer}}) = _T_LanguageModelTrainer
 _param_names(::Type{Estimator{:LanguageModelTrainer}}) = ("parameters", "data_schedule", "lr", "betas", "eps", "weight_decay", "shape", "resident", "step_result", "device")
 _attribute_names(::Type{Estimator{:LanguageModelTrainer}}) = (Symbol("step_"), Symbol("parameters_"), Symbol("data_schedule"))
 _methods(::Type{Estimator{:LanguageModelTrainer}}) = ("train_step", "train_steps", "evaluate", "logits", "next_bytes", "export_state", "state_dict", "attention_stage_report", "run_metadata", "load_parameters", "load_state_dict", "save_checkpoint", "export_checkpoint", "export_checkpoint_binary")
-const _M_LanguageModelTrainer_train_step = _Method("LanguageModelTrainer", "train_step", :none, _NO_TYPES; call = :result, outputs = String["loss", "step", "completed_steps", "next_batch_index", "flags", "flat_gradients"], x_dtype = :given)
+const _M_LanguageModelTrainer_train_step = _Method("LanguageModelTrainer", "train_step", :none, _NO_TYPES; call = :result, outputs = String["loss", "step", "completed_steps", "next_batch_index", "flags", "flat_gradients"], x_dtype = :given, x_table = true)
 train_step(model::LanguageModelTrainer, X; kwargs...) = _apply(model, _M_LanguageModelTrainer_train_step, X, nothing, nothing, kwargs)
-const _M_LanguageModelTrainer_train_steps = _Method("LanguageModelTrainer", "train_steps", :none, _NO_TYPES; call = :result, outputs = String["losses", "loss", "step", "completed_steps", "next_batch_index", "flags", "flat_gradients"], x_dtype = :given)
+const _M_LanguageModelTrainer_train_steps = _Method("LanguageModelTrainer", "train_steps", :none, _NO_TYPES; call = :result, outputs = String["losses", "loss", "step", "completed_steps", "next_batch_index", "flags", "flat_gradients"], x_dtype = :given, x_table = true)
 train_steps(model::LanguageModelTrainer, X; kwargs...) = _apply(model, _M_LanguageModelTrainer_train_steps, X, nothing, nothing, kwargs)
-const _M_LanguageModelTrainer_evaluate = _Method("LanguageModelTrainer", "evaluate", :none, _NO_TYPES; x_dtype = :given)
+const _M_LanguageModelTrainer_evaluate = _Method("LanguageModelTrainer", "evaluate", :none, _NO_TYPES; x_dtype = :given, x_table = true)
 evaluate(model::LanguageModelTrainer, X; kwargs...) = _apply(model, _M_LanguageModelTrainer_evaluate, X, nothing, nothing, kwargs)
-const _M_LanguageModelTrainer_logits = _Method("LanguageModelTrainer", "logits", :none, Dict{String,String}("lengths" => "list|None"); call = :result, outputs = String["logits"], x_dtype = :given)
+const _M_LanguageModelTrainer_logits = _Method("LanguageModelTrainer", "logits", :none, Dict{String,String}("lengths" => "list|None"); call = :result, outputs = String["logits"], x_dtype = :given, x_table = true)
 logits(model::LanguageModelTrainer, X; kwargs...) = _apply(model, _M_LanguageModelTrainer_logits, X, nothing, nothing, kwargs)
-const _M_LanguageModelTrainer_next_bytes = _Method("LanguageModelTrainer", "next_bytes", :none, Dict{String,String}("lengths" => "list|None"); call = :result, outputs = String["next"], x_dtype = :given)
+const _M_LanguageModelTrainer_next_bytes = _Method("LanguageModelTrainer", "next_bytes", :none, Dict{String,String}("lengths" => "list|None"); call = :result, outputs = String["next"], x_dtype = :given, x_table = true)
 next_bytes(model::LanguageModelTrainer, X; kwargs...) = _apply(model, _M_LanguageModelTrainer_next_bytes, X, nothing, nothing, kwargs)
 const _M_LanguageModelTrainer_export_state = _Method("LanguageModelTrainer", "export_state", :none, _NO_TYPES; call = :result, outputs = String["state", "parameters", "m", "v", "flags"])
 export_state(model::LanguageModelTrainer; kwargs...) = _apply(model, _M_LanguageModelTrainer_export_state, nothing, nothing, nothing, kwargs)
@@ -8629,6 +8797,8 @@ Run a trained decoder language model on the CPU, with no GPU.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `parameters` (required): Flat parameters of shape.n_total values (finite), cast to float32 once, or a dict of named tensors as listed by LanguageModelTrainer.parameter_registry; packed low-bit tensors from mojolearn.lowbit are expanded exactly.
 - `shape` (default `nothing`): Model dimensions; None uses the defaults.
@@ -8651,13 +8821,13 @@ _param_types(::Type{Estimator{:LanguageModelInference}}) = _T_LanguageModelInfer
 _param_names(::Type{Estimator{:LanguageModelInference}}) = ("parameters", "shape", "threaded", "threads")
 _attribute_names(::Type{Estimator{:LanguageModelInference}}) = (Symbol("profile"), Symbol("weight_format"), Symbol("shape"))
 _methods(::Type{Estimator{:LanguageModelInference}}) = ("logits", "loss_bits", "loss", "next_bytes", "parameters_sha256", "load_parameters")
-const _M_LanguageModelInference_logits = _Method("LanguageModelInference", "logits", :none, Dict{String,String}("lengths" => "list|None"); call = :result, outputs = String["logits"], x_dtype = :given)
+const _M_LanguageModelInference_logits = _Method("LanguageModelInference", "logits", :none, Dict{String,String}("lengths" => "list|None"); call = :result, outputs = String["logits"], x_dtype = :given, x_table = true)
 logits(model::LanguageModelInference, X; kwargs...) = _apply(model, _M_LanguageModelInference_logits, X, nothing, nothing, kwargs)
-const _M_LanguageModelInference_loss_bits = _Method("LanguageModelInference", "loss_bits", :none, _NO_TYPES; call = :result, outputs = String["bits"], x_dtype = :given)
+const _M_LanguageModelInference_loss_bits = _Method("LanguageModelInference", "loss_bits", :none, _NO_TYPES; call = :result, outputs = String["bits"], x_dtype = :given, x_table = true)
 loss_bits(model::LanguageModelInference, X; kwargs...) = _apply(model, _M_LanguageModelInference_loss_bits, X, nothing, nothing, kwargs)
-const _M_LanguageModelInference_loss = _Method("LanguageModelInference", "loss", :none, _NO_TYPES; x_dtype = :given)
+const _M_LanguageModelInference_loss = _Method("LanguageModelInference", "loss", :none, _NO_TYPES; x_dtype = :given, x_table = true)
 loss(model::LanguageModelInference, X; kwargs...) = _apply(model, _M_LanguageModelInference_loss, X, nothing, nothing, kwargs)
-const _M_LanguageModelInference_next_bytes = _Method("LanguageModelInference", "next_bytes", :none, Dict{String,String}("lengths" => "list|None"); call = :result, outputs = String["next"], x_dtype = :given)
+const _M_LanguageModelInference_next_bytes = _Method("LanguageModelInference", "next_bytes", :none, Dict{String,String}("lengths" => "list|None"); call = :result, outputs = String["next"], x_dtype = :given, x_table = true)
 next_bytes(model::LanguageModelInference, X; kwargs...) = _apply(model, _M_LanguageModelInference_next_bytes, X, nothing, nothing, kwargs)
 const _M_LanguageModelInference_parameters_sha256 = _Method("LanguageModelInference", "parameters_sha256", :none, _NO_TYPES; call = :result, outputs = String["sha256"])
 parameters_sha256(model::LanguageModelInference; kwargs...) = _apply(model, _M_LanguageModelInference_parameters_sha256, nothing, nothing, nothing, kwargs)
@@ -9479,6 +9649,8 @@ Logistic regression classifier, solved by a quasi-Newton method.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `penalty` (default `"l2"`): The regularization term; 'l1' and 'elasticnet' use OWL-QN and are available for two classes only. One of: "l1", "l2", "elasticnet".
 - `tol` (default `0.0001`): Convergence tolerance.
@@ -9511,17 +9683,17 @@ _param_types(::Type{Estimator{:LogisticRegression}}) = _T_LogisticRegression
 _param_names(::Type{Estimator{:LogisticRegression}}) = ("penalty", "tol", "C", "fit_intercept", "class_weight", "max_iter", "linesearch_max_iter", "l1_ratio", "solver", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:LogisticRegression}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("objective_"), Symbol("retcode_"), Symbol("classes_"), Symbol("n_features_in_"), Symbol("input_copied_"))
 _methods(::Type{Estimator{:LogisticRegression}}) = ("fit", "decision_function", "predict", "predict_proba", "predict_log_proba", "score")
-const _M_LogisticRegression_fit = _Method("LogisticRegression", "fit", :none, _NO_TYPES)
+const _M_LogisticRegression_fit = _Method("LogisticRegression", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::LogisticRegression, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_LogisticRegression_fit, X, y, sample_weight, kwargs)
-const _M_LogisticRegression_decision_function = _Method("LogisticRegression", "decision_function", :t, _NO_TYPES)
+const _M_LogisticRegression_decision_function = _Method("LogisticRegression", "decision_function", :t, _NO_TYPES; x_table = true)
 decision_function(model::LogisticRegression, X; kwargs...) = _apply(model, _M_LogisticRegression_decision_function, X, nothing, nothing, kwargs)
-const _M_LogisticRegression_predict = _Method("LogisticRegression", "predict", :one, _NO_TYPES)
+const _M_LogisticRegression_predict = _Method("LogisticRegression", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::LogisticRegression, X; kwargs...) = _apply(model, _M_LogisticRegression_predict, X, nothing, nothing, kwargs)
-const _M_LogisticRegression_predict_proba = _Method("LogisticRegression", "predict_proba", :k, _NO_TYPES)
+const _M_LogisticRegression_predict_proba = _Method("LogisticRegression", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::LogisticRegression, X; kwargs...) = _apply(model, _M_LogisticRegression_predict_proba, X, nothing, nothing, kwargs)
-const _M_LogisticRegression_predict_log_proba = _Method("LogisticRegression", "predict_log_proba", :k, _NO_TYPES)
+const _M_LogisticRegression_predict_log_proba = _Method("LogisticRegression", "predict_log_proba", :k, _NO_TYPES; x_table = true)
 predict_log_proba(model::LogisticRegression, X; kwargs...) = _apply(model, _M_LogisticRegression_predict_log_proba, X, nothing, nothing, kwargs)
-const _M_LogisticRegression_score = _Method("LogisticRegression", "score", :none, _NO_TYPES)
+const _M_LogisticRegression_score = _Method("LogisticRegression", "score", :none, _NO_TYPES; x_table = true)
 score(model::LogisticRegression, X, y = nothing; kwargs...) = _apply(model, _M_LogisticRegression_score, X, y, nothing, kwargs)
 export LogisticRegression
 
@@ -9531,6 +9703,8 @@ export LogisticRegression
 Linear regression on the squared or absolute loss, solved by a quasi-Newton method.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `loss` (default `"squared_error"`): The data-fit loss; any other value raises `ValueError`. One of: "squared_error", "absolute_error".
@@ -9565,11 +9739,11 @@ _model_file(::Type{Estimator{:QNRegressor}}) = false
 _param_names(::Type{Estimator{:QNRegressor}}) = ("loss", "fit_intercept", "l1_strength", "l2_strength", "max_iter", "tol", "delta", "linesearch_max_iter", "lbfgs_memory", "warm_start", "penalty_normalized", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:QNRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("objective_"), Symbol("retcode_"), Symbol("n_features_in_"), Symbol("input_copied_"))
 _methods(::Type{Estimator{:QNRegressor}}) = ("fit", "predict", "score")
-const _M_QNRegressor_fit = _Method("QNRegressor", "fit", :none, _NO_TYPES)
+const _M_QNRegressor_fit = _Method("QNRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::QNRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_QNRegressor_fit, X, y, sample_weight, kwargs)
-const _M_QNRegressor_predict = _Method("QNRegressor", "predict", :one, _NO_TYPES)
+const _M_QNRegressor_predict = _Method("QNRegressor", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::QNRegressor, X; kwargs...) = _apply(model, _M_QNRegressor_predict, X, nothing, nothing, kwargs)
-const _M_QNRegressor_score = _Method("QNRegressor", "score", :none, _NO_TYPES)
+const _M_QNRegressor_score = _Method("QNRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::QNRegressor, X, y = nothing; kwargs...) = _apply(model, _M_QNRegressor_score, X, y, nothing, kwargs)
 export QNRegressor
 
@@ -9580,6 +9754,8 @@ const _T_UMAP = Dict{String,String}("init" => "str|array", "metric_kwds" => "dic
 Uniform Manifold Approximation and Projection (UMAP) embedding.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_neighbors` (default `15`): Size of the local neighborhood. A fit over no more rows than n_neighbors uses n_samples - 1 and warns, as umap-learn does; the neighbor graph needs each row and at least one other, so a fit of two rows uses 2 where umap-learn uses 1 (and warns only when n_neighbors is above 2). A fit of one row returns a zero embedding with no graph, as umap-learn does, and its transform is refused.
@@ -9625,11 +9801,11 @@ _param_types(::Type{Estimator{:UMAP}}) = _T_UMAP
 _param_names(::Type{Estimator{:UMAP}}) = ("n_neighbors", "n_components", "min_dist", "spread", "n_epochs", "random_state", "set_op_mix_ratio", "local_connectivity", "metric", "init", "learning_rate", "repulsion_strength", "negative_sample_rate", "a", "b", "metric_kwds", "target_n_neighbors", "target_metric", "target_weight", "densmap", "output_metric", "neighbors", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:UMAP}}) = (Symbol("embedding_"), Symbol("a_"), Symbol("b_"), Symbol("_n_neighbors"), Symbol("n_features_in_"), Symbol("input_copied_"), Symbol("graph_"))
 _methods(::Type{Estimator{:UMAP}}) = ("fit", "fit_transform", "transform")
-const _M_UMAP_fit = _Method("UMAP", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y"], Tuple{String,Vector{String},Bool,Bool}[("graph", String["SPARSE"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
+const _M_UMAP_fit = _Method("UMAP", "fit", :none, _NO_TYPES; x_table = true, rich = _Rich(String["X", "y"], Tuple{String,Vector{String},Bool,Bool}[("graph", String["SPARSE"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
 fit!(model::UMAP, args...; kwargs...) = _call_rich(model, _M_UMAP_fit, args, kwargs)
-const _M_UMAP_fit_transform = _Method("UMAP", "fit_transform", :k, _NO_TYPES; rich = _Rich(String["X", "y"], Tuple{String,Vector{String},Bool,Bool}[("graph", String["SPARSE"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("fit_transform", :array, "", "", false)], :core, false, Dict{String,String}()))
+const _M_UMAP_fit_transform = _Method("UMAP", "fit_transform", :k, _NO_TYPES; x_table = true, rich = _Rich(String["X", "y"], Tuple{String,Vector{String},Bool,Bool}[("graph", String["SPARSE"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("fit_transform", :array, "", "", false)], :core, false, Dict{String,String}()))
 fit_transform!(model::UMAP, args...; kwargs...) = _call_rich(model, _M_UMAP_fit_transform, args, kwargs)
-const _M_UMAP_transform = _Method("UMAP", "transform", :k, _NO_TYPES)
+const _M_UMAP_transform = _Method("UMAP", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::UMAP, X; kwargs...) = _apply(model, _M_UMAP_transform, X, nothing, nothing, kwargs)
 export UMAP
 
@@ -9767,6 +9943,8 @@ Gaussian mixture model fitted by expectation-maximization.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `n_components` (default `1`): Number of mixture components.
 - `covariance_type` (default `"full"`): Form of each component's covariance. One of: "full", "tied", "diag", "spherical".
@@ -9803,21 +9981,21 @@ _param_types(::Type{Estimator{:GaussianMixture}}) = _T_GaussianMixture
 _param_names(::Type{Estimator{:GaussianMixture}}) = ("n_components", "covariance_type", "tol", "reg_covar", "max_iter", "init_params", "random_state", "n_init", "warm_start", "means_init", "weights_init", "precisions_init", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:GaussianMixture}}) = (Symbol("weights_"), Symbol("means_"), Symbol("covariances_"), Symbol("precisions_cholesky_"), Symbol("log_det_chol_"), Symbol("n_iter_"), Symbol("converged_"), Symbol("lower_bound_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:GaussianMixture}}) = ("fit", "fit_predict", "predict", "predict_proba", "score_samples", "score", "bic", "aic")
-const _M_GaussianMixture_fit = _Method("GaussianMixture", "fit", :none, _NO_TYPES)
+const _M_GaussianMixture_fit = _Method("GaussianMixture", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::GaussianMixture, X, y = nothing; kwargs...) = _fit!(model, _M_GaussianMixture_fit, X, y, nothing, kwargs)
-const _M_GaussianMixture_fit_predict = _Method("GaussianMixture", "fit_predict", :one, _NO_TYPES)
+const _M_GaussianMixture_fit_predict = _Method("GaussianMixture", "fit_predict", :one, _NO_TYPES; x_table = true)
 fit_predict!(model::GaussianMixture, X, y = nothing; kwargs...) = _fit!(model, _M_GaussianMixture_fit_predict, X, y, nothing, kwargs)
-const _M_GaussianMixture_predict = _Method("GaussianMixture", "predict", :one, _NO_TYPES)
+const _M_GaussianMixture_predict = _Method("GaussianMixture", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::GaussianMixture, X; kwargs...) = _apply(model, _M_GaussianMixture_predict, X, nothing, nothing, kwargs)
-const _M_GaussianMixture_predict_proba = _Method("GaussianMixture", "predict_proba", :k, _NO_TYPES)
+const _M_GaussianMixture_predict_proba = _Method("GaussianMixture", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::GaussianMixture, X; kwargs...) = _apply(model, _M_GaussianMixture_predict_proba, X, nothing, nothing, kwargs)
-const _M_GaussianMixture_score_samples = _Method("GaussianMixture", "score_samples", :one, _NO_TYPES)
+const _M_GaussianMixture_score_samples = _Method("GaussianMixture", "score_samples", :one, _NO_TYPES; x_table = true)
 score_samples(model::GaussianMixture, X; kwargs...) = _apply(model, _M_GaussianMixture_score_samples, X, nothing, nothing, kwargs)
-const _M_GaussianMixture_score = _Method("GaussianMixture", "score", :none, _NO_TYPES)
+const _M_GaussianMixture_score = _Method("GaussianMixture", "score", :none, _NO_TYPES; x_table = true)
 score(model::GaussianMixture, X, y = nothing; kwargs...) = _apply(model, _M_GaussianMixture_score, X, y, nothing, kwargs)
-const _M_GaussianMixture_bic = _Method("GaussianMixture", "bic", :none, _NO_TYPES)
+const _M_GaussianMixture_bic = _Method("GaussianMixture", "bic", :none, _NO_TYPES; x_table = true)
 bic(model::GaussianMixture, X; kwargs...) = _apply(model, _M_GaussianMixture_bic, X, nothing, nothing, kwargs)
-const _M_GaussianMixture_aic = _Method("GaussianMixture", "aic", :none, _NO_TYPES)
+const _M_GaussianMixture_aic = _Method("GaussianMixture", "aic", :none, _NO_TYPES; x_table = true)
 aic(model::GaussianMixture, X; kwargs...) = _apply(model, _M_GaussianMixture_aic, X, nothing, nothing, kwargs)
 export GaussianMixture
 
@@ -9828,6 +10006,8 @@ const _T_MLPRegressor = Dict{String,String}("hidden_layer_sizes" => "int|tuple")
 Multi-layer perceptron regressor, as scikit-learn's `MLPRegressor`.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `hidden_layer_sizes` (default `[100]`): Width of each hidden layer; every width must be > 0.
@@ -9881,13 +10061,13 @@ _param_types(::Type{Estimator{:MLPRegressor}}) = _T_MLPRegressor
 _param_names(::Type{Estimator{:MLPRegressor}}) = ("hidden_layer_sizes", "activation", "solver", "alpha", "batch_size", "learning_rate", "learning_rate_init", "power_t", "max_iter", "shuffle", "random_state", "tol", "verbose", "warm_start", "momentum", "nesterovs_momentum", "early_stopping", "validation_fraction", "beta_1", "beta_2", "epsilon", "n_iter_no_change", "max_fun", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:MLPRegressor}}) = (Symbol("n_iter_"), Symbol("loss_"), Symbol("best_loss_"), Symbol("t_"), Symbol("loss_curve_"), Symbol("coefs_"), Symbol("intercepts_"), Symbol("n_layers_"), Symbol("out_activation_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:MLPRegressor}}) = ("fit", "partial_fit", "predict", "score")
-const _M_MLPRegressor_fit = _Method("MLPRegressor", "fit", :none, _NO_TYPES)
+const _M_MLPRegressor_fit = _Method("MLPRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::MLPRegressor, X, y = nothing; kwargs...) = _fit!(model, _M_MLPRegressor_fit, X, y, nothing, kwargs)
-const _M_MLPRegressor_partial_fit = _Method("MLPRegressor", "partial_fit", :none, _NO_TYPES)
+const _M_MLPRegressor_partial_fit = _Method("MLPRegressor", "partial_fit", :none, _NO_TYPES; x_table = true)
 partial_fit!(model::MLPRegressor, X, y = nothing; kwargs...) = _fit!(model, _M_MLPRegressor_partial_fit, X, y, nothing, kwargs)
-const _M_MLPRegressor_predict = _Method("MLPRegressor", "predict", :t, _NO_TYPES)
+const _M_MLPRegressor_predict = _Method("MLPRegressor", "predict", :t, _NO_TYPES; x_table = true)
 predict(model::MLPRegressor, X; kwargs...) = _apply(model, _M_MLPRegressor_predict, X, nothing, nothing, kwargs)
-const _M_MLPRegressor_score = _Method("MLPRegressor", "score", :none, _NO_TYPES)
+const _M_MLPRegressor_score = _Method("MLPRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::MLPRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_MLPRegressor_score, X, y, sample_weight, kwargs)
 export MLPRegressor
 
@@ -9898,6 +10078,8 @@ const _T_MLPClassifier = Dict{String,String}("hidden_layer_sizes" => "int|tuple"
 Multi-layer perceptron classifier, as scikit-learn's `MLPClassifier`.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `hidden_layer_sizes` (default `[100]`): Width of each hidden layer; every width must be > 0.
@@ -9952,15 +10134,15 @@ _param_types(::Type{Estimator{:MLPClassifier}}) = _T_MLPClassifier
 _param_names(::Type{Estimator{:MLPClassifier}}) = ("hidden_layer_sizes", "activation", "solver", "alpha", "batch_size", "learning_rate", "learning_rate_init", "power_t", "max_iter", "shuffle", "random_state", "tol", "verbose", "warm_start", "momentum", "nesterovs_momentum", "early_stopping", "validation_fraction", "beta_1", "beta_2", "epsilon", "n_iter_no_change", "max_fun", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:MLPClassifier}}) = (Symbol("classes_"), Symbol("n_iter_"), Symbol("loss_"), Symbol("best_loss_"), Symbol("t_"), Symbol("loss_curve_"), Symbol("coefs_"), Symbol("intercepts_"), Symbol("n_layers_"), Symbol("out_activation_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:MLPClassifier}}) = ("fit", "partial_fit", "predict", "predict_proba", "score")
-const _M_MLPClassifier_fit = _Method("MLPClassifier", "fit", :none, _NO_TYPES)
+const _M_MLPClassifier_fit = _Method("MLPClassifier", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::MLPClassifier, X, y = nothing; kwargs...) = _fit!(model, _M_MLPClassifier_fit, X, y, nothing, kwargs)
-const _M_MLPClassifier_partial_fit = _Method("MLPClassifier", "partial_fit", :none, Dict{String,String}("classes" => "integers|array"))
+const _M_MLPClassifier_partial_fit = _Method("MLPClassifier", "partial_fit", :none, Dict{String,String}("classes" => "integers|array"); x_table = true)
 partial_fit!(model::MLPClassifier, X, y = nothing; kwargs...) = _fit!(model, _M_MLPClassifier_partial_fit, X, y, nothing, kwargs)
-const _M_MLPClassifier_predict = _Method("MLPClassifier", "predict", :one, _NO_TYPES)
+const _M_MLPClassifier_predict = _Method("MLPClassifier", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::MLPClassifier, X; kwargs...) = _apply(model, _M_MLPClassifier_predict, X, nothing, nothing, kwargs)
-const _M_MLPClassifier_predict_proba = _Method("MLPClassifier", "predict_proba", :k, _NO_TYPES)
+const _M_MLPClassifier_predict_proba = _Method("MLPClassifier", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::MLPClassifier, X; kwargs...) = _apply(model, _M_MLPClassifier_predict_proba, X, nothing, nothing, kwargs)
-const _M_MLPClassifier_score = _Method("MLPClassifier", "score", :none, _NO_TYPES)
+const _M_MLPClassifier_score = _Method("MLPClassifier", "score", :none, _NO_TYPES; x_table = true)
 score(model::MLPClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_MLPClassifier_score, X, y, sample_weight, kwargs)
 export MLPClassifier
 
@@ -9971,6 +10153,8 @@ const _T_GaussianNB = Dict{String,String}("priors" => "list|None")
 Gaussian naive Bayes classifier.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `priors` (default `nothing`): Class prior probabilities; nonnegative and summing to one. None uses the class frequencies in the training data.
@@ -9998,19 +10182,19 @@ _param_types(::Type{Estimator{:GaussianNB}}) = _T_GaussianNB
 _param_names(::Type{Estimator{:GaussianNB}}) = ("priors", "var_smoothing", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:GaussianNB}}) = (Symbol("classes_"), Symbol("class_count_"), Symbol("class_prior_"), Symbol("theta_"), Symbol("var_"), Symbol("epsilon_"), Symbol("n_features_in_"), Symbol("numeric_mode_"))
 _methods(::Type{Estimator{:GaussianNB}}) = ("fit", "partial_fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
-const _M_GaussianNB_fit = _Method("GaussianNB", "fit", :none, _NO_TYPES)
+const _M_GaussianNB_fit = _Method("GaussianNB", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::GaussianNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_GaussianNB_fit, X, y, sample_weight, kwargs)
-const _M_GaussianNB_partial_fit = _Method("GaussianNB", "partial_fit", :none, Dict{String,String}("classes" => "integers|array"))
+const _M_GaussianNB_partial_fit = _Method("GaussianNB", "partial_fit", :none, Dict{String,String}("classes" => "integers|array"); x_table = true)
 partial_fit!(model::GaussianNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_GaussianNB_partial_fit, X, y, sample_weight, kwargs)
-const _M_GaussianNB_predict = _Method("GaussianNB", "predict", :one, _NO_TYPES)
+const _M_GaussianNB_predict = _Method("GaussianNB", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::GaussianNB, X; kwargs...) = _apply(model, _M_GaussianNB_predict, X, nothing, nothing, kwargs)
-const _M_GaussianNB_predict_proba = _Method("GaussianNB", "predict_proba", :k, _NO_TYPES)
+const _M_GaussianNB_predict_proba = _Method("GaussianNB", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::GaussianNB, X; kwargs...) = _apply(model, _M_GaussianNB_predict_proba, X, nothing, nothing, kwargs)
-const _M_GaussianNB_predict_log_proba = _Method("GaussianNB", "predict_log_proba", :k, _NO_TYPES)
+const _M_GaussianNB_predict_log_proba = _Method("GaussianNB", "predict_log_proba", :k, _NO_TYPES; x_table = true)
 predict_log_proba(model::GaussianNB, X; kwargs...) = _apply(model, _M_GaussianNB_predict_log_proba, X, nothing, nothing, kwargs)
-const _M_GaussianNB_predict_joint_log_proba = _Method("GaussianNB", "predict_joint_log_proba", :k, _NO_TYPES)
+const _M_GaussianNB_predict_joint_log_proba = _Method("GaussianNB", "predict_joint_log_proba", :k, _NO_TYPES; x_table = true)
 predict_joint_log_proba(model::GaussianNB, X; kwargs...) = _apply(model, _M_GaussianNB_predict_joint_log_proba, X, nothing, nothing, kwargs)
-const _M_GaussianNB_score = _Method("GaussianNB", "score", :none, _NO_TYPES)
+const _M_GaussianNB_score = _Method("GaussianNB", "score", :none, _NO_TYPES; x_table = true)
 score(model::GaussianNB, X, y = nothing; kwargs...) = _apply(model, _M_GaussianNB_score, X, y, nothing, kwargs)
 export GaussianNB
 
@@ -10021,6 +10205,8 @@ const _T_MultinomialNB = Dict{String,String}("class_prior" => "list|None")
 Naive Bayes classifier for multinomial (count) features.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `alpha` (default `1.0`): Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused.
@@ -10048,19 +10234,19 @@ _param_types(::Type{Estimator{:MultinomialNB}}) = _T_MultinomialNB
 _param_names(::Type{Estimator{:MultinomialNB}}) = ("alpha", "force_alpha", "fit_prior", "class_prior", "device")
 _attribute_names(::Type{Estimator{:MultinomialNB}}) = (Symbol("classes_"), Symbol("class_count_"), Symbol("class_log_prior_"), Symbol("feature_count_"), Symbol("feature_log_prob_"), Symbol("n_features_in_"), Symbol("numeric_mode_"))
 _methods(::Type{Estimator{:MultinomialNB}}) = ("fit", "partial_fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
-const _M_MultinomialNB_fit = _Method("MultinomialNB", "fit", :none, _NO_TYPES)
+const _M_MultinomialNB_fit = _Method("MultinomialNB", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::MultinomialNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_MultinomialNB_fit, X, y, sample_weight, kwargs)
-const _M_MultinomialNB_partial_fit = _Method("MultinomialNB", "partial_fit", :none, Dict{String,String}("classes" => "integers|array"))
+const _M_MultinomialNB_partial_fit = _Method("MultinomialNB", "partial_fit", :none, Dict{String,String}("classes" => "integers|array"); x_table = true)
 partial_fit!(model::MultinomialNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_MultinomialNB_partial_fit, X, y, sample_weight, kwargs)
-const _M_MultinomialNB_predict = _Method("MultinomialNB", "predict", :one, _NO_TYPES)
+const _M_MultinomialNB_predict = _Method("MultinomialNB", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::MultinomialNB, X; kwargs...) = _apply(model, _M_MultinomialNB_predict, X, nothing, nothing, kwargs)
-const _M_MultinomialNB_predict_proba = _Method("MultinomialNB", "predict_proba", :k, _NO_TYPES)
+const _M_MultinomialNB_predict_proba = _Method("MultinomialNB", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::MultinomialNB, X; kwargs...) = _apply(model, _M_MultinomialNB_predict_proba, X, nothing, nothing, kwargs)
-const _M_MultinomialNB_predict_log_proba = _Method("MultinomialNB", "predict_log_proba", :k, _NO_TYPES)
+const _M_MultinomialNB_predict_log_proba = _Method("MultinomialNB", "predict_log_proba", :k, _NO_TYPES; x_table = true)
 predict_log_proba(model::MultinomialNB, X; kwargs...) = _apply(model, _M_MultinomialNB_predict_log_proba, X, nothing, nothing, kwargs)
-const _M_MultinomialNB_predict_joint_log_proba = _Method("MultinomialNB", "predict_joint_log_proba", :k, _NO_TYPES)
+const _M_MultinomialNB_predict_joint_log_proba = _Method("MultinomialNB", "predict_joint_log_proba", :k, _NO_TYPES; x_table = true)
 predict_joint_log_proba(model::MultinomialNB, X; kwargs...) = _apply(model, _M_MultinomialNB_predict_joint_log_proba, X, nothing, nothing, kwargs)
-const _M_MultinomialNB_score = _Method("MultinomialNB", "score", :none, _NO_TYPES)
+const _M_MultinomialNB_score = _Method("MultinomialNB", "score", :none, _NO_TYPES; x_table = true)
 score(model::MultinomialNB, X, y = nothing; kwargs...) = _apply(model, _M_MultinomialNB_score, X, y, nothing, kwargs)
 export MultinomialNB
 
@@ -10071,6 +10257,8 @@ const _T_BernoulliNB = Dict{String,String}("class_prior" => "list|None")
 Naive Bayes classifier for binary features.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `alpha` (default `1.0`): Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused.
@@ -10099,19 +10287,19 @@ _param_types(::Type{Estimator{:BernoulliNB}}) = _T_BernoulliNB
 _param_names(::Type{Estimator{:BernoulliNB}}) = ("alpha", "force_alpha", "binarize", "fit_prior", "class_prior", "device")
 _attribute_names(::Type{Estimator{:BernoulliNB}}) = (Symbol("classes_"), Symbol("class_count_"), Symbol("class_log_prior_"), Symbol("feature_count_"), Symbol("feature_log_prob_"), Symbol("n_features_in_"), Symbol("numeric_mode_"))
 _methods(::Type{Estimator{:BernoulliNB}}) = ("fit", "partial_fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
-const _M_BernoulliNB_fit = _Method("BernoulliNB", "fit", :none, _NO_TYPES)
+const _M_BernoulliNB_fit = _Method("BernoulliNB", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::BernoulliNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_BernoulliNB_fit, X, y, sample_weight, kwargs)
-const _M_BernoulliNB_partial_fit = _Method("BernoulliNB", "partial_fit", :none, Dict{String,String}("classes" => "integers|array"))
+const _M_BernoulliNB_partial_fit = _Method("BernoulliNB", "partial_fit", :none, Dict{String,String}("classes" => "integers|array"); x_table = true)
 partial_fit!(model::BernoulliNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_BernoulliNB_partial_fit, X, y, sample_weight, kwargs)
-const _M_BernoulliNB_predict = _Method("BernoulliNB", "predict", :one, _NO_TYPES)
+const _M_BernoulliNB_predict = _Method("BernoulliNB", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::BernoulliNB, X; kwargs...) = _apply(model, _M_BernoulliNB_predict, X, nothing, nothing, kwargs)
-const _M_BernoulliNB_predict_proba = _Method("BernoulliNB", "predict_proba", :k, _NO_TYPES)
+const _M_BernoulliNB_predict_proba = _Method("BernoulliNB", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::BernoulliNB, X; kwargs...) = _apply(model, _M_BernoulliNB_predict_proba, X, nothing, nothing, kwargs)
-const _M_BernoulliNB_predict_log_proba = _Method("BernoulliNB", "predict_log_proba", :k, _NO_TYPES)
+const _M_BernoulliNB_predict_log_proba = _Method("BernoulliNB", "predict_log_proba", :k, _NO_TYPES; x_table = true)
 predict_log_proba(model::BernoulliNB, X; kwargs...) = _apply(model, _M_BernoulliNB_predict_log_proba, X, nothing, nothing, kwargs)
-const _M_BernoulliNB_predict_joint_log_proba = _Method("BernoulliNB", "predict_joint_log_proba", :k, _NO_TYPES)
+const _M_BernoulliNB_predict_joint_log_proba = _Method("BernoulliNB", "predict_joint_log_proba", :k, _NO_TYPES; x_table = true)
 predict_joint_log_proba(model::BernoulliNB, X; kwargs...) = _apply(model, _M_BernoulliNB_predict_joint_log_proba, X, nothing, nothing, kwargs)
-const _M_BernoulliNB_score = _Method("BernoulliNB", "score", :none, _NO_TYPES)
+const _M_BernoulliNB_score = _Method("BernoulliNB", "score", :none, _NO_TYPES; x_table = true)
 score(model::BernoulliNB, X, y = nothing; kwargs...) = _apply(model, _M_BernoulliNB_score, X, y, nothing, kwargs)
 export BernoulliNB
 
@@ -10122,6 +10310,8 @@ const _T_ComplementNB = Dict{String,String}("class_prior" => "list|None")
 Complement naive Bayes classifier, suited to imbalanced text data.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `alpha` (default `1.0`): Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused.
@@ -10150,19 +10340,19 @@ _param_types(::Type{Estimator{:ComplementNB}}) = _T_ComplementNB
 _param_names(::Type{Estimator{:ComplementNB}}) = ("alpha", "force_alpha", "fit_prior", "class_prior", "norm", "device")
 _attribute_names(::Type{Estimator{:ComplementNB}}) = (Symbol("classes_"), Symbol("class_count_"), Symbol("class_log_prior_"), Symbol("feature_count_"), Symbol("feature_log_prob_"), Symbol("n_features_in_"), Symbol("numeric_mode_"))
 _methods(::Type{Estimator{:ComplementNB}}) = ("fit", "partial_fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
-const _M_ComplementNB_fit = _Method("ComplementNB", "fit", :none, _NO_TYPES)
+const _M_ComplementNB_fit = _Method("ComplementNB", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::ComplementNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_ComplementNB_fit, X, y, sample_weight, kwargs)
-const _M_ComplementNB_partial_fit = _Method("ComplementNB", "partial_fit", :none, Dict{String,String}("classes" => "integers|array"))
+const _M_ComplementNB_partial_fit = _Method("ComplementNB", "partial_fit", :none, Dict{String,String}("classes" => "integers|array"); x_table = true)
 partial_fit!(model::ComplementNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_ComplementNB_partial_fit, X, y, sample_weight, kwargs)
-const _M_ComplementNB_predict = _Method("ComplementNB", "predict", :one, _NO_TYPES)
+const _M_ComplementNB_predict = _Method("ComplementNB", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::ComplementNB, X; kwargs...) = _apply(model, _M_ComplementNB_predict, X, nothing, nothing, kwargs)
-const _M_ComplementNB_predict_proba = _Method("ComplementNB", "predict_proba", :k, _NO_TYPES)
+const _M_ComplementNB_predict_proba = _Method("ComplementNB", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::ComplementNB, X; kwargs...) = _apply(model, _M_ComplementNB_predict_proba, X, nothing, nothing, kwargs)
-const _M_ComplementNB_predict_log_proba = _Method("ComplementNB", "predict_log_proba", :k, _NO_TYPES)
+const _M_ComplementNB_predict_log_proba = _Method("ComplementNB", "predict_log_proba", :k, _NO_TYPES; x_table = true)
 predict_log_proba(model::ComplementNB, X; kwargs...) = _apply(model, _M_ComplementNB_predict_log_proba, X, nothing, nothing, kwargs)
-const _M_ComplementNB_predict_joint_log_proba = _Method("ComplementNB", "predict_joint_log_proba", :k, _NO_TYPES)
+const _M_ComplementNB_predict_joint_log_proba = _Method("ComplementNB", "predict_joint_log_proba", :k, _NO_TYPES; x_table = true)
 predict_joint_log_proba(model::ComplementNB, X; kwargs...) = _apply(model, _M_ComplementNB_predict_joint_log_proba, X, nothing, nothing, kwargs)
-const _M_ComplementNB_score = _Method("ComplementNB", "score", :none, _NO_TYPES)
+const _M_ComplementNB_score = _Method("ComplementNB", "score", :none, _NO_TYPES; x_table = true)
 score(model::ComplementNB, X, y = nothing; kwargs...) = _apply(model, _M_ComplementNB_score, X, y, nothing, kwargs)
 export ComplementNB
 
@@ -10173,6 +10363,8 @@ const _T_CategoricalNB = Dict{String,String}("class_prior" => "list|None", "min_
 Naive Bayes classifier for categorical features.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `alpha` (default `1.0`): Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused.
@@ -10202,19 +10394,19 @@ _param_types(::Type{Estimator{:CategoricalNB}}) = _T_CategoricalNB
 _param_names(::Type{Estimator{:CategoricalNB}}) = ("alpha", "force_alpha", "fit_prior", "class_prior", "min_categories", "device")
 _attribute_names(::Type{Estimator{:CategoricalNB}}) = (Symbol("classes_"), Symbol("class_count_"), Symbol("class_log_prior_"), Symbol("category_count_"), Symbol("feature_log_prob_"), Symbol("n_categories_"), Symbol("n_features_in_"), Symbol("numeric_mode_"))
 _methods(::Type{Estimator{:CategoricalNB}}) = ("fit", "partial_fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
-const _M_CategoricalNB_fit = _Method("CategoricalNB", "fit", :none, _NO_TYPES)
+const _M_CategoricalNB_fit = _Method("CategoricalNB", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::CategoricalNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_CategoricalNB_fit, X, y, sample_weight, kwargs)
-const _M_CategoricalNB_partial_fit = _Method("CategoricalNB", "partial_fit", :none, Dict{String,String}("classes" => "integers|array"))
+const _M_CategoricalNB_partial_fit = _Method("CategoricalNB", "partial_fit", :none, Dict{String,String}("classes" => "integers|array"); x_table = true)
 partial_fit!(model::CategoricalNB, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_CategoricalNB_partial_fit, X, y, sample_weight, kwargs)
-const _M_CategoricalNB_predict = _Method("CategoricalNB", "predict", :one, _NO_TYPES)
+const _M_CategoricalNB_predict = _Method("CategoricalNB", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::CategoricalNB, X; kwargs...) = _apply(model, _M_CategoricalNB_predict, X, nothing, nothing, kwargs)
-const _M_CategoricalNB_predict_proba = _Method("CategoricalNB", "predict_proba", :k, _NO_TYPES)
+const _M_CategoricalNB_predict_proba = _Method("CategoricalNB", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::CategoricalNB, X; kwargs...) = _apply(model, _M_CategoricalNB_predict_proba, X, nothing, nothing, kwargs)
-const _M_CategoricalNB_predict_log_proba = _Method("CategoricalNB", "predict_log_proba", :k, _NO_TYPES)
+const _M_CategoricalNB_predict_log_proba = _Method("CategoricalNB", "predict_log_proba", :k, _NO_TYPES; x_table = true)
 predict_log_proba(model::CategoricalNB, X; kwargs...) = _apply(model, _M_CategoricalNB_predict_log_proba, X, nothing, nothing, kwargs)
-const _M_CategoricalNB_predict_joint_log_proba = _Method("CategoricalNB", "predict_joint_log_proba", :k, _NO_TYPES)
+const _M_CategoricalNB_predict_joint_log_proba = _Method("CategoricalNB", "predict_joint_log_proba", :k, _NO_TYPES; x_table = true)
 predict_joint_log_proba(model::CategoricalNB, X; kwargs...) = _apply(model, _M_CategoricalNB_predict_joint_log_proba, X, nothing, nothing, kwargs)
-const _M_CategoricalNB_score = _Method("CategoricalNB", "score", :none, _NO_TYPES)
+const _M_CategoricalNB_score = _Method("CategoricalNB", "score", :none, _NO_TYPES; x_table = true)
 score(model::CategoricalNB, X, y = nothing; kwargs...) = _apply(model, _M_CategoricalNB_score, X, y, nothing, kwargs)
 export CategoricalNB
 
@@ -10224,6 +10416,8 @@ export CategoricalNB
 Exact k-nearest-neighbor search.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_neighbors` (default `5`): Number of neighbors returned by `kneighbors`.
@@ -10250,7 +10444,7 @@ const NearestNeighbors = Estimator{:NearestNeighbors}
 _param_names(::Type{Estimator{:NearestNeighbors}}) = ("n_neighbors", "query_tile", "radius", "metric", "algorithm", "p", "leaf_size", "n_jobs", "device")
 _attribute_names(::Type{Estimator{:NearestNeighbors}}) = (Symbol("n_samples_fit_"), Symbol("n_features_in_"), Symbol("used_query_tile_"), Symbol("n_candidate_distances_"))
 _methods(::Type{Estimator{:NearestNeighbors}}) = ("fit",)
-const _M_NearestNeighbors_fit = _Method("NearestNeighbors", "fit", :none, _NO_TYPES)
+const _M_NearestNeighbors_fit = _Method("NearestNeighbors", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::NearestNeighbors, X, y = nothing; kwargs...) = _fit!(model, _M_NearestNeighbors_fit, X, y, nothing, kwargs)
 export NearestNeighbors
 
@@ -10260,6 +10454,8 @@ export NearestNeighbors
 Classifier that votes among the k nearest training points.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_neighbors` (default `5`): Number of neighbors that vote.
@@ -10288,13 +10484,13 @@ const KNeighborsClassifier = Estimator{:KNeighborsClassifier}
 _param_names(::Type{Estimator{:KNeighborsClassifier}}) = ("n_neighbors", "query_tile", "weights", "metric", "algorithm", "p", "leaf_size", "n_jobs", "device")
 _attribute_names(::Type{Estimator{:KNeighborsClassifier}}) = (Symbol("classes_"), Symbol("n_samples_fit_"), Symbol("n_features_in_"), Symbol("used_query_tile_"), Symbol("n_candidate_distances_"), Symbol("outputs_2d_"))
 _methods(::Type{Estimator{:KNeighborsClassifier}}) = ("fit", "predict", "predict_proba", "score")
-const _M_KNeighborsClassifier_fit = _Method("KNeighborsClassifier", "fit", :none, _NO_TYPES)
+const _M_KNeighborsClassifier_fit = _Method("KNeighborsClassifier", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::KNeighborsClassifier, X, y = nothing; kwargs...) = _fit!(model, _M_KNeighborsClassifier_fit, X, y, nothing, kwargs)
-const _M_KNeighborsClassifier_predict = _Method("KNeighborsClassifier", "predict", :one, _NO_TYPES)
+const _M_KNeighborsClassifier_predict = _Method("KNeighborsClassifier", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::KNeighborsClassifier, X; kwargs...) = _apply(model, _M_KNeighborsClassifier_predict, X, nothing, nothing, kwargs)
-const _M_KNeighborsClassifier_predict_proba = _Method("KNeighborsClassifier", "predict_proba", :k, _NO_TYPES)
+const _M_KNeighborsClassifier_predict_proba = _Method("KNeighborsClassifier", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::KNeighborsClassifier, X; kwargs...) = _apply(model, _M_KNeighborsClassifier_predict_proba, X, nothing, nothing, kwargs)
-const _M_KNeighborsClassifier_score = _Method("KNeighborsClassifier", "score", :none, _NO_TYPES)
+const _M_KNeighborsClassifier_score = _Method("KNeighborsClassifier", "score", :none, _NO_TYPES; x_table = true)
 score(model::KNeighborsClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_KNeighborsClassifier_score, X, y, sample_weight, kwargs)
 export KNeighborsClassifier
 
@@ -10304,6 +10500,8 @@ export KNeighborsClassifier
 Regressor that averages the targets of the k nearest training points.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_neighbors` (default `5`): Number of neighbors averaged.
@@ -10331,11 +10529,11 @@ const KNeighborsRegressor = Estimator{:KNeighborsRegressor}
 _param_names(::Type{Estimator{:KNeighborsRegressor}}) = ("n_neighbors", "query_tile", "weights", "metric", "algorithm", "p", "leaf_size", "n_jobs", "device")
 _attribute_names(::Type{Estimator{:KNeighborsRegressor}}) = (Symbol("n_samples_fit_"), Symbol("n_features_in_"), Symbol("used_query_tile_"), Symbol("n_candidate_distances_"), Symbol("outputs_2d_"))
 _methods(::Type{Estimator{:KNeighborsRegressor}}) = ("fit", "predict", "score")
-const _M_KNeighborsRegressor_fit = _Method("KNeighborsRegressor", "fit", :none, _NO_TYPES)
+const _M_KNeighborsRegressor_fit = _Method("KNeighborsRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::KNeighborsRegressor, X, y = nothing; kwargs...) = _fit!(model, _M_KNeighborsRegressor_fit, X, y, nothing, kwargs)
-const _M_KNeighborsRegressor_predict = _Method("KNeighborsRegressor", "predict", :t, _NO_TYPES)
+const _M_KNeighborsRegressor_predict = _Method("KNeighborsRegressor", "predict", :t, _NO_TYPES; x_table = true)
 predict(model::KNeighborsRegressor, X; kwargs...) = _apply(model, _M_KNeighborsRegressor_predict, X, nothing, nothing, kwargs)
-const _M_KNeighborsRegressor_score = _Method("KNeighborsRegressor", "score", :none, _NO_TYPES)
+const _M_KNeighborsRegressor_score = _Method("KNeighborsRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::KNeighborsRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_KNeighborsRegressor_score, X, y, sample_weight, kwargs)
 export KNeighborsRegressor
 
@@ -10345,6 +10543,8 @@ export KNeighborsRegressor
 Find every fitted point within a radius of each query.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `radius` (default `1.0`): Default search radius; must be positive and finite.
@@ -10365,7 +10565,7 @@ const RadiusNeighbors = Estimator{:RadiusNeighbors}
 _param_names(::Type{Estimator{:RadiusNeighbors}}) = ("radius", "metric", "algorithm", "p", "device")
 _attribute_names(::Type{Estimator{:RadiusNeighbors}}) = (Symbol("n_samples_fit_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:RadiusNeighbors}}) = ("fit",)
-const _M_RadiusNeighbors_fit = _Method("RadiusNeighbors", "fit", :none, _NO_TYPES)
+const _M_RadiusNeighbors_fit = _Method("RadiusNeighbors", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::RadiusNeighbors, X, y = nothing; kwargs...) = _fit!(model, _M_RadiusNeighbors_fit, X, y, nothing, kwargs)
 export RadiusNeighbors
 
@@ -10376,6 +10576,8 @@ const _T_RadiusNeighborsClassifier = Dict{String,String}("outlier_label" => "int
 Classifier that votes among the training points within a radius.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `radius` (default `1.0`): Range of the neighbor search; must be positive and finite.
@@ -10409,13 +10611,13 @@ _param_types(::Type{Estimator{:RadiusNeighborsClassifier}}) = _T_RadiusNeighbors
 _param_names(::Type{Estimator{:RadiusNeighborsClassifier}}) = ("radius", "weights", "algorithm", "leaf_size", "p", "metric", "outlier_label", "metric_params", "n_jobs", "device")
 _attribute_names(::Type{Estimator{:RadiusNeighborsClassifier}}) = (Symbol("classes_"), Symbol("n_samples_fit_"), Symbol("n_features_in_"), Symbol("effective_metric_"), Symbol("effective_metric_params_"), Symbol("outputs_2d_"), Symbol("outlier_label_"))
 _methods(::Type{Estimator{:RadiusNeighborsClassifier}}) = ("fit", "predict", "predict_proba", "score")
-const _M_RadiusNeighborsClassifier_fit = _Method("RadiusNeighborsClassifier", "fit", :none, _NO_TYPES)
+const _M_RadiusNeighborsClassifier_fit = _Method("RadiusNeighborsClassifier", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::RadiusNeighborsClassifier, X, y = nothing; kwargs...) = _fit!(model, _M_RadiusNeighborsClassifier_fit, X, y, nothing, kwargs)
-const _M_RadiusNeighborsClassifier_predict = _Method("RadiusNeighborsClassifier", "predict", :one, _NO_TYPES)
+const _M_RadiusNeighborsClassifier_predict = _Method("RadiusNeighborsClassifier", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::RadiusNeighborsClassifier, X; kwargs...) = _apply(model, _M_RadiusNeighborsClassifier_predict, X, nothing, nothing, kwargs)
-const _M_RadiusNeighborsClassifier_predict_proba = _Method("RadiusNeighborsClassifier", "predict_proba", :k, _NO_TYPES)
+const _M_RadiusNeighborsClassifier_predict_proba = _Method("RadiusNeighborsClassifier", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::RadiusNeighborsClassifier, X; kwargs...) = _apply(model, _M_RadiusNeighborsClassifier_predict_proba, X, nothing, nothing, kwargs)
-const _M_RadiusNeighborsClassifier_score = _Method("RadiusNeighborsClassifier", "score", :none, _NO_TYPES)
+const _M_RadiusNeighborsClassifier_score = _Method("RadiusNeighborsClassifier", "score", :none, _NO_TYPES; x_table = true)
 score(model::RadiusNeighborsClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_RadiusNeighborsClassifier_score, X, y, sample_weight, kwargs)
 export RadiusNeighborsClassifier
 
@@ -10426,6 +10628,8 @@ const _T_RadiusNeighborsRegressor = Dict{String,String}("metric_params" => "dict
 Regressor that averages the targets of the training points within a radius.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `radius` (default `1.0`): Range of the neighbor search; must be positive and finite.
@@ -10456,11 +10660,11 @@ _param_types(::Type{Estimator{:RadiusNeighborsRegressor}}) = _T_RadiusNeighborsR
 _param_names(::Type{Estimator{:RadiusNeighborsRegressor}}) = ("radius", "weights", "algorithm", "leaf_size", "p", "metric", "metric_params", "n_jobs", "device")
 _attribute_names(::Type{Estimator{:RadiusNeighborsRegressor}}) = (Symbol("n_samples_fit_"), Symbol("n_features_in_"), Symbol("effective_metric_"), Symbol("effective_metric_params_"), Symbol("outputs_2d_"))
 _methods(::Type{Estimator{:RadiusNeighborsRegressor}}) = ("fit", "predict", "score")
-const _M_RadiusNeighborsRegressor_fit = _Method("RadiusNeighborsRegressor", "fit", :none, _NO_TYPES)
+const _M_RadiusNeighborsRegressor_fit = _Method("RadiusNeighborsRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::RadiusNeighborsRegressor, X, y = nothing; kwargs...) = _fit!(model, _M_RadiusNeighborsRegressor_fit, X, y, nothing, kwargs)
-const _M_RadiusNeighborsRegressor_predict = _Method("RadiusNeighborsRegressor", "predict", :t, _NO_TYPES)
+const _M_RadiusNeighborsRegressor_predict = _Method("RadiusNeighborsRegressor", "predict", :t, _NO_TYPES; x_table = true)
 predict(model::RadiusNeighborsRegressor, X; kwargs...) = _apply(model, _M_RadiusNeighborsRegressor_predict, X, nothing, nothing, kwargs)
-const _M_RadiusNeighborsRegressor_score = _Method("RadiusNeighborsRegressor", "score", :none, _NO_TYPES)
+const _M_RadiusNeighborsRegressor_score = _Method("RadiusNeighborsRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::RadiusNeighborsRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_RadiusNeighborsRegressor_score, X, y, sample_weight, kwargs)
 export RadiusNeighborsRegressor
 
@@ -10470,6 +10674,8 @@ export RadiusNeighborsRegressor
 Approximate nearest-neighbor index with inverted lists (IVF-Flat).
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_lists` (required): Number of inverted lists the coarse k-means quantizer splits the rows into.
@@ -10502,11 +10708,11 @@ _positions(::Type{Estimator{:IVFIndex}}) = ("list_indices_",)
 _param_names(::Type{Estimator{:IVFIndex}}) = ("n_lists", "n_probes", "n_neighbors", "kmeans_n_iters", "metric", "random_state", "device")
 _attribute_names(::Type{Estimator{:IVFIndex}}) = (Symbol("n_features_in_"), Symbol("centers_"), Symbol("center_norms_"), Symbol("list_offsets_"), Symbol("list_indices_"), Symbol("list_data_"), Symbol("n_rows_"), Symbol("n_lists_"), Symbol("metric_code_"), Symbol("n_candidates_"), Symbol("extend_labels_"))
 _methods(::Type{Estimator{:IVFIndex}}) = ("fit", "search", "extend")
-const _M_IVFIndex_fit = _Method("IVFIndex", "fit", :none, _NO_TYPES)
+const _M_IVFIndex_fit = _Method("IVFIndex", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::IVFIndex, X, y = nothing; kwargs...) = _fit!(model, _M_IVFIndex_fit, X, y, nothing, kwargs)
-const _M_IVFIndex_search = _Method("IVFIndex", "search", :k, _NO_TYPES; call = :result, outputs = String["distances", "indices"], positions = String["indices"], rich = _Rich(String["X", "filter"], Tuple{String,Vector{String},Bool,Bool}[("filter", String["U8"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("distances", :array, "", "", false), ("indices", :array, "", "", false)], :core, false, Dict{String,String}("queries" => "X")))
+const _M_IVFIndex_search = _Method("IVFIndex", "search", :k, _NO_TYPES; call = :result, outputs = String["distances", "indices"], positions = String["indices"], x_table = true, rich = _Rich(String["X", "filter"], Tuple{String,Vector{String},Bool,Bool}[("filter", String["U8"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("distances", :array, "", "", false), ("indices", :array, "", "", false)], :core, false, Dict{String,String}("queries" => "X")))
 search(model::IVFIndex, args...; kwargs...) = _call_rich(model, _M_IVFIndex_search, args, kwargs)
-const _M_IVFIndex_extend = _Method("IVFIndex", "extend", :none, _NO_TYPES)
+const _M_IVFIndex_extend = _Method("IVFIndex", "extend", :none, _NO_TYPES; x_table = true)
 extend!(model::IVFIndex, X, y = nothing; kwargs...) = _fit!(model, _M_IVFIndex_extend, X, y, nothing, kwargs)
 export IVFIndex
 
@@ -10517,6 +10723,8 @@ const _T_NonlinearMixedEffects = Dict{String,String}("theta" => "list|array|floa
 Population nonlinear mixed-effects model fitted by maximum likelihood (NONMEM-style estimation).
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `model` (default `"one_compartment"`): The structural model: 'one_compartment', 'one_compartment_oral', 'two_compartment', 'two_compartment_oral', 'three_compartment' or 'three_compartment_oral'.
@@ -10629,11 +10837,11 @@ _param_types(::Type{Estimator{:NonlinearMixedEffects}}) = _T_NonlinearMixedEffec
 _param_names(::Type{Estimator{:NonlinearMixedEffects}}) = ("model", "method", "theta", "omega", "sigma", "eta", "eta_model", "error", "covariates", "max_iter", "tol", "max_inner_iter", "covariance", "covariance_matrix", "device", "n_burn", "n_exploratory", "n_smoothing", "exploratory_alpha", "smoothing_alpha", "simulated_annealing", "n_annealing", "annealing_factor", "n_chains", "n_kernel_iter", "target_acceptance", "rw_step", "rw_init", "optimization_iter", "optimization_tol", "n_fim_iter", "n_is_samples", "is_df", "seed", "theta_bounds", "theta_fixed", "covariate_bounds", "covariate_fixed", "omega_fixed", "sigma_fixed", "parameterization", "dose_parameters")
 _attribute_names(::Type{Estimator{:NonlinearMixedEffects}}) = (Symbol("theta_"), Symbol("theta_se_"), Symbol("covariate_theta_"), Symbol("covariate_theta_se_"), Symbol("omega_"), Symbol("omega_se_"), Symbol("sigma_"), Symbol("sigma_se_"), Symbol("covariance_"), Symbol("correlation_"), Symbol("covariance_eigenvalues_"), Symbol("gradient_"), Symbol("eta_shrinkage_"), Symbol("eta_shrinkage_vr_"), Symbol("ebv_shrinkage_"), Symbol("ebv_shrinkage_vr_"), Symbol("eta_"), Symbol("subject_ids_"), Symbol("pred_"), Symbol("ipred_"), Symbol("iwres_"), Symbol("cwres_"), Symbol("covariance_lin_"), Symbol("se_lin_"), Symbol("cond_mean_eta_"), Symbol("cond_var_eta_"), Symbol("history_"), Symbol("covariance_message_"), Symbol("covariance_ok_"), Symbol("condition_number_"), Symbol("ofv_"), Symbol("loglik_"), Symbol("aic_"), Symbol("bic_"), Symbol("n_iter_"), Symbol("n_evaluations_"), Symbol("converged_"), Symbol("n_subjects_"), Symbol("n_observations_"), Symbol("eps_shrinkage_"), Symbol("eps_shrinkage_vr_"), Symbol("loglik_is_"), Symbol("loglik_lin_"), Symbol("ofv_lin_"), Symbol("covariance_lin_ok_"), Symbol("nm_theta_"), Symbol("nm_theta_se_"), Symbol("nm_omega_"), Symbol("nm_omega_se_"), Symbol("nm_sigma_"), Symbol("nm_sigma_se_"), Symbol("nm_parameter_names_"), Symbol("nm_bounds_message_"), Symbol("nmtran_spec_"))
 _methods(::Type{Estimator{:NonlinearMixedEffects}}) = ("fit", "predict", "simulate", "to_nmtran")
-const _M_NonlinearMixedEffects_fit = _Method("NonlinearMixedEffects", "fit", :none, Dict{String,String}("AMT" => "array|None", "EVID" => "array|None", "MDV" => "array|None", "RATE" => "array|None", "CMT" => "array|None", "SS" => "array|None", "II" => "array|None", "ADDL" => "array|None", "COV" => "array|None"))
+const _M_NonlinearMixedEffects_fit = _Method("NonlinearMixedEffects", "fit", :none, Dict{String,String}("AMT" => "array|None", "EVID" => "array|None", "MDV" => "array|None", "RATE" => "array|None", "CMT" => "array|None", "SS" => "array|None", "II" => "array|None", "ADDL" => "array|None", "COV" => "array|None"); x_table = true)
 fit!(model::NonlinearMixedEffects, X, y = nothing; kwargs...) = _fit!(model, _M_NonlinearMixedEffects_fit, X, y, nothing, kwargs)
-const _M_NonlinearMixedEffects_predict = _Method("NonlinearMixedEffects", "predict", :one, Dict{String,String}("AMT" => "array|None", "EVID" => "array|None", "MDV" => "array|None", "RATE" => "array|None", "CMT" => "array|None", "SS" => "array|None", "II" => "array|None", "ADDL" => "array|None", "COV" => "array|None"))
+const _M_NonlinearMixedEffects_predict = _Method("NonlinearMixedEffects", "predict", :one, Dict{String,String}("AMT" => "array|None", "EVID" => "array|None", "MDV" => "array|None", "RATE" => "array|None", "CMT" => "array|None", "SS" => "array|None", "II" => "array|None", "ADDL" => "array|None", "COV" => "array|None"); x_table = true)
 predict(model::NonlinearMixedEffects, X; kwargs...) = _apply(model, _M_NonlinearMixedEffects_predict, X, nothing, nothing, kwargs)
-const _M_NonlinearMixedEffects_simulate = _Method("NonlinearMixedEffects", "simulate", :k, Dict{String,String}("AMT" => "array|None", "EVID" => "array|None", "MDV" => "array|None", "RATE" => "array|None", "CMT" => "array|None", "SS" => "array|None", "II" => "array|None", "ADDL" => "array|None", "COV" => "array|None"))
+const _M_NonlinearMixedEffects_simulate = _Method("NonlinearMixedEffects", "simulate", :k, Dict{String,String}("AMT" => "array|None", "EVID" => "array|None", "MDV" => "array|None", "RATE" => "array|None", "CMT" => "array|None", "SS" => "array|None", "II" => "array|None", "ADDL" => "array|None", "COV" => "array|None"); x_table = true)
 simulate(model::NonlinearMixedEffects, X; kwargs...) = _apply(model, _M_NonlinearMixedEffects_simulate, X, nothing, nothing, kwargs)
 const _M_NonlinearMixedEffects_to_nmtran = _Method("NonlinearMixedEffects", "to_nmtran", :none, _NO_TYPES; call = :result, outputs = String["text"])
 to_nmtran(model::NonlinearMixedEffects; kwargs...) = _apply(model, _M_NonlinearMixedEffects_to_nmtran, nothing, nothing, nothing, kwargs)
@@ -10662,6 +10870,8 @@ One Mamba-1 block: RMSNorm, selective-scan mixer and residual, on (B, L, d_model
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `weights` (required): The weights under the reference parameter names (norm.weight, in_proj.weight, conv1d.weight, conv1d.bias, x_proj.weight, dt_proj.weight, dt_proj.bias, A_log, D, out_proj.weight), float32; d_model is read from norm.weight.
 - `numeric_mode` (default `nothing`): 'identical' or 'fast'; None uses the library's mode. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
@@ -10684,7 +10894,7 @@ _readings(::Type{Estimator{:Mamba1Block}}) = Dict{String,String}("weights" => "n
 _param_names(::Type{Estimator{:Mamba1Block}}) = ("weights", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:Mamba1Block}}) = (Symbol("d_model"), Symbol("d_inner"), Symbol("dt_rank"), Symbol("weight_format"))
 _methods(::Type{Estimator{:Mamba1Block}}) = ("backward", "state_dict", "parameters", "named_parameters", "load_state_dict", "allocate_state", "decode_session")
-const _M_Mamba1Block_backward = _Method("Mamba1Block", "backward", :none, _NO_TYPES; call = :result, outputs = String["x", "norm.weight", "in_proj.weight", "conv1d.weight", "conv1d.bias", "x_proj.weight", "dt_proj.weight", "dt_proj.bias", "A_log", "D", "out_proj.weight"])
+const _M_Mamba1Block_backward = _Method("Mamba1Block", "backward", :none, _NO_TYPES; call = :result, outputs = String["x", "norm.weight", "in_proj.weight", "conv1d.weight", "conv1d.bias", "x_proj.weight", "dt_proj.weight", "dt_proj.bias", "A_log", "D", "out_proj.weight"], x_table = true)
 backward(model::Mamba1Block, X, y = nothing; kwargs...) = _apply(model, _M_Mamba1Block_backward, X, y, nothing, kwargs)
 const _M_Mamba1Block_state_dict = _Method("Mamba1Block", "state_dict", :none, _NO_TYPES; call = :result, outputs = String["norm.weight", "in_proj.weight", "conv1d.weight", "conv1d.bias", "x_proj.weight", "dt_proj.weight", "dt_proj.bias", "A_log", "D", "out_proj.weight"])
 state_dict(model::Mamba1Block; kwargs...) = _apply(model, _M_Mamba1Block_state_dict, nothing, nothing, nothing, kwargs)
@@ -10708,6 +10918,8 @@ One Mamba-2 (SSD) block: RMSNorm, mixer and residual, on (B, L, d_model) float32
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `weights` (required): The weights under the reference parameter names (block_norm.weight, in_proj.weight, conv1d.weight, conv1d.bias, dt_bias, A_log, D, norm.weight, out_proj.weight), float32; d_model (a multiple of 32) is read from block_norm.weight.
 - `dt_limit` (default `nothing`): Clamp (lo, hi) applied to dt; None is (0.0, inf).
@@ -10730,7 +10942,7 @@ _readings(::Type{Estimator{:Mamba2Block}}) = Dict{String,String}("weights" => "n
 _param_names(::Type{Estimator{:Mamba2Block}}) = ("weights", "dt_limit", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:Mamba2Block}}) = (Symbol("d_model"), Symbol("h_last_"), Symbol("weight_format"))
 _methods(::Type{Estimator{:Mamba2Block}}) = ("backward", "state_dict", "parameters", "named_parameters", "load_state_dict", "allocate_state", "decode_session")
-const _M_Mamba2Block_backward = _Method("Mamba2Block", "backward", :none, _NO_TYPES; call = :result, outputs = String["x", "block_norm.weight", "in_proj.weight", "conv1d.weight", "conv1d.bias", "dt_bias", "A_log", "D", "norm.weight", "out_proj.weight"])
+const _M_Mamba2Block_backward = _Method("Mamba2Block", "backward", :none, _NO_TYPES; call = :result, outputs = String["x", "block_norm.weight", "in_proj.weight", "conv1d.weight", "conv1d.bias", "dt_bias", "A_log", "D", "norm.weight", "out_proj.weight"], x_table = true)
 backward(model::Mamba2Block, X, y = nothing; kwargs...) = _apply(model, _M_Mamba2Block_backward, X, y, nothing, kwargs)
 const _M_Mamba2Block_state_dict = _Method("Mamba2Block", "state_dict", :none, _NO_TYPES; call = :result, outputs = String["block_norm.weight", "in_proj.weight", "conv1d.weight", "conv1d.bias", "dt_bias", "A_log", "D", "norm.weight", "out_proj.weight"])
 state_dict(model::Mamba2Block; kwargs...) = _apply(model, _M_Mamba2Block_state_dict, nothing, nothing, nothing, kwargs)
@@ -10753,6 +10965,8 @@ const _T_Mamba3Block = Dict{String,String}("weights" => "dict")
 One Mamba-3 (SISO) block: RMSNorm, mixer and residual, on (B, L, d_model) float32 with an explicit state.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `weights` (required): The weights (block_norm.weight, in_proj.weight, dt_bias, B_norm.weight, C_norm.weight, B_bias, C_bias, D, out_proj.weight), float32; d_model (a multiple of 32) is read from block_norm.weight.
@@ -10778,7 +10992,7 @@ _readings(::Type{Estimator{:Mamba3Block}}) = Dict{String,String}("weights" => "n
 _param_names(::Type{Estimator{:Mamba3Block}}) = ("weights", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:Mamba3Block}}) = (Symbol("d_model"), Symbol("h_last_"), Symbol("k_last_"), Symbol("v_last_"), Symbol("theta_last_"), Symbol("weight_format"))
 _methods(::Type{Estimator{:Mamba3Block}}) = ("backward", "state_dict", "parameters", "named_parameters", "load_state_dict", "allocate_state", "decode_session", "session_info")
-const _M_Mamba3Block_backward = _Method("Mamba3Block", "backward", :none, _NO_TYPES; call = :result, outputs = String["x", "block_norm.weight", "in_proj.weight", "dt_bias", "B_norm.weight", "C_norm.weight", "B_bias", "C_bias", "D", "out_proj.weight"])
+const _M_Mamba3Block_backward = _Method("Mamba3Block", "backward", :none, _NO_TYPES; call = :result, outputs = String["x", "block_norm.weight", "in_proj.weight", "dt_bias", "B_norm.weight", "C_norm.weight", "B_bias", "C_bias", "D", "out_proj.weight"], x_table = true)
 backward(model::Mamba3Block, X, y = nothing; kwargs...) = _apply(model, _M_Mamba3Block_backward, X, y, nothing, kwargs)
 const _M_Mamba3Block_state_dict = _Method("Mamba3Block", "state_dict", :none, _NO_TYPES; call = :result, outputs = String["block_norm.weight", "in_proj.weight", "dt_bias", "B_norm.weight", "C_norm.weight", "B_bias", "C_bias", "D", "out_proj.weight"])
 state_dict(model::Mamba3Block; kwargs...) = _apply(model, _M_Mamba3Block_state_dict, nothing, nothing, nothing, kwargs)
@@ -10803,6 +11017,8 @@ const _T_TransformerBlock = Dict{String,String}("weights" => "dict", "rope_scali
 One Llama-shaped transformer decoder block, float32, with an explicit KV cache.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `weights` (required): float32 weights keyed by the Hugging Face names (input_layernorm.weight, post_attention_layernorm.weight, q_proj.weight, k_proj.weight, v_proj.weight, o_proj.weight, gate_proj.weight, up_proj.weight, down_proj.weight, and the optional tensors their options turn on).
@@ -10844,7 +11060,7 @@ _readings(::Type{Estimator{:TransformerBlock}}) = Dict{String,String}("weights" 
 _param_names(::Type{Estimator{:TransformerBlock}}) = ("weights", "n_heads", "n_kv_heads", "head_dim", "window", "rope_theta", "rope_scaling", "rope_dim", "max_positions", "qkv_bias", "o_bias", "norm", "norm_eps", "norm_bias", "mlp", "mlp_bias", "qk_norm", "attn_softcap", "numeric_profile", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:TransformerBlock}}) = (Symbol("d_model"), Symbol("n_kv_heads_"), Symbol("head_dim_"), Symbol("intermediate"))
 _methods(::Type{Estimator{:TransformerBlock}}) = ("backward", "state_dict", "parameters", "named_parameters", "load_state_dict", "allocate_state", "decode_session")
-const _M_TransformerBlock_backward = _Method("TransformerBlock", "backward", :none, _NO_TYPES; call = :result, outputs = String["x", "input_layernorm.weight", "post_attention_layernorm.weight", "q_proj.weight", "k_proj.weight", "v_proj.weight", "o_proj.weight", "gate_proj.weight", "up_proj.weight", "down_proj.weight"])
+const _M_TransformerBlock_backward = _Method("TransformerBlock", "backward", :none, _NO_TYPES; call = :result, outputs = String["x", "input_layernorm.weight", "post_attention_layernorm.weight", "q_proj.weight", "k_proj.weight", "v_proj.weight", "o_proj.weight", "gate_proj.weight", "up_proj.weight", "down_proj.weight"], x_table = true)
 backward(model::TransformerBlock, X, y = nothing; kwargs...) = _apply(model, _M_TransformerBlock_backward, X, y, nothing, kwargs)
 const _M_TransformerBlock_state_dict = _Method("TransformerBlock", "state_dict", :none, _NO_TYPES; call = :result, outputs = String["input_layernorm.weight", "post_attention_layernorm.weight", "q_proj.weight", "k_proj.weight", "v_proj.weight", "o_proj.weight", "gate_proj.weight", "up_proj.weight", "down_proj.weight", "q_proj.bias", "k_proj.bias", "v_proj.bias", "o_proj.bias", "input_layernorm.bias", "post_attention_layernorm.bias", "up_proj.bias", "down_proj.bias", "gate_proj.bias", "q_norm.weight", "k_norm.weight"])
 state_dict(model::TransformerBlock; kwargs...) = _apply(model, _M_TransformerBlock_state_dict, nothing, nothing, nothing, kwargs)
@@ -11973,6 +12189,8 @@ Sparse mixture-of-experts feed-forward block, as Mixtral's MixtralSparseMoeBlock
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `hidden_size` (required): Model dimension D.
 - `intermediate_size` (required): Expert hidden dimension F.
@@ -12008,7 +12226,7 @@ _model_file(::Type{Estimator{:MoEBlock}}) = false
 _param_names(::Type{Estimator{:MoEBlock}}) = ("hidden_size", "intermediate_size", "num_experts", "top_k", "norm_topk_prob", "hidden_act", "random_state", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:MoEBlock}}) = (Symbol("router"), Symbol("gate_up_proj"), Symbol("down_proj"), Symbol("router_logits_"), Symbol("selected_experts_"), Symbol("routing_weights_"), Symbol("router_grad_"), Symbol("gate_up_proj_grad_"), Symbol("down_proj_grad_"), Symbol("D"), Symbol("F"), Symbol("E"), Symbol("k"))
 _methods(::Type{Estimator{:MoEBlock}}) = ("forward", "backward", "load_state_dict", "set_weights", "to_device", "forward_tensor", "backward_tensor")
-const _M_MoEBlock_forward = _Method("MoEBlock", "forward", :d, _NO_TYPES)
+const _M_MoEBlock_forward = _Method("MoEBlock", "forward", :d, _NO_TYPES; x_table = true)
 forward(model::MoEBlock, X; kwargs...) = _apply(model, _M_MoEBlock_forward, X, nothing, nothing, kwargs)
 const _M_MoEBlock_backward = _Method("MoEBlock", "backward", :none, _NO_TYPES; rich = _Rich(String["x", "dy"], Tuple{String,Vector{String},Bool,Bool}[("x", String["F32", "F16", "I32", "I64", "U8", "I8", "U32"], false, false), ("dy", String["F32", "F16", "I32", "I64", "U8", "I8", "U32"], false, false)], false, Tuple{String,Symbol,String,String,Bool}[("dx", :data, "", "", false)], :core, false, Dict{String,String}()))
 backward(model::MoEBlock, args...; kwargs...) = _call_rich(model, _M_MoEBlock_backward, args, kwargs)
@@ -12234,6 +12452,8 @@ Layer normalization layer, as torch.nn.LayerNorm.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `normalized_shape` (required): Trailing shape to normalize over; every dimension positive.
 - `eps` (default `1e-05`): Added to the variance inside the square root.
@@ -12259,11 +12479,11 @@ _param_types(::Type{Estimator{:LayerNorm}}) = _T_LayerNorm
 _param_names(::Type{Estimator{:LayerNorm}}) = ("normalized_shape", "eps", "elementwise_affine", "bias", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:LayerNorm}}) = (Symbol("weight"), Symbol("bias"), Symbol("weight_grad"), Symbol("bias_grad"), Symbol("eps"))
 _methods(::Type{Estimator{:LayerNorm}}) = ("forward", "call", "backward", "to_device", "forward_tensor", "backward_tensor")
-const _M_LayerNorm_forward = _Method("LayerNorm", "forward", :d, _NO_TYPES)
+const _M_LayerNorm_forward = _Method("LayerNorm", "forward", :d, _NO_TYPES; x_table = true)
 forward(model::LayerNorm, X; kwargs...) = _apply(model, _M_LayerNorm_forward, X, nothing, nothing, kwargs)
-const _M_LayerNorm_call = _Method("LayerNorm", "call", :d, _NO_TYPES)
+const _M_LayerNorm_call = _Method("LayerNorm", "call", :d, _NO_TYPES; x_table = true)
 (model::LayerNorm)(X = nothing; kwargs...) = _apply(model, _M_LayerNorm_call, X, nothing, nothing, kwargs)
-const _M_LayerNorm_backward = _Method("LayerNorm", "backward", :d, _NO_TYPES)
+const _M_LayerNorm_backward = _Method("LayerNorm", "backward", :d, _NO_TYPES; x_table = true)
 backward(model::LayerNorm, X; kwargs...) = _apply(model, _M_LayerNorm_backward, X, nothing, nothing, kwargs)
 const _M_LayerNorm_to_device = _Method("LayerNorm", "to_device", :none, _NO_TYPES; rich = _Rich(String["a"], Tuple{String,Vector{String},Bool,Bool}[("a", String["F32", "F64", "I32", "I64", "U8", "I8", "U32"], false, false)], false, Tuple{String,Symbol,String,String,Bool}[("tensor", :tensor, "", "", false)], :core, false, Dict{String,String}()))
 to_device(model::LayerNorm, args...; kwargs...) = _call_rich(model, _M_LayerNorm_to_device, args, kwargs)
@@ -13222,6 +13442,8 @@ scVI: a variational autoencoder for single-cell RNA counts, as scvi.model.SCVI.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `n_hidden` (default `128`): Nodes in each hidden layer.
 - `n_latent` (default `10`): Dimensionality of the latent space.
@@ -13274,9 +13496,9 @@ _model_file(::Type{Estimator{:SCVI}}) = false
 _param_names(::Type{Estimator{:SCVI}}) = ("n_hidden", "n_latent", "n_layers", "dropout_rate", "dispersion", "gene_likelihood", "latent_distribution", "use_observed_lib_size", "encode_covariates", "deeply_inject_covariates", "use_batch_norm", "use_layer_norm", "max_epochs", "batch_size", "train_size", "validation_size", "shuffle_set_split", "early_stopping", "early_stopping_patience", "early_stopping_min_delta", "check_val_every_n_epoch", "lr", "weight_decay", "eps", "n_epochs_kl_warmup", "n_steps_kl_warmup", "max_kl_weight", "min_kl_weight", "warm_start", "random_state", "device")
 _attribute_names(::Type{Estimator{:SCVI}}) = (Symbol("params_"), Symbol("n_genes_"), Symbol("n_batch_"), Symbol("n_labels_"), Symbol("n_epochs_"), Symbol("n_features_in_"), Symbol("loss_curve_"), Symbol("validation_curve_"))
 _methods(::Type{Estimator{:SCVI}}) = ("fit", "fit_transform", "get_latent_representation", "get_normalized_expression", "posterior_predictive_sample", "get_elbo", "get_reconstruction_error", "get_marginal_ll", "get_state", "set_state", "save")
-const _M_SCVI_fit = _Method("SCVI", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "batch", "labels"], Tuple{String,Vector{String},Bool,Bool}[("batch", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false), ("labels", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
+const _M_SCVI_fit = _Method("SCVI", "fit", :none, _NO_TYPES; x_table = true, rich = _Rich(String["X", "batch", "labels"], Tuple{String,Vector{String},Bool,Bool}[("batch", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false), ("labels", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
 fit!(model::SCVI, args...; kwargs...) = _call_rich(model, _M_SCVI_fit, args, kwargs)
-const _M_SCVI_fit_transform = _Method("SCVI", "fit_transform", :k, _NO_TYPES; rich = _Rich(String["X", "batch", "labels"], Tuple{String,Vector{String},Bool,Bool}[("batch", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false), ("labels", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("fit_transform", :array, "", "", false)], :core, false, Dict{String,String}()))
+const _M_SCVI_fit_transform = _Method("SCVI", "fit_transform", :k, _NO_TYPES; x_table = true, rich = _Rich(String["X", "batch", "labels"], Tuple{String,Vector{String},Bool,Bool}[("batch", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false), ("labels", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("fit_transform", :array, "", "", false)], :core, false, Dict{String,String}()))
 fit_transform!(model::SCVI, args...; kwargs...) = _call_rich(model, _M_SCVI_fit_transform, args, kwargs)
 const _M_SCVI_get_latent_representation = _Method("SCVI", "get_latent_representation", :none, Dict{String,String}("indices" => "int|float|bool|str|None|tuple|list|array|dict", "give_mean" => "int|float|bool|str|None|tuple|list|array|dict", "mc_samples" => "int|float|bool|str|None|tuple|list|array|dict", "batch_size" => "int|float|bool|str|None|tuple|list|array|dict", "return_dist" => "int|float|bool|str|None|tuple|list|array|dict", "dataloader" => "int|float|bool|str|None|tuple|list|array|dict"); rich = _Rich(String["X", "batch", "indices", "give_mean", "mc_samples", "batch_size", "return_dist", "dataloader"], Tuple{String,Vector{String},Bool,Bool}[("X", String["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], false, false), ("batch", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("latent", :data, "", "", true), ("mean", :data, "", "", true), ("variance", :data, "", "", true)], :core, false, Dict{String,String}()))
 get_latent_representation(model::SCVI, args...; kwargs...) = _call_rich(model, _M_SCVI_get_latent_representation, args, kwargs)
@@ -13312,6 +13534,8 @@ const _T_Sequential = Dict{String,String}("input_shape" => "tuple|list|None|int|
 A feed-forward model built layer by layer: add layers with the layer methods, choose the loss and optimizer with compile, then fit.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `numeric_mode` (default `nothing`): Numeric mode. None uses the library default. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
@@ -13356,11 +13580,11 @@ const _M_Sequential_transformer_decoder = _Method("Sequential", "transformer_dec
 transformer_decoder(model::Sequential, args...; kwargs...) = _call_rich(model, _M_Sequential_transformer_decoder, args, kwargs)
 const _M_Sequential_layers = _Method("Sequential", "layers", :none, _NO_TYPES; call = :result, outputs = String["records"])
 layers(model::Sequential; kwargs...) = _apply(model, _M_Sequential_layers, nothing, nothing, nothing, kwargs)
-const _M_Sequential_fit = _Method("Sequential", "fit", :none, Dict{String,String}("devices" => "int|list|None"); rich = _Rich(String["X", "y"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], true, false), ("target_lengths", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], true, false), ("graph", String["I32", "I64", "U8", "U32", "I8"], true, false), ("graph_weight", String["F32", "F64", "F16"], true, false), ("validation_data", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], true, true)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
+const _M_Sequential_fit = _Method("Sequential", "fit", :none, Dict{String,String}("devices" => "int|list|None"); x_table = true, rich = _Rich(String["X", "y"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], true, false), ("target_lengths", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], true, false), ("graph", String["I32", "I64", "U8", "U32", "I8"], true, false), ("graph_weight", String["F32", "F64", "F16"], true, false), ("validation_data", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], true, true)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
 fit!(model::Sequential, args...; kwargs...) = _call_rich(model, _M_Sequential_fit, args, kwargs)
-const _M_Sequential_predict = _Method("Sequential", "predict", :k, _NO_TYPES; rich = _Rich(String["X", "lengths", "dtype", "graph"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], true, false), ("graph", String["I32", "I64", "U8", "U32", "I8"], true, false), ("graph_weight", String["F32", "F64", "F16"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("predict", :array, "", "", false)], :core, false, Dict{String,String}()))
+const _M_Sequential_predict = _Method("Sequential", "predict", :k, _NO_TYPES; x_table = true, rich = _Rich(String["X", "lengths", "dtype", "graph"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], true, false), ("graph", String["I32", "I64", "U8", "U32", "I8"], true, false), ("graph_weight", String["F32", "F64", "F16"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("predict", :array, "", "", false)], :core, false, Dict{String,String}()))
 predict(model::Sequential, args...; kwargs...) = _call_rich(model, _M_Sequential_predict, args, kwargs)
-const _M_Sequential_predict_proba = _Method("Sequential", "predict_proba", :k, _NO_TYPES; rich = _Rich(String["X", "lengths", "dtype", "graph"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], true, false), ("graph", String["I32", "I64", "U8", "U32", "I8"], true, false), ("graph_weight", String["F32", "F64", "F16"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("predict_proba", :array, "", "", false)], :core, false, Dict{String,String}()))
+const _M_Sequential_predict_proba = _Method("Sequential", "predict_proba", :k, _NO_TYPES; x_table = true, rich = _Rich(String["X", "lengths", "dtype", "graph"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], true, false), ("graph", String["I32", "I64", "U8", "U32", "I8"], true, false), ("graph_weight", String["F32", "F64", "F16"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("predict_proba", :array, "", "", false)], :core, false, Dict{String,String}()))
 predict_proba(model::Sequential, args...; kwargs...) = _call_rich(model, _M_Sequential_predict_proba, args, kwargs)
 const _M_Sequential_train_step = _Method("Sequential", "train_step", :none, Dict{String,String}("devices" => "int|list|None"); rich = _Rich(String["X", "y", "lengths", "target_lengths"], Tuple{String,Vector{String},Bool,Bool}[("X", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], false, false), ("y", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], false, false), ("lengths", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], true, false), ("target_lengths", String["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("loss", :scalar, "", "", false)], :core, false, Dict{String,String}()))
 train_step(model::Sequential, args...; kwargs...) = _call_rich(model, _M_Sequential_train_step, args, kwargs)
@@ -14229,6 +14453,8 @@ Predict with a fitted forest whose trees are held across several GPUs. The fores
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `estimator` (required): A fitted RandomForest or ExtraTrees estimator with inference_engine='parallel_groves' (its state handle).
 - `devices` (default `[0, 1]`): Distinct GPU indices, at most 64.
@@ -14249,9 +14475,9 @@ _readings(::Type{Estimator{:ParallelForestPredictor}}) = Dict{String,String}("es
 _param_names(::Type{Estimator{:ParallelForestPredictor}}) = ("estimator", "devices")
 _attribute_names(::Type{Estimator{:ParallelForestPredictor}}) = (Symbol("n_features_in_"), Symbol("n_estimators_"), Symbol("classes_"))
 _methods(::Type{Estimator{:ParallelForestPredictor}}) = ("predict", "predict_proba")
-const _M_ParallelForestPredictor_predict = _Method("ParallelForestPredictor", "predict", :one, _NO_TYPES)
+const _M_ParallelForestPredictor_predict = _Method("ParallelForestPredictor", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::ParallelForestPredictor, X; kwargs...) = _apply(model, _M_ParallelForestPredictor_predict, X, nothing, nothing, kwargs)
-const _M_ParallelForestPredictor_predict_proba = _Method("ParallelForestPredictor", "predict_proba", :k, _NO_TYPES)
+const _M_ParallelForestPredictor_predict_proba = _Method("ParallelForestPredictor", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::ParallelForestPredictor, X; kwargs...) = _apply(model, _M_ParallelForestPredictor_predict_proba, X, nothing, nothing, kwargs)
 export ParallelForestPredictor
 
@@ -14262,6 +14488,8 @@ const _T_ParallelQueries = Dict{String,String}("devices" => "list|tuple")
 Answer neighbor and density queries of one fitted neighbors or KernelDensity estimator with the query rows spread across GPUs; the answers are the estimator's own.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `estimator` (required): A NearestNeighbors, RadiusNeighbors, KNeighborsClassifier, KNeighborsRegressor or KernelDensity (its state handle, kept alive by the holder).
@@ -14282,7 +14510,7 @@ _readings(::Type{Estimator{:ParallelQueries}}) = Dict{String,String}("estimator"
 _param_names(::Type{Estimator{:ParallelQueries}}) = ("estimator", "devices", "rows_per_shard")
 _attribute_names(::Type{Estimator{:ParallelQueries}}) = (Symbol("last_shards_"),)
 _methods(::Type{Estimator{:ParallelQueries}}) = ("query",)
-const _M_ParallelQueries_query = _Method("ParallelQueries", "query", :none, _NO_TYPES; call = :result, outputs = String["distances", "indices", "indptr", "values"], positions = String["indices"])
+const _M_ParallelQueries_query = _Method("ParallelQueries", "query", :none, _NO_TYPES; call = :result, outputs = String["distances", "indices", "indptr", "values"], positions = String["indices"], x_table = true)
 query(model::ParallelQueries, X = nothing; kwargs...) = _apply(model, _M_ParallelQueries_query, X, nothing, nothing, kwargs)
 export ParallelQueries
 
@@ -14293,6 +14521,8 @@ const _T_ReferenceShardedNeighbors = Dict{String,String}("devices" => "list|tupl
 Exact k-nearest-neighbor search, predictions and probabilities of a fitted brute-force k-NN estimator whose fitted rows are split across GPUs (each GPU holds only its blocks); every block's candidates are merged, so the answers are the estimator's own.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `estimator` (required): A NearestNeighbors, KNeighborsClassifier or KNeighborsRegressor with algorithm='auto' or 'brute' (its state handle, kept alive by the holder).
@@ -14314,9 +14544,9 @@ _readings(::Type{Estimator{:ReferenceShardedNeighbors}}) = Dict{String,String}("
 _param_names(::Type{Estimator{:ReferenceShardedNeighbors}}) = ("estimator", "devices", "reference_rows_per_shard", "query_rows_per_shard")
 _attribute_names(::Type{Estimator{:ReferenceShardedNeighbors}}) = (Symbol("last_shards_"),)
 _methods(::Type{Estimator{:ReferenceShardedNeighbors}}) = ("predict", "predict_proba")
-const _M_ReferenceShardedNeighbors_predict = _Method("ReferenceShardedNeighbors", "predict", :one, _NO_TYPES)
+const _M_ReferenceShardedNeighbors_predict = _Method("ReferenceShardedNeighbors", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::ReferenceShardedNeighbors, X; kwargs...) = _apply(model, _M_ReferenceShardedNeighbors_predict, X, nothing, nothing, kwargs)
-const _M_ReferenceShardedNeighbors_predict_proba = _Method("ReferenceShardedNeighbors", "predict_proba", :k, _NO_TYPES)
+const _M_ReferenceShardedNeighbors_predict_proba = _Method("ReferenceShardedNeighbors", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::ReferenceShardedNeighbors, X; kwargs...) = _apply(model, _M_ReferenceShardedNeighbors_predict_proba, X, nothing, nothing, kwargs)
 export ReferenceShardedNeighbors
 
@@ -14326,6 +14556,8 @@ export ReferenceShardedNeighbors
 Search a fitted IVF index split over the GPUs: DistributedIVFIndex.from_index(index, devices=(0, 1)) gives every GPU its contiguous part of the stored rows (so an index larger than one GPU fits) with the index's coarse quantizer and probes; every search merges the parts' candidates, so the answers are the index's own.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Methods
 `search`
@@ -14343,7 +14575,7 @@ _model_file(::Type{Estimator{:DistributedIVFIndex}}) = false
 _param_names(::Type{Estimator{:DistributedIVFIndex}}) = ()
 _attribute_names(::Type{Estimator{:DistributedIVFIndex}}) = (Symbol("n_candidates_"), Symbol("n_features_in_"), Symbol("n_neighbors"), Symbol("metric_code_"), Symbol("devices"))
 _methods(::Type{Estimator{:DistributedIVFIndex}}) = ("search",)
-const _M_DistributedIVFIndex_search = _Method("DistributedIVFIndex", "search", :k, _NO_TYPES; call = :result, outputs = String["distances", "indices"], positions = String["indices"])
+const _M_DistributedIVFIndex_search = _Method("DistributedIVFIndex", "search", :k, _NO_TYPES; call = :result, outputs = String["distances", "indices"], positions = String["indices"], x_table = true)
 search(model::DistributedIVFIndex, X; kwargs...) = _apply(model, _M_DistributedIVFIndex_search, X, nothing, nothing, kwargs)
 export DistributedIVFIndex
 
@@ -14368,6 +14600,8 @@ from_index(::Type{Estimator{:DistributedIVFIndex}}; index, devices = _UNSET, kwa
 Partial least squares in canonical form.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_components` (default `2`): Number of components to keep, between 1 and `min(n_samples, n_features, n_targets)`.
@@ -14400,11 +14634,11 @@ _model_file(::Type{Estimator{:PLSCanonical}}) = false
 _param_names(::Type{Estimator{:PLSCanonical}}) = ("n_components", "scale", "algorithm", "max_iter", "tol", "copy", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:PLSCanonical}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("x_weights_"), Symbol("y_weights_"), Symbol("x_loadings_"), Symbol("y_loadings_"), Symbol("x_rotations_"), Symbol("y_rotations_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:PLSCanonical}}) = ("fit", "score", "fit_transform")
-const _M_PLSCanonical_fit = _Method("PLSCanonical", "fit", :none, _NO_TYPES)
+const _M_PLSCanonical_fit = _Method("PLSCanonical", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::PLSCanonical, X, y = nothing; kwargs...) = _fit!(model, _M_PLSCanonical_fit, X, y, nothing, kwargs)
-const _M_PLSCanonical_score = _Method("PLSCanonical", "score", :none, _NO_TYPES)
+const _M_PLSCanonical_score = _Method("PLSCanonical", "score", :none, _NO_TYPES; x_table = true)
 score(model::PLSCanonical, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_PLSCanonical_score, X, y, sample_weight, kwargs)
-const _M_PLSCanonical_fit_transform = _Method("PLSCanonical", "fit_transform", :k, _NO_TYPES; call = :result, outputs = String["x_scores", "y_scores"])
+const _M_PLSCanonical_fit_transform = _Method("PLSCanonical", "fit_transform", :k, _NO_TYPES; call = :result, outputs = String["x_scores", "y_scores"], x_table = true)
 fit_transform!(model::PLSCanonical, X, y = nothing; kwargs...) = _fit!(model, _M_PLSCanonical_fit_transform, X, y, nothing, kwargs)
 export PLSCanonical
 
@@ -14414,6 +14648,8 @@ export PLSCanonical
 Canonical correlation analysis.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_components` (default `2`): Number of components to keep, between 1 and `min(n_samples, n_features, n_targets)`.
@@ -14445,11 +14681,11 @@ _model_file(::Type{Estimator{:CCA}}) = false
 _param_names(::Type{Estimator{:CCA}}) = ("n_components", "scale", "max_iter", "tol", "copy", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:CCA}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("x_weights_"), Symbol("y_weights_"), Symbol("x_loadings_"), Symbol("y_loadings_"), Symbol("x_rotations_"), Symbol("y_rotations_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:CCA}}) = ("fit", "score", "fit_transform")
-const _M_CCA_fit = _Method("CCA", "fit", :none, _NO_TYPES)
+const _M_CCA_fit = _Method("CCA", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::CCA, X, y = nothing; kwargs...) = _fit!(model, _M_CCA_fit, X, y, nothing, kwargs)
-const _M_CCA_score = _Method("CCA", "score", :none, _NO_TYPES)
+const _M_CCA_score = _Method("CCA", "score", :none, _NO_TYPES; x_table = true)
 score(model::CCA, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_CCA_score, X, y, sample_weight, kwargs)
-const _M_CCA_fit_transform = _Method("CCA", "fit_transform", :k, _NO_TYPES; call = :result, outputs = String["x_scores", "y_scores"])
+const _M_CCA_fit_transform = _Method("CCA", "fit_transform", :k, _NO_TYPES; call = :result, outputs = String["x_scores", "y_scores"], x_table = true)
 fit_transform!(model::CCA, X, y = nothing; kwargs...) = _fit!(model, _M_CCA_fit_transform, X, y, nothing, kwargs)
 export CCA
 
@@ -14460,6 +14696,8 @@ const _T_RobustScaler = Dict{String,String}("quantile_range" => "tuple")
 Scale features by the median and the interquantile range.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `with_centering` (default `true`): Subtract the median before scaling.
@@ -14486,11 +14724,11 @@ _param_types(::Type{Estimator{:RobustScaler}}) = _T_RobustScaler
 _param_names(::Type{Estimator{:RobustScaler}}) = ("with_centering", "with_scaling", "quantile_range", "copy", "unit_variance", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:RobustScaler}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("center_"), Symbol("scale_"))
 _methods(::Type{Estimator{:RobustScaler}}) = ("fit", "transform", "fit_transform")
-const _M_RobustScaler_fit = _Method("RobustScaler", "fit", :none, _NO_TYPES)
+const _M_RobustScaler_fit = _Method("RobustScaler", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::RobustScaler, X, y = nothing; kwargs...) = _fit!(model, _M_RobustScaler_fit, X, y, nothing, kwargs)
-const _M_RobustScaler_transform = _Method("RobustScaler", "transform", :d, _NO_TYPES)
+const _M_RobustScaler_transform = _Method("RobustScaler", "transform", :d, _NO_TYPES; x_table = true)
 transform(model::RobustScaler, X; kwargs...) = _apply(model, _M_RobustScaler_transform, X, nothing, nothing, kwargs)
-const _M_RobustScaler_fit_transform = _Method("RobustScaler", "fit_transform", :d, _NO_TYPES)
+const _M_RobustScaler_fit_transform = _Method("RobustScaler", "fit_transform", :d, _NO_TYPES; x_table = true)
 fit_transform!(model::RobustScaler, X, y = nothing; kwargs...) = _fit!(model, _M_RobustScaler_fit_transform, X, y, nothing, kwargs)
 export RobustScaler
 
@@ -14500,6 +14738,8 @@ export RobustScaler
 Scale each feature by its maximum absolute value.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `copy` (default `true`): Accepted for scikit-learn compatibility; transform always returns a new array.
@@ -14522,11 +14762,11 @@ _model_file(::Type{Estimator{:MaxAbsScaler}}) = false
 _param_names(::Type{Estimator{:MaxAbsScaler}}) = ("copy", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:MaxAbsScaler}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("n_samples_seen_"), Symbol("max_abs_"), Symbol("scale_"))
 _methods(::Type{Estimator{:MaxAbsScaler}}) = ("fit", "transform", "fit_transform")
-const _M_MaxAbsScaler_fit = _Method("MaxAbsScaler", "fit", :none, _NO_TYPES)
+const _M_MaxAbsScaler_fit = _Method("MaxAbsScaler", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::MaxAbsScaler, X, y = nothing; kwargs...) = _fit!(model, _M_MaxAbsScaler_fit, X, y, nothing, kwargs)
-const _M_MaxAbsScaler_transform = _Method("MaxAbsScaler", "transform", :d, _NO_TYPES)
+const _M_MaxAbsScaler_transform = _Method("MaxAbsScaler", "transform", :d, _NO_TYPES; x_table = true)
 transform(model::MaxAbsScaler, X; kwargs...) = _apply(model, _M_MaxAbsScaler_transform, X, nothing, nothing, kwargs)
-const _M_MaxAbsScaler_fit_transform = _Method("MaxAbsScaler", "fit_transform", :d, _NO_TYPES)
+const _M_MaxAbsScaler_fit_transform = _Method("MaxAbsScaler", "fit_transform", :d, _NO_TYPES; x_table = true)
 fit_transform!(model::MaxAbsScaler, X, y = nothing; kwargs...) = _fit!(model, _M_MaxAbsScaler_fit_transform, X, y, nothing, kwargs)
 export MaxAbsScaler
 
@@ -14536,6 +14776,8 @@ export MaxAbsScaler
 Set feature values to 0 or 1 by a threshold.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `threshold` (default `0.0`): Values above this become 1.
@@ -14555,9 +14797,9 @@ _model_file(::Type{Estimator{:Binarizer}}) = false
 _param_names(::Type{Estimator{:Binarizer}}) = ("threshold", "copy", "device")
 _attribute_names(::Type{Estimator{:Binarizer}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:Binarizer}}) = ("fit", "fit_transform")
-const _M_Binarizer_fit = _Method("Binarizer", "fit", :none, _NO_TYPES)
+const _M_Binarizer_fit = _Method("Binarizer", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::Binarizer, X, y = nothing; kwargs...) = _fit!(model, _M_Binarizer_fit, X, y, nothing, kwargs)
-const _M_Binarizer_fit_transform = _Method("Binarizer", "fit_transform", :d, _NO_TYPES)
+const _M_Binarizer_fit_transform = _Method("Binarizer", "fit_transform", :d, _NO_TYPES; x_table = true)
 fit_transform!(model::Binarizer, X, y = nothing; kwargs...) = _fit!(model, _M_Binarizer_fit_transform, X, y, nothing, kwargs)
 export Binarizer
 
@@ -14567,6 +14809,8 @@ export Binarizer
 Scale each row to unit norm.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `norm` (default `"l2"`): Norm used for each row. One of: "l1", "l2", "max".
@@ -14586,9 +14830,9 @@ _model_file(::Type{Estimator{:Normalizer}}) = false
 _param_names(::Type{Estimator{:Normalizer}}) = ("norm", "copy", "device")
 _attribute_names(::Type{Estimator{:Normalizer}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:Normalizer}}) = ("fit", "fit_transform")
-const _M_Normalizer_fit = _Method("Normalizer", "fit", :none, _NO_TYPES)
+const _M_Normalizer_fit = _Method("Normalizer", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::Normalizer, X, y = nothing; kwargs...) = _fit!(model, _M_Normalizer_fit, X, y, nothing, kwargs)
-const _M_Normalizer_fit_transform = _Method("Normalizer", "fit_transform", :d, _NO_TYPES)
+const _M_Normalizer_fit_transform = _Method("Normalizer", "fit_transform", :d, _NO_TYPES; x_table = true)
 fit_transform!(model::Normalizer, X, y = nothing; kwargs...) = _fit!(model, _M_Normalizer_fit_transform, X, y, nothing, kwargs)
 export Normalizer
 
@@ -14599,6 +14843,8 @@ const _T_PolynomialFeatures = Dict{String,String}("degree" => "int|tuple")
 Generate polynomial and interaction features.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `degree` (default `2`): Largest degree, or ``(min_degree, max_degree)``.
@@ -14623,11 +14869,11 @@ _param_types(::Type{Estimator{:PolynomialFeatures}}) = _T_PolynomialFeatures
 _param_names(::Type{Estimator{:PolynomialFeatures}}) = ("degree", "interaction_only", "include_bias", "order", "device")
 _attribute_names(::Type{Estimator{:PolynomialFeatures}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("n_output_features_"), Symbol("powers_"))
 _methods(::Type{Estimator{:PolynomialFeatures}}) = ("fit", "transform", "fit_transform")
-const _M_PolynomialFeatures_fit = _Method("PolynomialFeatures", "fit", :none, _NO_TYPES)
+const _M_PolynomialFeatures_fit = _Method("PolynomialFeatures", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::PolynomialFeatures, X, y = nothing; kwargs...) = _fit!(model, _M_PolynomialFeatures_fit, X, y, nothing, kwargs)
-const _M_PolynomialFeatures_transform = _Method("PolynomialFeatures", "transform", :k, _NO_TYPES)
+const _M_PolynomialFeatures_transform = _Method("PolynomialFeatures", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::PolynomialFeatures, X; kwargs...) = _apply(model, _M_PolynomialFeatures_transform, X, nothing, nothing, kwargs)
-const _M_PolynomialFeatures_fit_transform = _Method("PolynomialFeatures", "fit_transform", :k, _NO_TYPES)
+const _M_PolynomialFeatures_fit_transform = _Method("PolynomialFeatures", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::PolynomialFeatures, X, y = nothing; kwargs...) = _fit!(model, _M_PolynomialFeatures_fit_transform, X, y, nothing, kwargs)
 export PolynomialFeatures
 
@@ -14637,6 +14883,8 @@ export PolynomialFeatures
 Map each feature to a uniform or normal distribution through its quantiles.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_quantiles` (default `1000`): Number of quantiles; capped at the number of rows used in fit.
@@ -14663,13 +14911,13 @@ _model_file(::Type{Estimator{:QuantileTransformer}}) = false
 _param_names(::Type{Estimator{:QuantileTransformer}}) = ("n_quantiles", "output_distribution", "ignore_implicit_zeros", "subsample", "random_state", "copy", "device")
 _attribute_names(::Type{Estimator{:QuantileTransformer}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("n_quantiles_"), Symbol("quantiles_"), Symbol("references_"))
 _methods(::Type{Estimator{:QuantileTransformer}}) = ("fit", "transform", "fit_transform", "inverse_transform")
-const _M_QuantileTransformer_fit = _Method("QuantileTransformer", "fit", :none, _NO_TYPES)
+const _M_QuantileTransformer_fit = _Method("QuantileTransformer", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::QuantileTransformer, X, y = nothing; kwargs...) = _fit!(model, _M_QuantileTransformer_fit, X, y, nothing, kwargs)
-const _M_QuantileTransformer_transform = _Method("QuantileTransformer", "transform", :d, _NO_TYPES)
+const _M_QuantileTransformer_transform = _Method("QuantileTransformer", "transform", :d, _NO_TYPES; x_table = true)
 transform(model::QuantileTransformer, X; kwargs...) = _apply(model, _M_QuantileTransformer_transform, X, nothing, nothing, kwargs)
-const _M_QuantileTransformer_fit_transform = _Method("QuantileTransformer", "fit_transform", :d, _NO_TYPES)
+const _M_QuantileTransformer_fit_transform = _Method("QuantileTransformer", "fit_transform", :d, _NO_TYPES; x_table = true)
 fit_transform!(model::QuantileTransformer, X, y = nothing; kwargs...) = _fit!(model, _M_QuantileTransformer_fit_transform, X, y, nothing, kwargs)
-const _M_QuantileTransformer_inverse_transform = _Method("QuantileTransformer", "inverse_transform", :d, _NO_TYPES)
+const _M_QuantileTransformer_inverse_transform = _Method("QuantileTransformer", "inverse_transform", :d, _NO_TYPES; x_table = true)
 inverse_transform(model::QuantileTransformer, X; kwargs...) = _apply(model, _M_QuantileTransformer_inverse_transform, X, nothing, nothing, kwargs)
 export QuantileTransformer
 
@@ -14679,6 +14927,8 @@ export QuantileTransformer
 Apply a power transform per feature to make the data more Gaussian.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `method` (default `"yeo-johnson"`): ``'box-cox'`` requires strictly positive data (``ValueError`` otherwise). One of: "yeo-johnson", "box-cox".
@@ -14700,13 +14950,13 @@ _model_file(::Type{Estimator{:PowerTransformer}}) = false
 _param_names(::Type{Estimator{:PowerTransformer}}) = ("method", "standardize", "copy", "device")
 _attribute_names(::Type{Estimator{:PowerTransformer}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("lambdas_"))
 _methods(::Type{Estimator{:PowerTransformer}}) = ("fit", "transform", "fit_transform", "inverse_transform")
-const _M_PowerTransformer_fit = _Method("PowerTransformer", "fit", :none, _NO_TYPES)
+const _M_PowerTransformer_fit = _Method("PowerTransformer", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::PowerTransformer, X, y = nothing; kwargs...) = _fit!(model, _M_PowerTransformer_fit, X, y, nothing, kwargs)
-const _M_PowerTransformer_transform = _Method("PowerTransformer", "transform", :d, _NO_TYPES)
+const _M_PowerTransformer_transform = _Method("PowerTransformer", "transform", :d, _NO_TYPES; x_table = true)
 transform(model::PowerTransformer, X; kwargs...) = _apply(model, _M_PowerTransformer_transform, X, nothing, nothing, kwargs)
-const _M_PowerTransformer_fit_transform = _Method("PowerTransformer", "fit_transform", :d, _NO_TYPES)
+const _M_PowerTransformer_fit_transform = _Method("PowerTransformer", "fit_transform", :d, _NO_TYPES; x_table = true)
 fit_transform!(model::PowerTransformer, X, y = nothing; kwargs...) = _fit!(model, _M_PowerTransformer_fit_transform, X, y, nothing, kwargs)
-const _M_PowerTransformer_inverse_transform = _Method("PowerTransformer", "inverse_transform", :d, _NO_TYPES)
+const _M_PowerTransformer_inverse_transform = _Method("PowerTransformer", "inverse_transform", :d, _NO_TYPES; x_table = true)
 inverse_transform(model::PowerTransformer, X; kwargs...) = _apply(model, _M_PowerTransformer_inverse_transform, X, nothing, nothing, kwargs)
 export PowerTransformer
 
@@ -14716,6 +14966,8 @@ export PowerTransformer
 Replace missing values with a per-column statistic.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `missing_values` (default `nothing`): Value that marks a missing entry.
@@ -14740,11 +14992,11 @@ _model_file(::Type{Estimator{:SimpleImputer}}) = false
 _param_names(::Type{Estimator{:SimpleImputer}}) = ("missing_values", "strategy", "fill_value", "copy", "add_indicator", "keep_empty_features", "device")
 _attribute_names(::Type{Estimator{:SimpleImputer}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("statistics_"))
 _methods(::Type{Estimator{:SimpleImputer}}) = ("fit", "transform", "fit_transform")
-const _M_SimpleImputer_fit = _Method("SimpleImputer", "fit", :none, _NO_TYPES)
+const _M_SimpleImputer_fit = _Method("SimpleImputer", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::SimpleImputer, X, y = nothing; kwargs...) = _fit!(model, _M_SimpleImputer_fit, X, y, nothing, kwargs)
-const _M_SimpleImputer_transform = _Method("SimpleImputer", "transform", :k, _NO_TYPES)
+const _M_SimpleImputer_transform = _Method("SimpleImputer", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::SimpleImputer, X; kwargs...) = _apply(model, _M_SimpleImputer_transform, X, nothing, nothing, kwargs)
-const _M_SimpleImputer_fit_transform = _Method("SimpleImputer", "fit_transform", :k, _NO_TYPES)
+const _M_SimpleImputer_fit_transform = _Method("SimpleImputer", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::SimpleImputer, X, y = nothing; kwargs...) = _fit!(model, _M_SimpleImputer_fit_transform, X, y, nothing, kwargs)
 export SimpleImputer
 
@@ -14755,6 +15007,8 @@ const _T_KBinsDiscretizer = Dict{String,String}("n_bins" => "int|array")
 Bin continuous features into intervals.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_bins` (default `5`): Number of bins, one value for all columns or one per column; each must be ``>= 2``.
@@ -14782,13 +15036,13 @@ _param_types(::Type{Estimator{:KBinsDiscretizer}}) = _T_KBinsDiscretizer
 _param_names(::Type{Estimator{:KBinsDiscretizer}}) = ("n_bins", "encode", "strategy", "quantile_method", "dtype", "subsample", "random_state", "device")
 _attribute_names(::Type{Estimator{:KBinsDiscretizer}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("n_bins_"), Symbol("bin_edges_"))
 _methods(::Type{Estimator{:KBinsDiscretizer}}) = ("fit", "transform", "fit_transform", "inverse_transform")
-const _M_KBinsDiscretizer_fit = _Method("KBinsDiscretizer", "fit", :none, _NO_TYPES)
+const _M_KBinsDiscretizer_fit = _Method("KBinsDiscretizer", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::KBinsDiscretizer, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_KBinsDiscretizer_fit, X, y, sample_weight, kwargs)
-const _M_KBinsDiscretizer_transform = _Method("KBinsDiscretizer", "transform", :k, _NO_TYPES)
+const _M_KBinsDiscretizer_transform = _Method("KBinsDiscretizer", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::KBinsDiscretizer, X; kwargs...) = _apply(model, _M_KBinsDiscretizer_transform, X, nothing, nothing, kwargs)
-const _M_KBinsDiscretizer_fit_transform = _Method("KBinsDiscretizer", "fit_transform", :k, _NO_TYPES)
+const _M_KBinsDiscretizer_fit_transform = _Method("KBinsDiscretizer", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::KBinsDiscretizer, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_KBinsDiscretizer_fit_transform, X, y, sample_weight, kwargs)
-const _M_KBinsDiscretizer_inverse_transform = _Method("KBinsDiscretizer", "inverse_transform", :d, _NO_TYPES)
+const _M_KBinsDiscretizer_inverse_transform = _Method("KBinsDiscretizer", "inverse_transform", :d, _NO_TYPES; x_table = true)
 inverse_transform(model::KBinsDiscretizer, X; kwargs...) = _apply(model, _M_KBinsDiscretizer_inverse_transform, X, nothing, nothing, kwargs)
 export KBinsDiscretizer
 
@@ -14799,6 +15053,8 @@ const _T_SplineTransformer = Dict{String,String}("knots" => "str|array|list")
 Generate B-spline basis features for each feature.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_knots` (default `5`): Number of base knots, at least 2 (``ValueError`` otherwise).
@@ -14828,11 +15084,11 @@ _param_names(::Type{Estimator{:SplineTransformer}}) = ("n_knots", "degree", "kno
 _tree_params(::Type{Estimator{:SplineTransformer}}) = ("knots",)
 _attribute_names(::Type{Estimator{:SplineTransformer}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("n_features_out_"), Symbol("bsplines_"))
 _methods(::Type{Estimator{:SplineTransformer}}) = ("fit", "transform", "fit_transform")
-const _M_SplineTransformer_fit = _Method("SplineTransformer", "fit", :none, _NO_TYPES)
+const _M_SplineTransformer_fit = _Method("SplineTransformer", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::SplineTransformer, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_SplineTransformer_fit, X, y, sample_weight, kwargs)
-const _M_SplineTransformer_transform = _Method("SplineTransformer", "transform", :k, _NO_TYPES)
+const _M_SplineTransformer_transform = _Method("SplineTransformer", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::SplineTransformer, X; kwargs...) = _apply(model, _M_SplineTransformer_transform, X, nothing, nothing, kwargs)
-const _M_SplineTransformer_fit_transform = _Method("SplineTransformer", "fit_transform", :k, _NO_TYPES)
+const _M_SplineTransformer_fit_transform = _Method("SplineTransformer", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::SplineTransformer, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_SplineTransformer_fit_transform, X, y, sample_weight, kwargs)
 export SplineTransformer
 
@@ -14843,6 +15099,8 @@ const _T_OrdinalEncoder = Dict{String,String}("categories" => "str|array|list")
 Encode numeric categorical features as integer codes.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `categories` (default `"auto"`): ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric).
@@ -14870,13 +15128,13 @@ _param_names(::Type{Estimator{:OrdinalEncoder}}) = ("categories", "dtype", "hand
 _tree_params(::Type{Estimator{:OrdinalEncoder}}) = ("categories",)
 _attribute_names(::Type{Estimator{:OrdinalEncoder}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("categories_"))
 _methods(::Type{Estimator{:OrdinalEncoder}}) = ("fit", "transform", "fit_transform", "inverse_transform")
-const _M_OrdinalEncoder_fit = _Method("OrdinalEncoder", "fit", :none, _NO_TYPES)
+const _M_OrdinalEncoder_fit = _Method("OrdinalEncoder", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::OrdinalEncoder, X, y = nothing; kwargs...) = _fit!(model, _M_OrdinalEncoder_fit, X, y, nothing, kwargs)
-const _M_OrdinalEncoder_transform = _Method("OrdinalEncoder", "transform", :d, _NO_TYPES)
+const _M_OrdinalEncoder_transform = _Method("OrdinalEncoder", "transform", :d, _NO_TYPES; x_table = true)
 transform(model::OrdinalEncoder, X; kwargs...) = _apply(model, _M_OrdinalEncoder_transform, X, nothing, nothing, kwargs)
-const _M_OrdinalEncoder_fit_transform = _Method("OrdinalEncoder", "fit_transform", :d, _NO_TYPES)
+const _M_OrdinalEncoder_fit_transform = _Method("OrdinalEncoder", "fit_transform", :d, _NO_TYPES; x_table = true)
 fit_transform!(model::OrdinalEncoder, X, y = nothing; kwargs...) = _fit!(model, _M_OrdinalEncoder_fit_transform, X, y, nothing, kwargs)
-const _M_OrdinalEncoder_inverse_transform = _Method("OrdinalEncoder", "inverse_transform", :d, _NO_TYPES)
+const _M_OrdinalEncoder_inverse_transform = _Method("OrdinalEncoder", "inverse_transform", :d, _NO_TYPES; x_table = true)
 inverse_transform(model::OrdinalEncoder, X; kwargs...) = _apply(model, _M_OrdinalEncoder_inverse_transform, X, nothing, nothing, kwargs)
 export OrdinalEncoder
 
@@ -14887,6 +15145,8 @@ const _T_OneHotEncoder = Dict{String,String}("categories" => "str|array|list", "
 Encode numeric categorical features as one-hot columns.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `categories` (default `"auto"`): ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric).
@@ -14916,13 +15176,13 @@ _param_names(::Type{Estimator{:OneHotEncoder}}) = ("categories", "drop", "sparse
 _tree_params(::Type{Estimator{:OneHotEncoder}}) = ("categories", "drop",)
 _attribute_names(::Type{Estimator{:OneHotEncoder}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("categories_"), Symbol("drop_idx_"))
 _methods(::Type{Estimator{:OneHotEncoder}}) = ("fit", "transform", "fit_transform", "inverse_transform")
-const _M_OneHotEncoder_fit = _Method("OneHotEncoder", "fit", :none, _NO_TYPES)
+const _M_OneHotEncoder_fit = _Method("OneHotEncoder", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::OneHotEncoder, X, y = nothing; kwargs...) = _fit!(model, _M_OneHotEncoder_fit, X, y, nothing, kwargs)
-const _M_OneHotEncoder_transform = _Method("OneHotEncoder", "transform", :k, _NO_TYPES)
+const _M_OneHotEncoder_transform = _Method("OneHotEncoder", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::OneHotEncoder, X; kwargs...) = _apply(model, _M_OneHotEncoder_transform, X, nothing, nothing, kwargs)
-const _M_OneHotEncoder_fit_transform = _Method("OneHotEncoder", "fit_transform", :k, _NO_TYPES)
+const _M_OneHotEncoder_fit_transform = _Method("OneHotEncoder", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::OneHotEncoder, X, y = nothing; kwargs...) = _fit!(model, _M_OneHotEncoder_fit_transform, X, y, nothing, kwargs)
-const _M_OneHotEncoder_inverse_transform = _Method("OneHotEncoder", "inverse_transform", :d, _NO_TYPES)
+const _M_OneHotEncoder_inverse_transform = _Method("OneHotEncoder", "inverse_transform", :d, _NO_TYPES; x_table = true)
 inverse_transform(model::OneHotEncoder, X; kwargs...) = _apply(model, _M_OneHotEncoder_inverse_transform, X, nothing, nothing, kwargs)
 export OneHotEncoder
 
@@ -14933,6 +15193,8 @@ const _T_TargetEncoder = Dict{String,String}("categories" => "str|array|list")
 Encode numeric categorical features by the target mean of each category.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `categories` (default `"auto"`): ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric).
@@ -14964,11 +15226,11 @@ _param_names(::Type{Estimator{:TargetEncoder}}) = ("categories", "target_type", 
 _tree_params(::Type{Estimator{:TargetEncoder}}) = ("categories",)
 _attribute_names(::Type{Estimator{:TargetEncoder}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("classes_"), Symbol("target_type_"), Symbol("target_mean_"), Symbol("categories_"), Symbol("encodings_"))
 _methods(::Type{Estimator{:TargetEncoder}}) = ("fit", "transform", "fit_transform")
-const _M_TargetEncoder_fit = _Method("TargetEncoder", "fit", :none, _NO_TYPES)
+const _M_TargetEncoder_fit = _Method("TargetEncoder", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::TargetEncoder, X, y = nothing; kwargs...) = _fit!(model, _M_TargetEncoder_fit, X, y, nothing, kwargs)
-const _M_TargetEncoder_transform = _Method("TargetEncoder", "transform", :k, _NO_TYPES)
+const _M_TargetEncoder_transform = _Method("TargetEncoder", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::TargetEncoder, X; kwargs...) = _apply(model, _M_TargetEncoder_transform, X, nothing, nothing, kwargs)
-const _M_TargetEncoder_fit_transform = _Method("TargetEncoder", "fit_transform", :k, _NO_TYPES)
+const _M_TargetEncoder_fit_transform = _Method("TargetEncoder", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::TargetEncoder, X, y = nothing; kwargs...) = _fit!(model, _M_TargetEncoder_fit_transform, X, y, nothing, kwargs)
 export TargetEncoder
 
@@ -14978,6 +15240,8 @@ export TargetEncoder
 Apply ``log(1 + x)`` to every value.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `base` (default `nothing`): The logarithm's base; None is the natural logarithm.
@@ -14996,11 +15260,11 @@ _model_file(::Type{Estimator{:Log1pTransformer}}) = false
 _param_names(::Type{Estimator{:Log1pTransformer}}) = ("base", "device")
 _attribute_names(::Type{Estimator{:Log1pTransformer}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:Log1pTransformer}}) = ("fit", "transform", "fit_transform")
-const _M_Log1pTransformer_fit = _Method("Log1pTransformer", "fit", :none, _NO_TYPES; sparse_out = true)
+const _M_Log1pTransformer_fit = _Method("Log1pTransformer", "fit", :none, _NO_TYPES; x_table = true, sparse_out = true)
 fit!(model::Log1pTransformer, X, y = nothing; kwargs...) = _fit!(model, _M_Log1pTransformer_fit, X, y, nothing, kwargs)
-const _M_Log1pTransformer_transform = _Method("Log1pTransformer", "transform", :d, _NO_TYPES; sparse_out = true)
+const _M_Log1pTransformer_transform = _Method("Log1pTransformer", "transform", :d, _NO_TYPES; x_table = true, sparse_out = true)
 transform(model::Log1pTransformer, X; kwargs...) = _apply(model, _M_Log1pTransformer_transform, X, nothing, nothing, kwargs)
-const _M_Log1pTransformer_fit_transform = _Method("Log1pTransformer", "fit_transform", :d, _NO_TYPES; sparse_out = true)
+const _M_Log1pTransformer_fit_transform = _Method("Log1pTransformer", "fit_transform", :d, _NO_TYPES; x_table = true, sparse_out = true)
 fit_transform!(model::Log1pTransformer, X, y = nothing; kwargs...) = _fit!(model, _M_Log1pTransformer_fit_transform, X, y, nothing, kwargs)
 export Log1pTransformer
 
@@ -15010,6 +15274,8 @@ export Log1pTransformer
 Apply ``asinh(x / cofactor)`` to every value, the standard cytometry transform.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `cofactor` (default `5.0`): Every value is divided by ``cofactor`` before the arcsinh.
@@ -15028,13 +15294,13 @@ _model_file(::Type{Estimator{:ArcsinhTransformer}}) = false
 _param_names(::Type{Estimator{:ArcsinhTransformer}}) = ("cofactor", "device")
 _attribute_names(::Type{Estimator{:ArcsinhTransformer}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:ArcsinhTransformer}}) = ("fit", "transform", "fit_transform", "inverse_transform")
-const _M_ArcsinhTransformer_fit = _Method("ArcsinhTransformer", "fit", :none, _NO_TYPES; sparse_out = true)
+const _M_ArcsinhTransformer_fit = _Method("ArcsinhTransformer", "fit", :none, _NO_TYPES; x_table = true, sparse_out = true)
 fit!(model::ArcsinhTransformer, X, y = nothing; kwargs...) = _fit!(model, _M_ArcsinhTransformer_fit, X, y, nothing, kwargs)
-const _M_ArcsinhTransformer_transform = _Method("ArcsinhTransformer", "transform", :d, _NO_TYPES; sparse_out = true)
+const _M_ArcsinhTransformer_transform = _Method("ArcsinhTransformer", "transform", :d, _NO_TYPES; x_table = true, sparse_out = true)
 transform(model::ArcsinhTransformer, X; kwargs...) = _apply(model, _M_ArcsinhTransformer_transform, X, nothing, nothing, kwargs)
-const _M_ArcsinhTransformer_fit_transform = _Method("ArcsinhTransformer", "fit_transform", :d, _NO_TYPES; sparse_out = true)
+const _M_ArcsinhTransformer_fit_transform = _Method("ArcsinhTransformer", "fit_transform", :d, _NO_TYPES; x_table = true, sparse_out = true)
 fit_transform!(model::ArcsinhTransformer, X, y = nothing; kwargs...) = _fit!(model, _M_ArcsinhTransformer_fit_transform, X, y, nothing, kwargs)
-const _M_ArcsinhTransformer_inverse_transform = _Method("ArcsinhTransformer", "inverse_transform", :d, _NO_TYPES; sparse_out = true)
+const _M_ArcsinhTransformer_inverse_transform = _Method("ArcsinhTransformer", "inverse_transform", :d, _NO_TYPES; x_table = true, sparse_out = true)
 inverse_transform(model::ArcsinhTransformer, X; kwargs...) = _apply(model, _M_ArcsinhTransformer_inverse_transform, X, nothing, nothing, kwargs)
 export ArcsinhTransformer
 
@@ -15045,6 +15311,8 @@ const _T_TotalCountNormalizer = Dict{String,String}("columns" => "array|None")
 Scale each row so that its total equals ``target_sum``.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `target_sum` (default `nothing`): The total every row is scaled to.
@@ -15070,11 +15338,11 @@ _param_types(::Type{Estimator{:TotalCountNormalizer}}) = _T_TotalCountNormalizer
 _param_names(::Type{Estimator{:TotalCountNormalizer}}) = ("target_sum", "columns", "exclude_highly_expressed", "max_fraction", "device")
 _attribute_names(::Type{Estimator{:TotalCountNormalizer}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("target_sum_"), Symbol("excluded_"))
 _methods(::Type{Estimator{:TotalCountNormalizer}}) = ("fit", "transform", "fit_transform")
-const _M_TotalCountNormalizer_fit = _Method("TotalCountNormalizer", "fit", :none, _NO_TYPES; sparse_out = true)
+const _M_TotalCountNormalizer_fit = _Method("TotalCountNormalizer", "fit", :none, _NO_TYPES; x_table = true, sparse_out = true)
 fit!(model::TotalCountNormalizer, X, y = nothing; kwargs...) = _fit!(model, _M_TotalCountNormalizer_fit, X, y, nothing, kwargs)
-const _M_TotalCountNormalizer_transform = _Method("TotalCountNormalizer", "transform", :d, _NO_TYPES; sparse_out = true)
+const _M_TotalCountNormalizer_transform = _Method("TotalCountNormalizer", "transform", :d, _NO_TYPES; x_table = true, sparse_out = true)
 transform(model::TotalCountNormalizer, X; kwargs...) = _apply(model, _M_TotalCountNormalizer_transform, X, nothing, nothing, kwargs)
-const _M_TotalCountNormalizer_fit_transform = _Method("TotalCountNormalizer", "fit_transform", :d, _NO_TYPES; sparse_out = true)
+const _M_TotalCountNormalizer_fit_transform = _Method("TotalCountNormalizer", "fit_transform", :d, _NO_TYPES; x_table = true, sparse_out = true)
 fit_transform!(model::TotalCountNormalizer, X, y = nothing; kwargs...) = _fit!(model, _M_TotalCountNormalizer_fit_transform, X, y, nothing, kwargs)
 export TotalCountNormalizer
 
@@ -15084,6 +15352,8 @@ export TotalCountNormalizer
 Standardize each column with its sample standard deviation and clip large values.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `zero_center` (default `true`): Subtract each column's mean before scaling.
@@ -15108,11 +15378,11 @@ _model_file(::Type{Estimator{:ClippedStandardScaler}}) = false
 _param_names(::Type{Estimator{:ClippedStandardScaler}}) = ("zero_center", "max_value", "device")
 _attribute_names(::Type{Estimator{:ClippedStandardScaler}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("n_samples_seen_"), Symbol("mean_"), Symbol("scale_"), Symbol("std_"), Symbol("var_"))
 _methods(::Type{Estimator{:ClippedStandardScaler}}) = ("fit", "transform", "fit_transform")
-const _M_ClippedStandardScaler_fit = _Method("ClippedStandardScaler", "fit", :none, _NO_TYPES; sparse_out = true)
+const _M_ClippedStandardScaler_fit = _Method("ClippedStandardScaler", "fit", :none, _NO_TYPES; x_table = true, sparse_out = true)
 fit!(model::ClippedStandardScaler, X, y = nothing; kwargs...) = _fit!(model, _M_ClippedStandardScaler_fit, X, y, nothing, kwargs)
-const _M_ClippedStandardScaler_transform = _Method("ClippedStandardScaler", "transform", :d, _NO_TYPES; sparse_out = true)
+const _M_ClippedStandardScaler_transform = _Method("ClippedStandardScaler", "transform", :d, _NO_TYPES; x_table = true, sparse_out = true)
 transform(model::ClippedStandardScaler, X; kwargs...) = _apply(model, _M_ClippedStandardScaler_transform, X, nothing, nothing, kwargs)
-const _M_ClippedStandardScaler_fit_transform = _Method("ClippedStandardScaler", "fit_transform", :d, _NO_TYPES; sparse_out = true)
+const _M_ClippedStandardScaler_fit_transform = _Method("ClippedStandardScaler", "fit_transform", :d, _NO_TYPES; x_table = true, sparse_out = true)
 fit_transform!(model::ClippedStandardScaler, X, y = nothing; kwargs...) = _fit!(model, _M_ClippedStandardScaler_fit_transform, X, y, nothing, kwargs)
 export ClippedStandardScaler
 
@@ -15122,6 +15392,8 @@ export ClippedStandardScaler
 Remove the part of every column explained by covariates.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `device` (default `nothing`): Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
@@ -15144,11 +15416,11 @@ _model_file(::Type{Estimator{:RegressOut}}) = false
 _param_names(::Type{Estimator{:RegressOut}}) = ("device",)
 _attribute_names(::Type{Estimator{:RegressOut}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("n_covariates_"), Symbol("covariate_mean_"), Symbol("covariate_scale_"), Symbol("mean_"), Symbol("coef_"))
 _methods(::Type{Estimator{:RegressOut}}) = ("fit", "transform", "fit_transform")
-const _M_RegressOut_fit = _Method("RegressOut", "fit", :none, _NO_TYPES)
+const _M_RegressOut_fit = _Method("RegressOut", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::RegressOut, X, y = nothing; kwargs...) = _fit!(model, _M_RegressOut_fit, X, y, nothing, kwargs)
-const _M_RegressOut_transform = _Method("RegressOut", "transform", :d, _NO_TYPES)
+const _M_RegressOut_transform = _Method("RegressOut", "transform", :d, _NO_TYPES; x_table = true)
 transform(model::RegressOut, X, y = nothing; kwargs...) = _apply(model, _M_RegressOut_transform, X, y, nothing, kwargs)
-const _M_RegressOut_fit_transform = _Method("RegressOut", "fit_transform", :d, _NO_TYPES)
+const _M_RegressOut_fit_transform = _Method("RegressOut", "fit_transform", :d, _NO_TYPES; x_table = true)
 fit_transform!(model::RegressOut, X, y = nothing; kwargs...) = _fit!(model, _M_RegressOut_fit_transform, X, y, nothing, kwargs)
 export RegressOut
 
@@ -15158,6 +15430,8 @@ export RegressOut
 Keep the most variable genes of a single-cell count matrix.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `flavor` (default `"seurat"`): ``'seurat'`` and ``'cell_ranger'`` expect log-transformed data and rank genes by their dispersion normalized within bins of similar mean; ``'seurat_v3'`` expects raw counts and ranks genes by their variance after a loess fit of variance on mean. One of: "seurat", "cell_ranger", "seurat_v3".
@@ -15192,11 +15466,11 @@ _model_file(::Type{Estimator{:HighlyVariableGenes}}) = false
 _param_names(::Type{Estimator{:HighlyVariableGenes}}) = ("flavor", "n_top_genes", "min_mean", "max_mean", "min_disp", "max_disp", "span", "n_bins", "device")
 _attribute_names(::Type{Estimator{:HighlyVariableGenes}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("n_highly_variable_"), Symbol("means_"), Symbol("dispersions_"), Symbol("dispersions_norm_"), Symbol("variances_"), Symbol("variances_norm_"), Symbol("highly_variable_rank_"), Symbol("highly_variable_"), Symbol("highly_variable_nbatches_"))
 _methods(::Type{Estimator{:HighlyVariableGenes}}) = ("fit", "transform", "fit_transform")
-const _M_HighlyVariableGenes_fit = _Method("HighlyVariableGenes", "fit", :none, _NO_TYPES)
+const _M_HighlyVariableGenes_fit = _Method("HighlyVariableGenes", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::HighlyVariableGenes, X, y = nothing; kwargs...) = _fit!(model, _M_HighlyVariableGenes_fit, X, y, nothing, kwargs)
-const _M_HighlyVariableGenes_transform = _Method("HighlyVariableGenes", "transform", :k, _NO_TYPES; sparse_out = true)
+const _M_HighlyVariableGenes_transform = _Method("HighlyVariableGenes", "transform", :k, _NO_TYPES; x_table = true, sparse_out = true)
 transform(model::HighlyVariableGenes, X; kwargs...) = _apply(model, _M_HighlyVariableGenes_transform, X, nothing, nothing, kwargs)
-const _M_HighlyVariableGenes_fit_transform = _Method("HighlyVariableGenes", "fit_transform", :k, _NO_TYPES; sparse_out = true)
+const _M_HighlyVariableGenes_fit_transform = _Method("HighlyVariableGenes", "fit_transform", :k, _NO_TYPES; x_table = true, sparse_out = true)
 fit_transform!(model::HighlyVariableGenes, X, y = nothing; kwargs...) = _fit!(model, _M_HighlyVariableGenes_fit_transform, X, y, nothing, kwargs)
 export HighlyVariableGenes
 
@@ -15274,6 +15548,8 @@ Convert sets of labels to a binary indicator matrix.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `classes` (default `nothing`): Class labels in the order of the output columns; None uses the sorted union of all labels in fit.
 - `sparse_output` (default `false`): Must be False; True raises ``NotImplementedError``.
@@ -15293,13 +15569,13 @@ _param_types(::Type{Estimator{:MultiLabelBinarizer}}) = _T_MultiLabelBinarizer
 _param_names(::Type{Estimator{:MultiLabelBinarizer}}) = ("classes", "sparse_output", "device")
 _attribute_names(::Type{Estimator{:MultiLabelBinarizer}}) = (Symbol("numeric_mode_"), Symbol("classes_"))
 _methods(::Type{Estimator{:MultiLabelBinarizer}}) = ("fit", "transform", "fit_transform", "inverse_transform")
-const _M_MultiLabelBinarizer_fit = _Method("MultiLabelBinarizer", "fit", :none, _NO_TYPES)
+const _M_MultiLabelBinarizer_fit = _Method("MultiLabelBinarizer", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::MultiLabelBinarizer, X, y = nothing; kwargs...) = _fit!(model, _M_MultiLabelBinarizer_fit, X, y, nothing, kwargs)
-const _M_MultiLabelBinarizer_transform = _Method("MultiLabelBinarizer", "transform", :k, _NO_TYPES)
+const _M_MultiLabelBinarizer_transform = _Method("MultiLabelBinarizer", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::MultiLabelBinarizer, X, y = nothing; kwargs...) = _apply(model, _M_MultiLabelBinarizer_transform, X, y, nothing, kwargs)
-const _M_MultiLabelBinarizer_fit_transform = _Method("MultiLabelBinarizer", "fit_transform", :k, _NO_TYPES)
+const _M_MultiLabelBinarizer_fit_transform = _Method("MultiLabelBinarizer", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::MultiLabelBinarizer, X, y = nothing; kwargs...) = _fit!(model, _M_MultiLabelBinarizer_fit_transform, X, y, nothing, kwargs)
-const _M_MultiLabelBinarizer_inverse_transform = _Method("MultiLabelBinarizer", "inverse_transform", :none, _NO_TYPES; call = :result, outputs = String["labels", "counts"])
+const _M_MultiLabelBinarizer_inverse_transform = _Method("MultiLabelBinarizer", "inverse_transform", :none, _NO_TYPES; call = :result, outputs = String["labels", "counts"], x_table = true)
 inverse_transform(model::MultiLabelBinarizer, X; kwargs...) = _apply(model, _M_MultiLabelBinarizer_inverse_transform, X, nothing, nothing, kwargs)
 export MultiLabelBinarizer
 
@@ -15310,6 +15586,8 @@ const _T_Scrublet = Dict{String,String}("gene_mask" => "array|None")
 Detect doublets (two cells captured as one) in a single-cell count matrix.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `sim_doublet_ratio` (default `2.0`): Simulated doublets per observed cell.
@@ -15350,9 +15628,9 @@ _param_types(::Type{Estimator{:Scrublet}}) = _T_Scrublet
 _param_names(::Type{Estimator{:Scrublet}}) = ("sim_doublet_ratio", "n_neighbors", "expected_doublet_rate", "stdev_doublet_rate", "n_prin_comps", "gene_mask", "log_transform", "threshold", "random_state", "device")
 _attribute_names(::Type{Estimator{:Scrublet}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("threshold_"), Symbol("detected_doublet_rate_"), Symbol("detectable_doublet_fraction_"), Symbol("overall_doublet_rate_"), Symbol("n_neighbors_"), Symbol("doublet_scores_"), Symbol("doublet_errors_"), Symbol("doublet_scores_sim_"), Symbol("doublet_errors_sim_"), Symbol("z_scores_"), Symbol("doublet_parents_"), Symbol("predicted_doublets_"))
 _methods(::Type{Estimator{:Scrublet}}) = ("fit", "fit_predict")
-const _M_Scrublet_fit = _Method("Scrublet", "fit", :none, _NO_TYPES)
+const _M_Scrublet_fit = _Method("Scrublet", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::Scrublet, X, y = nothing; kwargs...) = _fit!(model, _M_Scrublet_fit, X, y, nothing, kwargs)
-const _M_Scrublet_fit_predict = _Method("Scrublet", "fit_predict", :one, _NO_TYPES)
+const _M_Scrublet_fit_predict = _Method("Scrublet", "fit_predict", :one, _NO_TYPES; x_table = true)
 fit_predict!(model::Scrublet, X, y = nothing; kwargs...) = _fit!(model, _M_Scrublet_fit_predict, X, y, nothing, kwargs)
 export Scrublet
 
@@ -15449,6 +15727,8 @@ Standardize features by removing the mean and scaling to unit variance.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `copy` (default `true`): If False, transform in place when `X` is already a writable C-contiguous float32 buffer.
 - `with_mean` (default `true`): Center the data before scaling.
@@ -15472,11 +15752,11 @@ const StandardScaler = Estimator{:StandardScaler}
 _param_names(::Type{Estimator{:StandardScaler}}) = ("copy", "with_mean", "with_std", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:StandardScaler}}) = (Symbol("n_features_in_"), Symbol("mean_"), Symbol("var_"), Symbol("scale_"), Symbol("n_samples_seen_"), Symbol("numeric_mode_"))
 _methods(::Type{Estimator{:StandardScaler}}) = ("fit", "fit_transform", "partial_fit")
-const _M_StandardScaler_fit = _Method("StandardScaler", "fit", :none, _NO_TYPES)
+const _M_StandardScaler_fit = _Method("StandardScaler", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::StandardScaler, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_StandardScaler_fit, X, y, sample_weight, kwargs)
-const _M_StandardScaler_fit_transform = _Method("StandardScaler", "fit_transform", :d, _NO_TYPES)
+const _M_StandardScaler_fit_transform = _Method("StandardScaler", "fit_transform", :d, _NO_TYPES; x_table = true)
 fit_transform!(model::StandardScaler, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_StandardScaler_fit_transform, X, y, sample_weight, kwargs)
-const _M_StandardScaler_partial_fit = _Method("StandardScaler", "partial_fit", :none, _NO_TYPES)
+const _M_StandardScaler_partial_fit = _Method("StandardScaler", "partial_fit", :none, _NO_TYPES; x_table = true)
 partial_fit!(model::StandardScaler, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_StandardScaler_partial_fit, X, y, sample_weight, kwargs)
 export StandardScaler
 
@@ -15487,6 +15767,8 @@ const _T_MinMaxScaler = Dict{String,String}("feature_range" => "tuple")
 Scale each feature to a given range.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `feature_range` (default `[0, 1]`): Target range `(min, max)`; both finite in float32, with `min < max` after rounding.
@@ -15517,15 +15799,15 @@ _param_types(::Type{Estimator{:MinMaxScaler}}) = _T_MinMaxScaler
 _param_names(::Type{Estimator{:MinMaxScaler}}) = ("feature_range", "copy", "clip", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:MinMaxScaler}}) = (Symbol("n_features_in_"), Symbol("n_samples_seen_"), Symbol("data_min_"), Symbol("data_max_"), Symbol("data_range_"), Symbol("scale_"), Symbol("min_"), Symbol("clip_"), Symbol("feature_range_"), Symbol("numeric_mode_"))
 _methods(::Type{Estimator{:MinMaxScaler}}) = ("fit", "transform", "fit_transform", "inverse_transform", "partial_fit")
-const _M_MinMaxScaler_fit = _Method("MinMaxScaler", "fit", :none, _NO_TYPES)
+const _M_MinMaxScaler_fit = _Method("MinMaxScaler", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::MinMaxScaler, X, y = nothing; kwargs...) = _fit!(model, _M_MinMaxScaler_fit, X, y, nothing, kwargs)
-const _M_MinMaxScaler_transform = _Method("MinMaxScaler", "transform", :d, _NO_TYPES)
+const _M_MinMaxScaler_transform = _Method("MinMaxScaler", "transform", :d, _NO_TYPES; x_table = true)
 transform(model::MinMaxScaler, X; kwargs...) = _apply(model, _M_MinMaxScaler_transform, X, nothing, nothing, kwargs)
-const _M_MinMaxScaler_fit_transform = _Method("MinMaxScaler", "fit_transform", :d, _NO_TYPES)
+const _M_MinMaxScaler_fit_transform = _Method("MinMaxScaler", "fit_transform", :d, _NO_TYPES; x_table = true)
 fit_transform!(model::MinMaxScaler, X, y = nothing; kwargs...) = _fit!(model, _M_MinMaxScaler_fit_transform, X, y, nothing, kwargs)
-const _M_MinMaxScaler_inverse_transform = _Method("MinMaxScaler", "inverse_transform", :d, _NO_TYPES)
+const _M_MinMaxScaler_inverse_transform = _Method("MinMaxScaler", "inverse_transform", :d, _NO_TYPES; x_table = true)
 inverse_transform(model::MinMaxScaler, X; kwargs...) = _apply(model, _M_MinMaxScaler_inverse_transform, X, nothing, nothing, kwargs)
-const _M_MinMaxScaler_partial_fit = _Method("MinMaxScaler", "partial_fit", :none, _NO_TYPES)
+const _M_MinMaxScaler_partial_fit = _Method("MinMaxScaler", "partial_fit", :none, _NO_TYPES; x_table = true)
 partial_fit!(model::MinMaxScaler, X, y = nothing; kwargs...) = _fit!(model, _M_MinMaxScaler_partial_fit, X, y, nothing, kwargs)
 export MinMaxScaler
 
@@ -15579,6 +15861,8 @@ Feature selector that removes low-variance features.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `threshold` (default `0.0`): Columns with variance at or below this are removed.
 - `device` (default `nothing`): Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
@@ -15597,11 +15881,11 @@ _model_file(::Type{Estimator{:VarianceThreshold}}) = false
 _param_names(::Type{Estimator{:VarianceThreshold}}) = ("threshold", "device")
 _attribute_names(::Type{Estimator{:VarianceThreshold}}) = (Symbol("n_features_in_"), Symbol("numeric_mode_"), Symbol("variances_"))
 _methods(::Type{Estimator{:VarianceThreshold}}) = ("fit", "transform", "fit_transform")
-const _M_VarianceThreshold_fit = _Method("VarianceThreshold", "fit", :none, _NO_TYPES)
+const _M_VarianceThreshold_fit = _Method("VarianceThreshold", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::VarianceThreshold, X, y = nothing; kwargs...) = _fit!(model, _M_VarianceThreshold_fit, X, y, nothing, kwargs)
-const _M_VarianceThreshold_transform = _Method("VarianceThreshold", "transform", :k, _NO_TYPES)
+const _M_VarianceThreshold_transform = _Method("VarianceThreshold", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::VarianceThreshold, X; kwargs...) = _apply(model, _M_VarianceThreshold_transform, X, nothing, nothing, kwargs)
-const _M_VarianceThreshold_fit_transform = _Method("VarianceThreshold", "fit_transform", :k, _NO_TYPES)
+const _M_VarianceThreshold_fit_transform = _Method("VarianceThreshold", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::VarianceThreshold, X, y = nothing; kwargs...) = _fit!(model, _M_VarianceThreshold_fit_transform, X, y, nothing, kwargs)
 export VarianceThreshold
 
@@ -15611,6 +15895,8 @@ export VarianceThreshold
 Select the features with the ``k`` highest scores.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `score_func` (default `"f_classif"`): One of the scoring functions above, called as ``score_func(X, y)`` with its defaults. One of: "f_classif", "chi2", "f_regression", "r_regression", "mutual_info_classif", "mutual_info_regression".
@@ -15632,11 +15918,11 @@ _model_file(::Type{Estimator{:SelectKBest}}) = false
 _param_names(::Type{Estimator{:SelectKBest}}) = ("score_func", "k", "device")
 _attribute_names(::Type{Estimator{:SelectKBest}}) = (Symbol("n_features_in_"), Symbol("numeric_mode_"), Symbol("scores_"), Symbol("pvalues_"))
 _methods(::Type{Estimator{:SelectKBest}}) = ("fit", "transform", "fit_transform")
-const _M_SelectKBest_fit = _Method("SelectKBest", "fit", :none, _NO_TYPES)
+const _M_SelectKBest_fit = _Method("SelectKBest", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::SelectKBest, X, y = nothing; kwargs...) = _fit!(model, _M_SelectKBest_fit, X, y, nothing, kwargs)
-const _M_SelectKBest_transform = _Method("SelectKBest", "transform", :k, _NO_TYPES)
+const _M_SelectKBest_transform = _Method("SelectKBest", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::SelectKBest, X; kwargs...) = _apply(model, _M_SelectKBest_transform, X, nothing, nothing, kwargs)
-const _M_SelectKBest_fit_transform = _Method("SelectKBest", "fit_transform", :k, _NO_TYPES)
+const _M_SelectKBest_fit_transform = _Method("SelectKBest", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::SelectKBest, X, y = nothing; kwargs...) = _fit!(model, _M_SelectKBest_fit_transform, X, y, nothing, kwargs)
 export SelectKBest
 
@@ -15646,6 +15932,8 @@ export SelectKBest
 Bootstrap or auxiliary particle filter on a built-in state-space model.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `model` (default `nothing`): The state-space model: a LinearGauss, MVLinearGauss, StochVol, BearingsOnly or UserStateSpace specification.
@@ -15680,7 +15968,7 @@ _readings(::Type{Estimator{:ParticleFilter}}) = Dict{String,String}("model" => "
 _param_names(::Type{Estimator{:ParticleFilter}}) = ("model", "N", "resampling", "ESSrmin", "auxiliary", "store_history", "verbose", "qmc", "collect", "random_state", "device")
 _attribute_names(::Type{Estimator{:ParticleFilter}}) = (Symbol("logLt_"), Symbol("logLts_"), Symbol("ESSs_"), Symbol("rs_flags_"), Symbol("means_"), Symbol("vars_"), Symbol("X_"), Symbol("lw_"))
 _methods(::Type{Estimator{:ParticleFilter}}) = ("filter",)
-const _M_ParticleFilter_filter = _Method("ParticleFilter", "filter", :none, _NO_TYPES)
+const _M_ParticleFilter_filter = _Method("ParticleFilter", "filter", :none, _NO_TYPES; x_table = true)
 Base.filter!(model::ParticleFilter, X, y = nothing; kwargs...) = _fit!(model, _M_ParticleFilter_filter, X, y, nothing, kwargs)
 export ParticleFilter
 
@@ -15822,6 +16110,8 @@ LSTM sequence regressor: recurrent layers under a linear head.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `hidden_size` (default `16`): Size of the hidden state of each recurrent layer.
 - `num_layers` (default `1`): Number of stacked recurrent layers.
@@ -15872,9 +16162,9 @@ _readings(::Type{Estimator{:LSTMRegressor}}) = Dict{String,String}("lr_schedule"
 _param_names(::Type{Estimator{:LSTMRegressor}}) = ("hidden_size", "num_layers", "optimizer", "learning_rate", "batch_size", "max_epochs", "shuffle", "random_state", "optimizer_options", "nonlinearity", "numeric_mode", "predict_chunk", "lr_schedule", "output", "bidirectional", "dropout", "bias", "clip_grad_norm", "class_weight", "early_stopping", "validation_fraction", "n_iter_no_change", "tol", "warm_start", "device")
 _attribute_names(::Type{Estimator{:LSTMRegressor}}) = (Symbol("n_iter_"), Symbol("n_timesteps_"), Symbol("params_"), Symbol("loss_curve_"), Symbol("validation_loss_"), Symbol("best_epoch_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LSTMRegressor}}) = ("fit", "partial_fit", "state_dict")
-const _M_LSTMRegressor_fit = _Method("LSTMRegressor", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
+const _M_LSTMRegressor_fit = _Method("LSTMRegressor", "fit", :none, _NO_TYPES; x_table = true, rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
 fit!(model::LSTMRegressor, args...; kwargs...) = _call_rich(model, _M_LSTMRegressor_fit, args, kwargs)
-const _M_LSTMRegressor_partial_fit = _Method("LSTMRegressor", "partial_fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("partial_fit", :self, "", "", false)], :core, false, Dict{String,String}()))
+const _M_LSTMRegressor_partial_fit = _Method("LSTMRegressor", "partial_fit", :none, _NO_TYPES; x_table = true, rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("partial_fit", :self, "", "", false)], :core, false, Dict{String,String}()))
 partial_fit!(model::LSTMRegressor, args...; kwargs...) = _call_rich(model, _M_LSTMRegressor_partial_fit, args, kwargs)
 const _M_LSTMRegressor_state_dict = _Method("LSTMRegressor", "state_dict", :none, _NO_TYPES; call = :result, outputs = String["params"])
 state_dict(model::LSTMRegressor; kwargs...) = _apply(model, _M_LSTMRegressor_state_dict, nothing, nothing, nothing, kwargs)
@@ -15887,6 +16177,8 @@ const _T_LSTMClassifier = Dict{String,String}("optimizer_options" => "dict|None"
 LSTM sequence classifier: recurrent layers under a linear head.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `hidden_size` (default `16`): Size of the hidden state of each recurrent layer.
@@ -15939,9 +16231,9 @@ _readings(::Type{Estimator{:LSTMClassifier}}) = Dict{String,String}("lr_schedule
 _param_names(::Type{Estimator{:LSTMClassifier}}) = ("hidden_size", "num_layers", "optimizer", "learning_rate", "batch_size", "max_epochs", "shuffle", "random_state", "optimizer_options", "nonlinearity", "numeric_mode", "predict_chunk", "lr_schedule", "output", "bidirectional", "dropout", "bias", "clip_grad_norm", "class_weight", "early_stopping", "validation_fraction", "n_iter_no_change", "tol", "warm_start", "device")
 _attribute_names(::Type{Estimator{:LSTMClassifier}}) = (Symbol("classes_"), Symbol("n_iter_"), Symbol("n_timesteps_"), Symbol("params_"), Symbol("loss_curve_"), Symbol("validation_loss_"), Symbol("best_epoch_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LSTMClassifier}}) = ("fit", "partial_fit", "state_dict")
-const _M_LSTMClassifier_fit = _Method("LSTMClassifier", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
+const _M_LSTMClassifier_fit = _Method("LSTMClassifier", "fit", :none, _NO_TYPES; x_table = true, rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
 fit!(model::LSTMClassifier, args...; kwargs...) = _call_rich(model, _M_LSTMClassifier_fit, args, kwargs)
-const _M_LSTMClassifier_partial_fit = _Method("LSTMClassifier", "partial_fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("partial_fit", :self, "", "", false)], :core, false, Dict{String,String}()))
+const _M_LSTMClassifier_partial_fit = _Method("LSTMClassifier", "partial_fit", :none, _NO_TYPES; x_table = true, rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("partial_fit", :self, "", "", false)], :core, false, Dict{String,String}()))
 partial_fit!(model::LSTMClassifier, args...; kwargs...) = _call_rich(model, _M_LSTMClassifier_partial_fit, args, kwargs)
 const _M_LSTMClassifier_state_dict = _Method("LSTMClassifier", "state_dict", :none, _NO_TYPES; call = :result, outputs = String["params"])
 state_dict(model::LSTMClassifier; kwargs...) = _apply(model, _M_LSTMClassifier_state_dict, nothing, nothing, nothing, kwargs)
@@ -15954,6 +16246,8 @@ const _T_GRURegressor = Dict{String,String}("optimizer_options" => "dict|None", 
 GRU sequence regressor: recurrent layers under a linear head.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `hidden_size` (default `16`): Size of the hidden state of each recurrent layer.
@@ -16005,9 +16299,9 @@ _readings(::Type{Estimator{:GRURegressor}}) = Dict{String,String}("lr_schedule" 
 _param_names(::Type{Estimator{:GRURegressor}}) = ("hidden_size", "num_layers", "optimizer", "learning_rate", "batch_size", "max_epochs", "shuffle", "random_state", "optimizer_options", "nonlinearity", "numeric_mode", "predict_chunk", "lr_schedule", "output", "bidirectional", "dropout", "bias", "clip_grad_norm", "class_weight", "early_stopping", "validation_fraction", "n_iter_no_change", "tol", "warm_start", "device")
 _attribute_names(::Type{Estimator{:GRURegressor}}) = (Symbol("n_iter_"), Symbol("n_timesteps_"), Symbol("params_"), Symbol("loss_curve_"), Symbol("validation_loss_"), Symbol("best_epoch_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:GRURegressor}}) = ("fit", "partial_fit", "state_dict")
-const _M_GRURegressor_fit = _Method("GRURegressor", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
+const _M_GRURegressor_fit = _Method("GRURegressor", "fit", :none, _NO_TYPES; x_table = true, rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
 fit!(model::GRURegressor, args...; kwargs...) = _call_rich(model, _M_GRURegressor_fit, args, kwargs)
-const _M_GRURegressor_partial_fit = _Method("GRURegressor", "partial_fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("partial_fit", :self, "", "", false)], :core, false, Dict{String,String}()))
+const _M_GRURegressor_partial_fit = _Method("GRURegressor", "partial_fit", :none, _NO_TYPES; x_table = true, rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("partial_fit", :self, "", "", false)], :core, false, Dict{String,String}()))
 partial_fit!(model::GRURegressor, args...; kwargs...) = _call_rich(model, _M_GRURegressor_partial_fit, args, kwargs)
 const _M_GRURegressor_state_dict = _Method("GRURegressor", "state_dict", :none, _NO_TYPES; call = :result, outputs = String["params"])
 state_dict(model::GRURegressor; kwargs...) = _apply(model, _M_GRURegressor_state_dict, nothing, nothing, nothing, kwargs)
@@ -16020,6 +16314,8 @@ const _T_GRUClassifier = Dict{String,String}("optimizer_options" => "dict|None",
 GRU sequence classifier: recurrent layers under a linear head.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `hidden_size` (default `16`): Size of the hidden state of each recurrent layer.
@@ -16072,9 +16368,9 @@ _readings(::Type{Estimator{:GRUClassifier}}) = Dict{String,String}("lr_schedule"
 _param_names(::Type{Estimator{:GRUClassifier}}) = ("hidden_size", "num_layers", "optimizer", "learning_rate", "batch_size", "max_epochs", "shuffle", "random_state", "optimizer_options", "nonlinearity", "numeric_mode", "predict_chunk", "lr_schedule", "output", "bidirectional", "dropout", "bias", "clip_grad_norm", "class_weight", "early_stopping", "validation_fraction", "n_iter_no_change", "tol", "warm_start", "device")
 _attribute_names(::Type{Estimator{:GRUClassifier}}) = (Symbol("classes_"), Symbol("n_iter_"), Symbol("n_timesteps_"), Symbol("params_"), Symbol("loss_curve_"), Symbol("validation_loss_"), Symbol("best_epoch_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:GRUClassifier}}) = ("fit", "partial_fit", "state_dict")
-const _M_GRUClassifier_fit = _Method("GRUClassifier", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
+const _M_GRUClassifier_fit = _Method("GRUClassifier", "fit", :none, _NO_TYPES; x_table = true, rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
 fit!(model::GRUClassifier, args...; kwargs...) = _call_rich(model, _M_GRUClassifier_fit, args, kwargs)
-const _M_GRUClassifier_partial_fit = _Method("GRUClassifier", "partial_fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("partial_fit", :self, "", "", false)], :core, false, Dict{String,String}()))
+const _M_GRUClassifier_partial_fit = _Method("GRUClassifier", "partial_fit", :none, _NO_TYPES; x_table = true, rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("partial_fit", :self, "", "", false)], :core, false, Dict{String,String}()))
 partial_fit!(model::GRUClassifier, args...; kwargs...) = _call_rich(model, _M_GRUClassifier_partial_fit, args, kwargs)
 const _M_GRUClassifier_state_dict = _Method("GRUClassifier", "state_dict", :none, _NO_TYPES; call = :result, outputs = String["params"])
 state_dict(model::GRUClassifier; kwargs...) = _apply(model, _M_GRUClassifier_state_dict, nothing, nothing, nothing, kwargs)
@@ -16087,6 +16383,8 @@ const _T_RNNRegressor = Dict{String,String}("optimizer_options" => "dict|None", 
 Elman RNN sequence regressor: recurrent layers under a linear head.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `hidden_size` (default `16`): Size of the hidden state of each recurrent layer.
@@ -16138,9 +16436,9 @@ _readings(::Type{Estimator{:RNNRegressor}}) = Dict{String,String}("lr_schedule" 
 _param_names(::Type{Estimator{:RNNRegressor}}) = ("hidden_size", "num_layers", "optimizer", "learning_rate", "batch_size", "max_epochs", "shuffle", "random_state", "optimizer_options", "nonlinearity", "numeric_mode", "predict_chunk", "lr_schedule", "output", "bidirectional", "dropout", "bias", "clip_grad_norm", "class_weight", "early_stopping", "validation_fraction", "n_iter_no_change", "tol", "warm_start", "device")
 _attribute_names(::Type{Estimator{:RNNRegressor}}) = (Symbol("n_iter_"), Symbol("n_timesteps_"), Symbol("params_"), Symbol("loss_curve_"), Symbol("validation_loss_"), Symbol("best_epoch_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:RNNRegressor}}) = ("fit", "partial_fit", "state_dict")
-const _M_RNNRegressor_fit = _Method("RNNRegressor", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
+const _M_RNNRegressor_fit = _Method("RNNRegressor", "fit", :none, _NO_TYPES; x_table = true, rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
 fit!(model::RNNRegressor, args...; kwargs...) = _call_rich(model, _M_RNNRegressor_fit, args, kwargs)
-const _M_RNNRegressor_partial_fit = _Method("RNNRegressor", "partial_fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("partial_fit", :self, "", "", false)], :core, false, Dict{String,String}()))
+const _M_RNNRegressor_partial_fit = _Method("RNNRegressor", "partial_fit", :none, _NO_TYPES; x_table = true, rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("partial_fit", :self, "", "", false)], :core, false, Dict{String,String}()))
 partial_fit!(model::RNNRegressor, args...; kwargs...) = _call_rich(model, _M_RNNRegressor_partial_fit, args, kwargs)
 const _M_RNNRegressor_state_dict = _Method("RNNRegressor", "state_dict", :none, _NO_TYPES; call = :result, outputs = String["params"])
 state_dict(model::RNNRegressor; kwargs...) = _apply(model, _M_RNNRegressor_state_dict, nothing, nothing, nothing, kwargs)
@@ -16153,6 +16451,8 @@ const _T_RNNClassifier = Dict{String,String}("optimizer_options" => "dict|None",
 Elman RNN sequence classifier: recurrent layers under a linear head.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `hidden_size` (default `16`): Size of the hidden state of each recurrent layer.
@@ -16205,9 +16505,9 @@ _readings(::Type{Estimator{:RNNClassifier}}) = Dict{String,String}("lr_schedule"
 _param_names(::Type{Estimator{:RNNClassifier}}) = ("hidden_size", "num_layers", "optimizer", "learning_rate", "batch_size", "max_epochs", "shuffle", "random_state", "optimizer_options", "nonlinearity", "numeric_mode", "predict_chunk", "lr_schedule", "output", "bidirectional", "dropout", "bias", "clip_grad_norm", "class_weight", "early_stopping", "validation_fraction", "n_iter_no_change", "tol", "warm_start", "device")
 _attribute_names(::Type{Estimator{:RNNClassifier}}) = (Symbol("classes_"), Symbol("n_iter_"), Symbol("n_timesteps_"), Symbol("params_"), Symbol("loss_curve_"), Symbol("validation_loss_"), Symbol("best_epoch_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:RNNClassifier}}) = ("fit", "partial_fit", "state_dict")
-const _M_RNNClassifier_fit = _Method("RNNClassifier", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
+const _M_RNNClassifier_fit = _Method("RNNClassifier", "fit", :none, _NO_TYPES; x_table = true, rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
 fit!(model::RNNClassifier, args...; kwargs...) = _call_rich(model, _M_RNNClassifier_fit, args, kwargs)
-const _M_RNNClassifier_partial_fit = _Method("RNNClassifier", "partial_fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("partial_fit", :self, "", "", false)], :core, false, Dict{String,String}()))
+const _M_RNNClassifier_partial_fit = _Method("RNNClassifier", "partial_fit", :none, _NO_TYPES; x_table = true, rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("partial_fit", :self, "", "", false)], :core, false, Dict{String,String}()))
 partial_fit!(model::RNNClassifier, args...; kwargs...) = _call_rich(model, _M_RNNClassifier_partial_fit, args, kwargs)
 const _M_RNNClassifier_state_dict = _Method("RNNClassifier", "state_dict", :none, _NO_TYPES; call = :result, outputs = String["params"])
 state_dict(model::RNNClassifier; kwargs...) = _apply(model, _M_RNNClassifier_state_dict, nothing, nothing, nothing, kwargs)
@@ -16220,6 +16520,8 @@ const _T_SGDClassifier = Dict{String,String}("class_weight" => "dict|str|None")
 Linear classifier fitted by stochastic gradient descent.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `loss` (default `"hinge"`): The loss; 'log_loss' also gives `predict_proba`. One of: "hinge", "log_loss", "modified_huber", "squared_hinge", "perceptron".
@@ -16266,15 +16568,15 @@ _param_types(::Type{Estimator{:SGDClassifier}}) = _T_SGDClassifier
 _param_names(::Type{Estimator{:SGDClassifier}}) = ("loss", "penalty", "alpha", "l1_ratio", "fit_intercept", "max_iter", "tol", "shuffle", "epsilon", "random_state", "learning_rate", "eta0", "power_t", "early_stopping", "n_iter_no_change", "class_weight", "average", "warm_start", "batch_size", "verbose", "n_jobs", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:SGDClassifier}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("t_"), Symbol("fit_loop_"), Symbol("classes_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SGDClassifier}}) = ("fit", "decision_function", "predict", "predict_proba", "score")
-const _M_SGDClassifier_fit = _Method("SGDClassifier", "fit", :none, _NO_TYPES)
+const _M_SGDClassifier_fit = _Method("SGDClassifier", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::SGDClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_SGDClassifier_fit, X, y, sample_weight, kwargs)
-const _M_SGDClassifier_decision_function = _Method("SGDClassifier", "decision_function", :t, _NO_TYPES)
+const _M_SGDClassifier_decision_function = _Method("SGDClassifier", "decision_function", :t, _NO_TYPES; x_table = true)
 decision_function(model::SGDClassifier, X; kwargs...) = _apply(model, _M_SGDClassifier_decision_function, X, nothing, nothing, kwargs)
-const _M_SGDClassifier_predict = _Method("SGDClassifier", "predict", :one, _NO_TYPES)
+const _M_SGDClassifier_predict = _Method("SGDClassifier", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::SGDClassifier, X; kwargs...) = _apply(model, _M_SGDClassifier_predict, X, nothing, nothing, kwargs)
-const _M_SGDClassifier_predict_proba = _Method("SGDClassifier", "predict_proba", :k, _NO_TYPES)
+const _M_SGDClassifier_predict_proba = _Method("SGDClassifier", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::SGDClassifier, X; kwargs...) = _apply(model, _M_SGDClassifier_predict_proba, X, nothing, nothing, kwargs)
-const _M_SGDClassifier_score = _Method("SGDClassifier", "score", :none, _NO_TYPES)
+const _M_SGDClassifier_score = _Method("SGDClassifier", "score", :none, _NO_TYPES; x_table = true)
 score(model::SGDClassifier, X, y = nothing; kwargs...) = _apply(model, _M_SGDClassifier_score, X, y, nothing, kwargs)
 export SGDClassifier
 
@@ -16284,6 +16586,8 @@ export SGDClassifier
 Linear regressor fitted by stochastic gradient descent.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `loss` (default `"squared_error"`): The loss. One of: "squared_error", "huber", "epsilon_insensitive", "squared_epsilon_insensitive".
@@ -16326,11 +16630,11 @@ _answers(::Type{Estimator{:SGDRegressor}}) = Dict{String,Tuple}("fit_loop_" => (
 _param_names(::Type{Estimator{:SGDRegressor}}) = ("loss", "penalty", "alpha", "l1_ratio", "fit_intercept", "max_iter", "tol", "shuffle", "epsilon", "random_state", "learning_rate", "eta0", "power_t", "early_stopping", "n_iter_no_change", "average", "warm_start", "batch_size", "verbose", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:SGDRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("t_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SGDRegressor}}) = ("fit", "predict", "score")
-const _M_SGDRegressor_fit = _Method("SGDRegressor", "fit", :none, _NO_TYPES)
+const _M_SGDRegressor_fit = _Method("SGDRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::SGDRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_SGDRegressor_fit, X, y, sample_weight, kwargs)
-const _M_SGDRegressor_predict = _Method("SGDRegressor", "predict", :one, _NO_TYPES)
+const _M_SGDRegressor_predict = _Method("SGDRegressor", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::SGDRegressor, X; kwargs...) = _apply(model, _M_SGDRegressor_predict, X, nothing, nothing, kwargs)
-const _M_SGDRegressor_score = _Method("SGDRegressor", "score", :none, _NO_TYPES)
+const _M_SGDRegressor_score = _Method("SGDRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::SGDRegressor, X, y = nothing; kwargs...) = _apply(model, _M_SGDRegressor_score, X, y, nothing, kwargs)
 export SGDRegressor
 
@@ -16341,6 +16645,8 @@ const _T_Perceptron = Dict{String,String}("class_weight" => "dict|str|None")
 The perceptron: a linear classifier updated on its mistakes.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `penalty` (default `nothing`): The regularization term (None: none). One of: "l2", "l1", "elasticnet".
@@ -16383,13 +16689,13 @@ _param_types(::Type{Estimator{:Perceptron}}) = _T_Perceptron
 _param_names(::Type{Estimator{:Perceptron}}) = ("penalty", "alpha", "l1_ratio", "fit_intercept", "max_iter", "tol", "shuffle", "verbose", "eta0", "n_jobs", "random_state", "early_stopping", "validation_fraction", "n_iter_no_change", "class_weight", "warm_start", "batch_size", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:Perceptron}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("t_"), Symbol("fit_loop_"), Symbol("classes_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:Perceptron}}) = ("fit", "decision_function", "predict", "score")
-const _M_Perceptron_fit = _Method("Perceptron", "fit", :none, _NO_TYPES)
+const _M_Perceptron_fit = _Method("Perceptron", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::Perceptron, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_Perceptron_fit, X, y, sample_weight, kwargs)
-const _M_Perceptron_decision_function = _Method("Perceptron", "decision_function", :t, _NO_TYPES)
+const _M_Perceptron_decision_function = _Method("Perceptron", "decision_function", :t, _NO_TYPES; x_table = true)
 decision_function(model::Perceptron, X; kwargs...) = _apply(model, _M_Perceptron_decision_function, X, nothing, nothing, kwargs)
-const _M_Perceptron_predict = _Method("Perceptron", "predict", :one, _NO_TYPES)
+const _M_Perceptron_predict = _Method("Perceptron", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::Perceptron, X; kwargs...) = _apply(model, _M_Perceptron_predict, X, nothing, nothing, kwargs)
-const _M_Perceptron_score = _Method("Perceptron", "score", :none, _NO_TYPES)
+const _M_Perceptron_score = _Method("Perceptron", "score", :none, _NO_TYPES; x_table = true)
 score(model::Perceptron, X, y = nothing; kwargs...) = _apply(model, _M_Perceptron_score, X, y, nothing, kwargs)
 export Perceptron
 
@@ -16400,6 +16706,8 @@ const _T_PassiveAggressiveClassifier = Dict{String,String}("class_weight" => "di
 Passive-aggressive linear classifier.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `C` (default `1.0`): The maximum step size (regularization).
@@ -16441,13 +16749,13 @@ _param_types(::Type{Estimator{:PassiveAggressiveClassifier}}) = _T_PassiveAggres
 _param_names(::Type{Estimator{:PassiveAggressiveClassifier}}) = ("C", "fit_intercept", "max_iter", "tol", "early_stopping", "validation_fraction", "n_iter_no_change", "shuffle", "verbose", "loss", "n_jobs", "random_state", "warm_start", "class_weight", "average", "batch_size", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:PassiveAggressiveClassifier}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("t_"), Symbol("fit_loop_"), Symbol("classes_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:PassiveAggressiveClassifier}}) = ("fit", "decision_function", "predict", "score")
-const _M_PassiveAggressiveClassifier_fit = _Method("PassiveAggressiveClassifier", "fit", :none, _NO_TYPES)
+const _M_PassiveAggressiveClassifier_fit = _Method("PassiveAggressiveClassifier", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::PassiveAggressiveClassifier, X, y = nothing; kwargs...) = _fit!(model, _M_PassiveAggressiveClassifier_fit, X, y, nothing, kwargs)
-const _M_PassiveAggressiveClassifier_decision_function = _Method("PassiveAggressiveClassifier", "decision_function", :t, _NO_TYPES)
+const _M_PassiveAggressiveClassifier_decision_function = _Method("PassiveAggressiveClassifier", "decision_function", :t, _NO_TYPES; x_table = true)
 decision_function(model::PassiveAggressiveClassifier, X; kwargs...) = _apply(model, _M_PassiveAggressiveClassifier_decision_function, X, nothing, nothing, kwargs)
-const _M_PassiveAggressiveClassifier_predict = _Method("PassiveAggressiveClassifier", "predict", :one, _NO_TYPES)
+const _M_PassiveAggressiveClassifier_predict = _Method("PassiveAggressiveClassifier", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::PassiveAggressiveClassifier, X; kwargs...) = _apply(model, _M_PassiveAggressiveClassifier_predict, X, nothing, nothing, kwargs)
-const _M_PassiveAggressiveClassifier_score = _Method("PassiveAggressiveClassifier", "score", :none, _NO_TYPES)
+const _M_PassiveAggressiveClassifier_score = _Method("PassiveAggressiveClassifier", "score", :none, _NO_TYPES; x_table = true)
 score(model::PassiveAggressiveClassifier, X, y = nothing; kwargs...) = _apply(model, _M_PassiveAggressiveClassifier_score, X, y, nothing, kwargs)
 export PassiveAggressiveClassifier
 
@@ -16457,6 +16765,8 @@ export PassiveAggressiveClassifier
 Passive-aggressive linear regressor.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `C` (default `1.0`): The maximum step size (regularization).
@@ -16495,11 +16805,11 @@ _answers(::Type{Estimator{:PassiveAggressiveRegressor}}) = Dict{String,Tuple}("f
 _param_names(::Type{Estimator{:PassiveAggressiveRegressor}}) = ("C", "fit_intercept", "max_iter", "tol", "early_stopping", "validation_fraction", "n_iter_no_change", "shuffle", "verbose", "loss", "epsilon", "random_state", "warm_start", "average", "batch_size", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:PassiveAggressiveRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("t_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:PassiveAggressiveRegressor}}) = ("fit", "predict", "score")
-const _M_PassiveAggressiveRegressor_fit = _Method("PassiveAggressiveRegressor", "fit", :none, _NO_TYPES)
+const _M_PassiveAggressiveRegressor_fit = _Method("PassiveAggressiveRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::PassiveAggressiveRegressor, X, y = nothing; kwargs...) = _fit!(model, _M_PassiveAggressiveRegressor_fit, X, y, nothing, kwargs)
-const _M_PassiveAggressiveRegressor_predict = _Method("PassiveAggressiveRegressor", "predict", :one, _NO_TYPES)
+const _M_PassiveAggressiveRegressor_predict = _Method("PassiveAggressiveRegressor", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::PassiveAggressiveRegressor, X; kwargs...) = _apply(model, _M_PassiveAggressiveRegressor_predict, X, nothing, nothing, kwargs)
-const _M_PassiveAggressiveRegressor_score = _Method("PassiveAggressiveRegressor", "score", :none, _NO_TYPES)
+const _M_PassiveAggressiveRegressor_score = _Method("PassiveAggressiveRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::PassiveAggressiveRegressor, X, y = nothing; kwargs...) = _apply(model, _M_PassiveAggressiveRegressor_score, X, y, nothing, kwargs)
 export PassiveAggressiveRegressor
 
@@ -16509,6 +16819,8 @@ export PassiveAggressiveRegressor
 Linear one-class SVM fitted by stochastic gradient descent.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `nu` (default `0.5`): An upper bound on the fraction of training errors and a lower bound on the fraction of support vectors, in (0, 1].
@@ -16544,13 +16856,13 @@ _answers(::Type{Estimator{:SGDOneClassSVM}}) = Dict{String,Tuple}("fit_loop_" =>
 _param_names(::Type{Estimator{:SGDOneClassSVM}}) = ("nu", "fit_intercept", "max_iter", "tol", "shuffle", "verbose", "random_state", "learning_rate", "eta0", "power_t", "warm_start", "average", "batch_size", "numeric_mode")
 _attribute_names(::Type{Estimator{:SGDOneClassSVM}}) = (Symbol("coef_"), Symbol("offset_"), Symbol("n_iter_"), Symbol("t_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SGDOneClassSVM}}) = ("fit", "decision_function", "score_samples", "predict")
-const _M_SGDOneClassSVM_fit = _Method("SGDOneClassSVM", "fit", :none, _NO_TYPES)
+const _M_SGDOneClassSVM_fit = _Method("SGDOneClassSVM", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::SGDOneClassSVM, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_SGDOneClassSVM_fit, X, y, sample_weight, kwargs)
-const _M_SGDOneClassSVM_decision_function = _Method("SGDOneClassSVM", "decision_function", :one, _NO_TYPES)
+const _M_SGDOneClassSVM_decision_function = _Method("SGDOneClassSVM", "decision_function", :one, _NO_TYPES; x_table = true)
 decision_function(model::SGDOneClassSVM, X; kwargs...) = _apply(model, _M_SGDOneClassSVM_decision_function, X, nothing, nothing, kwargs)
-const _M_SGDOneClassSVM_score_samples = _Method("SGDOneClassSVM", "score_samples", :one, _NO_TYPES)
+const _M_SGDOneClassSVM_score_samples = _Method("SGDOneClassSVM", "score_samples", :one, _NO_TYPES; x_table = true)
 score_samples(model::SGDOneClassSVM, X; kwargs...) = _apply(model, _M_SGDOneClassSVM_score_samples, X, nothing, nothing, kwargs)
-const _M_SGDOneClassSVM_predict = _Method("SGDOneClassSVM", "predict", :one, _NO_TYPES)
+const _M_SGDOneClassSVM_predict = _Method("SGDOneClassSVM", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::SGDOneClassSVM, X; kwargs...) = _apply(model, _M_SGDOneClassSVM_predict, X, nothing, nothing, kwargs)
 export SGDOneClassSVM
 
@@ -16560,6 +16872,8 @@ export SGDOneClassSVM
 Change-point detection by PELT (Killick et al. 2012), as ruptures.Pelt.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `model` (default `"l2"`): The segment cost: 'l2', the sum of squared deviations from the segment's mean.
@@ -16581,7 +16895,7 @@ _model_file(::Type{Estimator{:Pelt}}) = false
 _param_names(::Type{Estimator{:Pelt}}) = ("model", "custom_cost", "min_size", "jump", "params", "device")
 _attribute_names(::Type{Estimator{:Pelt}}) = (Symbol("_signal"),)
 _methods(::Type{Estimator{:Pelt}}) = ("fit",)
-const _M_Pelt_fit = _Method("Pelt", "fit", :none, _NO_TYPES; x_dtype = :given)
+const _M_Pelt_fit = _Method("Pelt", "fit", :none, _NO_TYPES; x_dtype = :given, x_table = true)
 fit!(model::Pelt, X; kwargs...) = _fit!(model, _M_Pelt_fit, X, nothing, nothing, kwargs)
 export Pelt
 
@@ -16593,6 +16907,8 @@ Wavelet packet decomposition tree, as pywt.WaveletPacket.
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
 The model is made from `data` (a matrix, or a Vector for one signal) at construction: there is no `fit!` to call.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `wavelet` (required): The discrete wavelet: 'haar', 'db1' .. 'db8', 'sym2' or 'sym3'.
@@ -16615,7 +16931,7 @@ _model_file(::Type{Estimator{:WaveletPacket}}) = false
 _param_names(::Type{Estimator{:WaveletPacket}}) = ("wavelet", "mode", "maxlevel", "axis", "device")
 _attribute_names(::Type{Estimator{:WaveletPacket}}) = (Symbol("maxlevel"), Symbol("data"))
 _methods(::Type{Estimator{:WaveletPacket}}) = ("fit", "__getitem__")
-const _M_WaveletPacket_fit = _Method("WaveletPacket", "fit", :none, _NO_TYPES)
+const _M_WaveletPacket_fit = _Method("WaveletPacket", "fit", :none, _NO_TYPES; x_table = true)
 const _M_WaveletPacket___getitem__ = _Method("WaveletPacket", "__getitem__", :none, _NO_TYPES; call = :result, outputs = String["data", "path"])
 Base.getindex(model::WaveletPacket, i::Integer) = _protocol_getindex(model, _M_WaveletPacket___getitem__, i)
 Base.firstindex(model::WaveletPacket) = 1
@@ -16628,6 +16944,8 @@ const _T_SpectralClustering = Dict{String,String}("kernel_params" => "dict|None"
 Spectral clustering on a graph affinity.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_clusters` (default `8`): Number of clusters.
@@ -16664,11 +16982,11 @@ _param_types(::Type{Estimator{:SpectralClustering}}) = _T_SpectralClustering
 _param_names(::Type{Estimator{:SpectralClustering}}) = ("n_clusters", "n_components", "random_state", "n_neighbors", "n_init", "eigen_tol", "affinity", "assign_labels", "eigen_solver", "gamma", "degree", "coef0", "kernel_params", "n_jobs", "verbose", "prediction_data")
 _attribute_names(::Type{Estimator{:SpectralClustering}}) = (Symbol("labels_"), Symbol("embedding_"), Symbol("n_components_"), Symbol("n_iter_assign_"), Symbol("affinity_matrix_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SpectralClustering}}) = ("fit", "fit_predict", "predict")
-const _M_SpectralClustering_fit = _Method("SpectralClustering", "fit", :none, _NO_TYPES)
+const _M_SpectralClustering_fit = _Method("SpectralClustering", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::SpectralClustering, X, y = nothing; kwargs...) = _fit!(model, _M_SpectralClustering_fit, X, y, nothing, kwargs)
-const _M_SpectralClustering_fit_predict = _Method("SpectralClustering", "fit_predict", :one, _NO_TYPES)
+const _M_SpectralClustering_fit_predict = _Method("SpectralClustering", "fit_predict", :one, _NO_TYPES; x_table = true)
 fit_predict!(model::SpectralClustering, X, y = nothing; kwargs...) = _fit!(model, _M_SpectralClustering_fit_predict, X, y, nothing, kwargs)
-const _M_SpectralClustering_predict = _Method("SpectralClustering", "predict", :one, _NO_TYPES)
+const _M_SpectralClustering_predict = _Method("SpectralClustering", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::SpectralClustering, X; kwargs...) = _apply(model, _M_SpectralClustering_predict, X, nothing, nothing, kwargs)
 export SpectralClustering
 
@@ -16678,6 +16996,8 @@ export SpectralClustering
 Spectral embedding for non-linear dimensionality reduction.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_components` (default `2`): Dimension of the embedding.
@@ -16706,9 +17026,9 @@ _model_file(::Type{Estimator{:SpectralEmbedding}}) = false
 _param_names(::Type{Estimator{:SpectralEmbedding}}) = ("n_components", "affinity", "random_state", "n_neighbors", "gamma", "eigen_solver", "eigen_tol", "n_jobs", "verbose")
 _attribute_names(::Type{Estimator{:SpectralEmbedding}}) = (Symbol("embedding_"), Symbol("affinity_matrix_"), Symbol("n_neighbors_"), Symbol("gamma_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SpectralEmbedding}}) = ("fit", "fit_transform")
-const _M_SpectralEmbedding_fit = _Method("SpectralEmbedding", "fit", :none, _NO_TYPES)
+const _M_SpectralEmbedding_fit = _Method("SpectralEmbedding", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::SpectralEmbedding, X, y = nothing; kwargs...) = _fit!(model, _M_SpectralEmbedding_fit, X, y, nothing, kwargs)
-const _M_SpectralEmbedding_fit_transform = _Method("SpectralEmbedding", "fit_transform", :k, _NO_TYPES)
+const _M_SpectralEmbedding_fit_transform = _Method("SpectralEmbedding", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::SpectralEmbedding, X, y = nothing; kwargs...) = _fit!(model, _M_SpectralEmbedding_fit_transform, X, y, nothing, kwargs)
 export SpectralEmbedding
 
@@ -16718,6 +17038,8 @@ export SpectralEmbedding
 Diffusion map embedding of a weighted neighbor graph.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_comps` (default `15`): Number of eigenvectors to compute; at least 1 and fewer than the number of nodes.
@@ -16737,9 +17059,9 @@ _model_file(::Type{Estimator{:DiffusionMap}}) = false
 _param_names(::Type{Estimator{:DiffusionMap}}) = ("n_comps", "random_state")
 _attribute_names(::Type{Estimator{:DiffusionMap}}) = (Symbol("embedding_"), Symbol("eigenvalues_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:DiffusionMap}}) = ("fit", "fit_transform")
-const _M_DiffusionMap_fit = _Method("DiffusionMap", "fit", :none, _NO_TYPES)
+const _M_DiffusionMap_fit = _Method("DiffusionMap", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::DiffusionMap, X, y = nothing; kwargs...) = _fit!(model, _M_DiffusionMap_fit, X, y, nothing, kwargs)
-const _M_DiffusionMap_fit_transform = _Method("DiffusionMap", "fit_transform", :k, _NO_TYPES)
+const _M_DiffusionMap_fit_transform = _Method("DiffusionMap", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::DiffusionMap, X, y = nothing; kwargs...) = _fit!(model, _M_DiffusionMap_fit_transform, X, y, nothing, kwargs)
 export DiffusionMap
 
@@ -17241,6 +17563,8 @@ Kalman filter and Rauch-Tung-Striebel smoother for a linear-Gaussian state-space
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
+
 # Keywords
 - `transition_matrices` (default `nothing`): The transition matrix, (n_dim_state, n_dim_state); None is the identity.
 - `observation_matrices` (default `nothing`): The observation matrix, (n_dim_obs, n_dim_state); None is the identity.
@@ -17266,11 +17590,11 @@ _param_types(::Type{Estimator{:KalmanFilter}}) = _T_KalmanFilter
 _param_names(::Type{Estimator{:KalmanFilter}}) = ("transition_matrices", "observation_matrices", "transition_covariance", "observation_covariance", "transition_offsets", "observation_offsets", "initial_state_mean", "initial_state_covariance", "random_state", "em_vars", "n_dim_state", "n_dim_obs", "device")
 _attribute_names(::Type{Estimator{:KalmanFilter}}) = ()
 _methods(::Type{Estimator{:KalmanFilter}}) = ("filter", "smooth", "loglikelihood")
-const _M_KalmanFilter_filter = _Method("KalmanFilter", "filter", :none, _NO_TYPES; call = :result, outputs = String["filtered_state_means", "filtered_state_covariances"])
+const _M_KalmanFilter_filter = _Method("KalmanFilter", "filter", :none, _NO_TYPES; call = :result, outputs = String["filtered_state_means", "filtered_state_covariances"], x_table = true)
 Base.filter(model::KalmanFilter, X; kwargs...) = _apply(model, _M_KalmanFilter_filter, X, nothing, nothing, kwargs)
-const _M_KalmanFilter_smooth = _Method("KalmanFilter", "smooth", :none, _NO_TYPES; call = :result, outputs = String["smoothed_state_means", "smoothed_state_covariances"])
+const _M_KalmanFilter_smooth = _Method("KalmanFilter", "smooth", :none, _NO_TYPES; call = :result, outputs = String["smoothed_state_means", "smoothed_state_covariances"], x_table = true)
 smooth(model::KalmanFilter, X; kwargs...) = _apply(model, _M_KalmanFilter_smooth, X, nothing, nothing, kwargs)
-const _M_KalmanFilter_loglikelihood = _Method("KalmanFilter", "loglikelihood", :none, _NO_TYPES; call = :result, outputs = String["loglikelihood"])
+const _M_KalmanFilter_loglikelihood = _Method("KalmanFilter", "loglikelihood", :none, _NO_TYPES; call = :result, outputs = String["loglikelihood"], x_table = true)
 loglikelihood(model::KalmanFilter, X; kwargs...) = _apply(model, _M_KalmanFilter_loglikelihood, X, nothing, nothing, kwargs)
 export KalmanFilter
 
@@ -17281,6 +17605,8 @@ const _T_ExtendedKalmanFilter = Dict{String,String}("sensor_position" => "tuple|
 Extended Kalman filter for the built-in tracking models.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `transition_model` (default `"constant_velocity"`): 'constant_velocity' (state px, py, vx, vy) or 'constant_turn' (px, py, vx, vy, omega). One of: "constant_velocity", "constant_turn".
@@ -17304,9 +17630,9 @@ _param_types(::Type{Estimator{:ExtendedKalmanFilter}}) = _T_ExtendedKalmanFilter
 _param_names(::Type{Estimator{:ExtendedKalmanFilter}}) = ("transition_model", "observation_model", "dt", "sensor_position", "transition_covariance", "observation_covariance", "initial_state_mean", "initial_state_covariance", "square_root", "device")
 _attribute_names(::Type{Estimator{:ExtendedKalmanFilter}}) = ()
 _methods(::Type{Estimator{:ExtendedKalmanFilter}}) = ("filter", "loglikelihood")
-const _M_ExtendedKalmanFilter_filter = _Method("ExtendedKalmanFilter", "filter", :none, _NO_TYPES; call = :result, outputs = String["filtered_state_means", "filtered_state_covariances"])
+const _M_ExtendedKalmanFilter_filter = _Method("ExtendedKalmanFilter", "filter", :none, _NO_TYPES; call = :result, outputs = String["filtered_state_means", "filtered_state_covariances"], x_table = true)
 Base.filter(model::ExtendedKalmanFilter, X; kwargs...) = _apply(model, _M_ExtendedKalmanFilter_filter, X, nothing, nothing, kwargs)
-const _M_ExtendedKalmanFilter_loglikelihood = _Method("ExtendedKalmanFilter", "loglikelihood", :none, _NO_TYPES; call = :result, outputs = String["loglikelihood"])
+const _M_ExtendedKalmanFilter_loglikelihood = _Method("ExtendedKalmanFilter", "loglikelihood", :none, _NO_TYPES; call = :result, outputs = String["loglikelihood"], x_table = true)
 loglikelihood(model::ExtendedKalmanFilter, X; kwargs...) = _apply(model, _M_ExtendedKalmanFilter_loglikelihood, X, nothing, nothing, kwargs)
 export ExtendedKalmanFilter
 
@@ -17317,6 +17643,8 @@ const _T_UnscentedKalmanFilter = Dict{String,String}("sensor_position" => "tuple
 Unscented Kalman filter for the built-in tracking models.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `transition_model` (default `"constant_velocity"`): 'constant_velocity' (state px, py, vx, vy) or 'constant_turn' (px, py, vx, vy, omega). One of: "constant_velocity", "constant_turn".
@@ -17345,9 +17673,9 @@ _param_types(::Type{Estimator{:UnscentedKalmanFilter}}) = _T_UnscentedKalmanFilt
 _param_names(::Type{Estimator{:UnscentedKalmanFilter}}) = ("transition_model", "observation_model", "dt", "sensor_position", "transition_covariance", "observation_covariance", "initial_state_mean", "initial_state_covariance", "square_root", "alpha", "beta", "kappa", "transition_functions", "observation_functions", "device")
 _attribute_names(::Type{Estimator{:UnscentedKalmanFilter}}) = ()
 _methods(::Type{Estimator{:UnscentedKalmanFilter}}) = ("filter", "loglikelihood")
-const _M_UnscentedKalmanFilter_filter = _Method("UnscentedKalmanFilter", "filter", :none, _NO_TYPES; call = :result, outputs = String["filtered_state_means", "filtered_state_covariances"])
+const _M_UnscentedKalmanFilter_filter = _Method("UnscentedKalmanFilter", "filter", :none, _NO_TYPES; call = :result, outputs = String["filtered_state_means", "filtered_state_covariances"], x_table = true)
 Base.filter(model::UnscentedKalmanFilter, X; kwargs...) = _apply(model, _M_UnscentedKalmanFilter_filter, X, nothing, nothing, kwargs)
-const _M_UnscentedKalmanFilter_loglikelihood = _Method("UnscentedKalmanFilter", "loglikelihood", :none, _NO_TYPES; call = :result, outputs = String["loglikelihood"])
+const _M_UnscentedKalmanFilter_loglikelihood = _Method("UnscentedKalmanFilter", "loglikelihood", :none, _NO_TYPES; call = :result, outputs = String["loglikelihood"], x_table = true)
 loglikelihood(model::UnscentedKalmanFilter, X; kwargs...) = _apply(model, _M_UnscentedKalmanFilter_loglikelihood, X, nothing, nothing, kwargs)
 export UnscentedKalmanFilter
 
@@ -17357,6 +17685,8 @@ export UnscentedKalmanFilter
 A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest).
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_estimators` (default `100`): The number of trees (1 to 100000, checked by the member).
@@ -17385,9 +17715,9 @@ _model_file(::Type{Estimator{:RandomSurvivalForest}}) = false
 _param_names(::Type{Estimator{:RandomSurvivalForest}}) = ("n_estimators", "max_depth", "min_samples_split", "min_samples_leaf", "max_features", "bootstrap", "max_samples", "random_state", "n_bins", "max_leaf_nodes", "min_impurity_decrease", "device")
 _attribute_names(::Type{Estimator{:RandomSurvivalForest}}) = (Symbol("unique_times_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:RandomSurvivalForest}}) = ("fit", "predict")
-const _M_RandomSurvivalForest_fit = _Method("RandomSurvivalForest", "fit", :none, _NO_TYPES)
+const _M_RandomSurvivalForest_fit = _Method("RandomSurvivalForest", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::RandomSurvivalForest, X, y = nothing; kwargs...) = _fit!(model, _M_RandomSurvivalForest_fit, X, y, nothing, kwargs)
-const _M_RandomSurvivalForest_predict = _Method("RandomSurvivalForest", "predict", :none, _NO_TYPES; call = :result, outputs = String["risk"])
+const _M_RandomSurvivalForest_predict = _Method("RandomSurvivalForest", "predict", :none, _NO_TYPES; call = :result, outputs = String["risk"], x_table = true)
 predict(model::RandomSurvivalForest, X; kwargs...) = _apply(model, _M_RandomSurvivalForest_predict, X, nothing, nothing, kwargs)
 export RandomSurvivalForest
 
@@ -17398,6 +17728,8 @@ const _T_DecisionTreeClassifier = Dict{String,String}("class_weight" => "str|dic
 A single classification tree (CART).
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `criterion` (default `"gini"`): Split quality measure. One of: "gini", "entropy", "log_loss".
@@ -17438,19 +17770,19 @@ _param_types(::Type{Estimator{:DecisionTreeClassifier}}) = _T_DecisionTreeClassi
 _param_names(::Type{Estimator{:DecisionTreeClassifier}}) = ("criterion", "splitter", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "max_features", "random_state", "max_leaf_nodes", "min_impurity_decrease", "class_weight", "ccp_alpha", "monotonic_cst", "n_bins", "device", "inference_engine", "numeric_mode")
 _attribute_names(::Type{Estimator{:DecisionTreeClassifier}}) = (Symbol("n_features_in_"), Symbol("n_classes_"), Symbol("classes_"), Symbol("fit_loop_"), Symbol("inference_engine_"), Symbol("feature_importances_"), Symbol("oob_score_"), Symbol("oob_decision_function_"))
 _methods(::Type{Estimator{:DecisionTreeClassifier}}) = ("fit", "predict", "predict_proba", "score", "apply", "staged_predict", "predict_with_leaves")
-const _M_DecisionTreeClassifier_fit = _Method("DecisionTreeClassifier", "fit", :none, _NO_TYPES)
+const _M_DecisionTreeClassifier_fit = _Method("DecisionTreeClassifier", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::DecisionTreeClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_DecisionTreeClassifier_fit, X, y, sample_weight, kwargs)
-const _M_DecisionTreeClassifier_predict = _Method("DecisionTreeClassifier", "predict", :one, _NO_TYPES)
+const _M_DecisionTreeClassifier_predict = _Method("DecisionTreeClassifier", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::DecisionTreeClassifier, X; kwargs...) = _apply(model, _M_DecisionTreeClassifier_predict, X, nothing, nothing, kwargs)
-const _M_DecisionTreeClassifier_predict_proba = _Method("DecisionTreeClassifier", "predict_proba", :k, _NO_TYPES)
+const _M_DecisionTreeClassifier_predict_proba = _Method("DecisionTreeClassifier", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::DecisionTreeClassifier, X; kwargs...) = _apply(model, _M_DecisionTreeClassifier_predict_proba, X, nothing, nothing, kwargs)
-const _M_DecisionTreeClassifier_score = _Method("DecisionTreeClassifier", "score", :none, _NO_TYPES)
+const _M_DecisionTreeClassifier_score = _Method("DecisionTreeClassifier", "score", :none, _NO_TYPES; x_table = true)
 score(model::DecisionTreeClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_DecisionTreeClassifier_score, X, y, sample_weight, kwargs)
-const _M_DecisionTreeClassifier_apply = _Method("DecisionTreeClassifier", "apply", :t, _NO_TYPES; positions = String["apply"])
+const _M_DecisionTreeClassifier_apply = _Method("DecisionTreeClassifier", "apply", :t, _NO_TYPES; positions = String["apply"], x_table = true)
 apply(model::DecisionTreeClassifier, X; kwargs...) = _apply(model, _M_DecisionTreeClassifier_apply, X, nothing, nothing, kwargs)
-const _M_DecisionTreeClassifier_staged_predict = _Method("DecisionTreeClassifier", "staged_predict", :k, _NO_TYPES)
+const _M_DecisionTreeClassifier_staged_predict = _Method("DecisionTreeClassifier", "staged_predict", :k, _NO_TYPES; x_table = true)
 staged_predict(model::DecisionTreeClassifier, X; kwargs...) = _apply(model, _M_DecisionTreeClassifier_staged_predict, X, nothing, nothing, kwargs)
-const _M_DecisionTreeClassifier_predict_with_leaves = _Method("DecisionTreeClassifier", "predict_with_leaves", :k, _NO_TYPES; call = :result, outputs = String["prediction", "leaves"], positions = String["leaves"])
+const _M_DecisionTreeClassifier_predict_with_leaves = _Method("DecisionTreeClassifier", "predict_with_leaves", :k, _NO_TYPES; call = :result, outputs = String["prediction", "leaves"], positions = String["leaves"], x_table = true)
 predict_with_leaves(model::DecisionTreeClassifier, X; kwargs...) = _apply(model, _M_DecisionTreeClassifier_predict_with_leaves, X, nothing, nothing, kwargs)
 export DecisionTreeClassifier
 
@@ -17460,6 +17792,8 @@ export DecisionTreeClassifier
 A single regression tree (CART).
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `criterion` (default `"squared_error"`): Split quality measure; 'mse' is the same as 'squared_error'. One of: "squared_error", "mse", "poisson", "gamma", "inverse_gaussian".
@@ -17496,17 +17830,17 @@ _answers(::Type{Estimator{:DecisionTreeRegressor}}) = Dict{String,Tuple}("fit_lo
 _param_names(::Type{Estimator{:DecisionTreeRegressor}}) = ("criterion", "splitter", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "max_features", "random_state", "max_leaf_nodes", "min_impurity_decrease", "ccp_alpha", "monotonic_cst", "n_bins", "device", "inference_engine", "numeric_mode")
 _attribute_names(::Type{Estimator{:DecisionTreeRegressor}}) = (Symbol("n_features_in_"), Symbol("fit_loop_"), Symbol("inference_engine_"), Symbol("feature_importances_"), Symbol("oob_score_"), Symbol("oob_prediction_"))
 _methods(::Type{Estimator{:DecisionTreeRegressor}}) = ("fit", "predict", "score", "apply", "staged_predict", "predict_with_leaves")
-const _M_DecisionTreeRegressor_fit = _Method("DecisionTreeRegressor", "fit", :none, _NO_TYPES)
+const _M_DecisionTreeRegressor_fit = _Method("DecisionTreeRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::DecisionTreeRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_DecisionTreeRegressor_fit, X, y, sample_weight, kwargs)
-const _M_DecisionTreeRegressor_predict = _Method("DecisionTreeRegressor", "predict", :one, _NO_TYPES)
+const _M_DecisionTreeRegressor_predict = _Method("DecisionTreeRegressor", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::DecisionTreeRegressor, X; kwargs...) = _apply(model, _M_DecisionTreeRegressor_predict, X, nothing, nothing, kwargs)
-const _M_DecisionTreeRegressor_score = _Method("DecisionTreeRegressor", "score", :none, _NO_TYPES)
+const _M_DecisionTreeRegressor_score = _Method("DecisionTreeRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::DecisionTreeRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_DecisionTreeRegressor_score, X, y, sample_weight, kwargs)
-const _M_DecisionTreeRegressor_apply = _Method("DecisionTreeRegressor", "apply", :t, _NO_TYPES; positions = String["apply"])
+const _M_DecisionTreeRegressor_apply = _Method("DecisionTreeRegressor", "apply", :t, _NO_TYPES; positions = String["apply"], x_table = true)
 apply(model::DecisionTreeRegressor, X; kwargs...) = _apply(model, _M_DecisionTreeRegressor_apply, X, nothing, nothing, kwargs)
-const _M_DecisionTreeRegressor_staged_predict = _Method("DecisionTreeRegressor", "staged_predict", :k, _NO_TYPES)
+const _M_DecisionTreeRegressor_staged_predict = _Method("DecisionTreeRegressor", "staged_predict", :k, _NO_TYPES; x_table = true)
 staged_predict(model::DecisionTreeRegressor, X; kwargs...) = _apply(model, _M_DecisionTreeRegressor_staged_predict, X, nothing, nothing, kwargs)
-const _M_DecisionTreeRegressor_predict_with_leaves = _Method("DecisionTreeRegressor", "predict_with_leaves", :k, _NO_TYPES; call = :result, outputs = String["prediction", "leaves"], positions = String["leaves"])
+const _M_DecisionTreeRegressor_predict_with_leaves = _Method("DecisionTreeRegressor", "predict_with_leaves", :k, _NO_TYPES; call = :result, outputs = String["prediction", "leaves"], positions = String["leaves"], x_table = true)
 predict_with_leaves(model::DecisionTreeRegressor, X; kwargs...) = _apply(model, _M_DecisionTreeRegressor_predict_with_leaves, X, nothing, nothing, kwargs)
 export DecisionTreeRegressor
 
@@ -17516,6 +17850,8 @@ export DecisionTreeRegressor
 An unsupervised embedding by totally random trees.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_estimators` (default `100`): Number of trees.
@@ -17548,13 +17884,13 @@ _model_file(::Type{Estimator{:RandomTreesEmbedding}}) = false
 _param_names(::Type{Estimator{:RandomTreesEmbedding}}) = ("n_estimators", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "max_leaf_nodes", "min_impurity_decrease", "sparse_output", "n_jobs", "random_state", "verbose", "warm_start", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:RandomTreesEmbedding}}) = (Symbol("n_features_in_"), Symbol("n_trees_"), Symbol("n_output_features_"), Symbol("forest_"))
 _methods(::Type{Estimator{:RandomTreesEmbedding}}) = ("fit", "transform", "fit_transform", "apply")
-const _M_RandomTreesEmbedding_fit = _Method("RandomTreesEmbedding", "fit", :none, _NO_TYPES)
+const _M_RandomTreesEmbedding_fit = _Method("RandomTreesEmbedding", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::RandomTreesEmbedding, X, y = nothing; kwargs...) = _fit!(model, _M_RandomTreesEmbedding_fit, X, y, nothing, kwargs)
-const _M_RandomTreesEmbedding_transform = _Method("RandomTreesEmbedding", "transform", :k, _NO_TYPES)
+const _M_RandomTreesEmbedding_transform = _Method("RandomTreesEmbedding", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::RandomTreesEmbedding, X; kwargs...) = _apply(model, _M_RandomTreesEmbedding_transform, X, nothing, nothing, kwargs)
-const _M_RandomTreesEmbedding_fit_transform = _Method("RandomTreesEmbedding", "fit_transform", :none, _NO_TYPES; call = :result, outputs = String["embedding"])
+const _M_RandomTreesEmbedding_fit_transform = _Method("RandomTreesEmbedding", "fit_transform", :none, _NO_TYPES; call = :result, outputs = String["embedding"], x_table = true)
 fit_transform!(model::RandomTreesEmbedding, X, y = nothing; kwargs...) = _fit!(model, _M_RandomTreesEmbedding_fit_transform, X, y, nothing, kwargs)
-const _M_RandomTreesEmbedding_apply = _Method("RandomTreesEmbedding", "apply", :t, _NO_TYPES; positions = String["apply"])
+const _M_RandomTreesEmbedding_apply = _Method("RandomTreesEmbedding", "apply", :t, _NO_TYPES; positions = String["apply"], x_table = true)
 apply(model::RandomTreesEmbedding, X; kwargs...) = _apply(model, _M_RandomTreesEmbedding_apply, X, nothing, nothing, kwargs)
 export RandomTreesEmbedding
 
@@ -17565,6 +17901,8 @@ const _T_HostForest = Dict{String,String}("offsets" => "array", "colid" => "arra
 A saved random forest or extra-trees model that predicts on the CPU.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `estimator` (required): Name of the estimator class that saved the model.
@@ -17601,9 +17939,9 @@ _param_types(::Type{Estimator{:HostForest}}) = _T_HostForest
 _param_names(::Type{Estimator{:HostForest}}) = ("estimator", "offsets", "colid", "quesval", "left_child", "leaves", "n_features", "n_trees", "num_outputs", "classes", "device", "inference_engine")
 _attribute_names(::Type{Estimator{:HostForest}}) = (Symbol("n_features_in_"), Symbol("n_trees"), Symbol("model_sha256"), Symbol("classes_"), Symbol("n_classes_"), Symbol("estimator"), Symbol("device"), Symbol("inference_engine"))
 _methods(::Type{Estimator{:HostForest}}) = ("predict", "predict_proba")
-const _M_HostForest_predict = _Method("HostForest", "predict", :one, _NO_TYPES)
+const _M_HostForest_predict = _Method("HostForest", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::HostForest, X; kwargs...) = _apply(model, _M_HostForest_predict, X, nothing, nothing, kwargs)
-const _M_HostForest_predict_proba = _Method("HostForest", "predict_proba", :k, _NO_TYPES)
+const _M_HostForest_predict_proba = _Method("HostForest", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::HostForest, X; kwargs...) = _apply(model, _M_HostForest_predict_proba, X, nothing, nothing, kwargs)
 export HostForest
 
@@ -17621,6 +17959,8 @@ const _T_TSNE = Dict{String,String}("init" => "str|array")
 t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_components` (default `2`): Dimension of the embedded space (1 or 2).
@@ -17655,9 +17995,9 @@ _param_types(::Type{Estimator{:TSNE}}) = _T_TSNE
 _param_names(::Type{Estimator{:TSNE}}) = ("n_components", "perplexity", "early_exaggeration", "learning_rate", "max_iter", "init", "random_state", "post_exaggeration_learning_rate_factor", "verbose", "n_jobs", "device", "numeric_mode")
 _attribute_names(::Type{Estimator{:TSNE}}) = (Symbol("embedding_"), Symbol("kl_divergence_"), Symbol("learning_rate_"), Symbol("n_iter_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:TSNE}}) = ("fit", "fit_transform")
-const _M_TSNE_fit = _Method("TSNE", "fit", :none, _NO_TYPES)
+const _M_TSNE_fit = _Method("TSNE", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::TSNE, X, y = nothing; kwargs...) = _fit!(model, _M_TSNE_fit, X, y, nothing, kwargs)
-const _M_TSNE_fit_transform = _Method("TSNE", "fit_transform", :k, _NO_TYPES)
+const _M_TSNE_fit_transform = _Method("TSNE", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::TSNE, X, y = nothing; kwargs...) = _fit!(model, _M_TSNE_fit_transform, X, y, nothing, kwargs)
 export TSNE
 
@@ -17668,6 +18008,8 @@ const _T_MiniBatchKMeans = Dict{String,String}("init" => "str|array")
 Mini-batch k-means clustering.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_clusters` (default `8`): Number of clusters; between 1 and the number of samples.
@@ -17706,19 +18048,19 @@ _param_types(::Type{Estimator{:MiniBatchKMeans}}) = _T_MiniBatchKMeans
 _param_names(::Type{Estimator{:MiniBatchKMeans}}) = ("n_clusters", "init", "max_iter", "batch_size", "verbose", "compute_labels", "random_state", "tol", "max_no_improvement", "init_size", "n_init", "reassignment_ratio", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:MiniBatchKMeans}}) = (Symbol("cluster_centers_"), Symbol("counts_"), Symbol("labels_"), Symbol("inertia_"), Symbol("n_steps_"), Symbol("n_iter_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:MiniBatchKMeans}}) = ("fit", "partial_fit", "fit_predict", "fit_transform", "predict", "transform", "score")
-const _M_MiniBatchKMeans_fit = _Method("MiniBatchKMeans", "fit", :none, _NO_TYPES)
+const _M_MiniBatchKMeans_fit = _Method("MiniBatchKMeans", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::MiniBatchKMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_MiniBatchKMeans_fit, X, y, sample_weight, kwargs)
-const _M_MiniBatchKMeans_partial_fit = _Method("MiniBatchKMeans", "partial_fit", :none, _NO_TYPES)
+const _M_MiniBatchKMeans_partial_fit = _Method("MiniBatchKMeans", "partial_fit", :none, _NO_TYPES; x_table = true)
 partial_fit!(model::MiniBatchKMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_MiniBatchKMeans_partial_fit, X, y, sample_weight, kwargs)
-const _M_MiniBatchKMeans_fit_predict = _Method("MiniBatchKMeans", "fit_predict", :one, _NO_TYPES)
+const _M_MiniBatchKMeans_fit_predict = _Method("MiniBatchKMeans", "fit_predict", :one, _NO_TYPES; x_table = true)
 fit_predict!(model::MiniBatchKMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_MiniBatchKMeans_fit_predict, X, y, sample_weight, kwargs)
-const _M_MiniBatchKMeans_fit_transform = _Method("MiniBatchKMeans", "fit_transform", :k, _NO_TYPES)
+const _M_MiniBatchKMeans_fit_transform = _Method("MiniBatchKMeans", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::MiniBatchKMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_MiniBatchKMeans_fit_transform, X, y, sample_weight, kwargs)
-const _M_MiniBatchKMeans_predict = _Method("MiniBatchKMeans", "predict", :one, _NO_TYPES)
+const _M_MiniBatchKMeans_predict = _Method("MiniBatchKMeans", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::MiniBatchKMeans, X; kwargs...) = _apply(model, _M_MiniBatchKMeans_predict, X, nothing, nothing, kwargs)
-const _M_MiniBatchKMeans_transform = _Method("MiniBatchKMeans", "transform", :k, _NO_TYPES)
+const _M_MiniBatchKMeans_transform = _Method("MiniBatchKMeans", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::MiniBatchKMeans, X; kwargs...) = _apply(model, _M_MiniBatchKMeans_transform, X, nothing, nothing, kwargs)
-const _M_MiniBatchKMeans_score = _Method("MiniBatchKMeans", "score", :none, _NO_TYPES)
+const _M_MiniBatchKMeans_score = _Method("MiniBatchKMeans", "score", :none, _NO_TYPES; x_table = true)
 score(model::MiniBatchKMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_MiniBatchKMeans_score, X, y, sample_weight, kwargs)
 export MiniBatchKMeans
 
@@ -17728,6 +18070,8 @@ export MiniBatchKMeans
 Bisecting k-means clustering.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_clusters` (default `8`): Number of clusters; between 1 and the number of samples.
@@ -17759,17 +18103,17 @@ _model_file(::Type{Estimator{:BisectingKMeans}}) = false
 _param_names(::Type{Estimator{:BisectingKMeans}}) = ("n_clusters", "init", "n_init", "random_state", "max_iter", "verbose", "tol", "copy_x", "algorithm", "bisecting_strategy", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:BisectingKMeans}}) = (Symbol("cluster_centers_"), Symbol("labels_"), Symbol("inertia_"), Symbol("tree_nodes_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:BisectingKMeans}}) = ("fit", "fit_predict", "fit_transform", "predict", "transform", "score")
-const _M_BisectingKMeans_fit = _Method("BisectingKMeans", "fit", :none, _NO_TYPES)
+const _M_BisectingKMeans_fit = _Method("BisectingKMeans", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::BisectingKMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_BisectingKMeans_fit, X, y, sample_weight, kwargs)
-const _M_BisectingKMeans_fit_predict = _Method("BisectingKMeans", "fit_predict", :one, _NO_TYPES)
+const _M_BisectingKMeans_fit_predict = _Method("BisectingKMeans", "fit_predict", :one, _NO_TYPES; x_table = true)
 fit_predict!(model::BisectingKMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_BisectingKMeans_fit_predict, X, y, sample_weight, kwargs)
-const _M_BisectingKMeans_fit_transform = _Method("BisectingKMeans", "fit_transform", :k, _NO_TYPES)
+const _M_BisectingKMeans_fit_transform = _Method("BisectingKMeans", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::BisectingKMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_BisectingKMeans_fit_transform, X, y, sample_weight, kwargs)
-const _M_BisectingKMeans_predict = _Method("BisectingKMeans", "predict", :one, _NO_TYPES)
+const _M_BisectingKMeans_predict = _Method("BisectingKMeans", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::BisectingKMeans, X; kwargs...) = _apply(model, _M_BisectingKMeans_predict, X, nothing, nothing, kwargs)
-const _M_BisectingKMeans_transform = _Method("BisectingKMeans", "transform", :k, _NO_TYPES)
+const _M_BisectingKMeans_transform = _Method("BisectingKMeans", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::BisectingKMeans, X; kwargs...) = _apply(model, _M_BisectingKMeans_transform, X, nothing, nothing, kwargs)
-const _M_BisectingKMeans_score = _Method("BisectingKMeans", "score", :none, _NO_TYPES)
+const _M_BisectingKMeans_score = _Method("BisectingKMeans", "score", :none, _NO_TYPES; x_table = true)
 score(model::BisectingKMeans, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_BisectingKMeans_score, X, y, sample_weight, kwargs)
 export BisectingKMeans
 
@@ -17780,6 +18124,8 @@ const _T_MeanShift = Dict{String,String}("seeds" => "array|None")
 Mean shift clustering with a flat kernel.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `bandwidth` (default `nothing`): Kernel bandwidth; None estimates it from the data.
@@ -17809,11 +18155,11 @@ _param_types(::Type{Estimator{:MeanShift}}) = _T_MeanShift
 _param_names(::Type{Estimator{:MeanShift}}) = ("bandwidth", "seeds", "bin_seeding", "min_bin_freq", "cluster_all", "n_jobs", "max_iter", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:MeanShift}}) = (Symbol("cluster_centers_"), Symbol("labels_"), Symbol("bandwidth_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:MeanShift}}) = ("fit", "fit_predict", "predict")
-const _M_MeanShift_fit = _Method("MeanShift", "fit", :none, _NO_TYPES)
+const _M_MeanShift_fit = _Method("MeanShift", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::MeanShift, X, y = nothing; kwargs...) = _fit!(model, _M_MeanShift_fit, X, y, nothing, kwargs)
-const _M_MeanShift_fit_predict = _Method("MeanShift", "fit_predict", :one, _NO_TYPES)
+const _M_MeanShift_fit_predict = _Method("MeanShift", "fit_predict", :one, _NO_TYPES; x_table = true)
 fit_predict!(model::MeanShift, X, y = nothing; kwargs...) = _fit!(model, _M_MeanShift_fit_predict, X, y, nothing, kwargs)
-const _M_MeanShift_predict = _Method("MeanShift", "predict", :one, _NO_TYPES)
+const _M_MeanShift_predict = _Method("MeanShift", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::MeanShift, X; kwargs...) = _apply(model, _M_MeanShift_predict, X, nothing, nothing, kwargs)
 export MeanShift
 
@@ -17824,6 +18170,8 @@ const _T_OPTICS = Dict{String,String}("metric_params" => "dict|None")
 Ordering points to identify the clustering structure.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `min_samples` (default `5`): Rows in a neighborhood for a point to be a core point (a count, or a fraction of the rows).
@@ -17863,9 +18211,9 @@ _param_types(::Type{Estimator{:OPTICS}}) = _T_OPTICS
 _param_names(::Type{Estimator{:OPTICS}}) = ("min_samples", "max_eps", "metric", "p", "metric_params", "cluster_method", "eps", "xi", "predecessor_correction", "min_cluster_size", "algorithm", "leaf_size", "memory", "n_jobs", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:OPTICS}}) = (Symbol("labels_"), Symbol("core_distances_"), Symbol("reachability_"), Symbol("ordering_"), Symbol("predecessor_"), Symbol("cluster_hierarchy_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:OPTICS}}) = ("fit", "fit_predict")
-const _M_OPTICS_fit = _Method("OPTICS", "fit", :none, _NO_TYPES)
+const _M_OPTICS_fit = _Method("OPTICS", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::OPTICS, X, y = nothing; kwargs...) = _fit!(model, _M_OPTICS_fit, X, y, nothing, kwargs)
-const _M_OPTICS_fit_predict = _Method("OPTICS", "fit_predict", :one, _NO_TYPES)
+const _M_OPTICS_fit_predict = _Method("OPTICS", "fit_predict", :one, _NO_TYPES; x_table = true)
 fit_predict!(model::OPTICS, X, y = nothing; kwargs...) = _fit!(model, _M_OPTICS_fit_predict, X, y, nothing, kwargs)
 export OPTICS
 
@@ -17876,6 +18224,8 @@ const _T_AffinityPropagation = Dict{String,String}("preference" => "float|array|
 Affinity propagation clustering.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `damping` (default `0.5`): Damping factor in [0.5, 1).
@@ -17909,11 +18259,11 @@ _param_types(::Type{Estimator{:AffinityPropagation}}) = _T_AffinityPropagation
 _param_names(::Type{Estimator{:AffinityPropagation}}) = ("damping", "max_iter", "convergence_iter", "copy", "preference", "affinity", "verbose", "random_state", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:AffinityPropagation}}) = (Symbol("cluster_centers_"), Symbol("cluster_centers_indices_"), Symbol("labels_"), Symbol("affinity_matrix_"), Symbol("message_diag_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:AffinityPropagation}}) = ("fit", "fit_predict", "predict")
-const _M_AffinityPropagation_fit = _Method("AffinityPropagation", "fit", :none, _NO_TYPES)
+const _M_AffinityPropagation_fit = _Method("AffinityPropagation", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::AffinityPropagation, X, y = nothing; kwargs...) = _fit!(model, _M_AffinityPropagation_fit, X, y, nothing, kwargs)
-const _M_AffinityPropagation_fit_predict = _Method("AffinityPropagation", "fit_predict", :one, _NO_TYPES)
+const _M_AffinityPropagation_fit_predict = _Method("AffinityPropagation", "fit_predict", :one, _NO_TYPES; x_table = true)
 fit_predict!(model::AffinityPropagation, X, y = nothing; kwargs...) = _fit!(model, _M_AffinityPropagation_fit_predict, X, y, nothing, kwargs)
-const _M_AffinityPropagation_predict = _Method("AffinityPropagation", "predict", :one, _NO_TYPES)
+const _M_AffinityPropagation_predict = _Method("AffinityPropagation", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::AffinityPropagation, X; kwargs...) = _apply(model, _M_AffinityPropagation_predict, X, nothing, nothing, kwargs)
 export AffinityPropagation
 
@@ -17924,6 +18274,8 @@ const _T_BayesianGaussianMixture = Dict{String,String}("mean_prior" => "array|No
 Variational Bayesian estimation of a Gaussian mixture.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_components` (default `1`): Upper bound on the number of components.
@@ -17975,17 +18327,17 @@ _param_types(::Type{Estimator{:BayesianGaussianMixture}}) = _T_BayesianGaussianM
 _param_names(::Type{Estimator{:BayesianGaussianMixture}}) = ("n_components", "covariance_type", "tol", "reg_covar", "max_iter", "n_init", "init_params", "weight_concentration_prior_type", "weight_concentration_prior", "mean_precision_prior", "mean_prior", "degrees_of_freedom_prior", "covariance_prior", "random_state", "warm_start", "verbose", "verbose_interval", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:BayesianGaussianMixture}}) = (Symbol("weights_"), Symbol("means_"), Symbol("mean_precision_"), Symbol("mean_prior_"), Symbol("weight_concentration_prior_"), Symbol("mean_precision_prior_"), Symbol("degrees_of_freedom_prior_"), Symbol("covariances_"), Symbol("precisions_cholesky_"), Symbol("weight_concentration_"), Symbol("degrees_of_freedom_"), Symbol("covariance_prior_"), Symbol("lower_bound_"), Symbol("n_iter_"), Symbol("converged_"), Symbol("labels_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:BayesianGaussianMixture}}) = ("fit", "fit_predict", "predict", "predict_proba", "score_samples", "score")
-const _M_BayesianGaussianMixture_fit = _Method("BayesianGaussianMixture", "fit", :none, _NO_TYPES)
+const _M_BayesianGaussianMixture_fit = _Method("BayesianGaussianMixture", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::BayesianGaussianMixture, X, y = nothing; kwargs...) = _fit!(model, _M_BayesianGaussianMixture_fit, X, y, nothing, kwargs)
-const _M_BayesianGaussianMixture_fit_predict = _Method("BayesianGaussianMixture", "fit_predict", :one, _NO_TYPES)
+const _M_BayesianGaussianMixture_fit_predict = _Method("BayesianGaussianMixture", "fit_predict", :one, _NO_TYPES; x_table = true)
 fit_predict!(model::BayesianGaussianMixture, X, y = nothing; kwargs...) = _fit!(model, _M_BayesianGaussianMixture_fit_predict, X, y, nothing, kwargs)
-const _M_BayesianGaussianMixture_predict = _Method("BayesianGaussianMixture", "predict", :one, _NO_TYPES)
+const _M_BayesianGaussianMixture_predict = _Method("BayesianGaussianMixture", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::BayesianGaussianMixture, X; kwargs...) = _apply(model, _M_BayesianGaussianMixture_predict, X, nothing, nothing, kwargs)
-const _M_BayesianGaussianMixture_predict_proba = _Method("BayesianGaussianMixture", "predict_proba", :k, _NO_TYPES)
+const _M_BayesianGaussianMixture_predict_proba = _Method("BayesianGaussianMixture", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::BayesianGaussianMixture, X; kwargs...) = _apply(model, _M_BayesianGaussianMixture_predict_proba, X, nothing, nothing, kwargs)
-const _M_BayesianGaussianMixture_score_samples = _Method("BayesianGaussianMixture", "score_samples", :one, _NO_TYPES)
+const _M_BayesianGaussianMixture_score_samples = _Method("BayesianGaussianMixture", "score_samples", :one, _NO_TYPES; x_table = true)
 score_samples(model::BayesianGaussianMixture, X; kwargs...) = _apply(model, _M_BayesianGaussianMixture_score_samples, X, nothing, nothing, kwargs)
-const _M_BayesianGaussianMixture_score = _Method("BayesianGaussianMixture", "score", :none, _NO_TYPES)
+const _M_BayesianGaussianMixture_score = _Method("BayesianGaussianMixture", "score", :none, _NO_TYPES; x_table = true)
 score(model::BayesianGaussianMixture, X, y = nothing; kwargs...) = _apply(model, _M_BayesianGaussianMixture_score, X, y, nothing, kwargs)
 export BayesianGaussianMixture
 
@@ -17996,6 +18348,8 @@ const _T_Harmony = Dict{String,String}("theta" => "float|list|None", "lamb" => "
 Harmony batch integration of a cell embedding.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_clusters` (default `nothing`): Number of soft clusters; None uses min(round(n_samples / 30), 100), at least 1.
@@ -18035,9 +18389,9 @@ _param_types(::Type{Estimator{:Harmony}}) = _T_Harmony
 _param_names(::Type{Estimator{:Harmony}}) = ("n_clusters", "theta", "sigma", "lamb", "alpha", "tau", "block_size", "max_iter_harmony", "max_iter_kmeans", "epsilon_cluster", "epsilon_harmony", "reference_values", "random_state", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:Harmony}}) = (Symbol("embedding_"), Symbol("R_"), Symbol("cluster_centers_"), Symbol("objective_"), Symbol("n_iter_"), Symbol("converged_"), Symbol("n_clusters_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:Harmony}}) = ("fit", "fit_transform")
-const _M_Harmony_fit = _Method("Harmony", "fit", :none, _NO_TYPES)
+const _M_Harmony_fit = _Method("Harmony", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::Harmony, X, y = nothing; kwargs...) = _fit!(model, _M_Harmony_fit, X, y, nothing, kwargs)
-const _M_Harmony_fit_transform = _Method("Harmony", "fit_transform", :d, _NO_TYPES)
+const _M_Harmony_fit_transform = _Method("Harmony", "fit_transform", :d, _NO_TYPES; x_table = true)
 fit_transform!(model::Harmony, X, y = nothing; kwargs...) = _fit!(model, _M_Harmony_fit_transform, X, y, nothing, kwargs)
 export Harmony
 
@@ -18048,6 +18402,8 @@ const _T_SelfOrganizingMap = Dict{String,String}("alpha" => "tuple|list", "radiu
 Self-organizing map (Kohonen map) as trained by FlowSOM.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `xdim` (default `10`): Width of the map grid.
@@ -18088,11 +18444,11 @@ _param_types(::Type{Estimator{:SelfOrganizingMap}}) = _T_SelfOrganizingMap
 _param_names(::Type{Estimator{:SelfOrganizingMap}}) = ("xdim", "ydim", "rlen", "mst", "alpha", "radius", "distf", "neighborhood", "training", "init", "initf", "map", "codes", "importance", "seed", "random_state", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:SelfOrganizingMap}}) = (Symbol("codes_"), Symbol("cluster_labels_"), Symbol("labels_"), Symbol("distances_"), Symbol("radius_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SelfOrganizingMap}}) = ("fit", "fit_predict", "predict")
-const _M_SelfOrganizingMap_fit = _Method("SelfOrganizingMap", "fit", :none, _NO_TYPES)
+const _M_SelfOrganizingMap_fit = _Method("SelfOrganizingMap", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::SelfOrganizingMap, X, y = nothing; kwargs...) = _fit!(model, _M_SelfOrganizingMap_fit, X, y, nothing, kwargs)
-const _M_SelfOrganizingMap_fit_predict = _Method("SelfOrganizingMap", "fit_predict", :one, _NO_TYPES)
+const _M_SelfOrganizingMap_fit_predict = _Method("SelfOrganizingMap", "fit_predict", :one, _NO_TYPES; x_table = true)
 fit_predict!(model::SelfOrganizingMap, X, y = nothing; kwargs...) = _fit!(model, _M_SelfOrganizingMap_fit_predict, X, y, nothing, kwargs)
-const _M_SelfOrganizingMap_predict = _Method("SelfOrganizingMap", "predict", :one, _NO_TYPES)
+const _M_SelfOrganizingMap_predict = _Method("SelfOrganizingMap", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::SelfOrganizingMap, X; kwargs...) = _apply(model, _M_SelfOrganizingMap_predict, X, nothing, nothing, kwargs)
 export SelfOrganizingMap
 
@@ -18103,6 +18459,8 @@ const _T_FlowSOM = Dict{String,String}("alpha" => "tuple|list", "radius" => "tup
 FlowSOM clustering of cytometry data: a self-organizing map, then consensus metaclustering.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_clusters` (default `10`): Number of metaclusters.
@@ -18153,11 +18511,11 @@ _param_types(::Type{Estimator{:FlowSOM}}) = _T_FlowSOM
 _param_names(::Type{Estimator{:FlowSOM}}) = ("n_clusters", "xdim", "ydim", "rlen", "mst", "alpha", "radius", "distf", "neighborhood", "training", "init", "initf", "codes", "importance", "K", "H", "resample_proportion", "linkage", "seed", "random_state", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:FlowSOM}}) = (Symbol("codes_"), Symbol("cluster_labels_"), Symbol("distances_"), Symbol("metaclustering_"), Symbol("metacluster_labels_"), Symbol("labels_"), Symbol("consensus_matrix_"), Symbol("mst_edges_"), Symbol("mst_lengths_"), Symbol("radius_"), Symbol("n_clusters_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:FlowSOM}}) = ("fit", "fit_predict", "predict")
-const _M_FlowSOM_fit = _Method("FlowSOM", "fit", :none, _NO_TYPES)
+const _M_FlowSOM_fit = _Method("FlowSOM", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::FlowSOM, X, y = nothing; kwargs...) = _fit!(model, _M_FlowSOM_fit, X, y, nothing, kwargs)
-const _M_FlowSOM_fit_predict = _Method("FlowSOM", "fit_predict", :one, _NO_TYPES)
+const _M_FlowSOM_fit_predict = _Method("FlowSOM", "fit_predict", :one, _NO_TYPES; x_table = true)
 fit_predict!(model::FlowSOM, X, y = nothing; kwargs...) = _fit!(model, _M_FlowSOM_fit_predict, X, y, nothing, kwargs)
-const _M_FlowSOM_predict = _Method("FlowSOM", "predict", :one, _NO_TYPES)
+const _M_FlowSOM_predict = _Method("FlowSOM", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::FlowSOM, X; kwargs...) = _apply(model, _M_FlowSOM_predict, X, nothing, nothing, kwargs)
 export FlowSOM
 
@@ -18167,6 +18525,8 @@ export FlowSOM
 Incremental principal component analysis, fitted batch by batch.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_components` (default `nothing`): Number of components to keep; None keeps `n_features`.
@@ -18198,15 +18558,15 @@ _model_file(::Type{Estimator{:IncrementalPCA}}) = false
 _param_names(::Type{Estimator{:IncrementalPCA}}) = ("n_components", "whiten", "copy", "batch_size", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:IncrementalPCA}}) = (Symbol("components_"), Symbol("singular_values_"), Symbol("mean_"), Symbol("var_"), Symbol("explained_variance_"), Symbol("explained_variance_ratio_"), Symbol("n_components_"), Symbol("n_samples_seen_"), Symbol("noise_variance_"), Symbol("batch_size_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:IncrementalPCA}}) = ("fit", "partial_fit", "transform", "fit_transform", "inverse_transform")
-const _M_IncrementalPCA_fit = _Method("IncrementalPCA", "fit", :none, _NO_TYPES)
+const _M_IncrementalPCA_fit = _Method("IncrementalPCA", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::IncrementalPCA, X, y = nothing; kwargs...) = _fit!(model, _M_IncrementalPCA_fit, X, y, nothing, kwargs)
-const _M_IncrementalPCA_partial_fit = _Method("IncrementalPCA", "partial_fit", :none, _NO_TYPES)
+const _M_IncrementalPCA_partial_fit = _Method("IncrementalPCA", "partial_fit", :none, _NO_TYPES; x_table = true)
 partial_fit!(model::IncrementalPCA, X, y = nothing; kwargs...) = _fit!(model, _M_IncrementalPCA_partial_fit, X, y, nothing, kwargs)
-const _M_IncrementalPCA_transform = _Method("IncrementalPCA", "transform", :k, _NO_TYPES)
+const _M_IncrementalPCA_transform = _Method("IncrementalPCA", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::IncrementalPCA, X; kwargs...) = _apply(model, _M_IncrementalPCA_transform, X, nothing, nothing, kwargs)
-const _M_IncrementalPCA_fit_transform = _Method("IncrementalPCA", "fit_transform", :k, _NO_TYPES)
+const _M_IncrementalPCA_fit_transform = _Method("IncrementalPCA", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::IncrementalPCA, X, y = nothing; kwargs...) = _fit!(model, _M_IncrementalPCA_fit_transform, X, y, nothing, kwargs)
-const _M_IncrementalPCA_inverse_transform = _Method("IncrementalPCA", "inverse_transform", :d, _NO_TYPES)
+const _M_IncrementalPCA_inverse_transform = _Method("IncrementalPCA", "inverse_transform", :d, _NO_TYPES; x_table = true)
 inverse_transform(model::IncrementalPCA, X; kwargs...) = _apply(model, _M_IncrementalPCA_inverse_transform, X, nothing, nothing, kwargs)
 export IncrementalPCA
 
@@ -18216,6 +18576,8 @@ export IncrementalPCA
 Non-negative matrix factorization ``X ~ W @ H``.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_components` (default `"auto"`): Number of components; None or 'auto' uses `n_features` (or the shape of a custom `H`). One of: "auto".
@@ -18251,11 +18613,11 @@ _answers(::Type{Estimator{:NMF}}) = Dict{String,Tuple}("fit_loop_" => (:containe
 _param_names(::Type{Estimator{:NMF}}) = ("n_components", "init", "solver", "beta_loss", "tol", "max_iter", "random_state", "alpha_W", "alpha_H", "l1_ratio", "verbose", "shuffle", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:NMF}}) = (Symbol("components_"), Symbol("n_components_"), Symbol("n_iter_"), Symbol("reconstruction_err_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:NMF}}) = ("fit", "transform", "inverse_transform")
-const _M_NMF_fit = _Method("NMF", "fit", :none, Dict{String,String}("W" => "array|None", "H" => "array|None"))
+const _M_NMF_fit = _Method("NMF", "fit", :none, Dict{String,String}("W" => "array|None", "H" => "array|None"); x_table = true)
 fit!(model::NMF, X, y = nothing; kwargs...) = _fit!(model, _M_NMF_fit, X, y, nothing, kwargs)
-const _M_NMF_transform = _Method("NMF", "transform", :k, _NO_TYPES)
+const _M_NMF_transform = _Method("NMF", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::NMF, X; kwargs...) = _apply(model, _M_NMF_transform, X, nothing, nothing, kwargs)
-const _M_NMF_inverse_transform = _Method("NMF", "inverse_transform", :d, _NO_TYPES)
+const _M_NMF_inverse_transform = _Method("NMF", "inverse_transform", :d, _NO_TYPES; x_table = true)
 inverse_transform(model::NMF, X; kwargs...) = _apply(model, _M_NMF_inverse_transform, X, nothing, nothing, kwargs)
 export NMF
 
@@ -18265,6 +18627,8 @@ export NMF
 Reduce dimension with a Gaussian random matrix.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_components` (default `"auto"`): Target dimension; 'auto' uses the Johnson-Lindenstrauss bound for `eps`. One of: "auto".
@@ -18289,13 +18653,13 @@ _model_file(::Type{Estimator{:GaussianRandomProjection}}) = false
 _param_names(::Type{Estimator{:GaussianRandomProjection}}) = ("n_components", "eps", "compute_inverse_components", "random_state", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:GaussianRandomProjection}}) = (Symbol("components_"), Symbol("inverse_components_"), Symbol("n_components_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:GaussianRandomProjection}}) = ("fit", "transform", "fit_transform", "inverse_transform")
-const _M_GaussianRandomProjection_fit = _Method("GaussianRandomProjection", "fit", :none, _NO_TYPES)
+const _M_GaussianRandomProjection_fit = _Method("GaussianRandomProjection", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::GaussianRandomProjection, X, y = nothing; kwargs...) = _fit!(model, _M_GaussianRandomProjection_fit, X, y, nothing, kwargs)
-const _M_GaussianRandomProjection_transform = _Method("GaussianRandomProjection", "transform", :k, _NO_TYPES)
+const _M_GaussianRandomProjection_transform = _Method("GaussianRandomProjection", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::GaussianRandomProjection, X; kwargs...) = _apply(model, _M_GaussianRandomProjection_transform, X, nothing, nothing, kwargs)
-const _M_GaussianRandomProjection_fit_transform = _Method("GaussianRandomProjection", "fit_transform", :k, _NO_TYPES)
+const _M_GaussianRandomProjection_fit_transform = _Method("GaussianRandomProjection", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::GaussianRandomProjection, X, y = nothing; kwargs...) = _fit!(model, _M_GaussianRandomProjection_fit_transform, X, y, nothing, kwargs)
-const _M_GaussianRandomProjection_inverse_transform = _Method("GaussianRandomProjection", "inverse_transform", :d, _NO_TYPES)
+const _M_GaussianRandomProjection_inverse_transform = _Method("GaussianRandomProjection", "inverse_transform", :d, _NO_TYPES; x_table = true)
 inverse_transform(model::GaussianRandomProjection, X; kwargs...) = _apply(model, _M_GaussianRandomProjection_inverse_transform, X, nothing, nothing, kwargs)
 export GaussianRandomProjection
 
@@ -18305,6 +18669,8 @@ export GaussianRandomProjection
 Reduce dimension with a sparse random matrix.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_components` (default `"auto"`): Target dimension; 'auto' uses the Johnson-Lindenstrauss bound for `eps`. One of: "auto".
@@ -18332,13 +18698,13 @@ _model_file(::Type{Estimator{:SparseRandomProjection}}) = false
 _param_names(::Type{Estimator{:SparseRandomProjection}}) = ("n_components", "density", "eps", "dense_output", "compute_inverse_components", "random_state", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:SparseRandomProjection}}) = (Symbol("components_"), Symbol("inverse_components_"), Symbol("n_components_"), Symbol("density_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SparseRandomProjection}}) = ("fit", "transform", "fit_transform", "inverse_transform")
-const _M_SparseRandomProjection_fit = _Method("SparseRandomProjection", "fit", :none, _NO_TYPES)
+const _M_SparseRandomProjection_fit = _Method("SparseRandomProjection", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::SparseRandomProjection, X, y = nothing; kwargs...) = _fit!(model, _M_SparseRandomProjection_fit, X, y, nothing, kwargs)
-const _M_SparseRandomProjection_transform = _Method("SparseRandomProjection", "transform", :k, _NO_TYPES)
+const _M_SparseRandomProjection_transform = _Method("SparseRandomProjection", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::SparseRandomProjection, X; kwargs...) = _apply(model, _M_SparseRandomProjection_transform, X, nothing, nothing, kwargs)
-const _M_SparseRandomProjection_fit_transform = _Method("SparseRandomProjection", "fit_transform", :k, _NO_TYPES)
+const _M_SparseRandomProjection_fit_transform = _Method("SparseRandomProjection", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::SparseRandomProjection, X, y = nothing; kwargs...) = _fit!(model, _M_SparseRandomProjection_fit_transform, X, y, nothing, kwargs)
-const _M_SparseRandomProjection_inverse_transform = _Method("SparseRandomProjection", "inverse_transform", :d, _NO_TYPES)
+const _M_SparseRandomProjection_inverse_transform = _Method("SparseRandomProjection", "inverse_transform", :d, _NO_TYPES; x_table = true)
 inverse_transform(model::SparseRandomProjection, X; kwargs...) = _apply(model, _M_SparseRandomProjection_inverse_transform, X, nothing, nothing, kwargs)
 export SparseRandomProjection
 
@@ -18349,6 +18715,8 @@ const _T_FastICA = Dict{String,String}("fun_args" => "dict|None", "w_init" => "a
 Independent component analysis with the FastICA algorithm.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_components` (default `nothing`): Number of components; None uses min(n_samples, n_features).
@@ -18384,9 +18752,9 @@ _param_types(::Type{Estimator{:FastICA}}) = _T_FastICA
 _param_names(::Type{Estimator{:FastICA}}) = ("n_components", "algorithm", "whiten", "fun", "fun_args", "max_iter", "tol", "w_init", "whiten_solver", "random_state", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:FastICA}}) = (Symbol("components_"), Symbol("mixing_"), Symbol("whitening_"), Symbol("mean_"), Symbol("n_iter_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:FastICA}}) = ("fit", "fit_transform")
-const _M_FastICA_fit = _Method("FastICA", "fit", :none, _NO_TYPES)
+const _M_FastICA_fit = _Method("FastICA", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::FastICA, X, y = nothing; kwargs...) = _fit!(model, _M_FastICA_fit, X, y, nothing, kwargs)
-const _M_FastICA_fit_transform = _Method("FastICA", "fit_transform", :k, _NO_TYPES)
+const _M_FastICA_fit_transform = _Method("FastICA", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::FastICA, X, y = nothing; kwargs...) = _fit!(model, _M_FastICA_fit_transform, X, y, nothing, kwargs)
 export FastICA
 
@@ -18397,6 +18765,8 @@ const _T_FactorAnalysis = Dict{String,String}("noise_variance_init" => "list|arr
 Factor analysis: a linear Gaussian latent variable model.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_components` (default `nothing`): Dimension of the latent space; None (or 0) uses `n_features`.
@@ -18431,15 +18801,15 @@ _param_types(::Type{Estimator{:FactorAnalysis}}) = _T_FactorAnalysis
 _param_names(::Type{Estimator{:FactorAnalysis}}) = ("n_components", "tol", "copy", "max_iter", "noise_variance_init", "svd_method", "iterated_power", "rotation", "random_state", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:FactorAnalysis}}) = (Symbol("components_"), Symbol("noise_variance_"), Symbol("mean_"), Symbol("n_iter_"), Symbol("loglike_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:FactorAnalysis}}) = ("fit", "fit_transform", "transform", "score_samples", "score", "get_covariance", "get_precision")
-const _M_FactorAnalysis_fit = _Method("FactorAnalysis", "fit", :none, _NO_TYPES)
+const _M_FactorAnalysis_fit = _Method("FactorAnalysis", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::FactorAnalysis, X, y = nothing; kwargs...) = _fit!(model, _M_FactorAnalysis_fit, X, y, nothing, kwargs)
-const _M_FactorAnalysis_fit_transform = _Method("FactorAnalysis", "fit_transform", :k, _NO_TYPES)
+const _M_FactorAnalysis_fit_transform = _Method("FactorAnalysis", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::FactorAnalysis, X, y = nothing; kwargs...) = _fit!(model, _M_FactorAnalysis_fit_transform, X, y, nothing, kwargs)
-const _M_FactorAnalysis_transform = _Method("FactorAnalysis", "transform", :k, _NO_TYPES)
+const _M_FactorAnalysis_transform = _Method("FactorAnalysis", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::FactorAnalysis, X; kwargs...) = _apply(model, _M_FactorAnalysis_transform, X, nothing, nothing, kwargs)
-const _M_FactorAnalysis_score_samples = _Method("FactorAnalysis", "score_samples", :k, _NO_TYPES)
+const _M_FactorAnalysis_score_samples = _Method("FactorAnalysis", "score_samples", :k, _NO_TYPES; x_table = true)
 score_samples(model::FactorAnalysis, X; kwargs...) = _apply(model, _M_FactorAnalysis_score_samples, X, nothing, nothing, kwargs)
-const _M_FactorAnalysis_score = _Method("FactorAnalysis", "score", :none, _NO_TYPES)
+const _M_FactorAnalysis_score = _Method("FactorAnalysis", "score", :none, _NO_TYPES; x_table = true)
 score(model::FactorAnalysis, X, y = nothing; kwargs...) = _apply(model, _M_FactorAnalysis_score, X, y, nothing, kwargs)
 const _M_FactorAnalysis_get_covariance = _Method("FactorAnalysis", "get_covariance", :d, _NO_TYPES; call = :result)
 get_covariance(model::FactorAnalysis; kwargs...) = _apply(model, _M_FactorAnalysis_get_covariance, nothing, nothing, nothing, kwargs)
@@ -18454,6 +18824,8 @@ const _T_DictionaryLearning = Dict{String,String}("code_init" => "array|None", "
 Learn a dictionary in which the data has a sparse representation.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_components` (default `nothing`): Number of dictionary atoms; None uses `n_features`.
@@ -18493,13 +18865,13 @@ _param_types(::Type{Estimator{:DictionaryLearning}}) = _T_DictionaryLearning
 _param_names(::Type{Estimator{:DictionaryLearning}}) = ("n_components", "alpha", "max_iter", "tol", "fit_algorithm", "transform_algorithm", "transform_n_nonzero_coefs", "transform_alpha", "n_jobs", "code_init", "dict_init", "callback", "verbose", "split_sign", "random_state", "positive_code", "positive_dict", "transform_max_iter", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:DictionaryLearning}}) = (Symbol("components_"), Symbol("error_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:DictionaryLearning}}) = ("fit", "fit_transform", "transform", "inverse_transform")
-const _M_DictionaryLearning_fit = _Method("DictionaryLearning", "fit", :none, _NO_TYPES)
+const _M_DictionaryLearning_fit = _Method("DictionaryLearning", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::DictionaryLearning, X, y = nothing; kwargs...) = _fit!(model, _M_DictionaryLearning_fit, X, y, nothing, kwargs)
-const _M_DictionaryLearning_fit_transform = _Method("DictionaryLearning", "fit_transform", :k, _NO_TYPES)
+const _M_DictionaryLearning_fit_transform = _Method("DictionaryLearning", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::DictionaryLearning, X, y = nothing; kwargs...) = _fit!(model, _M_DictionaryLearning_fit_transform, X, y, nothing, kwargs)
-const _M_DictionaryLearning_transform = _Method("DictionaryLearning", "transform", :k, _NO_TYPES)
+const _M_DictionaryLearning_transform = _Method("DictionaryLearning", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::DictionaryLearning, X; kwargs...) = _apply(model, _M_DictionaryLearning_transform, X, nothing, nothing, kwargs)
-const _M_DictionaryLearning_inverse_transform = _Method("DictionaryLearning", "inverse_transform", :d, _NO_TYPES)
+const _M_DictionaryLearning_inverse_transform = _Method("DictionaryLearning", "inverse_transform", :d, _NO_TYPES; x_table = true)
 inverse_transform(model::DictionaryLearning, X; kwargs...) = _apply(model, _M_DictionaryLearning_inverse_transform, X, nothing, nothing, kwargs)
 export DictionaryLearning
 
@@ -18510,6 +18882,8 @@ const _T_MiniBatchDictionaryLearning = Dict{String,String}("dict_init" => "array
 Learn a sparse-coding dictionary from mini-batches.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_components` (default `nothing`): Number of dictionary atoms; None uses `n_features`.
@@ -18551,13 +18925,13 @@ _param_types(::Type{Estimator{:MiniBatchDictionaryLearning}}) = _T_MiniBatchDict
 _param_names(::Type{Estimator{:MiniBatchDictionaryLearning}}) = ("n_components", "alpha", "max_iter", "fit_algorithm", "n_jobs", "batch_size", "shuffle", "dict_init", "transform_algorithm", "transform_n_nonzero_coefs", "transform_alpha", "verbose", "split_sign", "random_state", "positive_code", "positive_dict", "transform_max_iter", "callback", "tol", "max_no_improvement", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:MiniBatchDictionaryLearning}}) = (Symbol("components_"), Symbol("n_iter_"), Symbol("n_steps_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:MiniBatchDictionaryLearning}}) = ("fit", "fit_transform", "transform", "inverse_transform")
-const _M_MiniBatchDictionaryLearning_fit = _Method("MiniBatchDictionaryLearning", "fit", :none, _NO_TYPES)
+const _M_MiniBatchDictionaryLearning_fit = _Method("MiniBatchDictionaryLearning", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::MiniBatchDictionaryLearning, X, y = nothing; kwargs...) = _fit!(model, _M_MiniBatchDictionaryLearning_fit, X, y, nothing, kwargs)
-const _M_MiniBatchDictionaryLearning_fit_transform = _Method("MiniBatchDictionaryLearning", "fit_transform", :k, _NO_TYPES)
+const _M_MiniBatchDictionaryLearning_fit_transform = _Method("MiniBatchDictionaryLearning", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::MiniBatchDictionaryLearning, X, y = nothing; kwargs...) = _fit!(model, _M_MiniBatchDictionaryLearning_fit_transform, X, y, nothing, kwargs)
-const _M_MiniBatchDictionaryLearning_transform = _Method("MiniBatchDictionaryLearning", "transform", :k, _NO_TYPES)
+const _M_MiniBatchDictionaryLearning_transform = _Method("MiniBatchDictionaryLearning", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::MiniBatchDictionaryLearning, X; kwargs...) = _apply(model, _M_MiniBatchDictionaryLearning_transform, X, nothing, nothing, kwargs)
-const _M_MiniBatchDictionaryLearning_inverse_transform = _Method("MiniBatchDictionaryLearning", "inverse_transform", :d, _NO_TYPES)
+const _M_MiniBatchDictionaryLearning_inverse_transform = _Method("MiniBatchDictionaryLearning", "inverse_transform", :d, _NO_TYPES; x_table = true)
 inverse_transform(model::MiniBatchDictionaryLearning, X; kwargs...) = _apply(model, _M_MiniBatchDictionaryLearning_inverse_transform, X, nothing, nothing, kwargs)
 export MiniBatchDictionaryLearning
 
@@ -18568,6 +18942,8 @@ const _T_SparseCoder = Dict{String,String}("dictionary" => "array")
 Sparse coding against a fixed, precomputed dictionary.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `dictionary` (required): The dictionary atoms, of shape (n_components, n_features).
@@ -18596,13 +18972,13 @@ _param_types(::Type{Estimator{:SparseCoder}}) = _T_SparseCoder
 _param_names(::Type{Estimator{:SparseCoder}}) = ("dictionary", "transform_algorithm", "transform_n_nonzero_coefs", "transform_alpha", "split_sign", "n_jobs", "positive_code", "transform_max_iter", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:SparseCoder}}) = (Symbol("components_"), Symbol("n_components_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SparseCoder}}) = ("fit", "fit_transform", "transform", "inverse_transform")
-const _M_SparseCoder_fit = _Method("SparseCoder", "fit", :none, _NO_TYPES)
+const _M_SparseCoder_fit = _Method("SparseCoder", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::SparseCoder, X, y = nothing; kwargs...) = _fit!(model, _M_SparseCoder_fit, X, y, nothing, kwargs)
-const _M_SparseCoder_fit_transform = _Method("SparseCoder", "fit_transform", :k, _NO_TYPES)
+const _M_SparseCoder_fit_transform = _Method("SparseCoder", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::SparseCoder, X, y = nothing; kwargs...) = _fit!(model, _M_SparseCoder_fit_transform, X, y, nothing, kwargs)
-const _M_SparseCoder_transform = _Method("SparseCoder", "transform", :k, _NO_TYPES)
+const _M_SparseCoder_transform = _Method("SparseCoder", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::SparseCoder, X; kwargs...) = _apply(model, _M_SparseCoder_transform, X, nothing, nothing, kwargs)
-const _M_SparseCoder_inverse_transform = _Method("SparseCoder", "inverse_transform", :d, _NO_TYPES)
+const _M_SparseCoder_inverse_transform = _Method("SparseCoder", "inverse_transform", :d, _NO_TYPES; x_table = true)
 inverse_transform(model::SparseCoder, X; kwargs...) = _apply(model, _M_SparseCoder_inverse_transform, X, nothing, nothing, kwargs)
 export SparseCoder
 
@@ -18613,6 +18989,8 @@ const _T_SparsePCA = Dict{String,String}("U_init" => "array|None", "V_init" => "
 Sparse principal component analysis.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_components` (default `nothing`): Number of sparse components; None uses `n_features`.
@@ -18647,13 +19025,13 @@ _param_types(::Type{Estimator{:SparsePCA}}) = _T_SparsePCA
 _param_names(::Type{Estimator{:SparsePCA}}) = ("n_components", "alpha", "ridge_alpha", "max_iter", "tol", "method", "n_jobs", "U_init", "V_init", "verbose", "random_state", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:SparsePCA}}) = (Symbol("components_"), Symbol("mean_"), Symbol("n_components_"), Symbol("n_iter_"), Symbol("error_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SparsePCA}}) = ("fit", "fit_transform", "transform", "inverse_transform")
-const _M_SparsePCA_fit = _Method("SparsePCA", "fit", :none, _NO_TYPES)
+const _M_SparsePCA_fit = _Method("SparsePCA", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::SparsePCA, X, y = nothing; kwargs...) = _fit!(model, _M_SparsePCA_fit, X, y, nothing, kwargs)
-const _M_SparsePCA_fit_transform = _Method("SparsePCA", "fit_transform", :k, _NO_TYPES)
+const _M_SparsePCA_fit_transform = _Method("SparsePCA", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::SparsePCA, X, y = nothing; kwargs...) = _fit!(model, _M_SparsePCA_fit_transform, X, y, nothing, kwargs)
-const _M_SparsePCA_transform = _Method("SparsePCA", "transform", :k, _NO_TYPES)
+const _M_SparsePCA_transform = _Method("SparsePCA", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::SparsePCA, X; kwargs...) = _apply(model, _M_SparsePCA_transform, X, nothing, nothing, kwargs)
-const _M_SparsePCA_inverse_transform = _Method("SparsePCA", "inverse_transform", :d, _NO_TYPES)
+const _M_SparsePCA_inverse_transform = _Method("SparsePCA", "inverse_transform", :d, _NO_TYPES; x_table = true)
 inverse_transform(model::SparsePCA, X; kwargs...) = _apply(model, _M_SparsePCA_inverse_transform, X, nothing, nothing, kwargs)
 export SparsePCA
 
@@ -18663,6 +19041,8 @@ export SparsePCA
 Sparse principal component analysis fitted on mini-batches.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_components` (default `nothing`): Number of sparse components; None uses `n_features`.
@@ -18697,13 +19077,13 @@ _model_file(::Type{Estimator{:MiniBatchSparsePCA}}) = false
 _param_names(::Type{Estimator{:MiniBatchSparsePCA}}) = ("n_components", "alpha", "ridge_alpha", "max_iter", "callback", "batch_size", "verbose", "shuffle", "n_jobs", "method", "random_state", "tol", "max_no_improvement", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:MiniBatchSparsePCA}}) = (Symbol("components_"), Symbol("mean_"), Symbol("n_components_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:MiniBatchSparsePCA}}) = ("fit", "fit_transform", "transform", "inverse_transform")
-const _M_MiniBatchSparsePCA_fit = _Method("MiniBatchSparsePCA", "fit", :none, _NO_TYPES)
+const _M_MiniBatchSparsePCA_fit = _Method("MiniBatchSparsePCA", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::MiniBatchSparsePCA, X, y = nothing; kwargs...) = _fit!(model, _M_MiniBatchSparsePCA_fit, X, y, nothing, kwargs)
-const _M_MiniBatchSparsePCA_fit_transform = _Method("MiniBatchSparsePCA", "fit_transform", :k, _NO_TYPES)
+const _M_MiniBatchSparsePCA_fit_transform = _Method("MiniBatchSparsePCA", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::MiniBatchSparsePCA, X, y = nothing; kwargs...) = _fit!(model, _M_MiniBatchSparsePCA_fit_transform, X, y, nothing, kwargs)
-const _M_MiniBatchSparsePCA_transform = _Method("MiniBatchSparsePCA", "transform", :k, _NO_TYPES)
+const _M_MiniBatchSparsePCA_transform = _Method("MiniBatchSparsePCA", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::MiniBatchSparsePCA, X; kwargs...) = _apply(model, _M_MiniBatchSparsePCA_transform, X, nothing, nothing, kwargs)
-const _M_MiniBatchSparsePCA_inverse_transform = _Method("MiniBatchSparsePCA", "inverse_transform", :d, _NO_TYPES)
+const _M_MiniBatchSparsePCA_inverse_transform = _Method("MiniBatchSparsePCA", "inverse_transform", :d, _NO_TYPES; x_table = true)
 inverse_transform(model::MiniBatchSparsePCA, X; kwargs...) = _apply(model, _M_MiniBatchSparsePCA_inverse_transform, X, nothing, nothing, kwargs)
 export MiniBatchSparsePCA
 
@@ -18713,6 +19093,8 @@ export MiniBatchSparsePCA
 Minimum covariance determinant: a robust covariance estimator.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `store_precision` (default `true`): Publish `precision_` (the precision is always computed).
@@ -18742,11 +19124,11 @@ _model_file(::Type{Estimator{:MinCovDet}}) = false
 _param_names(::Type{Estimator{:MinCovDet}}) = ("store_precision", "assume_centered", "support_fraction", "random_state", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:MinCovDet}}) = (Symbol("location_"), Symbol("precision_"), Symbol("raw_location_"), Symbol("raw_covariance_"), Symbol("covariance_"), Symbol("dist_"), Symbol("raw_support_"), Symbol("support_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:MinCovDet}}) = ("fit", "score", "mahalanobis", "get_precision")
-const _M_MinCovDet_fit = _Method("MinCovDet", "fit", :none, _NO_TYPES)
+const _M_MinCovDet_fit = _Method("MinCovDet", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::MinCovDet, X, y = nothing; kwargs...) = _fit!(model, _M_MinCovDet_fit, X, y, nothing, kwargs)
-const _M_MinCovDet_score = _Method("MinCovDet", "score", :none, _NO_TYPES)
+const _M_MinCovDet_score = _Method("MinCovDet", "score", :none, _NO_TYPES; x_table = true)
 score(model::MinCovDet, X, y = nothing; kwargs...) = _apply(model, _M_MinCovDet_score, X, y, nothing, kwargs)
-const _M_MinCovDet_mahalanobis = _Method("MinCovDet", "mahalanobis", :one, _NO_TYPES)
+const _M_MinCovDet_mahalanobis = _Method("MinCovDet", "mahalanobis", :one, _NO_TYPES; x_table = true)
 mahalanobis(model::MinCovDet, X; kwargs...) = _apply(model, _M_MinCovDet_mahalanobis, X, nothing, nothing, kwargs)
 const _M_MinCovDet_get_precision = _Method("MinCovDet", "get_precision", :d, _NO_TYPES; call = :result)
 get_precision(model::MinCovDet; kwargs...) = _apply(model, _M_MinCovDet_get_precision, nothing, nothing, nothing, kwargs)
@@ -18758,6 +19140,8 @@ export MinCovDet
 Outlier detection for Gaussian-distributed data.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `store_precision` (default `true`): Publish `precision_` (the precision is always computed).
@@ -18789,17 +19173,17 @@ _model_file(::Type{Estimator{:EllipticEnvelope}}) = false
 _param_names(::Type{Estimator{:EllipticEnvelope}}) = ("store_precision", "assume_centered", "support_fraction", "contamination", "random_state", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:EllipticEnvelope}}) = (Symbol("location_"), Symbol("precision_"), Symbol("raw_location_"), Symbol("raw_covariance_"), Symbol("covariance_"), Symbol("dist_"), Symbol("raw_support_"), Symbol("support_"), Symbol("offset_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:EllipticEnvelope}}) = ("fit", "predict", "fit_predict", "decision_function", "score_samples", "mahalanobis", "get_precision")
-const _M_EllipticEnvelope_fit = _Method("EllipticEnvelope", "fit", :none, _NO_TYPES)
+const _M_EllipticEnvelope_fit = _Method("EllipticEnvelope", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::EllipticEnvelope, X, y = nothing; kwargs...) = _fit!(model, _M_EllipticEnvelope_fit, X, y, nothing, kwargs)
-const _M_EllipticEnvelope_predict = _Method("EllipticEnvelope", "predict", :one, _NO_TYPES)
+const _M_EllipticEnvelope_predict = _Method("EllipticEnvelope", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::EllipticEnvelope, X; kwargs...) = _apply(model, _M_EllipticEnvelope_predict, X, nothing, nothing, kwargs)
-const _M_EllipticEnvelope_fit_predict = _Method("EllipticEnvelope", "fit_predict", :one, _NO_TYPES)
+const _M_EllipticEnvelope_fit_predict = _Method("EllipticEnvelope", "fit_predict", :one, _NO_TYPES; x_table = true)
 fit_predict!(model::EllipticEnvelope, X, y = nothing; kwargs...) = _fit!(model, _M_EllipticEnvelope_fit_predict, X, y, nothing, kwargs)
-const _M_EllipticEnvelope_decision_function = _Method("EllipticEnvelope", "decision_function", :k, _NO_TYPES)
+const _M_EllipticEnvelope_decision_function = _Method("EllipticEnvelope", "decision_function", :k, _NO_TYPES; x_table = true)
 decision_function(model::EllipticEnvelope, X; kwargs...) = _apply(model, _M_EllipticEnvelope_decision_function, X, nothing, nothing, kwargs)
-const _M_EllipticEnvelope_score_samples = _Method("EllipticEnvelope", "score_samples", :k, _NO_TYPES)
+const _M_EllipticEnvelope_score_samples = _Method("EllipticEnvelope", "score_samples", :k, _NO_TYPES; x_table = true)
 score_samples(model::EllipticEnvelope, X; kwargs...) = _apply(model, _M_EllipticEnvelope_score_samples, X, nothing, nothing, kwargs)
-const _M_EllipticEnvelope_mahalanobis = _Method("EllipticEnvelope", "mahalanobis", :one, _NO_TYPES)
+const _M_EllipticEnvelope_mahalanobis = _Method("EllipticEnvelope", "mahalanobis", :one, _NO_TYPES; x_table = true)
 mahalanobis(model::EllipticEnvelope, X; kwargs...) = _apply(model, _M_EllipticEnvelope_mahalanobis, X, nothing, nothing, kwargs)
 const _M_EllipticEnvelope_get_precision = _Method("EllipticEnvelope", "get_precision", :d, _NO_TYPES; call = :result)
 get_precision(model::EllipticEnvelope; kwargs...) = _apply(model, _M_EllipticEnvelope_get_precision, nothing, nothing, nothing, kwargs)
@@ -18811,6 +19195,8 @@ export EllipticEnvelope
 Latent Dirichlet allocation topic model, fitted by variational EM.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_components` (default `10`): Number of topics.
@@ -18851,15 +19237,15 @@ _model_file(::Type{Estimator{:LatentDirichletAllocation}}) = false
 _param_names(::Type{Estimator{:LatentDirichletAllocation}}) = ("n_components", "doc_topic_prior", "topic_word_prior", "learning_method", "learning_decay", "learning_offset", "max_iter", "batch_size", "evaluate_every", "total_samples", "perp_tol", "mean_change_tol", "max_doc_update_iter", "n_jobs", "verbose", "random_state", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:LatentDirichletAllocation}}) = (Symbol("components_"), Symbol("exp_dirichlet_component_"), Symbol("n_iter_"), Symbol("n_batch_iter_"), Symbol("bound_"), Symbol("doc_topic_prior_"), Symbol("topic_word_prior_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LatentDirichletAllocation}}) = ("fit", "partial_fit", "transform", "fit_transform", "score")
-const _M_LatentDirichletAllocation_fit = _Method("LatentDirichletAllocation", "fit", :none, _NO_TYPES)
+const _M_LatentDirichletAllocation_fit = _Method("LatentDirichletAllocation", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::LatentDirichletAllocation, X, y = nothing; kwargs...) = _fit!(model, _M_LatentDirichletAllocation_fit, X, y, nothing, kwargs)
-const _M_LatentDirichletAllocation_partial_fit = _Method("LatentDirichletAllocation", "partial_fit", :none, _NO_TYPES)
+const _M_LatentDirichletAllocation_partial_fit = _Method("LatentDirichletAllocation", "partial_fit", :none, _NO_TYPES; x_table = true)
 partial_fit!(model::LatentDirichletAllocation, X, y = nothing; kwargs...) = _fit!(model, _M_LatentDirichletAllocation_partial_fit, X, y, nothing, kwargs)
-const _M_LatentDirichletAllocation_transform = _Method("LatentDirichletAllocation", "transform", :k, _NO_TYPES)
+const _M_LatentDirichletAllocation_transform = _Method("LatentDirichletAllocation", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::LatentDirichletAllocation, X; kwargs...) = _apply(model, _M_LatentDirichletAllocation_transform, X, nothing, nothing, kwargs)
-const _M_LatentDirichletAllocation_fit_transform = _Method("LatentDirichletAllocation", "fit_transform", :k, _NO_TYPES)
+const _M_LatentDirichletAllocation_fit_transform = _Method("LatentDirichletAllocation", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::LatentDirichletAllocation, X, y = nothing; kwargs...) = _fit!(model, _M_LatentDirichletAllocation_fit_transform, X, y, nothing, kwargs)
-const _M_LatentDirichletAllocation_score = _Method("LatentDirichletAllocation", "score", :none, _NO_TYPES)
+const _M_LatentDirichletAllocation_score = _Method("LatentDirichletAllocation", "score", :none, _NO_TYPES; x_table = true)
 score(model::LatentDirichletAllocation, X, y = nothing; kwargs...) = _apply(model, _M_LatentDirichletAllocation_score, X, y, nothing, kwargs)
 export LatentDirichletAllocation
 
@@ -18870,6 +19256,8 @@ const _T_Isomap = Dict{String,String}("metric_params" => "dict|None")
 Isomap embedding: kernel PCA on geodesic distances.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_neighbors` (default `5`): Neighbors of each point; None with a `radius`.
@@ -18903,11 +19291,11 @@ _param_types(::Type{Estimator{:Isomap}}) = _T_Isomap
 _param_names(::Type{Estimator{:Isomap}}) = ("n_neighbors", "radius", "n_components", "eigen_solver", "tol", "max_iter", "path_method", "neighbors_algorithm", "n_jobs", "metric", "p", "metric_params", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:Isomap}}) = (Symbol("embedding_"), Symbol("dist_matrix_"), Symbol("n_connected_components_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:Isomap}}) = ("fit", "fit_transform", "transform", "reconstruction_error")
-const _M_Isomap_fit = _Method("Isomap", "fit", :none, _NO_TYPES)
+const _M_Isomap_fit = _Method("Isomap", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::Isomap, X, y = nothing; kwargs...) = _fit!(model, _M_Isomap_fit, X, y, nothing, kwargs)
-const _M_Isomap_fit_transform = _Method("Isomap", "fit_transform", :k, _NO_TYPES)
+const _M_Isomap_fit_transform = _Method("Isomap", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::Isomap, X, y = nothing; kwargs...) = _fit!(model, _M_Isomap_fit_transform, X, y, nothing, kwargs)
-const _M_Isomap_transform = _Method("Isomap", "transform", :k, _NO_TYPES)
+const _M_Isomap_transform = _Method("Isomap", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::Isomap, X; kwargs...) = _apply(model, _M_Isomap_transform, X, nothing, nothing, kwargs)
 const _M_Isomap_reconstruction_error = _Method("Isomap", "reconstruction_error", :none, _NO_TYPES)
 reconstruction_error(model::Isomap; kwargs...) = _apply(model, _M_Isomap_reconstruction_error, nothing, nothing, nothing, kwargs)
@@ -18919,6 +19307,8 @@ export Isomap
 Locally linear embedding.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_neighbors` (default `5`): Neighbors of each point.
@@ -18950,11 +19340,11 @@ _model_file(::Type{Estimator{:LocallyLinearEmbedding}}) = false
 _param_names(::Type{Estimator{:LocallyLinearEmbedding}}) = ("n_neighbors", "n_components", "reg", "eigen_solver", "tol", "max_iter", "method", "hessian_tol", "modified_tol", "neighbors_algorithm", "random_state", "n_jobs", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:LocallyLinearEmbedding}}) = (Symbol("embedding_"), Symbol("reconstruction_error_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LocallyLinearEmbedding}}) = ("fit", "fit_transform", "transform")
-const _M_LocallyLinearEmbedding_fit = _Method("LocallyLinearEmbedding", "fit", :none, _NO_TYPES)
+const _M_LocallyLinearEmbedding_fit = _Method("LocallyLinearEmbedding", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::LocallyLinearEmbedding, X, y = nothing; kwargs...) = _fit!(model, _M_LocallyLinearEmbedding_fit, X, y, nothing, kwargs)
-const _M_LocallyLinearEmbedding_fit_transform = _Method("LocallyLinearEmbedding", "fit_transform", :k, _NO_TYPES)
+const _M_LocallyLinearEmbedding_fit_transform = _Method("LocallyLinearEmbedding", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::LocallyLinearEmbedding, X, y = nothing; kwargs...) = _fit!(model, _M_LocallyLinearEmbedding_fit_transform, X, y, nothing, kwargs)
-const _M_LocallyLinearEmbedding_transform = _Method("LocallyLinearEmbedding", "transform", :k, _NO_TYPES)
+const _M_LocallyLinearEmbedding_transform = _Method("LocallyLinearEmbedding", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::LocallyLinearEmbedding, X; kwargs...) = _apply(model, _M_LocallyLinearEmbedding_transform, X, nothing, nothing, kwargs)
 export LocallyLinearEmbedding
 
@@ -18965,6 +19355,8 @@ const _T_ClassicalMDS = Dict{String,String}("metric_params" => "dict|None")
 Classical (Torgerson) multidimensional scaling.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_components` (default `2`): Embedding dimension.
@@ -18989,9 +19381,9 @@ _param_types(::Type{Estimator{:ClassicalMDS}}) = _T_ClassicalMDS
 _param_names(::Type{Estimator{:ClassicalMDS}}) = ("n_components", "metric", "metric_params", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:ClassicalMDS}}) = (Symbol("dissimilarity_matrix_"), Symbol("eigenvalues_"), Symbol("embedding_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:ClassicalMDS}}) = ("fit", "fit_transform")
-const _M_ClassicalMDS_fit = _Method("ClassicalMDS", "fit", :none, _NO_TYPES)
+const _M_ClassicalMDS_fit = _Method("ClassicalMDS", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::ClassicalMDS, X, y = nothing; kwargs...) = _fit!(model, _M_ClassicalMDS_fit, X, y, nothing, kwargs)
-const _M_ClassicalMDS_fit_transform = _Method("ClassicalMDS", "fit_transform", :k, _NO_TYPES)
+const _M_ClassicalMDS_fit_transform = _Method("ClassicalMDS", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::ClassicalMDS, X, y = nothing; kwargs...) = _fit!(model, _M_ClassicalMDS_fit_transform, X, y, nothing, kwargs)
 export ClassicalMDS
 
@@ -19001,6 +19393,8 @@ export ClassicalMDS
 Generalized linear model with a Poisson distribution and a log link.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `alpha` (default `1.0`): The l2 penalty strength, >= 0.
@@ -19028,11 +19422,11 @@ _model_file(::Type{Estimator{:PoissonRegressor}}) = false
 _param_names(::Type{Estimator{:PoissonRegressor}}) = ("alpha", "fit_intercept", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:PoissonRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:PoissonRegressor}}) = ("fit", "predict", "score")
-const _M_PoissonRegressor_fit = _Method("PoissonRegressor", "fit", :none, _NO_TYPES)
+const _M_PoissonRegressor_fit = _Method("PoissonRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::PoissonRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_PoissonRegressor_fit, X, y, sample_weight, kwargs)
-const _M_PoissonRegressor_predict = _Method("PoissonRegressor", "predict", :one, _NO_TYPES)
+const _M_PoissonRegressor_predict = _Method("PoissonRegressor", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::PoissonRegressor, X; kwargs...) = _apply(model, _M_PoissonRegressor_predict, X, nothing, nothing, kwargs)
-const _M_PoissonRegressor_score = _Method("PoissonRegressor", "score", :none, _NO_TYPES)
+const _M_PoissonRegressor_score = _Method("PoissonRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::PoissonRegressor, X, y = nothing; kwargs...) = _apply(model, _M_PoissonRegressor_score, X, y, nothing, kwargs)
 export PoissonRegressor
 
@@ -19042,6 +19436,8 @@ export PoissonRegressor
 Generalized linear model with a Gamma distribution and a log link.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `alpha` (default `1.0`): The l2 penalty strength, >= 0.
@@ -19069,11 +19465,11 @@ _model_file(::Type{Estimator{:GammaRegressor}}) = false
 _param_names(::Type{Estimator{:GammaRegressor}}) = ("alpha", "fit_intercept", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:GammaRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:GammaRegressor}}) = ("fit", "predict", "score")
-const _M_GammaRegressor_fit = _Method("GammaRegressor", "fit", :none, _NO_TYPES)
+const _M_GammaRegressor_fit = _Method("GammaRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::GammaRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_GammaRegressor_fit, X, y, sample_weight, kwargs)
-const _M_GammaRegressor_predict = _Method("GammaRegressor", "predict", :one, _NO_TYPES)
+const _M_GammaRegressor_predict = _Method("GammaRegressor", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::GammaRegressor, X; kwargs...) = _apply(model, _M_GammaRegressor_predict, X, nothing, nothing, kwargs)
-const _M_GammaRegressor_score = _Method("GammaRegressor", "score", :none, _NO_TYPES)
+const _M_GammaRegressor_score = _Method("GammaRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::GammaRegressor, X, y = nothing; kwargs...) = _apply(model, _M_GammaRegressor_score, X, y, nothing, kwargs)
 export GammaRegressor
 
@@ -19083,6 +19479,8 @@ export GammaRegressor
 Generalized linear model with a Tweedie distribution.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `power` (default `0.0`): The Tweedie power: 0 normal, 1 Poisson, 2 Gamma; values in (0, 1) and below 0 are refused.
@@ -19112,11 +19510,11 @@ _model_file(::Type{Estimator{:TweedieRegressor}}) = false
 _param_names(::Type{Estimator{:TweedieRegressor}}) = ("power", "alpha", "fit_intercept", "link", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:TweedieRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:TweedieRegressor}}) = ("fit", "predict", "score")
-const _M_TweedieRegressor_fit = _Method("TweedieRegressor", "fit", :none, _NO_TYPES)
+const _M_TweedieRegressor_fit = _Method("TweedieRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::TweedieRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_TweedieRegressor_fit, X, y, sample_weight, kwargs)
-const _M_TweedieRegressor_predict = _Method("TweedieRegressor", "predict", :one, _NO_TYPES)
+const _M_TweedieRegressor_predict = _Method("TweedieRegressor", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::TweedieRegressor, X; kwargs...) = _apply(model, _M_TweedieRegressor_predict, X, nothing, nothing, kwargs)
-const _M_TweedieRegressor_score = _Method("TweedieRegressor", "score", :none, _NO_TYPES)
+const _M_TweedieRegressor_score = _Method("TweedieRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::TweedieRegressor, X, y = nothing; kwargs...) = _apply(model, _M_TweedieRegressor_score, X, y, nothing, kwargs)
 export TweedieRegressor
 
@@ -19126,6 +19524,8 @@ export TweedieRegressor
 Linear regression that is robust to outliers (the Huber loss).
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `epsilon` (default `1.35`): The threshold between the squared and the absolute loss, >= 1.
@@ -19154,11 +19554,11 @@ _model_file(::Type{Estimator{:HuberRegressor}}) = false
 _param_names(::Type{Estimator{:HuberRegressor}}) = ("epsilon", "max_iter", "alpha", "warm_start", "fit_intercept", "tol", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:HuberRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("scale_"), Symbol("n_iter_"), Symbol("outliers_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:HuberRegressor}}) = ("fit", "predict", "score")
-const _M_HuberRegressor_fit = _Method("HuberRegressor", "fit", :none, _NO_TYPES)
+const _M_HuberRegressor_fit = _Method("HuberRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::HuberRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_HuberRegressor_fit, X, y, sample_weight, kwargs)
-const _M_HuberRegressor_predict = _Method("HuberRegressor", "predict", :one, _NO_TYPES)
+const _M_HuberRegressor_predict = _Method("HuberRegressor", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::HuberRegressor, X; kwargs...) = _apply(model, _M_HuberRegressor_predict, X, nothing, nothing, kwargs)
-const _M_HuberRegressor_score = _Method("HuberRegressor", "score", :none, _NO_TYPES)
+const _M_HuberRegressor_score = _Method("HuberRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::HuberRegressor, X, y = nothing; kwargs...) = _apply(model, _M_HuberRegressor_score, X, y, nothing, kwargs)
 export HuberRegressor
 
@@ -19168,6 +19568,8 @@ export HuberRegressor
 Bayesian ridge regression.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `max_iter` (default `300`): Maximum number of iterations.
@@ -19205,11 +19607,11 @@ _model_file(::Type{Estimator{:BayesianRidge}}) = false
 _param_names(::Type{Estimator{:BayesianRidge}}) = ("max_iter", "tol", "alpha_1", "alpha_2", "lambda_1", "lambda_2", "alpha_init", "lambda_init", "compute_score", "fit_intercept", "copy_X", "verbose", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:BayesianRidge}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("alpha_"), Symbol("lambda_"), Symbol("n_iter_"), Symbol("n_features_in_"), Symbol("X_offset_"), Symbol("sigma_"), Symbol("X_scale_"))
 _methods(::Type{Estimator{:BayesianRidge}}) = ("fit", "predict_std", "score")
-const _M_BayesianRidge_fit = _Method("BayesianRidge", "fit", :none, _NO_TYPES)
+const _M_BayesianRidge_fit = _Method("BayesianRidge", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::BayesianRidge, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_BayesianRidge_fit, X, y, sample_weight, kwargs)
-const _M_BayesianRidge_predict_std = _Method("BayesianRidge", "predict_std", :one, _NO_TYPES; call = :result, outputs = String["y_std", "y_mean"])
+const _M_BayesianRidge_predict_std = _Method("BayesianRidge", "predict_std", :one, _NO_TYPES; call = :result, outputs = String["y_std", "y_mean"], x_table = true)
 predict_std(model::BayesianRidge, X; kwargs...) = _apply(model, _M_BayesianRidge_predict_std, X, nothing, nothing, kwargs)
-const _M_BayesianRidge_score = _Method("BayesianRidge", "score", :none, _NO_TYPES)
+const _M_BayesianRidge_score = _Method("BayesianRidge", "score", :none, _NO_TYPES; x_table = true)
 score(model::BayesianRidge, X, y = nothing; kwargs...) = _apply(model, _M_BayesianRidge_score, X, y, nothing, kwargs)
 export BayesianRidge
 
@@ -19219,6 +19621,8 @@ export BayesianRidge
 Bayesian ARD regression.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `max_iter` (default `300`): Maximum number of iterations.
@@ -19255,11 +19659,11 @@ _model_file(::Type{Estimator{:ARDRegression}}) = false
 _param_names(::Type{Estimator{:ARDRegression}}) = ("max_iter", "tol", "alpha_1", "alpha_2", "lambda_1", "lambda_2", "compute_score", "threshold_lambda", "fit_intercept", "copy_X", "verbose", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:ARDRegression}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("alpha_"), Symbol("n_iter_"), Symbol("n_features_in_"), Symbol("lambda_"), Symbol("sigma_"), Symbol("X_offset_"), Symbol("X_scale_"))
 _methods(::Type{Estimator{:ARDRegression}}) = ("fit", "predict", "score")
-const _M_ARDRegression_fit = _Method("ARDRegression", "fit", :none, _NO_TYPES)
+const _M_ARDRegression_fit = _Method("ARDRegression", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::ARDRegression, X, y = nothing; kwargs...) = _fit!(model, _M_ARDRegression_fit, X, y, nothing, kwargs)
-const _M_ARDRegression_predict = _Method("ARDRegression", "predict", :one, _NO_TYPES)
+const _M_ARDRegression_predict = _Method("ARDRegression", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::ARDRegression, X; kwargs...) = _apply(model, _M_ARDRegression_predict, X, nothing, nothing, kwargs)
-const _M_ARDRegression_score = _Method("ARDRegression", "score", :none, _NO_TYPES)
+const _M_ARDRegression_score = _Method("ARDRegression", "score", :none, _NO_TYPES; x_table = true)
 score(model::ARDRegression, X, y = nothing; kwargs...) = _apply(model, _M_ARDRegression_score, X, y, nothing, kwargs)
 export ARDRegression
 
@@ -19269,6 +19673,8 @@ export ARDRegression
 Least angle regression.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `fit_intercept` (default `true`): Whether to fit an intercept.
@@ -19301,11 +19707,11 @@ _answers(::Type{Estimator{:Lars}}) = Dict{String,Tuple}("active_" => (:container
 _param_names(::Type{Estimator{:Lars}}) = ("fit_intercept", "verbose", "precompute", "n_nonzero_coefs", "eps", "copy_X", "fit_path", "jitter", "random_state", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:Lars}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("alpha_"), Symbol("n_features_in_"), Symbol("active_"))
 _methods(::Type{Estimator{:Lars}}) = ("fit", "predict", "score")
-const _M_Lars_fit = _Method("Lars", "fit", :none, _NO_TYPES)
+const _M_Lars_fit = _Method("Lars", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::Lars, X, y = nothing; kwargs...) = _fit!(model, _M_Lars_fit, X, y, nothing, kwargs)
-const _M_Lars_predict = _Method("Lars", "predict", :one, _NO_TYPES)
+const _M_Lars_predict = _Method("Lars", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::Lars, X; kwargs...) = _apply(model, _M_Lars_predict, X, nothing, nothing, kwargs)
-const _M_Lars_score = _Method("Lars", "score", :none, _NO_TYPES)
+const _M_Lars_score = _Method("Lars", "score", :none, _NO_TYPES; x_table = true)
 score(model::Lars, X, y = nothing; kwargs...) = _apply(model, _M_Lars_score, X, y, nothing, kwargs)
 export Lars
 
@@ -19315,6 +19721,8 @@ export Lars
 Lasso fitted by least angle regression.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `alpha` (default `1.0`): The l1 penalty strength, >= 0.
@@ -19349,11 +19757,11 @@ _answers(::Type{Estimator{:LassoLars}}) = Dict{String,Tuple}("active_" => (:cont
 _param_names(::Type{Estimator{:LassoLars}}) = ("alpha", "fit_intercept", "verbose", "precompute", "max_iter", "eps", "copy_X", "fit_path", "positive", "jitter", "random_state", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:LassoLars}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("alpha_"), Symbol("n_features_in_"), Symbol("active_"))
 _methods(::Type{Estimator{:LassoLars}}) = ("fit", "predict", "score")
-const _M_LassoLars_fit = _Method("LassoLars", "fit", :none, _NO_TYPES)
+const _M_LassoLars_fit = _Method("LassoLars", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::LassoLars, X, y = nothing; kwargs...) = _fit!(model, _M_LassoLars_fit, X, y, nothing, kwargs)
-const _M_LassoLars_predict = _Method("LassoLars", "predict", :one, _NO_TYPES)
+const _M_LassoLars_predict = _Method("LassoLars", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::LassoLars, X; kwargs...) = _apply(model, _M_LassoLars_predict, X, nothing, nothing, kwargs)
-const _M_LassoLars_score = _Method("LassoLars", "score", :none, _NO_TYPES)
+const _M_LassoLars_score = _Method("LassoLars", "score", :none, _NO_TYPES; x_table = true)
 score(model::LassoLars, X, y = nothing; kwargs...) = _apply(model, _M_LassoLars_score, X, y, nothing, kwargs)
 export LassoLars
 
@@ -19364,6 +19772,8 @@ const _T_QuantileRegressor = Dict{String,String}("solver_options" => "dict|None"
 Linear regression that predicts a conditional quantile.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `quantile` (default `0.5`): The quantile to predict, strictly between 0 and 1.
@@ -19392,11 +19802,11 @@ _param_types(::Type{Estimator{:QuantileRegressor}}) = _T_QuantileRegressor
 _param_names(::Type{Estimator{:QuantileRegressor}}) = ("quantile", "alpha", "fit_intercept", "solver", "solver_options", "max_iter", "tol", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:QuantileRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:QuantileRegressor}}) = ("fit", "predict", "score")
-const _M_QuantileRegressor_fit = _Method("QuantileRegressor", "fit", :none, _NO_TYPES)
+const _M_QuantileRegressor_fit = _Method("QuantileRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::QuantileRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_QuantileRegressor_fit, X, y, sample_weight, kwargs)
-const _M_QuantileRegressor_predict = _Method("QuantileRegressor", "predict", :one, _NO_TYPES)
+const _M_QuantileRegressor_predict = _Method("QuantileRegressor", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::QuantileRegressor, X; kwargs...) = _apply(model, _M_QuantileRegressor_predict, X, nothing, nothing, kwargs)
-const _M_QuantileRegressor_score = _Method("QuantileRegressor", "score", :none, _NO_TYPES)
+const _M_QuantileRegressor_score = _Method("QuantileRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::QuantileRegressor, X, y = nothing; kwargs...) = _apply(model, _M_QuantileRegressor_score, X, y, nothing, kwargs)
 export QuantileRegressor
 
@@ -19407,6 +19817,8 @@ const _T_RidgeClassifier = Dict{String,String}("class_weight" => "dict|str|None"
 Classifier using ridge regression.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `alpha` (default `1.0`): The l2 penalty strength, >= 0.
@@ -19437,13 +19849,13 @@ _param_types(::Type{Estimator{:RidgeClassifier}}) = _T_RidgeClassifier
 _param_names(::Type{Estimator{:RidgeClassifier}}) = ("alpha", "fit_intercept", "copy_X", "max_iter", "tol", "class_weight", "solver", "positive", "random_state", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:RidgeClassifier}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("classes_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:RidgeClassifier}}) = ("fit", "decision_function", "predict", "score")
-const _M_RidgeClassifier_fit = _Method("RidgeClassifier", "fit", :none, _NO_TYPES)
+const _M_RidgeClassifier_fit = _Method("RidgeClassifier", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::RidgeClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_RidgeClassifier_fit, X, y, sample_weight, kwargs)
-const _M_RidgeClassifier_decision_function = _Method("RidgeClassifier", "decision_function", :t, _NO_TYPES)
+const _M_RidgeClassifier_decision_function = _Method("RidgeClassifier", "decision_function", :t, _NO_TYPES; x_table = true)
 decision_function(model::RidgeClassifier, X; kwargs...) = _apply(model, _M_RidgeClassifier_decision_function, X, nothing, nothing, kwargs)
-const _M_RidgeClassifier_predict = _Method("RidgeClassifier", "predict", :one, _NO_TYPES)
+const _M_RidgeClassifier_predict = _Method("RidgeClassifier", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::RidgeClassifier, X; kwargs...) = _apply(model, _M_RidgeClassifier_predict, X, nothing, nothing, kwargs)
-const _M_RidgeClassifier_score = _Method("RidgeClassifier", "score", :none, _NO_TYPES)
+const _M_RidgeClassifier_score = _Method("RidgeClassifier", "score", :none, _NO_TYPES; x_table = true)
 score(model::RidgeClassifier, X, y = nothing; kwargs...) = _apply(model, _M_RidgeClassifier_score, X, y, nothing, kwargs)
 export RidgeClassifier
 
@@ -19454,6 +19866,8 @@ const _T_RidgeCV = Dict{String,String}("alphas" => "list|float|int")
 Ridge regression with the penalty chosen by cross-validation.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `alphas` (default `[0.1, 1.0, 10.0]`): The candidate penalty strengths, each > 0.
@@ -19484,11 +19898,11 @@ _param_types(::Type{Estimator{:RidgeCV}}) = _T_RidgeCV
 _param_names(::Type{Estimator{:RidgeCV}}) = ("alphas", "fit_intercept", "scoring", "cv", "gcv_mode", "store_cv_results", "alpha_per_target", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:RidgeCV}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("alpha_"), Symbol("best_score_"), Symbol("n_features_in_"), Symbol("cv_results_"))
 _methods(::Type{Estimator{:RidgeCV}}) = ("fit", "predict", "score")
-const _M_RidgeCV_fit = _Method("RidgeCV", "fit", :none, _NO_TYPES)
+const _M_RidgeCV_fit = _Method("RidgeCV", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::RidgeCV, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_RidgeCV_fit, X, y, sample_weight, kwargs)
-const _M_RidgeCV_predict = _Method("RidgeCV", "predict", :one, _NO_TYPES)
+const _M_RidgeCV_predict = _Method("RidgeCV", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::RidgeCV, X; kwargs...) = _apply(model, _M_RidgeCV_predict, X, nothing, nothing, kwargs)
-const _M_RidgeCV_score = _Method("RidgeCV", "score", :none, _NO_TYPES)
+const _M_RidgeCV_score = _Method("RidgeCV", "score", :none, _NO_TYPES; x_table = true)
 score(model::RidgeCV, X, y = nothing; kwargs...) = _apply(model, _M_RidgeCV_score, X, y, nothing, kwargs)
 export RidgeCV
 
@@ -19499,6 +19913,8 @@ const _T_LassoCV = Dict{String,String}("alphas" => "int|array|None")
 Lasso with the penalty chosen by cross-validation along a regularization path.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `eps` (default `0.001`): The length of the path: alpha_min / alpha_max.
@@ -19537,11 +19953,11 @@ _param_types(::Type{Estimator{:LassoCV}}) = _T_LassoCV
 _param_names(::Type{Estimator{:LassoCV}}) = ("eps", "n_alphas", "alphas", "fit_intercept", "precompute", "max_iter", "tol", "copy_X", "cv", "verbose", "n_jobs", "positive", "random_state", "selection", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:LassoCV}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("alpha_"), Symbol("n_iter_"), Symbol("n_features_in_"), Symbol("alphas_"), Symbol("mse_path_"))
 _methods(::Type{Estimator{:LassoCV}}) = ("fit", "predict", "score")
-const _M_LassoCV_fit = _Method("LassoCV", "fit", :none, _NO_TYPES)
+const _M_LassoCV_fit = _Method("LassoCV", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::LassoCV, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_LassoCV_fit, X, y, sample_weight, kwargs)
-const _M_LassoCV_predict = _Method("LassoCV", "predict", :one, _NO_TYPES)
+const _M_LassoCV_predict = _Method("LassoCV", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::LassoCV, X; kwargs...) = _apply(model, _M_LassoCV_predict, X, nothing, nothing, kwargs)
-const _M_LassoCV_score = _Method("LassoCV", "score", :none, _NO_TYPES)
+const _M_LassoCV_score = _Method("LassoCV", "score", :none, _NO_TYPES; x_table = true)
 score(model::LassoCV, X, y = nothing; kwargs...) = _apply(model, _M_LassoCV_score, X, y, nothing, kwargs)
 export LassoCV
 
@@ -19552,6 +19968,8 @@ const _T_ElasticNetCV = Dict{String,String}("l1_ratio" => "float|array", "alphas
 Elastic net with the penalty chosen by cross-validation along a regularization path.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `l1_ratio` (default `0.5`): The l1 share of the penalty, in (0, 1], or a list of them to search.
@@ -19592,11 +20010,11 @@ _param_types(::Type{Estimator{:ElasticNetCV}}) = _T_ElasticNetCV
 _param_names(::Type{Estimator{:ElasticNetCV}}) = ("l1_ratio", "eps", "n_alphas", "alphas", "fit_intercept", "precompute", "max_iter", "tol", "cv", "copy_X", "verbose", "n_jobs", "positive", "random_state", "selection", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:ElasticNetCV}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("alpha_"), Symbol("l1_ratio_"), Symbol("n_iter_"), Symbol("n_features_in_"), Symbol("alphas_"), Symbol("mse_path_"))
 _methods(::Type{Estimator{:ElasticNetCV}}) = ("fit", "predict", "score")
-const _M_ElasticNetCV_fit = _Method("ElasticNetCV", "fit", :none, _NO_TYPES)
+const _M_ElasticNetCV_fit = _Method("ElasticNetCV", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::ElasticNetCV, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_ElasticNetCV_fit, X, y, sample_weight, kwargs)
-const _M_ElasticNetCV_predict = _Method("ElasticNetCV", "predict", :one, _NO_TYPES)
+const _M_ElasticNetCV_predict = _Method("ElasticNetCV", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::ElasticNetCV, X; kwargs...) = _apply(model, _M_ElasticNetCV_predict, X, nothing, nothing, kwargs)
-const _M_ElasticNetCV_score = _Method("ElasticNetCV", "score", :none, _NO_TYPES)
+const _M_ElasticNetCV_score = _Method("ElasticNetCV", "score", :none, _NO_TYPES; x_table = true)
 score(model::ElasticNetCV, X, y = nothing; kwargs...) = _apply(model, _M_ElasticNetCV_score, X, y, nothing, kwargs)
 export ElasticNetCV
 
@@ -19607,6 +20025,8 @@ const _T_LogisticRegressionCV = Dict{String,String}("Cs" => "int|array", "class_
 Logistic regression with the regularization chosen by cross-validation.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `Cs` (default `10`): An int m: m values of C log-spaced in [1e-4, 1e4]; or the values themselves.
@@ -19649,15 +20069,15 @@ _param_types(::Type{Estimator{:LogisticRegressionCV}}) = _T_LogisticRegressionCV
 _param_names(::Type{Estimator{:LogisticRegressionCV}}) = ("Cs", "fit_intercept", "cv", "dual", "penalty", "scoring", "solver", "tol", "max_iter", "class_weight", "n_jobs", "verbose", "refit", "intercept_scaling", "random_state", "l1_ratios", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:LogisticRegressionCV}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("C_"), Symbol("n_iter_"), Symbol("classes_"), Symbol("n_features_in_"), Symbol("scores_"), Symbol("Cs_"))
 _methods(::Type{Estimator{:LogisticRegressionCV}}) = ("fit", "decision_function", "predict", "predict_proba", "score")
-const _M_LogisticRegressionCV_fit = _Method("LogisticRegressionCV", "fit", :none, _NO_TYPES)
+const _M_LogisticRegressionCV_fit = _Method("LogisticRegressionCV", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::LogisticRegressionCV, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_LogisticRegressionCV_fit, X, y, sample_weight, kwargs)
-const _M_LogisticRegressionCV_decision_function = _Method("LogisticRegressionCV", "decision_function", :t, _NO_TYPES)
+const _M_LogisticRegressionCV_decision_function = _Method("LogisticRegressionCV", "decision_function", :t, _NO_TYPES; x_table = true)
 decision_function(model::LogisticRegressionCV, X; kwargs...) = _apply(model, _M_LogisticRegressionCV_decision_function, X, nothing, nothing, kwargs)
-const _M_LogisticRegressionCV_predict = _Method("LogisticRegressionCV", "predict", :one, _NO_TYPES)
+const _M_LogisticRegressionCV_predict = _Method("LogisticRegressionCV", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::LogisticRegressionCV, X; kwargs...) = _apply(model, _M_LogisticRegressionCV_predict, X, nothing, nothing, kwargs)
-const _M_LogisticRegressionCV_predict_proba = _Method("LogisticRegressionCV", "predict_proba", :k, _NO_TYPES)
+const _M_LogisticRegressionCV_predict_proba = _Method("LogisticRegressionCV", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::LogisticRegressionCV, X; kwargs...) = _apply(model, _M_LogisticRegressionCV_predict_proba, X, nothing, nothing, kwargs)
-const _M_LogisticRegressionCV_score = _Method("LogisticRegressionCV", "score", :none, _NO_TYPES)
+const _M_LogisticRegressionCV_score = _Method("LogisticRegressionCV", "score", :none, _NO_TYPES; x_table = true)
 score(model::LogisticRegressionCV, X, y = nothing; kwargs...) = _apply(model, _M_LogisticRegressionCV_score, X, y, nothing, kwargs)
 export LogisticRegressionCV
 
@@ -19667,6 +20087,8 @@ export LogisticRegressionCV
 Isotonic (monotonic) regression of one feature.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `y_min` (default `nothing`): The lower bound of the fitted values; None: unbounded.
@@ -19692,15 +20114,15 @@ _model_file(::Type{Estimator{:IsotonicRegression}}) = false
 _param_names(::Type{Estimator{:IsotonicRegression}}) = ("y_min", "y_max", "increasing", "out_of_bounds", "numeric_mode")
 _attribute_names(::Type{Estimator{:IsotonicRegression}}) = (Symbol("increasing_"), Symbol("X_min_"), Symbol("X_max_"), Symbol("n_features_in_"), Symbol("X_thresholds_"), Symbol("y_thresholds_"))
 _methods(::Type{Estimator{:IsotonicRegression}}) = ("fit", "predict", "transform", "fit_transform", "score")
-const _M_IsotonicRegression_fit = _Method("IsotonicRegression", "fit", :none, _NO_TYPES)
+const _M_IsotonicRegression_fit = _Method("IsotonicRegression", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::IsotonicRegression, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_IsotonicRegression_fit, X, y, sample_weight, kwargs)
-const _M_IsotonicRegression_predict = _Method("IsotonicRegression", "predict", :one, _NO_TYPES)
+const _M_IsotonicRegression_predict = _Method("IsotonicRegression", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::IsotonicRegression, X; kwargs...) = _apply(model, _M_IsotonicRegression_predict, X, nothing, nothing, kwargs)
-const _M_IsotonicRegression_transform = _Method("IsotonicRegression", "transform", :one, _NO_TYPES)
+const _M_IsotonicRegression_transform = _Method("IsotonicRegression", "transform", :one, _NO_TYPES; x_table = true)
 transform(model::IsotonicRegression, X; kwargs...) = _apply(model, _M_IsotonicRegression_transform, X, nothing, nothing, kwargs)
-const _M_IsotonicRegression_fit_transform = _Method("IsotonicRegression", "fit_transform", :one, _NO_TYPES)
+const _M_IsotonicRegression_fit_transform = _Method("IsotonicRegression", "fit_transform", :one, _NO_TYPES; x_table = true)
 fit_transform!(model::IsotonicRegression, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_IsotonicRegression_fit_transform, X, y, sample_weight, kwargs)
-const _M_IsotonicRegression_score = _Method("IsotonicRegression", "score", :none, _NO_TYPES)
+const _M_IsotonicRegression_score = _Method("IsotonicRegression", "score", :none, _NO_TYPES; x_table = true)
 score(model::IsotonicRegression, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_IsotonicRegression_score, X, y, sample_weight, kwargs)
 export IsotonicRegression
 
@@ -19711,6 +20133,8 @@ const _T_NearestCentroid = Dict{String,String}("priors" => "str|array")
 Classifier that assigns each row to the class of its nearest centroid.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `metric` (default `"euclidean"`): Distance to the centroids: 'euclidean' or 'manhattan'. One of: "euclidean", "manhattan".
@@ -19736,17 +20160,17 @@ _param_types(::Type{Estimator{:NearestCentroid}}) = _T_NearestCentroid
 _param_names(::Type{Estimator{:NearestCentroid}}) = ("metric", "shrink_threshold", "priors", "device")
 _attribute_names(::Type{Estimator{:NearestCentroid}}) = (Symbol("classes_"), Symbol("centroids_"), Symbol("deviations_"), Symbol("within_class_std_dev_"), Symbol("class_prior_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:NearestCentroid}}) = ("fit", "predict", "decision_function", "predict_proba", "predict_log_proba", "score")
-const _M_NearestCentroid_fit = _Method("NearestCentroid", "fit", :none, _NO_TYPES)
+const _M_NearestCentroid_fit = _Method("NearestCentroid", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::NearestCentroid, X, y = nothing; kwargs...) = _fit!(model, _M_NearestCentroid_fit, X, y, nothing, kwargs)
-const _M_NearestCentroid_predict = _Method("NearestCentroid", "predict", :one, _NO_TYPES)
+const _M_NearestCentroid_predict = _Method("NearestCentroid", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::NearestCentroid, X; kwargs...) = _apply(model, _M_NearestCentroid_predict, X, nothing, nothing, kwargs)
-const _M_NearestCentroid_decision_function = _Method("NearestCentroid", "decision_function", :k, _NO_TYPES)
+const _M_NearestCentroid_decision_function = _Method("NearestCentroid", "decision_function", :k, _NO_TYPES; x_table = true)
 decision_function(model::NearestCentroid, X; kwargs...) = _apply(model, _M_NearestCentroid_decision_function, X, nothing, nothing, kwargs)
-const _M_NearestCentroid_predict_proba = _Method("NearestCentroid", "predict_proba", :k, _NO_TYPES)
+const _M_NearestCentroid_predict_proba = _Method("NearestCentroid", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::NearestCentroid, X; kwargs...) = _apply(model, _M_NearestCentroid_predict_proba, X, nothing, nothing, kwargs)
-const _M_NearestCentroid_predict_log_proba = _Method("NearestCentroid", "predict_log_proba", :k, _NO_TYPES)
+const _M_NearestCentroid_predict_log_proba = _Method("NearestCentroid", "predict_log_proba", :k, _NO_TYPES; x_table = true)
 predict_log_proba(model::NearestCentroid, X; kwargs...) = _apply(model, _M_NearestCentroid_predict_log_proba, X, nothing, nothing, kwargs)
-const _M_NearestCentroid_score = _Method("NearestCentroid", "score", :none, _NO_TYPES)
+const _M_NearestCentroid_score = _Method("NearestCentroid", "score", :none, _NO_TYPES; x_table = true)
 score(model::NearestCentroid, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_NearestCentroid_score, X, y, sample_weight, kwargs)
 export NearestCentroid
 
@@ -19757,6 +20181,8 @@ const _T_LocalOutlierFactor = Dict{String,String}("metric_params" => "dict|None"
 Unsupervised outlier detection by local density (LOF).
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_neighbors` (default `20`): Number of neighbors.
@@ -19787,15 +20213,15 @@ _param_types(::Type{Estimator{:LocalOutlierFactor}}) = _T_LocalOutlierFactor
 _param_names(::Type{Estimator{:LocalOutlierFactor}}) = ("n_neighbors", "algorithm", "leaf_size", "metric", "p", "metric_params", "contamination", "novelty", "n_jobs", "device")
 _attribute_names(::Type{Estimator{:LocalOutlierFactor}}) = (Symbol("negative_outlier_factor_"), Symbol("offset_"), Symbol("n_neighbors_"), Symbol("n_samples_fit_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LocalOutlierFactor}}) = ("fit", "fit_predict", "predict", "decision_function", "score_samples")
-const _M_LocalOutlierFactor_fit = _Method("LocalOutlierFactor", "fit", :none, _NO_TYPES)
+const _M_LocalOutlierFactor_fit = _Method("LocalOutlierFactor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::LocalOutlierFactor, X, y = nothing; kwargs...) = _fit!(model, _M_LocalOutlierFactor_fit, X, y, nothing, kwargs)
-const _M_LocalOutlierFactor_fit_predict = _Method("LocalOutlierFactor", "fit_predict", :one, _NO_TYPES)
+const _M_LocalOutlierFactor_fit_predict = _Method("LocalOutlierFactor", "fit_predict", :one, _NO_TYPES; x_table = true)
 fit_predict!(model::LocalOutlierFactor, X, y = nothing; kwargs...) = _fit!(model, _M_LocalOutlierFactor_fit_predict, X, y, nothing, kwargs)
-const _M_LocalOutlierFactor_predict = _Method("LocalOutlierFactor", "predict", :one, _NO_TYPES)
+const _M_LocalOutlierFactor_predict = _Method("LocalOutlierFactor", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::LocalOutlierFactor, X; kwargs...) = _apply(model, _M_LocalOutlierFactor_predict, X, nothing, nothing, kwargs)
-const _M_LocalOutlierFactor_decision_function = _Method("LocalOutlierFactor", "decision_function", :one, _NO_TYPES)
+const _M_LocalOutlierFactor_decision_function = _Method("LocalOutlierFactor", "decision_function", :one, _NO_TYPES; x_table = true)
 decision_function(model::LocalOutlierFactor, X; kwargs...) = _apply(model, _M_LocalOutlierFactor_decision_function, X, nothing, nothing, kwargs)
-const _M_LocalOutlierFactor_score_samples = _Method("LocalOutlierFactor", "score_samples", :one, _NO_TYPES)
+const _M_LocalOutlierFactor_score_samples = _Method("LocalOutlierFactor", "score_samples", :one, _NO_TYPES; x_table = true)
 score_samples(model::LocalOutlierFactor, X; kwargs...) = _apply(model, _M_LocalOutlierFactor_score_samples, X, nothing, nothing, kwargs)
 export LocalOutlierFactor
 
@@ -19805,6 +20231,8 @@ export LocalOutlierFactor
 Unsupervised outlier detection with a one-class support vector machine.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `kernel` (default `"rbf"`): Kernel: 'linear', 'poly', 'rbf', 'sigmoid' or 'precomputed'. One of: "linear", "poly", "rbf", "sigmoid", "precomputed".
@@ -19839,15 +20267,15 @@ _model_file(::Type{Estimator{:OneClassSVM}}) = false
 _param_names(::Type{Estimator{:OneClassSVM}}) = ("kernel", "degree", "gamma", "coef0", "tol", "nu", "shrinking", "cache_size", "verbose", "max_iter", "numeric_mode")
 _attribute_names(::Type{Estimator{:OneClassSVM}}) = (Symbol("support_"), Symbol("support_vectors_"), Symbol("dual_coef_"), Symbol("intercept_"), Symbol("offset_"), Symbol("n_iter_"), Symbol("fit_status_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:OneClassSVM}}) = ("fit", "fit_predict", "predict", "decision_function", "score_samples")
-const _M_OneClassSVM_fit = _Method("OneClassSVM", "fit", :none, _NO_TYPES)
+const _M_OneClassSVM_fit = _Method("OneClassSVM", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::OneClassSVM, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_OneClassSVM_fit, X, y, sample_weight, kwargs)
-const _M_OneClassSVM_fit_predict = _Method("OneClassSVM", "fit_predict", :one, _NO_TYPES)
+const _M_OneClassSVM_fit_predict = _Method("OneClassSVM", "fit_predict", :one, _NO_TYPES; x_table = true)
 fit_predict!(model::OneClassSVM, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_OneClassSVM_fit_predict, X, y, sample_weight, kwargs)
-const _M_OneClassSVM_predict = _Method("OneClassSVM", "predict", :one, _NO_TYPES)
+const _M_OneClassSVM_predict = _Method("OneClassSVM", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::OneClassSVM, X; kwargs...) = _apply(model, _M_OneClassSVM_predict, X, nothing, nothing, kwargs)
-const _M_OneClassSVM_decision_function = _Method("OneClassSVM", "decision_function", :one, _NO_TYPES)
+const _M_OneClassSVM_decision_function = _Method("OneClassSVM", "decision_function", :one, _NO_TYPES; x_table = true)
 decision_function(model::OneClassSVM, X; kwargs...) = _apply(model, _M_OneClassSVM_decision_function, X, nothing, nothing, kwargs)
-const _M_OneClassSVM_score_samples = _Method("OneClassSVM", "score_samples", :one, _NO_TYPES)
+const _M_OneClassSVM_score_samples = _Method("OneClassSVM", "score_samples", :one, _NO_TYPES; x_table = true)
 score_samples(model::OneClassSVM, X; kwargs...) = _apply(model, _M_OneClassSVM_score_samples, X, nothing, nothing, kwargs)
 export OneClassSVM
 
@@ -19858,6 +20286,8 @@ const _T_KernelPCA = Dict{String,String}("kernel_params" => "dict|None")
 Kernel principal component analysis.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_components` (default `nothing`): Number of components; None keeps every non-zero one.
@@ -19893,11 +20323,11 @@ _param_types(::Type{Estimator{:KernelPCA}}) = _T_KernelPCA
 _param_names(::Type{Estimator{:KernelPCA}}) = ("n_components", "kernel", "gamma", "degree", "coef0", "kernel_params", "alpha", "fit_inverse_transform", "eigen_solver", "tol", "max_iter", "iterated_power", "remove_zero_eig", "random_state", "copy_X", "n_jobs", "numeric_mode")
 _attribute_names(::Type{Estimator{:KernelPCA}}) = (Symbol("eigenvalues_"), Symbol("eigenvectors_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:KernelPCA}}) = ("fit", "fit_transform", "transform")
-const _M_KernelPCA_fit = _Method("KernelPCA", "fit", :none, _NO_TYPES)
+const _M_KernelPCA_fit = _Method("KernelPCA", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::KernelPCA, X, y = nothing; kwargs...) = _fit!(model, _M_KernelPCA_fit, X, y, nothing, kwargs)
-const _M_KernelPCA_fit_transform = _Method("KernelPCA", "fit_transform", :k, _NO_TYPES)
+const _M_KernelPCA_fit_transform = _Method("KernelPCA", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::KernelPCA, X, y = nothing; kwargs...) = _fit!(model, _M_KernelPCA_fit_transform, X, y, nothing, kwargs)
-const _M_KernelPCA_transform = _Method("KernelPCA", "transform", :k, _NO_TYPES)
+const _M_KernelPCA_transform = _Method("KernelPCA", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::KernelPCA, X; kwargs...) = _apply(model, _M_KernelPCA_transform, X, nothing, nothing, kwargs)
 export KernelPCA
 
@@ -19907,6 +20337,8 @@ export KernelPCA
 Polynomial kernel approximation by Tensor Sketch.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `gamma` (default `1.0`): Coefficient of the polynomial kernel.
@@ -19929,11 +20361,11 @@ _model_file(::Type{Estimator{:PolynomialCountSketch}}) = false
 _param_names(::Type{Estimator{:PolynomialCountSketch}}) = ("gamma", "degree", "coef0", "n_components", "random_state")
 _attribute_names(::Type{Estimator{:PolynomialCountSketch}}) = (Symbol("indexHash_"), Symbol("bitHash_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:PolynomialCountSketch}}) = ("fit", "fit_transform", "transform")
-const _M_PolynomialCountSketch_fit = _Method("PolynomialCountSketch", "fit", :none, _NO_TYPES)
+const _M_PolynomialCountSketch_fit = _Method("PolynomialCountSketch", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::PolynomialCountSketch, X, y = nothing; kwargs...) = _fit!(model, _M_PolynomialCountSketch_fit, X, y, nothing, kwargs)
-const _M_PolynomialCountSketch_fit_transform = _Method("PolynomialCountSketch", "fit_transform", :k, _NO_TYPES)
+const _M_PolynomialCountSketch_fit_transform = _Method("PolynomialCountSketch", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::PolynomialCountSketch, X, y = nothing; kwargs...) = _fit!(model, _M_PolynomialCountSketch_fit_transform, X, y, nothing, kwargs)
-const _M_PolynomialCountSketch_transform = _Method("PolynomialCountSketch", "transform", :k, _NO_TYPES)
+const _M_PolynomialCountSketch_transform = _Method("PolynomialCountSketch", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::PolynomialCountSketch, X; kwargs...) = _apply(model, _M_PolynomialCountSketch_transform, X, nothing, nothing, kwargs)
 export PolynomialCountSketch
 
@@ -19943,6 +20375,8 @@ export PolynomialCountSketch
 Approximate feature map for the additive chi2 kernel.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `sample_steps` (default `2`): Number of sampling points.
@@ -19962,11 +20396,11 @@ _model_file(::Type{Estimator{:AdditiveChi2Sampler}}) = false
 _param_names(::Type{Estimator{:AdditiveChi2Sampler}}) = ("sample_steps", "sample_interval", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:AdditiveChi2Sampler}}) = (Symbol("n_features_in_"),)
 _methods(::Type{Estimator{:AdditiveChi2Sampler}}) = ("fit", "fit_transform", "transform")
-const _M_AdditiveChi2Sampler_fit = _Method("AdditiveChi2Sampler", "fit", :none, _NO_TYPES)
+const _M_AdditiveChi2Sampler_fit = _Method("AdditiveChi2Sampler", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::AdditiveChi2Sampler, X, y = nothing; kwargs...) = _fit!(model, _M_AdditiveChi2Sampler_fit, X, y, nothing, kwargs)
-const _M_AdditiveChi2Sampler_fit_transform = _Method("AdditiveChi2Sampler", "fit_transform", :k, _NO_TYPES; sparse_out = true)
+const _M_AdditiveChi2Sampler_fit_transform = _Method("AdditiveChi2Sampler", "fit_transform", :k, _NO_TYPES; x_table = true, sparse_out = true)
 fit_transform!(model::AdditiveChi2Sampler, X, y = nothing; kwargs...) = _fit!(model, _M_AdditiveChi2Sampler_fit_transform, X, y, nothing, kwargs)
-const _M_AdditiveChi2Sampler_transform = _Method("AdditiveChi2Sampler", "transform", :k, _NO_TYPES; sparse_out = true)
+const _M_AdditiveChi2Sampler_transform = _Method("AdditiveChi2Sampler", "transform", :k, _NO_TYPES; x_table = true, sparse_out = true)
 transform(model::AdditiveChi2Sampler, X; kwargs...) = _apply(model, _M_AdditiveChi2Sampler_transform, X, nothing, nothing, kwargs)
 export AdditiveChi2Sampler
 
@@ -19976,6 +20410,8 @@ export AdditiveChi2Sampler
 Approximate feature map for the skewed chi-squared kernel.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `skewedness` (default `1.0`): The kernel's skewedness parameter.
@@ -19998,11 +20434,11 @@ _model_file(::Type{Estimator{:SkewedChi2Sampler}}) = false
 _param_names(::Type{Estimator{:SkewedChi2Sampler}}) = ("skewedness", "n_components", "random_state", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:SkewedChi2Sampler}}) = (Symbol("random_weights_"), Symbol("random_offset_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SkewedChi2Sampler}}) = ("fit", "fit_transform", "transform")
-const _M_SkewedChi2Sampler_fit = _Method("SkewedChi2Sampler", "fit", :none, _NO_TYPES)
+const _M_SkewedChi2Sampler_fit = _Method("SkewedChi2Sampler", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::SkewedChi2Sampler, X, y = nothing; kwargs...) = _fit!(model, _M_SkewedChi2Sampler_fit, X, y, nothing, kwargs)
-const _M_SkewedChi2Sampler_fit_transform = _Method("SkewedChi2Sampler", "fit_transform", :k, _NO_TYPES)
+const _M_SkewedChi2Sampler_fit_transform = _Method("SkewedChi2Sampler", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::SkewedChi2Sampler, X, y = nothing; kwargs...) = _fit!(model, _M_SkewedChi2Sampler_fit_transform, X, y, nothing, kwargs)
-const _M_SkewedChi2Sampler_transform = _Method("SkewedChi2Sampler", "transform", :k, _NO_TYPES)
+const _M_SkewedChi2Sampler_transform = _Method("SkewedChi2Sampler", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::SkewedChi2Sampler, X; kwargs...) = _apply(model, _M_SkewedChi2Sampler_transform, X, nothing, nothing, kwargs)
 export SkewedChi2Sampler
 
@@ -20012,6 +20448,8 @@ export SkewedChi2Sampler
 Semi-supervised label propagation over a similarity graph.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `kernel` (default `"rbf"`): Graph kernel: 'rbf' or 'knn'. One of: "rbf", "knn".
@@ -20042,13 +20480,13 @@ _answers(::Type{Estimator{:LabelPropagation}}) = Dict{String,Tuple}("fit_loop_" 
 _param_names(::Type{Estimator{:LabelPropagation}}) = ("kernel", "gamma", "n_neighbors", "max_iter", "tol", "n_jobs", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:LabelPropagation}}) = (Symbol("classes_"), Symbol("X_"), Symbol("label_distributions_"), Symbol("transduction_"), Symbol("n_iter_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LabelPropagation}}) = ("fit", "predict", "predict_proba", "score")
-const _M_LabelPropagation_fit = _Method("LabelPropagation", "fit", :none, _NO_TYPES)
+const _M_LabelPropagation_fit = _Method("LabelPropagation", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::LabelPropagation, X, y = nothing; kwargs...) = _fit!(model, _M_LabelPropagation_fit, X, y, nothing, kwargs)
-const _M_LabelPropagation_predict = _Method("LabelPropagation", "predict", :one, _NO_TYPES)
+const _M_LabelPropagation_predict = _Method("LabelPropagation", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::LabelPropagation, X; kwargs...) = _apply(model, _M_LabelPropagation_predict, X, nothing, nothing, kwargs)
-const _M_LabelPropagation_predict_proba = _Method("LabelPropagation", "predict_proba", :k, _NO_TYPES)
+const _M_LabelPropagation_predict_proba = _Method("LabelPropagation", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::LabelPropagation, X; kwargs...) = _apply(model, _M_LabelPropagation_predict_proba, X, nothing, nothing, kwargs)
-const _M_LabelPropagation_score = _Method("LabelPropagation", "score", :none, _NO_TYPES)
+const _M_LabelPropagation_score = _Method("LabelPropagation", "score", :none, _NO_TYPES; x_table = true)
 score(model::LabelPropagation, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_LabelPropagation_score, X, y, sample_weight, kwargs)
 export LabelPropagation
 
@@ -20058,6 +20496,8 @@ export LabelPropagation
 Semi-supervised label spreading over a normalized similarity graph.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `kernel` (default `"rbf"`): Graph kernel: 'rbf' or 'knn'. One of: "rbf", "knn".
@@ -20089,13 +20529,13 @@ _answers(::Type{Estimator{:LabelSpreading}}) = Dict{String,Tuple}("fit_loop_" =>
 _param_names(::Type{Estimator{:LabelSpreading}}) = ("kernel", "gamma", "n_neighbors", "alpha", "max_iter", "tol", "n_jobs", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:LabelSpreading}}) = (Symbol("classes_"), Symbol("X_"), Symbol("label_distributions_"), Symbol("transduction_"), Symbol("n_iter_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LabelSpreading}}) = ("fit", "predict", "predict_proba", "score")
-const _M_LabelSpreading_fit = _Method("LabelSpreading", "fit", :none, _NO_TYPES)
+const _M_LabelSpreading_fit = _Method("LabelSpreading", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::LabelSpreading, X, y = nothing; kwargs...) = _fit!(model, _M_LabelSpreading_fit, X, y, nothing, kwargs)
-const _M_LabelSpreading_predict = _Method("LabelSpreading", "predict", :one, _NO_TYPES)
+const _M_LabelSpreading_predict = _Method("LabelSpreading", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::LabelSpreading, X; kwargs...) = _apply(model, _M_LabelSpreading_predict, X, nothing, nothing, kwargs)
-const _M_LabelSpreading_predict_proba = _Method("LabelSpreading", "predict_proba", :k, _NO_TYPES)
+const _M_LabelSpreading_predict_proba = _Method("LabelSpreading", "predict_proba", :k, _NO_TYPES; x_table = true)
 predict_proba(model::LabelSpreading, X; kwargs...) = _apply(model, _M_LabelSpreading_predict_proba, X, nothing, nothing, kwargs)
-const _M_LabelSpreading_score = _Method("LabelSpreading", "score", :none, _NO_TYPES)
+const _M_LabelSpreading_score = _Method("LabelSpreading", "score", :none, _NO_TYPES; x_table = true)
 score(model::LabelSpreading, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_LabelSpreading_score, X, y, sample_weight, kwargs)
 export LabelSpreading
 
@@ -20105,6 +20545,8 @@ export LabelSpreading
 Imputation of missing values from the nearest neighbors.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `missing_values` (default `NaN`): The placeholder of a missing value: a number, or NaN.
@@ -20128,11 +20570,11 @@ _model_file(::Type{Estimator{:KNNImputer}}) = false
 _param_names(::Type{Estimator{:KNNImputer}}) = ("missing_values", "n_neighbors", "weights", "metric", "copy", "add_indicator", "keep_empty_features", "device")
 _attribute_names(::Type{Estimator{:KNNImputer}}) = (Symbol("n_features_in_"),)
 _methods(::Type{Estimator{:KNNImputer}}) = ("fit", "fit_transform", "transform")
-const _M_KNNImputer_fit = _Method("KNNImputer", "fit", :none, _NO_TYPES)
+const _M_KNNImputer_fit = _Method("KNNImputer", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::KNNImputer, X, y = nothing; kwargs...) = _fit!(model, _M_KNNImputer_fit, X, y, nothing, kwargs)
-const _M_KNNImputer_fit_transform = _Method("KNNImputer", "fit_transform", :k, _NO_TYPES)
+const _M_KNNImputer_fit_transform = _Method("KNNImputer", "fit_transform", :k, _NO_TYPES; x_table = true)
 fit_transform!(model::KNNImputer, X, y = nothing; kwargs...) = _fit!(model, _M_KNNImputer_fit_transform, X, y, nothing, kwargs)
-const _M_KNNImputer_transform = _Method("KNNImputer", "transform", :k, _NO_TYPES)
+const _M_KNNImputer_transform = _Method("KNNImputer", "transform", :k, _NO_TYPES; x_table = true)
 transform(model::KNNImputer, X; kwargs...) = _apply(model, _M_KNNImputer_transform, X, nothing, nothing, kwargs)
 export KNNImputer
 
@@ -20143,6 +20585,8 @@ const _T_SVGP = Dict{String,String}("inducing_points" => "array|None")
 Sparse variational Gaussian process regression with inducing points.
 
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
+
+`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).
 
 # Keywords
 - `n_inducing` (default `32`): Number of inducing points when `inducing_points` is None.
@@ -20172,15 +20616,15 @@ _param_types(::Type{Estimator{:SVGP}}) = _T_SVGP
 _param_names(::Type{Estimator{:SVGP}}) = ("n_inducing", "inducing_points", "kernel_variance", "lengthscale", "noise_variance", "jitter", "numeric_mode", "device")
 _attribute_names(::Type{Estimator{:SVGP}}) = (Symbol("Z_"), Symbol("q_mu_"), Symbol("q_sqrt_"), Symbol("elbo_"), Symbol("precision_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SVGP}}) = ("fit", "predict", "predict_f", "predict_y", "score")
-const _M_SVGP_fit = _Method("SVGP", "fit", :none, _NO_TYPES)
+const _M_SVGP_fit = _Method("SVGP", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::SVGP, X, y = nothing; kwargs...) = _fit!(model, _M_SVGP_fit, X, y, nothing, kwargs)
-const _M_SVGP_predict = _Method("SVGP", "predict", :one, _NO_TYPES)
+const _M_SVGP_predict = _Method("SVGP", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::SVGP, X; kwargs...) = _apply(model, _M_SVGP_predict, X, nothing, nothing, kwargs)
-const _M_SVGP_predict_f = _Method("SVGP", "predict_f", :one, _NO_TYPES; call = :result, outputs = String["mean", "var"])
+const _M_SVGP_predict_f = _Method("SVGP", "predict_f", :one, _NO_TYPES; call = :result, outputs = String["mean", "var"], x_table = true)
 predict_f(model::SVGP, X; kwargs...) = _apply(model, _M_SVGP_predict_f, X, nothing, nothing, kwargs)
-const _M_SVGP_predict_y = _Method("SVGP", "predict_y", :one, _NO_TYPES; call = :result, outputs = String["mean", "var"])
+const _M_SVGP_predict_y = _Method("SVGP", "predict_y", :one, _NO_TYPES; call = :result, outputs = String["mean", "var"], x_table = true)
 predict_y(model::SVGP, X; kwargs...) = _apply(model, _M_SVGP_predict_y, X, nothing, nothing, kwargs)
-const _M_SVGP_score = _Method("SVGP", "score", :none, _NO_TYPES)
+const _M_SVGP_score = _Method("SVGP", "score", :none, _NO_TYPES; x_table = true)
 score(model::SVGP, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_SVGP_score, X, y, sample_weight, kwargs)
 export SVGP
 

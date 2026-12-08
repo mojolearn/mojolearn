@@ -3,6 +3,7 @@ classdef KBinsDiscretizer < mojolearn.Model
 %
 %   m = mojolearn.KBinsDiscretizer(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     n_bins: Number of bins, one value for all columns or one per column; each must be ``>= 2`` (int|array, default 5).

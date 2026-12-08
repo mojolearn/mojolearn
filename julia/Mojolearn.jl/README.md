@@ -35,7 +35,8 @@ A missing variable or library is refused when the package loads, with a message 
 refuses a library of another C API version or estimator schema: regenerate the package
 (`python3 tools/ops/gen_adapters.py --lang julia`) from the checkout the library was built from.
 
-Julia 1.9 or later. No dependency beyond Julia's standard library (`Libdl`, `Dates`; `Test` for the tests).
+Julia 1.9 or later. No dependency beyond Julia's standard library (`Libdl`, `Dates`; `Test` for the tests);
+SparseArrays and CategoricalArrays are read through optional extensions when you load them.
 
 Methods of several outputs (`kneighbors`, `predict(model, X; return_std = true)`) return a NamedTuple in Python's
 tuple order (`dist, ind = kneighbors(model, X)`); `get_feature_names_out` returns a `Vector{String}`. Row, column and
@@ -43,6 +44,12 @@ node positions (kneighbors' indices, a splitter's train / test rows, `support_`)
 position parameter is given from 1, and the core's "none" is `nothing` (0 inside an array). An array given to a
 model's constructor or `set_params!` is lent to the model for its life: do not modify it afterwards. A model file is
 saved and loaded only for an estimator the core saves; `load_model` refuses a file of another class.
+`X` may also be a table: a NamedTuple of column vectors (the Tables.jl column table; `Tables.columntable(df)` makes
+one from a DataFrame), for example `(age = [31, 45], city = ["Oslo", missing])`. Number columns are read where they
+are; text columns (strings, with `missing`) and CategoricalArrays (with `using CategoricalArrays`: their codes and
+levels) are categories, read by the gradient boosting estimators (`GradientBoosting`, `GradientBoostingClassifier`,
+`GradientBoostingRegressor`) where `cat_features` names them; every other estimator takes a table of number columns only. The table and its columns are read during the
+call only: keep them unchanged until it returns. The fitted model keeps its own copy of the categories it learned.
 The function groups are CamelCase submodules (`Mojolearn.Fft.fft`, `Mojolearn.Covariance`, `Mojolearn.ModelSelection`),
 because Julia cannot hold a module and a function of the same name in one namespace.
 

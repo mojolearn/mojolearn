@@ -90,7 +90,7 @@ def test_result_form_outputs_positions():
                                        {"name": "indices", "kind": "rows", "positions": True}])
     text = estimators_text(manifest([estimator(methods=[fit(), kn])]))
     assert ('const _M_Est_kneighbors = _Method("Est", "kneighbors", :one, _NO_TYPES; call = :result, '
-            'outputs = String["distances", "indices"], positions = String["indices"])') in text
+            'outputs = String["distances", "indices"], positions = String["indices"], x_table = true)') in text
     assert "kneighbors(model::Est, X; kwargs...) = _apply(model, _M_Est_kneighbors, X, nothing, nothing, kwargs)" in text
 
 
@@ -211,6 +211,23 @@ def test_member_conformance_new_fields_and_fixtures():
     assert 'fit_keywords = Pair{Symbol,Any}[Symbol("n_iter") => 2], before_fit = "PARTIAL_FIT"' in text
     assert "fit_form = 4," in text
     assert "times = [1, 2]" in text
+
+
+def test_x_table_slot_and_doc():
+    """lane forms-c (plan TABLE_FORM): a method whose plan has x_table carries `x_table = true` in its slot (the
+    runtime's `_x_arg` takes a NamedTuple table only then); an admit method and a method of a stated X dtype do not; an
+    estimator whose family reads text columns (text_x: GBDT) says so in its docstring, another one names a table of
+    numbers."""
+    given = method("embed", x_dtype="given")
+    text = estimators_text(manifest([estimator(methods=[fit(), method("predict"), given])]))
+    assert 'const _M_Est_fit = _Method("Est", "fit", :none, _NO_TYPES; x_table = true)' in text
+    assert 'const _M_Est_predict = _Method("Est", "predict", :one, _NO_TYPES; x_table = true)' in text
+    embed = next(line for line in text.splitlines() if line.startswith("const _M_Est_embed"))
+    assert "x_table" not in embed
+    assert "table of number columns" in text and "cat_features" not in text
+    assert "x_table" not in ", ".join(jt.slot_keywords({"name": "Est"}, method("sample", inputs=())))
+    gbdt = estimators_text(manifest([estimator(name="Gb", family="GBDT")]))
+    assert "CategoricalArrays" in gbdt and "cat_features" in gbdt
 
 
 def test_never_raises_on_sparse_manifest():

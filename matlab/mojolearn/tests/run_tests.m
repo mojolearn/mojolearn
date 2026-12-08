@@ -36,7 +36,8 @@ T = struct('passed', 0, 'failed', 0, 'skipped', 0);
 saved = warning();
 cleanup = onCleanup(@() warning(saved));
 % the core's warnings (a small fixture warns as Python does: Nystroem's n_components > n_samples) are not test output
-for w = {'UserWarning', 'RuntimeWarning', 'UndefinedMetricWarning', 'Warning'}
+for w = {'UserWarning', 'RuntimeWarning', 'UndefinedMetricWarning', 'DataConversionWarning', 'DeprecationWarning', ...
+         'ComplexWarning', 'NumericProfileSpeedWarning', 'Warning'}
     warning('off', ['mojolearn:' w{1}]);
 end
 column = struct('device', 'cpu', 'vendor', 'cpu', 'numeric_mode', 'identical');
@@ -132,6 +133,68 @@ T = run_one(T, 'runtime: model files, clone, parameters', @test_files_params);
 T = run_one(T, 'runtime: a model saved to a MAT file has no native state', @test_mat_file);
 T = run_one(T, 'runtime: the second wave''s forms (tuple texts, digest, held arrays, class constant)', @test_second_wave);
 T = run_one(T, 'runtime: containers, explicit folds, record parts (lane forms-b)', @test_forms_b);
+T = run_one(T, 'runtime: a table X laid out as the header says (lane forms-c)', @test_table_x);
+T = run_one(T, 'runtime: the warning classes of every notice category (lane forms-c)', @test_notice_words);
+end
+
+% lane forms-c: THE TABLE X as the gateway lays it out (capi/mojolearn_core.h "A TABLE X"), read back without a core
+% call ('table_describe'): numbers lent as one NUMBERS piece per column in their class's dtype, text cells as one CELLS
+% piece (tags, words, offsets, UTF-8 back to back), a string variable's <missing> as NONE, a categorical as one CODES
+% piece (uint32 codes counting from 1, 0 undefined, MOJOLEARN_COLUMN_ONE_BASED) whose categories are a CELLS piece
+function test_table_x()
+if ~(exist('table', 'class') || exist('table', 'file')) || ~(exist('categorical', 'class') || exist('categorical', 'file'))
+    skip('this interpreter has no table or categorical (Octave): the table X is MATLAB''s');
+end
+s = string({'u'; 'v'; 'w'});
+s(2) = missing;
+T = table([1.5; 2.5; 3.5], {'red'; []; 5}, categorical({'b'; ''; 'a'}), int32([7 8; 9 10; 11 12]), ...
+          [true; false; true], s, 'VariableNames', {'x', 'colour', 'kind', 'pair', 'flag', 'name'});
+t = mojolearn.Model.table_in(T);
+check(isstruct(t) && t.mojolearn_table && t.rows == 3, 'table_in makes the gateway''s table struct');
+d = mojolearn.internal.mojolearn_mex('table_describe', t);
+check(d.rows == 3 && d.cols == 7 && numel(d.pieces) == 7, 'rows 3, cols 7 (a two-column variable is two), 7 pieces');
+NUMBERS = 1; CELLS = 2; CODES = 5;
+p = d.pieces;
+check(p{1}.kind == NUMBERS && p{1}.feature == 0 && p{1}.dtype == 1 && p{1}.extent == 3, 'a double column: F64 numbers');
+c = p{2};
+check(c.kind == CELLS && c.feature == 1 && c.rows == 3, 'a cell column: one CELLS piece');
+check(isequal(c.tags, uint8([3; 0; 2])), 'tags TEXT, NONE, REAL: %s', mat2str(c.tags));
+check(isequal(c.offsets, int64([0; 3; 3; 3])) && isequal(char(c.text), 'red'), 'offsets and the UTF-8 text');
+check(typecast(c.words(3), 'double') == 5, 'a real cell''s float64 bits in its word');
+k = p{3};
+check(k.kind == CODES && k.feature == 2 && k.flags == 1 && k.count == 1 && k.dtype == 9 && k.extent == 3, ...
+      'a categorical: one CODES piece, uint32 codes, MOJOLEARN_COLUMN_ONE_BASED, one category piece');
+check(isequal(t.vars{3}, uint32([2; 0; 1])), 'MATLAB''s codes from 1, 0 for <undefined>: %s', mat2str(t.vars{3}));
+check(k.categories.kind == CELLS && k.categories.rows == 2 && isequal(k.categories.tags, uint8([3; 3])) && ...
+      isequal(char(k.categories.text), 'ab') && isequal(k.categories.offsets, int64([0; 1; 2])), ...
+      'its categories in code order as text cells');
+check(p{4}.kind == NUMBERS && p{4}.feature == 3 && p{4}.dtype == 2 && p{5}.feature == 4 && p{5}.dtype == 2, ...
+      'an int32 variable of two columns: two I32 pieces');
+check(p{6}.kind == NUMBERS && p{6}.feature == 5 && p{6}.dtype == 16, 'a logical column: BOOL numbers');
+n = p{7};
+check(n.kind == CELLS && n.feature == 6 && isequal(n.tags, uint8([3; 0; 3])) && isequal(char(n.text), 'uw'), ...
+      'a string column: text cells, <missing> NONE');
+% a struct that is not table_in's is refused in the gateway's words
+expect_error(@() mojolearn.internal.mojolearn_mex('table_describe', struct('mojolearn_table', true)), 'table');
+end
+
+% lane forms-c (capi/mojolearn_estimators.h MOJOLEARN_NOTICE_CATEGORY_* 1 .. 7): each category is raised with its
+% Python warning class as the identifier
+function test_notice_words()
+words = {'UserWarning', 'RuntimeWarning', 'UndefinedMetricWarning', 'DataConversionWarning', 'DeprecationWarning', ...
+         'ComplexWarning', 'NumericProfileSpeedWarning'};
+for k = 1:numel(words)
+    id = ['mojolearn:' words{k}];
+    warning('error', id);  % (the warning raised as an error of its identifier, read below; off again after)
+    got = '';
+    try
+        mojolearn.Model.warn({sprintf('notice %d', k)}, k);
+    catch err
+        got = err.identifier;
+    end
+    warning('off', id);
+    check(strcmp(got, id), 'category %d is %s (got %s)', k, id, got);
+end
 end
 
 % lane forms-b: the plan's containers (cell rows, rows, a Map, a sparse record, a cut output), explicit folds laid out as

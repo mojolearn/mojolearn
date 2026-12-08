@@ -3,6 +3,7 @@ classdef OrdinalEncoder < mojolearn.Model
 %
 %   m = mojolearn.OrdinalEncoder(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     categories: ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric) (str|array|list, default "auto").

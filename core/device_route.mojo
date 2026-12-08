@@ -117,6 +117,12 @@ comptime VENDOR_METAL = 1
 comptime VENDOR_CUDA = 2
 comptime VENDOR_HIP = 3
 
+#: lane forms-c (ABI 15, same bump; capi MOJOLEARN_DEVICE_ARRAY_WORDS, `mojolearn_device_array`): the int64 words of
+#: a caller-owned device array's descriptor: 0 the device address of element 0, 1 dtype, 2 rank, 3 vendor (VENDOR_*),
+#: 4 ordinal, 5 stream (0; others reserved), 6 .. 13 the extents, 14 .. 21 the byte strides (mojolearn_strided's
+#: positions for the extents and strides)
+comptime DEVICE_ARRAY_WORDS = 22
+
 
 def device_vendor_word(code: Int) raises -> String:
     """The public vendor name of a route's vendor word (`vendor_used`)."""

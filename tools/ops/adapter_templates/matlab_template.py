@@ -561,8 +561,16 @@ def estimator_file(e):
     if e["construct_input"] == "data":
         lines[-1] = ("%%   m = mojolearn.%s(data, Name, Value, ...) makes the model from data (a matrix, or a vector "
                      "for one signal) at once;" % name)
-    lines += ["%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.",
-              "%"]
+    lines += ["%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name."]
+    if any(m.get("x_table") for m in e["methods"]):
+        # lane forms-c (plan `x_table` / `text_x`, TABLE_FORM): the methods whose X may be a table, in MATLAB's words
+        if e.get("text_x"):
+            lines.append("%   X may be a table: numeric and logical variables as numbers, cellstr, string and categorical "
+                         "variables as categories (cat_features).")
+        else:
+            lines.append("%   X may be a table of numeric and logical variables (a text or categorical variable is "
+                         "refused).")
+    lines.append("%")
     params = e["params"]
     if params:
         lines.append("%   Parameters (name-value; [] is Python's None):")
@@ -677,6 +685,10 @@ def method_info(m):
         # lane forms-b round 2 (wiring-core's "exog_rows"): exog laid out by Python's _exog_array rules into the C
         # form's rows, the series count from y or the named fitted attribute (Model.exog_rows); only where stated
         container += ", 'exog_series_from', %s" % m_str(er.get("series_from") or "y")
+    if m.get("x_table"):
+        # lane forms-c (plan `x_table`, TABLE_FORM): the method's X may be a MATLAB table (Model.method_args /
+        # call_rich lay it out with table_in; the gateway passes THE TABLE X); written only then
+        container += ", 'x_table', true"
     return ("struct('call', %s, 'outputs', {%s}, 'param_names', {%s}, 'param_types', {%s}, 'positional', {%s}, "
             "'result_object', {%s}, 'nested', %s, 'rich', {%s}, 'sparse_out', %s, 'rich_kw', {%s}, "
             "'array_kw', {%s}%s)" % (

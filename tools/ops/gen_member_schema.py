@@ -6418,7 +6418,10 @@ CORE_WORDS = {
     "X_TABLE": 8192, "TABLE_WORDS": 6, "COLUMN_WORDS": 12, "COLUMN_NUMBERS": 1, "COLUMN_CELLS": 2,
     "COLUMN_FIXED_TEXT": 3, "COLUMN_ARROW": 4, "COLUMN_CODES": 5, "FIXED_UCS4": 1, "FIXED_SWAPPED": 2,
     "CELL_NONE": 0, "CELL_INTEGER": 1, "CELL_REAL": 2, "CELL_TEXT": 3, "CELL_NA": 4, "CELL_WIDE": 5,
-    "CELL_OVERFLOW": 6, "CELL_BAD_TEXT": 7, "CELL_OTHER": 8}
+    "CELL_OVERFLOW": 6, "CELL_BAD_TEXT": 7, "CELL_OTHER": 8,
+    # lane forms-c: a CODES piece's one-based codes (R's factor, Julia's refs); A DEVICE ARRAY THE CALLER OWNS (the
+    # array block flag and the descriptor's word count: the Torch and MAX adapters' device tensors)
+    "COLUMN_ONE_BASED": 1, "LAYOUT_DEVICE": 16384, "DEVICE_ARRAY_WORDS": 22}
 _DEFINE_RE = re.compile(r"^#define MOJOLEARN_([A-Z0-9_]+)\s+(-?\d+)\b", re.M)
 
 

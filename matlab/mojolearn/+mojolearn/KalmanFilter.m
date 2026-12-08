@@ -3,6 +3,7 @@ classdef KalmanFilter < mojolearn.Model
 %
 %   m = mojolearn.KalmanFilter(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     transition_matrices: The transition matrix, (n_dim_state, n_dim_state); None is the identity (array|None, default null).

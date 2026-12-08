@@ -3,6 +3,7 @@ classdef Cholesky < mojolearn.Model
 %
 %   m = mojolearn.Cholesky(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     jitter: Ridge added to the diagonal before factoring; None uses the profile's fixed ridge, 0.0 adds none (float|None, default null).

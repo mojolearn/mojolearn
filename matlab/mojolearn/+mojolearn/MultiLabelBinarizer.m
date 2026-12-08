@@ -3,6 +3,7 @@ classdef MultiLabelBinarizer < mojolearn.Model
 %
 %   m = mojolearn.MultiLabelBinarizer(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     classes: Class labels in the order of the output columns; None uses the sorted union of all labels in fit (array|None, default null). A cell of texts, an integer array (kept exact) or numbers.

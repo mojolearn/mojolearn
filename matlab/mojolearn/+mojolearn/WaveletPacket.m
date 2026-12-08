@@ -3,6 +3,7 @@ classdef WaveletPacket < mojolearn.Model
 %
 %   m = mojolearn.WaveletPacket(data, Name, Value, ...) makes the model from data (a matrix, or a vector for one signal) at once;
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     wavelet: The discrete wavelet: 'haar', 'db1' .. 'db8', 'sym2' or 'sym3' (str, required).

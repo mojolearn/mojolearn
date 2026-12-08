@@ -82,6 +82,12 @@ cannot give are listed, with the reason, at the top of `Mojolearn/Generated.lean
 - A sparse matrix is an `NDArray` too: `NDArray.csr rows cols data indices indptr` (and `.csc`, `.coo`), its parts
   int32 / int64 index arrays read in place. Pass it wherever an array goes; a method that takes dense X only has the
   core make it dense.
+- A `Table` is an X too (and a `GradientBoosting` fit's `eval_set` X): `{ rows := n, columns := #[.numbers a,
+  .texts #[some "red", none, ...], .codes codes #["a", "b"]] }`, its columns in feature order. Numbers and codes are
+  `NDArray`s read in place; texts (`none` missing) are laid out once for the call; codes count from 0 with a negative
+  code missing (`.codes c cats (oneBased := true)`: from 1, 0 missing). Pass it where X goes (it converts to an
+  `NDArray`). Text and categorical columns are read only by `GradientBoosting` (its `cat_features`); any other estimator
+  refuses them with an error. The table is borrowed for the call; the library copies what a fitted model keeps.
 - A nested value (a param grid, a list of dicts) is a `Value.list` / `Value.map`; an array inside one given to a
   constructor goes to the core with it.
 - A function's `out=` is not an argument: a Lean array is a value, so the function returns its output.
@@ -119,7 +125,8 @@ meanwhile. Byte-level models take their text as `NDArray.ofUTF8 "..."`, and a ba
   format Python's `save` writes (write the bytes with `IO.FS.writeBinFile`).
 - `digest` is the fitted digest, the same on every device in identical mode.
 - A refusal is an `IO` error whose text is the core's, beginning with Python's exception class
-  (`ValueError: ...`). Warnings are written to standard error as `mojolearn: UserWarning: ...`.
+  (`ValueError: ...`). Warnings are written to standard error as `mojolearn: UserWarning: ...` (with Python's class:
+  `DataConversionWarning`, `DeprecationWarning`, ... ), including a fit's and a loaded model file's.
 - A model is freed when its Lean value is dropped. Models may be used from several tasks; one model is used by one task
   at a time.
 - `Mojolearn.Estimator.make "Ridge" #[("alpha", 0.5)]` and `model.call "predict" X` reach any estimator by name.

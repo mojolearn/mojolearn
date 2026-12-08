@@ -235,7 +235,9 @@ struct FunctionOutputs(Movable):
     # `values` hold its numbers)
     var texts: List[List[String]]
     # ABI 11 (THE ONE LIST row 2): the warnings the call left on its RESULT, in Python's order, and their categories
-    # (1 UserWarning, 2 RuntimeWarning, 3 UndefinedMetricWarning): the C API's mojolearn_result_notice
+    # (MOJOLEARN_NOTICE_CATEGORY_* 1 .. 7, named by mojo_api/member.mojo `notice_category_name`: UserWarning,
+    # RuntimeWarning, UndefinedMetricWarning, DataConversionWarning, DeprecationWarning, ComplexWarning,
+    # NumericProfileSpeedWarning): the C API's mojolearn_result_notice
     var notices: List[String]
     var notice_categories: List[Int]
     # lane forms-b round 2: an int64 output's words exact (a state handle of 2**53 and above is not a float64), empty

@@ -215,6 +215,11 @@ pub const MOJOLEARN_COLUMN_FIXED_TEXT: i64 = 3;
 pub const MOJOLEARN_COLUMN_ARROW: i64 = 4;
 /// data: struct ArrowArray *; aux: struct ArrowSchema * (one chunk)
 pub const MOJOLEARN_COLUMN_CODES: i64 = 5;
+/// a CODES piece's flags (lane forms-c, ABI 15, same bump): the codes count from 1 (R's factor, NA_integer_ missing;
+/// Julia's CategoricalArray refs, 0 missing): code c is category c - 1, a code at or below 0 the missing category. The
+/// core reads them so; no adapter shifts a code. Codes may also be unsigned (uint8 .. uint64: Julia's refs), with or
+/// without the flag.
+pub const MOJOLEARN_COLUMN_ONE_BASED: i64 = 1;
 /// a FIXED_TEXT piece's flags: UCS4 cells in native order (numpy U; without it, bytes: numpy S); the cells are
 /// byte-swapped (refused in words)
 pub const MOJOLEARN_FIXED_UCS4: i64 = 1;
@@ -239,6 +244,29 @@ pub const MOJOLEARN_CELL_OVERFLOW: i64 = 6;
 pub const MOJOLEARN_CELL_BAD_TEXT: i64 = 7;
 /// text the language cannot encode as UTF-8 (refused as a category)
 pub const MOJOLEARN_CELL_OTHER: i64 = 8;
+/// ABI 15 (lane forms-c, same bump, signatures unchanged; core/member_host_door.mojo MEMBER_LAYOUT_DEVICE,
+/// core/device_route.mojo DEVICE_ARRAY_WORDS, autograd/session_op_admit.mojo `SessionArrays.device_input`): A DEVICE
+/// ARRAY THE CALLER OWNS. A framework's tensor that lives on a GPU (PyTorch's CUDA / ROCm tensors, a MAX buffer on its
+/// accelerator) is ONE borrowed mojolearn_device_array descriptor passed where the array's pointer goes in an array
+/// block, with MOJOLEARN_LAYOUT_DEVICE or-ed into its array_dtypes word (the low byte its dtype, ranks[i] / shapes[i]
+/// its logical shape, as for any array). Taken today by a Program's run (ImportedProgram.run and run_torch, Program.run:
+/// mojolearn_member_call_named of family MOJOLEARN_FAMILY_NN_SESSION, the method's query 2000) and refused in words by
+/// every other method. Such a run's block is the program's inputs, then ONE DEVICE ARRAY PER PROGRAM OUTPUT (4-byte
+/// elements in C order: float32, or int32 for an integer output, of the output's shape), which the core writes; every
+/// array of the call is a device array (a host input among them is refused: "the inputs use different devices"); no
+/// optimize, dynamic shapes or profile. The core reads the inputs DEVICE TO DEVICE into the program's input slots (a
+/// float32 C-order input is one device copy, any other dtype or a rank-2 strided one a device cast) and copies the
+/// outputs device to device into the caller's arrays: nothing crosses the host. WHERE: a device array is read only by a
+/// GPU library of its vendor, on device 0 (the library runs on its first visible device: torch's cuda:0 under the same
+/// CUDA_VISIBLE_DEVICES / HIP_VISIBLE_DEVICES); any other is refused in words naming .to('cuda:0') or .cpu(): another
+/// ordinal, another vendor, the CPU library, and every Metal array (PyTorch exposes no supported raw pointer for an MPS
+/// tensor and MAX exposes no Metal buffer a C caller can lend: an Apple GPU array is copied to the host by its owner).
+/// LIFETIME: borrowed for the one call. The caller finishes its own writes to the inputs before the call (its
+/// framework's stream synchronized: the adapter does it) and keeps every array alive until the call returns; the
+/// outputs are written when the call returns (the core synchronizes its own queue). No state keeps a device array.
+pub const MOJOLEARN_LAYOUT_DEVICE: i64 = 16384;
+/// `#define MOJOLEARN_DEVICE_ARRAY_WORDS` of the header.
+pub const MOJOLEARN_DEVICE_ARRAY_WORDS: i64 = 22;
 /// Or-ed into the x_dtype (or a float y_dtype) of mojolearn_member_fit / _call: the matrix is COLUMN-MAJOR (R,
 /// Julia, Fortran order: element (i, j) at i + j * rows). The core casts such a matrix, or a float64 / int32 / int64
 /// X, once into dense row-major float32 (ABI 5; core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR,
@@ -948,7 +976,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 78453080586769821;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 1093449585099977346;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -6346,7 +6374,7 @@ pub struct mojolearn_column {
     pub feature: i64,
     /// this piece's rows (a CODES piece's categories: the categories' rows)
     pub rows: i64,
-    /// FIXED_TEXT: MOJOLEARN_FIXED_*; else 0
+    /// FIXED_TEXT: MOJOLEARN_FIXED_*; CODES: MOJOLEARN_COLUMN_ONE_BASED or 0; else 0
     pub flags: i64,
     /// per kind, above
     pub data: *const c_void,
@@ -6387,6 +6415,59 @@ pub struct mojolearn_table {
     pub reserved: i64,
 }
 const _: () = assert!(core::mem::size_of::<mojolearn_table>() == MOJOLEARN_TABLE_WORDS as usize * 8);
+
+/// `struct mojolearn_device_array` of the header.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+#[allow(non_camel_case_types)]
+pub struct mojolearn_device_array {
+    /// the device address of element (0, 0, ...)
+    pub data: *mut c_void,
+    /// MOJOLEARN_DTYPE_F32 / _F64 / _F16 / _BF16 / _I8 / _I32 / _I64 / _U8 / _U32 (the word's byte)
+    pub dtype: i64,
+    /// 0 .. 8
+    pub rank: i64,
+    /// MOJOLEARN_VENDOR_CUDA 2 / _HIP 3 (_METAL 1 is refused)
+    pub vendor: i64,
+    /// the device's index as its framework counts it (torch's device.index)
+    pub ordinal: i64,
+    /// 0 (the caller synchronized its stream before the call); any other value refused
+    /// words 6 .. 13: the extents, axis 0 first (mojolearn_strided's positions)
+    pub stream: i64,
+    /// words 14 .. 21: the BYTE strides, axis 0 first; any at rank 1 or 2, C order above rank 2 (refused otherwise)
+    pub extent0: i64,
+    /// words 14 .. 21: the BYTE strides, axis 0 first; any at rank 1 or 2, C order above rank 2 (refused otherwise)
+    pub extent1: i64,
+    /// words 14 .. 21: the BYTE strides, axis 0 first; any at rank 1 or 2, C order above rank 2 (refused otherwise)
+    pub extent2: i64,
+    /// words 14 .. 21: the BYTE strides, axis 0 first; any at rank 1 or 2, C order above rank 2 (refused otherwise)
+    pub extent3: i64,
+    /// words 14 .. 21: the BYTE strides, axis 0 first; any at rank 1 or 2, C order above rank 2 (refused otherwise)
+    pub extent4: i64,
+    /// words 14 .. 21: the BYTE strides, axis 0 first; any at rank 1 or 2, C order above rank 2 (refused otherwise)
+    pub extent5: i64,
+    /// words 14 .. 21: the BYTE strides, axis 0 first; any at rank 1 or 2, C order above rank 2 (refused otherwise)
+    pub extent6: i64,
+    /// words 14 .. 21: the BYTE strides, axis 0 first; any at rank 1 or 2, C order above rank 2 (refused otherwise)
+    pub extent7: i64,
+    /// `stride0` of the header.
+    pub stride0: i64,
+    /// `stride1` of the header.
+    pub stride1: i64,
+    /// `stride2` of the header.
+    pub stride2: i64,
+    /// `stride3` of the header.
+    pub stride3: i64,
+    /// `stride4` of the header.
+    pub stride4: i64,
+    /// `stride5` of the header.
+    pub stride5: i64,
+    /// `stride6` of the header.
+    pub stride6: i64,
+    /// `stride7` of the header.
+    pub stride7: i64,
+}
+const _: () = assert!(core::mem::size_of::<mojolearn_device_array>() == MOJOLEARN_DEVICE_ARRAY_WORDS as usize * 8);
 
 extern "C" {
     /// MOJOLEARN_CORE_ABI_VERSION of the loaded library: compare it with the header's before any call.

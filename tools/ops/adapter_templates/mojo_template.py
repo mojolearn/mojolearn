@@ -31,6 +31,7 @@ and tuple-text values are the plan's; what stays here is Mojo's idiom (its types
 `mojo_reason`, `named_reason`).
 """
 import json
+import re
 
 from adapter_templates import plan
 
@@ -513,37 +514,74 @@ def method_left(e, m, fit_params):
     return left
 
 
-def method_text(m, fit_params):
+#: lane forms-c (plan `x_table` / `text_x`, TABLE_FORM "mojo"): the list X arguments of a method form and their table
+#: form (`table_variant`)
+_LIST_X = "x: List[Float32]"
+_LIST_SHAPE = ", rows: Int, cols: Int"
+_LIST_VIEW = 'f32_matrix(x, rows, cols, "X")'
+_WORD = re.compile(r"\b(rows|cols)\b")
+
+
+def table_variant(block):
+    """Lane forms-c: one generated method form (its def line, docstring and body) as its TABLE overload: `mut x: Table`
+    in place of `x: List[Float32], rows: Int, cols: Int`, the X view `x.matrix()` (THE TABLE X: Member admits it
+    through the core's table admission), the apply / query helpers' table overloads (`x` alone), and `rows` / `cols`
+    read from the table where the body still names them (y's and the weights' views, a fit output's sizing)."""
+    head = block[0].replace(_LIST_X, "mut x: Table").replace(_LIST_SHAPE, "")
+    body = [line.replace(_LIST_VIEW, "x.matrix()").replace("x, rows, cols)", "x)") for line in block[2:]]
+    names = {w for line in body for w in _WORD.findall(line)}
+    shape = ["        var %s = x.%s()" % (w, w) for w in ("rows", "cols") if w in names]
+    return [head, block[1]] + shape + body
+
+
+def _with_tables(blocks, tables):
+    """Each method form of `blocks`, then (`tables`) its table overload (`table_variant`); blank lines between."""
+    out = []
+    for block in blocks:
+        for form in ([block, table_variant(block)] if tables else [block]):
+            if out:
+                out.append("")
+            out += form
+    return out
+
+
+def method_text(m, fit_params, tables=False):
     """One method; a method taking sample_weight is two overloads (with and without it); a method whose y may be
     numeric labels has both again with `y: List[Float64]` (the core encodes them), and a predict of class codes a
-    `predict_labels` beside it; a fit form takes the fit method's keywords."""
+    `predict_labels` beside it; a fit form takes the fit method's keywords. Lane forms-c: `tables` (the estimator's
+    plan `text_x`: its family reads a table's text and categorical columns) with the method plan's `x_table` gives each
+    form a TABLE overload (`table_variant`: X a `Table`); every other estimator's table X goes through `Member` with
+    `Table.matrix()` (its columns can only be numbers, which the list form already takes)."""
+    return _with_tables(_method_blocks(m, fit_params), bool(tables and m.get("x_table")))
+
+
+def _method_blocks(m, fit_params):
+    """The method's forms as separate blocks (`method_text`)."""
     takes_weights = any(i["name"] == "sample_weight" for i in m["inputs"])
     takes_labels = any(i["name"] == "y" and i.get("labels") for i in m["inputs"])
     # TEXT labels (lane A2-R, ABI 9 amended): a fit (no fit output) and a score take them; a partial fit takes class
     # codes only (capi/mojolearn_core.h THE LABELS RULE) and a fit output of a text fit has no Member form
     text_form = takes_labels and ((m["op"] == "FIT" and m["fit_output"] is None) or m["output_form"] == "scalar")
-    out = []
+    blocks = []
     for labels in ([False, True] + ([TEXT] if text_form else []) if takes_labels else [False]):
         for weighted in ([False, True] if takes_weights else [False]):
-            if out:
-                out.append("")
             if m["op"] == "FIT" and m["fit_output"] is None:
                 kw_params = fit_params
             elif m["op"] == "PARTIAL_FIT":
                 kw_params = m.get("params") or []   # ABI 10/11: Member.partial_fit takes its keywords
             else:
                 kw_params = None
-            out += _method_variant(m, weighted, labels, kw_params)
+            blocks.append(_method_variant(m, weighted, labels, kw_params))
     if m["output_role"] == "class_codes" and m["op"] == "PREDICT":
-        out += ["", "    def %s_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:" % m["name"],
-                '        """`%s` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""'
-                % m["name"],
-                "        return apply_float64(self.member, MEMBER_OP_%s, x, rows, cols)" % m["op"],
-                "", "    def %s_text(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[String]:" % m["name"],
-                '        """`%s` of a fit on TEXT labels: the core writes each row\'s class index, mapped through '
-                'classes_ (read once after the fit)."""' % m["name"],
-                '        return self.member.predict_text(MEMBER_OP_%s, f32_matrix(x, rows, cols, "X"))' % m["op"]]
-    return out
+        blocks.append(["    def %s_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:" % m["name"],
+                       '        """`%s` of a fit on numeric labels: the labels themselves (the core maps the codes '
+                       'back)."""' % m["name"],
+                       "        return apply_float64(self.member, MEMBER_OP_%s, x, rows, cols)" % m["op"]])
+        blocks.append(["    def %s_text(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[String]:" % m["name"],
+                       '        """`%s` of a fit on TEXT labels: the core writes each row\'s class index, mapped through '
+                       'classes_ (read once after the fit)."""' % m["name"],
+                       '        return self.member.predict_text(MEMBER_OP_%s, f32_matrix(x, rows, cols, "X"))' % m["op"]])
+    return blocks
 
 
 def mojo_forms_doc(m):
@@ -1895,7 +1933,7 @@ def render(manifest, conformance, function_conformance=None):
             # ABI 11: the method's PUBLIC name (offer.public_name: MCMC's fit is Python's run), a protocol's own
             # (mojo_field: a public name that is a Mojo word, `read`, `match`, ..., takes "_value"; lane adapter-fix)
             out += method_text(dict(m, name=MOJO_PROTOCOL.get(m.get("protocol")) or mojo_field(m["public"])),
-                               fit_params)
+                               fit_params, tables=bool(e.get("text_x")))
             if m["result_object_given"]:
                 # ABI 11 (STL fit's DecomposeResult): Python's fit returns the object; here it is read after the fit
                 ro_attrs = m["result_object_attributes"]
@@ -2033,6 +2071,8 @@ def render(manifest, conformance, function_conformance=None):
              "    named_none, named_tuple_texts, SparseInput, CSRAnswer,",
              # lane forms-b: the NN blocks' lent float32 state (pinned by the Member) and a CSR record attribute
              "    lend_f32, CSRRecord,",
+             # lane forms-c: THE TABLE X (the table overloads of a text_x estimator's x_table methods)
+             "    Table,",
              ")",
              "from std.memory import ArcPointer",
              "",

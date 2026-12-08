@@ -3,6 +3,7 @@ classdef ParallelForestPredictor < mojolearn.Model
 %
 %   m = mojolearn.ParallelForestPredictor(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     estimator: A fitted RandomForest or ExtraTrees estimator with inference_engine='parallel_groves' (its state handle) (estimator, required).

@@ -24,6 +24,9 @@ from mojo_api.member import (
 from mojo_api.functions import DigestText, FunctionOutputs
 # lane forms-b: explicit folds, the named-value list, the pinned float32 state value
 from mojo_api.member import FoldPairs, Value, lend_f32
+# lane forms-c: THE TABLE X and the notice categories
+from mojo_api.member import Table, notice_category_name
+from core.admission_table import TABLE_X, TABLE_COLUMN_WORDS, TABLE_COLUMN_NUMBERS, TABLE_COLUMN_CELLS, TABLE_COLUMN_CODES
 from std.memory import ArcPointer
 from core.member_abi import MemberMatrix, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_F32
 from core.member_schema_types import SchemaValue
@@ -596,7 +599,77 @@ def forms_b_case() raises:
     _require(len(ints) == 2 and ints[0] == 3, "an output's ints")
 
 
+def _word(address: Int, k: Int) -> Int64:
+    """Word k of the int64 words at `address` (a descriptor read back)."""
+    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[k]
+
+
+def _byte(address: Int, k: Int) -> UInt8:
+    return MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)[k]
+
+
+def forms_c_case() raises:
+    """Lane forms-c: THE TABLE X laid out as capi/mojolearn_core.h "A TABLE X" says, read back from its words: a float64
+    numbers column lent by pointer (rank-1 strided), a text column with a missing cell as one CELLS piece (tags,
+    offsets, UTF-8 back to back), a categorical as one CODES piece (0-based int32 codes, no flag) whose aux is its
+    categories' CELLS piece; a text column given to a family other than GradientBoosting refused in the core's words;
+    the notice categories 1 .. 7 named."""
+    var t = Table()
+    var nums: List[Float64] = [1.5, 2.5, 3.5]
+    var nums_at = Int(nums.unsafe_ptr())
+    t.add_numbers(nums^)
+    var texts = List[Optional[String]]()
+    texts.append(Optional[String](String("red")))
+    texts.append(Optional[String](None))
+    texts.append(Optional[String](String("blu")))
+    t.add_texts(texts)
+    var codes: List[Int32] = [1, -1, 0]
+    var categories: List[String] = ["a", "b"]
+    t.add_codes(codes^, categories)
+    var view = t.matrix()
+    _require(view.rows == 3 and view.cols == 3 and view.dtype == TABLE_X, "the table view: 3 x 3, TABLE_X")
+    _require(_word(view.data, 0) == 3 and _word(view.data, 1) == 3 and _word(view.data, 2) == 3,
+             "the table's rows, cols and pieces")
+    var pieces = Int(_word(view.data, 3))
+    var p0 = pieces
+    _require(_word(p0, 0) == TABLE_COLUMN_NUMBERS and _word(p0, 1) == 0 and _word(p0, 2) == 3, "a numbers piece")
+    var s0 = Int(_word(p0, 4))
+    _require(Int(_word(s0, 0)) == nums_at and _word(s0, 1) == 1 and _word(s0, 2) == 1 and _word(s0, 6) == 3
+             and _word(s0, 14) == 8, "a float64 column lent by pointer, rank 1, stride 8")
+    var p1 = pieces + 8 * TABLE_COLUMN_WORDS
+    _require(_word(p1, 0) == TABLE_COLUMN_CELLS and _word(p1, 1) == 1 and _word(p1, 2) == 3, "a cells piece")
+    var tags = Int(_word(p1, 4))
+    _require(_byte(tags, 0) == 3 and _byte(tags, 1) == 0 and _byte(tags, 2) == 3, "tags TEXT, NONE, TEXT")
+    var offsets = Int(_word(p1, 7))
+    _require(_word(offsets, 0) == 0 and _word(offsets, 1) == 3 and _word(offsets, 2) == 3 and _word(offsets, 3) == 6,
+             "offsets 0 3 3 6")
+    var bytes = Int(_word(p1, 6))
+    _require(_byte(bytes, 0) == 114 and _byte(bytes, 3) == 98 and _byte(bytes, 5) == 117, "the UTF-8 'redblu'")
+    var p2 = pieces + 16 * TABLE_COLUMN_WORDS
+    _require(_word(p2, 0) == TABLE_COLUMN_CODES and _word(p2, 1) == 2 and _word(p2, 3) == 0 and _word(p2, 10) == 1,
+             "a codes piece: 0-based (no flag), one category piece")
+    var s2 = Int(_word(p2, 4))
+    _require(_word(s2, 1) == 2 and _word(s2, 14) == 4, "int32 codes lent by pointer")
+    var cat = Int(_word(p2, 5))
+    _require(_word(cat, 0) == TABLE_COLUMN_CELLS and _word(cat, 1) == 2 and _word(cat, 2) == 2,
+             "its categories as a cells piece of two rows")
+    # a text column for a family that reads numbers only: refused in the core's words, before the fit
+    var lr = Member(String("LinearRegression"), List[String](), List[SchemaValue]())
+    var y: List[Float32] = [1.0, 2.0, 3.0]
+    var refused = String("")
+    try:
+        lr.fit(t.matrix(), f32_matrix(y, 3, 1, "y"), MemberMatrix(), 0)
+    except error:
+        refused = String(error)
+    _require(refused.startswith("TypeError: mojolearn: X column 1 holds text"), "a text column refused: " + refused)
+    _ = len(y)
+    _require(notice_category_name(4) == "DataConversionWarning" and notice_category_name(5) == "DeprecationWarning"
+             and notice_category_name(6) == "ComplexWarning" and notice_category_name(7) == "NumericProfileSpeedWarning",
+             "the notice categories 4 .. 7 named")
+
+
 def main() raises:
+    forms_c_case()
     forms_b_case()
     second_wave_case()
     named_case()

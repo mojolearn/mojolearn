@@ -3,6 +3,7 @@ classdef RegressOut < mojolearn.Model
 %
 %   m = mojolearn.RegressOut(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     device: Where the transformer runs: ``'cpu'``, a GPU, or None for the default device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

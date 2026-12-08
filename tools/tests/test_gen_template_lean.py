@@ -335,6 +335,19 @@ def test_round2_method_keys():
         "  let exog ← Runtime.exogFrom exog (pure (Runtime.seriesOfNd (Option.some y)))"]
 
 
+def test_table_x_reads_the_plan():
+    # lane forms-c (plan `x_table`, `text_x`, TABLE_FORM "lean"): a Table is an NDArray X (Coe, Runtime.lean), so the
+    # signatures stay `(X : NDArray)`; a family that reads text columns (GBDT) says so on each method whose X may be a
+    # table, any other estimator's doc is unchanged
+    gb, _ = offered_text(estimator([fit(), method("predict")], family="GBDT"))
+    assert "`X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`)." in gb
+    assert "(X : NDArray)" in gb
+    toy, _ = offered_text(estimator([fit(), method("predict")]))
+    assert "may be a `Table`" not in toy
+    assert ln.plan.method_plan(method("step", call="admit"))["x_table"] is False
+    assert ln.table_doc({"text_x": True}, {"x_table": False}) == ""
+
+
 def test_named_value_param_documented():
     p = {"name": "classes", "value": "array|None", "default": None, "doc": "Classes.", "named_value": True}
     text, _ = offered_text(estimator([fit()], params=[p]))

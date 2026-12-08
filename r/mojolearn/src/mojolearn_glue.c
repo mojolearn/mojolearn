@@ -206,8 +206,19 @@ static SEXP ml_slot(SEXP x, const char *name, int type) {
  * within each column / row (Matrix's Csparse_validate / Rsparse_validate), so the promise is the package's; a
  * TsparseMatrix may repeat an entry (its duplicates are summed) and is passed without it. A pattern matrix (ng*) has no
  * x slot: data NULL, every stored value 1. `sp` is the caller's (on its stack): the descriptor lives for the call. The
- * core takes it where the method's X may be sparse (MOJOLEARN_INPUT_SPARSE) and refuses it in words elsewhere. */
-static const void *ml_sparse(SEXP X, mojolearn_sparse *sp, int64_t *rows, int64_t *cols, int64_t *dtype) {
+ * core takes it where the method's X may be sparse (MOJOLEARN_INPUT_SPARSE) and refuses it in words elsewhere.
+ * ABI 15 (MOJOLEARN_SPARSE_COUNTED): the descriptor carries the lent slots' lengths in three words after the twelve
+ * (`ml_sparse_counted`: pointers, indices, data; 0 for a pattern matrix's absent x), so the core refuses a slot shorter
+ * than the shape and nnz say before reading it. */
+typedef struct {
+    mojolearn_sparse s;      /* the twelve words */
+    int64_t pointer_count;   /* MOJOLEARN_SPARSE_COUNTED: the element counts of pointers, indices and data */
+    int64_t index_count;
+    int64_t data_count;
+} ml_sparse_counted;
+
+static const void *ml_sparse(SEXP X, ml_sparse_counted *spc, int64_t *rows, int64_t *cols, int64_t *dtype) {
+    mojolearn_sparse *sp = &spc->s;
     const char *name = ml_class0(X);
     int64_t layout = 0;
     if (!strcmp(name, "dgCMatrix") || !strcmp(name, "ngCMatrix")) {
@@ -222,7 +233,7 @@ static const void *ml_sparse(SEXP X, mojolearn_sparse *sp, int64_t *rows, int64_
     }
     SEXP dim = ml_slot(X, "Dim", INTSXP);
     if (XLENGTH(dim) != 2) Rf_error("mojolearn: the sparse matrix's Dim slot is not two numbers");
-    memset(sp, 0, sizeof *sp);
+    memset(spc, 0, sizeof *spc);
     sp->layout = layout;
     sp->rows = INTEGER(dim)[0];
     sp->cols = INTEGER(dim)[1];
@@ -234,6 +245,8 @@ static const void *ml_sparse(SEXP X, mojolearn_sparse *sp, int64_t *rows, int64_
         sp->nnz = (int64_t)XLENGTH(i);
         sp->indices = (const void *)INTEGER(j);
         sp->pointers = (const void *)INTEGER(i);
+        spc->pointer_count = (int64_t)XLENGTH(i);
+        spc->index_count = (int64_t)XLENGTH(j);
     } else {
         SEXP minor = ml_slot(X, layout == MOJOLEARN_SPARSE_CSC ? "i" : "j", INTSXP);
         SEXP p = ml_slot(X, "p", INTSXP);
@@ -244,7 +257,10 @@ static const void *ml_sparse(SEXP X, mojolearn_sparse *sp, int64_t *rows, int64_
         sp->indices = (const void *)INTEGER(minor);
         sp->pointers = (const void *)INTEGER(p);
         sp->flags = MOJOLEARN_SPARSE_CANONICAL;
+        spc->pointer_count = (int64_t)XLENGTH(p);
+        spc->index_count = (int64_t)XLENGTH(minor);
     }
+    sp->flags |= MOJOLEARN_SPARSE_COUNTED;
     /* ABI 14 (lane core-admission row 34; lane adapters2): a matrix R tagged "mojolearn_densify" (R/single_cell.R: an
      * assay, at most that many values) is made dense BY THE CORE for a method that takes dense X only
      * (MOJOLEARN_SPARSE_DENSIFY, the limit in the descriptor's last word); R makes no dense copy */
@@ -257,11 +273,12 @@ static const void *ml_sparse(SEXP X, mojolearn_sparse *sp, int64_t *rows, int64_
         SEXP x = ml_slot(X, "x", REALSXP);
         if (XLENGTH(x) != sp->nnz) Rf_error("mojolearn: the sparse matrix's x slot does not hold its stored entries");
         sp->data = (const void *)REAL(x);
+        spc->data_count = (int64_t)XLENGTH(x);
     }
     *rows = sp->rows;
     *cols = sp->cols;
     *dtype = MOJOLEARN_LAYOUT_SPARSE;
-    return (const void *)sp;
+    return (const void *)spc;
 }
 
 /* The `features` of a sizing ask (mojolearn_member_outputs): X's columns, or for a rank-3 X (MOJOLEARN_X_STEPS(t) in
@@ -272,13 +289,131 @@ static int64_t ml_step_width(int64_t cols, int64_t flags) {
     return steps > 0 ? cols / steps : cols;
 }
 
+static void *ml_alloc(int64_t count, size_t elem);  /* below */
+
+/* ---- THE TABLE X (lane forms-c, ABI 15; capi/mojolearn_core.h "A TABLE X", plan TABLE_FORM "r") ----------------------
+ * A data frame with a character or factor column (R/model.R `.ml_table` marks it "mojolearn_table", its integer and
+ * logical columns as doubles so that R's NA stays NaN) is ONE borrowed mojolearn_table of one piece per column, passed
+ * where x goes with MOJOLEARN_X_TABLE:
+ *   - a double column: a NUMBERS piece, a rank-1 strided descriptor of R's own doubles (no copy);
+ *   - a factor: a CODES piece, its integer codes by pointer (from 1, NA_integer_ missing: MOJOLEARN_COLUMN_ONE_BASED;
+ *     no code shifted here) and its levels as its one category piece (CELLS);
+ *   - a character column: a CELLS piece laid out ONCE (`ml_cells_piece`): a uint8 tag per row (CELL_TEXT, or CELL_NONE
+ *     for NA_character_), an int64 word per row (0), the values' UTF-8 bytes back to back (translateCharUTF8; a
+ *     "bytes"-encoded string as its bytes) and rows + 1 offsets.
+ * Nothing is encoded, sorted, hashed or parsed: the core keys the categories (GradientBoosting's cat_features) and
+ * refuses in words what it cannot read. Every piece, descriptor and laid-out cell is R_alloc'd for this .Call and the
+ * columns are the data frame's, an argument of the .Call: all alive until the C call returns (the core copies what a
+ * fitted model keeps). Reached only for a table (one TYPEOF test in `ml_x`). */
+
+/* A rank-1 strided descriptor of `n` elements of `dtype`, `item` bytes apart (R_alloc'd) */
+static const mojolearn_strided *ml_strided1(const void *data, int64_t dtype, int64_t n, int64_t item) {
+    mojolearn_strided *d = (mojolearn_strided *)ml_alloc(1, sizeof(mojolearn_strided));
+    memset(d, 0, sizeof(mojolearn_strided));
+    d->data = data;
+    d->dtype = dtype;
+    d->rank = 1;
+    d->extent0 = n;
+    d->stride0 = item;
+    return d;
+}
+
+/* One CELLS piece of R's character vector `s`: one pass for the lengths (each value read in UTF-8 once), one copy */
+static void ml_cells_piece(SEXP s, int64_t feature, mojolearn_column *pc) {
+    R_xlen_t n = XLENGTH(s);
+    int64_t m = n > 0 ? (int64_t)n : 1;
+    uint8_t *tags = (uint8_t *)ml_alloc(m, 1);
+    int64_t *words = (int64_t *)ml_alloc(m, sizeof(int64_t));
+    int64_t *offsets = (int64_t *)ml_alloc((int64_t)n + 1, sizeof(int64_t));
+    const char **at = (const char **)ml_alloc(m, sizeof(char *));
+    memset(words, 0, (size_t)m * sizeof(int64_t));
+    offsets[0] = 0;
+    for (R_xlen_t i = 0; i < n; i++) {  /* serial by nature: one R string per cell */
+        SEXP e = STRING_ELT(s, i);
+        int64_t len = 0;
+        if (e == NA_STRING) {
+            tags[i] = MOJOLEARN_CELL_NONE;
+            at[i] = NULL;
+        } else {
+            at[i] = Rf_getCharCE(e) == CE_BYTES ? CHAR(e) : translateCharUTF8(e);
+            tags[i] = MOJOLEARN_CELL_TEXT;
+            len = (int64_t)strlen(at[i]);
+        }
+        offsets[i + 1] = offsets[i] + len;
+    }
+    int64_t bytes = offsets[n];
+    char *text = (char *)ml_alloc(bytes > 0 ? bytes : 1, 1);
+    for (R_xlen_t i = 0; i < n; i++) {
+        if (at[i] != NULL) memcpy(text + offsets[i], at[i], (size_t)(offsets[i + 1] - offsets[i]));
+    }
+    memset(pc, 0, sizeof *pc);
+    pc->kind = MOJOLEARN_COLUMN_CELLS;
+    pc->feature = feature;
+    pc->rows = (int64_t)n;
+    pc->data = tags;
+    pc->aux = words;
+    pc->text = text;
+    pc->offsets = offsets;
+}
+
+/* The table X of a "mojolearn_table" data frame (above): *rows its rows, *cols its columns, *dtype MOJOLEARN_X_TABLE */
+static const void *ml_table(SEXP X, int64_t *rows, int64_t *cols, int64_t *dtype) {
+    if (!Rf_inherits(X, "mojolearn_table")) {
+        Rf_error("mojolearn: X is a list; give a matrix or a data frame (R/model.R marks a table)");
+    }
+    R_xlen_t p = XLENGTH(X);
+    int64_t n = p > 0 ? (int64_t)XLENGTH(VECTOR_ELT(X, 0)) : 0;
+    mojolearn_column *pieces = (mojolearn_column *)ml_alloc(p > 0 ? (int64_t)p : 1, sizeof(mojolearn_column));
+    for (R_xlen_t j = 0; j < p; j++) {  /* driver-loop: over the table's columns */
+        SEXP col = VECTOR_ELT(X, j);
+        mojolearn_column *pc = &pieces[j];
+        if (Rf_isFactor(col)) {
+            mojolearn_column *cat = (mojolearn_column *)ml_alloc(1, sizeof(mojolearn_column));
+            ml_cells_piece(Rf_getAttrib(col, R_LevelsSymbol), (int64_t)j, cat);
+            memset(pc, 0, sizeof *pc);
+            pc->kind = MOJOLEARN_COLUMN_CODES;
+            pc->feature = (int64_t)j;
+            pc->rows = (int64_t)XLENGTH(col);
+            pc->flags = MOJOLEARN_COLUMN_ONE_BASED;
+            pc->data = ml_strided1((const void *)INTEGER(col), MOJOLEARN_DTYPE_I32, (int64_t)XLENGTH(col),
+                                   (int64_t)sizeof(int));
+            pc->aux = cat;
+            pc->count = 1;
+        } else if (TYPEOF(col) == STRSXP) {
+            ml_cells_piece(col, (int64_t)j, pc);
+        } else if (TYPEOF(col) == REALSXP) {
+            memset(pc, 0, sizeof *pc);
+            pc->kind = MOJOLEARN_COLUMN_NUMBERS;
+            pc->feature = (int64_t)j;
+            pc->rows = (int64_t)XLENGTH(col);
+            pc->data = ml_strided1((const void *)REAL(col), MOJOLEARN_DTYPE_F64, (int64_t)XLENGTH(col),
+                                   (int64_t)sizeof(double));
+        } else {
+            Rf_error("mojolearn: table column %lld is not double, character or a factor (R/model.R converts it)",
+                     (long long)j + 1);
+        }
+    }
+    mojolearn_table *t = (mojolearn_table *)ml_alloc(1, sizeof(mojolearn_table));
+    memset(t, 0, sizeof *t);
+    t->rows = n;
+    t->cols = (int64_t)p;
+    t->n_pieces = (int64_t)p;
+    t->pieces = pieces;
+    *rows = n;
+    *cols = (int64_t)p;
+    *dtype = MOJOLEARN_X_TABLE;
+    return (const void *)t;
+}
+
 /* X as the core takes it, with no copy: R's column-major double matrix (the core casts it once), a sparse matrix of
- * the Matrix package (ml_sparse), or none (NULL: a method without X, rows 0). */
-static const void *ml_x(SEXP X, mojolearn_sparse *sp, int64_t *rows, int64_t *cols, int64_t *dtype) {
+ * the Matrix package (ml_sparse), a table (ml_table: a data frame with a character or factor column), or none (NULL:
+ * a method without X, rows 0). */
+static const void *ml_x(SEXP X, ml_sparse_counted *sp, int64_t *rows, int64_t *cols, int64_t *dtype) {
     *rows = 0;
     *cols = 0;
     *dtype = MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
     if (Rf_isNull(X)) return NULL;
+    if (TYPEOF(X) == VECSXP) return ml_table(X, rows, cols, dtype);
     if (Rf_isS4(X)) return ml_sparse(X, sp, rows, cols, dtype);
     SEXP dim = Rf_getAttrib(X, R_DimSymbol);
     if (TYPEOF(X) == REALSXP && TYPEOF(dim) == INTSXP && XLENGTH(dim) == 3) {
@@ -952,7 +1087,7 @@ SEXP ml_new_block(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP inte
     ml_arrays ab;
     ml_arrays_of(array_keys, arrays, &ab);
     int64_t rows, cols, x_dtype;
-    mojolearn_sparse sp;
+    ml_sparse_counted sp;
     const void *xv = ml_x(X, &sp, &rows, &cols, &x_dtype);
     int64_t family = -1, state = 0;
     ML_CHECK("estimator_new_with_block", mojolearn_estimator_new_with_block(
@@ -1000,7 +1135,13 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
         for (int64_t k = 0; k < aranks[i]; k++) extents[k] = (int64_t)INTEGER(shape)[k];
         ashapes[i] = extents;
         int64_t layout = (Rf_asLogical(VECTOR_ELT(a, 2)) == TRUE && aranks[i] == 2) ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0;
-        if (!strcmp(form, "text")) {
+        if (!strcmp(form, "table")) {
+            /* lane forms-c (ABI 15): a data frame given as an array (a fit's eval_set X): the table X's form (ml_table),
+             * rank 2, rows x cols, MOJOLEARN_X_TABLE; the core refuses a table given as any other array in words */
+            int64_t trows = 0, tcols = 0, tdtype = 0;
+            adata[i] = ml_table(data, &trows, &tcols, &tdtype);
+            adtypes[i] = tdtype;
+        } else if (!strcmp(form, "text")) {
             if (TYPEOF(data) != STRSXP || aranks[i] != 1) Rf_error("mojolearn: %s: a text array is a character vector", akeys[i]);
             int64_t count = 0;
             adata[i] = ml_text(data, akeys[i], &count);
@@ -1316,14 +1457,15 @@ static int64_t ml_y_word(SEXP y, int64_t y_dtype) {
 SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP fit_output, SEXP keywords, SEXP flags_) {
     ml_handle *h = ml_live(state);
     int64_t rows, cols, ny, ycols, nw, y_dtype, x_dtype;
-    mojolearn_sparse sp;
+    ml_sparse_counted sp;
     const void *xv = ml_x(X, &sp, &rows, &cols, &x_dtype);
     int64_t flags = (int64_t)Rf_asReal(flags_);
     int64_t op = (int64_t)Rf_asInteger(fit_output);
-    /* adapters3 (wire6 W6-2): a partial step asks for its warnings (R/model.R reads a fit's notices after every fit,
-       `.ml_warn_notices`, so MOJOLEARN_NOTICED is success here and needs no mark) */
+    /* adapters3 (wire6 W6-2): a partial step asks for its warnings; ABI 15 (lane old-python-core r2): a WHOLE fit too
+       (an (n, 1) matrix y for a vector-y method: its DataConversionWarning). R/model.R reads a fit's notices after every
+       fit (`.ml_warn_notices`), so MOJOLEARN_NOTICED is success here and needs no mark */
     g_ml_noticed = 0;
-    if ((flags & (int64_t)MOJOLEARN_QUERY_MASK) == MOJOLEARN_OP_PARTIAL_FIT) flags |= MOJOLEARN_CALL_NOTICES;
+    flags |= MOJOLEARN_CALL_NOTICES;
     const void *yv = ml_y(y, &ny, &ycols, &y_dtype);
     /* ABI 14 (row 4): y AS R HOLDS IT; the core routes it by the method's schema (labels, targets, as given) */
     int64_t yword = ml_y_word(y, y_dtype);
@@ -1389,7 +1531,7 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
     int64_t query = (int64_t)Rf_asInteger(query_);
     int64_t flags = (query >= 0 ? query + 1 : 0) | MOJOLEARN_X_STEPS((int64_t)Rf_asInteger(steps_));
     int64_t rows, cols, ny = 0, ycols = 0, y_dtype = MOJOLEARN_DTYPE_F32, x_dtype;
-    mojolearn_sparse sp;
+    ml_sparse_counted sp;
     const void *xv = ml_x(X, &sp, &rows, &cols, &x_dtype);
     const void *yv = ml_y(y, &ny, &ycols, &y_dtype);
     g_ml_noticed = 0;  /* (adapters3, wire6 W6-2: the calls below ask for their warnings, MOJOLEARN_CALL_NOTICES) */
@@ -1645,9 +1787,13 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
         Rf_error("mojolearn: the method's outputs are malformed");
     }
     int64_t rows, cols, x_dtype, ny = 0, ycols = 0, y_dtype = MOJOLEARN_DTYPE_F32, nw = 0;
-    mojolearn_sparse sp;
+    ml_sparse_counted sp;
     const void *xv = ml_x(X, &sp, &rows, &cols, &x_dtype);
     const void *yv = ml_y(y, &ny, &ycols, &y_dtype);
+    /* ABI 15 (lane forms-c item 2a): a FIT's y R holds as a matrix carries MOJOLEARN_LAYOUT_Y_MATRIX here too (the fit
+       that keeps X's names, a RESULT fit), as ml_fit's: an (n, 1) matrix for a vector-y method raises its
+       DataConversionWarning; a vector never */
+    if (yv != NULL && (op == MOJOLEARN_OP_FIT || op == MOJOLEARN_OP_PARTIAL_FIT)) y_dtype = ml_y_word(y, y_dtype);
     const void *w = ml_weights(weights, &nw);
     ml_named kw = {0, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
     if (!Rf_isNull(keywords)) {
@@ -1765,7 +1911,7 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
         Rf_error("mojolearn: the method's outputs are malformed");
     }
     int64_t rows = 0, cols = 0, x_dtype = MOJOLEARN_DTYPE_F32, ny = 0, ycols = 0, y_dtype = MOJOLEARN_DTYPE_F32, nw = 0;
-    mojolearn_sparse sp;
+    ml_sparse_counted sp;
     const void *xv = NULL;
     const int64_t *xi = Rf_isNull(X) ? NULL : ml_int64_tagged(X);
     if (xi != NULL) {
@@ -1790,6 +1936,8 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
         y_dtype = MOJOLEARN_DTYPE_I64;
     } else {
         yv = ml_y(y, &ny, &ycols, &y_dtype);
+        /* ABI 15 (lane forms-c item 2a): a fit's matrix y (a fit given keyword arrays) as ml_fit's */
+        if (yv != NULL && (op == MOJOLEARN_OP_FIT || op == MOJOLEARN_OP_PARTIAL_FIT)) y_dtype = ml_y_word(y, y_dtype);
     }
     const void *w = ml_weights(weights, &nw);
     ml_named kw = {0, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
@@ -2255,9 +2403,27 @@ SEXP ml_get_param(SEXP state, SEXP key_) {
     /* the TEXT (its *text_length bytes; 0 for every other kind: "") */
     SET_VECTOR_ELT(out, 4, Rf_ScalarString(Rf_mkCharLenCE(text, kind == MOJOLEARN_VALUE_TEXT ? (int)length : 0, CE_UTF8)));
     SET_VECTOR_ELT(out, 5, Rf_ScalarReal((double)handle));
-    /* (ABI 11: `number` is an ARRAY's column count; a DATETIMES value's elements are its exact int64 nanoseconds, read
-     * as an INTEGERS value's) */
-    int is_ints = kind == MOJOLEARN_VALUE_INTEGERS || kind == MOJOLEARN_VALUE_DATETIMES;
+    if (kind == MOJOLEARN_VALUE_DATETIMES) {
+        /* ABI 15 (lane forms-c item 2f; mojolearn_estimator_get_param_times): a DATETIMES value's elements in R's own
+         * tick, whole SECONDS since 1970 (unit 7 's', count 1: the core converts and floors; NaT is INT64_MIN), as the
+         * doubles of `numbers`, which R/model.R wraps as POSIXct (`.ml_param_value`); nothing converted here but the
+         * int64 -> double of R's numeric vector */
+        int64_t count = 0;
+        ML_CHECK("estimator_get_param_times",
+                 mojolearn_estimator_get_param_times(h->state, key, 7, 1, 0, NULL, 0, &count));
+        if (count < 0 || count > INT_MAX) Rf_error("mojolearn: %s answered %lld times", key, (long long)count);
+        int64_t *ticks = (int64_t *)ml_alloc(count > 0 ? count : 1, sizeof(int64_t));
+        ML_CHECK("estimator_get_param_times",
+                 mojolearn_estimator_get_param_times(h->state, key, 7, 1, 0, ticks, count, &count));
+        SEXP tv = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)count));
+        double *tvd = REAL(tv);  /* taken once */
+        for (int64_t k = 0; k < count; k++) tvd[k] = ticks[k] == INT64_MIN ? NA_REAL : (double)ticks[k];
+        SET_VECTOR_ELT(out, 6, tv);
+        UNPROTECT(2);
+        return out;
+    }
+    /* (ABI 11: `number` is an ARRAY's column count) */
+    int is_ints = kind == MOJOLEARN_VALUE_INTEGERS;
     int with_items = kind == MOJOLEARN_VALUE_NUMBERS || kind == MOJOLEARN_VALUE_ARRAY || kind == MOJOLEARN_VALUE_DICT ||
                      is_ints || kind == MOJOLEARN_VALUE_TEXTS || kind == MOJOLEARN_VALUE_ESTIMATOR_LIST;
     if (with_items) {

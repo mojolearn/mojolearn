@@ -522,7 +522,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 78453080586769821
+const schemaHash int64 = 1093449585099977346
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -636,7 +636,7 @@ func IVFPQIndexDeviceNone() Option {
 
 var iVFPQIndexFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IVFPQIndex) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(iVFPQIndexFitMethod, x, nil, opts)
 	return err
@@ -644,7 +644,7 @@ func (e *IVFPQIndex) Fit(x Array, opts ...CallOption) error {
 
 var iVFPQIndexSearchMethod = &methodInfo{name: "search", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}}
 
-// Search returns the Python method search on X: distances (F32), indices (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
+// Search returns the Python method search on X: distances (F32), indices (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IVFPQIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int32], err error) {
 	out, err := e.base().callTuple(iVFPQIndexSearchMethod, x, nil, opts)
 	if err != nil {
@@ -825,7 +825,7 @@ func IVFSQIndexDeviceNone() Option {
 
 var iVFSQIndexFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IVFSQIndex) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(iVFSQIndexFitMethod, x, nil, opts)
 	return err
@@ -833,7 +833,7 @@ func (e *IVFSQIndex) Fit(x Array, opts ...CallOption) error {
 
 var iVFSQIndexSearchMethod = &methodInfo{name: "search", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}}
 
-// Search returns the Python method search on X: distances (F32), indices (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
+// Search returns the Python method search on X: distances (F32), indices (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IVFSQIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int32], err error) {
 	out, err := e.base().callTuple(iVFSQIndexSearchMethod, x, nil, opts)
 	if err != nil {
@@ -994,7 +994,7 @@ func IVFRaBitQIndexDeviceNone() Option {
 
 var iVFRaBitQIndexFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IVFRaBitQIndex) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(iVFRaBitQIndexFitMethod, x, nil, opts)
 	return err
@@ -1002,7 +1002,7 @@ func (e *IVFRaBitQIndex) Fit(x Array, opts ...CallOption) error {
 
 var iVFRaBitQIndexSearchMethod = &methodInfo{name: "search", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}}
 
-// Search returns the Python method search on X: distances (F32), indices (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
+// Search returns the Python method search on X: distances (F32), indices (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IVFRaBitQIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int32], err error) {
 	out, err := e.base().callTuple(iVFRaBitQIndexSearchMethod, x, nil, opts)
 	if err != nil {
@@ -1188,7 +1188,7 @@ func CagraIndexDeviceNone() Option {
 
 var cagraIndexFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CagraIndex) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(cagraIndexFitMethod, x, nil, opts)
 	return err
@@ -1196,7 +1196,7 @@ func (e *CagraIndex) Fit(x Array, opts ...CallOption) error {
 
 var cagraIndexSearchMethod = &methodInfo{name: "search", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}}
 
-// Search returns the Python method search on X: distances (F32), indices (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
+// Search returns the Python method search on X: distances (F32), indices (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CagraIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int32], err error) {
 	out, err := e.base().callTuple(cagraIndexSearchMethod, x, nil, opts)
 	if err != nil {
@@ -2042,7 +2042,7 @@ func CoxTimeVaryingFitterDeviceNone() Option {
 
 var coxTimeVaryingFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit). Its keyword options: CoxTimeVaryingFitterFitEventCol, CoxTimeVaryingFitterFitStartCol, CoxTimeVaryingFitterFitStopCol, CoxTimeVaryingFitterFitIdCol, CoxTimeVaryingFitterFitWeightsCol, CoxTimeVaryingFitterFitShowProgress, CoxTimeVaryingFitterFitRobust, CoxTimeVaryingFitterFitStrata, CoxTimeVaryingFitterFitInitialPoint, CoxTimeVaryingFitterFitFormula, CoxTimeVaryingFitterFitFitOptions, CoxTimeVaryingFitterFitStepSize, CoxTimeVaryingFitterFitPrecision, CoxTimeVaryingFitterFitRPrecision, CoxTimeVaryingFitterFitMaxSteps.
+// Fit fits the model (a second call refits it) on X (the Python method fit). Its keyword options: CoxTimeVaryingFitterFitEventCol, CoxTimeVaryingFitterFitStartCol, CoxTimeVaryingFitterFitStopCol, CoxTimeVaryingFitterFitIdCol, CoxTimeVaryingFitterFitWeightsCol, CoxTimeVaryingFitterFitShowProgress, CoxTimeVaryingFitterFitRobust, CoxTimeVaryingFitterFitStrata, CoxTimeVaryingFitterFitInitialPoint, CoxTimeVaryingFitterFitFormula, CoxTimeVaryingFitterFitFitOptions, CoxTimeVaryingFitterFitStepSize, CoxTimeVaryingFitterFitPrecision, CoxTimeVaryingFitterFitRPrecision, CoxTimeVaryingFitterFitMaxSteps. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CoxTimeVaryingFitter) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(coxTimeVaryingFitterFitMethod, x, nil, opts)
 	return err
@@ -2150,7 +2150,7 @@ func CoxTimeVaryingFitterFitMaxSteps(v int64) CallOption {
 
 var coxTimeVaryingFitterPredictPartialHazardMethod = &methodInfo{name: "predict_partial_hazard", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictPartialHazard returns the Python method predict_partial_hazard's output on X, one row per row of X.
+// PredictPartialHazard returns the Python method predict_partial_hazard's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CoxTimeVaryingFitter) PredictPartialHazard(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(coxTimeVaryingFitterPredictPartialHazardMethod, x, nil, opts)
 	if err != nil {
@@ -2161,7 +2161,7 @@ func (e *CoxTimeVaryingFitter) PredictPartialHazard(x Array, opts ...CallOption)
 
 var coxTimeVaryingFitterPredictLogPartialHazardMethod = &methodInfo{name: "predict_log_partial_hazard", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
-// PredictLogPartialHazard returns the Python method predict_log_partial_hazard's output on X, one row per row of X.
+// PredictLogPartialHazard returns the Python method predict_log_partial_hazard's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CoxTimeVaryingFitter) PredictLogPartialHazard(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(coxTimeVaryingFitterPredictLogPartialHazardMethod, x, nil, opts)
 	if err != nil {
@@ -2420,7 +2420,7 @@ func ComBatDeviceNone() Option {
 
 var comBatFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ComBat) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(comBatFitMethod, x, nil, opts)
 	return err
@@ -2428,7 +2428,7 @@ func (e *ComBat) Fit(x Array, opts ...CallOption) error {
 
 var comBatFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ComBat) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(comBatFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -2439,7 +2439,7 @@ func (e *ComBat) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], er
 
 var comBatTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ComBat) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(comBatTransformMethod, x, nil, opts)
 	if err != nil {
@@ -2633,7 +2633,7 @@ func LogisticRegressionPropensityModelDeviceNone() Option {
 
 var logisticRegressionPropensityModelFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogisticRegressionPropensityModel) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(logisticRegressionPropensityModelFitMethod, x, y, opts)
 	return err
@@ -2641,14 +2641,14 @@ func (e *LogisticRegressionPropensityModel) Fit(x, y Array, opts ...CallOption) 
 
 var logisticRegressionPropensityModelPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: true}
 
-// Predict returns the Python method predict on X: its outputs by name (p), each read once from the core's RESULT.
+// Predict returns the Python method predict on X: its outputs by name (p), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogisticRegressionPropensityModel) Predict(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(logisticRegressionPropensityModelPredictMethod, x, nil, opts)
 }
 
 var logisticRegressionPropensityModelFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: false, result: true}
 
-// FitPredict fits the model on X and y and returns its outputs by name (p), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several).
+// FitPredict fits the model on X and y and returns its outputs by name (p), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogisticRegressionPropensityModel) FitPredict(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(logisticRegressionPropensityModelFitPredictMethod, x, y, opts)
 }
@@ -2758,7 +2758,7 @@ func IPWEstimatorDeviceNone() Option {
 
 var iPWEstimatorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: IPWEstimatorFitTreatment, IPWEstimatorFitP.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: IPWEstimatorFitTreatment, IPWEstimatorFitP. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IPWEstimator) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(iPWEstimatorFitMethod, x, y, opts)
 	return err
@@ -2776,7 +2776,7 @@ func IPWEstimatorFitP(v Value) CallOption {
 
 var iPWEstimatorEstimateAteMethod = &methodInfo{name: "estimate_ate", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: false, result: true}
 
-// EstimateAte fits the model on X and y and returns its outputs by name (effect, lower, upper), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: IPWEstimatorEstimateAteTreatment, IPWEstimatorEstimateAteP.
+// EstimateAte fits the model on X and y and returns its outputs by name (effect, lower, upper), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: IPWEstimatorEstimateAteTreatment, IPWEstimatorEstimateAteP. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IPWEstimator) EstimateAte(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(iPWEstimatorEstimateAteMethod, x, y, opts)
 }
@@ -2973,7 +2973,7 @@ func DRLearnerDeviceNone() Option {
 
 var dRLearnerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: DRLearnerFitT, DRLearnerFitW, DRLearnerFitGroups, DRLearnerFitInference.
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: DRLearnerFitT, DRLearnerFitW, DRLearnerFitGroups, DRLearnerFitInference. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DRLearner) Fit(y Array, opts ...CallOption) error {
 	_, err := e.base().fit(dRLearnerFitMethod, nil, y, opts)
 	return err
@@ -3006,7 +3006,7 @@ func DRLearnerFitInferenceNone() CallOption {
 
 var dRLearnerEffectMethod = &methodInfo{name: "effect", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: true}
 
-// Effect returns the Python method effect on X: its outputs by name (effect), each read once from the core's RESULT. Its keyword options: DRLearnerEffectT0, DRLearnerEffectT1.
+// Effect returns the Python method effect on X: its outputs by name (effect), each read once from the core's RESULT. Its keyword options: DRLearnerEffectT0, DRLearnerEffectT1. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DRLearner) Effect(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(dRLearnerEffectMethod, x, nil, opts)
 }
@@ -3023,7 +3023,7 @@ func DRLearnerEffectT1(v Value) CallOption {
 
 var dRLearnerAteMethod = &methodInfo{name: "ate", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// Ate returns the Python method ate on X: its outputs by name (ate), each read once from the core's RESULT. Its keyword options: DRLearnerAteT0, DRLearnerAteT1.
+// Ate returns the Python method ate on X: its outputs by name (ate), each read once from the core's RESULT. Its keyword options: DRLearnerAteT0, DRLearnerAteT1. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DRLearner) Ate(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(dRLearnerAteMethod, x, nil, opts)
 }
@@ -3040,7 +3040,7 @@ func DRLearnerAteT1(v Value) CallOption {
 
 var dRLearnerAteIntervalMethod = &methodInfo{name: "ate_interval", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
 
-// AteInterval returns the Python method ate_interval on X: its outputs by name (lower, upper), each read once from the core's RESULT. Its keyword options: DRLearnerAteIntervalT0, DRLearnerAteIntervalT1, DRLearnerAteIntervalAlpha.
+// AteInterval returns the Python method ate_interval on X: its outputs by name (lower, upper), each read once from the core's RESULT. Its keyword options: DRLearnerAteIntervalT0, DRLearnerAteIntervalT1, DRLearnerAteIntervalAlpha. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DRLearner) AteInterval(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(dRLearnerAteIntervalMethod, x, nil, opts)
 }
@@ -3209,7 +3209,7 @@ func SLearnerDeviceNone() Option {
 
 var sLearnerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: SLearnerFitT, SLearnerFitInference.
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: SLearnerFitT, SLearnerFitInference. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SLearner) Fit(y Array, opts ...CallOption) error {
 	_, err := e.base().fit(sLearnerFitMethod, nil, y, opts)
 	return err
@@ -3227,7 +3227,7 @@ func SLearnerFitInference(v Value) CallOption {
 
 var sLearnerEffectMethod = &methodInfo{name: "effect", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: true}
 
-// Effect returns the Python method effect on X: its outputs by name (effect), each read once from the core's RESULT. Its keyword options: SLearnerEffectT0, SLearnerEffectT1.
+// Effect returns the Python method effect on X: its outputs by name (effect), each read once from the core's RESULT. Its keyword options: SLearnerEffectT0, SLearnerEffectT1. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SLearner) Effect(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(sLearnerEffectMethod, x, nil, opts)
 }
@@ -3244,7 +3244,7 @@ func SLearnerEffectT1(v Value) CallOption {
 
 var sLearnerAteMethod = &methodInfo{name: "ate", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// Ate returns the Python method ate on X: its outputs by name (ate), each read once from the core's RESULT. Its keyword options: SLearnerAteT0, SLearnerAteT1.
+// Ate returns the Python method ate on X: its outputs by name (ate), each read once from the core's RESULT. Its keyword options: SLearnerAteT0, SLearnerAteT1. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SLearner) Ate(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(sLearnerAteMethod, x, nil, opts)
 }
@@ -3261,7 +3261,7 @@ func SLearnerAteT1(v Value) CallOption {
 
 var sLearnerPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
 
-// Predict returns the Python method predict on X: its outputs by name (effect), each read once from the core's RESULT.
+// Predict returns the Python method predict on X: its outputs by name (effect), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SLearner) Predict(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(sLearnerPredictMethod, x, nil, opts)
 }
@@ -3346,7 +3346,7 @@ func TLearnerDeviceNone() Option {
 
 var tLearnerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: TLearnerFitT, TLearnerFitInference.
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: TLearnerFitT, TLearnerFitInference. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TLearner) Fit(y Array, opts ...CallOption) error {
 	_, err := e.base().fit(tLearnerFitMethod, nil, y, opts)
 	return err
@@ -3364,7 +3364,7 @@ func TLearnerFitInference(v Value) CallOption {
 
 var tLearnerEffectMethod = &methodInfo{name: "effect", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: true}
 
-// Effect returns the Python method effect on X: its outputs by name (effect), each read once from the core's RESULT. Its keyword options: TLearnerEffectT0, TLearnerEffectT1.
+// Effect returns the Python method effect on X: its outputs by name (effect), each read once from the core's RESULT. Its keyword options: TLearnerEffectT0, TLearnerEffectT1. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TLearner) Effect(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(tLearnerEffectMethod, x, nil, opts)
 }
@@ -3381,7 +3381,7 @@ func TLearnerEffectT1(v Value) CallOption {
 
 var tLearnerAteMethod = &methodInfo{name: "ate", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// Ate returns the Python method ate on X: its outputs by name (ate), each read once from the core's RESULT. Its keyword options: TLearnerAteT0, TLearnerAteT1.
+// Ate returns the Python method ate on X: its outputs by name (ate), each read once from the core's RESULT. Its keyword options: TLearnerAteT0, TLearnerAteT1. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TLearner) Ate(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(tLearnerAteMethod, x, nil, opts)
 }
@@ -3398,7 +3398,7 @@ func TLearnerAteT1(v Value) CallOption {
 
 var tLearnerPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
 
-// Predict returns the Python method predict on X: its outputs by name (effect), each read once from the core's RESULT.
+// Predict returns the Python method predict on X: its outputs by name (effect), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TLearner) Predict(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(tLearnerPredictMethod, x, nil, opts)
 }
@@ -3493,7 +3493,7 @@ func XLearnerDeviceNone() Option {
 
 var xLearnerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: XLearnerFitT, XLearnerFitInference.
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: XLearnerFitT, XLearnerFitInference. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *XLearner) Fit(y Array, opts ...CallOption) error {
 	_, err := e.base().fit(xLearnerFitMethod, nil, y, opts)
 	return err
@@ -3511,7 +3511,7 @@ func XLearnerFitInference(v Value) CallOption {
 
 var xLearnerEffectMethod = &methodInfo{name: "effect", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: true}
 
-// Effect returns the Python method effect on X: its outputs by name (effect), each read once from the core's RESULT. Its keyword options: XLearnerEffectT0, XLearnerEffectT1.
+// Effect returns the Python method effect on X: its outputs by name (effect), each read once from the core's RESULT. Its keyword options: XLearnerEffectT0, XLearnerEffectT1. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *XLearner) Effect(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(xLearnerEffectMethod, x, nil, opts)
 }
@@ -3528,7 +3528,7 @@ func XLearnerEffectT1(v Value) CallOption {
 
 var xLearnerAteMethod = &methodInfo{name: "ate", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// Ate returns the Python method ate on X: its outputs by name (ate), each read once from the core's RESULT. Its keyword options: XLearnerAteT0, XLearnerAteT1.
+// Ate returns the Python method ate on X: its outputs by name (ate), each read once from the core's RESULT. Its keyword options: XLearnerAteT0, XLearnerAteT1. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *XLearner) Ate(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(xLearnerAteMethod, x, nil, opts)
 }
@@ -3545,7 +3545,7 @@ func XLearnerAteT1(v Value) CallOption {
 
 var xLearnerPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
 
-// Predict returns the Python method predict on X: its outputs by name (effect), each read once from the core's RESULT.
+// Predict returns the Python method predict on X: its outputs by name (effect), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *XLearner) Predict(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(xLearnerPredictMethod, x, nil, opts)
 }
@@ -3696,7 +3696,7 @@ func ElasticNetNumericModeNone() Option {
 
 var elasticNetFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ElasticNet) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(elasticNetFitMethod, x, y, opts)
 	return err
@@ -3704,7 +3704,7 @@ func (e *ElasticNet) Fit(x, y Array, opts ...CallOption) error {
 
 var elasticNetPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ElasticNet) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(elasticNetPredictMethod, x, nil, opts)
 	if err != nil {
@@ -3715,7 +3715,7 @@ func (e *ElasticNet) Predict(x Array, opts ...CallOption) (*Matrix[float32], err
 
 var elasticNetScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ElasticNet) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(elasticNetScoreMethod, x, y, opts)
 }
@@ -3881,7 +3881,7 @@ func LassoNumericModeNone() Option {
 
 var lassoFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Lasso) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(lassoFitMethod, x, y, opts)
 	return err
@@ -3889,7 +3889,7 @@ func (e *Lasso) Fit(x, y Array, opts ...CallOption) error {
 
 var lassoPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Lasso) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(lassoPredictMethod, x, nil, opts)
 	if err != nil {
@@ -3900,7 +3900,7 @@ func (e *Lasso) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 
 var lassoScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Lasso) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(lassoScoreMethod, x, y, opts)
 }
@@ -4026,7 +4026,7 @@ func CholeskyDeviceNone() Option {
 
 var choleskyFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Cholesky) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(choleskyFitMethod, x, nil, opts)
 	return err
@@ -4034,7 +4034,7 @@ func (e *Cholesky) Fit(x Array, opts ...CallOption) error {
 
 var choleskySolveMethod = &methodInfo{name: "solve", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Solve returns the Python method solve's output on X, one row per row of X.
+// Solve returns the Python method solve's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Cholesky) Solve(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(choleskySolveMethod, x, nil, opts)
 	if err != nil {
@@ -4223,7 +4223,7 @@ func CNNClassifierDeviceNone() Option {
 
 var cNNClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CNNClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(cNNClassifierFitMethod, x, y, opts)
 	return err
@@ -4231,14 +4231,14 @@ func (e *CNNClassifier) Fit(x, y Array, opts ...CallOption) error {
 
 var cNNClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CNNClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(cNNClassifierPredictMethod, x, nil, opts)
 }
 
 var cNNClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CNNClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(cNNClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -5144,7 +5144,7 @@ func GaussianCopulaRvsRandomState(v Value) CallOption {
 
 var gaussianCopulaLogpdfMethod = &methodInfo{name: "logpdf", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Logpdf returns the Python method logpdf's output on X, one row per row of X. Its keyword options: GaussianCopulaLogpdfArgs.
+// Logpdf returns the Python method logpdf's output on X, one row per row of X. Its keyword options: GaussianCopulaLogpdfArgs. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianCopula) Logpdf(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(gaussianCopulaLogpdfMethod, x, nil, opts)
 	if err != nil {
@@ -5165,7 +5165,7 @@ func GaussianCopulaLogpdfArgsNone() CallOption {
 
 var gaussianCopulaPdfMethod = &methodInfo{name: "pdf", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Pdf returns the Python method pdf's output on X, one row per row of X. Its keyword options: GaussianCopulaPdfArgs.
+// Pdf returns the Python method pdf's output on X, one row per row of X. Its keyword options: GaussianCopulaPdfArgs. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianCopula) Pdf(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(gaussianCopulaPdfMethod, x, nil, opts)
 	if err != nil {
@@ -5186,7 +5186,7 @@ func GaussianCopulaPdfArgsNone() CallOption {
 
 var gaussianCopulaFitCorrParamMethod = &methodInfo{name: "fit_corr_param", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: false, result: true}
 
-// FitCorrParam returns the Python method fit_corr_param on X: its outputs by name (param), each read once from the core's RESULT.
+// FitCorrParam returns the Python method fit_corr_param on X: its outputs by name (param), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianCopula) FitCorrParam(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(gaussianCopulaFitCorrParamMethod, x, nil, opts)
 }
@@ -5313,7 +5313,7 @@ func StudentTCopulaRvsRandomState(v Value) CallOption {
 
 var studentTCopulaLogpdfMethod = &methodInfo{name: "logpdf", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Logpdf returns the Python method logpdf's output on X, one row per row of X. Its keyword options: StudentTCopulaLogpdfArgs.
+// Logpdf returns the Python method logpdf's output on X, one row per row of X. Its keyword options: StudentTCopulaLogpdfArgs. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StudentTCopula) Logpdf(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(studentTCopulaLogpdfMethod, x, nil, opts)
 	if err != nil {
@@ -5334,7 +5334,7 @@ func StudentTCopulaLogpdfArgsNone() CallOption {
 
 var studentTCopulaPdfMethod = &methodInfo{name: "pdf", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Pdf returns the Python method pdf's output on X, one row per row of X. Its keyword options: StudentTCopulaPdfArgs.
+// Pdf returns the Python method pdf's output on X, one row per row of X. Its keyword options: StudentTCopulaPdfArgs. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StudentTCopula) Pdf(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(studentTCopulaPdfMethod, x, nil, opts)
 	if err != nil {
@@ -5355,7 +5355,7 @@ func StudentTCopulaPdfArgsNone() CallOption {
 
 var studentTCopulaFitCorrParamMethod = &methodInfo{name: "fit_corr_param", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: false, result: true}
 
-// FitCorrParam returns the Python method fit_corr_param on X: its outputs by name (param), each read once from the core's RESULT.
+// FitCorrParam returns the Python method fit_corr_param on X: its outputs by name (param), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StudentTCopula) FitCorrParam(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(studentTCopulaFitCorrParamMethod, x, nil, opts)
 }
@@ -5472,7 +5472,7 @@ func ClaytonCopulaRvsRandomState(v Value) CallOption {
 
 var claytonCopulaLogpdfMethod = &methodInfo{name: "logpdf", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Logpdf returns the Python method logpdf's output on X, one row per row of X. Its keyword options: ClaytonCopulaLogpdfArgs.
+// Logpdf returns the Python method logpdf's output on X, one row per row of X. Its keyword options: ClaytonCopulaLogpdfArgs. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ClaytonCopula) Logpdf(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(claytonCopulaLogpdfMethod, x, nil, opts)
 	if err != nil {
@@ -5493,7 +5493,7 @@ func ClaytonCopulaLogpdfArgsNone() CallOption {
 
 var claytonCopulaPdfMethod = &methodInfo{name: "pdf", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Pdf returns the Python method pdf's output on X, one row per row of X. Its keyword options: ClaytonCopulaPdfArgs.
+// Pdf returns the Python method pdf's output on X, one row per row of X. Its keyword options: ClaytonCopulaPdfArgs. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ClaytonCopula) Pdf(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(claytonCopulaPdfMethod, x, nil, opts)
 	if err != nil {
@@ -5514,7 +5514,7 @@ func ClaytonCopulaPdfArgsNone() CallOption {
 
 var claytonCopulaCdfMethod = &methodInfo{name: "cdf", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Cdf returns the Python method cdf's output on X, one row per row of X. Its keyword options: ClaytonCopulaCdfArgs.
+// Cdf returns the Python method cdf's output on X, one row per row of X. Its keyword options: ClaytonCopulaCdfArgs. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ClaytonCopula) Cdf(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(claytonCopulaCdfMethod, x, nil, opts)
 	if err != nil {
@@ -5535,7 +5535,7 @@ func ClaytonCopulaCdfArgsNone() CallOption {
 
 var claytonCopulaFitCorrParamMethod = &methodInfo{name: "fit_corr_param", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: false, result: true}
 
-// FitCorrParam returns the Python method fit_corr_param on X: its outputs by name (param), each read once from the core's RESULT.
+// FitCorrParam returns the Python method fit_corr_param on X: its outputs by name (param), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ClaytonCopula) FitCorrParam(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(claytonCopulaFitCorrParamMethod, x, nil, opts)
 }
@@ -5657,7 +5657,7 @@ func GumbelCopulaRvsRandomState(v Value) CallOption {
 
 var gumbelCopulaLogpdfMethod = &methodInfo{name: "logpdf", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Logpdf returns the Python method logpdf's output on X, one row per row of X. Its keyword options: GumbelCopulaLogpdfArgs.
+// Logpdf returns the Python method logpdf's output on X, one row per row of X. Its keyword options: GumbelCopulaLogpdfArgs. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GumbelCopula) Logpdf(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(gumbelCopulaLogpdfMethod, x, nil, opts)
 	if err != nil {
@@ -5678,7 +5678,7 @@ func GumbelCopulaLogpdfArgsNone() CallOption {
 
 var gumbelCopulaPdfMethod = &methodInfo{name: "pdf", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Pdf returns the Python method pdf's output on X, one row per row of X. Its keyword options: GumbelCopulaPdfArgs.
+// Pdf returns the Python method pdf's output on X, one row per row of X. Its keyword options: GumbelCopulaPdfArgs. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GumbelCopula) Pdf(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(gumbelCopulaPdfMethod, x, nil, opts)
 	if err != nil {
@@ -5699,7 +5699,7 @@ func GumbelCopulaPdfArgsNone() CallOption {
 
 var gumbelCopulaCdfMethod = &methodInfo{name: "cdf", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Cdf returns the Python method cdf's output on X, one row per row of X. Its keyword options: GumbelCopulaCdfArgs.
+// Cdf returns the Python method cdf's output on X, one row per row of X. Its keyword options: GumbelCopulaCdfArgs. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GumbelCopula) Cdf(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(gumbelCopulaCdfMethod, x, nil, opts)
 	if err != nil {
@@ -5720,7 +5720,7 @@ func GumbelCopulaCdfArgsNone() CallOption {
 
 var gumbelCopulaFitCorrParamMethod = &methodInfo{name: "fit_corr_param", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: false, result: true}
 
-// FitCorrParam returns the Python method fit_corr_param on X: its outputs by name (param), each read once from the core's RESULT.
+// FitCorrParam returns the Python method fit_corr_param on X: its outputs by name (param), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GumbelCopula) FitCorrParam(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(gumbelCopulaFitCorrParamMethod, x, nil, opts)
 }
@@ -5842,7 +5842,7 @@ func FrankCopulaRvsRandomState(v Value) CallOption {
 
 var frankCopulaLogpdfMethod = &methodInfo{name: "logpdf", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Logpdf returns the Python method logpdf's output on X, one row per row of X. Its keyword options: FrankCopulaLogpdfArgs.
+// Logpdf returns the Python method logpdf's output on X, one row per row of X. Its keyword options: FrankCopulaLogpdfArgs. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *FrankCopula) Logpdf(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(frankCopulaLogpdfMethod, x, nil, opts)
 	if err != nil {
@@ -5863,7 +5863,7 @@ func FrankCopulaLogpdfArgsNone() CallOption {
 
 var frankCopulaPdfMethod = &methodInfo{name: "pdf", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Pdf returns the Python method pdf's output on X, one row per row of X. Its keyword options: FrankCopulaPdfArgs.
+// Pdf returns the Python method pdf's output on X, one row per row of X. Its keyword options: FrankCopulaPdfArgs. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *FrankCopula) Pdf(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(frankCopulaPdfMethod, x, nil, opts)
 	if err != nil {
@@ -5884,7 +5884,7 @@ func FrankCopulaPdfArgsNone() CallOption {
 
 var frankCopulaCdfMethod = &methodInfo{name: "cdf", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Cdf returns the Python method cdf's output on X, one row per row of X. Its keyword options: FrankCopulaCdfArgs.
+// Cdf returns the Python method cdf's output on X, one row per row of X. Its keyword options: FrankCopulaCdfArgs. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *FrankCopula) Cdf(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(frankCopulaCdfMethod, x, nil, opts)
 	if err != nil {
@@ -5905,7 +5905,7 @@ func FrankCopulaCdfArgsNone() CallOption {
 
 var frankCopulaFitCorrParamMethod = &methodInfo{name: "fit_corr_param", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: false, result: true}
 
-// FitCorrParam returns the Python method fit_corr_param on X: its outputs by name (param), each read once from the core's RESULT.
+// FitCorrParam returns the Python method fit_corr_param on X: its outputs by name (param), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *FrankCopula) FitCorrParam(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(frankCopulaFitCorrParamMethod, x, nil, opts)
 }
@@ -5995,7 +5995,7 @@ func EmpiricalCovarianceDeviceNone() Option {
 
 var empiricalCovarianceFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *EmpiricalCovariance) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(empiricalCovarianceFitMethod, x, nil, opts)
 	return err
@@ -6003,14 +6003,14 @@ func (e *EmpiricalCovariance) Fit(x Array, opts ...CallOption) error {
 
 var empiricalCovarianceScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Score returns the Python method score on X.
+// Score returns the Python method score on X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *EmpiricalCovariance) Score(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(empiricalCovarianceScoreMethod, x, nil, opts)
 }
 
 var empiricalCovarianceMahalanobisMethod = &methodInfo{name: "mahalanobis", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Mahalanobis returns the Python method mahalanobis's output on X, one row per row of X.
+// Mahalanobis returns the Python method mahalanobis's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *EmpiricalCovariance) Mahalanobis(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(empiricalCovarianceMahalanobisMethod, x, nil, opts)
 	if err != nil {
@@ -6021,7 +6021,7 @@ func (e *EmpiricalCovariance) Mahalanobis(x Array, opts ...CallOption) (*Matrix[
 
 var empiricalCovarianceErrorNormMethod = &methodInfo{name: "error_norm", op: opScore, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
-// ErrorNorm returns the Python method error_norm on X. Its keyword options: EmpiricalCovarianceErrorNormNorm, EmpiricalCovarianceErrorNormScaling, EmpiricalCovarianceErrorNormSquared.
+// ErrorNorm returns the Python method error_norm on X. Its keyword options: EmpiricalCovarianceErrorNormNorm, EmpiricalCovarianceErrorNormScaling, EmpiricalCovarianceErrorNormSquared. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *EmpiricalCovariance) ErrorNorm(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(empiricalCovarianceErrorNormMethod, x, nil, opts)
 }
@@ -6148,7 +6148,7 @@ func ShrunkCovarianceDeviceNone() Option {
 
 var shrunkCovarianceFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ShrunkCovariance) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(shrunkCovarianceFitMethod, x, nil, opts)
 	return err
@@ -6156,14 +6156,14 @@ func (e *ShrunkCovariance) Fit(x Array, opts ...CallOption) error {
 
 var shrunkCovarianceScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Score returns the Python method score on X.
+// Score returns the Python method score on X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ShrunkCovariance) Score(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(shrunkCovarianceScoreMethod, x, nil, opts)
 }
 
 var shrunkCovarianceMahalanobisMethod = &methodInfo{name: "mahalanobis", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Mahalanobis returns the Python method mahalanobis's output on X, one row per row of X.
+// Mahalanobis returns the Python method mahalanobis's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ShrunkCovariance) Mahalanobis(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(shrunkCovarianceMahalanobisMethod, x, nil, opts)
 	if err != nil {
@@ -6174,7 +6174,7 @@ func (e *ShrunkCovariance) Mahalanobis(x Array, opts ...CallOption) (*Matrix[flo
 
 var shrunkCovarianceErrorNormMethod = &methodInfo{name: "error_norm", op: opScore, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
-// ErrorNorm returns the Python method error_norm on X. Its keyword options: ShrunkCovarianceErrorNormNorm, ShrunkCovarianceErrorNormScaling, ShrunkCovarianceErrorNormSquared.
+// ErrorNorm returns the Python method error_norm on X. Its keyword options: ShrunkCovarianceErrorNormNorm, ShrunkCovarianceErrorNormScaling, ShrunkCovarianceErrorNormSquared. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ShrunkCovariance) ErrorNorm(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(shrunkCovarianceErrorNormMethod, x, nil, opts)
 }
@@ -6301,7 +6301,7 @@ func LedoitWolfDeviceNone() Option {
 
 var ledoitWolfFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LedoitWolf) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(ledoitWolfFitMethod, x, nil, opts)
 	return err
@@ -6309,14 +6309,14 @@ func (e *LedoitWolf) Fit(x Array, opts ...CallOption) error {
 
 var ledoitWolfScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Score returns the Python method score on X.
+// Score returns the Python method score on X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LedoitWolf) Score(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(ledoitWolfScoreMethod, x, nil, opts)
 }
 
 var ledoitWolfMahalanobisMethod = &methodInfo{name: "mahalanobis", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Mahalanobis returns the Python method mahalanobis's output on X, one row per row of X.
+// Mahalanobis returns the Python method mahalanobis's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LedoitWolf) Mahalanobis(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(ledoitWolfMahalanobisMethod, x, nil, opts)
 	if err != nil {
@@ -6327,7 +6327,7 @@ func (e *LedoitWolf) Mahalanobis(x Array, opts ...CallOption) (*Matrix[float32],
 
 var ledoitWolfErrorNormMethod = &methodInfo{name: "error_norm", op: opScore, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
-// ErrorNorm returns the Python method error_norm on X. Its keyword options: LedoitWolfErrorNormNorm, LedoitWolfErrorNormScaling, LedoitWolfErrorNormSquared.
+// ErrorNorm returns the Python method error_norm on X. Its keyword options: LedoitWolfErrorNormNorm, LedoitWolfErrorNormScaling, LedoitWolfErrorNormSquared. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LedoitWolf) ErrorNorm(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(ledoitWolfErrorNormMethod, x, nil, opts)
 }
@@ -6454,7 +6454,7 @@ func OASDeviceNone() Option {
 
 var oASFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OAS) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(oASFitMethod, x, nil, opts)
 	return err
@@ -6462,14 +6462,14 @@ func (e *OAS) Fit(x Array, opts ...CallOption) error {
 
 var oASScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Score returns the Python method score on X.
+// Score returns the Python method score on X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OAS) Score(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(oASScoreMethod, x, nil, opts)
 }
 
 var oASMahalanobisMethod = &methodInfo{name: "mahalanobis", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Mahalanobis returns the Python method mahalanobis's output on X, one row per row of X.
+// Mahalanobis returns the Python method mahalanobis's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OAS) Mahalanobis(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(oASMahalanobisMethod, x, nil, opts)
 	if err != nil {
@@ -6480,7 +6480,7 @@ func (e *OAS) Mahalanobis(x Array, opts ...CallOption) (*Matrix[float32], error)
 
 var oASErrorNormMethod = &methodInfo{name: "error_norm", op: opScore, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
-// ErrorNorm returns the Python method error_norm on X. Its keyword options: OASErrorNormNorm, OASErrorNormScaling, OASErrorNormSquared.
+// ErrorNorm returns the Python method error_norm on X. Its keyword options: OASErrorNormNorm, OASErrorNormScaling, OASErrorNormSquared. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OAS) ErrorNorm(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(oASErrorNormMethod, x, nil, opts)
 }
@@ -7409,7 +7409,7 @@ func CSPDeviceNone() Option {
 
 var cSPFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CSP) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(cSPFitMethod, x, y, opts)
 	return err
@@ -7417,7 +7417,7 @@ func (e *CSP) Fit(x, y Array, opts ...CallOption) error {
 
 var cSPTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CSP) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(cSPTransformMethod, x, nil, opts)
 	if err != nil {
@@ -7428,7 +7428,7 @@ func (e *CSP) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 
 var cSPFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CSP) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(cSPFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -7439,7 +7439,7 @@ func (e *CSP) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], er
 
 var cSPInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X.
+// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CSP) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(cSPInverseTransformMethod, x, nil, opts)
 	if err != nil {
@@ -7583,7 +7583,7 @@ func SPoCDeviceNone() Option {
 
 var sPoCFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SPoC) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(sPoCFitMethod, x, y, opts)
 	return err
@@ -7591,7 +7591,7 @@ func (e *SPoC) Fit(x, y Array, opts ...CallOption) error {
 
 var sPoCTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SPoC) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(sPoCTransformMethod, x, nil, opts)
 	if err != nil {
@@ -7602,7 +7602,7 @@ func (e *SPoC) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) 
 
 var sPoCFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several).
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SPoC) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(sPoCFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -7613,7 +7613,7 @@ func (e *SPoC) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], e
 
 var sPoCInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X.
+// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SPoC) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(sPoCInverseTransformMethod, x, nil, opts)
 	if err != nil {
@@ -7742,7 +7742,7 @@ func XdawnDeviceNone() Option {
 
 var xdawnFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Xdawn) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(xdawnFitMethod, x, y, opts)
 	return err
@@ -7750,7 +7750,7 @@ func (e *Xdawn) Fit(x, y Array, opts ...CallOption) error {
 
 var xdawnTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Xdawn) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(xdawnTransformMethod, x, nil, opts)
 	if err != nil {
@@ -7761,7 +7761,7 @@ func (e *Xdawn) Transform(x Array, opts ...CallOption) (*Matrix[float32], error)
 
 var xdawnFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Xdawn) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(xdawnFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -7985,7 +7985,7 @@ func DARTRegressorDeviceNone() Option {
 
 var dARTRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DARTRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(dARTRegressorFitMethod, x, y, opts)
 	return err
@@ -7993,7 +7993,7 @@ func (e *DARTRegressor) Fit(x, y Array, opts ...CallOption) error {
 
 var dARTRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DARTRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(dARTRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -8004,7 +8004,7 @@ func (e *DARTRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float64], 
 
 var dARTRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DARTRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(dARTRegressorScoreMethod, x, y, opts)
 }
@@ -8219,7 +8219,7 @@ func DARTClassifierDeviceNone() Option {
 
 var dARTClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DARTClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(dARTClassifierFitMethod, x, y, opts)
 	return err
@@ -8227,14 +8227,14 @@ func (e *DARTClassifier) Fit(x, y Array, opts ...CallOption) error {
 
 var dARTClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DARTClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(dARTClassifierPredictMethod, x, nil, opts)
 }
 
 var dARTClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DARTClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(dARTClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -8245,7 +8245,7 @@ func (e *DARTClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[floa
 
 var dARTClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// DecisionFunction returns the Python method decision_function's output on X, one row per row of X.
+// DecisionFunction returns the Python method decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DARTClassifier) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(dARTClassifierDecisionFunctionMethod, x, nil, opts)
 	if err != nil {
@@ -8256,7 +8256,7 @@ func (e *DARTClassifier) DecisionFunction(x Array, opts ...CallOption) (*Matrix[
 
 var dARTClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DARTClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(dARTClassifierScoreMethod, x, y, opts)
 }
@@ -8417,7 +8417,7 @@ func PCADeviceNone() Option {
 
 var pCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PCA) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(pCAFitMethod, x, nil, opts)
 	return err
@@ -8425,7 +8425,7 @@ func (e *PCA) Fit(x Array, opts ...CallOption) error {
 
 var pCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PCA) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(pCATransformMethod, x, nil, opts)
 	if err != nil {
@@ -8436,7 +8436,7 @@ func (e *PCA) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 
 var pCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PCA) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(pCAFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -8447,7 +8447,7 @@ func (e *PCA) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error
 
 var pCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X.
+// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PCA) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(pCAInverseTransformMethod, x, nil, opts)
 	if err != nil {
@@ -8649,7 +8649,7 @@ func TruncatedSVDDeviceNone() Option {
 
 var truncatedSVDFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TruncatedSVD) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(truncatedSVDFitMethod, x, nil, opts)
 	return err
@@ -8657,7 +8657,7 @@ func (e *TruncatedSVD) Fit(x Array, opts ...CallOption) error {
 
 var truncatedSVDTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TruncatedSVD) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(truncatedSVDTransformMethod, x, nil, opts)
 	if err != nil {
@@ -8668,7 +8668,7 @@ func (e *TruncatedSVD) Transform(x Array, opts ...CallOption) (*Matrix[float32],
 
 var truncatedSVDFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TruncatedSVD) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(truncatedSVDFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -8679,7 +8679,7 @@ func (e *TruncatedSVD) FitTransform(x Array, opts ...CallOption) (*Matrix[float3
 
 var truncatedSVDInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X.
+// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TruncatedSVD) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(truncatedSVDInverseTransformMethod, x, nil, opts)
 	if err != nil {
@@ -8871,7 +8871,7 @@ func KernelDensityDeviceNone() Option {
 
 var kernelDensityFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KernelDensity) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(kernelDensityFitMethod, x, nil, opts)
 	return err
@@ -8879,7 +8879,7 @@ func (e *KernelDensity) Fit(x Array, opts ...CallOption) error {
 
 var kernelDensityScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// ScoreSamples returns the Python method score_samples's output on X, one row per row of X.
+// ScoreSamples returns the Python method score_samples's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KernelDensity) ScoreSamples(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(kernelDensityScoreSamplesMethod, x, nil, opts)
 	if err != nil {
@@ -8890,7 +8890,7 @@ func (e *KernelDensity) ScoreSamples(x Array, opts ...CallOption) (*Matrix[float
 
 var kernelDensityScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Score returns the Python method score on X.
+// Score returns the Python method score on X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KernelDensity) Score(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(kernelDensityScoreMethod, x, nil, opts)
 }
@@ -9053,7 +9053,7 @@ func DBSCANDeviceNone() Option {
 
 var dBSCANFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DBSCAN) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(dBSCANFitMethod, x, nil, opts)
 	return err
@@ -9061,7 +9061,7 @@ func (e *DBSCAN) Fit(x Array, opts ...CallOption) error {
 
 var dBSCANFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 
-// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). SampleWeight gives one weight per row.
+// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DBSCAN) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().fit(dBSCANFitPredictMethod, x, nil, opts)
 	if err != nil {
@@ -9072,7 +9072,7 @@ func (e *DBSCAN) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error)
 
 var dBSCANPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DBSCAN) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().call(dBSCANPredictMethod, x, nil, opts)
 	if err != nil {
@@ -9211,7 +9211,7 @@ func LinearDiscriminantAnalysisDeviceNone() Option {
 
 var linearDiscriminantAnalysisFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LinearDiscriminantAnalysis) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(linearDiscriminantAnalysisFitMethod, x, y, opts)
 	return err
@@ -9219,14 +9219,14 @@ func (e *LinearDiscriminantAnalysis) Fit(x, y Array, opts ...CallOption) error {
 
 var linearDiscriminantAnalysisPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LinearDiscriminantAnalysis) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(linearDiscriminantAnalysisPredictMethod, x, nil, opts)
 }
 
 var linearDiscriminantAnalysisPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LinearDiscriminantAnalysis) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(linearDiscriminantAnalysisPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -9237,7 +9237,7 @@ func (e *LinearDiscriminantAnalysis) PredictProba(x Array, opts ...CallOption) (
 
 var linearDiscriminantAnalysisPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
-// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X.
+// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LinearDiscriminantAnalysis) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(linearDiscriminantAnalysisPredictLogProbaMethod, x, nil, opts)
 	if err != nil {
@@ -9248,7 +9248,7 @@ func (e *LinearDiscriminantAnalysis) PredictLogProba(x Array, opts ...CallOption
 
 var linearDiscriminantAnalysisPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: false}
 
-// PredictJointLogProba returns the Python method predict_joint_log_proba's output on X, one row per row of X.
+// PredictJointLogProba returns the Python method predict_joint_log_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LinearDiscriminantAnalysis) PredictJointLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(linearDiscriminantAnalysisPredictJointLogProbaMethod, x, nil, opts)
 	if err != nil {
@@ -9259,7 +9259,7 @@ func (e *LinearDiscriminantAnalysis) PredictJointLogProba(x Array, opts ...CallO
 
 var linearDiscriminantAnalysisDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// DecisionFunction returns the Python method decision_function's output on X, one row per row of X.
+// DecisionFunction returns the Python method decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LinearDiscriminantAnalysis) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(linearDiscriminantAnalysisDecisionFunctionMethod, x, nil, opts)
 	if err != nil {
@@ -9270,7 +9270,7 @@ func (e *LinearDiscriminantAnalysis) DecisionFunction(x Array, opts ...CallOptio
 
 var linearDiscriminantAnalysisTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LinearDiscriminantAnalysis) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(linearDiscriminantAnalysisTransformMethod, x, nil, opts)
 	if err != nil {
@@ -9281,7 +9281,7 @@ func (e *LinearDiscriminantAnalysis) Transform(x Array, opts ...CallOption) (*Ma
 
 var linearDiscriminantAnalysisFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LinearDiscriminantAnalysis) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(linearDiscriminantAnalysisFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -9292,7 +9292,7 @@ func (e *LinearDiscriminantAnalysis) FitTransform(x, y Array, opts ...CallOption
 
 var linearDiscriminantAnalysisScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LinearDiscriminantAnalysis) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(linearDiscriminantAnalysisScoreMethod, x, y, opts)
 }
@@ -9464,7 +9464,7 @@ func QuadraticDiscriminantAnalysisDeviceNone() Option {
 
 var quadraticDiscriminantAnalysisFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *QuadraticDiscriminantAnalysis) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(quadraticDiscriminantAnalysisFitMethod, x, y, opts)
 	return err
@@ -9472,14 +9472,14 @@ func (e *QuadraticDiscriminantAnalysis) Fit(x, y Array, opts ...CallOption) erro
 
 var quadraticDiscriminantAnalysisPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *QuadraticDiscriminantAnalysis) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(quadraticDiscriminantAnalysisPredictMethod, x, nil, opts)
 }
 
 var quadraticDiscriminantAnalysisPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *QuadraticDiscriminantAnalysis) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(quadraticDiscriminantAnalysisPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -9490,7 +9490,7 @@ func (e *QuadraticDiscriminantAnalysis) PredictProba(x Array, opts ...CallOption
 
 var quadraticDiscriminantAnalysisPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
-// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X.
+// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *QuadraticDiscriminantAnalysis) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(quadraticDiscriminantAnalysisPredictLogProbaMethod, x, nil, opts)
 	if err != nil {
@@ -9501,7 +9501,7 @@ func (e *QuadraticDiscriminantAnalysis) PredictLogProba(x Array, opts ...CallOpt
 
 var quadraticDiscriminantAnalysisPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: false}
 
-// PredictJointLogProba returns the Python method predict_joint_log_proba's output on X, one row per row of X.
+// PredictJointLogProba returns the Python method predict_joint_log_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *QuadraticDiscriminantAnalysis) PredictJointLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(quadraticDiscriminantAnalysisPredictJointLogProbaMethod, x, nil, opts)
 	if err != nil {
@@ -9512,7 +9512,7 @@ func (e *QuadraticDiscriminantAnalysis) PredictJointLogProba(x Array, opts ...Ca
 
 var quadraticDiscriminantAnalysisDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// DecisionFunction returns the Python method decision_function's output on X, one row per row of X.
+// DecisionFunction returns the Python method decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *QuadraticDiscriminantAnalysis) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(quadraticDiscriminantAnalysisDecisionFunctionMethod, x, nil, opts)
 	if err != nil {
@@ -9523,7 +9523,7 @@ func (e *QuadraticDiscriminantAnalysis) DecisionFunction(x Array, opts ...CallOp
 
 var quadraticDiscriminantAnalysisScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *QuadraticDiscriminantAnalysis) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(quadraticDiscriminantAnalysisScoreMethod, x, y, opts)
 }
@@ -9714,7 +9714,7 @@ func BaggingClassifierDeviceNone() Option {
 
 var baggingClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BaggingClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(baggingClassifierFitMethod, x, y, opts)
 	return err
@@ -9722,14 +9722,14 @@ func (e *BaggingClassifier) Fit(x, y Array, opts ...CallOption) error {
 
 var baggingClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BaggingClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(baggingClassifierPredictMethod, x, nil, opts)
 }
 
 var baggingClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BaggingClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(baggingClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -9740,7 +9740,7 @@ func (e *BaggingClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[f
 
 var baggingClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BaggingClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(baggingClassifierScoreMethod, x, y, opts)
 }
@@ -9931,7 +9931,7 @@ func BaggingRegressorDeviceNone() Option {
 
 var baggingRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BaggingRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(baggingRegressorFitMethod, x, y, opts)
 	return err
@@ -9939,7 +9939,7 @@ func (e *BaggingRegressor) Fit(x, y Array, opts ...CallOption) error {
 
 var baggingRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BaggingRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(baggingRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -9950,7 +9950,7 @@ func (e *BaggingRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float64
 
 var baggingRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BaggingRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(baggingRegressorScoreMethod, x, y, opts)
 }
@@ -10096,7 +10096,7 @@ func AdaBoostClassifierDeviceNone() Option {
 
 var adaBoostClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *AdaBoostClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(adaBoostClassifierFitMethod, x, y, opts)
 	return err
@@ -10104,7 +10104,7 @@ func (e *AdaBoostClassifier) Fit(x, y Array, opts ...CallOption) error {
 
 var adaBoostClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// DecisionFunction returns the Python method decision_function's output on X, one row per row of X.
+// DecisionFunction returns the Python method decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *AdaBoostClassifier) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(adaBoostClassifierDecisionFunctionMethod, x, nil, opts)
 	if err != nil {
@@ -10115,7 +10115,7 @@ func (e *AdaBoostClassifier) DecisionFunction(x Array, opts ...CallOption) (*Mat
 
 var adaBoostClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *AdaBoostClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(adaBoostClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -10126,14 +10126,14 @@ func (e *AdaBoostClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[
 
 var adaBoostClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *AdaBoostClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(adaBoostClassifierPredictMethod, x, nil, opts)
 }
 
 var adaBoostClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *AdaBoostClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(adaBoostClassifierScoreMethod, x, y, opts)
 }
@@ -10284,7 +10284,7 @@ func AdaBoostRegressorDeviceNone() Option {
 
 var adaBoostRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *AdaBoostRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(adaBoostRegressorFitMethod, x, y, opts)
 	return err
@@ -10292,7 +10292,7 @@ func (e *AdaBoostRegressor) Fit(x, y Array, opts ...CallOption) error {
 
 var adaBoostRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *AdaBoostRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(adaBoostRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -10303,7 +10303,7 @@ func (e *AdaBoostRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float3
 
 var adaBoostRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *AdaBoostRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(adaBoostRegressorScoreMethod, x, y, opts)
 }
@@ -10459,7 +10459,7 @@ func GridSearchCVDeviceNone() Option {
 
 var gridSearchCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. Its keyword options: GridSearchCVFitGroups.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. Its keyword options: GridSearchCVFitGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GridSearchCV) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(gridSearchCVFitMethod, x, y, opts)
 	return err
@@ -10472,7 +10472,7 @@ func GridSearchCVFitGroups(v Value) CallOption {
 
 var gridSearchCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GridSearchCV) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(gridSearchCVPredictMethod, x, nil, opts)
 	if err != nil {
@@ -10483,7 +10483,7 @@ func (e *GridSearchCV) Predict(x Array, opts ...CallOption) (*Matrix[float32], e
 
 var gridSearchCVPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GridSearchCV) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(gridSearchCVPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -10494,7 +10494,7 @@ func (e *GridSearchCV) PredictProba(x Array, opts ...CallOption) (*Matrix[float6
 
 var gridSearchCVDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// DecisionFunction returns the Python method decision_function's output on X, one row per row of X.
+// DecisionFunction returns the Python method decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GridSearchCV) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(gridSearchCVDecisionFunctionMethod, x, nil, opts)
 	if err != nil {
@@ -10505,7 +10505,7 @@ func (e *GridSearchCV) DecisionFunction(x Array, opts ...CallOption) (*Matrix[fl
 
 var gridSearchCVTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GridSearchCV) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(gridSearchCVTransformMethod, x, nil, opts)
 	if err != nil {
@@ -10516,7 +10516,7 @@ func (e *GridSearchCV) Transform(x Array, opts ...CallOption) (*Matrix[float32],
 
 var gridSearchCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GridSearchCV) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(gridSearchCVScoreMethod, x, y, opts)
 }
@@ -10672,7 +10672,7 @@ func RandomizedSearchCVDeviceNone() Option {
 
 var randomizedSearchCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. Its keyword options: RandomizedSearchCVFitGroups.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. Its keyword options: RandomizedSearchCVFitGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomizedSearchCV) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(randomizedSearchCVFitMethod, x, y, opts)
 	return err
@@ -10685,7 +10685,7 @@ func RandomizedSearchCVFitGroups(v Value) CallOption {
 
 var randomizedSearchCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomizedSearchCV) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(randomizedSearchCVPredictMethod, x, nil, opts)
 	if err != nil {
@@ -10696,7 +10696,7 @@ func (e *RandomizedSearchCV) Predict(x Array, opts ...CallOption) (*Matrix[float
 
 var randomizedSearchCVPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomizedSearchCV) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(randomizedSearchCVPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -10707,7 +10707,7 @@ func (e *RandomizedSearchCV) PredictProba(x Array, opts ...CallOption) (*Matrix[
 
 var randomizedSearchCVDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// DecisionFunction returns the Python method decision_function's output on X, one row per row of X.
+// DecisionFunction returns the Python method decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomizedSearchCV) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(randomizedSearchCVDecisionFunctionMethod, x, nil, opts)
 	if err != nil {
@@ -10718,7 +10718,7 @@ func (e *RandomizedSearchCV) DecisionFunction(x Array, opts ...CallOption) (*Mat
 
 var randomizedSearchCVTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomizedSearchCV) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(randomizedSearchCVTransformMethod, x, nil, opts)
 	if err != nil {
@@ -10729,7 +10729,7 @@ func (e *RandomizedSearchCV) Transform(x Array, opts ...CallOption) (*Matrix[flo
 
 var randomizedSearchCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomizedSearchCV) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(randomizedSearchCVScoreMethod, x, y, opts)
 }
@@ -10835,7 +10835,7 @@ func RFEDeviceNone() Option {
 
 var rFEFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: RFEFitFeatureImportances. Keyword(name, v) passes a fit keyword of the estimator given as estimator (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: RFEFitFeatureImportances. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. Keyword(name, v) passes a fit keyword of the estimator given as estimator (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.
 func (e *RFE) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(rFEFitMethod, x, y, opts)
 	return err
@@ -10848,7 +10848,7 @@ func RFEFitFeatureImportances(v bool) CallOption {
 
 var rFEPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RFE) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(rFEPredictMethod, x, nil, opts)
 	if err != nil {
@@ -10859,7 +10859,7 @@ func (e *RFE) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 
 var rFEPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RFE) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(rFEPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -10870,7 +10870,7 @@ func (e *RFE) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error
 
 var rFEDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// DecisionFunction returns the Python method decision_function's output on X, one row per row of X.
+// DecisionFunction returns the Python method decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RFE) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(rFEDecisionFunctionMethod, x, nil, opts)
 	if err != nil {
@@ -10881,14 +10881,14 @@ func (e *RFE) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], e
 
 var rFEScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RFE) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(rFEScoreMethod, x, y, opts)
 }
 
 var rFETransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RFE) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(rFETransformMethod, x, nil, opts)
 	if err != nil {
@@ -10899,7 +10899,7 @@ func (e *RFE) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 
 var rFEFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RFE) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(rFEFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -11114,7 +11114,7 @@ func IterativeImputerDeviceNone() Option {
 
 var iterativeImputerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IterativeImputer) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(iterativeImputerFitMethod, x, y, opts)
 	return err
@@ -11122,7 +11122,7 @@ func (e *IterativeImputer) Fit(x, y Array, opts ...CallOption) error {
 
 var iterativeImputerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IterativeImputer) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(iterativeImputerTransformMethod, x, nil, opts)
 	if err != nil {
@@ -11150,7 +11150,7 @@ func IterativeImputerGetFeatureNamesOutInputFeaturesNone() CallOption {
 
 var iterativeImputerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several).
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IterativeImputer) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(iterativeImputerFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -11300,7 +11300,7 @@ func VotingClassifierDeviceNone() Option {
 
 var votingClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *VotingClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(votingClassifierFitMethod, x, y, opts)
 	return err
@@ -11308,14 +11308,14 @@ func (e *VotingClassifier) Fit(x, y Array, opts ...CallOption) error {
 
 var votingClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *VotingClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(votingClassifierPredictMethod, x, nil, opts)
 }
 
 var votingClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *VotingClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(votingClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -11326,14 +11326,14 @@ func (e *VotingClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[fl
 
 var votingClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *VotingClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(votingClassifierScoreMethod, x, y, opts)
 }
 
 var votingClassifierTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *VotingClassifier) Transform(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(votingClassifierTransformMethod, x, nil, opts)
 	if err != nil {
@@ -11344,7 +11344,7 @@ func (e *VotingClassifier) Transform(x Array, opts ...CallOption) (*Matrix[float
 
 var votingClassifierFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *VotingClassifier) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().fit(votingClassifierFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -11496,7 +11496,7 @@ func VotingRegressorDeviceNone() Option {
 
 var votingRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *VotingRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(votingRegressorFitMethod, x, y, opts)
 	return err
@@ -11504,7 +11504,7 @@ func (e *VotingRegressor) Fit(x, y Array, opts ...CallOption) error {
 
 var votingRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *VotingRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(votingRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -11515,14 +11515,14 @@ func (e *VotingRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float64]
 
 var votingRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *VotingRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(votingRegressorScoreMethod, x, y, opts)
 }
 
 var votingRegressorTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *VotingRegressor) Transform(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(votingRegressorTransformMethod, x, nil, opts)
 	if err != nil {
@@ -11533,7 +11533,7 @@ func (e *VotingRegressor) Transform(x Array, opts ...CallOption) (*Matrix[float6
 
 var votingRegressorFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *VotingRegressor) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().fit(votingRegressorFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -11690,7 +11690,7 @@ func StackingClassifierDeviceNone() Option {
 
 var stackingClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StackingClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(stackingClassifierFitMethod, x, y, opts)
 	return err
@@ -11698,14 +11698,14 @@ func (e *StackingClassifier) Fit(x, y Array, opts ...CallOption) error {
 
 var stackingClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StackingClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(stackingClassifierPredictMethod, x, nil, opts)
 }
 
 var stackingClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StackingClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(stackingClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -11716,14 +11716,14 @@ func (e *StackingClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[
 
 var stackingClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StackingClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(stackingClassifierScoreMethod, x, y, opts)
 }
 
 var stackingClassifierTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StackingClassifier) Transform(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(stackingClassifierTransformMethod, x, nil, opts)
 	if err != nil {
@@ -11751,7 +11751,7 @@ func StackingClassifierGetFeatureNamesOutInputFeaturesNone() CallOption {
 
 var stackingClassifierFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StackingClassifier) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().fit(stackingClassifierFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -11891,7 +11891,7 @@ func StackingRegressorDeviceNone() Option {
 
 var stackingRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StackingRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(stackingRegressorFitMethod, x, y, opts)
 	return err
@@ -11899,7 +11899,7 @@ func (e *StackingRegressor) Fit(x, y Array, opts ...CallOption) error {
 
 var stackingRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StackingRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(stackingRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -11910,14 +11910,14 @@ func (e *StackingRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float6
 
 var stackingRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StackingRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(stackingRegressorScoreMethod, x, y, opts)
 }
 
 var stackingRegressorTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StackingRegressor) Transform(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(stackingRegressorTransformMethod, x, nil, opts)
 	if err != nil {
@@ -11945,7 +11945,7 @@ func StackingRegressorGetFeatureNamesOutInputFeaturesNone() CallOption {
 
 var stackingRegressorFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StackingRegressor) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().fit(stackingRegressorFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -12060,7 +12060,7 @@ func OneVsRestClassifierDeviceNone() Option {
 
 var oneVsRestClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OneVsRestClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(oneVsRestClassifierFitMethod, x, y, opts)
 	return err
@@ -12068,14 +12068,14 @@ func (e *OneVsRestClassifier) Fit(x, y Array, opts ...CallOption) error {
 
 var oneVsRestClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OneVsRestClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(oneVsRestClassifierPredictMethod, x, nil, opts)
 }
 
 var oneVsRestClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OneVsRestClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(oneVsRestClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -12086,7 +12086,7 @@ func (e *OneVsRestClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix
 
 var oneVsRestClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OneVsRestClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(oneVsRestClassifierScoreMethod, x, y, opts)
 }
@@ -12217,7 +12217,7 @@ func CalibratedClassifierCVDeviceNone() Option {
 
 var calibratedClassifierCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CalibratedClassifierCV) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(calibratedClassifierCVFitMethod, x, y, opts)
 	return err
@@ -12225,14 +12225,14 @@ func (e *CalibratedClassifierCV) Fit(x, y Array, opts ...CallOption) error {
 
 var calibratedClassifierCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CalibratedClassifierCV) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(calibratedClassifierCVPredictMethod, x, nil, opts)
 }
 
 var calibratedClassifierCVPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CalibratedClassifierCV) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(calibratedClassifierCVPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -12243,7 +12243,7 @@ func (e *CalibratedClassifierCV) PredictProba(x Array, opts ...CallOption) (*Mat
 
 var calibratedClassifierCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CalibratedClassifierCV) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(calibratedClassifierCVScoreMethod, x, y, opts)
 }
@@ -12354,7 +12354,7 @@ func MultiOutputRegressorDeviceNone() Option {
 
 var multiOutputRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MultiOutputRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(multiOutputRegressorFitMethod, x, y, opts)
 	return err
@@ -12362,7 +12362,7 @@ func (e *MultiOutputRegressor) Fit(x, y Array, opts ...CallOption) error {
 
 var multiOutputRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MultiOutputRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(multiOutputRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -12373,7 +12373,7 @@ func (e *MultiOutputRegressor) Predict(x Array, opts ...CallOption) (*Matrix[flo
 
 var multiOutputRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MultiOutputRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(multiOutputRegressorScoreMethod, x, y, opts)
 }
@@ -12479,7 +12479,7 @@ func MultiOutputClassifierDeviceNone() Option {
 
 var multiOutputClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MultiOutputClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(multiOutputClassifierFitMethod, x, y, opts)
 	return err
@@ -12487,7 +12487,7 @@ func (e *MultiOutputClassifier) Fit(x, y Array, opts ...CallOption) error {
 
 var multiOutputClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MultiOutputClassifier) Predict(x Array, opts ...CallOption) (*Matrix[int64], error) {
 	out, err := e.base().call(multiOutputClassifierPredictMethod, x, nil, opts)
 	if err != nil {
@@ -12498,7 +12498,7 @@ func (e *MultiOutputClassifier) Predict(x Array, opts ...CallOption) (*Matrix[in
 
 var multiOutputClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MultiOutputClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(multiOutputClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -12509,7 +12509,7 @@ func (e *MultiOutputClassifier) PredictProba(x Array, opts ...CallOption) (*Matr
 
 var multiOutputClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MultiOutputClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(multiOutputClassifierScoreMethod, x, y, opts)
 }
@@ -13116,7 +13116,7 @@ func ImportedTreeModelDeviceNone() Option {
 
 var importedTreeModelPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: ImportedTreeModelPredictOutputMargin, ImportedTreeModelPredictPredLeaf, ImportedTreeModelPredictIterationRange, ImportedTreeModelPredictRawScore, ImportedTreeModelPredictStartIteration, ImportedTreeModelPredictNumIteration, ImportedTreeModelPredictMissing, ImportedTreeModelPredictPredContribs, ImportedTreeModelPredictPredInteractions, ImportedTreeModelPredictApproxContribs, ImportedTreeModelPredictPredContrib, ImportedTreeModelPredictValidateFeatures, ImportedTreeModelPredictStrictShape, ImportedTreeModelPredictTraining.
+// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: ImportedTreeModelPredictOutputMargin, ImportedTreeModelPredictPredLeaf, ImportedTreeModelPredictIterationRange, ImportedTreeModelPredictRawScore, ImportedTreeModelPredictStartIteration, ImportedTreeModelPredictNumIteration, ImportedTreeModelPredictMissing, ImportedTreeModelPredictPredContribs, ImportedTreeModelPredictPredInteractions, ImportedTreeModelPredictApproxContribs, ImportedTreeModelPredictPredContrib, ImportedTreeModelPredictValidateFeatures, ImportedTreeModelPredictStrictShape, ImportedTreeModelPredictTraining. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ImportedTreeModel) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(importedTreeModelPredictMethod, x, nil, opts)
 	if err != nil {
@@ -13426,7 +13426,7 @@ func ExtraTreesClassifierNumericModeNone() Option {
 
 var extraTreesClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtraTreesClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(extraTreesClassifierFitMethod, x, y, opts)
 	return err
@@ -13434,14 +13434,14 @@ func (e *ExtraTreesClassifier) Fit(x, y Array, opts ...CallOption) error {
 
 var extraTreesClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtraTreesClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(extraTreesClassifierPredictMethod, x, nil, opts)
 }
 
 var extraTreesClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtraTreesClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(extraTreesClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -13452,14 +13452,14 @@ func (e *ExtraTreesClassifier) PredictProba(x Array, opts ...CallOption) (*Matri
 
 var extraTreesClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtraTreesClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(extraTreesClassifierScoreMethod, x, y, opts)
 }
 
 var extraTreesClassifierApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false}
 
-// Apply returns the Python method apply's output on X, one row per row of X.
+// Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtraTreesClassifier) Apply(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().call(extraTreesClassifierApplyMethod, x, nil, opts)
 	if err != nil {
@@ -13470,7 +13470,7 @@ func (e *ExtraTreesClassifier) Apply(x Array, opts ...CallOption) (*Matrix[int32
 
 var extraTreesClassifierStagedPredictMethod = &methodInfo{name: "staged_predict", op: opPredict, fitOutput: 0, query: 77, takesY: false, noX: false, result: false}
 
-// StagedPredict returns the Python method staged_predict's output on X, one row per row of X.
+// StagedPredict returns the Python method staged_predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtraTreesClassifier) StagedPredict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(extraTreesClassifierStagedPredictMethod, x, nil, opts)
 	if err != nil {
@@ -13481,7 +13481,7 @@ func (e *ExtraTreesClassifier) StagedPredict(x Array, opts ...CallOption) (*Matr
 
 var extraTreesClassifierPredictWithLeavesMethod = &methodInfo{name: "predict_with_leaves", op: opPredict, fitOutput: 0, query: 78, takesY: false, noX: false, result: true, outputs: []string{"prediction", "leaves"}}
 
-// PredictWithLeaves returns the Python method predict_with_leaves on X: prediction (F32), leaves (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
+// PredictWithLeaves returns the Python method predict_with_leaves on X: prediction (F32), leaves (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtraTreesClassifier) PredictWithLeaves(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int32], err error) {
 	out, err := e.base().callTuple(extraTreesClassifierPredictWithLeavesMethod, x, nil, opts)
 	if err != nil {
@@ -13707,7 +13707,7 @@ func ExtraTreesRegressorNumericModeNone() Option {
 
 var extraTreesRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtraTreesRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(extraTreesRegressorFitMethod, x, y, opts)
 	return err
@@ -13715,7 +13715,7 @@ func (e *ExtraTreesRegressor) Fit(x, y Array, opts ...CallOption) error {
 
 var extraTreesRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtraTreesRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(extraTreesRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -13726,14 +13726,14 @@ func (e *ExtraTreesRegressor) Predict(x Array, opts ...CallOption) (*Matrix[floa
 
 var extraTreesRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtraTreesRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(extraTreesRegressorScoreMethod, x, y, opts)
 }
 
 var extraTreesRegressorApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false}
 
-// Apply returns the Python method apply's output on X, one row per row of X.
+// Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtraTreesRegressor) Apply(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().call(extraTreesRegressorApplyMethod, x, nil, opts)
 	if err != nil {
@@ -13744,7 +13744,7 @@ func (e *ExtraTreesRegressor) Apply(x Array, opts ...CallOption) (*Matrix[int32]
 
 var extraTreesRegressorStagedPredictMethod = &methodInfo{name: "staged_predict", op: opPredict, fitOutput: 0, query: 77, takesY: false, noX: false, result: false}
 
-// StagedPredict returns the Python method staged_predict's output on X, one row per row of X.
+// StagedPredict returns the Python method staged_predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtraTreesRegressor) StagedPredict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(extraTreesRegressorStagedPredictMethod, x, nil, opts)
 	if err != nil {
@@ -13755,7 +13755,7 @@ func (e *ExtraTreesRegressor) StagedPredict(x Array, opts ...CallOption) (*Matri
 
 var extraTreesRegressorPredictWithLeavesMethod = &methodInfo{name: "predict_with_leaves", op: opPredict, fitOutput: 0, query: 78, takesY: false, noX: false, result: true, outputs: []string{"prediction", "leaves"}}
 
-// PredictWithLeaves returns the Python method predict_with_leaves on X: prediction (F32), leaves (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
+// PredictWithLeaves returns the Python method predict_with_leaves on X: prediction (F32), leaves (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtraTreesRegressor) PredictWithLeaves(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int32], err error) {
 	out, err := e.base().callTuple(extraTreesRegressorPredictWithLeavesMethod, x, nil, opts)
 	if err != nil {
@@ -13880,7 +13880,7 @@ func RealSHTDeviceNone() Option {
 
 var realSHTCallMethod = &methodInfo{name: "__call__", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Call returns the Python method __call__'s output on X, one row per row of X. Its keyword options: RealSHTCallPairs.
+// Call returns the Python method __call__'s output on X, one row per row of X. Its keyword options: RealSHTCallPairs. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RealSHT) Call(x Array, opts ...CallOption) (*Matrix[complex64], error) {
 	out, err := e.base().call(realSHTCallMethod, x, nil, opts)
 	if err != nil {
@@ -14014,7 +14014,7 @@ func InverseRealSHTDeviceNone() Option {
 
 var inverseRealSHTCallMethod = &methodInfo{name: "__call__", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Call returns the Python method __call__'s output on X, one row per row of X. Its keyword options: InverseRealSHTCallPairs.
+// Call returns the Python method __call__'s output on X, one row per row of X. Its keyword options: InverseRealSHTCallPairs. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *InverseRealSHT) Call(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(inverseRealSHTCallMethod, x, nil, opts)
 	if err != nil {
@@ -14148,7 +14148,7 @@ func RealVectorSHTDeviceNone() Option {
 
 var realVectorSHTCallMethod = &methodInfo{name: "__call__", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Call returns the Python method __call__'s output on X, one row per row of X. Its keyword options: RealVectorSHTCallPairs.
+// Call returns the Python method __call__'s output on X, one row per row of X. Its keyword options: RealVectorSHTCallPairs. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RealVectorSHT) Call(x Array, opts ...CallOption) (*Matrix[complex64], error) {
 	out, err := e.base().call(realVectorSHTCallMethod, x, nil, opts)
 	if err != nil {
@@ -14282,7 +14282,7 @@ func InverseRealVectorSHTDeviceNone() Option {
 
 var inverseRealVectorSHTCallMethod = &methodInfo{name: "__call__", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Call returns the Python method __call__'s output on X, one row per row of X. Its keyword options: InverseRealVectorSHTCallPairs.
+// Call returns the Python method __call__'s output on X, one row per row of X. Its keyword options: InverseRealVectorSHTCallPairs. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *InverseRealVectorSHT) Call(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(inverseRealVectorSHTCallMethod, x, nil, opts)
 	if err != nil {
@@ -16400,7 +16400,7 @@ func VARFitTrend(v string) CallOption {
 
 var vARForecastMethod = &methodInfo{name: "forecast", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Forecast returns the Python method forecast's output on X, one row per row of X. Its keyword options: VARForecastSteps.
+// Forecast returns the Python method forecast's output on X, one row per row of X. Its keyword options: VARForecastSteps. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *VAR) Forecast(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(vARForecastMethod, x, nil, opts)
 	if err != nil {
@@ -17340,7 +17340,7 @@ func ProphetForecasterDeviceNone() Option {
 
 var prophetForecasterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: ProphetForecasterFitHolidays.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: ProphetForecasterFitHolidays. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ProphetForecaster) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(prophetForecasterFitMethod, x, y, opts)
 	return err
@@ -17353,7 +17353,7 @@ func ProphetForecasterFitHolidays(v Value) CallOption {
 
 var prophetForecasterPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: ProphetForecasterPredictHolidays.
+// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: ProphetForecasterPredictHolidays. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ProphetForecaster) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(prophetForecasterPredictMethod, x, nil, opts)
 	if err != nil {
@@ -17628,7 +17628,7 @@ func RandomForestClassifierNumericModeNone() Option {
 
 var randomForestClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: RandomForestClassifierFitFeatureImportances.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: RandomForestClassifierFitFeatureImportances. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomForestClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(randomForestClassifierFitMethod, x, y, opts)
 	return err
@@ -17641,14 +17641,14 @@ func RandomForestClassifierFitFeatureImportances(v bool) CallOption {
 
 var randomForestClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomForestClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(randomForestClassifierPredictMethod, x, nil, opts)
 }
 
 var randomForestClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomForestClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(randomForestClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -17659,14 +17659,14 @@ func (e *RandomForestClassifier) PredictProba(x Array, opts ...CallOption) (*Mat
 
 var randomForestClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomForestClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(randomForestClassifierScoreMethod, x, y, opts)
 }
 
 var randomForestClassifierApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false}
 
-// Apply returns the Python method apply's output on X, one row per row of X.
+// Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomForestClassifier) Apply(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().call(randomForestClassifierApplyMethod, x, nil, opts)
 	if err != nil {
@@ -17677,7 +17677,7 @@ func (e *RandomForestClassifier) Apply(x Array, opts ...CallOption) (*Matrix[int
 
 var randomForestClassifierStagedPredictMethod = &methodInfo{name: "staged_predict", op: opPredict, fitOutput: 0, query: 77, takesY: false, noX: false, result: false}
 
-// StagedPredict returns the Python method staged_predict's output on X, one row per row of X.
+// StagedPredict returns the Python method staged_predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomForestClassifier) StagedPredict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(randomForestClassifierStagedPredictMethod, x, nil, opts)
 	if err != nil {
@@ -17688,7 +17688,7 @@ func (e *RandomForestClassifier) StagedPredict(x Array, opts ...CallOption) (*Ma
 
 var randomForestClassifierPredictWithLeavesMethod = &methodInfo{name: "predict_with_leaves", op: opPredict, fitOutput: 0, query: 78, takesY: false, noX: false, result: true, outputs: []string{"prediction", "leaves"}}
 
-// PredictWithLeaves returns the Python method predict_with_leaves on X: prediction (F32), leaves (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
+// PredictWithLeaves returns the Python method predict_with_leaves on X: prediction (F32), leaves (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomForestClassifier) PredictWithLeaves(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int32], err error) {
 	out, err := e.base().callTuple(randomForestClassifierPredictWithLeavesMethod, x, nil, opts)
 	if err != nil {
@@ -17949,7 +17949,7 @@ func RandomForestRegressorNumericModeNone() Option {
 
 var randomForestRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: RandomForestRegressorFitFeatureImportances.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: RandomForestRegressorFitFeatureImportances. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomForestRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(randomForestRegressorFitMethod, x, y, opts)
 	return err
@@ -17962,7 +17962,7 @@ func RandomForestRegressorFitFeatureImportances(v bool) CallOption {
 
 var randomForestRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomForestRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(randomForestRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -17973,14 +17973,14 @@ func (e *RandomForestRegressor) Predict(x Array, opts ...CallOption) (*Matrix[fl
 
 var randomForestRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomForestRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(randomForestRegressorScoreMethod, x, y, opts)
 }
 
 var randomForestRegressorApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false}
 
-// Apply returns the Python method apply's output on X, one row per row of X.
+// Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomForestRegressor) Apply(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().call(randomForestRegressorApplyMethod, x, nil, opts)
 	if err != nil {
@@ -17991,7 +17991,7 @@ func (e *RandomForestRegressor) Apply(x Array, opts ...CallOption) (*Matrix[int3
 
 var randomForestRegressorStagedPredictMethod = &methodInfo{name: "staged_predict", op: opPredict, fitOutput: 0, query: 77, takesY: false, noX: false, result: false}
 
-// StagedPredict returns the Python method staged_predict's output on X, one row per row of X.
+// StagedPredict returns the Python method staged_predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomForestRegressor) StagedPredict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(randomForestRegressorStagedPredictMethod, x, nil, opts)
 	if err != nil {
@@ -18002,7 +18002,7 @@ func (e *RandomForestRegressor) StagedPredict(x Array, opts ...CallOption) (*Mat
 
 var randomForestRegressorPredictWithLeavesMethod = &methodInfo{name: "predict_with_leaves", op: opPredict, fitOutput: 0, query: 78, takesY: false, noX: false, result: true, outputs: []string{"prediction", "leaves"}}
 
-// PredictWithLeaves returns the Python method predict_with_leaves on X: prediction (F32), leaves (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
+// PredictWithLeaves returns the Python method predict_with_leaves on X: prediction (F32), leaves (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomForestRegressor) PredictWithLeaves(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int32], err error) {
 	out, err := e.base().callTuple(randomForestRegressorPredictWithLeavesMethod, x, nil, opts)
 	if err != nil {
@@ -18543,7 +18543,7 @@ func GradientBoostingDeviceNone() Option {
 
 var gradientBoostingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: GradientBoostingFitEvalSet, GradientBoostingFitGroupId, GradientBoostingFitSubgroupId, GradientBoostingFitPairs, GradientBoostingFitPairsWeight, GradientBoostingFitEvalAt.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: GradientBoostingFitEvalSet, GradientBoostingFitGroupId, GradientBoostingFitSubgroupId, GradientBoostingFitPairs, GradientBoostingFitPairsWeight, GradientBoostingFitEvalAt. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GradientBoosting) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(gradientBoostingFitMethod, x, y, opts)
 	return err
@@ -18586,7 +18586,7 @@ func GradientBoostingFitEvalAtNone() CallOption {
 
 var gradientBoostingPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GradientBoosting) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(gradientBoostingPredictMethod, x, nil, opts)
 	if err != nil {
@@ -18597,7 +18597,7 @@ func (e *GradientBoosting) Predict(x Array, opts ...CallOption) (*Matrix[float32
 
 var gradientBoostingPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GradientBoosting) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(gradientBoostingPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -18608,7 +18608,7 @@ func (e *GradientBoosting) PredictProba(x Array, opts ...CallOption) (*Matrix[fl
 
 var gradientBoostingPredictClassesMethod = &methodInfo{name: "predict_classes", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: false, result: false}
 
-// PredictClasses returns the Python method predict_classes's output on X, one row per row of X.
+// PredictClasses returns the Python method predict_classes's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GradientBoosting) PredictClasses(x Array, opts ...CallOption) (*Matrix[int64], error) {
 	out, err := e.base().call(gradientBoostingPredictClassesMethod, x, nil, opts)
 	if err != nil {
@@ -19077,7 +19077,7 @@ func GradientBoostingClassifierDeviceNone() Option {
 
 var gradientBoostingClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: GradientBoostingClassifierFitEvalSet.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: GradientBoostingClassifierFitEvalSet. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GradientBoostingClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(gradientBoostingClassifierFitMethod, x, y, opts)
 	return err
@@ -19090,14 +19090,14 @@ func GradientBoostingClassifierFitEvalSet(v Value) CallOption {
 
 var gradientBoostingClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GradientBoostingClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(gradientBoostingClassifierPredictMethod, x, nil, opts)
 }
 
 var gradientBoostingClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GradientBoostingClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(gradientBoostingClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -19108,7 +19108,7 @@ func (e *GradientBoostingClassifier) PredictProba(x Array, opts ...CallOption) (
 
 var gradientBoostingClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// DecisionFunction returns the Python method decision_function's output on X, one row per row of X.
+// DecisionFunction returns the Python method decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GradientBoostingClassifier) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(gradientBoostingClassifierDecisionFunctionMethod, x, nil, opts)
 	if err != nil {
@@ -19119,7 +19119,7 @@ func (e *GradientBoostingClassifier) DecisionFunction(x Array, opts ...CallOptio
 
 var gradientBoostingClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GradientBoostingClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(gradientBoostingClassifierScoreMethod, x, y, opts)
 }
@@ -19575,7 +19575,7 @@ func GradientBoostingRegressorDeviceNone() Option {
 
 var gradientBoostingRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: GradientBoostingRegressorFitEvalSet.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: GradientBoostingRegressorFitEvalSet. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GradientBoostingRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(gradientBoostingRegressorFitMethod, x, y, opts)
 	return err
@@ -19588,7 +19588,7 @@ func GradientBoostingRegressorFitEvalSet(v Value) CallOption {
 
 var gradientBoostingRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GradientBoostingRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(gradientBoostingRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -19599,7 +19599,7 @@ func (e *GradientBoostingRegressor) Predict(x Array, opts ...CallOption) (*Matri
 
 var gradientBoostingRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GradientBoostingRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(gradientBoostingRegressorScoreMethod, x, y, opts)
 }
@@ -19745,7 +19745,7 @@ func OrderedRMSEDeviceNone() Option {
 
 var orderedRMSEFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: OrderedRMSEFitPermutation.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: OrderedRMSEFitPermutation. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OrderedRMSE) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(orderedRMSEFitMethod, x, y, opts)
 	return err
@@ -19758,7 +19758,7 @@ func OrderedRMSEFitPermutation(v Value) CallOption {
 
 var orderedRMSEPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OrderedRMSE) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(orderedRMSEPredictMethod, x, nil, opts)
 	if err != nil {
@@ -19769,7 +19769,7 @@ func (e *OrderedRMSE) Predict(x Array, opts ...CallOption) (*Matrix[float32], er
 
 var orderedRMSEPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OrderedRMSE) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(orderedRMSEPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -19780,7 +19780,7 @@ func (e *OrderedRMSE) PredictProba(x Array, opts ...CallOption) (*Matrix[float64
 
 var orderedRMSEPredictClassesMethod = &methodInfo{name: "predict_classes", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: false, result: false}
 
-// PredictClasses returns the Python method predict_classes's output on X, one row per row of X.
+// PredictClasses returns the Python method predict_classes's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OrderedRMSE) PredictClasses(x Array, opts ...CallOption) (*Matrix[int64], error) {
 	out, err := e.base().call(orderedRMSEPredictClassesMethod, x, nil, opts)
 	if err != nil {
@@ -19949,7 +19949,7 @@ func ExperimentalTwoLevelFeatureFreqDeviceNone() Option {
 
 var experimentalTwoLevelFeatureFreqFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExperimentalTwoLevelFeatureFreq) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(experimentalTwoLevelFeatureFreqFitMethod, x, y, opts)
 	return err
@@ -19957,7 +19957,7 @@ func (e *ExperimentalTwoLevelFeatureFreq) Fit(x, y Array, opts ...CallOption) er
 
 var experimentalTwoLevelFeatureFreqPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExperimentalTwoLevelFeatureFreq) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(experimentalTwoLevelFeatureFreqPredictMethod, x, nil, opts)
 	if err != nil {
@@ -19968,7 +19968,7 @@ func (e *ExperimentalTwoLevelFeatureFreq) Predict(x Array, opts ...CallOption) (
 
 var experimentalTwoLevelFeatureFreqPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExperimentalTwoLevelFeatureFreq) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(experimentalTwoLevelFeatureFreqPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -19979,7 +19979,7 @@ func (e *ExperimentalTwoLevelFeatureFreq) PredictProba(x Array, opts ...CallOpti
 
 var experimentalTwoLevelFeatureFreqPredictClassesMethod = &methodInfo{name: "predict_classes", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: false, result: false}
 
-// PredictClasses returns the Python method predict_classes's output on X, one row per row of X.
+// PredictClasses returns the Python method predict_classes's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExperimentalTwoLevelFeatureFreq) PredictClasses(x Array, opts ...CallOption) (*Matrix[int64], error) {
 	out, err := e.base().call(experimentalTwoLevelFeatureFreqPredictClassesMethod, x, nil, opts)
 	if err != nil {
@@ -20152,7 +20152,7 @@ func HostGBDTCategoryMap(v Value) Option {
 
 var hostGBDTPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *HostGBDT) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(hostGBDTPredictMethod, x, nil, opts)
 	if err != nil {
@@ -20163,7 +20163,7 @@ func (e *HostGBDT) Predict(x Array, opts ...CallOption) (*Matrix[float32], error
 
 var hostGBDTPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *HostGBDT) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(hostGBDTPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -20292,7 +20292,7 @@ func VariogramModelDeviceNone() Option {
 
 var variogramModelFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *VariogramModel) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(variogramModelFitMethod, x, y, opts)
 	return err
@@ -20300,7 +20300,7 @@ func (e *VariogramModel) Fit(x, y Array, opts ...CallOption) error {
 
 var variogramModelVariogramMethod = &methodInfo{name: "variogram", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Variogram returns the Python method variogram's output on X, one row per row of X.
+// Variogram returns the Python method variogram's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *VariogramModel) Variogram(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(variogramModelVariogramMethod, x, nil, opts)
 	if err != nil {
@@ -20311,7 +20311,7 @@ func (e *VariogramModel) Variogram(x Array, opts ...CallOption) (*Matrix[float32
 
 var variogramModelCovarianceMethod = &methodInfo{name: "covariance", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Covariance returns the Python method covariance's output on X, one row per row of X.
+// Covariance returns the Python method covariance's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *VariogramModel) Covariance(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(variogramModelCovarianceMethod, x, nil, opts)
 	if err != nil {
@@ -20495,7 +20495,7 @@ func SimpleKrigingDeviceNone() Option {
 
 var simpleKrigingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SimpleKriging) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(simpleKrigingFitMethod, x, y, opts)
 	return err
@@ -20733,7 +20733,7 @@ func OrdinaryKrigingDeviceNone() Option {
 
 var ordinaryKrigingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OrdinaryKriging) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(ordinaryKrigingFitMethod, x, y, opts)
 	return err
@@ -21021,7 +21021,7 @@ func UniversalKrigingDeviceNone() Option {
 
 var universalKrigingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *UniversalKriging) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(universalKrigingFitMethod, x, y, opts)
 	return err
@@ -21264,7 +21264,7 @@ func OrdinaryKriging3DDeviceNone() Option {
 
 var ordinaryKriging3DFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OrdinaryKriging3D) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(ordinaryKriging3DFitMethod, x, y, opts)
 	return err
@@ -21508,7 +21508,7 @@ func GaussianProcessRegressorDeviceNone() Option {
 
 var gaussianProcessRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianProcessRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(gaussianProcessRegressorFitMethod, x, y, opts)
 	return err
@@ -21516,7 +21516,7 @@ func (e *GaussianProcessRegressor) Fit(x, y Array, opts ...CallOption) error {
 
 var gaussianProcessRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianProcessRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(gaussianProcessRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -21527,7 +21527,7 @@ func (e *GaussianProcessRegressor) Predict(x Array, opts ...CallOption) (*Matrix
 
 var gaussianProcessRegressorPredictStdMethod = &methodInfo{name: "predict_std", op: opPredictStd, fitOutput: 0, query: -1, takesY: false, noX: false, result: true, outputs: []string{"std", "mean"}}
 
-// PredictStd returns the Python method predict_std on X: std (F32), mean (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
+// PredictStd returns the Python method predict_std on X: std (F32), mean (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianProcessRegressor) PredictStd(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[float32], err error) {
 	out, err := e.base().callTuple(gaussianProcessRegressorPredictStdMethod, x, nil, opts)
 	if err != nil {
@@ -21544,7 +21544,7 @@ func (e *GaussianProcessRegressor) PredictStd(x Array, opts ...CallOption) (r0 *
 
 var gaussianProcessRegressorPredictCovMethod = &methodInfo{name: "predict_cov", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, outputs: []string{"cov", "mean"}}
 
-// PredictCov returns the Python method predict_cov on X: cov (F32), mean (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
+// PredictCov returns the Python method predict_cov on X: cov (F32), mean (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianProcessRegressor) PredictCov(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[float32], err error) {
 	out, err := e.base().callTuple(gaussianProcessRegressorPredictCovMethod, x, nil, opts)
 	if err != nil {
@@ -21561,7 +21561,7 @@ func (e *GaussianProcessRegressor) PredictCov(x Array, opts ...CallOption) (r0 *
 
 var gaussianProcessRegressorSampleYMethod = &methodInfo{name: "sample_y", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: false}
 
-// SampleY returns the Python method sample_y's output on X, one row per row of X. Its keyword options: GaussianProcessRegressorSampleYNSamples, GaussianProcessRegressorSampleYRandomState.
+// SampleY returns the Python method sample_y's output on X, one row per row of X. Its keyword options: GaussianProcessRegressorSampleYNSamples, GaussianProcessRegressorSampleYRandomState. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianProcessRegressor) SampleY(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(gaussianProcessRegressorSampleYMethod, x, nil, opts)
 	if err != nil {
@@ -21604,7 +21604,7 @@ func GaussianProcessRegressorLogMarginalLikelihoodCloneKernel(v bool) CallOption
 
 var gaussianProcessRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianProcessRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(gaussianProcessRegressorScoreMethod, x, y, opts)
 }
@@ -21815,7 +21815,7 @@ func GaussianProcessClassifierDeviceNone() Option {
 
 var gaussianProcessClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianProcessClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(gaussianProcessClassifierFitMethod, x, y, opts)
 	return err
@@ -21823,14 +21823,14 @@ func (e *GaussianProcessClassifier) Fit(x, y Array, opts ...CallOption) error {
 
 var gaussianProcessClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianProcessClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(gaussianProcessClassifierPredictMethod, x, nil, opts)
 }
 
 var gaussianProcessClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianProcessClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(gaussianProcessClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -21841,7 +21841,7 @@ func (e *GaussianProcessClassifier) PredictProba(x Array, opts ...CallOption) (*
 
 var gaussianProcessClassifierLatentMeanAndVarianceMethod = &methodInfo{name: "latent_mean_and_variance", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: true, outputs: []string{"mean", "var"}}
 
-// LatentMeanAndVariance returns the Python method latent_mean_and_variance on X: mean (F32), var (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
+// LatentMeanAndVariance returns the Python method latent_mean_and_variance on X: mean (F32), var (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianProcessClassifier) LatentMeanAndVariance(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[float32], err error) {
 	out, err := e.base().callTuple(gaussianProcessClassifierLatentMeanAndVarianceMethod, x, nil, opts)
 	if err != nil {
@@ -21885,7 +21885,7 @@ func GaussianProcessClassifierLogMarginalLikelihoodCloneKernel(v bool) CallOptio
 
 var gaussianProcessClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianProcessClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(gaussianProcessClassifierScoreMethod, x, y, opts)
 }
@@ -22609,7 +22609,7 @@ func PageRankDeviceNone() Option {
 
 var pageRankFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PageRank) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(pageRankFitMethod, x, y, opts)
 	return err
@@ -22725,7 +22725,7 @@ func LouvainDeviceNone() Option {
 
 var louvainFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Louvain) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(louvainFitMethod, x, y, opts)
 	return err
@@ -22733,7 +22733,7 @@ func (e *Louvain) Fit(x, y Array, opts ...CallOption) error {
 
 var louvainFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: false, result: false}
 
-// FitPredict fits the model on X and y and returns the output of predict for its rows, in the same call (the Python method fit_predict). y holds the targets (one column per target where the estimator takes several).
+// FitPredict fits the model on X and y and returns the output of predict for its rows, in the same call (the Python method fit_predict). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Louvain) FitPredict(x, y Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().fit(louvainFitPredictMethod, x, y, opts)
 	if err != nil {
@@ -22877,7 +22877,7 @@ func LeidenDeviceNone() Option {
 
 var leidenFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Leiden) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(leidenFitMethod, x, y, opts)
 	return err
@@ -22885,7 +22885,7 @@ func (e *Leiden) Fit(x, y Array, opts ...CallOption) error {
 
 var leidenFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: false, result: false}
 
-// FitPredict fits the model on X and y and returns the output of predict for its rows, in the same call (the Python method fit_predict). y holds the targets (one column per target where the estimator takes several).
+// FitPredict fits the model on X and y and returns the output of predict for its rows, in the same call (the Python method fit_predict). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Leiden) FitPredict(x, y Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().fit(leidenFitPredictMethod, x, y, opts)
 	if err != nil {
@@ -22984,7 +22984,7 @@ func PAGADeviceNone() Option {
 
 var pAGAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PAGA) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(pAGAFitMethod, x, y, opts)
 	return err
@@ -23170,7 +23170,7 @@ func PhenoGraphDeviceNone() Option {
 
 var phenoGraphFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PhenoGraph) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(phenoGraphFitMethod, x, y, opts)
 	return err
@@ -23178,7 +23178,7 @@ func (e *PhenoGraph) Fit(x, y Array, opts ...CallOption) error {
 
 var phenoGraphFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: false, result: false}
 
-// FitPredict fits the model on X and y and returns the output of predict for its rows, in the same call (the Python method fit_predict). y holds the targets (one column per target where the estimator takes several).
+// FitPredict fits the model on X and y and returns the output of predict for its rows, in the same call (the Python method fit_predict). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PhenoGraph) FitPredict(x, y Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().fit(phenoGraphFitPredictMethod, x, y, opts)
 	if err != nil {
@@ -23343,7 +23343,7 @@ func HDBSCANDeviceNone() Option {
 
 var hDBSCANFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *HDBSCAN) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(hDBSCANFitMethod, x, y, opts)
 	return err
@@ -23351,7 +23351,7 @@ func (e *HDBSCAN) Fit(x, y Array, opts ...CallOption) error {
 
 var hDBSCANFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: false, result: false}
 
-// FitPredict fits the model on X and y and returns the output of predict for its rows, in the same call (the Python method fit_predict). y holds the targets (one column per target where the estimator takes several).
+// FitPredict fits the model on X and y and returns the output of predict for its rows, in the same call (the Python method fit_predict). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *HDBSCAN) FitPredict(x, y Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().fit(hDBSCANFitPredictMethod, x, y, opts)
 	if err != nil {
@@ -23362,7 +23362,7 @@ func (e *HDBSCAN) FitPredict(x, y Array, opts ...CallOption) (*Matrix[int32], er
 
 var hDBSCANApproximatePredictMethod = &methodInfo{name: "approximate_predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: true, outputs: []string{"labels", "probabilities"}}
 
-// ApproximatePredict returns the Python method approximate_predict on X: labels (I32), probabilities (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: HDBSCANApproximatePredictDevice.
+// ApproximatePredict returns the Python method approximate_predict on X: labels (I32), probabilities (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: HDBSCANApproximatePredictDevice. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *HDBSCAN) ApproximatePredict(x Array, opts ...CallOption) (r0 *Matrix[int32], r1 *Matrix[float32], err error) {
 	out, err := e.base().callTuple(hDBSCANApproximatePredictMethod, x, nil, opts)
 	if err != nil {
@@ -23389,7 +23389,7 @@ func HDBSCANApproximatePredictDeviceNone() CallOption {
 
 var hDBSCANMembershipVectorMethod = &methodInfo{name: "membership_vector", op: opTransform, fitOutput: 0, query: 105, takesY: false, noX: false, result: false}
 
-// MembershipVector returns the Python method membership_vector's output on X, one row per row of X. Its keyword options: HDBSCANMembershipVectorBatchSize, HDBSCANMembershipVectorDevice.
+// MembershipVector returns the Python method membership_vector's output on X, one row per row of X. Its keyword options: HDBSCANMembershipVectorBatchSize, HDBSCANMembershipVectorDevice. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *HDBSCAN) MembershipVector(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(hDBSCANMembershipVectorMethod, x, nil, opts)
 	if err != nil {
@@ -23601,7 +23601,7 @@ func AgglomerativeClusteringPredictionData(v bool) Option {
 
 var agglomerativeClusteringFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *AgglomerativeClustering) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(agglomerativeClusteringFitMethod, x, nil, opts)
 	return err
@@ -23609,7 +23609,7 @@ func (e *AgglomerativeClustering) Fit(x Array, opts ...CallOption) error {
 
 var agglomerativeClusteringFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 
-// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict).
+// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *AgglomerativeClustering) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().fit(agglomerativeClusteringFitPredictMethod, x, nil, opts)
 	if err != nil {
@@ -23620,7 +23620,7 @@ func (e *AgglomerativeClustering) FitPredict(x Array, opts ...CallOption) (*Matr
 
 var agglomerativeClusteringPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *AgglomerativeClustering) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().call(agglomerativeClusteringPredictMethod, x, nil, opts)
 	if err != nil {
@@ -23815,7 +23815,7 @@ func IsolationForestDeviceNone() Option {
 
 var isolationForestFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IsolationForest) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(isolationForestFitMethod, x, nil, opts)
 	return err
@@ -23823,7 +23823,7 @@ func (e *IsolationForest) Fit(x Array, opts ...CallOption) error {
 
 var isolationForestScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// ScoreSamples returns the Python method score_samples's output on X, one row per row of X.
+// ScoreSamples returns the Python method score_samples's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IsolationForest) ScoreSamples(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(isolationForestScoreSamplesMethod, x, nil, opts)
 	if err != nil {
@@ -23834,7 +23834,7 @@ func (e *IsolationForest) ScoreSamples(x Array, opts ...CallOption) (*Matrix[flo
 
 var isolationForestDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// DecisionFunction returns the Python method decision_function's output on X, one row per row of X.
+// DecisionFunction returns the Python method decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IsolationForest) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(isolationForestDecisionFunctionMethod, x, nil, opts)
 	if err != nil {
@@ -23845,7 +23845,7 @@ func (e *IsolationForest) DecisionFunction(x Array, opts ...CallOption) (*Matrix
 
 var isolationForestPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IsolationForest) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().call(isolationForestPredictMethod, x, nil, opts)
 	if err != nil {
@@ -23856,7 +23856,7 @@ func (e *IsolationForest) Predict(x Array, opts ...CallOption) (*Matrix[int32], 
 
 var isolationForestFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 
-// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict).
+// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IsolationForest) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().fit(isolationForestFitPredictMethod, x, nil, opts)
 	if err != nil {
@@ -24001,7 +24001,7 @@ func NystroemNumericModeNone() Option {
 
 var nystroemFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Nystroem) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(nystroemFitMethod, x, nil, opts)
 	return err
@@ -24009,7 +24009,7 @@ func (e *Nystroem) Fit(x Array, opts ...CallOption) error {
 
 var nystroemTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Nystroem) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(nystroemTransformMethod, x, nil, opts)
 	if err != nil {
@@ -24020,7 +24020,7 @@ func (e *Nystroem) Transform(x Array, opts ...CallOption) (*Matrix[float32], err
 
 var nystroemFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Nystroem) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(nystroemFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -24167,7 +24167,7 @@ func RBFSamplerNumericModeNone() Option {
 
 var rBFSamplerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RBFSampler) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(rBFSamplerFitMethod, x, nil, opts)
 	return err
@@ -24175,7 +24175,7 @@ func (e *RBFSampler) Fit(x Array, opts ...CallOption) error {
 
 var rBFSamplerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RBFSampler) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(rBFSamplerTransformMethod, x, nil, opts)
 	if err != nil {
@@ -24186,7 +24186,7 @@ func (e *RBFSampler) Transform(x Array, opts ...CallOption) (*Matrix[float32], e
 
 var rBFSamplerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RBFSampler) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(rBFSamplerFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -24338,7 +24338,7 @@ func KernelRidgeNumericModeNone() Option {
 
 var kernelRidgeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KernelRidge) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(kernelRidgeFitMethod, x, y, opts)
 	return err
@@ -24346,7 +24346,7 @@ func (e *KernelRidge) Fit(x, y Array, opts ...CallOption) error {
 
 var kernelRidgePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KernelRidge) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(kernelRidgePredictMethod, x, nil, opts)
 	if err != nil {
@@ -24357,7 +24357,7 @@ func (e *KernelRidge) Predict(x Array, opts ...CallOption) (*Matrix[float32], er
 
 var kernelRidgeScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KernelRidge) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(kernelRidgeScoreMethod, x, y, opts)
 }
@@ -24543,7 +24543,7 @@ func SVCNumericModeNone() Option {
 
 var sVCFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SVC) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(sVCFitMethod, x, y, opts)
 	return err
@@ -24551,7 +24551,7 @@ func (e *SVC) Fit(x, y Array, opts ...CallOption) error {
 
 var sVCDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// DecisionFunction returns the Python method decision_function's output on X, one row per row of X.
+// DecisionFunction returns the Python method decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SVC) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(sVCDecisionFunctionMethod, x, nil, opts)
 	if err != nil {
@@ -24562,14 +24562,14 @@ func (e *SVC) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], e
 
 var sVCPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SVC) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(sVCPredictMethod, x, nil, opts)
 }
 
 var sVCPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SVC) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(sVCPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -24580,7 +24580,7 @@ func (e *SVC) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error
 
 var sVCPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 4, takesY: false, noX: false, result: false}
 
-// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X.
+// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SVC) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(sVCPredictLogProbaMethod, x, nil, opts)
 	if err != nil {
@@ -24591,7 +24591,7 @@ func (e *SVC) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float64], er
 
 var sVCScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SVC) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(sVCScoreMethod, x, y, opts)
 }
@@ -24782,7 +24782,7 @@ func SVRNumericModeNone() Option {
 
 var sVRFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SVR) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(sVRFitMethod, x, y, opts)
 	return err
@@ -24790,7 +24790,7 @@ func (e *SVR) Fit(x, y Array, opts ...CallOption) error {
 
 var sVRPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SVR) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(sVRPredictMethod, x, nil, opts)
 	if err != nil {
@@ -24801,7 +24801,7 @@ func (e *SVR) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 
 var sVRScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SVR) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(sVRScoreMethod, x, y, opts)
 }
@@ -24987,7 +24987,7 @@ func KMeansDeviceNone() Option {
 
 var kMeansFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KMeans) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(kMeansFitMethod, x, nil, opts)
 	return err
@@ -24995,7 +24995,7 @@ func (e *KMeans) Fit(x Array, opts ...CallOption) error {
 
 var kMeansPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KMeans) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().call(kMeansPredictMethod, x, nil, opts)
 	if err != nil {
@@ -25006,7 +25006,7 @@ func (e *KMeans) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 
 var kMeansFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 
-// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). SampleWeight gives one weight per row.
+// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KMeans) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().fit(kMeansFitPredictMethod, x, nil, opts)
 	if err != nil {
@@ -25017,7 +25017,7 @@ func (e *KMeans) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error)
 
 var kMeansTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KMeans) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(kMeansTransformMethod, x, nil, opts)
 	if err != nil {
@@ -25028,7 +25028,7 @@ func (e *KMeans) Transform(x Array, opts ...CallOption) (*Matrix[float32], error
 
 var kMeansFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). SampleWeight gives one weight per row.
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KMeans) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(kMeansFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -25039,7 +25039,7 @@ func (e *KMeans) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], er
 
 var kMeansScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Score returns the Python method score on X. SampleWeight gives one weight per row.
+// Score returns the Python method score on X. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KMeans) Score(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(kMeansScoreMethod, x, nil, opts)
 }
@@ -25187,7 +25187,7 @@ func LinearRegressionDeviceNone() Option {
 
 var linearRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LinearRegression) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(linearRegressionFitMethod, x, y, opts)
 	return err
@@ -25195,7 +25195,7 @@ func (e *LinearRegression) Fit(x, y Array, opts ...CallOption) error {
 
 var linearRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LinearRegression) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(linearRegressionPredictMethod, x, nil, opts)
 	if err != nil {
@@ -25206,7 +25206,7 @@ func (e *LinearRegression) Predict(x Array, opts ...CallOption) (*Matrix[float32
 
 var linearRegressionScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LinearRegression) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(linearRegressionScoreMethod, x, y, opts)
 }
@@ -25332,7 +25332,7 @@ func RidgeDeviceNone() Option {
 
 var ridgeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Ridge) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(ridgeFitMethod, x, y, opts)
 	return err
@@ -25340,7 +25340,7 @@ func (e *Ridge) Fit(x, y Array, opts ...CallOption) error {
 
 var ridgePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Ridge) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(ridgePredictMethod, x, nil, opts)
 	if err != nil {
@@ -25351,7 +25351,7 @@ func (e *Ridge) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 
 var ridgeScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Ridge) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(ridgeScoreMethod, x, y, opts)
 }
@@ -25491,7 +25491,7 @@ func LinearSVCNumericModeNone() Option {
 
 var linearSVCFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LinearSVC) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(linearSVCFitMethod, x, y, opts)
 	return err
@@ -25499,7 +25499,7 @@ func (e *LinearSVC) Fit(x, y Array, opts ...CallOption) error {
 
 var linearSVCDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// DecisionFunction returns the Python method decision_function's output on X, one row per row of X.
+// DecisionFunction returns the Python method decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LinearSVC) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(linearSVCDecisionFunctionMethod, x, nil, opts)
 	if err != nil {
@@ -25510,14 +25510,14 @@ func (e *LinearSVC) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float
 
 var linearSVCPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LinearSVC) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(linearSVCPredictMethod, x, nil, opts)
 }
 
 var linearSVCScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LinearSVC) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(linearSVCScoreMethod, x, y, opts)
 }
@@ -25672,7 +25672,7 @@ func LinearSVRNumericModeNone() Option {
 
 var linearSVRFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LinearSVR) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(linearSVRFitMethod, x, y, opts)
 	return err
@@ -25680,7 +25680,7 @@ func (e *LinearSVR) Fit(x, y Array, opts ...CallOption) error {
 
 var linearSVRPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LinearSVR) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(linearSVRPredictMethod, x, nil, opts)
 	if err != nil {
@@ -25691,7 +25691,7 @@ func (e *LinearSVR) Predict(x Array, opts ...CallOption) (*Matrix[float32], erro
 
 var linearSVRScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LinearSVR) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(linearSVRScoreMethod, x, y, opts)
 }
@@ -26130,28 +26130,28 @@ func SmallByteLanguageModelTrainerDeviceNone() Option {
 
 var smallByteLanguageModelTrainerTrainStepMethod = &methodInfo{name: "train_step", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// TrainStep returns the Python method train_step on X: its outputs by name (loss, step, completed_steps, next_batch_index, flags, flat_gradients), each read once from the core's RESULT.
+// TrainStep returns the Python method train_step on X: its outputs by name (loss, step, completed_steps, next_batch_index, flags, flat_gradients), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SmallByteLanguageModelTrainer) TrainStep(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(smallByteLanguageModelTrainerTrainStepMethod, x, nil, opts)
 }
 
 var smallByteLanguageModelTrainerTrainStepsMethod = &methodInfo{name: "train_steps", op: opTransform, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
 
-// TrainSteps returns the Python method train_steps on X: its outputs by name (losses, loss, step, completed_steps, next_batch_index, flags, flat_gradients), each read once from the core's RESULT.
+// TrainSteps returns the Python method train_steps on X: its outputs by name (losses, loss, step, completed_steps, next_batch_index, flags, flat_gradients), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SmallByteLanguageModelTrainer) TrainSteps(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(smallByteLanguageModelTrainerTrainStepsMethod, x, nil, opts)
 }
 
 var smallByteLanguageModelTrainerEvaluateMethod = &methodInfo{name: "evaluate", op: opScore, fitOutput: 0, query: 3, takesY: false, noX: false, result: false}
 
-// Evaluate returns the Python method evaluate on X.
+// Evaluate returns the Python method evaluate on X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SmallByteLanguageModelTrainer) Evaluate(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(smallByteLanguageModelTrainerEvaluateMethod, x, nil, opts)
 }
 
 var smallByteLanguageModelTrainerLogitsMethod = &methodInfo{name: "logits", op: opTransform, fitOutput: 0, query: 4, takesY: false, noX: false, result: true}
 
-// Logits returns the Python method logits on X: its outputs by name (logits), each read once from the core's RESULT. Its keyword options: SmallByteLanguageModelTrainerLogitsLengths.
+// Logits returns the Python method logits on X: its outputs by name (logits), each read once from the core's RESULT. Its keyword options: SmallByteLanguageModelTrainerLogitsLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SmallByteLanguageModelTrainer) Logits(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(smallByteLanguageModelTrainerLogitsMethod, x, nil, opts)
 }
@@ -26168,7 +26168,7 @@ func SmallByteLanguageModelTrainerLogitsLengthsNone() CallOption {
 
 var smallByteLanguageModelTrainerNextBytesMethod = &methodInfo{name: "next_bytes", op: opTransform, fitOutput: 0, query: 5, takesY: false, noX: false, result: true}
 
-// NextBytes returns the Python method next_bytes on X: its outputs by name (next), each read once from the core's RESULT. Its keyword options: SmallByteLanguageModelTrainerNextBytesLengths.
+// NextBytes returns the Python method next_bytes on X: its outputs by name (next), each read once from the core's RESULT. Its keyword options: SmallByteLanguageModelTrainerNextBytesLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SmallByteLanguageModelTrainer) NextBytes(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(smallByteLanguageModelTrainerNextBytesMethod, x, nil, opts)
 }
@@ -26433,28 +26433,28 @@ func LanguageModelTrainerDeviceNone() Option {
 
 var languageModelTrainerTrainStepMethod = &methodInfo{name: "train_step", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// TrainStep returns the Python method train_step on X: its outputs by name (loss, step, completed_steps, next_batch_index, flags, flat_gradients), each read once from the core's RESULT.
+// TrainStep returns the Python method train_step on X: its outputs by name (loss, step, completed_steps, next_batch_index, flags, flat_gradients), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LanguageModelTrainer) TrainStep(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(languageModelTrainerTrainStepMethod, x, nil, opts)
 }
 
 var languageModelTrainerTrainStepsMethod = &methodInfo{name: "train_steps", op: opTransform, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
 
-// TrainSteps returns the Python method train_steps on X: its outputs by name (losses, loss, step, completed_steps, next_batch_index, flags, flat_gradients), each read once from the core's RESULT.
+// TrainSteps returns the Python method train_steps on X: its outputs by name (losses, loss, step, completed_steps, next_batch_index, flags, flat_gradients), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LanguageModelTrainer) TrainSteps(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(languageModelTrainerTrainStepsMethod, x, nil, opts)
 }
 
 var languageModelTrainerEvaluateMethod = &methodInfo{name: "evaluate", op: opScore, fitOutput: 0, query: 3, takesY: false, noX: false, result: false}
 
-// Evaluate returns the Python method evaluate on X.
+// Evaluate returns the Python method evaluate on X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LanguageModelTrainer) Evaluate(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(languageModelTrainerEvaluateMethod, x, nil, opts)
 }
 
 var languageModelTrainerLogitsMethod = &methodInfo{name: "logits", op: opTransform, fitOutput: 0, query: 4, takesY: false, noX: false, result: true}
 
-// Logits returns the Python method logits on X: its outputs by name (logits), each read once from the core's RESULT. Its keyword options: LanguageModelTrainerLogitsLengths.
+// Logits returns the Python method logits on X: its outputs by name (logits), each read once from the core's RESULT. Its keyword options: LanguageModelTrainerLogitsLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LanguageModelTrainer) Logits(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(languageModelTrainerLogitsMethod, x, nil, opts)
 }
@@ -26471,7 +26471,7 @@ func LanguageModelTrainerLogitsLengthsNone() CallOption {
 
 var languageModelTrainerNextBytesMethod = &methodInfo{name: "next_bytes", op: opTransform, fitOutput: 0, query: 5, takesY: false, noX: false, result: true}
 
-// NextBytes returns the Python method next_bytes on X: its outputs by name (next), each read once from the core's RESULT. Its keyword options: LanguageModelTrainerNextBytesLengths.
+// NextBytes returns the Python method next_bytes on X: its outputs by name (next), each read once from the core's RESULT. Its keyword options: LanguageModelTrainerNextBytesLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LanguageModelTrainer) NextBytes(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(languageModelTrainerNextBytesMethod, x, nil, opts)
 }
@@ -26696,7 +26696,7 @@ func LanguageModelInferenceThreadsNone() Option {
 
 var languageModelInferenceLogitsMethod = &methodInfo{name: "logits", op: opTransform, fitOutput: 0, query: 20, takesY: false, noX: false, result: true}
 
-// Logits returns the Python method logits on X: its outputs by name (logits), each read once from the core's RESULT. Its keyword options: LanguageModelInferenceLogitsLengths, LanguageModelInferenceLogitsThreaded, LanguageModelInferenceLogitsThreads.
+// Logits returns the Python method logits on X: its outputs by name (logits), each read once from the core's RESULT. Its keyword options: LanguageModelInferenceLogitsLengths, LanguageModelInferenceLogitsThreaded, LanguageModelInferenceLogitsThreads. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LanguageModelInference) Logits(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(languageModelInferenceLogitsMethod, x, nil, opts)
 }
@@ -26733,7 +26733,7 @@ func LanguageModelInferenceLogitsThreadsNone() CallOption {
 
 var languageModelInferenceLossBitsMethod = &methodInfo{name: "loss_bits", op: opTransform, fitOutput: 0, query: 21, takesY: false, noX: false, result: true}
 
-// LossBits returns the Python method loss_bits on X: its outputs by name (bits), each read once from the core's RESULT. Its keyword options: LanguageModelInferenceLossBitsThreaded, LanguageModelInferenceLossBitsThreads.
+// LossBits returns the Python method loss_bits on X: its outputs by name (bits), each read once from the core's RESULT. Its keyword options: LanguageModelInferenceLossBitsThreaded, LanguageModelInferenceLossBitsThreads. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LanguageModelInference) LossBits(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(languageModelInferenceLossBitsMethod, x, nil, opts)
 }
@@ -26760,7 +26760,7 @@ func LanguageModelInferenceLossBitsThreadsNone() CallOption {
 
 var languageModelInferenceLossMethod = &methodInfo{name: "loss", op: opScore, fitOutput: 0, query: 22, takesY: false, noX: false, result: false}
 
-// Loss returns the Python method loss on X. Its keyword options: LanguageModelInferenceLossThreaded, LanguageModelInferenceLossThreads.
+// Loss returns the Python method loss on X. Its keyword options: LanguageModelInferenceLossThreaded, LanguageModelInferenceLossThreads. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LanguageModelInference) Loss(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(languageModelInferenceLossMethod, x, nil, opts)
 }
@@ -26787,7 +26787,7 @@ func LanguageModelInferenceLossThreadsNone() CallOption {
 
 var languageModelInferenceNextBytesMethod = &methodInfo{name: "next_bytes", op: opTransform, fitOutput: 0, query: 23, takesY: false, noX: false, result: true}
 
-// NextBytes returns the Python method next_bytes on X: its outputs by name (next), each read once from the core's RESULT. Its keyword options: LanguageModelInferenceNextBytesLengths, LanguageModelInferenceNextBytesThreaded, LanguageModelInferenceNextBytesThreads.
+// NextBytes returns the Python method next_bytes on X: its outputs by name (next), each read once from the core's RESULT. Its keyword options: LanguageModelInferenceNextBytesLengths, LanguageModelInferenceNextBytesThreaded, LanguageModelInferenceNextBytesThreads. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LanguageModelInference) NextBytes(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(languageModelInferenceNextBytesMethod, x, nil, opts)
 }
@@ -29934,7 +29934,7 @@ func LogisticRegressionDeviceNone() Option {
 
 var logisticRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogisticRegression) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(logisticRegressionFitMethod, x, y, opts)
 	return err
@@ -29942,7 +29942,7 @@ func (e *LogisticRegression) Fit(x, y Array, opts ...CallOption) error {
 
 var logisticRegressionDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// DecisionFunction returns the Python method decision_function's output on X, one row per row of X.
+// DecisionFunction returns the Python method decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogisticRegression) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(logisticRegressionDecisionFunctionMethod, x, nil, opts)
 	if err != nil {
@@ -29953,14 +29953,14 @@ func (e *LogisticRegression) DecisionFunction(x Array, opts ...CallOption) (*Mat
 
 var logisticRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogisticRegression) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(logisticRegressionPredictMethod, x, nil, opts)
 }
 
 var logisticRegressionPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogisticRegression) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(logisticRegressionPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -29971,7 +29971,7 @@ func (e *LogisticRegression) PredictProba(x Array, opts ...CallOption) (*Matrix[
 
 var logisticRegressionPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
-// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X.
+// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogisticRegression) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(logisticRegressionPredictLogProbaMethod, x, nil, opts)
 	if err != nil {
@@ -29982,7 +29982,7 @@ func (e *LogisticRegression) PredictLogProba(x Array, opts ...CallOption) (*Matr
 
 var logisticRegressionScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogisticRegression) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(logisticRegressionScoreMethod, x, y, opts)
 }
@@ -30152,7 +30152,7 @@ func QNRegressorDeviceNone() Option {
 
 var qNRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *QNRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(qNRegressorFitMethod, x, y, opts)
 	return err
@@ -30160,7 +30160,7 @@ func (e *QNRegressor) Fit(x, y Array, opts ...CallOption) error {
 
 var qNRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *QNRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(qNRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -30171,7 +30171,7 @@ func (e *QNRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], er
 
 var qNRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *QNRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(qNRegressorScoreMethod, x, y, opts)
 }
@@ -30417,7 +30417,7 @@ func UMAPDeviceNone() Option {
 
 var uMAPFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *UMAP) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(uMAPFitMethod, x, y, opts)
 	return err
@@ -30425,7 +30425,7 @@ func (e *UMAP) Fit(x, y Array, opts ...CallOption) error {
 
 var uMAPFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several).
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *UMAP) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(uMAPFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -30436,7 +30436,7 @@ func (e *UMAP) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], e
 
 var uMAPTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *UMAP) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(uMAPTransformMethod, x, nil, opts)
 	if err != nil {
@@ -31832,7 +31832,7 @@ func GaussianMixtureDeviceNone() Option {
 
 var gaussianMixtureFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianMixture) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(gaussianMixtureFitMethod, x, nil, opts)
 	return err
@@ -31840,7 +31840,7 @@ func (e *GaussianMixture) Fit(x Array, opts ...CallOption) error {
 
 var gaussianMixtureFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 
-// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict).
+// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianMixture) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().fit(gaussianMixtureFitPredictMethod, x, nil, opts)
 	if err != nil {
@@ -31851,7 +31851,7 @@ func (e *GaussianMixture) FitPredict(x Array, opts ...CallOption) (*Matrix[int32
 
 var gaussianMixturePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianMixture) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().call(gaussianMixturePredictMethod, x, nil, opts)
 	if err != nil {
@@ -31862,7 +31862,7 @@ func (e *GaussianMixture) Predict(x Array, opts ...CallOption) (*Matrix[int32], 
 
 var gaussianMixturePredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianMixture) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(gaussianMixturePredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -31873,7 +31873,7 @@ func (e *GaussianMixture) PredictProba(x Array, opts ...CallOption) (*Matrix[flo
 
 var gaussianMixtureScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// ScoreSamples returns the Python method score_samples's output on X, one row per row of X.
+// ScoreSamples returns the Python method score_samples's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianMixture) ScoreSamples(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(gaussianMixtureScoreSamplesMethod, x, nil, opts)
 	if err != nil {
@@ -31884,21 +31884,21 @@ func (e *GaussianMixture) ScoreSamples(x Array, opts ...CallOption) (*Matrix[flo
 
 var gaussianMixtureScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Score returns the Python method score on X.
+// Score returns the Python method score on X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianMixture) Score(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(gaussianMixtureScoreMethod, x, nil, opts)
 }
 
 var gaussianMixtureBicMethod = &methodInfo{name: "bic", op: opScore, fitOutput: 0, query: 71, takesY: false, noX: false, result: false}
 
-// Bic returns the Python method bic on X.
+// Bic returns the Python method bic on X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianMixture) Bic(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(gaussianMixtureBicMethod, x, nil, opts)
 }
 
 var gaussianMixtureAicMethod = &methodInfo{name: "aic", op: opScore, fitOutput: 0, query: 72, takesY: false, noX: false, result: false}
 
-// Aic returns the Python method aic on X.
+// Aic returns the Python method aic on X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianMixture) Aic(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(gaussianMixtureAicMethod, x, nil, opts)
 }
@@ -32150,7 +32150,7 @@ func MLPRegressorDeviceNone() Option {
 
 var mLPRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MLPRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(mLPRegressorFitMethod, x, y, opts)
 	return err
@@ -32158,7 +32158,7 @@ func (e *MLPRegressor) Fit(x, y Array, opts ...CallOption) error {
 
 var mLPRegressorPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the targets (one column per target where the estimator takes several).
+// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MLPRegressor) PartialFit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(mLPRegressorPartialFitMethod, x, y, opts)
 	return err
@@ -32166,7 +32166,7 @@ func (e *MLPRegressor) PartialFit(x, y Array, opts ...CallOption) error {
 
 var mLPRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MLPRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(mLPRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -32177,7 +32177,7 @@ func (e *MLPRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], e
 
 var mLPRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MLPRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(mLPRegressorScoreMethod, x, y, opts)
 }
@@ -32422,7 +32422,7 @@ func MLPClassifierDeviceNone() Option {
 
 var mLPClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MLPClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(mLPClassifierFitMethod, x, y, opts)
 	return err
@@ -32430,7 +32430,7 @@ func (e *MLPClassifier) Fit(x, y Array, opts ...CallOption) error {
 
 var mLPClassifierPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. Classes gives every class at the first call (Python's classes=).
+// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. Classes gives every class at the first call (Python's classes=). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MLPClassifier) PartialFit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(mLPClassifierPartialFitMethod, x, y, opts)
 	return err
@@ -32438,14 +32438,14 @@ func (e *MLPClassifier) PartialFit(x, y Array, opts ...CallOption) error {
 
 var mLPClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MLPClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(mLPClassifierPredictMethod, x, nil, opts)
 }
 
 var mLPClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MLPClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(mLPClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -32456,7 +32456,7 @@ func (e *MLPClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float
 
 var mLPClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MLPClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(mLPClassifierScoreMethod, x, y, opts)
 }
@@ -32601,7 +32601,7 @@ func GaussianNBDeviceNone() Option {
 
 var gaussianNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianNB) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(gaussianNBFitMethod, x, y, opts)
 	return err
@@ -32609,7 +32609,7 @@ func (e *GaussianNB) Fit(x, y Array, opts ...CallOption) error {
 
 var gaussianNBPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Classes gives every class at the first call (Python's classes=).
+// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Classes gives every class at the first call (Python's classes=). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianNB) PartialFit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(gaussianNBPartialFitMethod, x, y, opts)
 	return err
@@ -32617,14 +32617,14 @@ func (e *GaussianNB) PartialFit(x, y Array, opts ...CallOption) error {
 
 var gaussianNBPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianNB) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(gaussianNBPredictMethod, x, nil, opts)
 }
 
 var gaussianNBPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianNB) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(gaussianNBPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -32635,7 +32635,7 @@ func (e *GaussianNB) PredictProba(x Array, opts ...CallOption) (*Matrix[float32]
 
 var gaussianNBPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
-// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X.
+// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianNB) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(gaussianNBPredictLogProbaMethod, x, nil, opts)
 	if err != nil {
@@ -32646,7 +32646,7 @@ func (e *GaussianNB) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float
 
 var gaussianNBPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: false}
 
-// PredictJointLogProba returns the Python method predict_joint_log_proba's output on X, one row per row of X.
+// PredictJointLogProba returns the Python method predict_joint_log_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianNB) PredictJointLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(gaussianNBPredictJointLogProbaMethod, x, nil, opts)
 	if err != nil {
@@ -32657,7 +32657,7 @@ func (e *GaussianNB) PredictJointLogProba(x Array, opts ...CallOption) (*Matrix[
 
 var gaussianNBScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianNB) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(gaussianNBScoreMethod, x, y, opts)
 }
@@ -32777,7 +32777,7 @@ func MultinomialNBDeviceNone() Option {
 
 var multinomialNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MultinomialNB) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(multinomialNBFitMethod, x, y, opts)
 	return err
@@ -32785,7 +32785,7 @@ func (e *MultinomialNB) Fit(x, y Array, opts ...CallOption) error {
 
 var multinomialNBPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Classes gives every class at the first call (Python's classes=).
+// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Classes gives every class at the first call (Python's classes=). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MultinomialNB) PartialFit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(multinomialNBPartialFitMethod, x, y, opts)
 	return err
@@ -32793,14 +32793,14 @@ func (e *MultinomialNB) PartialFit(x, y Array, opts ...CallOption) error {
 
 var multinomialNBPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MultinomialNB) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(multinomialNBPredictMethod, x, nil, opts)
 }
 
 var multinomialNBPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MultinomialNB) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(multinomialNBPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -32811,7 +32811,7 @@ func (e *MultinomialNB) PredictProba(x Array, opts ...CallOption) (*Matrix[float
 
 var multinomialNBPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
-// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X.
+// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MultinomialNB) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(multinomialNBPredictLogProbaMethod, x, nil, opts)
 	if err != nil {
@@ -32822,7 +32822,7 @@ func (e *MultinomialNB) PredictLogProba(x Array, opts ...CallOption) (*Matrix[fl
 
 var multinomialNBPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: false}
 
-// PredictJointLogProba returns the Python method predict_joint_log_proba's output on X, one row per row of X.
+// PredictJointLogProba returns the Python method predict_joint_log_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MultinomialNB) PredictJointLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(multinomialNBPredictJointLogProbaMethod, x, nil, opts)
 	if err != nil {
@@ -32833,7 +32833,7 @@ func (e *MultinomialNB) PredictJointLogProba(x Array, opts ...CallOption) (*Matr
 
 var multinomialNBScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MultinomialNB) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(multinomialNBScoreMethod, x, y, opts)
 }
@@ -32958,7 +32958,7 @@ func BernoulliNBDeviceNone() Option {
 
 var bernoulliNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BernoulliNB) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(bernoulliNBFitMethod, x, y, opts)
 	return err
@@ -32966,7 +32966,7 @@ func (e *BernoulliNB) Fit(x, y Array, opts ...CallOption) error {
 
 var bernoulliNBPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Classes gives every class at the first call (Python's classes=).
+// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Classes gives every class at the first call (Python's classes=). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BernoulliNB) PartialFit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(bernoulliNBPartialFitMethod, x, y, opts)
 	return err
@@ -32974,14 +32974,14 @@ func (e *BernoulliNB) PartialFit(x, y Array, opts ...CallOption) error {
 
 var bernoulliNBPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BernoulliNB) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(bernoulliNBPredictMethod, x, nil, opts)
 }
 
 var bernoulliNBPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BernoulliNB) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(bernoulliNBPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -32992,7 +32992,7 @@ func (e *BernoulliNB) PredictProba(x Array, opts ...CallOption) (*Matrix[float32
 
 var bernoulliNBPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
-// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X.
+// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BernoulliNB) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(bernoulliNBPredictLogProbaMethod, x, nil, opts)
 	if err != nil {
@@ -33003,7 +33003,7 @@ func (e *BernoulliNB) PredictLogProba(x Array, opts ...CallOption) (*Matrix[floa
 
 var bernoulliNBPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: false}
 
-// PredictJointLogProba returns the Python method predict_joint_log_proba's output on X, one row per row of X.
+// PredictJointLogProba returns the Python method predict_joint_log_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BernoulliNB) PredictJointLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(bernoulliNBPredictJointLogProbaMethod, x, nil, opts)
 	if err != nil {
@@ -33014,7 +33014,7 @@ func (e *BernoulliNB) PredictJointLogProba(x Array, opts ...CallOption) (*Matrix
 
 var bernoulliNBScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BernoulliNB) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(bernoulliNBScoreMethod, x, y, opts)
 }
@@ -33134,7 +33134,7 @@ func ComplementNBDeviceNone() Option {
 
 var complementNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ComplementNB) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(complementNBFitMethod, x, y, opts)
 	return err
@@ -33142,7 +33142,7 @@ func (e *ComplementNB) Fit(x, y Array, opts ...CallOption) error {
 
 var complementNBPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Classes gives every class at the first call (Python's classes=).
+// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Classes gives every class at the first call (Python's classes=). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ComplementNB) PartialFit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(complementNBPartialFitMethod, x, y, opts)
 	return err
@@ -33150,14 +33150,14 @@ func (e *ComplementNB) PartialFit(x, y Array, opts ...CallOption) error {
 
 var complementNBPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ComplementNB) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(complementNBPredictMethod, x, nil, opts)
 }
 
 var complementNBPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ComplementNB) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(complementNBPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -33168,7 +33168,7 @@ func (e *ComplementNB) PredictProba(x Array, opts ...CallOption) (*Matrix[float3
 
 var complementNBPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
-// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X.
+// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ComplementNB) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(complementNBPredictLogProbaMethod, x, nil, opts)
 	if err != nil {
@@ -33179,7 +33179,7 @@ func (e *ComplementNB) PredictLogProba(x Array, opts ...CallOption) (*Matrix[flo
 
 var complementNBPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: false}
 
-// PredictJointLogProba returns the Python method predict_joint_log_proba's output on X, one row per row of X.
+// PredictJointLogProba returns the Python method predict_joint_log_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ComplementNB) PredictJointLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(complementNBPredictJointLogProbaMethod, x, nil, opts)
 	if err != nil {
@@ -33190,7 +33190,7 @@ func (e *ComplementNB) PredictJointLogProba(x Array, opts ...CallOption) (*Matri
 
 var complementNBScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ComplementNB) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(complementNBScoreMethod, x, y, opts)
 }
@@ -33310,7 +33310,7 @@ func CategoricalNBDeviceNone() Option {
 
 var categoricalNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CategoricalNB) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(categoricalNBFitMethod, x, y, opts)
 	return err
@@ -33318,7 +33318,7 @@ func (e *CategoricalNB) Fit(x, y Array, opts ...CallOption) error {
 
 var categoricalNBPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Classes gives every class at the first call (Python's classes=).
+// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Classes gives every class at the first call (Python's classes=). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CategoricalNB) PartialFit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(categoricalNBPartialFitMethod, x, y, opts)
 	return err
@@ -33326,14 +33326,14 @@ func (e *CategoricalNB) PartialFit(x, y Array, opts ...CallOption) error {
 
 var categoricalNBPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CategoricalNB) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(categoricalNBPredictMethod, x, nil, opts)
 }
 
 var categoricalNBPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CategoricalNB) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(categoricalNBPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -33344,7 +33344,7 @@ func (e *CategoricalNB) PredictProba(x Array, opts ...CallOption) (*Matrix[float
 
 var categoricalNBPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
-// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X.
+// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CategoricalNB) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(categoricalNBPredictLogProbaMethod, x, nil, opts)
 	if err != nil {
@@ -33355,7 +33355,7 @@ func (e *CategoricalNB) PredictLogProba(x Array, opts ...CallOption) (*Matrix[fl
 
 var categoricalNBPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: false}
 
-// PredictJointLogProba returns the Python method predict_joint_log_proba's output on X, one row per row of X.
+// PredictJointLogProba returns the Python method predict_joint_log_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CategoricalNB) PredictJointLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(categoricalNBPredictJointLogProbaMethod, x, nil, opts)
 	if err != nil {
@@ -33366,7 +33366,7 @@ func (e *CategoricalNB) PredictJointLogProba(x Array, opts ...CallOption) (*Matr
 
 var categoricalNBScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CategoricalNB) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(categoricalNBScoreMethod, x, y, opts)
 }
@@ -33522,7 +33522,7 @@ func NearestNeighborsDeviceNone() Option {
 
 var nearestNeighborsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *NearestNeighbors) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(nearestNeighborsFitMethod, x, nil, opts)
 	return err
@@ -33530,7 +33530,7 @@ func (e *NearestNeighbors) Fit(x Array, opts ...CallOption) error {
 
 var nearestNeighborsKneighborsMethod = &methodInfo{name: "kneighbors", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}}
 
-// Kneighbors returns the Python method kneighbors on X: distances (F32), indices (I64), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: NearestNeighborsKneighborsNNeighbors, NearestNeighborsKneighborsReturnDistance.
+// Kneighbors returns the Python method kneighbors on X: distances (F32), indices (I64), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: NearestNeighborsKneighborsNNeighbors, NearestNeighborsKneighborsReturnDistance. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *NearestNeighbors) Kneighbors(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int64], err error) {
 	out, err := e.base().callTuple(nearestNeighborsKneighborsMethod, x, nil, opts)
 	if err != nil {
@@ -33562,7 +33562,7 @@ func NearestNeighborsKneighborsReturnDistance(v bool) CallOption {
 
 var nearestNeighborsRadiusNeighborsMethod = &methodInfo{name: "radius_neighbors", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: false, result: true}
 
-// RadiusNeighbors returns the Python method radius_neighbors on X: its outputs by name (indptr, indices, distances), each read once from the core's RESULT. Its keyword options: NearestNeighborsRadiusNeighborsRadius, NearestNeighborsRadiusNeighborsReturnDistance, NearestNeighborsRadiusNeighborsSortResults.
+// RadiusNeighbors returns the Python method radius_neighbors on X: its outputs by name (indptr, indices, distances), each read once from the core's RESULT. Its keyword options: NearestNeighborsRadiusNeighborsRadius, NearestNeighborsRadiusNeighborsReturnDistance, NearestNeighborsRadiusNeighborsSortResults. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *NearestNeighbors) RadiusNeighbors(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(nearestNeighborsRadiusNeighborsMethod, x, nil, opts)
 }
@@ -33589,7 +33589,7 @@ func NearestNeighborsRadiusNeighborsSortResults(v bool) CallOption {
 
 var nearestNeighborsRadiusNeighborsGraphMethod = &methodInfo{name: "radius_neighbors_graph", op: opPredict, fitOutput: 0, query: 9, takesY: false, noX: false, result: true}
 
-// RadiusNeighborsGraph returns the Python method radius_neighbors_graph on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. Its keyword options: NearestNeighborsRadiusNeighborsGraphRadius, NearestNeighborsRadiusNeighborsGraphMode, NearestNeighborsRadiusNeighborsGraphSortResults.
+// RadiusNeighborsGraph returns the Python method radius_neighbors_graph on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. Its keyword options: NearestNeighborsRadiusNeighborsGraphRadius, NearestNeighborsRadiusNeighborsGraphMode, NearestNeighborsRadiusNeighborsGraphSortResults. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *NearestNeighbors) RadiusNeighborsGraph(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(nearestNeighborsRadiusNeighborsGraphMethod, x, nil, opts)
 }
@@ -33755,7 +33755,7 @@ func KNeighborsClassifierDeviceNone() Option {
 
 var kNeighborsClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KNeighborsClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(kNeighborsClassifierFitMethod, x, y, opts)
 	return err
@@ -33763,14 +33763,14 @@ func (e *KNeighborsClassifier) Fit(x, y Array, opts ...CallOption) error {
 
 var kNeighborsClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KNeighborsClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(kNeighborsClassifierPredictMethod, x, nil, opts)
 }
 
 var kNeighborsClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KNeighborsClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(kNeighborsClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -33781,14 +33781,14 @@ func (e *KNeighborsClassifier) PredictProba(x Array, opts ...CallOption) (*Matri
 
 var kNeighborsClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KNeighborsClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(kNeighborsClassifierScoreMethod, x, y, opts)
 }
 
 var kNeighborsClassifierKneighborsMethod = &methodInfo{name: "kneighbors", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}}
 
-// Kneighbors returns the Python method kneighbors on X: distances (F32), indices (I64), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: KNeighborsClassifierKneighborsNNeighbors, KNeighborsClassifierKneighborsReturnDistance.
+// Kneighbors returns the Python method kneighbors on X: distances (F32), indices (I64), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: KNeighborsClassifierKneighborsNNeighbors, KNeighborsClassifierKneighborsReturnDistance. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KNeighborsClassifier) Kneighbors(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int64], err error) {
 	out, err := e.base().callTuple(kNeighborsClassifierKneighborsMethod, x, nil, opts)
 	if err != nil {
@@ -33820,7 +33820,7 @@ func KNeighborsClassifierKneighborsReturnDistance(v bool) CallOption {
 
 var kNeighborsClassifierRadiusNeighborsMethod = &methodInfo{name: "radius_neighbors", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: false, result: true}
 
-// RadiusNeighbors returns the Python method radius_neighbors on X: its outputs by name (indptr, indices, distances), each read once from the core's RESULT. Its keyword options: KNeighborsClassifierRadiusNeighborsRadius, KNeighborsClassifierRadiusNeighborsReturnDistance, KNeighborsClassifierRadiusNeighborsSortResults.
+// RadiusNeighbors returns the Python method radius_neighbors on X: its outputs by name (indptr, indices, distances), each read once from the core's RESULT. Its keyword options: KNeighborsClassifierRadiusNeighborsRadius, KNeighborsClassifierRadiusNeighborsReturnDistance, KNeighborsClassifierRadiusNeighborsSortResults. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KNeighborsClassifier) RadiusNeighbors(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(kNeighborsClassifierRadiusNeighborsMethod, x, nil, opts)
 }
@@ -33847,7 +33847,7 @@ func KNeighborsClassifierRadiusNeighborsSortResults(v bool) CallOption {
 
 var kNeighborsClassifierRadiusNeighborsGraphMethod = &methodInfo{name: "radius_neighbors_graph", op: opPredict, fitOutput: 0, query: 9, takesY: false, noX: false, result: true}
 
-// RadiusNeighborsGraph returns the Python method radius_neighbors_graph on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. Its keyword options: KNeighborsClassifierRadiusNeighborsGraphRadius, KNeighborsClassifierRadiusNeighborsGraphMode, KNeighborsClassifierRadiusNeighborsGraphSortResults.
+// RadiusNeighborsGraph returns the Python method radius_neighbors_graph on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. Its keyword options: KNeighborsClassifierRadiusNeighborsGraphRadius, KNeighborsClassifierRadiusNeighborsGraphMode, KNeighborsClassifierRadiusNeighborsGraphSortResults. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KNeighborsClassifier) RadiusNeighborsGraph(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(kNeighborsClassifierRadiusNeighborsGraphMethod, x, nil, opts)
 }
@@ -34018,7 +34018,7 @@ func KNeighborsRegressorDeviceNone() Option {
 
 var kNeighborsRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KNeighborsRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(kNeighborsRegressorFitMethod, x, y, opts)
 	return err
@@ -34026,7 +34026,7 @@ func (e *KNeighborsRegressor) Fit(x, y Array, opts ...CallOption) error {
 
 var kNeighborsRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KNeighborsRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(kNeighborsRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -34037,14 +34037,14 @@ func (e *KNeighborsRegressor) Predict(x Array, opts ...CallOption) (*Matrix[floa
 
 var kNeighborsRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KNeighborsRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(kNeighborsRegressorScoreMethod, x, y, opts)
 }
 
 var kNeighborsRegressorKneighborsMethod = &methodInfo{name: "kneighbors", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}}
 
-// Kneighbors returns the Python method kneighbors on X: distances (F32), indices (I64), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: KNeighborsRegressorKneighborsNNeighbors, KNeighborsRegressorKneighborsReturnDistance.
+// Kneighbors returns the Python method kneighbors on X: distances (F32), indices (I64), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: KNeighborsRegressorKneighborsNNeighbors, KNeighborsRegressorKneighborsReturnDistance. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KNeighborsRegressor) Kneighbors(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int64], err error) {
 	out, err := e.base().callTuple(kNeighborsRegressorKneighborsMethod, x, nil, opts)
 	if err != nil {
@@ -34076,7 +34076,7 @@ func KNeighborsRegressorKneighborsReturnDistance(v bool) CallOption {
 
 var kNeighborsRegressorRadiusNeighborsMethod = &methodInfo{name: "radius_neighbors", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: false, result: true}
 
-// RadiusNeighbors returns the Python method radius_neighbors on X: its outputs by name (indptr, indices, distances), each read once from the core's RESULT. Its keyword options: KNeighborsRegressorRadiusNeighborsRadius, KNeighborsRegressorRadiusNeighborsReturnDistance, KNeighborsRegressorRadiusNeighborsSortResults.
+// RadiusNeighbors returns the Python method radius_neighbors on X: its outputs by name (indptr, indices, distances), each read once from the core's RESULT. Its keyword options: KNeighborsRegressorRadiusNeighborsRadius, KNeighborsRegressorRadiusNeighborsReturnDistance, KNeighborsRegressorRadiusNeighborsSortResults. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KNeighborsRegressor) RadiusNeighbors(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(kNeighborsRegressorRadiusNeighborsMethod, x, nil, opts)
 }
@@ -34103,7 +34103,7 @@ func KNeighborsRegressorRadiusNeighborsSortResults(v bool) CallOption {
 
 var kNeighborsRegressorRadiusNeighborsGraphMethod = &methodInfo{name: "radius_neighbors_graph", op: opPredict, fitOutput: 0, query: 9, takesY: false, noX: false, result: true}
 
-// RadiusNeighborsGraph returns the Python method radius_neighbors_graph on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. Its keyword options: KNeighborsRegressorRadiusNeighborsGraphRadius, KNeighborsRegressorRadiusNeighborsGraphMode, KNeighborsRegressorRadiusNeighborsGraphSortResults.
+// RadiusNeighborsGraph returns the Python method radius_neighbors_graph on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. Its keyword options: KNeighborsRegressorRadiusNeighborsGraphRadius, KNeighborsRegressorRadiusNeighborsGraphMode, KNeighborsRegressorRadiusNeighborsGraphSortResults. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KNeighborsRegressor) RadiusNeighborsGraph(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(kNeighborsRegressorRadiusNeighborsGraphMethod, x, nil, opts)
 }
@@ -34239,7 +34239,7 @@ func RadiusNeighborsDeviceNone() Option {
 
 var radiusNeighborsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RadiusNeighbors) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(radiusNeighborsFitMethod, x, nil, opts)
 	return err
@@ -34247,7 +34247,7 @@ func (e *RadiusNeighbors) Fit(x Array, opts ...CallOption) error {
 
 var radiusNeighborsRadiusNeighborsMethod = &methodInfo{name: "radius_neighbors", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: false, result: true}
 
-// RadiusNeighbors returns the Python method radius_neighbors on X: its outputs by name (indptr, indices, distances), each read once from the core's RESULT. Its keyword options: RadiusNeighborsRadiusNeighborsRadius, RadiusNeighborsRadiusNeighborsReturnDistance, RadiusNeighborsRadiusNeighborsSortResults.
+// RadiusNeighbors returns the Python method radius_neighbors on X: its outputs by name (indptr, indices, distances), each read once from the core's RESULT. Its keyword options: RadiusNeighborsRadiusNeighborsRadius, RadiusNeighborsRadiusNeighborsReturnDistance, RadiusNeighborsRadiusNeighborsSortResults. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RadiusNeighbors) RadiusNeighbors(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(radiusNeighborsRadiusNeighborsMethod, x, nil, opts)
 }
@@ -34392,7 +34392,7 @@ func RadiusNeighborsClassifierDeviceNone() Option {
 
 var radiusNeighborsClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RadiusNeighborsClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(radiusNeighborsClassifierFitMethod, x, y, opts)
 	return err
@@ -34400,14 +34400,14 @@ func (e *RadiusNeighborsClassifier) Fit(x, y Array, opts ...CallOption) error {
 
 var radiusNeighborsClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RadiusNeighborsClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(radiusNeighborsClassifierPredictMethod, x, nil, opts)
 }
 
 var radiusNeighborsClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RadiusNeighborsClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(radiusNeighborsClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -34418,14 +34418,14 @@ func (e *RadiusNeighborsClassifier) PredictProba(x Array, opts ...CallOption) (*
 
 var radiusNeighborsClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RadiusNeighborsClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(radiusNeighborsClassifierScoreMethod, x, y, opts)
 }
 
 var radiusNeighborsClassifierRadiusNeighborsMethod = &methodInfo{name: "radius_neighbors", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: false, result: true}
 
-// RadiusNeighbors returns the Python method radius_neighbors on X: its outputs by name (indptr, indices, distances), each read once from the core's RESULT. Its keyword options: RadiusNeighborsClassifierRadiusNeighborsRadius, RadiusNeighborsClassifierRadiusNeighborsReturnDistance, RadiusNeighborsClassifierRadiusNeighborsSortResults.
+// RadiusNeighbors returns the Python method radius_neighbors on X: its outputs by name (indptr, indices, distances), each read once from the core's RESULT. Its keyword options: RadiusNeighborsClassifierRadiusNeighborsRadius, RadiusNeighborsClassifierRadiusNeighborsReturnDistance, RadiusNeighborsClassifierRadiusNeighborsSortResults. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RadiusNeighborsClassifier) RadiusNeighbors(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(radiusNeighborsClassifierRadiusNeighborsMethod, x, nil, opts)
 }
@@ -34452,7 +34452,7 @@ func RadiusNeighborsClassifierRadiusNeighborsSortResults(v bool) CallOption {
 
 var radiusNeighborsClassifierRadiusNeighborsGraphMethod = &methodInfo{name: "radius_neighbors_graph", op: opPredict, fitOutput: 0, query: 9, takesY: false, noX: false, result: true}
 
-// RadiusNeighborsGraph returns the Python method radius_neighbors_graph on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. Its keyword options: RadiusNeighborsClassifierRadiusNeighborsGraphRadius, RadiusNeighborsClassifierRadiusNeighborsGraphMode, RadiusNeighborsClassifierRadiusNeighborsGraphSortResults.
+// RadiusNeighborsGraph returns the Python method radius_neighbors_graph on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. Its keyword options: RadiusNeighborsClassifierRadiusNeighborsGraphRadius, RadiusNeighborsClassifierRadiusNeighborsGraphMode, RadiusNeighborsClassifierRadiusNeighborsGraphSortResults. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RadiusNeighborsClassifier) RadiusNeighborsGraph(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(radiusNeighborsClassifierRadiusNeighborsGraphMethod, x, nil, opts)
 }
@@ -34607,7 +34607,7 @@ func RadiusNeighborsRegressorDeviceNone() Option {
 
 var radiusNeighborsRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RadiusNeighborsRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(radiusNeighborsRegressorFitMethod, x, y, opts)
 	return err
@@ -34615,7 +34615,7 @@ func (e *RadiusNeighborsRegressor) Fit(x, y Array, opts ...CallOption) error {
 
 var radiusNeighborsRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RadiusNeighborsRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(radiusNeighborsRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -34626,14 +34626,14 @@ func (e *RadiusNeighborsRegressor) Predict(x Array, opts ...CallOption) (*Matrix
 
 var radiusNeighborsRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RadiusNeighborsRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(radiusNeighborsRegressorScoreMethod, x, y, opts)
 }
 
 var radiusNeighborsRegressorRadiusNeighborsMethod = &methodInfo{name: "radius_neighbors", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: false, result: true}
 
-// RadiusNeighbors returns the Python method radius_neighbors on X: its outputs by name (indptr, indices, distances), each read once from the core's RESULT. Its keyword options: RadiusNeighborsRegressorRadiusNeighborsRadius, RadiusNeighborsRegressorRadiusNeighborsReturnDistance, RadiusNeighborsRegressorRadiusNeighborsSortResults.
+// RadiusNeighbors returns the Python method radius_neighbors on X: its outputs by name (indptr, indices, distances), each read once from the core's RESULT. Its keyword options: RadiusNeighborsRegressorRadiusNeighborsRadius, RadiusNeighborsRegressorRadiusNeighborsReturnDistance, RadiusNeighborsRegressorRadiusNeighborsSortResults. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RadiusNeighborsRegressor) RadiusNeighbors(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(radiusNeighborsRegressorRadiusNeighborsMethod, x, nil, opts)
 }
@@ -34660,7 +34660,7 @@ func RadiusNeighborsRegressorRadiusNeighborsSortResults(v bool) CallOption {
 
 var radiusNeighborsRegressorRadiusNeighborsGraphMethod = &methodInfo{name: "radius_neighbors_graph", op: opPredict, fitOutput: 0, query: 9, takesY: false, noX: false, result: true}
 
-// RadiusNeighborsGraph returns the Python method radius_neighbors_graph on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. Its keyword options: RadiusNeighborsRegressorRadiusNeighborsGraphRadius, RadiusNeighborsRegressorRadiusNeighborsGraphMode, RadiusNeighborsRegressorRadiusNeighborsGraphSortResults.
+// RadiusNeighborsGraph returns the Python method radius_neighbors_graph on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. Its keyword options: RadiusNeighborsRegressorRadiusNeighborsGraphRadius, RadiusNeighborsRegressorRadiusNeighborsGraphMode, RadiusNeighborsRegressorRadiusNeighborsGraphSortResults. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RadiusNeighborsRegressor) RadiusNeighborsGraph(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(radiusNeighborsRegressorRadiusNeighborsGraphMethod, x, nil, opts)
 }
@@ -34801,7 +34801,7 @@ func IVFIndexDeviceNone() Option {
 
 var iVFIndexFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IVFIndex) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(iVFIndexFitMethod, x, nil, opts)
 	return err
@@ -34809,7 +34809,7 @@ func (e *IVFIndex) Fit(x Array, opts ...CallOption) error {
 
 var iVFIndexSearchMethod = &methodInfo{name: "search", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}}
 
-// Search returns the Python method search on X: distances (F32), indices (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
+// Search returns the Python method search on X: distances (F32), indices (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IVFIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int32], err error) {
 	out, err := e.base().callTuple(iVFIndexSearchMethod, x, nil, opts)
 	if err != nil {
@@ -34826,7 +34826,7 @@ func (e *IVFIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 
 
 var iVFIndexExtendMethod = &methodInfo{name: "extend", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Extend updates the model with one more batch on X (the Python method extend).
+// Extend updates the model with one more batch on X (the Python method extend). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IVFIndex) Extend(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(iVFIndexExtendMethod, x, nil, opts)
 	return err
@@ -35187,7 +35187,7 @@ func NonlinearMixedEffectsDoseParametersNone() Option {
 
 var nonlinearMixedEffectsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: NonlinearMixedEffectsFitAMT, NonlinearMixedEffectsFitEVID, NonlinearMixedEffectsFitMDV, NonlinearMixedEffectsFitRATE, NonlinearMixedEffectsFitCMT, NonlinearMixedEffectsFitSS, NonlinearMixedEffectsFitII, NonlinearMixedEffectsFitADDL, NonlinearMixedEffectsFitCOV.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: NonlinearMixedEffectsFitAMT, NonlinearMixedEffectsFitEVID, NonlinearMixedEffectsFitMDV, NonlinearMixedEffectsFitRATE, NonlinearMixedEffectsFitCMT, NonlinearMixedEffectsFitSS, NonlinearMixedEffectsFitII, NonlinearMixedEffectsFitADDL, NonlinearMixedEffectsFitCOV. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *NonlinearMixedEffects) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(nonlinearMixedEffectsFitMethod, x, y, opts)
 	return err
@@ -35285,7 +35285,7 @@ func NonlinearMixedEffectsFitCOVNone() CallOption {
 
 var nonlinearMixedEffectsPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: NonlinearMixedEffectsPredictAMT, NonlinearMixedEffectsPredictEVID, NonlinearMixedEffectsPredictMDV, NonlinearMixedEffectsPredictRATE, NonlinearMixedEffectsPredictCMT, NonlinearMixedEffectsPredictSS, NonlinearMixedEffectsPredictII, NonlinearMixedEffectsPredictADDL, NonlinearMixedEffectsPredictCOV, NonlinearMixedEffectsPredictKind.
+// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: NonlinearMixedEffectsPredictAMT, NonlinearMixedEffectsPredictEVID, NonlinearMixedEffectsPredictMDV, NonlinearMixedEffectsPredictRATE, NonlinearMixedEffectsPredictCMT, NonlinearMixedEffectsPredictSS, NonlinearMixedEffectsPredictII, NonlinearMixedEffectsPredictADDL, NonlinearMixedEffectsPredictCOV, NonlinearMixedEffectsPredictKind. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *NonlinearMixedEffects) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(nonlinearMixedEffectsPredictMethod, x, nil, opts)
 	if err != nil {
@@ -35391,7 +35391,7 @@ func NonlinearMixedEffectsPredictKind(v string) CallOption {
 
 var nonlinearMixedEffectsSimulateMethod = &methodInfo{name: "simulate", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: false, result: false}
 
-// Simulate returns the Python method simulate's output on X, one row per row of X. Its keyword options: NonlinearMixedEffectsSimulateAMT, NonlinearMixedEffectsSimulateEVID, NonlinearMixedEffectsSimulateMDV, NonlinearMixedEffectsSimulateRATE, NonlinearMixedEffectsSimulateCMT, NonlinearMixedEffectsSimulateSS, NonlinearMixedEffectsSimulateII, NonlinearMixedEffectsSimulateADDL, NonlinearMixedEffectsSimulateCOV, NonlinearMixedEffectsSimulateSeed, NonlinearMixedEffectsSimulateNReplicates.
+// Simulate returns the Python method simulate's output on X, one row per row of X. Its keyword options: NonlinearMixedEffectsSimulateAMT, NonlinearMixedEffectsSimulateEVID, NonlinearMixedEffectsSimulateMDV, NonlinearMixedEffectsSimulateRATE, NonlinearMixedEffectsSimulateCMT, NonlinearMixedEffectsSimulateSS, NonlinearMixedEffectsSimulateII, NonlinearMixedEffectsSimulateADDL, NonlinearMixedEffectsSimulateCOV, NonlinearMixedEffectsSimulateSeed, NonlinearMixedEffectsSimulateNReplicates. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *NonlinearMixedEffects) Simulate(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(nonlinearMixedEffectsSimulateMethod, x, nil, opts)
 	if err != nil {
@@ -35813,7 +35813,7 @@ func Mamba1BlockDeviceNone() Option {
 
 var mamba1BlockForwardMethod = &methodInfo{name: "forward", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: false, result: false}
 
-// Forward returns the Python method forward's output on X, one row per row of X. Its keyword options: Mamba1BlockForwardState, Mamba1BlockForwardLengths.
+// Forward returns the Python method forward's output on X, one row per row of X. Its keyword options: Mamba1BlockForwardState, Mamba1BlockForwardLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Mamba1Block) Forward(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(mamba1BlockForwardMethod, x, nil, opts)
 	if err != nil {
@@ -35839,7 +35839,7 @@ func Mamba1BlockForwardLengths(v Value) CallOption {
 
 var mamba1BlockStepMethod = &methodInfo{name: "step", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
-// Step returns the Python method step's output on X, one row per row of X. Its keyword options: Mamba1BlockStepState.
+// Step returns the Python method step's output on X, one row per row of X. Its keyword options: Mamba1BlockStepState. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Mamba1Block) Step(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(mamba1BlockStepMethod, x, nil, opts)
 	if err != nil {
@@ -35855,7 +35855,7 @@ func Mamba1BlockStepState(v Estimator) CallOption {
 
 var mamba1BlockBackwardMethod = &methodInfo{name: "backward", op: opTransform, fitOutput: 0, query: 2, takesY: true, noX: false, result: true}
 
-// Backward returns the Python method backward on X and y: its outputs by name (x, norm.weight, in_proj.weight, conv1d.weight, conv1d.bias, x_proj.weight, dt_proj.weight, dt_proj.bias, A_log, D, out_proj.weight), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several).
+// Backward returns the Python method backward on X and y: its outputs by name (x, norm.weight, in_proj.weight, conv1d.weight, conv1d.bias, x_proj.weight, dt_proj.weight, dt_proj.bias, A_log, D, out_proj.weight), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Mamba1Block) Backward(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(mamba1BlockBackwardMethod, x, y, opts)
 }
@@ -35991,7 +35991,7 @@ func Mamba2BlockDeviceNone() Option {
 
 var mamba2BlockForwardMethod = &methodInfo{name: "forward", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: false, result: false}
 
-// Forward returns the Python method forward's output on X, one row per row of X. Its keyword options: Mamba2BlockForwardState, Mamba2BlockForwardLengths.
+// Forward returns the Python method forward's output on X, one row per row of X. Its keyword options: Mamba2BlockForwardState, Mamba2BlockForwardLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Mamba2Block) Forward(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(mamba2BlockForwardMethod, x, nil, opts)
 	if err != nil {
@@ -36017,7 +36017,7 @@ func Mamba2BlockForwardLengths(v Value) CallOption {
 
 var mamba2BlockStepMethod = &methodInfo{name: "step", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
-// Step returns the Python method step's output on X, one row per row of X. Its keyword options: Mamba2BlockStepState.
+// Step returns the Python method step's output on X, one row per row of X. Its keyword options: Mamba2BlockStepState. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Mamba2Block) Step(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(mamba2BlockStepMethod, x, nil, opts)
 	if err != nil {
@@ -36033,7 +36033,7 @@ func Mamba2BlockStepState(v Estimator) CallOption {
 
 var mamba2BlockBackwardMethod = &methodInfo{name: "backward", op: opTransform, fitOutput: 0, query: 2, takesY: true, noX: false, result: true}
 
-// Backward returns the Python method backward on X and y: its outputs by name (x, block_norm.weight, in_proj.weight, conv1d.weight, conv1d.bias, dt_bias, A_log, D, norm.weight, out_proj.weight), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several).
+// Backward returns the Python method backward on X and y: its outputs by name (x, block_norm.weight, in_proj.weight, conv1d.weight, conv1d.bias, dt_bias, A_log, D, norm.weight, out_proj.weight), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Mamba2Block) Backward(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(mamba2BlockBackwardMethod, x, y, opts)
 }
@@ -36159,7 +36159,7 @@ func Mamba3BlockDeviceNone() Option {
 
 var mamba3BlockForwardMethod = &methodInfo{name: "forward", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: false, result: false}
 
-// Forward returns the Python method forward's output on X, one row per row of X. Its keyword options: Mamba3BlockForwardState, Mamba3BlockForwardLengths.
+// Forward returns the Python method forward's output on X, one row per row of X. Its keyword options: Mamba3BlockForwardState, Mamba3BlockForwardLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Mamba3Block) Forward(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(mamba3BlockForwardMethod, x, nil, opts)
 	if err != nil {
@@ -36185,7 +36185,7 @@ func Mamba3BlockForwardLengths(v Value) CallOption {
 
 var mamba3BlockStepMethod = &methodInfo{name: "step", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
-// Step returns the Python method step's output on X, one row per row of X. Its keyword options: Mamba3BlockStepState.
+// Step returns the Python method step's output on X, one row per row of X. Its keyword options: Mamba3BlockStepState. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Mamba3Block) Step(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(mamba3BlockStepMethod, x, nil, opts)
 	if err != nil {
@@ -36201,7 +36201,7 @@ func Mamba3BlockStepState(v Estimator) CallOption {
 
 var mamba3BlockBackwardMethod = &methodInfo{name: "backward", op: opTransform, fitOutput: 0, query: 2, takesY: true, noX: false, result: true}
 
-// Backward returns the Python method backward on X and y: its outputs by name (x, block_norm.weight, in_proj.weight, dt_bias, B_norm.weight, C_norm.weight, B_bias, C_bias, D, out_proj.weight), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several).
+// Backward returns the Python method backward on X and y: its outputs by name (x, block_norm.weight, in_proj.weight, dt_bias, B_norm.weight, C_norm.weight, B_bias, C_bias, D, out_proj.weight), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Mamba3Block) Backward(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(mamba3BlockBackwardMethod, x, y, opts)
 }
@@ -36459,7 +36459,7 @@ func TransformerBlockDeviceNone() Option {
 
 var transformerBlockForwardMethod = &methodInfo{name: "forward", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: false, result: false}
 
-// Forward returns the Python method forward's output on X, one row per row of X. Its keyword options: TransformerBlockForwardState, TransformerBlockForwardLengths.
+// Forward returns the Python method forward's output on X, one row per row of X. Its keyword options: TransformerBlockForwardState, TransformerBlockForwardLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TransformerBlock) Forward(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(transformerBlockForwardMethod, x, nil, opts)
 	if err != nil {
@@ -36485,7 +36485,7 @@ func TransformerBlockForwardLengths(v Value) CallOption {
 
 var transformerBlockStepMethod = &methodInfo{name: "step", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
-// Step returns the Python method step's output on X, one row per row of X. Its keyword options: TransformerBlockStepState.
+// Step returns the Python method step's output on X, one row per row of X. Its keyword options: TransformerBlockStepState. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TransformerBlock) Step(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(transformerBlockStepMethod, x, nil, opts)
 	if err != nil {
@@ -36501,7 +36501,7 @@ func TransformerBlockStepState(v Estimator) CallOption {
 
 var transformerBlockBackwardMethod = &methodInfo{name: "backward", op: opTransform, fitOutput: 0, query: 2, takesY: true, noX: false, result: true}
 
-// Backward returns the Python method backward on X and y: its outputs by name (x, input_layernorm.weight, post_attention_layernorm.weight, q_proj.weight, k_proj.weight, v_proj.weight, o_proj.weight, gate_proj.weight, up_proj.weight, down_proj.weight), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several).
+// Backward returns the Python method backward on X and y: its outputs by name (x, input_layernorm.weight, post_attention_layernorm.weight, q_proj.weight, k_proj.weight, v_proj.weight, o_proj.weight, gate_proj.weight, up_proj.weight, down_proj.weight), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TransformerBlock) Backward(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(transformerBlockBackwardMethod, x, y, opts)
 }
@@ -36631,7 +36631,7 @@ func Mamba1DecodeSessionState(v Estimator) Option {
 
 var mamba1DecodeSessionStepMethod = &methodInfo{name: "step", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: false, result: false}
 
-// Step returns the Python method step's output on X, one row per row of X.
+// Step returns the Python method step's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Mamba1DecodeSession) Step(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(mamba1DecodeSessionStepMethod, x, nil, opts)
 	if err != nil {
@@ -36642,7 +36642,7 @@ func (e *Mamba1DecodeSession) Step(x Array, opts ...CallOption) (*Matrix[float32
 
 var mamba1DecodeSessionDecodeMethod = &methodInfo{name: "decode", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
-// Decode returns the Python method decode's output on X, one row per row of X.
+// Decode returns the Python method decode's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Mamba1DecodeSession) Decode(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(mamba1DecodeSessionDecodeMethod, x, nil, opts)
 	if err != nil {
@@ -36706,7 +36706,7 @@ func Mamba2DecodeSessionState(v Estimator) Option {
 
 var mamba2DecodeSessionStepMethod = &methodInfo{name: "step", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: false, result: false}
 
-// Step returns the Python method step's output on X, one row per row of X.
+// Step returns the Python method step's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Mamba2DecodeSession) Step(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(mamba2DecodeSessionStepMethod, x, nil, opts)
 	if err != nil {
@@ -36717,7 +36717,7 @@ func (e *Mamba2DecodeSession) Step(x Array, opts ...CallOption) (*Matrix[float32
 
 var mamba2DecodeSessionDecodeMethod = &methodInfo{name: "decode", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
-// Decode returns the Python method decode's output on X, one row per row of X.
+// Decode returns the Python method decode's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Mamba2DecodeSession) Decode(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(mamba2DecodeSessionDecodeMethod, x, nil, opts)
 	if err != nil {
@@ -36781,7 +36781,7 @@ func Mamba3DecodeSessionState(v Estimator) Option {
 
 var mamba3DecodeSessionStepMethod = &methodInfo{name: "step", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: false, result: false}
 
-// Step returns the Python method step's output on X, one row per row of X.
+// Step returns the Python method step's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Mamba3DecodeSession) Step(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(mamba3DecodeSessionStepMethod, x, nil, opts)
 	if err != nil {
@@ -36792,7 +36792,7 @@ func (e *Mamba3DecodeSession) Step(x Array, opts ...CallOption) (*Matrix[float32
 
 var mamba3DecodeSessionDecodeMethod = &methodInfo{name: "decode", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
-// Decode returns the Python method decode's output on X, one row per row of X.
+// Decode returns the Python method decode's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Mamba3DecodeSession) Decode(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(mamba3DecodeSessionDecodeMethod, x, nil, opts)
 	if err != nil {
@@ -36856,7 +36856,7 @@ func TransformerDecodeSessionState(v Estimator) Option {
 
 var transformerDecodeSessionStepMethod = &methodInfo{name: "step", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: false, result: false}
 
-// Step returns the Python method step's output on X, one row per row of X.
+// Step returns the Python method step's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TransformerDecodeSession) Step(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(transformerDecodeSessionStepMethod, x, nil, opts)
 	if err != nil {
@@ -36867,7 +36867,7 @@ func (e *TransformerDecodeSession) Step(x Array, opts ...CallOption) (*Matrix[fl
 
 var transformerDecodeSessionDecodeMethod = &methodInfo{name: "decode", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
-// Decode returns the Python method decode's output on X, one row per row of X.
+// Decode returns the Python method decode's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TransformerDecodeSession) Decode(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(transformerDecodeSessionDecodeMethod, x, nil, opts)
 	if err != nil {
@@ -36878,7 +36878,7 @@ func (e *TransformerDecodeSession) Decode(x Array, opts ...CallOption) (*Matrix[
 
 var transformerDecodeSessionForwardMethod = &methodInfo{name: "forward", op: opTransform, fitOutput: 0, query: 2, takesY: false, noX: false, result: false}
 
-// Forward returns the Python method forward's output on X, one row per row of X.
+// Forward returns the Python method forward's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TransformerDecodeSession) Forward(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(transformerDecodeSessionForwardMethod, x, nil, opts)
 	if err != nil {
@@ -40387,7 +40387,7 @@ func GeneratorXavierNormalGain(v float64) CallOption {
 
 var generatorDropoutMethod = &methodInfo{name: "dropout", op: opTransform, fitOutput: 0, query: 6, takesY: false, noX: false, result: true}
 
-// Dropout returns the Python method dropout on X: its outputs by name (values, shape, seed, stream, offset, p, scale), each read once from the core's RESULT. Its keyword options: GeneratorDropoutP, GeneratorDropoutOffset, GeneratorDropoutStream.
+// Dropout returns the Python method dropout on X: its outputs by name (values, shape, seed, stream, offset, p, scale), each read once from the core's RESULT. Its keyword options: GeneratorDropoutP, GeneratorDropoutOffset, GeneratorDropoutStream. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Generator) Dropout(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(generatorDropoutMethod, x, nil, opts)
 }
@@ -40414,7 +40414,7 @@ func GeneratorDropoutStreamNone() CallOption {
 
 var generatorDropoutBackwardMethod = &methodInfo{name: "dropout_backward", op: opTransform, fitOutput: 0, query: 7, takesY: false, noX: false, result: true}
 
-// DropoutBackward returns the Python method dropout_backward on X: its outputs by name (values, shape), each read once from the core's RESULT. Its keyword options: GeneratorDropoutBackwardKey.
+// DropoutBackward returns the Python method dropout_backward on X: its outputs by name (values, shape), each read once from the core's RESULT. Its keyword options: GeneratorDropoutBackwardKey. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Generator) DropoutBackward(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(generatorDropoutBackwardMethod, x, nil, opts)
 }
@@ -41161,7 +41161,7 @@ func MoEBlockDeviceNone() Option {
 
 var moEBlockForwardMethod = &methodInfo{name: "forward", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: false, result: false}
 
-// Forward returns the Python method forward's output on X, one row per row of X.
+// Forward returns the Python method forward's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MoEBlock) Forward(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(moEBlockForwardMethod, x, nil, opts)
 	if err != nil {
@@ -42032,7 +42032,7 @@ func LayerNormDeviceNone() Option {
 
 var layerNormForwardMethod = &methodInfo{name: "forward", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: false, result: false}
 
-// Forward returns the Python method forward's output on X, one row per row of X.
+// Forward returns the Python method forward's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LayerNorm) Forward(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(layerNormForwardMethod, x, nil, opts)
 	if err != nil {
@@ -42043,7 +42043,7 @@ func (e *LayerNorm) Forward(x Array, opts ...CallOption) (*Matrix[float32], erro
 
 var layerNormCallMethod = &methodInfo{name: "call", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: false, result: false}
 
-// Call returns the Python method call's output on X, one row per row of X. (The core's method call.)
+// Call returns the Python method call's output on X, one row per row of X. (The core's method call.) X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LayerNorm) Call(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(layerNormCallMethod, x, nil, opts)
 	if err != nil {
@@ -42054,7 +42054,7 @@ func (e *LayerNorm) Call(x Array, opts ...CallOption) (*Matrix[float32], error) 
 
 var layerNormBackwardMethod = &methodInfo{name: "backward", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
-// Backward returns the Python method backward's output on X, one row per row of X.
+// Backward returns the Python method backward's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LayerNorm) Backward(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(layerNormBackwardMethod, x, nil, opts)
 	if err != nil {
@@ -47687,7 +47687,7 @@ func SCVIDeviceNone() Option {
 
 var sCVIFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SCVI) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(sCVIFitMethod, x, nil, opts)
 	return err
@@ -47695,7 +47695,7 @@ func (e *SCVI) Fit(x Array, opts ...CallOption) error {
 
 var sCVIFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SCVI) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(sCVIFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -48260,7 +48260,7 @@ func (e *Sequential) Layers(opts ...CallOption) (Outputs, error) {
 
 var sequentialFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: SequentialFitEpochs, SequentialFitBatchSize, SequentialFitShuffle, SequentialFitSeed, SequentialFitResume, SequentialFitRestoreBestWeights, SequentialFitSource, SequentialFitSteps, SequentialFitYNdim, SequentialFitDevices, SequentialFitLogicalShards, SequentialFitCheckpointEvery, SequentialFitCheckpointPath.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: SequentialFitEpochs, SequentialFitBatchSize, SequentialFitShuffle, SequentialFitSeed, SequentialFitResume, SequentialFitRestoreBestWeights, SequentialFitSource, SequentialFitSteps, SequentialFitYNdim, SequentialFitDevices, SequentialFitLogicalShards, SequentialFitCheckpointEvery, SequentialFitCheckpointPath. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Sequential) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(sequentialFitMethod, x, y, opts)
 	return err
@@ -48373,7 +48373,7 @@ func SequentialFitCheckpointPathNone() CallOption {
 
 var sequentialPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. Its dtype is the model's own (a *Matrix[float32], [float64] or [Float16]). Its keyword options: SequentialPredictDtype.
+// Predict returns the Python method predict's output on X, one row per row of X. Its dtype is the model's own (a *Matrix[float32], [float64] or [Float16]). Its keyword options: SequentialPredictDtype. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Sequential) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(sequentialPredictMethod, x, nil, opts)
 }
@@ -48385,7 +48385,7 @@ func SequentialPredictDtype(v string) CallOption {
 
 var sequentialPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X. Its dtype is the model's own (a *Matrix[float32], [float64] or [Float16]). Its keyword options: SequentialPredictProbaDtype.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. Its dtype is the model's own (a *Matrix[float32], [float64] or [Float16]). Its keyword options: SequentialPredictProbaDtype. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Sequential) PredictProba(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(sequentialPredictProbaMethod, x, nil, opts)
 }
@@ -58777,7 +58777,7 @@ func ParallelForestPredictorDevices(v Value) Option {
 
 var parallelForestPredictorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ParallelForestPredictor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(parallelForestPredictorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -58788,7 +58788,7 @@ func (e *ParallelForestPredictor) Predict(x Array, opts ...CallOption) (*Matrix[
 
 var parallelForestPredictorPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ParallelForestPredictor) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(parallelForestPredictorPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -58872,7 +58872,7 @@ func ParallelQueriesRowsPerShard(v int64) Option {
 
 var parallelQueriesQueryMethod = &methodInfo{name: "query", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// Query returns the Python method query on X: its outputs by name (distances, indices, indptr, values), each read once from the core's RESULT. Its keyword options: ParallelQueriesQueryMethod, ParallelQueriesQueryNNeighbors, ParallelQueriesQueryReturnDistance, ParallelQueriesQueryRadius, ParallelQueriesQuerySortResults.
+// Query returns the Python method query on X: its outputs by name (distances, indices, indptr, values), each read once from the core's RESULT. Its keyword options: ParallelQueriesQueryMethod, ParallelQueriesQueryNNeighbors, ParallelQueriesQueryReturnDistance, ParallelQueriesQueryRadius, ParallelQueriesQuerySortResults. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ParallelQueries) Query(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(parallelQueriesQueryMethod, x, nil, opts)
 }
@@ -58992,7 +58992,7 @@ func ReferenceShardedNeighborsQueryRowsPerShard(v int64) Option {
 
 var referenceShardedNeighborsKneighborsMethod = &methodInfo{name: "kneighbors", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}}
 
-// Kneighbors returns the Python method kneighbors on X: distances (F32), indices (I64), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: ReferenceShardedNeighborsKneighborsNNeighbors, ReferenceShardedNeighborsKneighborsReturnDistance.
+// Kneighbors returns the Python method kneighbors on X: distances (F32), indices (I64), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: ReferenceShardedNeighborsKneighborsNNeighbors, ReferenceShardedNeighborsKneighborsReturnDistance. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ReferenceShardedNeighbors) Kneighbors(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int64], err error) {
 	out, err := e.base().callTuple(referenceShardedNeighborsKneighborsMethod, x, nil, opts)
 	if err != nil {
@@ -59024,7 +59024,7 @@ func ReferenceShardedNeighborsKneighborsReturnDistance(v bool) CallOption {
 
 var referenceShardedNeighborsPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ReferenceShardedNeighbors) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(referenceShardedNeighborsPredictMethod, x, nil, opts)
 	if err != nil {
@@ -59035,7 +59035,7 @@ func (e *ReferenceShardedNeighbors) Predict(x Array, opts ...CallOption) (*Matri
 
 var referenceShardedNeighborsPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ReferenceShardedNeighbors) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(referenceShardedNeighborsPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -59094,7 +59094,7 @@ func (e *DistributedIVFIndex) Clone() (*DistributedIVFIndex, error) {
 
 var distributedIVFIndexSearchMethod = &methodInfo{name: "search", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}}
 
-// Search returns the Python method search on X: distances (F32), indices (I64), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
+// Search returns the Python method search on X: distances (F32), indices (I64), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DistributedIVFIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int64], err error) {
 	out, err := e.base().callTuple(distributedIVFIndexSearchMethod, x, nil, opts)
 	if err != nil {
@@ -59224,7 +59224,7 @@ func PLSRegressionDeviceNone() Option {
 
 var pLSRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PLSRegression) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(pLSRegressionFitMethod, x, y, opts)
 	return err
@@ -59232,7 +59232,7 @@ func (e *PLSRegression) Fit(x, y Array, opts ...CallOption) error {
 
 var pLSRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: PLSRegressionPredictCopy.
+// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: PLSRegressionPredictCopy. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PLSRegression) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(pLSRegressionPredictMethod, x, nil, opts)
 	if err != nil {
@@ -59248,7 +59248,7 @@ func PLSRegressionPredictCopy(v bool) CallOption {
 
 var pLSRegressionTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true, outputs: []string{"x_scores", "y_scores"}}
 
-// Transform returns the Python method transform on X and y: x_scores (F32), y_scores (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: PLSRegressionTransformCopy.
+// Transform returns the Python method transform on X and y: x_scores (F32), y_scores (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: PLSRegressionTransformCopy. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PLSRegression) Transform(x, y Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[float32], err error) {
 	out, err := e.base().callTuple(pLSRegressionTransformMethod, x, y, opts)
 	if err != nil {
@@ -59270,7 +59270,7 @@ func PLSRegressionTransformCopy(v bool) CallOption {
 
 var pLSRegressionInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true, outputs: []string{"x_reconstructed", "y_reconstructed"}}
 
-// InverseTransform returns the Python method inverse_transform on X and y: x_reconstructed (F32), y_reconstructed (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
+// InverseTransform returns the Python method inverse_transform on X and y: x_reconstructed (F32), y_reconstructed (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PLSRegression) InverseTransform(x, y Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[float32], err error) {
 	out, err := e.base().callTuple(pLSRegressionInverseTransformMethod, x, y, opts)
 	if err != nil {
@@ -59287,14 +59287,14 @@ func (e *PLSRegression) InverseTransform(x, y Array, opts ...CallOption) (r0 *Ma
 
 var pLSRegressionScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PLSRegression) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(pLSRegressionScoreMethod, x, y, opts)
 }
 
 var pLSRegressionFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: true}
 
-// FitTransform fits the model on X and y and returns its outputs by name (x_scores, y_scores), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several).
+// FitTransform fits the model on X and y and returns its outputs by name (x_scores, y_scores), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PLSRegression) FitTransform(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(pLSRegressionFitTransformMethod, x, y, opts)
 }
@@ -59471,7 +59471,7 @@ func PLSCanonicalDeviceNone() Option {
 
 var pLSCanonicalFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PLSCanonical) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(pLSCanonicalFitMethod, x, y, opts)
 	return err
@@ -59479,7 +59479,7 @@ func (e *PLSCanonical) Fit(x, y Array, opts ...CallOption) error {
 
 var pLSCanonicalPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: PLSCanonicalPredictCopy.
+// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: PLSCanonicalPredictCopy. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PLSCanonical) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(pLSCanonicalPredictMethod, x, nil, opts)
 	if err != nil {
@@ -59495,7 +59495,7 @@ func PLSCanonicalPredictCopy(v bool) CallOption {
 
 var pLSCanonicalTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true, outputs: []string{"x_scores", "y_scores"}}
 
-// Transform returns the Python method transform on X and y: x_scores (F32), y_scores (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: PLSCanonicalTransformCopy.
+// Transform returns the Python method transform on X and y: x_scores (F32), y_scores (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: PLSCanonicalTransformCopy. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PLSCanonical) Transform(x, y Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[float32], err error) {
 	out, err := e.base().callTuple(pLSCanonicalTransformMethod, x, y, opts)
 	if err != nil {
@@ -59517,7 +59517,7 @@ func PLSCanonicalTransformCopy(v bool) CallOption {
 
 var pLSCanonicalInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true, outputs: []string{"x_reconstructed", "y_reconstructed"}}
 
-// InverseTransform returns the Python method inverse_transform on X and y: x_reconstructed (F32), y_reconstructed (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
+// InverseTransform returns the Python method inverse_transform on X and y: x_reconstructed (F32), y_reconstructed (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PLSCanonical) InverseTransform(x, y Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[float32], err error) {
 	out, err := e.base().callTuple(pLSCanonicalInverseTransformMethod, x, y, opts)
 	if err != nil {
@@ -59534,14 +59534,14 @@ func (e *PLSCanonical) InverseTransform(x, y Array, opts ...CallOption) (r0 *Mat
 
 var pLSCanonicalScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PLSCanonical) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(pLSCanonicalScoreMethod, x, y, opts)
 }
 
 var pLSCanonicalFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: true}
 
-// FitTransform fits the model on X and y and returns its outputs by name (x_scores, y_scores), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several).
+// FitTransform fits the model on X and y and returns its outputs by name (x_scores, y_scores), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PLSCanonical) FitTransform(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(pLSCanonicalFitTransformMethod, x, y, opts)
 }
@@ -59703,7 +59703,7 @@ func CCADeviceNone() Option {
 
 var cCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CCA) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(cCAFitMethod, x, y, opts)
 	return err
@@ -59711,7 +59711,7 @@ func (e *CCA) Fit(x, y Array, opts ...CallOption) error {
 
 var cCAPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: CCAPredictCopy.
+// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: CCAPredictCopy. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CCA) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(cCAPredictMethod, x, nil, opts)
 	if err != nil {
@@ -59727,7 +59727,7 @@ func CCAPredictCopy(v bool) CallOption {
 
 var cCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true, outputs: []string{"x_scores", "y_scores"}}
 
-// Transform returns the Python method transform on X and y: x_scores (F32), y_scores (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: CCATransformCopy.
+// Transform returns the Python method transform on X and y: x_scores (F32), y_scores (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: CCATransformCopy. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CCA) Transform(x, y Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[float32], err error) {
 	out, err := e.base().callTuple(cCATransformMethod, x, y, opts)
 	if err != nil {
@@ -59749,7 +59749,7 @@ func CCATransformCopy(v bool) CallOption {
 
 var cCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true, outputs: []string{"x_reconstructed", "y_reconstructed"}}
 
-// InverseTransform returns the Python method inverse_transform on X and y: x_reconstructed (F32), y_reconstructed (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
+// InverseTransform returns the Python method inverse_transform on X and y: x_reconstructed (F32), y_reconstructed (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CCA) InverseTransform(x, y Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[float32], err error) {
 	out, err := e.base().callTuple(cCAInverseTransformMethod, x, y, opts)
 	if err != nil {
@@ -59766,14 +59766,14 @@ func (e *CCA) InverseTransform(x, y Array, opts ...CallOption) (r0 *Matrix[float
 
 var cCAScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CCA) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(cCAScoreMethod, x, y, opts)
 }
 
 var cCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: true}
 
-// FitTransform fits the model on X and y and returns its outputs by name (x_scores, y_scores), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several).
+// FitTransform fits the model on X and y and returns its outputs by name (x_scores, y_scores), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CCA) FitTransform(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(cCAFitTransformMethod, x, y, opts)
 }
@@ -59935,7 +59935,7 @@ func RobustScalerDeviceNone() Option {
 
 var robustScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RobustScaler) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(robustScalerFitMethod, x, y, opts)
 	return err
@@ -59943,7 +59943,7 @@ func (e *RobustScaler) Fit(x, y Array, opts ...CallOption) error {
 
 var robustScalerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RobustScaler) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(robustScalerTransformMethod, x, nil, opts)
 	if err != nil {
@@ -59954,7 +59954,7 @@ func (e *RobustScaler) Transform(x Array, opts ...CallOption) (*Matrix[float32],
 
 var robustScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several).
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RobustScaler) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(robustScalerFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -60065,7 +60065,7 @@ func MaxAbsScalerDeviceNone() Option {
 
 var maxAbsScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MaxAbsScaler) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(maxAbsScalerFitMethod, x, y, opts)
 	return err
@@ -60073,7 +60073,7 @@ func (e *MaxAbsScaler) Fit(x, y Array, opts ...CallOption) error {
 
 var maxAbsScalerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MaxAbsScaler) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(maxAbsScalerTransformMethod, x, nil, opts)
 	if err != nil {
@@ -60084,7 +60084,7 @@ func (e *MaxAbsScaler) Transform(x Array, opts ...CallOption) (*Matrix[float32],
 
 var maxAbsScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several).
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MaxAbsScaler) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(maxAbsScalerFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -60195,7 +60195,7 @@ func BinarizerDeviceNone() Option {
 
 var binarizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Binarizer) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(binarizerFitMethod, x, nil, opts)
 	return err
@@ -60203,7 +60203,7 @@ func (e *Binarizer) Fit(x Array, opts ...CallOption) error {
 
 var binarizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X. Its keyword options: BinarizerTransformCopy.
+// Transform returns the Python method transform's output on X, one row per row of X. Its keyword options: BinarizerTransformCopy. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Binarizer) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(binarizerTransformMethod, x, nil, opts)
 	if err != nil {
@@ -60224,7 +60224,7 @@ func BinarizerTransformCopyNone() CallOption {
 
 var binarizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Binarizer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(binarizerFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -60320,7 +60320,7 @@ func NormalizerDeviceNone() Option {
 
 var normalizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Normalizer) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(normalizerFitMethod, x, nil, opts)
 	return err
@@ -60328,7 +60328,7 @@ func (e *Normalizer) Fit(x Array, opts ...CallOption) error {
 
 var normalizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X. Its keyword options: NormalizerTransformCopy.
+// Transform returns the Python method transform's output on X, one row per row of X. Its keyword options: NormalizerTransformCopy. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Normalizer) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(normalizerTransformMethod, x, nil, opts)
 	if err != nil {
@@ -60349,7 +60349,7 @@ func NormalizerTransformCopyNone() CallOption {
 
 var normalizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Normalizer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(normalizerFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -60455,7 +60455,7 @@ func PolynomialFeaturesDeviceNone() Option {
 
 var polynomialFeaturesFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PolynomialFeatures) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(polynomialFeaturesFitMethod, x, nil, opts)
 	return err
@@ -60463,7 +60463,7 @@ func (e *PolynomialFeatures) Fit(x Array, opts ...CallOption) error {
 
 var polynomialFeaturesTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PolynomialFeatures) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(polynomialFeaturesTransformMethod, x, nil, opts)
 	if err != nil {
@@ -60474,7 +60474,7 @@ func (e *PolynomialFeatures) Transform(x Array, opts ...CallOption) (*Matrix[flo
 
 var polynomialFeaturesFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PolynomialFeatures) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(polynomialFeaturesFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -60610,7 +60610,7 @@ func QuantileTransformerDeviceNone() Option {
 
 var quantileTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *QuantileTransformer) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(quantileTransformerFitMethod, x, nil, opts)
 	return err
@@ -60618,7 +60618,7 @@ func (e *QuantileTransformer) Fit(x Array, opts ...CallOption) error {
 
 var quantileTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *QuantileTransformer) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(quantileTransformerTransformMethod, x, nil, opts)
 	if err != nil {
@@ -60629,7 +60629,7 @@ func (e *QuantileTransformer) Transform(x Array, opts ...CallOption) (*Matrix[fl
 
 var quantileTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *QuantileTransformer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(quantileTransformerFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -60640,7 +60640,7 @@ func (e *QuantileTransformer) FitTransform(x Array, opts ...CallOption) (*Matrix
 
 var quantileTransformerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X.
+// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *QuantileTransformer) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(quantileTransformerInverseTransformMethod, x, nil, opts)
 	if err != nil {
@@ -60756,7 +60756,7 @@ func PowerTransformerDeviceNone() Option {
 
 var powerTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PowerTransformer) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(powerTransformerFitMethod, x, nil, opts)
 	return err
@@ -60764,7 +60764,7 @@ func (e *PowerTransformer) Fit(x Array, opts ...CallOption) error {
 
 var powerTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PowerTransformer) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(powerTransformerTransformMethod, x, nil, opts)
 	if err != nil {
@@ -60775,7 +60775,7 @@ func (e *PowerTransformer) Transform(x Array, opts ...CallOption) (*Matrix[float
 
 var powerTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PowerTransformer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(powerTransformerFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -60786,7 +60786,7 @@ func (e *PowerTransformer) FitTransform(x Array, opts ...CallOption) (*Matrix[fl
 
 var powerTransformerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X.
+// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PowerTransformer) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(powerTransformerInverseTransformMethod, x, nil, opts)
 	if err != nil {
@@ -60917,7 +60917,7 @@ func SimpleImputerDeviceNone() Option {
 
 var simpleImputerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SimpleImputer) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(simpleImputerFitMethod, x, nil, opts)
 	return err
@@ -60925,7 +60925,7 @@ func (e *SimpleImputer) Fit(x Array, opts ...CallOption) error {
 
 var simpleImputerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SimpleImputer) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(simpleImputerTransformMethod, x, nil, opts)
 	if err != nil {
@@ -60936,7 +60936,7 @@ func (e *SimpleImputer) Transform(x Array, opts ...CallOption) (*Matrix[float32]
 
 var simpleImputerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SimpleImputer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(simpleImputerFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -61077,7 +61077,7 @@ func KBinsDiscretizerDeviceNone() Option {
 
 var kBinsDiscretizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KBinsDiscretizer) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(kBinsDiscretizerFitMethod, x, nil, opts)
 	return err
@@ -61085,7 +61085,7 @@ func (e *KBinsDiscretizer) Fit(x Array, opts ...CallOption) error {
 
 var kBinsDiscretizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KBinsDiscretizer) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(kBinsDiscretizerTransformMethod, x, nil, opts)
 	if err != nil {
@@ -61096,7 +61096,7 @@ func (e *KBinsDiscretizer) Transform(x Array, opts ...CallOption) (*Matrix[float
 
 var kBinsDiscretizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). SampleWeight gives one weight per row.
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KBinsDiscretizer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(kBinsDiscretizerFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -61107,7 +61107,7 @@ func (e *KBinsDiscretizer) FitTransform(x Array, opts ...CallOption) (*Matrix[fl
 
 var kBinsDiscretizerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X.
+// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KBinsDiscretizer) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(kBinsDiscretizerInverseTransformMethod, x, nil, opts)
 	if err != nil {
@@ -61243,7 +61243,7 @@ func SplineTransformerDeviceNone() Option {
 
 var splineTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SplineTransformer) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(splineTransformerFitMethod, x, nil, opts)
 	return err
@@ -61251,7 +61251,7 @@ func (e *SplineTransformer) Fit(x Array, opts ...CallOption) error {
 
 var splineTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SplineTransformer) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(splineTransformerTransformMethod, x, nil, opts)
 	if err != nil {
@@ -61262,7 +61262,7 @@ func (e *SplineTransformer) Transform(x Array, opts ...CallOption) (*Matrix[floa
 
 var splineTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). SampleWeight gives one weight per row.
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SplineTransformer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(splineTransformerFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -61408,7 +61408,7 @@ func OrdinalEncoderDeviceNone() Option {
 
 var ordinalEncoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OrdinalEncoder) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(ordinalEncoderFitMethod, x, nil, opts)
 	return err
@@ -61416,7 +61416,7 @@ func (e *OrdinalEncoder) Fit(x Array, opts ...CallOption) error {
 
 var ordinalEncoderTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OrdinalEncoder) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(ordinalEncoderTransformMethod, x, nil, opts)
 	if err != nil {
@@ -61427,7 +61427,7 @@ func (e *OrdinalEncoder) Transform(x Array, opts ...CallOption) (*Matrix[float32
 
 var ordinalEncoderFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OrdinalEncoder) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(ordinalEncoderFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -61438,7 +61438,7 @@ func (e *OrdinalEncoder) FitTransform(x Array, opts ...CallOption) (*Matrix[floa
 
 var ordinalEncoderInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X.
+// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OrdinalEncoder) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(ordinalEncoderInverseTransformMethod, x, nil, opts)
 	if err != nil {
@@ -61579,7 +61579,7 @@ func OneHotEncoderDeviceNone() Option {
 
 var oneHotEncoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OneHotEncoder) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(oneHotEncoderFitMethod, x, nil, opts)
 	return err
@@ -61587,7 +61587,7 @@ func (e *OneHotEncoder) Fit(x Array, opts ...CallOption) error {
 
 var oneHotEncoderTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OneHotEncoder) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(oneHotEncoderTransformMethod, x, nil, opts)
 	if err != nil {
@@ -61598,7 +61598,7 @@ func (e *OneHotEncoder) Transform(x Array, opts ...CallOption) (*Matrix[float32]
 
 var oneHotEncoderFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OneHotEncoder) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(oneHotEncoderFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -61609,7 +61609,7 @@ func (e *OneHotEncoder) FitTransform(x Array, opts ...CallOption) (*Matrix[float
 
 var oneHotEncoderInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X.
+// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OneHotEncoder) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(oneHotEncoderInverseTransformMethod, x, nil, opts)
 	if err != nil {
@@ -61740,7 +61740,7 @@ func TargetEncoderDeviceNone() Option {
 
 var targetEncoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TargetEncoder) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(targetEncoderFitMethod, x, y, opts)
 	return err
@@ -61748,7 +61748,7 @@ func (e *TargetEncoder) Fit(x, y Array, opts ...CallOption) error {
 
 var targetEncoderTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TargetEncoder) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(targetEncoderTransformMethod, x, nil, opts)
 	if err != nil {
@@ -61759,7 +61759,7 @@ func (e *TargetEncoder) Transform(x Array, opts ...CallOption) (*Matrix[float32]
 
 var targetEncoderFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several).
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TargetEncoder) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(targetEncoderFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -61875,7 +61875,7 @@ func Log1pTransformerDeviceNone() Option {
 
 var log1pTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Log1pTransformer) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(log1pTransformerFitMethod, x, nil, opts)
 	return err
@@ -61883,14 +61883,14 @@ func (e *Log1pTransformer) Fit(x Array, opts ...CallOption) error {
 
 var log1pTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 
-// Transform returns the Python method transform's output on X, one row per row of X. A *CSR X is answered as a *CSR (its structure X's or the core's), a dense X as a *Matrix.
+// Transform returns the Python method transform's output on X, one row per row of X. A *CSR X is answered as a *CSR (its structure X's or the core's), a dense X as a *Matrix. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Log1pTransformer) Transform(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(log1pTransformerTransformMethod, x, nil, opts)
 }
 
 var log1pTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Log1pTransformer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(log1pTransformerFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -61981,7 +61981,7 @@ func ArcsinhTransformerDeviceNone() Option {
 
 var arcsinhTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ArcsinhTransformer) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(arcsinhTransformerFitMethod, x, nil, opts)
 	return err
@@ -61989,14 +61989,14 @@ func (e *ArcsinhTransformer) Fit(x Array, opts ...CallOption) error {
 
 var arcsinhTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 
-// Transform returns the Python method transform's output on X, one row per row of X. A *CSR X is answered as a *CSR (its structure X's or the core's), a dense X as a *Matrix.
+// Transform returns the Python method transform's output on X, one row per row of X. A *CSR X is answered as a *CSR (its structure X's or the core's), a dense X as a *Matrix. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ArcsinhTransformer) Transform(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(arcsinhTransformerTransformMethod, x, nil, opts)
 }
 
 var arcsinhTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ArcsinhTransformer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(arcsinhTransformerFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -62007,7 +62007,7 @@ func (e *ArcsinhTransformer) FitTransform(x Array, opts ...CallOption) (*Matrix[
 
 var arcsinhTransformerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 
-// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. A *CSR X is answered as a *CSR (its structure X's or the core's), a dense X as a *Matrix.
+// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. A *CSR X is answered as a *CSR (its structure X's or the core's), a dense X as a *Matrix. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ArcsinhTransformer) InverseTransform(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(arcsinhTransformerInverseTransformMethod, x, nil, opts)
 }
@@ -62119,7 +62119,7 @@ func TotalCountNormalizerDeviceNone() Option {
 
 var totalCountNormalizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TotalCountNormalizer) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(totalCountNormalizerFitMethod, x, nil, opts)
 	return err
@@ -62127,14 +62127,14 @@ func (e *TotalCountNormalizer) Fit(x Array, opts ...CallOption) error {
 
 var totalCountNormalizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 
-// Transform returns the Python method transform's output on X, one row per row of X. A *CSR X is answered as a *CSR (its structure X's or the core's), a dense X as a *Matrix.
+// Transform returns the Python method transform's output on X, one row per row of X. A *CSR X is answered as a *CSR (its structure X's or the core's), a dense X as a *Matrix. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TotalCountNormalizer) Transform(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(totalCountNormalizerTransformMethod, x, nil, opts)
 }
 
 var totalCountNormalizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TotalCountNormalizer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(totalCountNormalizerFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -62245,7 +62245,7 @@ func ClippedStandardScalerDeviceNone() Option {
 
 var clippedStandardScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ClippedStandardScaler) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(clippedStandardScalerFitMethod, x, nil, opts)
 	return err
@@ -62253,14 +62253,14 @@ func (e *ClippedStandardScaler) Fit(x Array, opts ...CallOption) error {
 
 var clippedStandardScalerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 
-// Transform returns the Python method transform's output on X, one row per row of X. A *CSR X is answered as a *CSR (its structure X's or the core's), a dense X as a *Matrix.
+// Transform returns the Python method transform's output on X, one row per row of X. A *CSR X is answered as a *CSR (its structure X's or the core's), a dense X as a *Matrix. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ClippedStandardScaler) Transform(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(clippedStandardScalerTransformMethod, x, nil, opts)
 }
 
 var clippedStandardScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ClippedStandardScaler) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(clippedStandardScalerFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -62371,7 +62371,7 @@ func RegressOutDeviceNone() Option {
 
 var regressOutFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RegressOut) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(regressOutFitMethod, x, y, opts)
 	return err
@@ -62379,7 +62379,7 @@ func (e *RegressOut) Fit(x, y Array, opts ...CallOption) error {
 
 var regressOutTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X and y, one row per row of X. y holds the labels to transform (numbers, or Labels).
+// Transform returns the Python method transform's output on X and y, one row per row of X. y holds the labels to transform (numbers, or Labels). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RegressOut) Transform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(regressOutTransformMethod, x, y, opts)
 	if err != nil {
@@ -62390,7 +62390,7 @@ func (e *RegressOut) Transform(x, y Array, opts ...CallOption) (*Matrix[float32]
 
 var regressOutFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several).
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RegressOut) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(regressOutFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -62546,7 +62546,7 @@ func HighlyVariableGenesDeviceNone() Option {
 
 var highlyVariableGenesFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *HighlyVariableGenes) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(highlyVariableGenesFitMethod, x, y, opts)
 	return err
@@ -62554,14 +62554,14 @@ func (e *HighlyVariableGenes) Fit(x, y Array, opts ...CallOption) error {
 
 var highlyVariableGenesTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 
-// Transform returns the Python method transform's output on X, one row per row of X. A *CSR X is answered as a *CSR (its structure X's or the core's), a dense X as a *Matrix.
+// Transform returns the Python method transform's output on X, one row per row of X. A *CSR X is answered as a *CSR (its structure X's or the core's), a dense X as a *Matrix. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *HighlyVariableGenes) Transform(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(highlyVariableGenesTransformMethod, x, nil, opts)
 }
 
 var highlyVariableGenesFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false, sparseSame: true}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *HighlyVariableGenes) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(highlyVariableGenesFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -62816,7 +62816,7 @@ func (e *LabelBinarizer) FitTransform(y Array, opts ...CallOption) (Outputs, err
 
 var labelBinarizerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. Its keyword options: LabelBinarizerInverseTransformThreshold.
+// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. Its keyword options: LabelBinarizerInverseTransformThreshold. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LabelBinarizer) InverseTransform(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(labelBinarizerInverseTransformMethod, x, nil, opts)
 }
@@ -62906,7 +62906,7 @@ func MultiLabelBinarizerDeviceNone() Option {
 
 var multiLabelBinarizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MultiLabelBinarizer) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(multiLabelBinarizerFitMethod, x, y, opts)
 	return err
@@ -62914,7 +62914,7 @@ func (e *MultiLabelBinarizer) Fit(x, y Array, opts ...CallOption) error {
 
 var multiLabelBinarizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X and y, one row per row of X. y holds the labels to transform (numbers, or Labels).
+// Transform returns the Python method transform's output on X and y, one row per row of X. y holds the labels to transform (numbers, or Labels). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MultiLabelBinarizer) Transform(x, y Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().call(multiLabelBinarizerTransformMethod, x, y, opts)
 	if err != nil {
@@ -62925,7 +62925,7 @@ func (e *MultiLabelBinarizer) Transform(x, y Array, opts ...CallOption) (*Matrix
 
 var multiLabelBinarizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MultiLabelBinarizer) FitTransform(x, y Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().fit(multiLabelBinarizerFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -62936,7 +62936,7 @@ func (e *MultiLabelBinarizer) FitTransform(x, y Array, opts ...CallOption) (*Mat
 
 var multiLabelBinarizerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: true}
 
-// InverseTransform returns the Python method inverse_transform on X: its outputs by name (labels, counts), each read once from the core's RESULT.
+// InverseTransform returns the Python method inverse_transform on X: its outputs by name (labels, counts), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MultiLabelBinarizer) InverseTransform(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(multiLabelBinarizerInverseTransformMethod, x, nil, opts)
 }
@@ -63061,7 +63061,7 @@ func ScrubletDeviceNone() Option {
 
 var scrubletFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Scrublet) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(scrubletFitMethod, x, nil, opts)
 	return err
@@ -63069,7 +63069,7 @@ func (e *Scrublet) Fit(x Array, opts ...CallOption) error {
 
 var scrubletFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 
-// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict).
+// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Scrublet) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().fit(scrubletFitPredictMethod, x, nil, opts)
 	if err != nil {
@@ -63761,7 +63761,7 @@ func StandardScalerDeviceNone() Option {
 
 var standardScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StandardScaler) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(standardScalerFitMethod, x, nil, opts)
 	return err
@@ -63769,7 +63769,7 @@ func (e *StandardScaler) Fit(x Array, opts ...CallOption) error {
 
 var standardScalerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X. Its keyword options: StandardScalerTransformCopy.
+// Transform returns the Python method transform's output on X, one row per row of X. Its keyword options: StandardScalerTransformCopy. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StandardScaler) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(standardScalerTransformMethod, x, nil, opts)
 	if err != nil {
@@ -63790,7 +63790,7 @@ func StandardScalerTransformCopyNone() CallOption {
 
 var standardScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). SampleWeight gives one weight per row.
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StandardScaler) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(standardScalerFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -63801,7 +63801,7 @@ func (e *StandardScaler) FitTransform(x Array, opts ...CallOption) (*Matrix[floa
 
 var standardScalerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. Its keyword options: StandardScalerInverseTransformCopy.
+// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. Its keyword options: StandardScalerInverseTransformCopy. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StandardScaler) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(standardScalerInverseTransformMethod, x, nil, opts)
 	if err != nil {
@@ -63822,7 +63822,7 @@ func StandardScalerInverseTransformCopyNone() CallOption {
 
 var standardScalerPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PartialFit updates the model with one more batch on X (the Python method partial_fit). SampleWeight gives one weight per row.
+// PartialFit updates the model with one more batch on X (the Python method partial_fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StandardScaler) PartialFit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(standardScalerPartialFitMethod, x, nil, opts)
 	return err
@@ -63966,7 +63966,7 @@ func MinMaxScalerDeviceNone() Option {
 
 var minMaxScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MinMaxScaler) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(minMaxScalerFitMethod, x, nil, opts)
 	return err
@@ -63974,7 +63974,7 @@ func (e *MinMaxScaler) Fit(x Array, opts ...CallOption) error {
 
 var minMaxScalerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MinMaxScaler) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(minMaxScalerTransformMethod, x, nil, opts)
 	if err != nil {
@@ -63985,7 +63985,7 @@ func (e *MinMaxScaler) Transform(x Array, opts ...CallOption) (*Matrix[float32],
 
 var minMaxScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MinMaxScaler) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(minMaxScalerFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -63996,7 +63996,7 @@ func (e *MinMaxScaler) FitTransform(x Array, opts ...CallOption) (*Matrix[float3
 
 var minMaxScalerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X.
+// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MinMaxScaler) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(minMaxScalerInverseTransformMethod, x, nil, opts)
 	if err != nil {
@@ -64007,7 +64007,7 @@ func (e *MinMaxScaler) InverseTransform(x Array, opts ...CallOption) (*Matrix[fl
 
 var minMaxScalerPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PartialFit updates the model with one more batch on X (the Python method partial_fit).
+// PartialFit updates the model with one more batch on X (the Python method partial_fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MinMaxScaler) PartialFit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(minMaxScalerPartialFitMethod, x, nil, opts)
 	return err
@@ -64132,7 +64132,7 @@ func VarianceThresholdDeviceNone() Option {
 
 var varianceThresholdFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *VarianceThreshold) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(varianceThresholdFitMethod, x, nil, opts)
 	return err
@@ -64140,7 +64140,7 @@ func (e *VarianceThreshold) Fit(x Array, opts ...CallOption) error {
 
 var varianceThresholdTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *VarianceThreshold) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(varianceThresholdTransformMethod, x, nil, opts)
 	if err != nil {
@@ -64151,7 +64151,7 @@ func (e *VarianceThreshold) Transform(x Array, opts ...CallOption) (*Matrix[floa
 
 var varianceThresholdFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *VarianceThreshold) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(varianceThresholdFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -64264,7 +64264,7 @@ func SelectKBestDeviceNone() Option {
 
 var selectKBestFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SelectKBest) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(selectKBestFitMethod, x, y, opts)
 	return err
@@ -64272,7 +64272,7 @@ func (e *SelectKBest) Fit(x, y Array, opts ...CallOption) error {
 
 var selectKBestTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SelectKBest) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(selectKBestTransformMethod, x, nil, opts)
 	if err != nil {
@@ -64283,7 +64283,7 @@ func (e *SelectKBest) Transform(x Array, opts ...CallOption) (*Matrix[float32], 
 
 var selectKBestFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several).
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SelectKBest) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(selectKBestFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -64466,7 +64466,7 @@ func CategoricalHMMDeviceNone() Option {
 
 var categoricalHMMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit). Its keyword options: CategoricalHMMFitLengths.
+// Fit fits the model (a second call refits it) on X (the Python method fit). Its keyword options: CategoricalHMMFitLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CategoricalHMM) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(categoricalHMMFitMethod, x, nil, opts)
 	return err
@@ -64484,7 +64484,7 @@ func CategoricalHMMFitLengthsNone() CallOption {
 
 var categoricalHMMScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Score returns the Python method score on X. Its keyword options: CategoricalHMMScoreLengths.
+// Score returns the Python method score on X. Its keyword options: CategoricalHMMScoreLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CategoricalHMM) Score(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(categoricalHMMScoreMethod, x, nil, opts)
 }
@@ -64501,7 +64501,7 @@ func CategoricalHMMScoreLengthsNone() CallOption {
 
 var categoricalHMMScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: true, outputs: []string{"log_prob", "posteriors"}}
 
-// ScoreSamples returns the Python method score_samples on X: log_prob (F64), posteriors (F64), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: CategoricalHMMScoreSamplesLengths.
+// ScoreSamples returns the Python method score_samples on X: log_prob (F64), posteriors (F64), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: CategoricalHMMScoreSamplesLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CategoricalHMM) ScoreSamples(x Array, opts ...CallOption) (r0 Array, r1 *Matrix[float64], err error) {
 	out, err := e.base().callTuple(categoricalHMMScoreSamplesMethod, x, nil, opts)
 	if err != nil {
@@ -64526,7 +64526,7 @@ func CategoricalHMMScoreSamplesLengthsNone() CallOption {
 
 var categoricalHMMPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X. Its keyword options: CategoricalHMMPredictProbaLengths.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. Its keyword options: CategoricalHMMPredictProbaLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CategoricalHMM) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(categoricalHMMPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -64547,7 +64547,7 @@ func CategoricalHMMPredictProbaLengthsNone() CallOption {
 
 var categoricalHMMPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: CategoricalHMMPredictLengths.
+// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: CategoricalHMMPredictLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CategoricalHMM) Predict(x Array, opts ...CallOption) (*Matrix[int64], error) {
 	out, err := e.base().call(categoricalHMMPredictMethod, x, nil, opts)
 	if err != nil {
@@ -64568,7 +64568,7 @@ func CategoricalHMMPredictLengthsNone() CallOption {
 
 var categoricalHMMDecodeMethod = &methodInfo{name: "decode", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: false, result: true, outputs: []string{"log_prob", "state_sequence"}}
 
-// Decode returns the Python method decode on X: log_prob (F64), state_sequence (I64), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: CategoricalHMMDecodeLengths, CategoricalHMMDecodeAlgorithm.
+// Decode returns the Python method decode on X: log_prob (F64), state_sequence (I64), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: CategoricalHMMDecodeLengths, CategoricalHMMDecodeAlgorithm. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CategoricalHMM) Decode(x Array, opts ...CallOption) (r0 Array, r1 *Matrix[int64], err error) {
 	out, err := e.base().callTuple(categoricalHMMDecodeMethod, x, nil, opts)
 	if err != nil {
@@ -64811,7 +64811,7 @@ func GaussianHMMDeviceNone() Option {
 
 var gaussianHMMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit). Its keyword options: GaussianHMMFitLengths.
+// Fit fits the model (a second call refits it) on X (the Python method fit). Its keyword options: GaussianHMMFitLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianHMM) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(gaussianHMMFitMethod, x, nil, opts)
 	return err
@@ -64829,7 +64829,7 @@ func GaussianHMMFitLengthsNone() CallOption {
 
 var gaussianHMMScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Score returns the Python method score on X. Its keyword options: GaussianHMMScoreLengths.
+// Score returns the Python method score on X. Its keyword options: GaussianHMMScoreLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianHMM) Score(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(gaussianHMMScoreMethod, x, nil, opts)
 }
@@ -64846,7 +64846,7 @@ func GaussianHMMScoreLengthsNone() CallOption {
 
 var gaussianHMMScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: true, outputs: []string{"log_prob", "posteriors"}}
 
-// ScoreSamples returns the Python method score_samples on X: log_prob (F64), posteriors (F64), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: GaussianHMMScoreSamplesLengths.
+// ScoreSamples returns the Python method score_samples on X: log_prob (F64), posteriors (F64), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: GaussianHMMScoreSamplesLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianHMM) ScoreSamples(x Array, opts ...CallOption) (r0 Array, r1 *Matrix[float64], err error) {
 	out, err := e.base().callTuple(gaussianHMMScoreSamplesMethod, x, nil, opts)
 	if err != nil {
@@ -64871,7 +64871,7 @@ func GaussianHMMScoreSamplesLengthsNone() CallOption {
 
 var gaussianHMMPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X. Its keyword options: GaussianHMMPredictProbaLengths.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. Its keyword options: GaussianHMMPredictProbaLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianHMM) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(gaussianHMMPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -64892,7 +64892,7 @@ func GaussianHMMPredictProbaLengthsNone() CallOption {
 
 var gaussianHMMPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: GaussianHMMPredictLengths.
+// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: GaussianHMMPredictLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianHMM) Predict(x Array, opts ...CallOption) (*Matrix[int64], error) {
 	out, err := e.base().call(gaussianHMMPredictMethod, x, nil, opts)
 	if err != nil {
@@ -64913,7 +64913,7 @@ func GaussianHMMPredictLengthsNone() CallOption {
 
 var gaussianHMMDecodeMethod = &methodInfo{name: "decode", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: false, result: true, outputs: []string{"log_prob", "state_sequence"}}
 
-// Decode returns the Python method decode on X: log_prob (F64), state_sequence (I64), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: GaussianHMMDecodeLengths, GaussianHMMDecodeAlgorithm.
+// Decode returns the Python method decode on X: log_prob (F64), state_sequence (I64), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: GaussianHMMDecodeLengths, GaussianHMMDecodeAlgorithm. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianHMM) Decode(x Array, opts ...CallOption) (r0 Array, r1 *Matrix[int64], err error) {
 	out, err := e.base().callTuple(gaussianHMMDecodeMethod, x, nil, opts)
 	if err != nil {
@@ -65126,7 +65126,7 @@ func ParticleFilterDeviceNone() Option {
 
 var particleFilterFilterMethod = &methodInfo{name: "filter", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Filter fits the model (a second call refits it) on X (the Python method filter).
+// Filter fits the model (a second call refits it) on X (the Python method filter). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ParticleFilter) Filter(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(particleFilterFilterMethod, x, nil, opts)
 	return err
@@ -65747,7 +65747,7 @@ func LSTMRegressorDeviceNone() Option {
 
 var lSTMRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: LSTMRegressorFitRestoreBest, LSTMRegressorFitSource.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: LSTMRegressorFitRestoreBest, LSTMRegressorFitSource. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LSTMRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(lSTMRegressorFitMethod, x, y, opts)
 	return err
@@ -65770,7 +65770,7 @@ func LSTMRegressorFitSourceNone() CallOption {
 
 var lSTMRegressorPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: LSTMRegressorPartialFitSource, LSTMRegressorPartialFitSteps.
+// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: LSTMRegressorPartialFitSource, LSTMRegressorPartialFitSteps. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LSTMRegressor) PartialFit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(lSTMRegressorPartialFitMethod, x, y, opts)
 	return err
@@ -65798,7 +65798,7 @@ func LSTMRegressorPartialFitStepsNone() CallOption {
 
 var lSTMRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: LSTMRegressorPredictLengths, LSTMRegressorPredictH0, LSTMRegressorPredictC0.
+// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: LSTMRegressorPredictLengths, LSTMRegressorPredictH0, LSTMRegressorPredictC0. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LSTMRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(lSTMRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -65839,7 +65839,7 @@ func LSTMRegressorPredictC0None() CallOption {
 
 var lSTMRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: LSTMRegressorScoreLengths.
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: LSTMRegressorScoreLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LSTMRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(lSTMRegressorScoreMethod, x, y, opts)
 }
@@ -65856,7 +65856,7 @@ func LSTMRegressorScoreLengthsNone() CallOption {
 
 var lSTMRegressorHiddenSequenceMethod = &methodInfo{name: "hidden_sequence", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// HiddenSequence returns the Python method hidden_sequence on X: its outputs by name (hidden), each read once from the core's RESULT. Its keyword options: LSTMRegressorHiddenSequenceLengths, LSTMRegressorHiddenSequenceH0, LSTMRegressorHiddenSequenceC0.
+// HiddenSequence returns the Python method hidden_sequence on X: its outputs by name (hidden), each read once from the core's RESULT. Its keyword options: LSTMRegressorHiddenSequenceLengths, LSTMRegressorHiddenSequenceH0, LSTMRegressorHiddenSequenceC0. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LSTMRegressor) HiddenSequence(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(lSTMRegressorHiddenSequenceMethod, x, nil, opts)
 }
@@ -65893,7 +65893,7 @@ func LSTMRegressorHiddenSequenceC0None() CallOption {
 
 var lSTMRegressorStepMethod = &methodInfo{name: "step", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
 
-// Step returns the Python method step on X: its outputs by name (scores, h_n, c_n), each read once from the core's RESULT. Its keyword options: LSTMRegressorStepH0, LSTMRegressorStepC0, LSTMRegressorStepLengths.
+// Step returns the Python method step on X: its outputs by name (scores, h_n, c_n), each read once from the core's RESULT. Its keyword options: LSTMRegressorStepH0, LSTMRegressorStepC0, LSTMRegressorStepLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LSTMRegressor) Step(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(lSTMRegressorStepMethod, x, nil, opts)
 }
@@ -66170,7 +66170,7 @@ func LSTMClassifierDeviceNone() Option {
 
 var lSTMClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: LSTMClassifierFitRestoreBest, LSTMClassifierFitSource.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: LSTMClassifierFitRestoreBest, LSTMClassifierFitSource. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LSTMClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(lSTMClassifierFitMethod, x, y, opts)
 	return err
@@ -66193,7 +66193,7 @@ func LSTMClassifierFitSourceNone() CallOption {
 
 var lSTMClassifierPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: LSTMClassifierPartialFitSource, LSTMClassifierPartialFitSteps.
+// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: LSTMClassifierPartialFitSource, LSTMClassifierPartialFitSteps. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LSTMClassifier) PartialFit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(lSTMClassifierPartialFitMethod, x, y, opts)
 	return err
@@ -66221,7 +66221,7 @@ func LSTMClassifierPartialFitStepsNone() CallOption {
 
 var lSTMClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. Its keyword options: LSTMClassifierPredictLengths, LSTMClassifierPredictH0, LSTMClassifierPredictC0.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. Its keyword options: LSTMClassifierPredictLengths, LSTMClassifierPredictH0, LSTMClassifierPredictC0. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LSTMClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(lSTMClassifierPredictMethod, x, nil, opts)
 }
@@ -66258,7 +66258,7 @@ func LSTMClassifierPredictC0None() CallOption {
 
 var lSTMClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X. Its keyword options: LSTMClassifierPredictProbaLengths, LSTMClassifierPredictProbaH0, LSTMClassifierPredictProbaC0.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. Its keyword options: LSTMClassifierPredictProbaLengths, LSTMClassifierPredictProbaH0, LSTMClassifierPredictProbaC0. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LSTMClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(lSTMClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -66299,7 +66299,7 @@ func LSTMClassifierPredictProbaC0None() CallOption {
 
 var lSTMClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: LSTMClassifierScoreLengths.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: LSTMClassifierScoreLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LSTMClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(lSTMClassifierScoreMethod, x, y, opts)
 }
@@ -66316,7 +66316,7 @@ func LSTMClassifierScoreLengthsNone() CallOption {
 
 var lSTMClassifierHiddenSequenceMethod = &methodInfo{name: "hidden_sequence", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// HiddenSequence returns the Python method hidden_sequence on X: its outputs by name (hidden), each read once from the core's RESULT. Its keyword options: LSTMClassifierHiddenSequenceLengths, LSTMClassifierHiddenSequenceH0, LSTMClassifierHiddenSequenceC0.
+// HiddenSequence returns the Python method hidden_sequence on X: its outputs by name (hidden), each read once from the core's RESULT. Its keyword options: LSTMClassifierHiddenSequenceLengths, LSTMClassifierHiddenSequenceH0, LSTMClassifierHiddenSequenceC0. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LSTMClassifier) HiddenSequence(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(lSTMClassifierHiddenSequenceMethod, x, nil, opts)
 }
@@ -66353,7 +66353,7 @@ func LSTMClassifierHiddenSequenceC0None() CallOption {
 
 var lSTMClassifierStepMethod = &methodInfo{name: "step", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
 
-// Step returns the Python method step on X: its outputs by name (scores, h_n, c_n), each read once from the core's RESULT. Its keyword options: LSTMClassifierStepH0, LSTMClassifierStepC0, LSTMClassifierStepLengths.
+// Step returns the Python method step on X: its outputs by name (scores, h_n, c_n), each read once from the core's RESULT. Its keyword options: LSTMClassifierStepH0, LSTMClassifierStepC0, LSTMClassifierStepLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LSTMClassifier) Step(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(lSTMClassifierStepMethod, x, nil, opts)
 }
@@ -66635,7 +66635,7 @@ func GRURegressorDeviceNone() Option {
 
 var gRURegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: GRURegressorFitRestoreBest, GRURegressorFitSource.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: GRURegressorFitRestoreBest, GRURegressorFitSource. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GRURegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(gRURegressorFitMethod, x, y, opts)
 	return err
@@ -66658,7 +66658,7 @@ func GRURegressorFitSourceNone() CallOption {
 
 var gRURegressorPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: GRURegressorPartialFitSource, GRURegressorPartialFitSteps.
+// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: GRURegressorPartialFitSource, GRURegressorPartialFitSteps. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GRURegressor) PartialFit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(gRURegressorPartialFitMethod, x, y, opts)
 	return err
@@ -66686,7 +66686,7 @@ func GRURegressorPartialFitStepsNone() CallOption {
 
 var gRURegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: GRURegressorPredictLengths, GRURegressorPredictH0, GRURegressorPredictC0.
+// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: GRURegressorPredictLengths, GRURegressorPredictH0, GRURegressorPredictC0. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GRURegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(gRURegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -66727,7 +66727,7 @@ func GRURegressorPredictC0None() CallOption {
 
 var gRURegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: GRURegressorScoreLengths.
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: GRURegressorScoreLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GRURegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(gRURegressorScoreMethod, x, y, opts)
 }
@@ -66744,7 +66744,7 @@ func GRURegressorScoreLengthsNone() CallOption {
 
 var gRURegressorHiddenSequenceMethod = &methodInfo{name: "hidden_sequence", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// HiddenSequence returns the Python method hidden_sequence on X: its outputs by name (hidden), each read once from the core's RESULT. Its keyword options: GRURegressorHiddenSequenceLengths, GRURegressorHiddenSequenceH0, GRURegressorHiddenSequenceC0.
+// HiddenSequence returns the Python method hidden_sequence on X: its outputs by name (hidden), each read once from the core's RESULT. Its keyword options: GRURegressorHiddenSequenceLengths, GRURegressorHiddenSequenceH0, GRURegressorHiddenSequenceC0. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GRURegressor) HiddenSequence(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(gRURegressorHiddenSequenceMethod, x, nil, opts)
 }
@@ -66781,7 +66781,7 @@ func GRURegressorHiddenSequenceC0None() CallOption {
 
 var gRURegressorStepMethod = &methodInfo{name: "step", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
 
-// Step returns the Python method step on X: its outputs by name (scores, h_n, c_n), each read once from the core's RESULT. Its keyword options: GRURegressorStepH0, GRURegressorStepC0, GRURegressorStepLengths.
+// Step returns the Python method step on X: its outputs by name (scores, h_n, c_n), each read once from the core's RESULT. Its keyword options: GRURegressorStepH0, GRURegressorStepC0, GRURegressorStepLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GRURegressor) Step(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(gRURegressorStepMethod, x, nil, opts)
 }
@@ -67058,7 +67058,7 @@ func GRUClassifierDeviceNone() Option {
 
 var gRUClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: GRUClassifierFitRestoreBest, GRUClassifierFitSource.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: GRUClassifierFitRestoreBest, GRUClassifierFitSource. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GRUClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(gRUClassifierFitMethod, x, y, opts)
 	return err
@@ -67081,7 +67081,7 @@ func GRUClassifierFitSourceNone() CallOption {
 
 var gRUClassifierPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: GRUClassifierPartialFitSource, GRUClassifierPartialFitSteps.
+// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: GRUClassifierPartialFitSource, GRUClassifierPartialFitSteps. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GRUClassifier) PartialFit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(gRUClassifierPartialFitMethod, x, y, opts)
 	return err
@@ -67109,7 +67109,7 @@ func GRUClassifierPartialFitStepsNone() CallOption {
 
 var gRUClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. Its keyword options: GRUClassifierPredictLengths, GRUClassifierPredictH0, GRUClassifierPredictC0.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. Its keyword options: GRUClassifierPredictLengths, GRUClassifierPredictH0, GRUClassifierPredictC0. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GRUClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(gRUClassifierPredictMethod, x, nil, opts)
 }
@@ -67146,7 +67146,7 @@ func GRUClassifierPredictC0None() CallOption {
 
 var gRUClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X. Its keyword options: GRUClassifierPredictProbaLengths, GRUClassifierPredictProbaH0, GRUClassifierPredictProbaC0.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. Its keyword options: GRUClassifierPredictProbaLengths, GRUClassifierPredictProbaH0, GRUClassifierPredictProbaC0. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GRUClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(gRUClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -67187,7 +67187,7 @@ func GRUClassifierPredictProbaC0None() CallOption {
 
 var gRUClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: GRUClassifierScoreLengths.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: GRUClassifierScoreLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GRUClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(gRUClassifierScoreMethod, x, y, opts)
 }
@@ -67204,7 +67204,7 @@ func GRUClassifierScoreLengthsNone() CallOption {
 
 var gRUClassifierHiddenSequenceMethod = &methodInfo{name: "hidden_sequence", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// HiddenSequence returns the Python method hidden_sequence on X: its outputs by name (hidden), each read once from the core's RESULT. Its keyword options: GRUClassifierHiddenSequenceLengths, GRUClassifierHiddenSequenceH0, GRUClassifierHiddenSequenceC0.
+// HiddenSequence returns the Python method hidden_sequence on X: its outputs by name (hidden), each read once from the core's RESULT. Its keyword options: GRUClassifierHiddenSequenceLengths, GRUClassifierHiddenSequenceH0, GRUClassifierHiddenSequenceC0. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GRUClassifier) HiddenSequence(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(gRUClassifierHiddenSequenceMethod, x, nil, opts)
 }
@@ -67241,7 +67241,7 @@ func GRUClassifierHiddenSequenceC0None() CallOption {
 
 var gRUClassifierStepMethod = &methodInfo{name: "step", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
 
-// Step returns the Python method step on X: its outputs by name (scores, h_n, c_n), each read once from the core's RESULT. Its keyword options: GRUClassifierStepH0, GRUClassifierStepC0, GRUClassifierStepLengths.
+// Step returns the Python method step on X: its outputs by name (scores, h_n, c_n), each read once from the core's RESULT. Its keyword options: GRUClassifierStepH0, GRUClassifierStepC0, GRUClassifierStepLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GRUClassifier) Step(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(gRUClassifierStepMethod, x, nil, opts)
 }
@@ -67523,7 +67523,7 @@ func RNNRegressorDeviceNone() Option {
 
 var rNNRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: RNNRegressorFitRestoreBest, RNNRegressorFitSource.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: RNNRegressorFitRestoreBest, RNNRegressorFitSource. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RNNRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(rNNRegressorFitMethod, x, y, opts)
 	return err
@@ -67546,7 +67546,7 @@ func RNNRegressorFitSourceNone() CallOption {
 
 var rNNRegressorPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: RNNRegressorPartialFitSource, RNNRegressorPartialFitSteps.
+// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: RNNRegressorPartialFitSource, RNNRegressorPartialFitSteps. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RNNRegressor) PartialFit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(rNNRegressorPartialFitMethod, x, y, opts)
 	return err
@@ -67574,7 +67574,7 @@ func RNNRegressorPartialFitStepsNone() CallOption {
 
 var rNNRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: RNNRegressorPredictLengths, RNNRegressorPredictH0, RNNRegressorPredictC0.
+// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: RNNRegressorPredictLengths, RNNRegressorPredictH0, RNNRegressorPredictC0. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RNNRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(rNNRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -67615,7 +67615,7 @@ func RNNRegressorPredictC0None() CallOption {
 
 var rNNRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: RNNRegressorScoreLengths.
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: RNNRegressorScoreLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RNNRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(rNNRegressorScoreMethod, x, y, opts)
 }
@@ -67632,7 +67632,7 @@ func RNNRegressorScoreLengthsNone() CallOption {
 
 var rNNRegressorHiddenSequenceMethod = &methodInfo{name: "hidden_sequence", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// HiddenSequence returns the Python method hidden_sequence on X: its outputs by name (hidden), each read once from the core's RESULT. Its keyword options: RNNRegressorHiddenSequenceLengths, RNNRegressorHiddenSequenceH0, RNNRegressorHiddenSequenceC0.
+// HiddenSequence returns the Python method hidden_sequence on X: its outputs by name (hidden), each read once from the core's RESULT. Its keyword options: RNNRegressorHiddenSequenceLengths, RNNRegressorHiddenSequenceH0, RNNRegressorHiddenSequenceC0. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RNNRegressor) HiddenSequence(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(rNNRegressorHiddenSequenceMethod, x, nil, opts)
 }
@@ -67669,7 +67669,7 @@ func RNNRegressorHiddenSequenceC0None() CallOption {
 
 var rNNRegressorStepMethod = &methodInfo{name: "step", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
 
-// Step returns the Python method step on X: its outputs by name (scores, h_n, c_n), each read once from the core's RESULT. Its keyword options: RNNRegressorStepH0, RNNRegressorStepC0, RNNRegressorStepLengths.
+// Step returns the Python method step on X: its outputs by name (scores, h_n, c_n), each read once from the core's RESULT. Its keyword options: RNNRegressorStepH0, RNNRegressorStepC0, RNNRegressorStepLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RNNRegressor) Step(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(rNNRegressorStepMethod, x, nil, opts)
 }
@@ -67946,7 +67946,7 @@ func RNNClassifierDeviceNone() Option {
 
 var rNNClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: RNNClassifierFitRestoreBest, RNNClassifierFitSource.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: RNNClassifierFitRestoreBest, RNNClassifierFitSource. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RNNClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(rNNClassifierFitMethod, x, y, opts)
 	return err
@@ -67969,7 +67969,7 @@ func RNNClassifierFitSourceNone() CallOption {
 
 var rNNClassifierPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: RNNClassifierPartialFitSource, RNNClassifierPartialFitSteps.
+// PartialFit updates the model with one more batch on X and y (the Python method partial_fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: RNNClassifierPartialFitSource, RNNClassifierPartialFitSteps. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RNNClassifier) PartialFit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(rNNClassifierPartialFitMethod, x, y, opts)
 	return err
@@ -67997,7 +67997,7 @@ func RNNClassifierPartialFitStepsNone() CallOption {
 
 var rNNClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. Its keyword options: RNNClassifierPredictLengths, RNNClassifierPredictH0, RNNClassifierPredictC0.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. Its keyword options: RNNClassifierPredictLengths, RNNClassifierPredictH0, RNNClassifierPredictC0. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RNNClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(rNNClassifierPredictMethod, x, nil, opts)
 }
@@ -68034,7 +68034,7 @@ func RNNClassifierPredictC0None() CallOption {
 
 var rNNClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X. Its keyword options: RNNClassifierPredictProbaLengths, RNNClassifierPredictProbaH0, RNNClassifierPredictProbaC0.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. Its keyword options: RNNClassifierPredictProbaLengths, RNNClassifierPredictProbaH0, RNNClassifierPredictProbaC0. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RNNClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(rNNClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -68075,7 +68075,7 @@ func RNNClassifierPredictProbaC0None() CallOption {
 
 var rNNClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: RNNClassifierScoreLengths.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: RNNClassifierScoreLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RNNClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(rNNClassifierScoreMethod, x, y, opts)
 }
@@ -68092,7 +68092,7 @@ func RNNClassifierScoreLengthsNone() CallOption {
 
 var rNNClassifierHiddenSequenceMethod = &methodInfo{name: "hidden_sequence", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// HiddenSequence returns the Python method hidden_sequence on X: its outputs by name (hidden), each read once from the core's RESULT. Its keyword options: RNNClassifierHiddenSequenceLengths, RNNClassifierHiddenSequenceH0, RNNClassifierHiddenSequenceC0.
+// HiddenSequence returns the Python method hidden_sequence on X: its outputs by name (hidden), each read once from the core's RESULT. Its keyword options: RNNClassifierHiddenSequenceLengths, RNNClassifierHiddenSequenceH0, RNNClassifierHiddenSequenceC0. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RNNClassifier) HiddenSequence(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(rNNClassifierHiddenSequenceMethod, x, nil, opts)
 }
@@ -68129,7 +68129,7 @@ func RNNClassifierHiddenSequenceC0None() CallOption {
 
 var rNNClassifierStepMethod = &methodInfo{name: "step", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
 
-// Step returns the Python method step on X: its outputs by name (scores, h_n, c_n), each read once from the core's RESULT. Its keyword options: RNNClassifierStepH0, RNNClassifierStepC0, RNNClassifierStepLengths.
+// Step returns the Python method step on X: its outputs by name (scores, h_n, c_n), each read once from the core's RESULT. Its keyword options: RNNClassifierStepH0, RNNClassifierStepC0, RNNClassifierStepLengths. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RNNClassifier) Step(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(rNNClassifierStepMethod, x, nil, opts)
 }
@@ -68411,7 +68411,7 @@ func SGDClassifierDeviceNone() Option {
 
 var sGDClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SGDClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(sGDClassifierFitMethod, x, y, opts)
 	return err
@@ -68419,7 +68419,7 @@ func (e *SGDClassifier) Fit(x, y Array, opts ...CallOption) error {
 
 var sGDClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// DecisionFunction returns the Python method decision_function's output on X, one row per row of X.
+// DecisionFunction returns the Python method decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SGDClassifier) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(sGDClassifierDecisionFunctionMethod, x, nil, opts)
 	if err != nil {
@@ -68430,14 +68430,14 @@ func (e *SGDClassifier) DecisionFunction(x Array, opts ...CallOption) (*Matrix[f
 
 var sGDClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SGDClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(sGDClassifierPredictMethod, x, nil, opts)
 }
 
 var sGDClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SGDClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(sGDClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -68448,7 +68448,7 @@ func (e *SGDClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float
 
 var sGDClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SGDClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(sGDClassifierScoreMethod, x, y, opts)
 }
@@ -68663,7 +68663,7 @@ func SGDRegressorDeviceNone() Option {
 
 var sGDRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SGDRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(sGDRegressorFitMethod, x, y, opts)
 	return err
@@ -68671,7 +68671,7 @@ func (e *SGDRegressor) Fit(x, y Array, opts ...CallOption) error {
 
 var sGDRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SGDRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(sGDRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -68682,7 +68682,7 @@ func (e *SGDRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], e
 
 var sGDRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SGDRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(sGDRegressorScoreMethod, x, y, opts)
 }
@@ -68887,7 +68887,7 @@ func PerceptronDeviceNone() Option {
 
 var perceptronFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Perceptron) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(perceptronFitMethod, x, y, opts)
 	return err
@@ -68895,7 +68895,7 @@ func (e *Perceptron) Fit(x, y Array, opts ...CallOption) error {
 
 var perceptronDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// DecisionFunction returns the Python method decision_function's output on X, one row per row of X.
+// DecisionFunction returns the Python method decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Perceptron) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(perceptronDecisionFunctionMethod, x, nil, opts)
 	if err != nil {
@@ -68906,14 +68906,14 @@ func (e *Perceptron) DecisionFunction(x Array, opts ...CallOption) (*Matrix[floa
 
 var perceptronPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Perceptron) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(perceptronPredictMethod, x, nil, opts)
 }
 
 var perceptronScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Perceptron) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(perceptronScoreMethod, x, y, opts)
 }
@@ -69113,7 +69113,7 @@ func PassiveAggressiveClassifierDeviceNone() Option {
 
 var passiveAggressiveClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PassiveAggressiveClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(passiveAggressiveClassifierFitMethod, x, y, opts)
 	return err
@@ -69121,7 +69121,7 @@ func (e *PassiveAggressiveClassifier) Fit(x, y Array, opts ...CallOption) error 
 
 var passiveAggressiveClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// DecisionFunction returns the Python method decision_function's output on X, one row per row of X.
+// DecisionFunction returns the Python method decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PassiveAggressiveClassifier) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(passiveAggressiveClassifierDecisionFunctionMethod, x, nil, opts)
 	if err != nil {
@@ -69132,14 +69132,14 @@ func (e *PassiveAggressiveClassifier) DecisionFunction(x Array, opts ...CallOpti
 
 var passiveAggressiveClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PassiveAggressiveClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(passiveAggressiveClassifierPredictMethod, x, nil, opts)
 }
 
 var passiveAggressiveClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PassiveAggressiveClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(passiveAggressiveClassifierScoreMethod, x, y, opts)
 }
@@ -69329,7 +69329,7 @@ func PassiveAggressiveRegressorDeviceNone() Option {
 
 var passiveAggressiveRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PassiveAggressiveRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(passiveAggressiveRegressorFitMethod, x, y, opts)
 	return err
@@ -69337,7 +69337,7 @@ func (e *PassiveAggressiveRegressor) Fit(x, y Array, opts ...CallOption) error {
 
 var passiveAggressiveRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PassiveAggressiveRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(passiveAggressiveRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -69348,7 +69348,7 @@ func (e *PassiveAggressiveRegressor) Predict(x Array, opts ...CallOption) (*Matr
 
 var passiveAggressiveRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PassiveAggressiveRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(passiveAggressiveRegressorScoreMethod, x, y, opts)
 }
@@ -69513,7 +69513,7 @@ func SGDOneClassSVMNumericModeNone() Option {
 
 var sGDOneClassSVMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SGDOneClassSVM) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(sGDOneClassSVMFitMethod, x, nil, opts)
 	return err
@@ -69521,7 +69521,7 @@ func (e *SGDOneClassSVM) Fit(x Array, opts ...CallOption) error {
 
 var sGDOneClassSVMDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// DecisionFunction returns the Python method decision_function's output on X, one row per row of X.
+// DecisionFunction returns the Python method decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SGDOneClassSVM) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(sGDOneClassSVMDecisionFunctionMethod, x, nil, opts)
 	if err != nil {
@@ -69532,7 +69532,7 @@ func (e *SGDOneClassSVM) DecisionFunction(x Array, opts ...CallOption) (*Matrix[
 
 var sGDOneClassSVMScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// ScoreSamples returns the Python method score_samples's output on X, one row per row of X.
+// ScoreSamples returns the Python method score_samples's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SGDOneClassSVM) ScoreSamples(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(sGDOneClassSVMScoreSamplesMethod, x, nil, opts)
 	if err != nil {
@@ -69543,7 +69543,7 @@ func (e *SGDOneClassSVM) ScoreSamples(x Array, opts ...CallOption) (*Matrix[floa
 
 var sGDOneClassSVMPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SGDOneClassSVM) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().call(sGDOneClassSVMPredictMethod, x, nil, opts)
 	if err != nil {
@@ -69662,7 +69662,7 @@ func PeltDeviceNone() Option {
 
 var peltFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Pelt) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(peltFitMethod, x, nil, opts)
 	return err
@@ -69682,7 +69682,7 @@ func PeltPredictPen(v float64) CallOption {
 
 var peltFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: true}
 
-// FitPredict fits the model on X and returns its outputs by name (breakpoints), each read once from the core's RESULT. Its keyword options: PeltFitPredictPen.
+// FitPredict fits the model on X and returns its outputs by name (breakpoints), each read once from the core's RESULT. Its keyword options: PeltFitPredictPen. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Pelt) FitPredict(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(peltFitPredictMethod, x, nil, opts)
 }
@@ -70009,7 +70009,7 @@ func SpectralClusteringPredictionData(v bool) Option {
 
 var spectralClusteringFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SpectralClustering) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(spectralClusteringFitMethod, x, nil, opts)
 	return err
@@ -70017,7 +70017,7 @@ func (e *SpectralClustering) Fit(x Array, opts ...CallOption) error {
 
 var spectralClusteringFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 
-// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict).
+// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SpectralClustering) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().fit(spectralClusteringFitPredictMethod, x, nil, opts)
 	if err != nil {
@@ -70028,7 +70028,7 @@ func (e *SpectralClustering) FitPredict(x Array, opts ...CallOption) (*Matrix[in
 
 var spectralClusteringPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SpectralClustering) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().call(spectralClusteringPredictMethod, x, nil, opts)
 	if err != nil {
@@ -70182,7 +70182,7 @@ func SpectralEmbeddingVerbose(v bool) Option {
 
 var spectralEmbeddingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SpectralEmbedding) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(spectralEmbeddingFitMethod, x, nil, opts)
 	return err
@@ -70190,7 +70190,7 @@ func (e *SpectralEmbedding) Fit(x Array, opts ...CallOption) error {
 
 var spectralEmbeddingFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SpectralEmbedding) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(spectralEmbeddingFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -70284,7 +70284,7 @@ func DiffusionMapRandomStateNone() Option {
 
 var diffusionMapFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DiffusionMap) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(diffusionMapFitMethod, x, nil, opts)
 	return err
@@ -70292,7 +70292,7 @@ func (e *DiffusionMap) Fit(x Array, opts ...CallOption) error {
 
 var diffusionMapFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DiffusionMap) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(diffusionMapFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -70418,7 +70418,7 @@ func KFoldDeviceNone() Option {
 
 var kFoldSplitMethod = &methodInfo{name: "split", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: KFoldSplitGroups.
+// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: KFoldSplitGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KFold) Split(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(kFoldSplitMethod, x, y, opts)
 }
@@ -70430,7 +70430,7 @@ func KFoldSplitGroups(v Value) CallOption {
 
 var kFoldGetNSplitsMethod = &methodInfo{name: "get_n_splits", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: KFoldGetNSplitsGroups.
+// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: KFoldGetNSplitsGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KFold) GetNSplits(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(kFoldGetNSplitsMethod, x, y, opts)
 }
@@ -70515,7 +70515,7 @@ func StratifiedKFoldDeviceNone() Option {
 
 var stratifiedKFoldSplitMethod = &methodInfo{name: "split", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: StratifiedKFoldSplitGroups.
+// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: StratifiedKFoldSplitGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StratifiedKFold) Split(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(stratifiedKFoldSplitMethod, x, y, opts)
 }
@@ -70527,7 +70527,7 @@ func StratifiedKFoldSplitGroups(v Value) CallOption {
 
 var stratifiedKFoldGetNSplitsMethod = &methodInfo{name: "get_n_splits", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: StratifiedKFoldGetNSplitsGroups.
+// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: StratifiedKFoldGetNSplitsGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StratifiedKFold) GetNSplits(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(stratifiedKFoldGetNSplitsMethod, x, y, opts)
 }
@@ -70612,7 +70612,7 @@ func GroupKFoldDeviceNone() Option {
 
 var groupKFoldSplitMethod = &methodInfo{name: "split", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: GroupKFoldSplitGroups.
+// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: GroupKFoldSplitGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GroupKFold) Split(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(groupKFoldSplitMethod, x, y, opts)
 }
@@ -70624,7 +70624,7 @@ func GroupKFoldSplitGroups(v Value) CallOption {
 
 var groupKFoldGetNSplitsMethod = &methodInfo{name: "get_n_splits", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: GroupKFoldGetNSplitsGroups.
+// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: GroupKFoldGetNSplitsGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GroupKFold) GetNSplits(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(groupKFoldGetNSplitsMethod, x, y, opts)
 }
@@ -70709,7 +70709,7 @@ func StratifiedGroupKFoldDeviceNone() Option {
 
 var stratifiedGroupKFoldSplitMethod = &methodInfo{name: "split", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: StratifiedGroupKFoldSplitGroups.
+// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: StratifiedGroupKFoldSplitGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StratifiedGroupKFold) Split(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(stratifiedGroupKFoldSplitMethod, x, y, opts)
 }
@@ -70721,7 +70721,7 @@ func StratifiedGroupKFoldSplitGroups(v Value) CallOption {
 
 var stratifiedGroupKFoldGetNSplitsMethod = &methodInfo{name: "get_n_splits", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: StratifiedGroupKFoldGetNSplitsGroups.
+// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: StratifiedGroupKFoldGetNSplitsGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StratifiedGroupKFold) GetNSplits(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(stratifiedGroupKFoldGetNSplitsMethod, x, y, opts)
 }
@@ -70816,7 +70816,7 @@ func TimeSeriesSplitDeviceNone() Option {
 
 var timeSeriesSplitSplitMethod = &methodInfo{name: "split", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: TimeSeriesSplitSplitGroups.
+// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: TimeSeriesSplitSplitGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TimeSeriesSplit) Split(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(timeSeriesSplitSplitMethod, x, y, opts)
 }
@@ -70828,7 +70828,7 @@ func TimeSeriesSplitSplitGroups(v Value) CallOption {
 
 var timeSeriesSplitGetNSplitsMethod = &methodInfo{name: "get_n_splits", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: TimeSeriesSplitGetNSplitsGroups.
+// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: TimeSeriesSplitGetNSplitsGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TimeSeriesSplit) GetNSplits(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(timeSeriesSplitGetNSplitsMethod, x, y, opts)
 }
@@ -70893,7 +70893,7 @@ func LeaveOneOutDeviceNone() Option {
 
 var leaveOneOutSplitMethod = &methodInfo{name: "split", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: LeaveOneOutSplitGroups.
+// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: LeaveOneOutSplitGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LeaveOneOut) Split(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(leaveOneOutSplitMethod, x, y, opts)
 }
@@ -70905,7 +70905,7 @@ func LeaveOneOutSplitGroups(v Value) CallOption {
 
 var leaveOneOutGetNSplitsMethod = &methodInfo{name: "get_n_splits", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: LeaveOneOutGetNSplitsGroups.
+// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: LeaveOneOutGetNSplitsGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LeaveOneOut) GetNSplits(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(leaveOneOutGetNSplitsMethod, x, y, opts)
 }
@@ -70975,7 +70975,7 @@ func LeavePOutDeviceNone() Option {
 
 var leavePOutSplitMethod = &methodInfo{name: "split", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: LeavePOutSplitGroups.
+// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: LeavePOutSplitGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LeavePOut) Split(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(leavePOutSplitMethod, x, y, opts)
 }
@@ -70987,7 +70987,7 @@ func LeavePOutSplitGroups(v Value) CallOption {
 
 var leavePOutGetNSplitsMethod = &methodInfo{name: "get_n_splits", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: LeavePOutGetNSplitsGroups.
+// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: LeavePOutGetNSplitsGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LeavePOut) GetNSplits(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(leavePOutGetNSplitsMethod, x, y, opts)
 }
@@ -71052,7 +71052,7 @@ func LeaveOneGroupOutDeviceNone() Option {
 
 var leaveOneGroupOutSplitMethod = &methodInfo{name: "split", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: LeaveOneGroupOutSplitGroups.
+// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: LeaveOneGroupOutSplitGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LeaveOneGroupOut) Split(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(leaveOneGroupOutSplitMethod, x, y, opts)
 }
@@ -71064,7 +71064,7 @@ func LeaveOneGroupOutSplitGroups(v Value) CallOption {
 
 var leaveOneGroupOutGetNSplitsMethod = &methodInfo{name: "get_n_splits", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: LeaveOneGroupOutGetNSplitsGroups.
+// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: LeaveOneGroupOutGetNSplitsGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LeaveOneGroupOut) GetNSplits(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(leaveOneGroupOutGetNSplitsMethod, x, y, opts)
 }
@@ -71134,7 +71134,7 @@ func LeavePGroupsOutDeviceNone() Option {
 
 var leavePGroupsOutSplitMethod = &methodInfo{name: "split", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: LeavePGroupsOutSplitGroups.
+// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: LeavePGroupsOutSplitGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LeavePGroupsOut) Split(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(leavePGroupsOutSplitMethod, x, y, opts)
 }
@@ -71146,7 +71146,7 @@ func LeavePGroupsOutSplitGroups(v Value) CallOption {
 
 var leavePGroupsOutGetNSplitsMethod = &methodInfo{name: "get_n_splits", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: LeavePGroupsOutGetNSplitsGroups.
+// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: LeavePGroupsOutGetNSplitsGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LeavePGroupsOut) GetNSplits(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(leavePGroupsOutGetNSplitsMethod, x, y, opts)
 }
@@ -71216,7 +71216,7 @@ func PredefinedSplitDeviceNone() Option {
 
 var predefinedSplitSplitMethod = &methodInfo{name: "split", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: PredefinedSplitSplitGroups.
+// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: PredefinedSplitSplitGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PredefinedSplit) Split(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(predefinedSplitSplitMethod, x, y, opts)
 }
@@ -71228,7 +71228,7 @@ func PredefinedSplitSplitGroups(v Value) CallOption {
 
 var predefinedSplitGetNSplitsMethod = &methodInfo{name: "get_n_splits", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: PredefinedSplitGetNSplitsGroups.
+// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: PredefinedSplitGetNSplitsGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PredefinedSplit) GetNSplits(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(predefinedSplitGetNSplitsMethod, x, y, opts)
 }
@@ -71320,7 +71320,7 @@ func ShuffleSplitDeviceNone() Option {
 
 var shuffleSplitSplitMethod = &methodInfo{name: "split", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: ShuffleSplitSplitGroups.
+// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: ShuffleSplitSplitGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ShuffleSplit) Split(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(shuffleSplitSplitMethod, x, y, opts)
 }
@@ -71332,7 +71332,7 @@ func ShuffleSplitSplitGroups(v Value) CallOption {
 
 var shuffleSplitGetNSplitsMethod = &methodInfo{name: "get_n_splits", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: ShuffleSplitGetNSplitsGroups.
+// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: ShuffleSplitGetNSplitsGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ShuffleSplit) GetNSplits(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(shuffleSplitGetNSplitsMethod, x, y, opts)
 }
@@ -71422,7 +71422,7 @@ func GroupShuffleSplitDeviceNone() Option {
 
 var groupShuffleSplitSplitMethod = &methodInfo{name: "split", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: GroupShuffleSplitSplitGroups.
+// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: GroupShuffleSplitSplitGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GroupShuffleSplit) Split(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(groupShuffleSplitSplitMethod, x, y, opts)
 }
@@ -71434,7 +71434,7 @@ func GroupShuffleSplitSplitGroups(v Value) CallOption {
 
 var groupShuffleSplitGetNSplitsMethod = &methodInfo{name: "get_n_splits", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: GroupShuffleSplitGetNSplitsGroups.
+// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: GroupShuffleSplitGetNSplitsGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GroupShuffleSplit) GetNSplits(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(groupShuffleSplitGetNSplitsMethod, x, y, opts)
 }
@@ -71524,7 +71524,7 @@ func StratifiedShuffleSplitDeviceNone() Option {
 
 var stratifiedShuffleSplitSplitMethod = &methodInfo{name: "split", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: StratifiedShuffleSplitSplitGroups.
+// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: StratifiedShuffleSplitSplitGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StratifiedShuffleSplit) Split(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(stratifiedShuffleSplitSplitMethod, x, y, opts)
 }
@@ -71536,7 +71536,7 @@ func StratifiedShuffleSplitSplitGroups(v Value) CallOption {
 
 var stratifiedShuffleSplitGetNSplitsMethod = &methodInfo{name: "get_n_splits", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: StratifiedShuffleSplitGetNSplitsGroups.
+// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: StratifiedShuffleSplitGetNSplitsGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *StratifiedShuffleSplit) GetNSplits(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(stratifiedShuffleSplitGetNSplitsMethod, x, y, opts)
 }
@@ -71621,7 +71621,7 @@ func RepeatedKFoldDeviceNone() Option {
 
 var repeatedKFoldSplitMethod = &methodInfo{name: "split", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: RepeatedKFoldSplitGroups.
+// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: RepeatedKFoldSplitGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RepeatedKFold) Split(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(repeatedKFoldSplitMethod, x, y, opts)
 }
@@ -71633,7 +71633,7 @@ func RepeatedKFoldSplitGroups(v Value) CallOption {
 
 var repeatedKFoldGetNSplitsMethod = &methodInfo{name: "get_n_splits", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: RepeatedKFoldGetNSplitsGroups.
+// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: RepeatedKFoldGetNSplitsGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RepeatedKFold) GetNSplits(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(repeatedKFoldGetNSplitsMethod, x, y, opts)
 }
@@ -71718,7 +71718,7 @@ func RepeatedStratifiedKFoldDeviceNone() Option {
 
 var repeatedStratifiedKFoldSplitMethod = &methodInfo{name: "split", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: RepeatedStratifiedKFoldSplitGroups.
+// Split returns the Python method split on X and y: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: RepeatedStratifiedKFoldSplitGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RepeatedStratifiedKFold) Split(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(repeatedStratifiedKFoldSplitMethod, x, y, opts)
 }
@@ -71730,7 +71730,7 @@ func RepeatedStratifiedKFoldSplitGroups(v Value) CallOption {
 
 var repeatedStratifiedKFoldGetNSplitsMethod = &methodInfo{name: "get_n_splits", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
-// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: RepeatedStratifiedKFoldGetNSplitsGroups.
+// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: RepeatedStratifiedKFoldGetNSplitsGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RepeatedStratifiedKFold) GetNSplits(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(repeatedStratifiedKFoldGetNSplitsMethod, x, y, opts)
 }
@@ -72214,28 +72214,28 @@ func KalmanFilterDeviceNone() Option {
 
 var kalmanFilterFilterMethod = &methodInfo{name: "filter", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: false, result: true}
 
-// Filter returns the Python method filter on X: its outputs by name (filtered_state_means, filtered_state_covariances), each read once from the core's RESULT.
+// Filter returns the Python method filter on X: its outputs by name (filtered_state_means, filtered_state_covariances), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KalmanFilter) Filter(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(kalmanFilterFilterMethod, x, nil, opts)
 }
 
 var kalmanFilterSmoothMethod = &methodInfo{name: "smooth", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// Smooth returns the Python method smooth on X: its outputs by name (smoothed_state_means, smoothed_state_covariances), each read once from the core's RESULT.
+// Smooth returns the Python method smooth on X: its outputs by name (smoothed_state_means, smoothed_state_covariances), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KalmanFilter) Smooth(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(kalmanFilterSmoothMethod, x, nil, opts)
 }
 
 var kalmanFilterLoglikelihoodMethod = &methodInfo{name: "loglikelihood", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
 
-// Loglikelihood returns the Python method loglikelihood on X: its outputs by name (loglikelihood), each read once from the core's RESULT.
+// Loglikelihood returns the Python method loglikelihood on X: its outputs by name (loglikelihood), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KalmanFilter) Loglikelihood(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(kalmanFilterLoglikelihoodMethod, x, nil, opts)
 }
 
 var kalmanFilterFilterInformationMethod = &methodInfo{name: "filter_information", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: false, result: true}
 
-// FilterInformation returns the Python method filter_information on X: its outputs by name (information_vectors, information_matrices), each read once from the core's RESULT. Its keyword options: KalmanFilterFilterInformationInitialInformationVector, KalmanFilterFilterInformationInitialInformationMatrix.
+// FilterInformation returns the Python method filter_information on X: its outputs by name (information_vectors, information_matrices), each read once from the core's RESULT. Its keyword options: KalmanFilterFilterInformationInitialInformationVector, KalmanFilterFilterInformationInitialInformationMatrix. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KalmanFilter) FilterInformation(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(kalmanFilterFilterInformationMethod, x, nil, opts)
 }
@@ -72385,14 +72385,14 @@ func ExtendedKalmanFilterDeviceNone() Option {
 
 var extendedKalmanFilterFilterMethod = &methodInfo{name: "filter", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: false, result: true}
 
-// Filter returns the Python method filter on X: its outputs by name (filtered_state_means, filtered_state_covariances), each read once from the core's RESULT.
+// Filter returns the Python method filter on X: its outputs by name (filtered_state_means, filtered_state_covariances), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtendedKalmanFilter) Filter(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(extendedKalmanFilterFilterMethod, x, nil, opts)
 }
 
 var extendedKalmanFilterLoglikelihoodMethod = &methodInfo{name: "loglikelihood", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
 
-// Loglikelihood returns the Python method loglikelihood on X: its outputs by name (loglikelihood), each read once from the core's RESULT.
+// Loglikelihood returns the Python method loglikelihood on X: its outputs by name (loglikelihood), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExtendedKalmanFilter) Loglikelihood(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(extendedKalmanFilterLoglikelihoodMethod, x, nil, opts)
 }
@@ -72547,14 +72547,14 @@ func UnscentedKalmanFilterDeviceNone() Option {
 
 var unscentedKalmanFilterFilterMethod = &methodInfo{name: "filter", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: false, result: true}
 
-// Filter returns the Python method filter on X: its outputs by name (filtered_state_means, filtered_state_covariances), each read once from the core's RESULT.
+// Filter returns the Python method filter on X: its outputs by name (filtered_state_means, filtered_state_covariances), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *UnscentedKalmanFilter) Filter(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(unscentedKalmanFilterFilterMethod, x, nil, opts)
 }
 
 var unscentedKalmanFilterLoglikelihoodMethod = &methodInfo{name: "loglikelihood", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
 
-// Loglikelihood returns the Python method loglikelihood on X: its outputs by name (loglikelihood), each read once from the core's RESULT.
+// Loglikelihood returns the Python method loglikelihood on X: its outputs by name (loglikelihood), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *UnscentedKalmanFilter) Loglikelihood(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(unscentedKalmanFilterLoglikelihoodMethod, x, nil, opts)
 }
@@ -73046,7 +73046,7 @@ func KaplanMeierFitterFitRightCensoringWeightsNone() CallOption {
 
 var kaplanMeierFitterPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: true}
 
-// Predict returns the Python method predict on X: its outputs by name (survival), each read once from the core's RESULT. Its keyword options: KaplanMeierFitterPredictInterpolate.
+// Predict returns the Python method predict on X: its outputs by name (survival), each read once from the core's RESULT. Its keyword options: KaplanMeierFitterPredictInterpolate. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KaplanMeierFitter) Predict(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(kaplanMeierFitterPredictMethod, x, nil, opts)
 }
@@ -73058,7 +73058,7 @@ func KaplanMeierFitterPredictInterpolate(v bool) CallOption {
 
 var kaplanMeierFitterSurvivalFunctionAtTimesMethod = &methodInfo{name: "survival_function_at_times", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// SurvivalFunctionAtTimes returns the Python method survival_function_at_times on X: its outputs by name (survival), each read once from the core's RESULT. Its keyword options: KaplanMeierFitterSurvivalFunctionAtTimesLabel, KaplanMeierFitterSurvivalFunctionAtTimesInterpolate.
+// SurvivalFunctionAtTimes returns the Python method survival_function_at_times on X: its outputs by name (survival), each read once from the core's RESULT. Its keyword options: KaplanMeierFitterSurvivalFunctionAtTimesLabel, KaplanMeierFitterSurvivalFunctionAtTimesInterpolate. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KaplanMeierFitter) SurvivalFunctionAtTimes(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(kaplanMeierFitterSurvivalFunctionAtTimesMethod, x, nil, opts)
 }
@@ -73080,7 +73080,7 @@ func KaplanMeierFitterSurvivalFunctionAtTimesInterpolate(v bool) CallOption {
 
 var kaplanMeierFitterCumulativeDensityAtTimesMethod = &methodInfo{name: "cumulative_density_at_times", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
 
-// CumulativeDensityAtTimes returns the Python method cumulative_density_at_times on X: its outputs by name (cumulative_density), each read once from the core's RESULT. Its keyword options: KaplanMeierFitterCumulativeDensityAtTimesLabel, KaplanMeierFitterCumulativeDensityAtTimesInterpolate.
+// CumulativeDensityAtTimes returns the Python method cumulative_density_at_times on X: its outputs by name (cumulative_density), each read once from the core's RESULT. Its keyword options: KaplanMeierFitterCumulativeDensityAtTimesLabel, KaplanMeierFitterCumulativeDensityAtTimesInterpolate. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KaplanMeierFitter) CumulativeDensityAtTimes(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(kaplanMeierFitterCumulativeDensityAtTimesMethod, x, nil, opts)
 }
@@ -73102,14 +73102,14 @@ func KaplanMeierFitterCumulativeDensityAtTimesInterpolate(v bool) CallOption {
 
 var kaplanMeierFitterPercentileMethod = &methodInfo{name: "percentile", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: false, result: true}
 
-// Percentile returns the Python method percentile on X: its outputs by name (time), each read once from the core's RESULT.
+// Percentile returns the Python method percentile on X: its outputs by name (time), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KaplanMeierFitter) Percentile(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(kaplanMeierFitterPercentileMethod, x, nil, opts)
 }
 
 var kaplanMeierFitterAtRiskCountsMethod = &methodInfo{name: "at_risk_counts", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: true}
 
-// AtRiskCounts returns the Python method at_risk_counts on X: its outputs by name (counts), each read once from the core's RESULT.
+// AtRiskCounts returns the Python method at_risk_counts on X: its outputs by name (counts), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KaplanMeierFitter) AtRiskCounts(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(kaplanMeierFitterAtRiskCountsMethod, x, nil, opts)
 }
@@ -73299,7 +73299,7 @@ func CoxPHFitterDeviceNone() Option {
 
 var coxPHFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: CoxPHFitterFitEventObserved, CoxPHFitterFitStrata, CoxPHFitterFitWeights, CoxPHFitterFitCluster, CoxPHFitterFitRobust, CoxPHFitterFitInitialPoint, CoxPHFitterFitTimeline, CoxPHFitterFitEntry, CoxPHFitterFitFitOptions, CoxPHFitterFitShowProgress, CoxPHFitterFitBatchMode.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: CoxPHFitterFitEventObserved, CoxPHFitterFitStrata, CoxPHFitterFitWeights, CoxPHFitterFitCluster, CoxPHFitterFitRobust, CoxPHFitterFitInitialPoint, CoxPHFitterFitTimeline, CoxPHFitterFitEntry, CoxPHFitterFitFitOptions, CoxPHFitterFitShowProgress, CoxPHFitterFitBatchMode. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CoxPHFitter) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(coxPHFitterFitMethod, x, y, opts)
 	return err
@@ -73402,7 +73402,7 @@ func CoxPHFitterFitBatchModeNone() CallOption {
 
 var coxPHFitterPredictPartialHazardMethod = &methodInfo{name: "predict_partial_hazard", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: true}
 
-// PredictPartialHazard returns the Python method predict_partial_hazard on X: its outputs by name (partial_hazard), each read once from the core's RESULT. Its keyword options: CoxPHFitterPredictPartialHazardStrata.
+// PredictPartialHazard returns the Python method predict_partial_hazard on X: its outputs by name (partial_hazard), each read once from the core's RESULT. Its keyword options: CoxPHFitterPredictPartialHazardStrata. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CoxPHFitter) PredictPartialHazard(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(coxPHFitterPredictPartialHazardMethod, x, nil, opts)
 }
@@ -73419,7 +73419,7 @@ func CoxPHFitterPredictPartialHazardStrataNone() CallOption {
 
 var coxPHFitterPredictLogPartialHazardMethod = &methodInfo{name: "predict_log_partial_hazard", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// PredictLogPartialHazard returns the Python method predict_log_partial_hazard on X: its outputs by name (log_partial_hazard), each read once from the core's RESULT. Its keyword options: CoxPHFitterPredictLogPartialHazardStrata.
+// PredictLogPartialHazard returns the Python method predict_log_partial_hazard on X: its outputs by name (log_partial_hazard), each read once from the core's RESULT. Its keyword options: CoxPHFitterPredictLogPartialHazardStrata. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CoxPHFitter) PredictLogPartialHazard(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(coxPHFitterPredictLogPartialHazardMethod, x, nil, opts)
 }
@@ -73436,7 +73436,7 @@ func CoxPHFitterPredictLogPartialHazardStrataNone() CallOption {
 
 var coxPHFitterPredictCumulativeHazardMethod = &methodInfo{name: "predict_cumulative_hazard", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
 
-// PredictCumulativeHazard returns the Python method predict_cumulative_hazard on X: its outputs by name (cumulative_hazard), each read once from the core's RESULT. Its keyword options: CoxPHFitterPredictCumulativeHazardTimes, CoxPHFitterPredictCumulativeHazardStrata.
+// PredictCumulativeHazard returns the Python method predict_cumulative_hazard on X: its outputs by name (cumulative_hazard), each read once from the core's RESULT. Its keyword options: CoxPHFitterPredictCumulativeHazardTimes, CoxPHFitterPredictCumulativeHazardStrata. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CoxPHFitter) PredictCumulativeHazard(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(coxPHFitterPredictCumulativeHazardMethod, x, nil, opts)
 }
@@ -73458,7 +73458,7 @@ func CoxPHFitterPredictCumulativeHazardStrataNone() CallOption {
 
 var coxPHFitterPredictSurvivalFunctionMethod = &methodInfo{name: "predict_survival_function", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: false, result: true}
 
-// PredictSurvivalFunction returns the Python method predict_survival_function on X: its outputs by name (survival), each read once from the core's RESULT. Its keyword options: CoxPHFitterPredictSurvivalFunctionTimes, CoxPHFitterPredictSurvivalFunctionStrata.
+// PredictSurvivalFunction returns the Python method predict_survival_function on X: its outputs by name (survival), each read once from the core's RESULT. Its keyword options: CoxPHFitterPredictSurvivalFunctionTimes, CoxPHFitterPredictSurvivalFunctionStrata. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CoxPHFitter) PredictSurvivalFunction(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(coxPHFitterPredictSurvivalFunctionMethod, x, nil, opts)
 }
@@ -73480,7 +73480,7 @@ func CoxPHFitterPredictSurvivalFunctionStrataNone() CallOption {
 
 var coxPHFitterPredictMedianMethod = &methodInfo{name: "predict_median", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: true}
 
-// PredictMedian returns the Python method predict_median on X: its outputs by name (median), each read once from the core's RESULT. Its keyword options: CoxPHFitterPredictMedianStrata.
+// PredictMedian returns the Python method predict_median on X: its outputs by name (median), each read once from the core's RESULT. Its keyword options: CoxPHFitterPredictMedianStrata. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CoxPHFitter) PredictMedian(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(coxPHFitterPredictMedianMethod, x, nil, opts)
 }
@@ -73497,7 +73497,7 @@ func CoxPHFitterPredictMedianStrataNone() CallOption {
 
 var coxPHFitterPredictPercentileMethod = &methodInfo{name: "predict_percentile", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true}
 
-// PredictPercentile returns the Python method predict_percentile on X: its outputs by name (percentile), each read once from the core's RESULT. Its keyword options: CoxPHFitterPredictPercentileP, CoxPHFitterPredictPercentileStrata.
+// PredictPercentile returns the Python method predict_percentile on X: its outputs by name (percentile), each read once from the core's RESULT. Its keyword options: CoxPHFitterPredictPercentileP, CoxPHFitterPredictPercentileStrata. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CoxPHFitter) PredictPercentile(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(coxPHFitterPredictPercentileMethod, x, nil, opts)
 }
@@ -73519,7 +73519,7 @@ func CoxPHFitterPredictPercentileStrataNone() CallOption {
 
 var coxPHFitterPredictExpectationMethod = &methodInfo{name: "predict_expectation", op: opPredict, fitOutput: 0, query: 6, takesY: false, noX: false, result: true}
 
-// PredictExpectation returns the Python method predict_expectation on X: its outputs by name (expectation), each read once from the core's RESULT. Its keyword options: CoxPHFitterPredictExpectationStrata.
+// PredictExpectation returns the Python method predict_expectation on X: its outputs by name (expectation), each read once from the core's RESULT. Its keyword options: CoxPHFitterPredictExpectationStrata. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CoxPHFitter) PredictExpectation(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(coxPHFitterPredictExpectationMethod, x, nil, opts)
 }
@@ -73819,7 +73819,7 @@ func AalenJohansenFitterFitWeightsNone() CallOption {
 
 var aalenJohansenFitterCumulativeDensityAtTimesMethod = &methodInfo{name: "cumulative_density_at_times", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// CumulativeDensityAtTimes returns the Python method cumulative_density_at_times on X: its outputs by name (cumulative_density), each read once from the core's RESULT. Its keyword options: AalenJohansenFitterCumulativeDensityAtTimesLabel.
+// CumulativeDensityAtTimes returns the Python method cumulative_density_at_times on X: its outputs by name (cumulative_density), each read once from the core's RESULT. Its keyword options: AalenJohansenFitterCumulativeDensityAtTimesLabel. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *AalenJohansenFitter) CumulativeDensityAtTimes(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(aalenJohansenFitterCumulativeDensityAtTimesMethod, x, nil, opts)
 }
@@ -73949,7 +73949,7 @@ func FineGrayFitterDeviceNone() Option {
 
 var fineGrayFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: FineGrayFitterFitEventObserved, FineGrayFitterFitEventOfInterest, FineGrayFitterFitWeights, FineGrayFitterFitRobust, FineGrayFitterFitFitOptions.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: FineGrayFitterFitEventObserved, FineGrayFitterFitEventOfInterest, FineGrayFitterFitWeights, FineGrayFitterFitRobust, FineGrayFitterFitFitOptions. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *FineGrayFitter) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(fineGrayFitterFitMethod, x, y, opts)
 	return err
@@ -73987,7 +73987,7 @@ func FineGrayFitterFitFitOptions(v Value) CallOption {
 
 var fineGrayFitterPredictCumulativeIncidenceMethod = &methodInfo{name: "predict_cumulative_incidence", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// PredictCumulativeIncidence returns the Python method predict_cumulative_incidence on X: its outputs by name (incidence), each read once from the core's RESULT. Its keyword options: FineGrayFitterPredictCumulativeIncidenceTimes.
+// PredictCumulativeIncidence returns the Python method predict_cumulative_incidence on X: its outputs by name (incidence), each read once from the core's RESULT. Its keyword options: FineGrayFitterPredictCumulativeIncidenceTimes. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *FineGrayFitter) PredictCumulativeIncidence(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(fineGrayFitterPredictCumulativeIncidenceMethod, x, nil, opts)
 }
@@ -74207,7 +74207,7 @@ func CauseSpecificCoxFitterDeviceNone() Option {
 
 var causeSpecificCoxFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: CauseSpecificCoxFitterFitEventObserved, CauseSpecificCoxFitterFitWeights, CauseSpecificCoxFitterFitEntry, CauseSpecificCoxFitterFitRobust, CauseSpecificCoxFitterFitFitOptions.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: CauseSpecificCoxFitterFitEventObserved, CauseSpecificCoxFitterFitWeights, CauseSpecificCoxFitterFitEntry, CauseSpecificCoxFitterFitRobust, CauseSpecificCoxFitterFitFitOptions. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CauseSpecificCoxFitter) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(causeSpecificCoxFitterFitMethod, x, y, opts)
 	return err
@@ -74250,7 +74250,7 @@ func CauseSpecificCoxFitterFitFitOptions(v Value) CallOption {
 
 var causeSpecificCoxFitterPredictCumulativeIncidenceMethod = &methodInfo{name: "predict_cumulative_incidence", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// PredictCumulativeIncidence returns the Python method predict_cumulative_incidence on X: its outputs by name (incidence), each read once from the core's RESULT. Its keyword options: CauseSpecificCoxFitterPredictCumulativeIncidenceTimes, CauseSpecificCoxFitterPredictCumulativeIncidenceEventOfInterest.
+// PredictCumulativeIncidence returns the Python method predict_cumulative_incidence on X: its outputs by name (incidence), each read once from the core's RESULT. Its keyword options: CauseSpecificCoxFitterPredictCumulativeIncidenceTimes, CauseSpecificCoxFitterPredictCumulativeIncidenceEventOfInterest. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *CauseSpecificCoxFitter) PredictCumulativeIncidence(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(causeSpecificCoxFitterPredictCumulativeIncidenceMethod, x, nil, opts)
 }
@@ -74388,7 +74388,7 @@ func WeibullAFTFitterDeviceNone() Option {
 
 var weibullAFTFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: WeibullAFTFitterFitEventObserved, WeibullAFTFitterFitWeights, WeibullAFTFitterFitAncillary, WeibullAFTFitterFitFitOptions, WeibullAFTFitterFitInitialPoint.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: WeibullAFTFitterFitEventObserved, WeibullAFTFitterFitWeights, WeibullAFTFitterFitAncillary, WeibullAFTFitterFitFitOptions, WeibullAFTFitterFitInitialPoint. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *WeibullAFTFitter) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(weibullAFTFitterFitMethod, x, y, opts)
 	return err
@@ -74441,7 +74441,7 @@ func WeibullAFTFitterFitInitialPointNone() CallOption {
 
 var weibullAFTFitterPredictSurvivalFunctionMethod = &methodInfo{name: "predict_survival_function", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// PredictSurvivalFunction returns the Python method predict_survival_function on X: its outputs by name (survival), each read once from the core's RESULT. Its keyword options: WeibullAFTFitterPredictSurvivalFunctionTimes.
+// PredictSurvivalFunction returns the Python method predict_survival_function on X: its outputs by name (survival), each read once from the core's RESULT. Its keyword options: WeibullAFTFitterPredictSurvivalFunctionTimes. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *WeibullAFTFitter) PredictSurvivalFunction(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(weibullAFTFitterPredictSurvivalFunctionMethod, x, nil, opts)
 }
@@ -74453,7 +74453,7 @@ func WeibullAFTFitterPredictSurvivalFunctionTimes(v Value) CallOption {
 
 var weibullAFTFitterPredictCumulativeHazardMethod = &methodInfo{name: "predict_cumulative_hazard", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
 
-// PredictCumulativeHazard returns the Python method predict_cumulative_hazard on X: its outputs by name (cumulative_hazard), each read once from the core's RESULT. Its keyword options: WeibullAFTFitterPredictCumulativeHazardTimes.
+// PredictCumulativeHazard returns the Python method predict_cumulative_hazard on X: its outputs by name (cumulative_hazard), each read once from the core's RESULT. Its keyword options: WeibullAFTFitterPredictCumulativeHazardTimes. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *WeibullAFTFitter) PredictCumulativeHazard(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(weibullAFTFitterPredictCumulativeHazardMethod, x, nil, opts)
 }
@@ -74465,7 +74465,7 @@ func WeibullAFTFitterPredictCumulativeHazardTimes(v Value) CallOption {
 
 var weibullAFTFitterPredictPercentileMethod = &methodInfo{name: "predict_percentile", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: false, result: true}
 
-// PredictPercentile returns the Python method predict_percentile on X: its outputs by name (percentile), each read once from the core's RESULT. Its keyword options: WeibullAFTFitterPredictPercentileP.
+// PredictPercentile returns the Python method predict_percentile on X: its outputs by name (percentile), each read once from the core's RESULT. Its keyword options: WeibullAFTFitterPredictPercentileP. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *WeibullAFTFitter) PredictPercentile(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(weibullAFTFitterPredictPercentileMethod, x, nil, opts)
 }
@@ -74477,14 +74477,14 @@ func WeibullAFTFitterPredictPercentileP(v float64) CallOption {
 
 var weibullAFTFitterPredictMedianMethod = &methodInfo{name: "predict_median", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: true}
 
-// PredictMedian returns the Python method predict_median on X: its outputs by name (median), each read once from the core's RESULT.
+// PredictMedian returns the Python method predict_median on X: its outputs by name (median), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *WeibullAFTFitter) PredictMedian(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(weibullAFTFitterPredictMedianMethod, x, nil, opts)
 }
 
 var weibullAFTFitterPredictExpectationMethod = &methodInfo{name: "predict_expectation", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true}
 
-// PredictExpectation returns the Python method predict_expectation on X: its outputs by name (expectation), each read once from the core's RESULT.
+// PredictExpectation returns the Python method predict_expectation on X: its outputs by name (expectation), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *WeibullAFTFitter) PredictExpectation(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(weibullAFTFitterPredictExpectationMethod, x, nil, opts)
 }
@@ -74649,7 +74649,7 @@ func ExponentialAFTFitterDeviceNone() Option {
 
 var exponentialAFTFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: ExponentialAFTFitterFitEventObserved, ExponentialAFTFitterFitWeights, ExponentialAFTFitterFitAncillary, ExponentialAFTFitterFitFitOptions, ExponentialAFTFitterFitInitialPoint.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: ExponentialAFTFitterFitEventObserved, ExponentialAFTFitterFitWeights, ExponentialAFTFitterFitAncillary, ExponentialAFTFitterFitFitOptions, ExponentialAFTFitterFitInitialPoint. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExponentialAFTFitter) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(exponentialAFTFitterFitMethod, x, y, opts)
 	return err
@@ -74702,7 +74702,7 @@ func ExponentialAFTFitterFitInitialPointNone() CallOption {
 
 var exponentialAFTFitterPredictSurvivalFunctionMethod = &methodInfo{name: "predict_survival_function", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// PredictSurvivalFunction returns the Python method predict_survival_function on X: its outputs by name (survival), each read once from the core's RESULT. Its keyword options: ExponentialAFTFitterPredictSurvivalFunctionTimes.
+// PredictSurvivalFunction returns the Python method predict_survival_function on X: its outputs by name (survival), each read once from the core's RESULT. Its keyword options: ExponentialAFTFitterPredictSurvivalFunctionTimes. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExponentialAFTFitter) PredictSurvivalFunction(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(exponentialAFTFitterPredictSurvivalFunctionMethod, x, nil, opts)
 }
@@ -74714,7 +74714,7 @@ func ExponentialAFTFitterPredictSurvivalFunctionTimes(v Value) CallOption {
 
 var exponentialAFTFitterPredictCumulativeHazardMethod = &methodInfo{name: "predict_cumulative_hazard", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
 
-// PredictCumulativeHazard returns the Python method predict_cumulative_hazard on X: its outputs by name (cumulative_hazard), each read once from the core's RESULT. Its keyword options: ExponentialAFTFitterPredictCumulativeHazardTimes.
+// PredictCumulativeHazard returns the Python method predict_cumulative_hazard on X: its outputs by name (cumulative_hazard), each read once from the core's RESULT. Its keyword options: ExponentialAFTFitterPredictCumulativeHazardTimes. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExponentialAFTFitter) PredictCumulativeHazard(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(exponentialAFTFitterPredictCumulativeHazardMethod, x, nil, opts)
 }
@@ -74726,7 +74726,7 @@ func ExponentialAFTFitterPredictCumulativeHazardTimes(v Value) CallOption {
 
 var exponentialAFTFitterPredictPercentileMethod = &methodInfo{name: "predict_percentile", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: false, result: true}
 
-// PredictPercentile returns the Python method predict_percentile on X: its outputs by name (percentile), each read once from the core's RESULT. Its keyword options: ExponentialAFTFitterPredictPercentileP.
+// PredictPercentile returns the Python method predict_percentile on X: its outputs by name (percentile), each read once from the core's RESULT. Its keyword options: ExponentialAFTFitterPredictPercentileP. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExponentialAFTFitter) PredictPercentile(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(exponentialAFTFitterPredictPercentileMethod, x, nil, opts)
 }
@@ -74738,14 +74738,14 @@ func ExponentialAFTFitterPredictPercentileP(v float64) CallOption {
 
 var exponentialAFTFitterPredictMedianMethod = &methodInfo{name: "predict_median", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: true}
 
-// PredictMedian returns the Python method predict_median on X: its outputs by name (median), each read once from the core's RESULT.
+// PredictMedian returns the Python method predict_median on X: its outputs by name (median), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExponentialAFTFitter) PredictMedian(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(exponentialAFTFitterPredictMedianMethod, x, nil, opts)
 }
 
 var exponentialAFTFitterPredictExpectationMethod = &methodInfo{name: "predict_expectation", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true}
 
-// PredictExpectation returns the Python method predict_expectation on X: its outputs by name (expectation), each read once from the core's RESULT.
+// PredictExpectation returns the Python method predict_expectation on X: its outputs by name (expectation), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ExponentialAFTFitter) PredictExpectation(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(exponentialAFTFitterPredictExpectationMethod, x, nil, opts)
 }
@@ -74910,7 +74910,7 @@ func LogNormalAFTFitterDeviceNone() Option {
 
 var logNormalAFTFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: LogNormalAFTFitterFitEventObserved, LogNormalAFTFitterFitWeights, LogNormalAFTFitterFitAncillary, LogNormalAFTFitterFitFitOptions, LogNormalAFTFitterFitInitialPoint.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: LogNormalAFTFitterFitEventObserved, LogNormalAFTFitterFitWeights, LogNormalAFTFitterFitAncillary, LogNormalAFTFitterFitFitOptions, LogNormalAFTFitterFitInitialPoint. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogNormalAFTFitter) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(logNormalAFTFitterFitMethod, x, y, opts)
 	return err
@@ -74963,7 +74963,7 @@ func LogNormalAFTFitterFitInitialPointNone() CallOption {
 
 var logNormalAFTFitterPredictSurvivalFunctionMethod = &methodInfo{name: "predict_survival_function", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// PredictSurvivalFunction returns the Python method predict_survival_function on X: its outputs by name (survival), each read once from the core's RESULT. Its keyword options: LogNormalAFTFitterPredictSurvivalFunctionTimes.
+// PredictSurvivalFunction returns the Python method predict_survival_function on X: its outputs by name (survival), each read once from the core's RESULT. Its keyword options: LogNormalAFTFitterPredictSurvivalFunctionTimes. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogNormalAFTFitter) PredictSurvivalFunction(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(logNormalAFTFitterPredictSurvivalFunctionMethod, x, nil, opts)
 }
@@ -74975,7 +74975,7 @@ func LogNormalAFTFitterPredictSurvivalFunctionTimes(v Value) CallOption {
 
 var logNormalAFTFitterPredictCumulativeHazardMethod = &methodInfo{name: "predict_cumulative_hazard", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
 
-// PredictCumulativeHazard returns the Python method predict_cumulative_hazard on X: its outputs by name (cumulative_hazard), each read once from the core's RESULT. Its keyword options: LogNormalAFTFitterPredictCumulativeHazardTimes.
+// PredictCumulativeHazard returns the Python method predict_cumulative_hazard on X: its outputs by name (cumulative_hazard), each read once from the core's RESULT. Its keyword options: LogNormalAFTFitterPredictCumulativeHazardTimes. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogNormalAFTFitter) PredictCumulativeHazard(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(logNormalAFTFitterPredictCumulativeHazardMethod, x, nil, opts)
 }
@@ -74987,7 +74987,7 @@ func LogNormalAFTFitterPredictCumulativeHazardTimes(v Value) CallOption {
 
 var logNormalAFTFitterPredictPercentileMethod = &methodInfo{name: "predict_percentile", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: false, result: true}
 
-// PredictPercentile returns the Python method predict_percentile on X: its outputs by name (percentile), each read once from the core's RESULT. Its keyword options: LogNormalAFTFitterPredictPercentileP.
+// PredictPercentile returns the Python method predict_percentile on X: its outputs by name (percentile), each read once from the core's RESULT. Its keyword options: LogNormalAFTFitterPredictPercentileP. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogNormalAFTFitter) PredictPercentile(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(logNormalAFTFitterPredictPercentileMethod, x, nil, opts)
 }
@@ -74999,14 +74999,14 @@ func LogNormalAFTFitterPredictPercentileP(v float64) CallOption {
 
 var logNormalAFTFitterPredictMedianMethod = &methodInfo{name: "predict_median", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: true}
 
-// PredictMedian returns the Python method predict_median on X: its outputs by name (median), each read once from the core's RESULT.
+// PredictMedian returns the Python method predict_median on X: its outputs by name (median), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogNormalAFTFitter) PredictMedian(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(logNormalAFTFitterPredictMedianMethod, x, nil, opts)
 }
 
 var logNormalAFTFitterPredictExpectationMethod = &methodInfo{name: "predict_expectation", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true}
 
-// PredictExpectation returns the Python method predict_expectation on X: its outputs by name (expectation), each read once from the core's RESULT.
+// PredictExpectation returns the Python method predict_expectation on X: its outputs by name (expectation), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogNormalAFTFitter) PredictExpectation(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(logNormalAFTFitterPredictExpectationMethod, x, nil, opts)
 }
@@ -75171,7 +75171,7 @@ func LogLogisticAFTFitterDeviceNone() Option {
 
 var logLogisticAFTFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: LogLogisticAFTFitterFitEventObserved, LogLogisticAFTFitterFitWeights, LogLogisticAFTFitterFitAncillary, LogLogisticAFTFitterFitFitOptions, LogLogisticAFTFitterFitInitialPoint.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: LogLogisticAFTFitterFitEventObserved, LogLogisticAFTFitterFitWeights, LogLogisticAFTFitterFitAncillary, LogLogisticAFTFitterFitFitOptions, LogLogisticAFTFitterFitInitialPoint. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogLogisticAFTFitter) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(logLogisticAFTFitterFitMethod, x, y, opts)
 	return err
@@ -75224,7 +75224,7 @@ func LogLogisticAFTFitterFitInitialPointNone() CallOption {
 
 var logLogisticAFTFitterPredictSurvivalFunctionMethod = &methodInfo{name: "predict_survival_function", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// PredictSurvivalFunction returns the Python method predict_survival_function on X: its outputs by name (survival), each read once from the core's RESULT. Its keyword options: LogLogisticAFTFitterPredictSurvivalFunctionTimes.
+// PredictSurvivalFunction returns the Python method predict_survival_function on X: its outputs by name (survival), each read once from the core's RESULT. Its keyword options: LogLogisticAFTFitterPredictSurvivalFunctionTimes. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogLogisticAFTFitter) PredictSurvivalFunction(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(logLogisticAFTFitterPredictSurvivalFunctionMethod, x, nil, opts)
 }
@@ -75236,7 +75236,7 @@ func LogLogisticAFTFitterPredictSurvivalFunctionTimes(v Value) CallOption {
 
 var logLogisticAFTFitterPredictCumulativeHazardMethod = &methodInfo{name: "predict_cumulative_hazard", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
 
-// PredictCumulativeHazard returns the Python method predict_cumulative_hazard on X: its outputs by name (cumulative_hazard), each read once from the core's RESULT. Its keyword options: LogLogisticAFTFitterPredictCumulativeHazardTimes.
+// PredictCumulativeHazard returns the Python method predict_cumulative_hazard on X: its outputs by name (cumulative_hazard), each read once from the core's RESULT. Its keyword options: LogLogisticAFTFitterPredictCumulativeHazardTimes. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogLogisticAFTFitter) PredictCumulativeHazard(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(logLogisticAFTFitterPredictCumulativeHazardMethod, x, nil, opts)
 }
@@ -75248,7 +75248,7 @@ func LogLogisticAFTFitterPredictCumulativeHazardTimes(v Value) CallOption {
 
 var logLogisticAFTFitterPredictPercentileMethod = &methodInfo{name: "predict_percentile", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: false, result: true}
 
-// PredictPercentile returns the Python method predict_percentile on X: its outputs by name (percentile), each read once from the core's RESULT. Its keyword options: LogLogisticAFTFitterPredictPercentileP.
+// PredictPercentile returns the Python method predict_percentile on X: its outputs by name (percentile), each read once from the core's RESULT. Its keyword options: LogLogisticAFTFitterPredictPercentileP. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogLogisticAFTFitter) PredictPercentile(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(logLogisticAFTFitterPredictPercentileMethod, x, nil, opts)
 }
@@ -75260,14 +75260,14 @@ func LogLogisticAFTFitterPredictPercentileP(v float64) CallOption {
 
 var logLogisticAFTFitterPredictMedianMethod = &methodInfo{name: "predict_median", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: true}
 
-// PredictMedian returns the Python method predict_median on X: its outputs by name (median), each read once from the core's RESULT.
+// PredictMedian returns the Python method predict_median on X: its outputs by name (median), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogLogisticAFTFitter) PredictMedian(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(logLogisticAFTFitterPredictMedianMethod, x, nil, opts)
 }
 
 var logLogisticAFTFitterPredictExpectationMethod = &methodInfo{name: "predict_expectation", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true}
 
-// PredictExpectation returns the Python method predict_expectation on X: its outputs by name (expectation), each read once from the core's RESULT.
+// PredictExpectation returns the Python method predict_expectation on X: its outputs by name (expectation), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogLogisticAFTFitter) PredictExpectation(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(logLogisticAFTFitterPredictExpectationMethod, x, nil, opts)
 }
@@ -75477,7 +75477,7 @@ func RandomSurvivalForestDeviceNone() Option {
 
 var randomSurvivalForestFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: RandomSurvivalForestFitNumericMode.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: RandomSurvivalForestFitNumericMode. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomSurvivalForest) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(randomSurvivalForestFitMethod, x, y, opts)
 	return err
@@ -75495,7 +75495,7 @@ func RandomSurvivalForestFitNumericModeNone() CallOption {
 
 var randomSurvivalForestPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: true}
 
-// Predict returns the Python method predict on X: its outputs by name (risk), each read once from the core's RESULT. Its keyword options: RandomSurvivalForestPredictNumericMode.
+// Predict returns the Python method predict on X: its outputs by name (risk), each read once from the core's RESULT. Its keyword options: RandomSurvivalForestPredictNumericMode. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomSurvivalForest) Predict(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(randomSurvivalForestPredictMethod, x, nil, opts)
 }
@@ -75512,7 +75512,7 @@ func RandomSurvivalForestPredictNumericModeNone() CallOption {
 
 var randomSurvivalForestPredictCumulativeHazardFunctionMethod = &methodInfo{name: "predict_cumulative_hazard_function", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
 
-// PredictCumulativeHazardFunction returns the Python method predict_cumulative_hazard_function on X: its outputs by name (cumulative_hazard), each read once from the core's RESULT. Its keyword options: RandomSurvivalForestPredictCumulativeHazardFunctionReturnArray, RandomSurvivalForestPredictCumulativeHazardFunctionNumericMode.
+// PredictCumulativeHazardFunction returns the Python method predict_cumulative_hazard_function on X: its outputs by name (cumulative_hazard), each read once from the core's RESULT. Its keyword options: RandomSurvivalForestPredictCumulativeHazardFunctionReturnArray, RandomSurvivalForestPredictCumulativeHazardFunctionNumericMode. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomSurvivalForest) PredictCumulativeHazardFunction(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(randomSurvivalForestPredictCumulativeHazardFunctionMethod, x, nil, opts)
 }
@@ -75534,7 +75534,7 @@ func RandomSurvivalForestPredictCumulativeHazardFunctionNumericModeNone() CallOp
 
 var randomSurvivalForestPredictSurvivalFunctionMethod = &methodInfo{name: "predict_survival_function", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: true}
 
-// PredictSurvivalFunction returns the Python method predict_survival_function on X: its outputs by name (survival), each read once from the core's RESULT. Its keyword options: RandomSurvivalForestPredictSurvivalFunctionReturnArray, RandomSurvivalForestPredictSurvivalFunctionNumericMode.
+// PredictSurvivalFunction returns the Python method predict_survival_function on X: its outputs by name (survival), each read once from the core's RESULT. Its keyword options: RandomSurvivalForestPredictSurvivalFunctionReturnArray, RandomSurvivalForestPredictSurvivalFunctionNumericMode. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomSurvivalForest) PredictSurvivalFunction(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(randomSurvivalForestPredictSurvivalFunctionMethod, x, nil, opts)
 }
@@ -75735,7 +75735,7 @@ func DecisionTreeClassifierNumericModeNone() Option {
 
 var decisionTreeClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DecisionTreeClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(decisionTreeClassifierFitMethod, x, y, opts)
 	return err
@@ -75743,14 +75743,14 @@ func (e *DecisionTreeClassifier) Fit(x, y Array, opts ...CallOption) error {
 
 var decisionTreeClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DecisionTreeClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(decisionTreeClassifierPredictMethod, x, nil, opts)
 }
 
 var decisionTreeClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DecisionTreeClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(decisionTreeClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -75761,14 +75761,14 @@ func (e *DecisionTreeClassifier) PredictProba(x Array, opts ...CallOption) (*Mat
 
 var decisionTreeClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DecisionTreeClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(decisionTreeClassifierScoreMethod, x, y, opts)
 }
 
 var decisionTreeClassifierApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false}
 
-// Apply returns the Python method apply's output on X, one row per row of X.
+// Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DecisionTreeClassifier) Apply(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().call(decisionTreeClassifierApplyMethod, x, nil, opts)
 	if err != nil {
@@ -75779,7 +75779,7 @@ func (e *DecisionTreeClassifier) Apply(x Array, opts ...CallOption) (*Matrix[int
 
 var decisionTreeClassifierStagedPredictMethod = &methodInfo{name: "staged_predict", op: opPredict, fitOutput: 0, query: 77, takesY: false, noX: false, result: false}
 
-// StagedPredict returns the Python method staged_predict's output on X, one row per row of X.
+// StagedPredict returns the Python method staged_predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DecisionTreeClassifier) StagedPredict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(decisionTreeClassifierStagedPredictMethod, x, nil, opts)
 	if err != nil {
@@ -75790,7 +75790,7 @@ func (e *DecisionTreeClassifier) StagedPredict(x Array, opts ...CallOption) (*Ma
 
 var decisionTreeClassifierPredictWithLeavesMethod = &methodInfo{name: "predict_with_leaves", op: opPredict, fitOutput: 0, query: 78, takesY: false, noX: false, result: true, outputs: []string{"prediction", "leaves"}}
 
-// PredictWithLeaves returns the Python method predict_with_leaves on X: prediction (F32), leaves (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
+// PredictWithLeaves returns the Python method predict_with_leaves on X: prediction (F32), leaves (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DecisionTreeClassifier) PredictWithLeaves(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int32], err error) {
 	out, err := e.base().callTuple(decisionTreeClassifierPredictWithLeavesMethod, x, nil, opts)
 	if err != nil {
@@ -76011,7 +76011,7 @@ func DecisionTreeRegressorNumericModeNone() Option {
 
 var decisionTreeRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DecisionTreeRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(decisionTreeRegressorFitMethod, x, y, opts)
 	return err
@@ -76019,7 +76019,7 @@ func (e *DecisionTreeRegressor) Fit(x, y Array, opts ...CallOption) error {
 
 var decisionTreeRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DecisionTreeRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(decisionTreeRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -76030,14 +76030,14 @@ func (e *DecisionTreeRegressor) Predict(x Array, opts ...CallOption) (*Matrix[fl
 
 var decisionTreeRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DecisionTreeRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(decisionTreeRegressorScoreMethod, x, y, opts)
 }
 
 var decisionTreeRegressorApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false}
 
-// Apply returns the Python method apply's output on X, one row per row of X.
+// Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DecisionTreeRegressor) Apply(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().call(decisionTreeRegressorApplyMethod, x, nil, opts)
 	if err != nil {
@@ -76048,7 +76048,7 @@ func (e *DecisionTreeRegressor) Apply(x Array, opts ...CallOption) (*Matrix[int3
 
 var decisionTreeRegressorStagedPredictMethod = &methodInfo{name: "staged_predict", op: opPredict, fitOutput: 0, query: 77, takesY: false, noX: false, result: false}
 
-// StagedPredict returns the Python method staged_predict's output on X, one row per row of X.
+// StagedPredict returns the Python method staged_predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DecisionTreeRegressor) StagedPredict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(decisionTreeRegressorStagedPredictMethod, x, nil, opts)
 	if err != nil {
@@ -76059,7 +76059,7 @@ func (e *DecisionTreeRegressor) StagedPredict(x Array, opts ...CallOption) (*Mat
 
 var decisionTreeRegressorPredictWithLeavesMethod = &methodInfo{name: "predict_with_leaves", op: opPredict, fitOutput: 0, query: 78, takesY: false, noX: false, result: true, outputs: []string{"prediction", "leaves"}}
 
-// PredictWithLeaves returns the Python method predict_with_leaves on X: prediction (F32), leaves (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
+// PredictWithLeaves returns the Python method predict_with_leaves on X: prediction (F32), leaves (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DecisionTreeRegressor) PredictWithLeaves(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int32], err error) {
 	out, err := e.base().callTuple(decisionTreeRegressorPredictWithLeavesMethod, x, nil, opts)
 	if err != nil {
@@ -76239,7 +76239,7 @@ func RandomTreesEmbeddingDeviceNone() Option {
 
 var randomTreesEmbeddingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomTreesEmbedding) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(randomTreesEmbeddingFitMethod, x, y, opts)
 	return err
@@ -76247,7 +76247,7 @@ func (e *RandomTreesEmbedding) Fit(x, y Array, opts ...CallOption) error {
 
 var randomTreesEmbeddingTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomTreesEmbedding) Transform(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(randomTreesEmbeddingTransformMethod, x, nil, opts)
 	if err != nil {
@@ -76258,14 +76258,14 @@ func (e *RandomTreesEmbedding) Transform(x Array, opts ...CallOption) (*Matrix[f
 
 var randomTreesEmbeddingFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: true}
 
-// FitTransform fits the model on X and y and returns its outputs by name (embedding), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several).
+// FitTransform fits the model on X and y and returns its outputs by name (embedding), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomTreesEmbedding) FitTransform(x, y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(randomTreesEmbeddingFitTransformMethod, x, y, opts)
 }
 
 var randomTreesEmbeddingApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false}
 
-// Apply returns the Python method apply's output on X, one row per row of X.
+// Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomTreesEmbedding) Apply(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().call(randomTreesEmbeddingApplyMethod, x, nil, opts)
 	if err != nil {
@@ -76426,7 +76426,7 @@ func HostForestInferenceEngine(v string) Option {
 
 var hostForestPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *HostForest) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(hostForestPredictMethod, x, nil, opts)
 	if err != nil {
@@ -76437,7 +76437,7 @@ func (e *HostForest) Predict(x Array, opts ...CallOption) (*Matrix[float32], err
 
 var hostForestPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X. Its dtype is the model's own (a *Matrix[float32], [float64] or [Float16]).
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. Its dtype is the model's own (a *Matrix[float32], [float64] or [Float16]). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *HostForest) PredictProba(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(hostForestPredictProbaMethod, x, nil, opts)
 }
@@ -76597,7 +76597,7 @@ func TSNENumericModeNone() Option {
 
 var tSNEFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TSNE) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(tSNEFitMethod, x, y, opts)
 	return err
@@ -76605,7 +76605,7 @@ func (e *TSNE) Fit(x, y Array, opts ...CallOption) error {
 
 var tSNEFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several).
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TSNE) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(tSNEFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -76784,7 +76784,7 @@ func MiniBatchKMeansDeviceNone() Option {
 
 var miniBatchKMeansFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MiniBatchKMeans) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(miniBatchKMeansFitMethod, x, nil, opts)
 	return err
@@ -76792,7 +76792,7 @@ func (e *MiniBatchKMeans) Fit(x Array, opts ...CallOption) error {
 
 var miniBatchKMeansPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PartialFit updates the model with one more batch on X (the Python method partial_fit). SampleWeight gives one weight per row.
+// PartialFit updates the model with one more batch on X (the Python method partial_fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MiniBatchKMeans) PartialFit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(miniBatchKMeansPartialFitMethod, x, nil, opts)
 	return err
@@ -76817,7 +76817,7 @@ func MiniBatchKMeansGetFeatureNamesOutInputFeaturesNone() CallOption {
 
 var miniBatchKMeansFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 
-// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). SampleWeight gives one weight per row.
+// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MiniBatchKMeans) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().fit(miniBatchKMeansFitPredictMethod, x, nil, opts)
 	if err != nil {
@@ -76828,7 +76828,7 @@ func (e *MiniBatchKMeans) FitPredict(x Array, opts ...CallOption) (*Matrix[int32
 
 var miniBatchKMeansFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). SampleWeight gives one weight per row.
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MiniBatchKMeans) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(miniBatchKMeansFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -76839,7 +76839,7 @@ func (e *MiniBatchKMeans) FitTransform(x Array, opts ...CallOption) (*Matrix[flo
 
 var miniBatchKMeansPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MiniBatchKMeans) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().call(miniBatchKMeansPredictMethod, x, nil, opts)
 	if err != nil {
@@ -76850,7 +76850,7 @@ func (e *MiniBatchKMeans) Predict(x Array, opts ...CallOption) (*Matrix[int32], 
 
 var miniBatchKMeansTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MiniBatchKMeans) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(miniBatchKMeansTransformMethod, x, nil, opts)
 	if err != nil {
@@ -76861,7 +76861,7 @@ func (e *MiniBatchKMeans) Transform(x Array, opts ...CallOption) (*Matrix[float3
 
 var miniBatchKMeansScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Score returns the Python method score on X. SampleWeight gives one weight per row.
+// Score returns the Python method score on X. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MiniBatchKMeans) Score(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(miniBatchKMeansScoreMethod, x, nil, opts)
 }
@@ -77026,7 +77026,7 @@ func BisectingKMeansDeviceNone() Option {
 
 var bisectingKMeansFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BisectingKMeans) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(bisectingKMeansFitMethod, x, nil, opts)
 	return err
@@ -77034,7 +77034,7 @@ func (e *BisectingKMeans) Fit(x Array, opts ...CallOption) error {
 
 var bisectingKMeansFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 
-// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). SampleWeight gives one weight per row.
+// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BisectingKMeans) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().fit(bisectingKMeansFitPredictMethod, x, nil, opts)
 	if err != nil {
@@ -77045,7 +77045,7 @@ func (e *BisectingKMeans) FitPredict(x Array, opts ...CallOption) (*Matrix[int32
 
 var bisectingKMeansFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). SampleWeight gives one weight per row.
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BisectingKMeans) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(bisectingKMeansFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -77056,7 +77056,7 @@ func (e *BisectingKMeans) FitTransform(x Array, opts ...CallOption) (*Matrix[flo
 
 var bisectingKMeansPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BisectingKMeans) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().call(bisectingKMeansPredictMethod, x, nil, opts)
 	if err != nil {
@@ -77067,7 +77067,7 @@ func (e *BisectingKMeans) Predict(x Array, opts ...CallOption) (*Matrix[int32], 
 
 var bisectingKMeansTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BisectingKMeans) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(bisectingKMeansTransformMethod, x, nil, opts)
 	if err != nil {
@@ -77078,7 +77078,7 @@ func (e *BisectingKMeans) Transform(x Array, opts ...CallOption) (*Matrix[float3
 
 var bisectingKMeansScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Score returns the Python method score on X. SampleWeight gives one weight per row.
+// Score returns the Python method score on X. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BisectingKMeans) Score(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(bisectingKMeansScoreMethod, x, nil, opts)
 }
@@ -77240,7 +77240,7 @@ func MeanShiftDeviceNone() Option {
 
 var meanShiftFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MeanShift) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(meanShiftFitMethod, x, nil, opts)
 	return err
@@ -77248,7 +77248,7 @@ func (e *MeanShift) Fit(x Array, opts ...CallOption) error {
 
 var meanShiftFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 
-// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict).
+// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MeanShift) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().fit(meanShiftFitPredictMethod, x, nil, opts)
 	if err != nil {
@@ -77259,7 +77259,7 @@ func (e *MeanShift) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], err
 
 var meanShiftPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MeanShift) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().call(meanShiftPredictMethod, x, nil, opts)
 	if err != nil {
@@ -77448,7 +77448,7 @@ func OPTICSDeviceNone() Option {
 
 var oPTICSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OPTICS) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(oPTICSFitMethod, x, nil, opts)
 	return err
@@ -77456,7 +77456,7 @@ func (e *OPTICS) Fit(x Array, opts ...CallOption) error {
 
 var oPTICSFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 
-// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict).
+// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OPTICS) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().fit(oPTICSFitPredictMethod, x, nil, opts)
 	if err != nil {
@@ -77610,7 +77610,7 @@ func AffinityPropagationDeviceNone() Option {
 
 var affinityPropagationFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *AffinityPropagation) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(affinityPropagationFitMethod, x, nil, opts)
 	return err
@@ -77618,7 +77618,7 @@ func (e *AffinityPropagation) Fit(x Array, opts ...CallOption) error {
 
 var affinityPropagationFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 
-// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict).
+// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *AffinityPropagation) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().fit(affinityPropagationFitPredictMethod, x, nil, opts)
 	if err != nil {
@@ -77629,7 +77629,7 @@ func (e *AffinityPropagation) FitPredict(x Array, opts ...CallOption) (*Matrix[i
 
 var affinityPropagationPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *AffinityPropagation) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().call(affinityPropagationPredictMethod, x, nil, opts)
 	if err != nil {
@@ -77848,7 +77848,7 @@ func BayesianGaussianMixtureDeviceNone() Option {
 
 var bayesianGaussianMixtureFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BayesianGaussianMixture) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(bayesianGaussianMixtureFitMethod, x, nil, opts)
 	return err
@@ -77856,7 +77856,7 @@ func (e *BayesianGaussianMixture) Fit(x Array, opts ...CallOption) error {
 
 var bayesianGaussianMixtureFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 
-// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict).
+// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BayesianGaussianMixture) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().fit(bayesianGaussianMixtureFitPredictMethod, x, nil, opts)
 	if err != nil {
@@ -77867,7 +77867,7 @@ func (e *BayesianGaussianMixture) FitPredict(x Array, opts ...CallOption) (*Matr
 
 var bayesianGaussianMixturePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BayesianGaussianMixture) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().call(bayesianGaussianMixturePredictMethod, x, nil, opts)
 	if err != nil {
@@ -77878,7 +77878,7 @@ func (e *BayesianGaussianMixture) Predict(x Array, opts ...CallOption) (*Matrix[
 
 var bayesianGaussianMixturePredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BayesianGaussianMixture) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(bayesianGaussianMixturePredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -77889,7 +77889,7 @@ func (e *BayesianGaussianMixture) PredictProba(x Array, opts ...CallOption) (*Ma
 
 var bayesianGaussianMixtureScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// ScoreSamples returns the Python method score_samples's output on X, one row per row of X.
+// ScoreSamples returns the Python method score_samples's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BayesianGaussianMixture) ScoreSamples(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(bayesianGaussianMixtureScoreSamplesMethod, x, nil, opts)
 	if err != nil {
@@ -77900,7 +77900,7 @@ func (e *BayesianGaussianMixture) ScoreSamples(x Array, opts ...CallOption) (*Ma
 
 var bayesianGaussianMixtureScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Score returns the Python method score on X.
+// Score returns the Python method score on X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BayesianGaussianMixture) Score(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(bayesianGaussianMixtureScoreMethod, x, nil, opts)
 }
@@ -78125,7 +78125,7 @@ func HarmonyDeviceNone() Option {
 
 var harmonyFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Harmony) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(harmonyFitMethod, x, y, opts)
 	return err
@@ -78133,7 +78133,7 @@ func (e *Harmony) Fit(x, y Array, opts ...CallOption) error {
 
 var harmonyFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several).
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Harmony) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(harmonyFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -78347,7 +78347,7 @@ func SelfOrganizingMapDeviceNone() Option {
 
 var selfOrganizingMapFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SelfOrganizingMap) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(selfOrganizingMapFitMethod, x, nil, opts)
 	return err
@@ -78355,7 +78355,7 @@ func (e *SelfOrganizingMap) Fit(x Array, opts ...CallOption) error {
 
 var selfOrganizingMapFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 
-// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict).
+// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SelfOrganizingMap) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().fit(selfOrganizingMapFitPredictMethod, x, nil, opts)
 	if err != nil {
@@ -78366,7 +78366,7 @@ func (e *SelfOrganizingMap) FitPredict(x Array, opts ...CallOption) (*Matrix[int
 
 var selfOrganizingMapPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SelfOrganizingMap) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().call(selfOrganizingMapPredictMethod, x, nil, opts)
 	if err != nil {
@@ -78600,7 +78600,7 @@ func FlowSOMDeviceNone() Option {
 
 var flowSOMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *FlowSOM) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(flowSOMFitMethod, x, nil, opts)
 	return err
@@ -78608,7 +78608,7 @@ func (e *FlowSOM) Fit(x Array, opts ...CallOption) error {
 
 var flowSOMFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 
-// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict).
+// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *FlowSOM) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().fit(flowSOMFitPredictMethod, x, nil, opts)
 	if err != nil {
@@ -78619,7 +78619,7 @@ func (e *FlowSOM) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error
 
 var flowSOMPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *FlowSOM) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().call(flowSOMPredictMethod, x, nil, opts)
 	if err != nil {
@@ -78783,7 +78783,7 @@ func IncrementalPCADeviceNone() Option {
 
 var incrementalPCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IncrementalPCA) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(incrementalPCAFitMethod, x, nil, opts)
 	return err
@@ -78791,7 +78791,7 @@ func (e *IncrementalPCA) Fit(x Array, opts ...CallOption) error {
 
 var incrementalPCAPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PartialFit updates the model with one more batch on X (the Python method partial_fit).
+// PartialFit updates the model with one more batch on X (the Python method partial_fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IncrementalPCA) PartialFit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(incrementalPCAPartialFitMethod, x, nil, opts)
 	return err
@@ -78799,7 +78799,7 @@ func (e *IncrementalPCA) PartialFit(x Array, opts ...CallOption) error {
 
 var incrementalPCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IncrementalPCA) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(incrementalPCATransformMethod, x, nil, opts)
 	if err != nil {
@@ -78810,7 +78810,7 @@ func (e *IncrementalPCA) Transform(x Array, opts ...CallOption) (*Matrix[float32
 
 var incrementalPCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IncrementalPCA) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(incrementalPCAFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -78821,7 +78821,7 @@ func (e *IncrementalPCA) FitTransform(x Array, opts ...CallOption) (*Matrix[floa
 
 var incrementalPCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X.
+// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IncrementalPCA) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(incrementalPCAInverseTransformMethod, x, nil, opts)
 	if err != nil {
@@ -79037,7 +79037,7 @@ func NMFDeviceNone() Option {
 
 var nMFFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit). Its keyword options: NMFFitW, NMFFitH.
+// Fit fits the model (a second call refits it) on X (the Python method fit). Its keyword options: NMFFitW, NMFFitH. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *NMF) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(nMFFitMethod, x, nil, opts)
 	return err
@@ -79065,7 +79065,7 @@ func NMFFitHNone() CallOption {
 
 var nMFFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). Its keyword options: NMFFitTransformW, NMFFitTransformH.
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). Its keyword options: NMFFitTransformW, NMFFitTransformH. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *NMF) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(nMFFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -79096,7 +79096,7 @@ func NMFFitTransformHNone() CallOption {
 
 var nMFTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *NMF) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(nMFTransformMethod, x, nil, opts)
 	if err != nil {
@@ -79107,7 +79107,7 @@ func (e *NMF) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 
 var nMFInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X.
+// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *NMF) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(nMFInverseTransformMethod, x, nil, opts)
 	if err != nil {
@@ -79253,7 +79253,7 @@ func GaussianRandomProjectionDeviceNone() Option {
 
 var gaussianRandomProjectionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianRandomProjection) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(gaussianRandomProjectionFitMethod, x, nil, opts)
 	return err
@@ -79261,7 +79261,7 @@ func (e *GaussianRandomProjection) Fit(x Array, opts ...CallOption) error {
 
 var gaussianRandomProjectionTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianRandomProjection) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(gaussianRandomProjectionTransformMethod, x, nil, opts)
 	if err != nil {
@@ -79272,7 +79272,7 @@ func (e *GaussianRandomProjection) Transform(x Array, opts ...CallOption) (*Matr
 
 var gaussianRandomProjectionFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianRandomProjection) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(gaussianRandomProjectionFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -79283,7 +79283,7 @@ func (e *GaussianRandomProjection) FitTransform(x Array, opts ...CallOption) (*M
 
 var gaussianRandomProjectionInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X.
+// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GaussianRandomProjection) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(gaussianRandomProjectionInverseTransformMethod, x, nil, opts)
 	if err != nil {
@@ -79429,7 +79429,7 @@ func SparseRandomProjectionDeviceNone() Option {
 
 var sparseRandomProjectionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SparseRandomProjection) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(sparseRandomProjectionFitMethod, x, nil, opts)
 	return err
@@ -79437,7 +79437,7 @@ func (e *SparseRandomProjection) Fit(x Array, opts ...CallOption) error {
 
 var sparseRandomProjectionTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SparseRandomProjection) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(sparseRandomProjectionTransformMethod, x, nil, opts)
 	if err != nil {
@@ -79448,7 +79448,7 @@ func (e *SparseRandomProjection) Transform(x Array, opts ...CallOption) (*Matrix
 
 var sparseRandomProjectionFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SparseRandomProjection) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(sparseRandomProjectionFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -79459,7 +79459,7 @@ func (e *SparseRandomProjection) FitTransform(x Array, opts ...CallOption) (*Mat
 
 var sparseRandomProjectionInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X.
+// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SparseRandomProjection) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(sparseRandomProjectionInverseTransformMethod, x, nil, opts)
 	if err != nil {
@@ -79640,7 +79640,7 @@ func FastICADeviceNone() Option {
 
 var fastICAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *FastICA) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(fastICAFitMethod, x, nil, opts)
 	return err
@@ -79648,7 +79648,7 @@ func (e *FastICA) Fit(x Array, opts ...CallOption) error {
 
 var fastICAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *FastICA) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(fastICAFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -79659,7 +79659,7 @@ func (e *FastICA) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], e
 
 var fastICATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X. Its keyword options: FastICATransformCopy.
+// Transform returns the Python method transform's output on X, one row per row of X. Its keyword options: FastICATransformCopy. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *FastICA) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(fastICATransformMethod, x, nil, opts)
 	if err != nil {
@@ -79675,7 +79675,7 @@ func FastICATransformCopy(v bool) CallOption {
 
 var fastICAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. Its keyword options: FastICAInverseTransformCopy.
+// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. Its keyword options: FastICAInverseTransformCopy. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *FastICA) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(fastICAInverseTransformMethod, x, nil, opts)
 	if err != nil {
@@ -79866,7 +79866,7 @@ func FactorAnalysisDeviceNone() Option {
 
 var factorAnalysisFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *FactorAnalysis) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(factorAnalysisFitMethod, x, nil, opts)
 	return err
@@ -79874,7 +79874,7 @@ func (e *FactorAnalysis) Fit(x Array, opts ...CallOption) error {
 
 var factorAnalysisFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *FactorAnalysis) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(factorAnalysisFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -79885,7 +79885,7 @@ func (e *FactorAnalysis) FitTransform(x Array, opts ...CallOption) (*Matrix[floa
 
 var factorAnalysisTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *FactorAnalysis) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(factorAnalysisTransformMethod, x, nil, opts)
 	if err != nil {
@@ -79896,7 +79896,7 @@ func (e *FactorAnalysis) Transform(x Array, opts ...CallOption) (*Matrix[float32
 
 var factorAnalysisScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// ScoreSamples returns the Python method score_samples's output on X, one row per row of X.
+// ScoreSamples returns the Python method score_samples's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *FactorAnalysis) ScoreSamples(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(factorAnalysisScoreSamplesMethod, x, nil, opts)
 	if err != nil {
@@ -79907,7 +79907,7 @@ func (e *FactorAnalysis) ScoreSamples(x Array, opts ...CallOption) (*Matrix[floa
 
 var factorAnalysisScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Score returns the Python method score on X.
+// Score returns the Python method score on X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *FactorAnalysis) Score(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(factorAnalysisScoreMethod, x, nil, opts)
 }
@@ -80168,7 +80168,7 @@ func DictionaryLearningDeviceNone() Option {
 
 var dictionaryLearningFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DictionaryLearning) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(dictionaryLearningFitMethod, x, nil, opts)
 	return err
@@ -80176,7 +80176,7 @@ func (e *DictionaryLearning) Fit(x Array, opts ...CallOption) error {
 
 var dictionaryLearningFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DictionaryLearning) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(dictionaryLearningFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -80187,7 +80187,7 @@ func (e *DictionaryLearning) FitTransform(x Array, opts ...CallOption) (*Matrix[
 
 var dictionaryLearningTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DictionaryLearning) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(dictionaryLearningTransformMethod, x, nil, opts)
 	if err != nil {
@@ -80198,7 +80198,7 @@ func (e *DictionaryLearning) Transform(x Array, opts ...CallOption) (*Matrix[flo
 
 var dictionaryLearningInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X.
+// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DictionaryLearning) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(dictionaryLearningInverseTransformMethod, x, nil, opts)
 	if err != nil {
@@ -80444,7 +80444,7 @@ func MiniBatchDictionaryLearningDeviceNone() Option {
 
 var miniBatchDictionaryLearningFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MiniBatchDictionaryLearning) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(miniBatchDictionaryLearningFitMethod, x, nil, opts)
 	return err
@@ -80452,7 +80452,7 @@ func (e *MiniBatchDictionaryLearning) Fit(x Array, opts ...CallOption) error {
 
 var miniBatchDictionaryLearningFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MiniBatchDictionaryLearning) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(miniBatchDictionaryLearningFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -80463,7 +80463,7 @@ func (e *MiniBatchDictionaryLearning) FitTransform(x Array, opts ...CallOption) 
 
 var miniBatchDictionaryLearningTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MiniBatchDictionaryLearning) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(miniBatchDictionaryLearningTransformMethod, x, nil, opts)
 	if err != nil {
@@ -80474,7 +80474,7 @@ func (e *MiniBatchDictionaryLearning) Transform(x Array, opts ...CallOption) (*M
 
 var miniBatchDictionaryLearningInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X.
+// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MiniBatchDictionaryLearning) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(miniBatchDictionaryLearningInverseTransformMethod, x, nil, opts)
 	if err != nil {
@@ -80640,7 +80640,7 @@ func SparseCoderDeviceNone() Option {
 
 var sparseCoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SparseCoder) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(sparseCoderFitMethod, x, nil, opts)
 	return err
@@ -80648,7 +80648,7 @@ func (e *SparseCoder) Fit(x Array, opts ...CallOption) error {
 
 var sparseCoderFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SparseCoder) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(sparseCoderFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -80659,7 +80659,7 @@ func (e *SparseCoder) FitTransform(x Array, opts ...CallOption) (*Matrix[float32
 
 var sparseCoderTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SparseCoder) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(sparseCoderTransformMethod, x, nil, opts)
 	if err != nil {
@@ -80670,7 +80670,7 @@ func (e *SparseCoder) Transform(x Array, opts ...CallOption) (*Matrix[float32], 
 
 var sparseCoderInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X.
+// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SparseCoder) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(sparseCoderInverseTransformMethod, x, nil, opts)
 	if err != nil {
@@ -80856,7 +80856,7 @@ func SparsePCADeviceNone() Option {
 
 var sparsePCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SparsePCA) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(sparsePCAFitMethod, x, nil, opts)
 	return err
@@ -80864,7 +80864,7 @@ func (e *SparsePCA) Fit(x Array, opts ...CallOption) error {
 
 var sparsePCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SparsePCA) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(sparsePCAFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -80875,7 +80875,7 @@ func (e *SparsePCA) FitTransform(x Array, opts ...CallOption) (*Matrix[float32],
 
 var sparsePCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SparsePCA) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(sparsePCATransformMethod, x, nil, opts)
 	if err != nil {
@@ -80886,7 +80886,7 @@ func (e *SparsePCA) Transform(x Array, opts ...CallOption) (*Matrix[float32], er
 
 var sparsePCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X.
+// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SparsePCA) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(sparsePCAInverseTransformMethod, x, nil, opts)
 	if err != nil {
@@ -81092,7 +81092,7 @@ func MiniBatchSparsePCADeviceNone() Option {
 
 var miniBatchSparsePCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MiniBatchSparsePCA) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(miniBatchSparsePCAFitMethod, x, nil, opts)
 	return err
@@ -81100,7 +81100,7 @@ func (e *MiniBatchSparsePCA) Fit(x Array, opts ...CallOption) error {
 
 var miniBatchSparsePCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MiniBatchSparsePCA) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(miniBatchSparsePCAFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -81111,7 +81111,7 @@ func (e *MiniBatchSparsePCA) FitTransform(x Array, opts ...CallOption) (*Matrix[
 
 var miniBatchSparsePCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MiniBatchSparsePCA) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(miniBatchSparsePCATransformMethod, x, nil, opts)
 	if err != nil {
@@ -81122,7 +81122,7 @@ func (e *MiniBatchSparsePCA) Transform(x Array, opts ...CallOption) (*Matrix[flo
 
 var miniBatchSparsePCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X.
+// InverseTransform returns the Python method inverse_transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MiniBatchSparsePCA) InverseTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(miniBatchSparsePCAInverseTransformMethod, x, nil, opts)
 	if err != nil {
@@ -81268,7 +81268,7 @@ func MinCovDetDeviceNone() Option {
 
 var minCovDetFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MinCovDet) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(minCovDetFitMethod, x, nil, opts)
 	return err
@@ -81276,14 +81276,14 @@ func (e *MinCovDet) Fit(x Array, opts ...CallOption) error {
 
 var minCovDetScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Score returns the Python method score on X.
+// Score returns the Python method score on X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MinCovDet) Score(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(minCovDetScoreMethod, x, nil, opts)
 }
 
 var minCovDetMahalanobisMethod = &methodInfo{name: "mahalanobis", op: opScoreSamples, fitOutput: 0, query: 2, takesY: false, noX: false, result: false}
 
-// Mahalanobis returns the Python method mahalanobis's output on X, one row per row of X.
+// Mahalanobis returns the Python method mahalanobis's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MinCovDet) Mahalanobis(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(minCovDetMahalanobisMethod, x, nil, opts)
 	if err != nil {
@@ -81434,7 +81434,7 @@ func EllipticEnvelopeDeviceNone() Option {
 
 var ellipticEnvelopeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *EllipticEnvelope) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(ellipticEnvelopeFitMethod, x, nil, opts)
 	return err
@@ -81442,7 +81442,7 @@ func (e *EllipticEnvelope) Fit(x Array, opts ...CallOption) error {
 
 var ellipticEnvelopePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *EllipticEnvelope) Predict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().call(ellipticEnvelopePredictMethod, x, nil, opts)
 	if err != nil {
@@ -81453,7 +81453,7 @@ func (e *EllipticEnvelope) Predict(x Array, opts ...CallOption) (*Matrix[int32],
 
 var ellipticEnvelopeFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 
-// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict).
+// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *EllipticEnvelope) FitPredict(x Array, opts ...CallOption) (*Matrix[int32], error) {
 	out, err := e.base().fit(ellipticEnvelopeFitPredictMethod, x, nil, opts)
 	if err != nil {
@@ -81464,7 +81464,7 @@ func (e *EllipticEnvelope) FitPredict(x Array, opts ...CallOption) (*Matrix[int3
 
 var ellipticEnvelopeDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// DecisionFunction returns the Python method decision_function's output on X, one row per row of X.
+// DecisionFunction returns the Python method decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *EllipticEnvelope) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(ellipticEnvelopeDecisionFunctionMethod, x, nil, opts)
 	if err != nil {
@@ -81475,7 +81475,7 @@ func (e *EllipticEnvelope) DecisionFunction(x Array, opts ...CallOption) (*Matri
 
 var ellipticEnvelopeScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// ScoreSamples returns the Python method score_samples's output on X, one row per row of X.
+// ScoreSamples returns the Python method score_samples's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *EllipticEnvelope) ScoreSamples(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(ellipticEnvelopeScoreSamplesMethod, x, nil, opts)
 	if err != nil {
@@ -81486,14 +81486,14 @@ func (e *EllipticEnvelope) ScoreSamples(x Array, opts ...CallOption) (*Matrix[fl
 
 var ellipticEnvelopeScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *EllipticEnvelope) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(ellipticEnvelopeScoreMethod, x, y, opts)
 }
 
 var ellipticEnvelopeMahalanobisMethod = &methodInfo{name: "mahalanobis", op: opScoreSamples, fitOutput: 0, query: 2, takesY: false, noX: false, result: false}
 
-// Mahalanobis returns the Python method mahalanobis's output on X, one row per row of X.
+// Mahalanobis returns the Python method mahalanobis's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *EllipticEnvelope) Mahalanobis(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(ellipticEnvelopeMahalanobisMethod, x, nil, opts)
 	if err != nil {
@@ -81714,7 +81714,7 @@ func LatentDirichletAllocationDeviceNone() Option {
 
 var latentDirichletAllocationFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LatentDirichletAllocation) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(latentDirichletAllocationFitMethod, x, nil, opts)
 	return err
@@ -81722,7 +81722,7 @@ func (e *LatentDirichletAllocation) Fit(x Array, opts ...CallOption) error {
 
 var latentDirichletAllocationPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PartialFit updates the model with one more batch on X (the Python method partial_fit).
+// PartialFit updates the model with one more batch on X (the Python method partial_fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LatentDirichletAllocation) PartialFit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(latentDirichletAllocationPartialFitMethod, x, nil, opts)
 	return err
@@ -81730,7 +81730,7 @@ func (e *LatentDirichletAllocation) PartialFit(x Array, opts ...CallOption) erro
 
 var latentDirichletAllocationTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X. Its keyword options: LatentDirichletAllocationTransformNormalize.
+// Transform returns the Python method transform's output on X, one row per row of X. Its keyword options: LatentDirichletAllocationTransformNormalize. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LatentDirichletAllocation) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(latentDirichletAllocationTransformMethod, x, nil, opts)
 	if err != nil {
@@ -81746,7 +81746,7 @@ func LatentDirichletAllocationTransformNormalize(v bool) CallOption {
 
 var latentDirichletAllocationFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). Its keyword options: LatentDirichletAllocationFitTransformNormalize.
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). Its keyword options: LatentDirichletAllocationFitTransformNormalize. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LatentDirichletAllocation) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(latentDirichletAllocationFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -81762,14 +81762,14 @@ func LatentDirichletAllocationFitTransformNormalize(v bool) CallOption {
 
 var latentDirichletAllocationScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Score returns the Python method score on X.
+// Score returns the Python method score on X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LatentDirichletAllocation) Score(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(latentDirichletAllocationScoreMethod, x, nil, opts)
 }
 
 var latentDirichletAllocationPerplexityMethod = &methodInfo{name: "perplexity", op: opScore, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
-// Perplexity returns the Python method perplexity on X. Its keyword options: LatentDirichletAllocationPerplexitySubSampling.
+// Perplexity returns the Python method perplexity on X. Its keyword options: LatentDirichletAllocationPerplexitySubSampling. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LatentDirichletAllocation) Perplexity(x Array, opts ...CallOption) (float64, error) {
 	return e.base().score(latentDirichletAllocationPerplexityMethod, x, nil, opts)
 }
@@ -81981,7 +81981,7 @@ func IsomapDeviceNone() Option {
 
 var isomapFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Isomap) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(isomapFitMethod, x, y, opts)
 	return err
@@ -81989,7 +81989,7 @@ func (e *Isomap) Fit(x, y Array, opts ...CallOption) error {
 
 var isomapFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several).
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Isomap) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(isomapFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -82000,7 +82000,7 @@ func (e *Isomap) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32],
 
 var isomapTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Isomap) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(isomapTransformMethod, x, nil, opts)
 	if err != nil {
@@ -82188,7 +82188,7 @@ func LocallyLinearEmbeddingDeviceNone() Option {
 
 var locallyLinearEmbeddingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LocallyLinearEmbedding) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(locallyLinearEmbeddingFitMethod, x, y, opts)
 	return err
@@ -82196,7 +82196,7 @@ func (e *LocallyLinearEmbedding) Fit(x, y Array, opts ...CallOption) error {
 
 var locallyLinearEmbeddingFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several).
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LocallyLinearEmbedding) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(locallyLinearEmbeddingFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -82207,7 +82207,7 @@ func (e *LocallyLinearEmbedding) FitTransform(x, y Array, opts ...CallOption) (*
 
 var locallyLinearEmbeddingTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LocallyLinearEmbedding) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(locallyLinearEmbeddingTransformMethod, x, nil, opts)
 	if err != nil {
@@ -82383,7 +82383,7 @@ func MDSDeviceNone() Option {
 
 var mDSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: MDSFitInit.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: MDSFitInit. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MDS) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(mDSFitMethod, x, y, opts)
 	return err
@@ -82401,7 +82401,7 @@ func MDSFitInitNone() CallOption {
 
 var mDSFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). Its keyword options: MDSFitTransformInit.
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). Its keyword options: MDSFitTransformInit. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *MDS) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(mDSFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -82525,7 +82525,7 @@ func ClassicalMDSDeviceNone() Option {
 
 var classicalMDSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ClassicalMDS) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(classicalMDSFitMethod, x, y, opts)
 	return err
@@ -82533,7 +82533,7 @@ func (e *ClassicalMDS) Fit(x, y Array, opts ...CallOption) error {
 
 var classicalMDSFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several).
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ClassicalMDS) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(classicalMDSFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -82672,7 +82672,7 @@ func AlternatingLeastSquaresDeviceNone() Option {
 
 var alternatingLeastSquaresFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit). Its keyword options: AlternatingLeastSquaresFitShowProgress.
+// Fit fits the model (a second call refits it) on X (the Python method fit). Its keyword options: AlternatingLeastSquaresFitShowProgress. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *AlternatingLeastSquares) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(alternatingLeastSquaresFitMethod, x, nil, opts)
 	return err
@@ -82852,7 +82852,7 @@ func PoissonRegressorDeviceNone() Option {
 
 var poissonRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PoissonRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(poissonRegressorFitMethod, x, y, opts)
 	return err
@@ -82860,7 +82860,7 @@ func (e *PoissonRegressor) Fit(x, y Array, opts ...CallOption) error {
 
 var poissonRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PoissonRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(poissonRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -82871,7 +82871,7 @@ func (e *PoissonRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32
 
 var poissonRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PoissonRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(poissonRegressorScoreMethod, x, y, opts)
 }
@@ -82996,7 +82996,7 @@ func GammaRegressorDeviceNone() Option {
 
 var gammaRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GammaRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(gammaRegressorFitMethod, x, y, opts)
 	return err
@@ -83004,7 +83004,7 @@ func (e *GammaRegressor) Fit(x, y Array, opts ...CallOption) error {
 
 var gammaRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GammaRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(gammaRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -83015,7 +83015,7 @@ func (e *GammaRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32],
 
 var gammaRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GammaRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(gammaRegressorScoreMethod, x, y, opts)
 }
@@ -83150,7 +83150,7 @@ func TweedieRegressorDeviceNone() Option {
 
 var tweedieRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TweedieRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(tweedieRegressorFitMethod, x, y, opts)
 	return err
@@ -83158,7 +83158,7 @@ func (e *TweedieRegressor) Fit(x, y Array, opts ...CallOption) error {
 
 var tweedieRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TweedieRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(tweedieRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -83169,7 +83169,7 @@ func (e *TweedieRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32
 
 var tweedieRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TweedieRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(tweedieRegressorScoreMethod, x, y, opts)
 }
@@ -83289,7 +83289,7 @@ func HuberRegressorDeviceNone() Option {
 
 var huberRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *HuberRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(huberRegressorFitMethod, x, y, opts)
 	return err
@@ -83297,7 +83297,7 @@ func (e *HuberRegressor) Fit(x, y Array, opts ...CallOption) error {
 
 var huberRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *HuberRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(huberRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -83308,7 +83308,7 @@ func (e *HuberRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32],
 
 var huberRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *HuberRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(huberRegressorScoreMethod, x, y, opts)
 }
@@ -83473,7 +83473,7 @@ func BayesianRidgeDeviceNone() Option {
 
 var bayesianRidgeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BayesianRidge) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(bayesianRidgeFitMethod, x, y, opts)
 	return err
@@ -83481,7 +83481,7 @@ func (e *BayesianRidge) Fit(x, y Array, opts ...CallOption) error {
 
 var bayesianRidgePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: BayesianRidgePredictReturnStd.
+// Predict returns the Python method predict's output on X, one row per row of X. Its keyword options: BayesianRidgePredictReturnStd. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BayesianRidge) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(bayesianRidgePredictMethod, x, nil, opts)
 	if err != nil {
@@ -83497,7 +83497,7 @@ func BayesianRidgePredictReturnStd(v bool) CallOption {
 
 var bayesianRidgePredictStdMethod = &methodInfo{name: "predict_std", op: opPredictStd, fitOutput: 0, query: -1, takesY: false, noX: false, result: true, outputs: []string{"y_std", "y_mean"}}
 
-// PredictStd returns the Python method predict_std on X: y_std (F32), y_mean (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
+// PredictStd returns the Python method predict_std on X: y_std (F32), y_mean (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BayesianRidge) PredictStd(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[float32], err error) {
 	out, err := e.base().callTuple(bayesianRidgePredictStdMethod, x, nil, opts)
 	if err != nil {
@@ -83514,7 +83514,7 @@ func (e *BayesianRidge) PredictStd(x Array, opts ...CallOption) (r0 *Matrix[floa
 
 var bayesianRidgeScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *BayesianRidge) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(bayesianRidgeScoreMethod, x, y, opts)
 }
@@ -83684,7 +83684,7 @@ func ARDRegressionDeviceNone() Option {
 
 var aRDRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ARDRegression) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(aRDRegressionFitMethod, x, y, opts)
 	return err
@@ -83692,7 +83692,7 @@ func (e *ARDRegression) Fit(x, y Array, opts ...CallOption) error {
 
 var aRDRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ARDRegression) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(aRDRegressionPredictMethod, x, nil, opts)
 	if err != nil {
@@ -83703,7 +83703,7 @@ func (e *ARDRegression) Predict(x Array, opts ...CallOption) (*Matrix[float32], 
 
 var aRDRegressionScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ARDRegression) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(aRDRegressionScoreMethod, x, y, opts)
 }
@@ -83873,7 +83873,7 @@ func LarsDeviceNone() Option {
 
 var larsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Lars) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(larsFitMethod, x, y, opts)
 	return err
@@ -83881,7 +83881,7 @@ func (e *Lars) Fit(x, y Array, opts ...CallOption) error {
 
 var larsPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Lars) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(larsPredictMethod, x, nil, opts)
 	if err != nil {
@@ -83892,7 +83892,7 @@ func (e *Lars) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 
 var larsScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Lars) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(larsScoreMethod, x, y, opts)
 }
@@ -84057,7 +84057,7 @@ func LassoLarsDeviceNone() Option {
 
 var lassoLarsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LassoLars) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(lassoLarsFitMethod, x, y, opts)
 	return err
@@ -84065,7 +84065,7 @@ func (e *LassoLars) Fit(x, y Array, opts ...CallOption) error {
 
 var lassoLarsPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LassoLars) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(lassoLarsPredictMethod, x, nil, opts)
 	if err != nil {
@@ -84076,7 +84076,7 @@ func (e *LassoLars) Predict(x Array, opts ...CallOption) (*Matrix[float32], erro
 
 var lassoLarsScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LassoLars) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(lassoLarsScoreMethod, x, y, opts)
 }
@@ -84211,7 +84211,7 @@ func QuantileRegressorDeviceNone() Option {
 
 var quantileRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *QuantileRegressor) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(quantileRegressorFitMethod, x, y, opts)
 	return err
@@ -84219,7 +84219,7 @@ func (e *QuantileRegressor) Fit(x, y Array, opts ...CallOption) error {
 
 var quantileRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *QuantileRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(quantileRegressorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -84230,7 +84230,7 @@ func (e *QuantileRegressor) Predict(x Array, opts ...CallOption) (*Matrix[float3
 
 var quantileRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *QuantileRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(quantileRegressorScoreMethod, x, y, opts)
 }
@@ -84375,7 +84375,7 @@ func RidgeClassifierDeviceNone() Option {
 
 var ridgeClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RidgeClassifier) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(ridgeClassifierFitMethod, x, y, opts)
 	return err
@@ -84383,7 +84383,7 @@ func (e *RidgeClassifier) Fit(x, y Array, opts ...CallOption) error {
 
 var ridgeClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// DecisionFunction returns the Python method decision_function's output on X, one row per row of X.
+// DecisionFunction returns the Python method decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RidgeClassifier) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(ridgeClassifierDecisionFunctionMethod, x, nil, opts)
 	if err != nil {
@@ -84394,14 +84394,14 @@ func (e *RidgeClassifier) DecisionFunction(x Array, opts ...CallOption) (*Matrix
 
 var ridgeClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RidgeClassifier) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(ridgeClassifierPredictMethod, x, nil, opts)
 }
 
 var ridgeClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RidgeClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(ridgeClassifierScoreMethod, x, y, opts)
 }
@@ -84541,7 +84541,7 @@ func RidgeCVDeviceNone() Option {
 
 var ridgeCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RidgeCV) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(ridgeCVFitMethod, x, y, opts)
 	return err
@@ -84549,7 +84549,7 @@ func (e *RidgeCV) Fit(x, y Array, opts ...CallOption) error {
 
 var ridgeCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RidgeCV) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(ridgeCVPredictMethod, x, nil, opts)
 	if err != nil {
@@ -84560,7 +84560,7 @@ func (e *RidgeCV) Predict(x Array, opts ...CallOption) (*Matrix[float32], error)
 
 var ridgeCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RidgeCV) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(ridgeCVScoreMethod, x, y, opts)
 }
@@ -84745,7 +84745,7 @@ func LassoCVDeviceNone() Option {
 
 var lassoCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LassoCV) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(lassoCVFitMethod, x, y, opts)
 	return err
@@ -84753,7 +84753,7 @@ func (e *LassoCV) Fit(x, y Array, opts ...CallOption) error {
 
 var lassoCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LassoCV) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(lassoCVPredictMethod, x, nil, opts)
 	if err != nil {
@@ -84764,7 +84764,7 @@ func (e *LassoCV) Predict(x Array, opts ...CallOption) (*Matrix[float32], error)
 
 var lassoCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LassoCV) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(lassoCVScoreMethod, x, y, opts)
 }
@@ -84959,7 +84959,7 @@ func ElasticNetCVDeviceNone() Option {
 
 var elasticNetCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ElasticNetCV) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(elasticNetCVFitMethod, x, y, opts)
 	return err
@@ -84967,7 +84967,7 @@ func (e *ElasticNetCV) Fit(x, y Array, opts ...CallOption) error {
 
 var elasticNetCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ElasticNetCV) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(elasticNetCVPredictMethod, x, nil, opts)
 	if err != nil {
@@ -84978,7 +84978,7 @@ func (e *ElasticNetCV) Predict(x Array, opts ...CallOption) (*Matrix[float32], e
 
 var elasticNetCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several).
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *ElasticNetCV) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(elasticNetCVScoreMethod, x, y, opts)
 }
@@ -85193,7 +85193,7 @@ func LogisticRegressionCVDeviceNone() Option {
 
 var logisticRegressionCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogisticRegressionCV) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(logisticRegressionCVFitMethod, x, y, opts)
 	return err
@@ -85201,7 +85201,7 @@ func (e *LogisticRegressionCV) Fit(x, y Array, opts ...CallOption) error {
 
 var logisticRegressionCVDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// DecisionFunction returns the Python method decision_function's output on X, one row per row of X.
+// DecisionFunction returns the Python method decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogisticRegressionCV) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(logisticRegressionCVDecisionFunctionMethod, x, nil, opts)
 	if err != nil {
@@ -85212,14 +85212,14 @@ func (e *LogisticRegressionCV) DecisionFunction(x Array, opts ...CallOption) (*M
 
 var logisticRegressionCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogisticRegressionCV) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(logisticRegressionCVPredictMethod, x, nil, opts)
 }
 
 var logisticRegressionCVPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogisticRegressionCV) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(logisticRegressionCVPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -85230,7 +85230,7 @@ func (e *LogisticRegressionCV) PredictProba(x Array, opts ...CallOption) (*Matri
 
 var logisticRegressionCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LogisticRegressionCV) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(logisticRegressionCVScoreMethod, x, y, opts)
 }
@@ -85360,7 +85360,7 @@ func IsotonicRegressionNumericModeNone() Option {
 
 var isotonicRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IsotonicRegression) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(isotonicRegressionFitMethod, x, y, opts)
 	return err
@@ -85368,7 +85368,7 @@ func (e *IsotonicRegression) Fit(x, y Array, opts ...CallOption) error {
 
 var isotonicRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IsotonicRegression) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(isotonicRegressionPredictMethod, x, nil, opts)
 	if err != nil {
@@ -85379,7 +85379,7 @@ func (e *IsotonicRegression) Predict(x Array, opts ...CallOption) (*Matrix[float
 
 var isotonicRegressionTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IsotonicRegression) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(isotonicRegressionTransformMethod, x, nil, opts)
 	if err != nil {
@@ -85407,7 +85407,7 @@ func IsotonicRegressionGetFeatureNamesOutInputFeaturesNone() CallOption {
 
 var isotonicRegressionFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IsotonicRegression) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(isotonicRegressionFitTransformMethod, x, y, opts)
 	if err != nil {
@@ -85418,7 +85418,7 @@ func (e *IsotonicRegression) FitTransform(x, y Array, opts ...CallOption) (*Matr
 
 var isotonicRegressionScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *IsotonicRegression) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(isotonicRegressionScoreMethod, x, y, opts)
 }
@@ -85523,7 +85523,7 @@ func NearestCentroidDeviceNone() Option {
 
 var nearestCentroidFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *NearestCentroid) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(nearestCentroidFitMethod, x, y, opts)
 	return err
@@ -85531,14 +85531,14 @@ func (e *NearestCentroid) Fit(x, y Array, opts ...CallOption) error {
 
 var nearestCentroidPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *NearestCentroid) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(nearestCentroidPredictMethod, x, nil, opts)
 }
 
 var nearestCentroidDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// DecisionFunction returns the Python method decision_function's output on X, one row per row of X.
+// DecisionFunction returns the Python method decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *NearestCentroid) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(nearestCentroidDecisionFunctionMethod, x, nil, opts)
 	if err != nil {
@@ -85549,7 +85549,7 @@ func (e *NearestCentroid) DecisionFunction(x Array, opts ...CallOption) (*Matrix
 
 var nearestCentroidPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *NearestCentroid) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(nearestCentroidPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -85560,7 +85560,7 @@ func (e *NearestCentroid) PredictProba(x Array, opts ...CallOption) (*Matrix[flo
 
 var nearestCentroidPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 104, takesY: false, noX: false, result: false}
 
-// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X.
+// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *NearestCentroid) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(nearestCentroidPredictLogProbaMethod, x, nil, opts)
 	if err != nil {
@@ -85571,7 +85571,7 @@ func (e *NearestCentroid) PredictLogProba(x Array, opts ...CallOption) (*Matrix[
 
 var nearestCentroidScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *NearestCentroid) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(nearestCentroidScoreMethod, x, y, opts)
 }
@@ -85711,7 +85711,7 @@ func LocalOutlierFactorDeviceNone() Option {
 
 var localOutlierFactorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LocalOutlierFactor) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(localOutlierFactorFitMethod, x, nil, opts)
 	return err
@@ -85719,7 +85719,7 @@ func (e *LocalOutlierFactor) Fit(x Array, opts ...CallOption) error {
 
 var localOutlierFactorFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 
-// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict).
+// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LocalOutlierFactor) FitPredict(x Array, opts ...CallOption) (*Matrix[int64], error) {
 	out, err := e.base().fit(localOutlierFactorFitPredictMethod, x, nil, opts)
 	if err != nil {
@@ -85730,7 +85730,7 @@ func (e *LocalOutlierFactor) FitPredict(x Array, opts ...CallOption) (*Matrix[in
 
 var localOutlierFactorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LocalOutlierFactor) Predict(x Array, opts ...CallOption) (*Matrix[int64], error) {
 	out, err := e.base().call(localOutlierFactorPredictMethod, x, nil, opts)
 	if err != nil {
@@ -85741,7 +85741,7 @@ func (e *LocalOutlierFactor) Predict(x Array, opts ...CallOption) (*Matrix[int64
 
 var localOutlierFactorDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// DecisionFunction returns the Python method decision_function's output on X, one row per row of X.
+// DecisionFunction returns the Python method decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LocalOutlierFactor) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(localOutlierFactorDecisionFunctionMethod, x, nil, opts)
 	if err != nil {
@@ -85752,7 +85752,7 @@ func (e *LocalOutlierFactor) DecisionFunction(x Array, opts ...CallOption) (*Mat
 
 var localOutlierFactorScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// ScoreSamples returns the Python method score_samples's output on X, one row per row of X.
+// ScoreSamples returns the Python method score_samples's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LocalOutlierFactor) ScoreSamples(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(localOutlierFactorScoreSamplesMethod, x, nil, opts)
 	if err != nil {
@@ -85891,7 +85891,7 @@ func OneClassSVMNumericModeNone() Option {
 
 var oneClassSVMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row.
+// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OneClassSVM) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(oneClassSVMFitMethod, x, nil, opts)
 	return err
@@ -85899,7 +85899,7 @@ func (e *OneClassSVM) Fit(x Array, opts ...CallOption) error {
 
 var oneClassSVMFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 
-// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). SampleWeight gives one weight per row.
+// FitPredict fits the model on X and returns the output of predict for its rows, in the same call (the Python method fit_predict). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OneClassSVM) FitPredict(x Array, opts ...CallOption) (*Matrix[int64], error) {
 	out, err := e.base().fit(oneClassSVMFitPredictMethod, x, nil, opts)
 	if err != nil {
@@ -85910,7 +85910,7 @@ func (e *OneClassSVM) FitPredict(x Array, opts ...CallOption) (*Matrix[int64], e
 
 var oneClassSVMPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OneClassSVM) Predict(x Array, opts ...CallOption) (*Matrix[int64], error) {
 	out, err := e.base().call(oneClassSVMPredictMethod, x, nil, opts)
 	if err != nil {
@@ -85921,7 +85921,7 @@ func (e *OneClassSVM) Predict(x Array, opts ...CallOption) (*Matrix[int64], erro
 
 var oneClassSVMDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// DecisionFunction returns the Python method decision_function's output on X, one row per row of X.
+// DecisionFunction returns the Python method decision_function's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OneClassSVM) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(oneClassSVMDecisionFunctionMethod, x, nil, opts)
 	if err != nil {
@@ -85932,7 +85932,7 @@ func (e *OneClassSVM) DecisionFunction(x Array, opts ...CallOption) (*Matrix[flo
 
 var oneClassSVMScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// ScoreSamples returns the Python method score_samples's output on X, one row per row of X.
+// ScoreSamples returns the Python method score_samples's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *OneClassSVM) ScoreSamples(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(oneClassSVMScoreSamplesMethod, x, nil, opts)
 	if err != nil {
@@ -86141,7 +86141,7 @@ func KernelPCANumericModeNone() Option {
 
 var kernelPCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KernelPCA) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(kernelPCAFitMethod, x, nil, opts)
 	return err
@@ -86149,7 +86149,7 @@ func (e *KernelPCA) Fit(x Array, opts ...CallOption) error {
 
 var kernelPCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KernelPCA) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(kernelPCAFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -86160,7 +86160,7 @@ func (e *KernelPCA) FitTransform(x Array, opts ...CallOption) (*Matrix[float32],
 
 var kernelPCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KernelPCA) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(kernelPCATransformMethod, x, nil, opts)
 	if err != nil {
@@ -86276,7 +86276,7 @@ func PolynomialCountSketchRandomStateNone() Option {
 
 var polynomialCountSketchFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PolynomialCountSketch) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(polynomialCountSketchFitMethod, x, nil, opts)
 	return err
@@ -86284,7 +86284,7 @@ func (e *PolynomialCountSketch) Fit(x Array, opts ...CallOption) error {
 
 var polynomialCountSketchFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PolynomialCountSketch) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(polynomialCountSketchFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -86295,7 +86295,7 @@ func (e *PolynomialCountSketch) FitTransform(x Array, opts ...CallOption) (*Matr
 
 var polynomialCountSketchTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *PolynomialCountSketch) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(polynomialCountSketchTransformMethod, x, nil, opts)
 	if err != nil {
@@ -86416,7 +86416,7 @@ func AdditiveChi2SamplerDeviceNone() Option {
 
 var additiveChi2SamplerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *AdditiveChi2Sampler) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(additiveChi2SamplerFitMethod, x, nil, opts)
 	return err
@@ -86424,7 +86424,7 @@ func (e *AdditiveChi2Sampler) Fit(x Array, opts ...CallOption) error {
 
 var additiveChi2SamplerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *AdditiveChi2Sampler) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(additiveChi2SamplerFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -86435,7 +86435,7 @@ func (e *AdditiveChi2Sampler) FitTransform(x Array, opts ...CallOption) (*Matrix
 
 var additiveChi2SamplerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 
-// Transform returns the Python method transform's output on X, one row per row of X. A *CSR X is answered as a *CSR (its structure X's or the core's), a dense X as a *Matrix.
+// Transform returns the Python method transform's output on X, one row per row of X. A *CSR X is answered as a *CSR (its structure X's or the core's), a dense X as a *Matrix. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *AdditiveChi2Sampler) Transform(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(additiveChi2SamplerTransformMethod, x, nil, opts)
 }
@@ -86547,7 +86547,7 @@ func SkewedChi2SamplerDeviceNone() Option {
 
 var skewedChi2SamplerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SkewedChi2Sampler) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(skewedChi2SamplerFitMethod, x, nil, opts)
 	return err
@@ -86555,7 +86555,7 @@ func (e *SkewedChi2Sampler) Fit(x Array, opts ...CallOption) error {
 
 var skewedChi2SamplerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SkewedChi2Sampler) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(skewedChi2SamplerFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -86566,7 +86566,7 @@ func (e *SkewedChi2Sampler) FitTransform(x Array, opts ...CallOption) (*Matrix[f
 
 var skewedChi2SamplerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SkewedChi2Sampler) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(skewedChi2SamplerTransformMethod, x, nil, opts)
 	if err != nil {
@@ -86707,7 +86707,7 @@ func LabelPropagationDeviceNone() Option {
 
 var labelPropagationFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LabelPropagation) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(labelPropagationFitMethod, x, y, opts)
 	return err
@@ -86715,14 +86715,14 @@ func (e *LabelPropagation) Fit(x, y Array, opts ...CallOption) error {
 
 var labelPropagationPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LabelPropagation) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(labelPropagationPredictMethod, x, nil, opts)
 }
 
 var labelPropagationPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LabelPropagation) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(labelPropagationPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -86733,7 +86733,7 @@ func (e *LabelPropagation) PredictProba(x Array, opts ...CallOption) (*Matrix[fl
 
 var labelPropagationScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LabelPropagation) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(labelPropagationScoreMethod, x, y, opts)
 }
@@ -86878,7 +86878,7 @@ func LabelSpreadingDeviceNone() Option {
 
 var labelSpreadingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LabelSpreading) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(labelSpreadingFitMethod, x, y, opts)
 	return err
@@ -86886,14 +86886,14 @@ func (e *LabelSpreading) Fit(x, y Array, opts ...CallOption) error {
 
 var labelSpreadingPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text.
+// Predict returns the Python method predict's output on X, one row per row of X. The output is in the form of the labels the fit took: a *Matrix[float64], a *Matrix[int64], or Labels for a fit on text. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LabelSpreading) Predict(x Array, opts ...CallOption) (Array, error) {
 	return e.base().call(labelSpreadingPredictMethod, x, nil, opts)
 }
 
 var labelSpreadingPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LabelSpreading) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(labelSpreadingPredictProbaMethod, x, nil, opts)
 	if err != nil {
@@ -86904,7 +86904,7 @@ func (e *LabelSpreading) PredictProba(x Array, opts ...CallOption) (*Matrix[floa
 
 var labelSpreadingScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LabelSpreading) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(labelSpreadingScoreMethod, x, y, opts)
 }
@@ -87034,7 +87034,7 @@ func KNNImputerDeviceNone() Option {
 
 var kNNImputerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X (the Python method fit).
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KNNImputer) Fit(x Array, opts ...CallOption) error {
 	_, err := e.base().fit(kNNImputerFitMethod, x, nil, opts)
 	return err
@@ -87042,7 +87042,7 @@ func (e *KNNImputer) Fit(x Array, opts ...CallOption) error {
 
 var kNNImputerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
+// FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KNNImputer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(kNNImputerFitTransformMethod, x, nil, opts)
 	if err != nil {
@@ -87053,7 +87053,7 @@ func (e *KNNImputer) FitTransform(x Array, opts ...CallOption) (*Matrix[float32]
 
 var kNNImputerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
+// Transform returns the Python method transform's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *KNNImputer) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(kNNImputerTransformMethod, x, nil, opts)
 	if err != nil {
@@ -87184,7 +87184,7 @@ func SVGPDeviceNone() Option {
 
 var sVGPFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SVGP) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(sVGPFitMethod, x, y, opts)
 	return err
@@ -87192,7 +87192,7 @@ func (e *SVGP) Fit(x, y Array, opts ...CallOption) error {
 
 var sVGPPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// Predict returns the Python method predict's output on X, one row per row of X.
+// Predict returns the Python method predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SVGP) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(sVGPPredictMethod, x, nil, opts)
 	if err != nil {
@@ -87203,7 +87203,7 @@ func (e *SVGP) Predict(x Array, opts ...CallOption) (*Matrix[float32], error) {
 
 var sVGPPredictFMethod = &methodInfo{name: "predict_f", op: opPredict, fitOutput: 0, query: 104, takesY: false, noX: false, result: true, outputs: []string{"mean", "var"}}
 
-// PredictF returns the Python method predict_f on X: mean (F32), var (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
+// PredictF returns the Python method predict_f on X: mean (F32), var (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SVGP) PredictF(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[float32], err error) {
 	out, err := e.base().callTuple(sVGPPredictFMethod, x, nil, opts)
 	if err != nil {
@@ -87220,7 +87220,7 @@ func (e *SVGP) PredictF(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *M
 
 var sVGPPredictYMethod = &methodInfo{name: "predict_y", op: opPredict, fitOutput: 0, query: 105, takesY: false, noX: false, result: true, outputs: []string{"mean", "var"}}
 
-// PredictY returns the Python method predict_y on X: mean (F32), var (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
+// PredictY returns the Python method predict_y on X: mean (F32), var (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SVGP) PredictY(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[float32], err error) {
 	out, err := e.base().callTuple(sVGPPredictYMethod, x, nil, opts)
 	if err != nil {
@@ -87237,7 +87237,7 @@ func (e *SVGP) PredictY(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *M
 
 var sVGPScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
+// Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SVGP) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(sVGPScoreMethod, x, y, opts)
 }

@@ -3,6 +3,7 @@ classdef MinMaxScaler < mojolearn.Model
 %
 %   m = mojolearn.MinMaxScaler(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     feature_range: Target range `(min, max)`; both finite in float32, with `min < max` after rounding (tuple, default [0, 1]).

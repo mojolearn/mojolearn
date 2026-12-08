@@ -3,6 +3,7 @@ classdef Normalizer < mojolearn.Model
 %
 %   m = mojolearn.Normalizer(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
+%   X may be a table of numeric and logical variables (a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
 %     norm: Norm used for each row (str, default "l2").

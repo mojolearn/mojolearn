@@ -37,6 +37,8 @@ from core.member_schema_types import (
 )
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BF16, MEMBER_DTYPE_MASK
 from core.seed_u64 import seed_u64_parse, SEED_TEXT_OK
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR  # lane forms-c: device arrays
+from core.device_route import VENDOR_CUDA, VENDOR_HIP, VENDOR_METAL
 from core.result_store import ResultArray
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED, CAST_KIND_BFLOAT
 from sequence.exec_trait import Exec
@@ -121,6 +123,20 @@ from autograd.tensor_ops import (
 comptime _VP = UnsafePointer[SchemaValue, MutUntrackedOrigin]
 comptime _IP = UnsafePointer[Int, MutUntrackedOrigin]
 comptime _I64P = UnsafePointer[Int64, MutUntrackedOrigin]
+#: lane forms-c: core/member_host_door.mojo MEMBER_LAYOUT_DEVICE (capi MOJOLEARN_LAYOUT_DEVICE), restated here (that
+#: module's closure is the members'; this file must not import it)
+comptime _LAYOUT_DEVICE = 16384
+
+
+def _vendor_text(vendor: Int) -> String:
+    """A device array's vendor word in a refusal (core/device_route.mojo VENDOR_*)."""
+    if vendor == VENDOR_CUDA:
+        return String("a CUDA")
+    if vendor == VENDOR_HIP:
+        return String("a ROCm")
+    if vendor == VENDOR_METAL:
+        return String("a Metal")
+    return String("an unknown (") + String(vendor) + String(")")
 comptime _F64P = UnsafePointer[Float64, MutUntrackedOrigin]
 comptime _F32P = UnsafePointer[Float32, MutUntrackedOrigin]
 comptime _RESULTS = UnsafePointer[List[ResultArray], MutUntrackedOrigin]
@@ -451,6 +467,11 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
         if rank < 0:
             raise Error("ValueError: " + what + ": rank must be >= 0")
         var word = Int(_I64P(unsafe_from_address=self.dtypes)[i])
+        if (word & _LAYOUT_DEVICE) != 0:
+            # lane forms-c: a device array is read by `device_input` only (a Program's plain run); one bit test of
+            # the word read here anyway
+            raise Error("TypeError: " + what + ": a device array is taken by a Program's run alone (every array of "
+                        + "the run on the device, without optimize, dynamic shapes or profile); copy it to the host first")
         var code = word & MEMBER_DTYPE_MASK
         var column_major = (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0
         var dims = List[Int]()
@@ -511,6 +532,110 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
         elif column_major and rank > 2:
             raise Error("ValueError: " + what + ": tensors above rank two must be C-contiguous")
         var src = CastIn(_IP(unsafe_from_address=self.arrays)[i], kind, itemsize, sh.rows(), sh.cols(), s0, s1)
+        src.check(what)
+        return (src, sh)
+
+    def device(self, i: Int) -> Bool:
+        """lane forms-c: array i is a caller's device array (MOJOLEARN_LAYOUT_DEVICE: a `mojolearn_device_array`
+        descriptor at its address; capi `_array_check` admits it for a Program's run only)."""
+        return self.given(i) and self.dtypes != 0 and (Int(_I64P(unsafe_from_address=self.dtypes)[i])
+                                                       & _LAYOUT_DEVICE) != 0
+
+    def device_input(self, i: Int, what: String, integer: Bool) raises -> Tuple[CastIn, ShapeN]:
+        """lane forms-c (ABI 15; capi/mojolearn_core.h MOJOLEARN_LAYOUT_DEVICE): array i, a device array the CALLER
+        owns, as a session input descriptor whose address is on the device (autograd/program_device_execution.mojo
+        reads it device to device, the old door's device route of ImportedProgram.run_torch: no host copy). Taken when
+        it is on THIS library's device (its vendor, device 0: the library runs on its first visible device), else
+        refused in words; its dtypes and shape as `input` takes them (the same session shape: a rank-0 array (1, 1), a
+        rank-1 array one column); its strides any at rank 2 (the device cast reads them) and C order above."""
+        var d = _I64P(unsafe_from_address=_IP(unsafe_from_address=self.arrays)[i])
+        var address = Int(d[0])
+        var code = Int(d[1])
+        var rank = Int(d[2])
+        var vendor = Int(d[3])
+        var ordinal = Int(d[4])
+        if Int(d[5]) != 0:
+            raise Error("ValueError: " + what + ": a device array's stream word must be 0 (the caller finishes its "
+                        + "writes before the call)")
+        var word = Int(_I64P(unsafe_from_address=self.dtypes)[i])
+        if code != (word & MEMBER_DTYPE_MASK):
+            raise Error("ValueError: " + what + ": the device array's dtype " + String(code)
+                        + " differs from its dtype word " + String(word & MEMBER_DTYPE_MASK))
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            raise Error("TypeError: " + what + ": a device array cannot be read by this library, the CPU library "
+                        + "(it reads host arrays only); copy it to the host first (a PyTorch tensor: .cpu())")
+        if vendor == VENDOR_METAL:
+            raise Error("TypeError: " + what + ": a Metal device array cannot be lent to the library (neither "
+                        + "PyTorch's MPS tensors nor MAX expose a buffer the library can read); copy it to the host "
+                        + "first (.cpu())")
+        if vendor != MEMBER_ROUTE_VENDOR or ordinal != 0:
+            raise Error("TypeError: " + what + ": a device array on " + _vendor_text(vendor) + " device "
+                        + String(ordinal) + " cannot be read by this library, which runs on " + _vendor_text(
+                            MEMBER_ROUTE_VENDOR) + " device 0; move it there (.to('cuda:0')) or to the host (.cpu())")
+        if rank < 0 or rank > 8:
+            raise Error("ValueError: tensor rank must be at most 8")
+        if address == 0:
+            raise Error("ValueError: " + what + ": a device array's address is NULL")
+        var kind = CAST_KIND_FLOAT
+        var itemsize = 4
+        if code == MEMBER_F32:
+            itemsize = 4
+        elif code == MEMBER_F64:
+            itemsize = 8
+        elif code == 6:  # MOJOLEARN_DTYPE_F16
+            itemsize = 2
+        elif code == MEMBER_BF16:
+            kind = CAST_KIND_BFLOAT
+            itemsize = 2
+        elif code == MEMBER_I32:
+            kind = CAST_KIND_SIGNED
+            itemsize = 4
+        elif code == MEMBER_I64:
+            kind = CAST_KIND_SIGNED
+            itemsize = 8
+        elif code == 10:  # MOJOLEARN_DTYPE_I8
+            kind = CAST_KIND_SIGNED
+            itemsize = 1
+        elif code == MEMBER_U8:
+            kind = CAST_KIND_UNSIGNED
+            itemsize = 1
+        elif code == 9:  # MOJOLEARN_DTYPE_U32
+            kind = CAST_KIND_UNSIGNED
+            itemsize = 4
+        else:
+            raise Error("TypeError: " + what + ": unsupported dtype code " + String(code))
+        if integer and kind != CAST_KIND_SIGNED and kind != CAST_KIND_UNSIGNED:
+            raise Error("TypeError: program input holds ids and must be integers (an integer array)")
+        # the session shape (as `input`), and the byte strides the descriptor states (words 14 .. 21)
+        var dims = List[Int]()
+        var size = 1
+        if rank == 0:
+            dims = [1, 1]
+        elif rank == 1:
+            dims = [Int(d[6]), 1]
+            size = dims[0]
+        else:
+            for a in range(rank):  # small-loop(rank: at most eight axes): shape metadata
+                dims.append(Int(d[6 + a]))
+                size *= dims[a]
+        if size == 0:
+            raise Error("ValueError: input must not be empty")
+        var sh = ShapeN.of(dims)
+        var s0 = sh.cols() * itemsize
+        var s1 = itemsize
+        if rank == 1:
+            s0 = Int(d[14])
+        elif rank == 2:
+            s0 = Int(d[14])
+            s1 = Int(d[15])
+        elif rank > 2:
+            var step = itemsize
+            for a in range(rank - 1, -1, -1):  # small-loop(rank: at most eight axes): C order check
+                if Int(d[6 + a]) > 1 and Int(d[14 + a]) != step:
+                    raise Error("ValueError: " + what + ": a device array above rank two must be C-contiguous "
+                                + "(.contiguous())")
+                step *= Int(d[6 + a])
+        var src = CastIn(address, kind, itemsize, sh.rows(), sh.cols(), s0, s1)
         src.check(what)
         return (src, sh)
 
