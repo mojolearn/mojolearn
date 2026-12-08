@@ -477,7 +477,32 @@ class MojolearnError(RuntimeError):
 
 class UnsupportedModel(ValueError):
     """A model configuration field the blocks cannot honour, refused by name (the core's `UnsupportedModel` refusals:
-    models.plan_for, CausalLM.load, import_model). The old package's `mojolearn.models.UnsupportedModel`."""
+    models.plan_for, CausalLM.load, import_model). The old package's `mojolearn.models.UnsupportedModel`.
+
+    `problems`: for an import the core refused construct by construct (its text "N nodes of <file> cannot be
+    imported:" then one line per construct, autograd/import_refusal.mojo), every one in graph order as
+    `(node_or_value_name, op_or_None, reason)`, as the old importers.UnsupportedModel had them; else empty."""
+
+    def __init__(self, message, problems=None):
+        super().__init__(message)
+        self.problems = list(problems) if problems is not None else _import_problems(message)
+
+
+_PROBLEM_LINE = re.compile(r"^  (.*?)(?: \(([^()]*)\))?: (.*)$")
+
+
+def _import_problems(message):
+    """The constructs of an import refusal's text (autograd/import_refusal.mojo writes them, one per line after the
+    header "... cannot be imported:" as "  <name> (<op>): <why>" or "  <name>: <why>"). Read once, on a refusal."""
+    lines = str(message).split("\n")
+    if not lines or not lines[0].endswith("cannot be imported:"):
+        return []
+    out = []
+    for line in lines[1:]:  # driver-loop: over the refused constructs (the refusal's lines, once)
+        found = _PROBLEM_LINE.match(line)
+        if found:
+            out.append((found.group(1), found.group(2), found.group(3)))
+    return out
 
 
 class GradcheckError(RuntimeError):
@@ -546,6 +571,10 @@ def _exception(text):
         cls = _CoreKeyError
     elif word in _EXCEPTION_CLASSES:
         cls = _EXCEPTION_CLASSES[word]  # lane parity: UnsupportedModel, GradcheckError
+    elif word == "ValueError" and message.split("\n", 1)[0].endswith("cannot be imported:"):
+        # (lane old-python-core) an import refused construct by construct is the package's UnsupportedModel (a
+        # ValueError), with its problems, as the core's text documents (autograd/import_refusal.mojo)
+        cls = UnsupportedModel
     else:
         cls = getattr(builtins, word, None) if word else None
         if not (isinstance(cls, type) and issubclass(cls, Exception)):
@@ -871,6 +900,17 @@ def _strided_in(obj, arg):
         order = ">" if mv.format[:1] in (">", "!") else ("<" if mv.format[:1] == "<" else _NATIVE_ORDER)
         return _describe((mv, hold), hold.address, order + key[0] + str(key[1]), tuple(mv.shape),
                          tuple(mv.strides) if mv.ndim else (), arg)
+    if type(obj).__module__ == "torch" and hasattr(obj, "detach") and hasattr(obj, "device"):
+        # a Torch tensor (old package: bindings/native_torch_admission_door.mojo native_torch_numpy, moved by lane
+        # old-python-core): a host tensor is read through its detached numpy VIEW (no copy; requires_grad does not
+        # matter to a read), a device tensor is refused in words, never handed to numpy's asarray (whose error is
+        # torch's). Reached only by an object with no __array_interface__ and no buffer: a numpy array never pays it.
+        if getattr(obj.device, "type", "cpu") != "cpu":
+            raise TypeError("%s: Torch input must be a host buffer; copy device tensors to CPU explicitly" % arg)
+        view = obj.detach().numpy()
+        found = _strided_in(view, arg)
+        found.keep = (found.keep, view, obj)
+        return found
     if _np is None:
         raise TypeError("%s must be an array: an object with __array_interface__ or the buffer protocol (a numpy "
                         "array, array.array, memoryview); install numpy to pass a list or another sequence" % arg)
@@ -3994,7 +4034,16 @@ class _Estimator:
                     input_tags=InputTags(), classifier_tags=ClassifierTags() if kind == "classifier" else None,
                     regressor_tags=RegressorTags() if kind == "regressor" else None)
         if callable(getattr(type(self), "transform", None)):
-            tags.transformer_tags = TransformerTags()
+            # (lane old-python-core) no dtype is preserved by default: the core's outputs are float32 whatever the
+            # input's dtype (the old package's _mode.py default); a class that keeps float32 says so in its tags
+            tags.transformer_tags = TransformerTags(preserves_dtype=[])
+        # lane old-python-core: the class's own tags, from the schema ("sklearn_tags": {"<section>.<tag>": value};
+        # the old package's per-class __sklearn_tags__); read once per call of this protocol, never on a fit path
+        for key, value in getattr(type(self), "_SKLEARN_TAGS", {}).items():  # driver-loop: over the class's tags
+            section, _, tag = key.rpartition(".")
+            holder = getattr(tags, section, None) if section else tags
+            if holder is not None:
+                setattr(holder, tag, list(value) if isinstance(value, list) else value)
         return tags
 
     # ---- pickling, copy and deepcopy: THE STATE BLOB (ABI 14, core-state rows 15 / 21: mojolearn_state_save /
@@ -5676,6 +5725,11 @@ def _function_call(f, arrays, values, outs=()):
                     outputs[k] = None
             if form.get("python_fields") and outputs[k] is not None:
                 outputs[k] = {n: float(x) for n, x in zip(form["python_fields"], _ints_of(outputs[k], float))}
+            nt = form.get("python_namedtuple")
+            if nt and outputs[k] is not None:
+                # (lane old-python-core) a fixed-length output as Python's named tuple of floats (scipy's
+                # ConfidenceInterval(low, high) of resample.bootstrap, as the old resample.py:65); layout only
+                outputs[k] = _bunch_class(nt["name"], tuple(nt["fields"]))(*_ints_of(outputs[k], float))
         if drop:
             keep = [k for k in range(no) if k not in drop]
             outputs = [outputs[k] for k in keep]

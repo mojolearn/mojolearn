@@ -5,7 +5,7 @@
   "source": "Lane fam1-f (2026-12-06). Classes: bindings/mojolearn/_prep_robust.py, _prep_maxabs.py, _prep_stateless.py, _prep_encode.py (__init__ signatures). Doors: RobustScaler bindings/robust_native_pack.mojo:84 (init: device) and bindings/prep_public_member_door.mojo:197 `prep_public_fit` (mode, X, y, then bindings/member_prep_boundary_door.mojo:118 `prep_robust_fill`: quantile_range, its range, unit_variance and its rule, with_centering, with_scaling); MaxAbsScaler bindings/maxabs_native_door.mojo:73 (init: device), bindings/prep_maxabs_public_door.mojo (mode, X, y, `prep_maxabs_fill`); the stateless door bindings/prep_stateless_native_door.mojo:183 (device at the first data operation: bindings/prep_stateless_route_unpack.mojo:64, then X), bindings/member_prep_route_unpack.mojo:194 (Binarizer / Normalizer), :211 (PolynomialFeatures: order then degree), :500 (QuantileTransformer: output_distribution, subsample, random_state, n_quantiles), :541 (PowerTransformer: method, standardize); bindings/prep_normalizer_fit_pack.mojo:43 (Normalizer: X then norm); the encode door bindings/prep_encode_native_door.mojo:692 `_encode_dispatch` (device, `_precheck` :613 before X, then the admissions after X: member_prep_route_unpack.mojo:680 SimpleImputer, :774 KBinsDiscretizer, :842 SplineTransformer, :970 OrdinalEncoder, :1018 OneHotEncoder; TargetEncoder bindings/prep_target_unpack.mojo:130 `_target_check`); helper texts bindings/prep_encode_words_unpack.mojo, bindings/prep_encode_cats_unpack.mojo:351, bindings/prep_stateless_words_unpack.mojo:31 and :75, bindings/prep_normalizer_lifecycle_unpack.mojo:78; the count-data door bindings/prep_scprep_native_door.mojo:293-640 (TotalCountNormalizer, Log1pTransformer, ArcsinhTransformer, ClippedStandardScaler, HighlyVariableGenes, RegressOut; `_float` / `_int` texts bindings/prep_scprep_unpack.mojo:18, prep_scprep_native_door.mojo:97); the label door bindings/prep_labels_native_door.mojo:1463 (LabelBinarizer). NEW words: core/prep_member.mojo module note and PREP_* constants. Keys this file uses that the generator does not read yet are listed in fam1-f-RESULT.md SCHEMA READER NEEDS (route_words, call_params, only_when, requires_range, element_range, default_python, python_stage, int_flag_word, clamp_min, less_than, y_by_param); types and packs the generator does not know (int_or_pair, auto_or_number, count_or_all, number_none_by, pack seed32 / mark / kind_code / flag_and_word / none_flag_and_word / words_by_spelling / composite) and blocks FAMILY+k fail the generator LOUDLY on purpose until the schema reader has them.",
   "estimators": [
     {
-      "name": "RobustScaler",
+      "name": "RobustScaler", "sklearn_tags": {"input_tags.allow_nan": true},
       "kind": 0,
       "role": "transformer",
       "python": "bindings/mojolearn/_prep_robust.py",
@@ -80,7 +80,7 @@
       ]
     },
     {
-      "name": "MaxAbsScaler",
+      "name": "MaxAbsScaler", "sklearn_tags": {"input_tags.allow_nan": true},
       "kind": 1,
       "role": "transformer",
       "python": "bindings/mojolearn/_prep_maxabs.py",
@@ -276,7 +276,7 @@
       ]
     },
     {
-      "name": "QuantileTransformer",
+      "name": "QuantileTransformer", "sklearn_tags": {"input_tags.allow_nan": true},
       "kind": 5,
       "role": "transformer",
       "python": "bindings/mojolearn/_prep_stateless.py",
@@ -352,7 +352,7 @@
       ]
     },
     {
-      "name": "PowerTransformer",
+      "name": "PowerTransformer", "sklearn_tags": {"input_tags.allow_nan": true},
       "kind": 6,
       "role": "transformer",
       "python": "bindings/mojolearn/_prep_stateless.py",
@@ -405,7 +405,7 @@
       ]
     },
     {
-      "name": "SimpleImputer",
+      "name": "SimpleImputer", "sklearn_tags": {"input_tags.allow_nan": true},
       "kind": 7,
       "role": "transformer",
       "python": "bindings/mojolearn/_prep_encode.py",
@@ -673,7 +673,7 @@
       ]
     },
     {
-      "name": "OrdinalEncoder",
+      "name": "OrdinalEncoder", "sklearn_tags": {"input_tags.allow_nan": true, "input_tags.categorical": true},
       "kind": 10,
       "role": "transformer",
       "python": "bindings/mojolearn/_prep_encode.py",
@@ -776,7 +776,7 @@
       ]
     },
     {
-      "name": "OneHotEncoder",
+      "name": "OneHotEncoder", "sklearn_tags": {"input_tags.allow_nan": true, "input_tags.categorical": true},
       "kind": 11,
       "role": "transformer",
       "python": "bindings/mojolearn/_prep_encode.py",
@@ -871,7 +871,7 @@
       ]
     },
     {
-      "name": "TargetEncoder",
+      "name": "TargetEncoder", "sklearn_tags": {"input_tags.allow_nan": true, "input_tags.categorical": true, "target_tags.required": true},
       "kind": 12,
       "role": "transformer",
       "python": "bindings/mojolearn/_prep_encode.py",
@@ -957,7 +957,7 @@
       ]
     },
     {
-      "name": "Log1pTransformer",
+      "name": "Log1pTransformer", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "kernel", "form": "block", "output": "same"},
       "kind": 13,
       "role": "transformer",
@@ -997,7 +997,7 @@
       ]
     },
     {
-      "name": "ArcsinhTransformer",
+      "name": "ArcsinhTransformer", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "kernel", "form": "block", "output": "same"},
       "kind": 13,
       "role": "transformer",
@@ -1038,7 +1038,7 @@
       ]
     },
     {
-      "name": "TotalCountNormalizer",
+      "name": "TotalCountNormalizer", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "kernel", "form": "block", "output": "same"},
       "kind": 14,
       "role": "transformer",
@@ -1104,7 +1104,7 @@
       ]
     },
     {
-      "name": "ClippedStandardScaler",
+      "name": "ClippedStandardScaler", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "kernel", "form": "block", "output": "same"},
       "kind": 15,
       "role": "transformer",
@@ -1154,7 +1154,7 @@
       ]
     },
     {
-      "name": "RegressOut",
+      "name": "RegressOut", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "kernel", "form": "block"},
       "kind": 16,
       "role": "transformer",
@@ -1190,7 +1190,7 @@
       ]
     },
     {
-      "name": "HighlyVariableGenes",
+      "name": "HighlyVariableGenes", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "densify"},
       "kind": 17,
       "role": "transformer",
@@ -1292,7 +1292,7 @@
       ]
     },
     {
-      "name": "LabelEncoder",
+      "name": "LabelEncoder", "sklearn_tags": {"input_tags.one_d_array": true, "input_tags.two_d_array": false, "target_tags.one_d_labels": true},
       "kind": 18,
       "role": "transformer",
       "python": "bindings/mojolearn/_prep_encode.py",
@@ -1323,7 +1323,7 @@
       ]
     },
     {
-      "name": "LabelBinarizer",
+      "name": "LabelBinarizer", "sklearn_tags": {"input_tags.one_d_array": true, "input_tags.two_d_array": false, "target_tags.one_d_labels": true},
       "kind": 18,
       "role": "transformer",
       "python": "bindings/mojolearn/_prep_encode.py",
@@ -1377,7 +1377,7 @@
       ]
     },
     {
-      "name": "MultiLabelBinarizer",
+      "name": "MultiLabelBinarizer", "sklearn_tags": {"input_tags.two_d_array": false, "target_tags.two_d_labels": true},
       "kind": 18,
       "role": "transformer",
       "python": "bindings/mojolearn/_prep_encode.py",
@@ -1422,7 +1422,7 @@
       ]
     },
     {
-      "name": "Scrublet",
+      "name": "Scrublet", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "kernel", "form": "block"},
       "kind": 19,
       "role": "transformer",

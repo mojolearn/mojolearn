@@ -421,6 +421,10 @@ DEVICE_TEXT = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 
 FILE_KEYS = {"family", "devices", "modes", "source", "stages", "estimators"}
 ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1; manifest only): a closed object's refusal words
+                  # lane old-python-core (manifest only): scikit-learn's tags of the class that differ from the
+                  # defaults, {"<section>.<tag>": value} (input_tags.allow_nan, requires_fit, ...); the old package's
+                  # per-class __sklearn_tags__ (bindings/mojolearn/_mode.py and the classes overriding it)
+                  "sklearn_tags",
                   # lane wiring-rows (G14 W10): an unknown keyword kept, not refused (SchemaEstimator.unknown_kept)
                   "unknown_kept",
                   "name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes",
@@ -6482,6 +6486,13 @@ def manifest_estimators(estimators):
             entry["kwargs"] = True
         if "closed_text" in e:
             entry["closed_text"] = e["closed_text"]  # lane wiring-core (G12 W1): the class's words after close()
+        if "sklearn_tags" in e:
+            tags = e["sklearn_tags"]
+            if not isinstance(tags, dict) or not all(
+                    isinstance(k, str) and k.count(".") <= 1 and isinstance(v, (bool, list, str)) for k, v in tags.items()):
+                raise SchemaError("%s: sklearn_tags is {\"<section>.<tag>\" or \"<tag>\": a bool, a str or a list}"
+                                  % e.get("name"))
+            entry["sklearn_tags"] = dict(tags)  # lane old-python-core: read by the Python runtime's __sklearn_tags__
         # W2-GEN: the public submodules (audit-a3-python SN1), the model file the core writes for this class
         # (audit-a3-rust SN6, audit-a3-python SN5: mojolearn_model_save serves it; its tag or null), the module-level
         # def that makes it (R2-F8b), a constructor taking the data (sigspec T1)

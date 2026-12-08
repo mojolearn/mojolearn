@@ -90,7 +90,8 @@ PROTOCOLS = {"len": "__len__", "iter": "__iter__", "getitem": "__getitem__", "ca
 # lane wiring-core: a function output's manifest-only Python forms (tools/ops/gen_function_schema.py OUTPUT_KEYS), read
 # by the runtime's `_function_call` (layout only), and the function's own ("python_zip")
 FUNCTION_OUTPUT_FORMS = ("split_ends", "state_family", "python_in", "python_fields", "none_when_result",
-                         "result_word", "optional", "given_param", "handle_family", "text", "python_nested")
+                         "result_word", "optional", "given_param", "handle_family", "text", "python_nested",
+                         "python_namedtuple")
 FUNCTION_FORMS = ("python_zip", "python_bunch")
 # the operations whose call passes y (capi/mojolearn_core.h ABI 10: SCORE's y; a TRANSFORM's labels; a label
 # transformer's methods of y)
@@ -716,7 +717,13 @@ def python_offered(plans):
                         # Program.describe, whose python_attributes_from are input_shapes / input_kinds /
                         # output_shapes / params))
                         identifier(m["public"] if m.get("python_hidden") else public, "the method")
-                    if public in RUNTIME_METHODS and not (public in ("save", "load") and not e.get("model_file")):
+                    if public in RUNTIME_METHODS and not (public in ("save", "load") and not e.get("model_file")) \
+                            and public != "close":
+                        # (lane old-python-core: a class whose schema defines its OWN close (Checkpoint and
+                        # SafetensorsFile drop their shards and stay usable, a later read reopens them; a session
+                        # releases its device state) offers the core's close, which shadows the runtime's free; the
+                        # native state is still freed when the object is collected. The old package's close was the
+                        # class's own: bindings/mojolearn/models/safetensors.py:109, 153.)
                         # (parity-nn W-NN12, lane parity: a class with no model file whose OWN save / load writes its
                         # own format, ops.Program.save, shadows the runtime's model-file methods)
                         raise Refused("the method %s is the runtime's" % public)
@@ -1944,7 +1951,10 @@ def class_lines(e):
     if e.get("closed_text"):
         # lane wiring-core (parity-main G12 W1): the words a closed object refuses every later call in
         out.append("    _CLOSED_TEXT = %r" % e["closed_text"])
-    lent = [p["name"] for p in params if p.get("lent")]
+    if e.get("sklearn_tags"):
+        # lane old-python-core: the class's scikit-learn tags that differ from the defaults (runtime __sklearn_tags__)
+        out.append("    _SKLEARN_TAGS = %s" % py_value(dict(sorted(e["sklearn_tags"].items()))))
+    lent =[p["name"] for p in params if p.get("lent")]
     if lent:
         # lane wire-gen2 (contract A10.4): "keep": false params, always passed MOJOLEARN_VALUE_LENT
         out.append("    _LENT_PARAMS = frozenset(%r)" % (lent,))
@@ -3262,10 +3272,22 @@ def main_py(plans):
     return "\n".join(out)
 
 
+def adapters_py(manifest):
+    """lane old-python-core: the framework front-ends' tables (the manifest's "framework_adapters": AnnData's Scanpy /
+    Squidpy rows, MuData's joint inputs; core/schema/adapters/*.json), as Python data the hand-written drivers
+    (python_capi/mojolearn_capi/adapters/anndata.py, mudata.py) read: every default, rename, refusal text and output
+    slot comes from here, none is typed in a driver."""
+    tables = manifest.get("framework_adapters") or {}
+    return "\n".join([HEAD, REGEN,
+                      '"""The framework front-ends\' tables (core/schema/adapters/*.json, through the manifest)."""', "",
+                      "FRAMEWORK_ADAPTERS = %s" % py_value(tables), ""])
+
+
 def render(manifest, conformance, function_conformance=None):
-    """The five files. The manifest is read once (plan.build_plans); everything below renders plans."""
+    """The six files. The manifest is read once (plan.build_plans); everything below renders plans."""
     plans = plan.build_plans(manifest, conformance, function_conformance)
-    return {MOD + "/_generated_constants.py": constants_py(plans),
+    return {MOD + "/_generated_adapters.py": adapters_py(manifest),
+            MOD + "/_generated_constants.py": constants_py(plans),
             MOD + "/_generated_estimators.py": estimators_py(plans),
             MOD + "/_generated_functions.py": functions_py(plans),
             MOD + "/__main__.py": main_py(plans),

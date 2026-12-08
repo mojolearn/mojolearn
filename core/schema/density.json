@@ -5,7 +5,7 @@
   "source": "bindings/mojolearn/density.py KernelDensity.__init__ (*, bandwidth=1.0, algorithm='auto', kernel='gaussian', metric='euclidean', atol=0, rtol=0, breadth_first=True, leaf_size=40, metric_params=None, numeric_mode=None, device=None) and DBSCAN.__init__ (eps=0.5, min_samples=5, *, metric='euclidean', algorithm='rbc', max_mbytes_per_batch=None, max_iterations=None, prediction_data=False, numeric_mode=None, device=None): both constructors store (bindings/density_public_lifecycle_pyapi_pack.mojo:51 `_initialize`). KernelDensity fit: bindings/member_density_boundary_door.mojo:829 (bindings/kde_public_native_unpack.mojo:139 `_kde_validate`, texts in neighbors/neighbors_kde_run.mojo; X admitted and tested finite; the weights; NEW words :150 `_kde_words`). DBSCAN fit: bindings/member_density_boundary_door.mojo:587 (bindings/dbscan_public_native_unpack.mojo:58 `dbscan_fit_settings`, texts there and in cluster/dbscan_door_run.mojo; X admitted, cluster/dbscan_door_run.mojo:65 `dbscan_check_x`; :125 `dbscan_fit_budget`; the weights). NEW words: dbscan/density_member.mojo (module note).",
   "estimators": [
     {
-      "name": "KernelDensity",
+      "name": "KernelDensity", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "densify"},
       "kind": 0,
       "role": "transformer",

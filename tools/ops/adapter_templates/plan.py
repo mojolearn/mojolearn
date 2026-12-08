@@ -476,6 +476,7 @@ PYTHON_ONLY_KEYS = {
     # function output keys
     "python_in": "the output's place in Python's nested dict",
     "python_fields": "Python's dict of a fixed-length output's named values",
+    "python_namedtuple": "Python's named tuple of a fixed-length output's values (scipy's ConfidenceInterval)",
     "none_when_result": "Python's None for a result word value (others read the word)",
     "result_word": "the output whose word Python's None reads",
     "python_nested": "Python's nested dict of a RESULT's dotted fields",

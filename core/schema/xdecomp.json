@@ -5,7 +5,7 @@
   "source": "bindings/mojolearn/_decomp_ipca.py, _decomp_owner.py, _decomp_dl.py, _decomp_mcd.py, _decomp_manifold.py, _decomp_als.py (each class's __init__); the public doors of bindings/member_xdecomp_boundary_door.mojo: ipca_public_fit :4256, nmf_public_fit_transform :3249 (bindings/nmf_native_door.mojo `_validate` / `_beta` / `_seed`), rp_public_fit :2525 (`_rp_words` :301), ica_public_fit :2835 (`_ica_words` :412), fa_public_fit :3027 (`_fa_options` :1161, `_fa_words` :1170), dl_public_fit :4559 (bindings/dict_learning_native_unpack.mojo `_check_algos`, `_dict_words`, DL_CALLBACK_WORDS; `_dl_coding_words` :4457 at each query), coder_public_fit :4847 (`_coder_dictionary`), mcd_public_fit :3569 (bindings/mcd_native_door.mojo contamination), lda_public_fit :3917 (bindings/lda_native_door.mojo `_init_fields`, `_batch_size`; `_lda_words` :3776), iso_public_fit :5375 / lle_public_fit :5172 / mds_public_fit :5698 / cmds_public_fit :5616 (bindings/mani_decomp_native_door.mojo `mani_iso_plan`, `mani_lle_plan`, `_mani_metric_spec`, `_mani_eigen_solver`, `_mani_seed`), als_public_fit :5891; integers and floats are Python's int() / float() (bindings/decomp_owner_common_unpack.mojo, bindings/decomp_kit_native_door.mojo `decomp_int` / `decomp_float`; seeds `decomp_seed` / `decomp_seed_word`: None 0, a non-int or a bool refused, int & 0xFFFFFFFF); core/xdecomp_member.mojo (the NEW words of every kind, its fit's data-dependent refusals on every path)",
   "estimators": [
     {
-      "name": "IncrementalPCA",
+      "name": "IncrementalPCA", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "densify"},
       "kind": 0,
       "role": "transformer",
@@ -61,7 +61,7 @@
       ]
     },
     {
-      "name": "NMF",
+      "name": "NMF", "sklearn_tags": {"input_tags.positive_only": true, "input_tags.sparse": true},
       "sparse": {"rule": "densify"},
       "fixture": "counts",
       "kind": 3,
@@ -295,7 +295,7 @@
       ]
     },
     {
-      "name": "FastICA",
+      "name": "FastICA", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "densify"},
       "kind": 7,
       "role": "transformer",
@@ -383,7 +383,7 @@
       ]
     },
     {
-      "name": "FactorAnalysis",
+      "name": "FactorAnalysis", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "densify"},
       "kind": 8,
       "role": "transformer",
@@ -456,7 +456,7 @@
       ]
     },
     {
-      "name": "DictionaryLearning",
+      "name": "DictionaryLearning", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "densify"},
       "kind": 9,
       "role": "transformer",
@@ -562,7 +562,7 @@
       ]
     },
     {
-      "name": "MiniBatchDictionaryLearning",
+      "name": "MiniBatchDictionaryLearning", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "densify"},
       "kind": 10,
       "role": "transformer",
@@ -671,7 +671,7 @@
       ]
     },
     {
-      "name": "SparseCoder",
+      "name": "SparseCoder", "sklearn_tags": {"requires_fit": false},
       "conformance_construct": {"dictionary": [[1.0, 0.0, 0.0], [0.0, 0.6, 0.8]]},
       "kind": 11,
       "role": "transformer",
@@ -741,7 +741,7 @@
       ]
     },
     {
-      "name": "SparsePCA",
+      "name": "SparsePCA", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "densify"},
       "kind": 12,
       "role": "transformer",
@@ -817,7 +817,7 @@
       ]
     },
     {
-      "name": "MiniBatchSparsePCA",
+      "name": "MiniBatchSparsePCA", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "densify"},
       "kind": 13,
       "role": "transformer",
@@ -893,7 +893,7 @@
       ]
     },
     {
-      "name": "MinCovDet",
+      "name": "MinCovDet", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "densify"},
       "kind": 14,
       "role": "transformer",
@@ -944,7 +944,7 @@
       ]
     },
     {
-      "name": "EllipticEnvelope",
+      "name": "EllipticEnvelope", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "densify"},
       "kind": 14,
       "role": "outlier_detector",
@@ -1007,7 +1007,7 @@
       ]
     },
     {
-      "name": "LatentDirichletAllocation",
+      "name": "LatentDirichletAllocation", "sklearn_tags": {"input_tags.positive_only": true, "input_tags.sparse": true},
       "sparse": {"rule": "densify"},
       "fixture": "counts",
       "kind": 15,
@@ -1108,7 +1108,7 @@
       ]
     },
     {
-      "name": "Isomap",
+      "name": "Isomap", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "densify"},
       "kind": 16,
       "role": "transformer",
@@ -1198,7 +1198,7 @@
       ]
     },
     {
-      "name": "LocallyLinearEmbedding",
+      "name": "LocallyLinearEmbedding", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "densify"},
       "kind": 17,
       "role": "transformer",
@@ -1276,7 +1276,7 @@
       ]
     },
     {
-      "name": "MDS",
+      "name": "MDS", "sklearn_tags": {"input_tags.sparse": true},
       "conformance_construct": {"max_iter": 64},
       "sparse": {"rule": "densify"},
       "kind": 18,
@@ -1361,7 +1361,7 @@
       ]
     },
     {
-      "name": "ClassicalMDS",
+      "name": "ClassicalMDS", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "densify"},
       "kind": 19,
       "role": "transformer",

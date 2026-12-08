@@ -101,7 +101,7 @@
       ]
     },
     {
-      "name": "GradientBoostingClassifier",
+      "name": "GradientBoostingClassifier", "sklearn_tags": {"input_tags.allow_nan": true, "classifier_tags.multi_class": false},
       "conformance_construct": {"n_estimators": 8},
       "kind": 0,
       "role": "classifier",
@@ -181,7 +181,7 @@
       ]
     },
     {
-      "name": "GradientBoostingRegressor",
+      "name": "GradientBoostingRegressor", "sklearn_tags": {"input_tags.allow_nan": true},
       "conformance_construct": {"n_estimators": 8},
       "kind": 2,
       "role": "regressor",

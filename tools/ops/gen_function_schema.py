@@ -278,6 +278,10 @@ OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "
                # (check_cv / get_scorer, G18 W4)
                "split_ends", "state_family", "python_in", "python_fields", "none_when_result", "result_word",
                "optional", "given_param", "python_nested",
+               # lane old-python-core: {"name": <class>, "fields": [names]}: a fixed-length output as Python's named
+               # tuple of floats (resample.bootstrap's confidence_interval: scipy's ConfidenceInterval(low, high), as
+               # the old bindings/mojolearn/resample.py:65)
+               "python_namedtuple",
                # lane wiring-core (G18 W4): the member family (a MEMBER_FAMILY_ suffix) of the state handle a scalar I64
                # output answers (check_cv's splitter, get_scorer's specification): the adapter answers its object (0:
                # None); with given_param, the caller's own object when the handle is the one it gave
@@ -648,6 +652,12 @@ def check_function(gen, f):
             if "python_fields" in o and (not isinstance(o["python_fields"], list) or not o["python_fields"]
                                          or not all(isinstance(x, str) and x for x in o["python_fields"])):
                 gen.problem(w, "python_fields is a nonempty list of names")
+            pn = o.get("python_namedtuple")
+            if pn is not None and (not isinstance(pn, dict) or set(pn) != {"name", "fields"}
+                                   or not isinstance(pn["name"], str) or not pn["name"].isidentifier()
+                                   or not isinstance(pn["fields"], list) or not pn["fields"]
+                                   or not all(isinstance(x, str) and x.isidentifier() for x in pn["fields"])):
+                gen.problem(w, "python_namedtuple is {\"name\": <class>, \"fields\": [names]}")
             if ("none_when_result" in o) != ("result_word" in o) or ("none_when_result" in o and (
                     not gen._is_int(o["none_when_result"]) or o["result_word"] not in outs
                     or o["result_word"] == o.get("name"))):
@@ -1955,7 +1965,7 @@ def manifest_output(gen, f, o):
     for key in ("container", "item_types", "container_rows", "split_by", "split_minus",
                 # lane wiring-core (manifest only)
                 "split_ends", "state_family", "python_in", "python_fields", "none_when_result", "result_word",
-                "optional", "given_param", "python_nested"):
+                "optional", "given_param", "python_nested", "python_namedtuple"):
         if key in o:
             out[key] = list(o[key]) if isinstance(o[key], list) else o[key]
     if "handle_of" in o:
