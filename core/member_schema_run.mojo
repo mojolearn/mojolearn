@@ -30,7 +30,7 @@ is one memcpy per row of the attribute. Nothing here runs on a fit, predict or t
 from std.memory import unsafe_memcpy, bitcast
 from core.member_abi import (
     MemberCall, MemberPlan, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_I64, MEMBER_I32, MEMBER_F32,
-    MEMBER_F64, MEMBER_U8, MEMBER_BLOCK_SCALARS,
+    MEMBER_F64, MEMBER_U8, MEMBER_BLOCK_SCALARS, MEMBER_NONE,
 )
 from core.member_host_surface import member_host_shape
 # the same word as core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR (256), read from the light result store so
@@ -306,6 +306,14 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
             raise Error(said.replace("{estimator}", e.name))
         raise error^
     var view = call.dst
+    if view.dtype == MEMBER_NONE:
+        # the member answered Python's None for THIS state (core/member_abi.mojo MEMBER_NONE, rows 0: SCVI
+        # validation_curve_ without validation data, an NN layer's grads before a backward), as SCHEMA_ATTR_NONE answers
+        # it (rt-classical: it was refused as "stored with dtype 14, the schema says 0", which refused SCVI's training
+        # digest). One compare per read
+        var none_read = SchemaAttributeRead(0, 0, a.dtype, 0, 0)
+        none_read.none = True
+        return none_read^
     if view.dtype == MEMBER_U8 and a.source == SCHEMA_ATTR_BLOCK and (a.dtype == SCHEMA_DTYPE_TEXT or a.dtype_from_block):
         # a TEXT export block (audit-p3-n-surv SN-TEXT: label_, ci_labels_, param_names_, a TEXT fit's strata_;
         # audit-p3-n-mixbayes R1-G: groups_ of text labels): the member's UTF-8 values, each followed by a NUL (rows x
