@@ -70,6 +70,13 @@ from std.memory import unsafe_memcpy
 # ---------------------------------------------------------------- the configuration words (the door's ints)
 # cfg ints: [genes, batches, labels, hidden, latent, layers, dispersion, likelihood, latent_kind, observed_lib,
 #            encode_covariates, deeply_inject, bn_encoder, bn_decoder, ln_encoder, ln_decoder]; floats [dropout]
+# Lane seeds round 2: the stream constants XORed into the key of the two draws that are not training noise. The
+# normal initialisation read randn_like's stream j (slot index) under the user's seed and the split read epoch 0's
+# permutation key, so a training step whose randn / dropout counter equalled j drew the init's words, and the split
+# shared epoch 0's key. Under its own key neither shares a (key, counter) with a training draw. Bits change: px_r
+# init and the train/validation split, every column together.
+comptime SCVI_INIT_NORMAL_KEY: UInt64 = 0x5343564920494E49  # "SCVI INI"
+comptime SCVI_SPLIT_KEY: UInt64 = 0x5343564920535054  # "SCVI SPT"
 comptime SCVI_CFG_INTS = 16
 comptime SCVI_DISP_GENE = 0
 comptime SCVI_DISP_GENE_BATCH = 1
@@ -292,7 +299,7 @@ def _init_params[E: Exec & Movable & Deinitable](mut s: OpsSession[E], lay: Scvi
                 a.f0 = Float32(1.0) / identical_sqrt(Float32(sl.fan_in))
                 s.ex.launch[OP_AGM_INIT_UNIFORM](a, n)
             elif sl.kind == _K_NORMAL:
-                var r = spf_seed_args(seed, j)
+                var r = spf_seed_args(seed ^ SCVI_INIT_NORMAL_KEY, j)  # its own key (SCVI_INIT_NORMAL_KEY)
                 r.p0 = P + sl.offset
                 s.ex.launch[OP_SPF_RANDN](r, n)
             else:
@@ -930,7 +937,7 @@ def scvi_fit[E: Exec & Movable & Deinitable](
         var idx = s.ex.alloc(n)
         owned.append(idx)
         if opt.shuffle_split:
-            permutation(s.ex, opt.seed, 0, n, idx)
+            permutation(s.ex, opt.seed ^ SCVI_SPLIT_KEY, 0, n, idx)  # its own key (SCVI_SPLIT_KEY)
         else:
             var io = Args()
             io.p0 = idx
