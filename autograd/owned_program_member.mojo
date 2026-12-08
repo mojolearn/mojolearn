@@ -46,8 +46,10 @@ from autograd.ops_api import OPS_HOST, OPS_DEVICE
 from autograd.distributed_entries import (
     check_device_ids, distributed, distributed_open_native, distributed_load_native, distributed_run_native,
     distributed_state_native, distributed_residency_native, distributed_save_native, distributed_close_native,
-    DistributedResidency,
+    DistributedResidency, distributed_join_native, distributed_leave_native,
 )
+from core.cross_vendor_member import cross_vendor_text  # lane dist-train: the hello's vendor word
+from core.member_route_rule import MEMBER_ROUTE_VENDOR
 from autograd.partition_entries import (
     partition, partition_open_native, partition_load_native, partition_run_native, partition_save_native,
     partition_state_native, partition_residency_native, partition_events, partition_close_native,
@@ -72,6 +74,9 @@ comptime OWNED_Q_RESIDENCY = 2203
 comptime OWNED_Q_SAVE = 2204
 comptime OWNED_Q_CLOSE = 2205
 comptime OWNED_Q_PROFILE = 2206
+# lane dist-train (2026-12-07): DistributedProgram across processes (autograd/distributed_join.mojo)
+comptime OWNED_Q_JOIN = 2207
+comptime OWNED_Q_LEAVE = 2208
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -236,10 +241,18 @@ def owned_method(kind: Int, id: Int, query: Int, a: SessionArgs, arrays: Session
         var curve = List[Float32](length=epochs, fill=Float32(0))
         var out = FP(unsafe_from_address=Int(curve.unsafe_ptr()))
         if distributed_kind:
+            # lane dist-train: finals 5 checkpoint_every (None: no period), 6 checkpoint_path (THE DATA POSITION)
+            var every = 0 if a.nil(5) else a.integer(5, "checkpoint_every", 1)
+            var path = a.text(6)
+            if every > 0 and path.byte_length() == 0:
+                raise Error("ValueError: distributed fit: checkpoint_every needs checkpoint_path, the file each "
+                            + "period replaces")
             comptime if MEMBER_ROUTE_COLUMN_HOST:
-                distributed[HostExec, OPS_HOST](id)[].fit(srcs, shapes, target, loss, delta, epochs, batch, shuffle, out)
+                distributed[HostExec, OPS_HOST](id)[].fit(srcs, shapes, target, loss, delta, epochs, batch, shuffle, out,
+                                                          every, path)
             else:
-                distributed[DeviceExec, OPS_DEVICE](id)[].fit(srcs, shapes, target, loss, delta, epochs, batch, shuffle, out)
+                distributed[DeviceExec, OPS_DEVICE](id)[].fit(srcs, shapes, target, loss, delta, epochs, batch, shuffle,
+                                                              out, every, path)
         else:
             comptime if MEMBER_ROUTE_COLUMN_HOST:
                 partition[HostExec, OPS_HOST](id)[].fit(srcs, shapes, target, loss, delta, epochs, batch, shuffle, out)
@@ -271,17 +284,18 @@ def owned_method(kind: Int, id: Int, query: Int, a: SessionArgs, arrays: Session
                 _arrays("parameters", s.parameters, sink)
                 _arrays("first_moments", s.first_moments, sink)
                 _arrays("second_moments", s.second_moments, sink)
-                r = DistributedStateView(s.epoch, s.step, Int(s.seed), s.logical_shards)
+                r = DistributedStateView(s.epoch, s.step, Int(s.seed), s.logical_shards, s.batch)
             else:
                 var s = distributed_state_native[DeviceExec, OPS_DEVICE](id)
                 _arrays("parameters", s.parameters, sink)
                 _arrays("first_moments", s.first_moments, sink)
                 _arrays("second_moments", s.second_moments, sink)
-                r = DistributedStateView(s.epoch, s.step, Int(s.seed), s.logical_shards)
+                r = DistributedStateView(s.epoch, s.step, Int(s.seed), s.logical_shards, s.batch)
             sink.put_int(-1, "epoch", r.epoch)
             sink.put_int(-1, "step", r.step)
             sink.put_int(-1, "seed", r.seed)
             sink.put_int(-1, "logical_shards", r.shards)
+            sink.put_int(-1, "batch", r.batch)  # lane dist-train: THE DATA POSITION
         else:
             var counters = List[Int]()
             comptime if MEMBER_ROUTE_COLUMN_HOST:
@@ -333,9 +347,46 @@ def owned_method(kind: Int, id: Int, query: Int, a: SessionArgs, arrays: Session
         owned_close(kind, id)
     elif query == OWNED_Q_PROFILE and not distributed_kind:
         _profile(id, sink)
+    elif query == OWNED_Q_JOIN and distributed_kind:
+        _join(id, a)
+    elif query == OWNED_Q_LEAVE and distributed_kind:
+        var rounds = 0
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            rounds = distributed_leave_native[HostExec, OPS_HOST](id)
+        else:
+            rounds = distributed_leave_native[DeviceExec, OPS_DEVICE](id)
+        sink.put_int(-1, "rounds", rounds)
     else:
         raise Error("NotImplementedError: mojolearn core: " + owned_class_name(kind) + " has no method of query "
                     + String(query))
+
+
+def _join(id: Int, a: SessionArgs) raises:
+    """DistributedProgram.join(address, shards, *, name=None, connect_timeout=60.0, timeout=120.0) (finals 0-4): the
+    optimizer join's words (training/optim_member.mojo `_join`), the shards being the program's logical shards this
+    process owns. Blocks until the Coordinator admits its whole group."""
+    var address = a.text(0)
+    var colon = address.rfind(":")
+    if colon <= 0 or colon == address.byte_length() - 1:
+        raise Error("ValueError: DistributedProgram.join: address must be 'host:port', got '" + address + "'")
+    var host = String(address[byte=0:colon])
+    var port = 0
+    try:
+        port = Int(String(address[byte=colon + 1:address.byte_length()]))
+    except:
+        raise Error("ValueError: DistributedProgram.join: address must be 'host:port', got '" + address + "'")
+    if port < 1 or port > 65535:
+        raise Error("ValueError: DistributedProgram.join: port must be in 1..65535, got " + String(port))
+    var shards = a.ints(1, "shard", 0)
+    var name = a.text(2)
+    var connect_timeout = 60.0 if a.nil(3) else a.real(3, "TypeError: connect_timeout must be a real number")
+    var timeout = 120.0 if a.nil(4) else a.real(4, "TypeError: timeout must be a real number")
+    var vendor = String("cpu")
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        distributed_join_native[HostExec, OPS_HOST](id, host, port, shards, name, vendor, connect_timeout, timeout)
+    else:
+        vendor = cross_vendor_text(MEMBER_ROUTE_VENDOR)
+        distributed_join_native[DeviceExec, OPS_DEVICE](id, host, port, shards, name, vendor, connect_timeout, timeout)
 
 
 @fieldwise_init
@@ -344,6 +395,7 @@ struct DistributedStateView(ImplicitlyCopyable, Movable):
     var step: Int
     var seed: Int
     var shards: Int
+    var batch: Int
 
 
 def _distributed_residency(r: DistributedResidency, sink: SessionSink) raises:

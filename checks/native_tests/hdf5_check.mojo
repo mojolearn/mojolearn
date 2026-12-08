@@ -1,0 +1,1177 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
+"""Native checks of lane hdf5 (core/hdf5_file.mojo, core/hdf5_heap.mojo, core/hdf5_read.mojo, core/hdf5_data.mojo,
+core/netcdf_read.mojo, medimg/formats_minc.mojo, core/h5ad_read.mojo): tiny HDF5 and NetCDF files are built here as
+byte lists, field by field, from the layouts of the HDF5 File Format Specification 3.0 and the NetCDF Classic Format
+Specification (the builders below name each field), written to disk and read back through the core readers.
+
+Every expectation follows from the bytes written: a contiguous dataset's elements are its bytes in C order (a
+big-endian float64 its words reversed); a chunked dataset's element (r, c) comes from chunk (r // 2, c // 2) at
+(r % 2, c % 2), each chunk shuffled (byte b of element i at b * n + i) then deflated by zlib, a chunk the B-tree leaves
+out holding the fill value; a variable-length string is its global heap object's bytes; MINC's normalised value is
+clip(raw, valid_range) * (imax - imin) / (vmax - vmin) + imin - vmin * slope for the slice's image-max / image-min,
+its affine nibabel's (the spatial dimensions' default cosines times their steps, the cosines times the starts);
+an .h5ad file's elements are named and kinded by their encoding-type attributes.
+
+Light fixtures (a 2 x 3 and a 5 x 3 dataset, a 2 x 2 x 2 volume, an AnnData file of 3 cells and 2 genes); each test a
+few calls. The fault arms (tools/identity_lanes/native_faults.checks): core/sabotage/hdf5_superblock_root.patch
+(test_superblock0_contiguous), hdf5_btree_offset.patch (test_chunked_deflate_shuffle), hdf5_unshuffle.patch
+(test_chunked_deflate_shuffle), hdf5_gheap_offset.patch (test_superblock2_vlen_attrs, test_h5ad_read),
+medimg/sabotage/minc_slope.patch (test_minc2_volume, test_minc1_volume)."""
+from std.testing import TestSuite
+from std.os import getenv, remove
+from std.ffi import external_call
+from std.memory import bitcast
+from checks.native_tests.testsuite_cases import require as _require
+from medimg.formats_io import mi_write_file, mi_deflate
+from medimg.formats_load import mi_open_volume
+from core.fn_entry_kit import FN_I32, FN_I64, FN_F64, FN_F32, FN_U8, FN_TEXT
+from core.hdf5_file import H5File, H5_UNDEF, h5_open
+from core.hdf5_read import h5_path, h5_object, h5_attributes, h5_find_attr, h5_links, h5_root
+from core.hdf5_data import H5Data, h5_read_data, h5_numbers_into, h5_text_bytes, h5_attr_data, h5_f64_values, h5_texts
+from core.h5ad_read import H5adRead, h5ad_element
+from core.result_store import ResultArray
+
+comptime _UNDEF = -1
+
+
+def _base(name: String) -> String:
+    return (getenv("TMPDIR", "/tmp") + "/mojolearn-check-hdf5-" + String(Int(external_call["getpid", Int32]()))
+            + "-" + name)
+
+
+def _drop(path: String):
+    try:
+        remove(path)
+    except:
+        pass
+
+
+# ---- the byte builder
+
+
+struct _W(Movable):
+    """Bytes appended field by field (little-endian words unless named otherwise)."""
+    var b: List[UInt8]
+
+    def __init__(out self):
+        self.b = List[UInt8]()
+
+    def at(self) -> Int:
+        return len(self.b)
+
+    def u8(mut self, v: Int):
+        self.b.append(UInt8(v & 255))
+
+    def le(mut self, v: Int, n: Int):
+        for k in range(n):  # small-loop(one word's bytes)
+            self.b.append(UInt8((v >> (8 * k)) & 255))
+
+    def be(mut self, v: Int, n: Int):
+        for k in range(n - 1, -1, -1):  # small-loop(one word's bytes)
+            self.b.append(UInt8((v >> (8 * k)) & 255))
+
+    def zeros(mut self, n: Int):
+        for _ in range(n):  # small-loop(a reserved or scratch field)
+            self.b.append(UInt8(0))
+
+    def undef(mut self):
+        for _ in range(8):  # small-loop(the undefined address)
+            self.b.append(UInt8(255))
+
+    def text(mut self, s: String):
+        var bytes = s.as_bytes()
+        for k in range(len(bytes)):  # small-loop(one text's bytes)
+            self.b.append(bytes[k])
+
+    def raw(mut self, data: List[UInt8]):
+        for k in range(len(data)):  # small-loop(a few bytes)
+            self.b.append(data[k])
+
+    def pad8(mut self):
+        while len(self.b) % 8 != 0:  # small-loop(at most 7 bytes)
+            self.b.append(UInt8(0))
+
+    def put(mut self, at: Int, v: Int, n: Int):
+        for k in range(n):  # small-loop(one word's bytes)
+            self.b[at + k] = UInt8((v >> (8 * k)) & 255)
+
+    def f64(mut self, v: Float64):
+        self.le(Int(bitcast[DType.uint64](v)), 8)
+
+    def f64_be(mut self, v: Float64):
+        self.be(Int(bitcast[DType.uint64](v)), 8)
+
+
+def _bytes(var w: _W) -> List[UInt8]:
+    var out = List[UInt8]()
+    swap(out, w.b)  # an owned field leaves its aggregate by swap (AGENTS part 6)
+    return out^
+
+
+def _d1(a: Int) -> List[Int]:
+    var out: List[Int] = [a]
+    return out^
+
+
+def _d2(a: Int, b: Int) -> List[Int]:
+    var out: List[Int] = [a, b]
+    return out^
+
+
+def _d3(a: Int, b: Int, c: Int) -> List[Int]:
+    var out: List[Int] = [a, b, c]
+    return out^
+
+
+def _s2(a: String, b: String) -> List[String]:
+    var out: List[String] = [a.copy(), b.copy()]
+    return out^
+
+
+def _s3(a: String, b: String, c: String) -> List[String]:
+    var out: List[String] = [a.copy(), b.copy(), c.copy()]
+    return out^
+
+
+# ---- HDF5 message bodies (specification section IV.A.2)
+
+
+def _space(dims: List[Int]) -> List[UInt8]:
+    """A dataspace message version 2: simple (type 1) with the dims, scalar (type 0) with none."""
+    var w = _W()
+    w.u8(2)
+    w.u8(len(dims))
+    w.u8(0)
+    w.u8(1 if len(dims) > 0 else 0)
+    for k in range(len(dims)):  # small-loop(the dims)
+        w.le(dims[k], 8)
+    return _bytes(w^)
+
+
+def _space1(dims: List[Int]) -> List[UInt8]:
+    """A dataspace message version 1 (8 bytes, then the dims)."""
+    var w = _W()
+    w.u8(1)
+    w.u8(len(dims))
+    w.le(0, 6)
+    for k in range(len(dims)):  # small-loop(the dims)
+        w.le(dims[k], 8)
+    return _bytes(w^)
+
+
+def _t_int(size: Int, signed: Bool) -> List[UInt8]:
+    """A fixed-point datatype version 1, little-endian: class 0, bit 3 signed; bit offset 0, full precision."""
+    var w = _W()
+    w.u8(0x10)
+    w.u8(0x08 if signed else 0)
+    w.u8(0)
+    w.u8(0)
+    w.le(size, 4)
+    w.le(0, 2)
+    w.le(8 * size, 2)
+    return _bytes(w^)
+
+
+def _t_float(size: Int, big: Bool) -> List[UInt8]:
+    """An IEEE floating-point datatype version 1: class 1; byte order bit 0, mantissa normalisation 2 (bits 4-5),
+    the sign at bit 31 / 63; offset 0, precision, exponent location / size, mantissa location / size, bias."""
+    var w = _W()
+    w.u8(0x11)
+    w.u8(0x20 | (1 if big else 0))
+    w.u8(31 if size == 4 else 63)
+    w.u8(0)
+    w.le(size, 4)
+    w.le(0, 2)
+    w.le(8 * size, 2)
+    w.u8(23 if size == 4 else 52)
+    w.u8(8 if size == 4 else 11)
+    w.u8(0)
+    w.u8(23 if size == 4 else 52)
+    w.le(127 if size == 4 else 1023, 4)
+    return _bytes(w^)
+
+
+def _t_str(size: Int) -> List[UInt8]:
+    """A fixed-length string datatype: class 3, null-padded (1), ASCII."""
+    var w = _W()
+    w.u8(0x13)
+    w.u8(1)
+    w.u8(0)
+    w.u8(0)
+    w.le(size, 4)
+    return _bytes(w^)
+
+
+def _t_vstr() -> List[UInt8]:
+    """h5py's variable-length string: class 9, type 1 (string), UTF-8 (bits 8-11 = 1); 16-byte elements; the base a
+    1-byte string."""
+    var w = _W()
+    w.u8(0x19)
+    w.u8(0x01)
+    w.u8(0x01)
+    w.u8(0)
+    w.le(16, 4)
+    w.raw(_t_str(1))
+    return _bytes(w^)
+
+
+def _t_bool() -> List[UInt8]:
+    """h5py's bool: an enumeration version 1 (class 8, two members) over int8, names padded to 8, values 0, 1."""
+    var w = _W()
+    w.u8(0x18)
+    w.u8(2)
+    w.u8(0)
+    w.u8(0)
+    w.le(1, 4)
+    w.raw(_t_int(1, True))
+    w.text("FALSE")
+    w.le(0, 3)
+    w.text("TRUE")
+    w.le(0, 4)
+    w.u8(0)
+    w.u8(1)
+    return _bytes(w^)
+
+
+def _compact(data: List[UInt8]) -> List[UInt8]:
+    """A data layout message version 3, compact: the size, then the data."""
+    var w = _W()
+    w.u8(3)
+    w.u8(0)
+    w.le(len(data), 2)
+    w.raw(data)
+    return _bytes(w^)
+
+
+def _contiguous(address: Int, size: Int) -> List[UInt8]:
+    var w = _W()
+    w.u8(3)
+    w.u8(1)
+    w.le(address, 8)
+    w.le(size, 8)
+    return _bytes(w^)
+
+
+def _link(name: String, address: Int) -> List[UInt8]:
+    """A link message version 1: flags 0 (a hard link, the name's length in one byte)."""
+    var w = _W()
+    w.u8(1)
+    w.u8(0)
+    w.u8(name.byte_length())
+    w.text(name)
+    w.le(address, 8)
+    return _bytes(w^)
+
+
+def _attr(name: String, dtype: List[UInt8], space: List[UInt8], data: List[UInt8]) -> List[UInt8]:
+    """An attribute message version 3: flags 0, the name (with its NUL), datatype and dataspace sizes, charset, then
+    each part unpadded."""
+    var w = _W()
+    w.u8(3)
+    w.u8(0)
+    w.le(name.byte_length() + 1, 2)
+    w.le(len(dtype), 2)
+    w.le(len(space), 2)
+    w.u8(0)
+    w.text(name)
+    w.u8(0)
+    w.raw(dtype)
+    w.raw(space)
+    w.raw(data)
+    return _bytes(w^)
+
+
+def _ohdr(mut w: _W, kinds: List[Int], bodies: List[List[UInt8]]) -> Int:
+    """An object header version 2 ("OHDR", flags 2: chunk 0's size in 4 bytes; 4-byte message headers), its
+    checksum word left 0 (not verified); its address."""
+    var at = w.at()
+    var size = 0
+    for k in range(len(bodies)):  # small-loop(the messages)
+        size += 4 + len(bodies[k])
+    w.text("OHDR")
+    w.u8(2)
+    w.u8(2)
+    w.le(size, 4)
+    for k in range(len(bodies)):  # small-loop(the messages)
+        w.u8(kinds[k])
+        w.le(len(bodies[k]), 2)
+        w.u8(0)
+        w.raw(bodies[k])
+    w.le(0, 4)
+    return at
+
+
+def _oh1(mut w: _W, kinds: List[Int], bodies: List[List[UInt8]]) -> Int:
+    """An object header version 1 (16-byte prefix; 8-byte message headers, bodies padded to 8); its address."""
+    w.pad8()
+    var at = w.at()
+    var size = 0
+    for k in range(len(bodies)):  # small-loop(the messages)
+        size += 8 + (len(bodies[k]) + 7) // 8 * 8
+    w.u8(1)
+    w.u8(0)
+    w.le(len(bodies), 2)
+    w.le(1, 4)
+    w.le(size, 4)
+    w.le(0, 4)
+    for k in range(len(bodies)):  # small-loop(the messages)
+        w.le(kinds[k], 2)
+        w.le((len(bodies[k]) + 7) // 8 * 8, 2)
+        w.u8(0)
+        w.le(0, 3)
+        w.raw(bodies[k])
+        w.pad8()
+    return at
+
+
+def _superblock2(mut w: _W) -> Int:
+    """A version 2 superblock (sizes 8 / 8, base 0, no extension); the byte of its root address word."""
+    w.u8(0x89)
+    w.text("HDF")
+    w.u8(0x0D)
+    w.u8(0x0A)
+    w.u8(0x1A)
+    w.u8(0x0A)
+    w.u8(2)
+    w.u8(8)
+    w.u8(8)
+    w.u8(0)
+    w.le(0, 8)
+    w.undef()
+    w.le(0, 8)
+    var root = w.at()
+    w.le(0, 8)
+    w.le(0, 4)
+    return root
+
+
+def _gcol(mut w: _W, objects: List[List[UInt8]]) -> Int:
+    """A global heap collection ("GCOL" version 1, its size, then objects 1 .. n: index, reference count, reserved,
+    size, data padded to 8); its address."""
+    w.pad8()
+    var at = w.at()
+    w.text("GCOL")
+    w.u8(1)
+    w.le(0, 3)
+    var size_at = w.at()
+    w.le(0, 8)
+    for k in range(len(objects)):  # small-loop(the objects)
+        w.le(k + 1, 2)
+        w.le(1, 2)
+        w.le(0, 4)
+        w.le(len(objects[k]), 8)
+        w.raw(objects[k])
+        w.pad8()
+    w.put(size_at, w.at() - at, 8)
+    return at
+
+
+def _vlen(collection: Int, texts: List[String], first: Int) -> List[UInt8]:
+    """Variable-length string elements: length, collection address, object index (first, first + 1, ...)."""
+    var w = _W()
+    for k in range(len(texts)):  # small-loop(the elements)
+        w.le(texts[k].byte_length(), 4)
+        w.le(collection, 8)
+        w.le(first + k, 4)
+    return _bytes(w^)
+
+
+def _text_objects(texts: List[String]) -> List[List[UInt8]]:
+    var out = List[List[UInt8]]()
+    for k in range(len(texts)):  # small-loop(the texts)
+        var w = _W()
+        w.text(texts[k])
+        out.append(_bytes(w^))
+    return out^
+
+
+def _one(v: List[UInt8]) -> List[List[UInt8]]:
+    var out = List[List[UInt8]]()
+    out.append(v.copy())
+    return out^
+
+
+# ---- superblock version 0, symbol-table groups (specification II.A, III.A.1, III.B, III.D)
+
+
+def _group_v1(mut w: _W, names: List[String], addrs: List[Int]) -> Int:
+    """An old-style group: its local heap (names NUL-ended from offset 8), one B-tree node (type 0, level 0, one
+    child), one symbol table node with the entries in name order, and its object header (the symbol table message).
+    `names` sorted. Its object header's address."""
+    w.pad8()
+    var segment = _W()
+    segment.le(0, 8)
+    var offsets = List[Int]()
+    for k in range(len(names)):  # small-loop(the names)
+        offsets.append(segment.at())
+        segment.text(names[k])
+        segment.u8(0)
+        segment.pad8()
+    var heap = w.at()
+    w.text("HEAP")
+    w.u8(0)
+    w.le(0, 3)
+    w.le(segment.at(), 8)
+    w.undef()
+    w.le(heap + 32, 8)
+    w.raw(segment.b)
+    w.pad8()
+    var snod = w.at()
+    w.text("SNOD")
+    w.u8(1)
+    w.u8(0)
+    w.le(len(names), 2)
+    for k in range(len(names)):  # small-loop(the entries)
+        w.le(offsets[k], 8)
+        w.le(addrs[k], 8)
+        w.le(0, 4)
+        w.le(0, 4)
+        w.zeros(16)
+    var tree = w.at()
+    w.text("TREE")
+    w.u8(0)
+    w.u8(0)
+    w.le(1, 2)
+    w.undef()
+    w.undef()
+    w.le(0, 8)
+    w.le(snod, 8)
+    w.le(offsets[len(offsets) - 1] if len(offsets) > 0 else 0, 8)
+    var body = _W()
+    body.le(tree, 8)
+    body.le(heap, 8)
+    var kinds: List[Int] = [0x11]
+    return _oh1(w, kinds, _one(body.b))
+
+
+def _superblock0(mut w: _W) -> Int:
+    """A version 0 superblock (sizes 8 / 8) with the root's symbol table entry; the byte of the entry (its object
+    header address at + 8, its cached B-tree / heap at + 24 / + 32)."""
+    w.u8(0x89)
+    w.text("HDF")
+    w.u8(0x0D)
+    w.u8(0x0A)
+    w.u8(0x1A)
+    w.u8(0x0A)
+    w.u8(0)
+    w.u8(0)
+    w.u8(0)
+    w.u8(0)
+    w.u8(0)
+    w.u8(8)
+    w.u8(8)
+    w.u8(0)
+    w.le(4, 2)
+    w.le(16, 2)
+    w.le(0, 4)
+    w.le(0, 8)
+    w.undef()
+    w.le(0, 8)
+    w.undef()
+    var entry = w.at()
+    w.le(0, 8)
+    w.le(0, 8)
+    w.le(0, 4)
+    w.le(0, 4)
+    w.zeros(16)
+    return entry
+
+
+def _dataset1(mut w: _W, dims: List[Int], dtype: List[UInt8], data: List[UInt8]) -> Int:
+    """A contiguous dataset (version 1 object header: dataspace v1, datatype, layout v3 contiguous) whose data is
+    written first."""
+    w.pad8()
+    var data_at = w.at()
+    w.raw(data)
+    var kinds: List[Int] = [0x01, 0x03, 0x08]
+    var bodies = List[List[UInt8]]()
+    bodies.append(_space1(dims))
+    bodies.append(dtype.copy())
+    bodies.append(_contiguous(data_at, len(data)))
+    return _oh1(w, kinds, bodies)
+
+
+def _i64_at(field: ResultArray, k: Int) -> Int:
+    return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr()))[k])
+
+
+def test_superblock0_contiguous() raises:
+    """Superblock version 0, old-style groups, contiguous int16 and big-endian float64, fixed-length strings."""
+    var w = _W()
+    var entry = _superblock0(w)
+    var a_bytes = _W()
+    for v in range(1, 7):  # small-loop(six int16 values)
+        a_bytes.le(v, 2)
+    var a = _dataset1(w, _d2(2, 3),_t_int(2, True), a_bytes.b)
+    var b_bytes = _W()
+    b_bytes.f64_be(1.5)
+    b_bytes.f64_be(-2.0)
+    b_bytes.f64_be(3.25)
+    var b = _dataset1(w, _d1(3),_t_float(8, True), b_bytes.b)
+    var s_bytes = _W()
+    s_bytes.text("ab")
+    s_bytes.le(0, 2)
+    s_bytes.text("cde")
+    s_bytes.u8(0)
+    var s = _dataset1(w, _d1(2),_t_str(4), s_bytes.b)
+    var g_names: List[String] = [String("s")]
+    var g_addrs: List[Int] = [s]
+    var g = _group_v1(w, g_names, g_addrs)
+    var names: List[String] = [String("a"), String("b"), String("g")]
+    var addrs: List[Int] = [a, b, g]
+    var root = _group_v1(w, names, addrs)
+    w.put(entry + 8, root, 8)
+    var path = _base("sb0.h5")
+    mi_write_file(path, w.b)
+    var f = h5_open(path)
+    _require(f.version == 0 and f.root == root, "superblock 0: the root's object header from its symbol table entry")
+    var ra = h5_path(f, "a")
+    _require(ra == a, "the root's B-tree / symbol node / local heap name 'a'")
+    var oa = h5_object(f, ra)
+    var da = h5_read_data(f, oa, "a")
+    _require(da.count == 6 and len(da.dims) == 2 and da.dims[0] == 2 and da.dims[1] == 3, "a is (2, 3)")
+    var ia = List[Int32](length=6, fill=0)
+    h5_numbers_into(f, da, oa.type_index, 2, 0, Int(ia.unsafe_ptr()), FN_I32)
+    for k in range(6):  # small-loop(six values)
+        _require(ia[k] == Int32(k + 1), "a's int16 values 1 .. 6 in C order")
+    var ob = h5_object(f, h5_path(f, "b"))
+    var db = h5_read_data(f, ob, "b")
+    var fb = h5_f64_values(f, db, ob.type_index)
+    _require(fb[0] == 1.5 and fb[1] == -2.0 and fb[2] == 3.25, "b's big-endian float64 words")
+    var os = h5_object(f, h5_path(f, "g/s"))
+    var ds = h5_read_data(f, os, "g/s")
+    var text = h5_text_bytes(f, ds, os.type_index, 4, 0)
+    var want: List[UInt8] = [97, 98, 0, 99, 100, 101, 0]
+    _require(len(text) == len(want), "g/s: two NUL-ended values")
+    for k in range(len(want)):  # small-loop(the text bytes)
+        _require(text[k] == want[k], "g/s: 'ab' and 'cde' without their padding")
+    _require(h5_path(f, "g/none") == H5_UNDEF, "a missing member is H5_UNDEF")
+    _drop(path)
+
+
+def _shuffled(values: List[Int]) -> List[UInt8]:
+    """Four int32 elements, shuffled: byte b of element i at b * 4 + i."""
+    var out = List[UInt8](length=16, fill=UInt8(0))
+    for i in range(4):  # small-loop(the elements)
+        for b in range(4):  # small-loop(the bytes)
+            out[b * 4 + i] = UInt8((values[i] >> (8 * b)) & 255)
+    return out^
+
+
+def test_chunked_deflate_shuffle() raises:
+    """A 5 x 3 int32 dataset in 2 x 2 chunks (version 1 B-tree, shuffle then deflate; chunk (2, 1) left out: the fill
+    value 7)."""
+    var w = _W()
+    var entry = _superblock0(w)
+    var chunk_at = List[Int]()
+    var chunk_size = List[Int]()
+    var origins = List[Int]()
+    for cr in range(3):  # small-loop(the chunk rows)
+        for cc in range(2):  # small-loop(the chunk columns)
+            if cr == 2 and cc == 1:
+                continue
+            var values = List[Int]()
+            for i in range(2):  # small-loop(the chunk's rows)
+                for j in range(2):  # small-loop(the chunk's columns)
+                    var r = 2 * cr + i
+                    var c = 2 * cc + j
+                    values.append(10 * r + c if r < 5 and c < 3 else 0)
+            var packed = mi_deflate(_shuffled(values), 15, 6)
+            w.pad8()
+            chunk_at.append(w.at())
+            chunk_size.append(len(packed))
+            w.raw(packed)
+            origins.append(2 * cr)
+            origins.append(2 * cc)
+    w.pad8()
+    var tree = w.at()
+    var n = len(chunk_at)
+    w.text("TREE")
+    w.u8(1)
+    w.u8(0)
+    w.le(n, 2)
+    w.undef()
+    w.undef()
+    for k in range(n):  # small-loop(the chunks: key, then child)
+        w.le(chunk_size[k], 4)
+        w.le(0, 4)
+        w.le(origins[2 * k], 8)
+        w.le(origins[2 * k + 1], 8)
+        w.le(0, 8)
+        w.le(chunk_at[k], 8)
+    w.le(0, 4)
+    w.le(0, 4)
+    w.le(6, 8)
+    w.le(4, 8)
+    w.le(0, 8)
+    var layout = _W()
+    layout.u8(3)
+    layout.u8(2)
+    layout.u8(3)
+    layout.le(tree, 8)
+    layout.le(2, 4)
+    layout.le(2, 4)
+    layout.le(4, 4)
+    var pipeline = _W()
+    pipeline.u8(2)
+    pipeline.u8(2)
+    pipeline.le(2, 2)
+    pipeline.le(1, 2)
+    pipeline.le(1, 2)
+    pipeline.le(4, 4)
+    pipeline.le(1, 2)
+    pipeline.le(0, 2)
+    pipeline.le(1, 2)
+    pipeline.le(6, 4)
+    var fill = _W()
+    fill.u8(2)
+    fill.u8(2)
+    fill.u8(0)
+    fill.u8(1)
+    fill.le(4, 4)
+    fill.le(7, 4)
+    var kinds: List[Int] = [0x01, 0x03, 0x05, 0x0B, 0x08]
+    var bodies = List[List[UInt8]]()
+    bodies.append(_space1(_d2(5, 3)))
+    bodies.append(_t_int(4, True))
+    bodies.append(fill.b.copy())
+    bodies.append(pipeline.b.copy())
+    bodies.append(layout.b.copy())
+    var d_at = _oh1(w, kinds, bodies)
+    var names: List[String] = [String("m")]
+    var addrs: List[Int] = [d_at]
+    var root = _group_v1(w, names, addrs)
+    w.put(entry + 8, root, 8)
+    var path = _base("chunked.h5")
+    mi_write_file(path, w.b)
+    var f = h5_open(path)
+    var o = h5_object(f, h5_path(f, "m"))
+    _require(len(o.chunk) == 2 and o.chunk[0] == 2 and o.chunk[1] == 2, "the layout's chunk dims (2, 2)")
+    _require(len(o.filter_ids) == 2 and o.filter_ids[0] == 2 and o.filter_ids[1] == 1, "the pipeline: shuffle, deflate")
+    var d = h5_read_data(f, o, "m")
+    var got = List[Int32](length=15, fill=0)
+    h5_numbers_into(f, d, o.type_index, 4, 0, Int(got.unsafe_ptr()), FN_I32)
+    for r in range(5):  # small-loop(the rows)
+        for c in range(3):  # small-loop(the columns)
+            var want = 7 if (r == 4 and c == 2) else 10 * r + c
+            _require(got[3 * r + c] == Int32(want), "element (" + String(r) + ", " + String(c) + ") is "
+                + String(want) + ", got " + String(got[3 * r + c]))
+    _drop(path)
+
+
+def test_superblock2_vlen_attrs() raises:
+    """Superblock version 2, object headers version 2 with link messages, variable-length strings in a global heap,
+    attributes (a variable-length string, a float64 pair, a bool)."""
+    var w = _W()
+    var root_word = _superblock2(w)
+    var texts: List[String] = [String("c0"), String("cell-1"), String("")]
+    var objects = _text_objects(texts)
+    var heap = _gcol(w, objects)
+    var label: List[String] = [String("string-array")]
+    var label_obj = _text_objects(label)
+    var heap2 = _gcol(w, label_obj)
+    var kinds: List[Int] = [0x01, 0x03, 0x08, 0x0C, 0x0C, 0x0C]
+    var bodies = List[List[UInt8]]()
+    bodies.append(_space(_d1(3)))
+    bodies.append(_t_vstr())
+    bodies.append(_compact(_vlen(heap, texts, 1)))
+    bodies.append(_attr("encoding-type", _t_vstr(), _space(List[Int]()), _vlen(heap2, label, 1)))
+    var pair = _W()
+    pair.f64(0.5)
+    pair.f64(-4.0)
+    bodies.append(_attr("range", _t_float(8, False), _space(_d1(2)), pair.b))
+    var flag: List[UInt8] = [1]
+    bodies.append(_attr("ordered", _t_bool(), _space(List[Int]()), flag))
+    var names_at = _ohdr(w, kinds, bodies)
+    var root_kinds: List[Int] = [0x06]
+    var root = _ohdr(w, root_kinds, _one(_link("names", names_at)))
+    w.put(root_word, root, 8)
+    var path = _base("sb2.h5")
+    mi_write_file(path, w.b)
+    var f = h5_open(path)
+    _require(f.version == 2 and f.root == root, "superblock 2: the root's object header address")
+    var top = h5_root(f)
+    var links = h5_links(f, top)
+    _require(len(links) == 1 and links[0].name == "names" and links[0].addr == names_at, "the root's link message")
+    var o = h5_object(f, names_at)
+    var d = h5_read_data(f, o, "names")
+    var bytes = h5_text_bytes(f, d, o.type_index, 16, 0)
+    var want: List[UInt8] = [99, 48, 0, 99, 101, 108, 108, 45, 49, 0, 0]
+    _require(len(bytes) == len(want), "three NUL-ended values (the last empty)")
+    for k in range(len(want)):  # small-loop(the text bytes)
+        _require(bytes[k] == want[k], "the global heap objects 'c0', 'cell-1', ''")
+    var attrs = h5_attributes(f, o)
+    var e = h5_find_attr(attrs, "encoding-type")
+    _require(e >= 0, "the encoding-type attribute")
+    var et = h5_texts(f, h5_attr_data(f, attrs[e]), attrs[e].type_index)
+    _require(len(et) == 1 and et[0] == "string-array", "a scalar variable-length string attribute")
+    var r = h5_find_attr(attrs, "range")
+    var rv = h5_f64_values(f, h5_attr_data(f, attrs[r]), attrs[r].type_index)
+    _require(len(rv) == 2 and rv[0] == 0.5 and rv[1] == -4.0, "a float64 pair attribute")
+    var b = h5_find_attr(attrs, "ordered")
+    var bv = h5_f64_values(f, h5_attr_data(f, attrs[b]), attrs[b].type_index)
+    _require(len(bv) == 1 and bv[0] == 1.0, "h5py's bool (an enumeration over int8): TRUE is 1")
+    _drop(path)
+
+
+# ---- MINC2 (HDF5) and MINC1 (NetCDF classic): the same 2 x 2 x 2 volume
+
+
+def _fixed_attr(name: String, value: String) -> List[UInt8]:
+    """A scalar fixed-length string attribute (libminc's form)."""
+    var w = _W()
+    w.text(value)
+    return _attr(name, _t_str(value.byte_length()), _space(List[Int]()), w.b)
+
+
+def _f64_attr(name: String, values: List[Float64]) -> List[UInt8]:
+    var w = _W()
+    for k in range(len(values)):  # small-loop(the values)
+        w.f64(values[k])
+    var dims = List[Int]()
+    if len(values) > 1:
+        dims.append(len(values))
+    return _attr(name, _t_float(8, False), _space(dims), w.b)
+
+
+def _group2(mut w: _W, names: List[String], addrs: List[Int]) -> Int:
+    var kinds = List[Int]()
+    var bodies = List[List[UInt8]]()
+    for k in range(len(names)):  # small-loop(the members)
+        kinds.append(0x06)
+        bodies.append(_link(names[k], addrs[k]))
+    return _ohdr(w, kinds, bodies)
+
+
+def _minc_check(path: String) raises:
+    """The normalised volume (module note): raw 10 j for the C-order index j, image-max (10, 20) and image-min 0 over
+    zspace, valid_range [0, 100]; steps z 3, y 2, x 1; starts z 30, y 20, x 10; default cosines."""
+    var f = mi_open_volume(path)
+    _require(len(f.dims) == 3 and f.dims[0] == 2 and f.dims[1] == 2 and f.dims[2] == 2, "the (2, 2, 2) shape")
+    _require(len(f.affine) == 16, "the reader's own affine")
+    for k in range(16):  # small-loop(the affine)
+        _require(abs(f.affine[k] - _affine_word(k)) < 1e-12, "nibabel's MINC affine word " + String(k))
+    _require(f.pixdim[1] == 3.0 and f.pixdim[2] == 2.0 and f.pixdim[3] == 1.0, "the zooms |step| (3, 2, 1)")
+    var body = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(f.body.unsafe_ptr()))
+    for z in range(2):  # small-loop(zspace)
+        for y in range(2):  # small-loop(yspace)
+            for x in range(2):  # small-loop(xspace)
+                var j = 4 * z + 2 * y + x
+                var slope = 0.1 if z == 0 else 0.2
+                var v = Float64(10 * j) * slope
+                var e = z + 2 * y + 4 * x
+                _require(abs(body[e] - v) < 1e-12, "voxel (" + String(z) + ", " + String(y) + ", " + String(x)
+                    + ") is " + String(v) + ", got " + String(body[e]))
+
+
+def _affine_word(k: Int) -> Float64:
+    """[[0, 0, 1, 10], [0, 2, 0, 20], [3, 0, 0, 30], [0, 0, 0, 1]]: column i the i-th dimension's (z, y, x) cosines
+    times its step, the translation rot . starts."""
+    var a: List[Float64] = [0.0, 0.0, 1.0, 10.0, 0.0, 2.0, 0.0, 20.0, 3.0, 0.0, 0.0, 30.0, 0.0, 0.0, 0.0, 1.0]
+    return a[k]
+
+
+def test_minc2_volume() raises:
+    var w = _W()
+    var root_word = _superblock2(w)
+    var dim_names: List[String] = [String("xspace"), String("yspace"), String("zspace")]
+    var steps: List[Float64] = [1.0, 2.0, 3.0]
+    var starts: List[Float64] = [10.0, 20.0, 30.0]
+    var dim_addrs = List[Int]()
+    for k in range(3):  # small-loop(the dimension datasets)
+        var kinds: List[Int] = [0x01, 0x03, 0x08, 0x0C, 0x0C, 0x0C]
+        var bodies = List[List[UInt8]]()
+        bodies.append(_space(List[Int]()))
+        bodies.append(_t_int(4, True))
+        var zero: List[UInt8] = [0, 0, 0, 0]
+        bodies.append(_compact(zero))
+        bodies.append(_fixed_attr("spacing", "regular__"))
+        var s: List[Float64] = [steps[k]]
+        bodies.append(_f64_attr("step", s))
+        var t: List[Float64] = [starts[k]]
+        bodies.append(_f64_attr("start", t))
+        dim_addrs.append(_ohdr(w, kinds, bodies))
+    var dims_group = _group2(w, dim_names, dim_addrs)
+    var raw = _W()
+    for j in range(8):  # small-loop(the voxels)
+        raw.le(10 * j, 2)
+    var ikinds: List[Int] = [0x01, 0x03, 0x08, 0x0C, 0x0C]
+    var ibodies = List[List[UInt8]]()
+    ibodies.append(_space(_d3(2, 2, 2)))
+    ibodies.append(_t_int(2, True))
+    ibodies.append(_compact(raw.b))
+    ibodies.append(_fixed_attr("dimorder", "zspace,yspace,xspace"))
+    var valid: List[Float64] = [0.0, 100.0]
+    ibodies.append(_f64_attr("valid_range", valid))
+    var image = _ohdr(w, ikinds, ibodies)
+    var mx = _W()
+    mx.f64(10.0)
+    mx.f64(20.0)
+    var mn = _W()
+    mn.f64(0.0)
+    mn.f64(0.0)
+    var skinds: List[Int] = [0x01, 0x03, 0x08, 0x0C]
+    var maxb = List[List[UInt8]]()
+    maxb.append(_space(_d1(2)))
+    maxb.append(_t_float(8, False))
+    maxb.append(_compact(mx.b))
+    maxb.append(_fixed_attr("dimorder", "zspace"))
+    var image_max = _ohdr(w, skinds, maxb)
+    var minb = List[List[UInt8]]()
+    minb.append(_space(_d1(2)))
+    minb.append(_t_float(8, False))
+    minb.append(_compact(mn.b))
+    minb.append(_fixed_attr("dimorder", "zspace"))
+    var image_min = _ohdr(w, skinds, minb)
+    var n0: List[String] = [String("image"), String("image-max"), String("image-min")]
+    var a0: List[Int] = [image, image_max, image_min]
+    var zero_group = _group2(w, n0, a0)
+    var n1: List[String] = [String("0")]
+    var a1: List[Int] = [zero_group]
+    var image_group = _group2(w, n1, a1)
+    var n2: List[String] = [String("dimensions"), String("image")]
+    var a2: List[Int] = [dims_group, image_group]
+    var minc = _group2(w, n2, a2)
+    var n3: List[String] = [String("minc-2.0")]
+    var a3: List[Int] = [minc]
+    var root = _group2(w, n3, a3)
+    w.put(root_word, root, 8)
+    var path = _base("minc2.mnc")
+    mi_write_file(path, w.b)
+    _minc_check(path)
+    _drop(path)
+
+
+def _nc_name(mut w: _W, name: String):
+    w.be(name.byte_length(), 4)
+    w.text(name)
+    while w.at() % 4 != 0:  # small-loop(the padding)
+        w.u8(0)
+
+
+def _nc_text_attr(mut w: _W, name: String, value: String):
+    _nc_name(w, name)
+    w.be(2, 4)
+    w.be(value.byte_length(), 4)
+    w.text(value)
+    while w.at() % 4 != 0:  # small-loop(the padding)
+        w.u8(0)
+
+
+def _nc_double_attr(mut w: _W, name: String, values: List[Float64]):
+    _nc_name(w, name)
+    w.be(6, 4)
+    w.be(len(values), 4)
+    for k in range(len(values)):  # small-loop(the values)
+        w.f64_be(values[k])
+
+
+def test_minc1_volume() raises:
+    """The same volume as a NetCDF classic file (dims zspace, yspace, xspace; variables for each dimension, the image
+    (short, signed__), image-max and image-min (double over zspace)); the data at each variable's begin."""
+    var w = _W()
+    w.text("CDF")
+    w.u8(1)
+    w.be(0, 4)
+    var dim_names: List[String] = [String("zspace"), String("yspace"), String("xspace")]
+    w.be(0x0A, 4)
+    w.be(3, 4)
+    for k in range(3):  # small-loop(the dimensions)
+        _nc_name(w, dim_names[k])
+        w.be(2, 4)
+    w.be(0, 4)
+    w.be(0, 4)
+    w.be(0x0B, 4)
+    w.be(6, 4)
+    var steps: List[Float64] = [3.0, 2.0, 1.0]
+    var starts: List[Float64] = [30.0, 20.0, 10.0]
+    var begins = List[Int]()
+    for k in range(3):  # small-loop(the dimension variables: scalar ints)
+        _nc_name(w, dim_names[k])
+        w.be(0, 4)
+        w.be(0x0C, 4)
+        w.be(3, 4)
+        _nc_text_attr(w, "spacing", "regular__")
+        var s: List[Float64] = [steps[k]]
+        _nc_double_attr(w, "step", s)
+        var t: List[Float64] = [starts[k]]
+        _nc_double_attr(w, "start", t)
+        w.be(4, 4)
+        w.be(4, 4)
+        begins.append(w.at())
+        w.be(0, 4)
+    _nc_name(w, "image")
+    w.be(3, 4)
+    w.be(0, 4)
+    w.be(1, 4)
+    w.be(2, 4)
+    w.be(0x0C, 4)
+    w.be(2, 4)
+    _nc_text_attr(w, "signtype", "signed__")
+    var valid: List[Float64] = [0.0, 100.0]
+    _nc_double_attr(w, "valid_range", valid)
+    w.be(3, 4)
+    w.be(16, 4)
+    begins.append(w.at())
+    w.be(0, 4)
+    var extremes: List[String] = [String("image-max"), String("image-min")]
+    for k in range(2):  # small-loop(image-max, image-min)
+        _nc_name(w, extremes[k])
+        w.be(1, 4)
+        w.be(0, 4)
+        w.be(0, 4)
+        w.be(0, 4)
+        w.be(6, 4)
+        w.be(16, 4)
+        begins.append(w.at())
+        w.be(0, 4)
+    # the data: three dimension ints, the image (8 shorts), image-max, image-min
+    for k in range(3):  # small-loop(the dimension variables' values)
+        var put = w.at()
+        w.be(0, 4)
+        _put_be(w, begins[k], put)
+    var image_at = w.at()
+    for j in range(8):  # small-loop(the voxels)
+        w.be(10 * j, 2)
+    _put_be(w, begins[3], image_at)
+    var max_at = w.at()
+    w.f64_be(10.0)
+    w.f64_be(20.0)
+    _put_be(w, begins[4], max_at)
+    var min_at = w.at()
+    w.f64_be(0.0)
+    w.f64_be(0.0)
+    _put_be(w, begins[5], min_at)
+    var path = _base("minc1.mnc")
+    mi_write_file(path, w.b)
+    _minc_check(path)
+    _drop(path)
+
+
+def _put_be(mut w: _W, at: Int, value: Int):
+    for k in range(4):  # small-loop(a big-endian begin word)
+        w.b[at + k] = UInt8((value >> (8 * (3 - k))) & 255)
+
+
+# ---- .h5ad
+
+
+def _field(out: H5adRead, name: String) raises -> Int:
+    for k in range(len(out.r.fields)):  # small-loop(the RESULT's fields)
+        if out.r.fields[k].name == name:
+            return k
+    raise Error("no field '" + name + "'")
+
+
+def _vstr_dataset(mut w: _W, texts: List[String], encoding: String) -> Int:
+    """A variable-length string dataset (its global heap written first) with an encoding-type attribute."""
+    var heap = _gcol(w, _text_objects(texts))
+    var kinds: List[Int] = [0x01, 0x03, 0x08, 0x0C]
+    var bodies = List[List[UInt8]]()
+    bodies.append(_space(_d1(len(texts))))
+    bodies.append(_t_vstr())
+    bodies.append(_compact(_vlen(heap, texts, 1)))
+    bodies.append(_fixed_attr("encoding-type", encoding))
+    return _ohdr(w, kinds, bodies)
+
+
+def _array_dataset(mut w: _W, dims: List[Int], dtype: List[UInt8], data: List[UInt8], encoding: String) -> Int:
+    var kinds: List[Int] = [0x01, 0x03, 0x08, 0x0C]
+    var bodies = List[List[UInt8]]()
+    bodies.append(_space(dims))
+    bodies.append(dtype.copy())
+    bodies.append(_compact(data))
+    bodies.append(_fixed_attr("encoding-type", encoding))
+    return _ohdr(w, kinds, bodies)
+
+
+def test_h5ad_read() raises:
+    """An AnnData file: X a 3 x 2 CSR matrix, obs a dataframe (index c0..c2, a categorical column), var a dataframe
+    (index g0, g1; no columns), uns a dict with one numeric scalar."""
+    var w = _W()
+    var root_word = _superblock2(w)
+    # X: csr_matrix (data float32 [1, 2, 3], indices int32 [0, 1, 1], indptr int64 [0, 1, 2, 3], shape [3, 2])
+    var data = _W()
+    data.le(Int(bitcast[DType.uint32](Float32(1.0))), 4)
+    data.le(Int(bitcast[DType.uint32](Float32(2.0))), 4)
+    data.le(Int(bitcast[DType.uint32](Float32(3.0))), 4)
+    var x_data = _array_dataset(w, _d1(3), _t_float(4, False), data.b, "array")
+    var idx = _W()
+    idx.le(0, 4)
+    idx.le(1, 4)
+    idx.le(1, 4)
+    var x_indices = _array_dataset(w, _d1(3), _t_int(4, True), idx.b, "array")
+    var ptr = _W()
+    for v in range(4):  # small-loop(indptr)
+        ptr.le(v, 8)
+    var x_indptr = _array_dataset(w, _d1(4),_t_int(8, True), ptr.b, "array")
+    var shape = _W()
+    shape.le(3, 8)
+    shape.le(2, 8)
+    var xk: List[Int] = [0x06, 0x06, 0x06, 0x0C, 0x0C]
+    var xb = List[List[UInt8]]()
+    xb.append(_link("data", x_data))
+    xb.append(_link("indices", x_indices))
+    xb.append(_link("indptr", x_indptr))
+    xb.append(_fixed_attr("encoding-type", "csr_matrix"))
+    xb.append(_attr("shape", _t_int(8, True), _space(_d1(2)), shape.b))
+    var x = _ohdr(w, xk, xb)
+    # obs: dataframe, _index "_index", column-order ["cell_type"]; cell_type categorical codes int8 [0, 1, 0],
+    # categories ["B", "T"], ordered False
+    var obs_index = _vstr_dataset(w, _s3("c0", "c1", "c2"), "string-array")
+    var codes: List[UInt8] = [0, 1, 0]
+    var cat_codes = _array_dataset(w, _d1(3), _t_int(1, True), codes, "array")
+    var cat_values = _vstr_dataset(w, _s2("B", "T"), "string-array")
+    var no: List[UInt8] = [0]
+    var ck: List[Int] = [0x06, 0x06, 0x0C, 0x0C]
+    var cb = List[List[UInt8]]()
+    cb.append(_link("categories", cat_values))
+    cb.append(_link("codes", cat_codes))
+    cb.append(_fixed_attr("encoding-type", "categorical"))
+    cb.append(_attr("ordered", _t_bool(), _space(List[Int]()), no))
+    var cell_type = _ohdr(w, ck, cb)
+    var order_texts: List[String] = [String("cell_type")]
+    var order_heap = _gcol(w, _text_objects(order_texts))
+    var ok: List[Int] = [0x06, 0x06, 0x0C, 0x0C, 0x0C]
+    var ob = List[List[UInt8]]()
+    ob.append(_link("_index", obs_index))
+    ob.append(_link("cell_type", cell_type))
+    ob.append(_fixed_attr("encoding-type", "dataframe"))
+    ob.append(_fixed_attr("_index", "_index"))
+    ob.append(_attr("column-order", _t_vstr(), _space(_d1(1)), _vlen(order_heap, order_texts, 1)))
+    var obs = _ohdr(w, ok, ob)
+    # var: dataframe, index g0, g1, column-order an empty float64 array (anndata's empty form)
+    var var_index = _vstr_dataset(w, _s2("g0", "g1"), "string-array")
+    var empty = List[UInt8]()
+    var vk: List[Int] = [0x06, 0x0C, 0x0C, 0x0C]
+    var vb = List[List[UInt8]]()
+    vb.append(_link("_index", var_index))
+    vb.append(_fixed_attr("encoding-type", "dataframe"))
+    vb.append(_fixed_attr("_index", "_index"))
+    vb.append(_attr("column-order", _t_float(8, False), _space(_d1(0)), empty))
+    var var_group = _ohdr(w, vk, vb)
+    # uns: dict with n = 5 (int64 numeric-scalar)
+    var five = _W()
+    five.le(5, 8)
+    var n = _array_dataset(w, List[Int](), _t_int(8, True), five.b, "numeric-scalar")
+    var uk: List[Int] = [0x06, 0x0C]
+    var ub = List[List[UInt8]]()
+    ub.append(_link("n", n))
+    ub.append(_fixed_attr("encoding-type", "dict"))
+    var uns = _ohdr(w, uk, ub)
+    var rk: List[Int] = [0x06, 0x06, 0x06, 0x06, 0x0C]
+    var rb = List[List[UInt8]]()
+    rb.append(_link("X", x))
+    rb.append(_link("obs", obs))
+    rb.append(_link("var", var_group))
+    rb.append(_link("uns", uns))
+    rb.append(_fixed_attr("encoding-type", "anndata"))
+    var root = _ohdr(w, rk, rb)
+    w.put(root_word, root, 8)
+    var path = _base("adata.h5ad")
+    mi_write_file(path, w.b)
+    var f = h5_open(path)
+    var out = H5adRead()
+    h5ad_element(f, out, String(""))
+    var keys: List[String] = [String("X"), String("obs"), String("obs/cell_type"), String("uns"), String("uns/n"),
+                              String("var")]
+    var kinds: List[String] = [String("csr_matrix"), String("dataframe"), String("categorical"), String("dict"),
+                               String("numeric-scalar"), String("dataframe")]
+    _require(len(out.keys) == len(keys), "six elements, got " + String(len(out.keys)))
+    for k in range(len(keys)):  # small-loop(the elements)
+        _require(out.keys[k] == keys[k] and out.kinds[k] == kinds[k], "element " + String(k) + ": " + keys[k] + " ("
+            + kinds[k] + "), got " + out.keys[k] + " (" + out.kinds[k] + ")")
+    ref xd = out.r.fields[_field(out, "X.data")]
+    _require(xd.dtype == FN_F32 and xd.rows == 3, "X.data: three float32 values")
+    var xdp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(xd.data.unsafe_ptr()))
+    _require(xdp[0] == 1.0 and xdp[1] == 2.0 and xdp[2] == 3.0, "X.data [1, 2, 3]")
+    ref xi = out.r.fields[_field(out, "X.indices")]
+    _require(xi.dtype == FN_I64 and _i64_at(xi, 0) == 0 and _i64_at(xi, 1) == 1 and _i64_at(xi, 2) == 1,
+             "X.indices as int64 [0, 1, 1]")
+    ref xs = out.r.fields[_field(out, "X.shape")]
+    _require(_i64_at(xs, 0) == 3 and _i64_at(xs, 1) == 2, "X.shape (3, 2)")
+    ref oi = out.r.fields[_field(out, "obs.index")]
+    var oiw: List[UInt8] = [99, 48, 0, 99, 49, 0, 99, 50, 0]
+    _require(oi.dtype == FN_TEXT and oi.rows == 3 and len(oi.data) == len(oiw), "obs.index: three names")
+    for k in range(len(oiw)):  # small-loop(the text bytes)
+        _require(oi.data[k] == oiw[k], "obs.index c0, c1, c2")
+    ref oc = out.r.fields[_field(out, "obs.columns")]
+    _require(oc.rows == 1, "obs.columns: the column-order attribute (one name)")
+    ref cc = out.r.fields[_field(out, "obs/cell_type.codes")]
+    _require(cc.dtype == FN_I64 and _i64_at(cc, 0) == 0 and _i64_at(cc, 1) == 1 and _i64_at(cc, 2) == 0,
+             "the categorical's codes as int64")
+    ref cat = out.r.fields[_field(out, "obs/cell_type.categories")]
+    _require(cat.dtype == FN_TEXT and cat.rows == 2 and cat.data[0] == 66 and cat.data[2] == 84,
+             "the categories 'B', 'T'")
+    ref co = out.r.fields[_field(out, "obs/cell_type.ordered")]
+    _require(_i64_at(co, 0) == 0, "ordered False")
+    ref un = out.r.fields[_field(out, "uns/n")]
+    _require(un.dtype == FN_I64 and un.rank == 0 and _i64_at(un, 0) == 5, "uns/n: an int64 scalar 5")
+    ref vc = out.r.fields[_field(out, "var.columns")]
+    _require(vc.rows == 0, "var.columns: an empty column-order (a float64 array of none)")
+    # a key the file does not hold: h5py's KeyError
+    var refused = False
+    try:
+        var again = H5adRead()
+        h5ad_element(f, again, String("obsm/X_pca"))
+    except error:
+        refused = String(error).startswith("KeyError")
+    _require(refused, "a missing key is h5py's KeyError")
+    _drop(path)
+
+
+def test_refusals_by_name() raises:
+    """A filter outside deflate / shuffle is refused by its registered name; a non-HDF5 file by h5py's words."""
+    var path = _base("not.h5")
+    var junk: List[UInt8] = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    mi_write_file(path, junk)
+    var refused = False
+    try:
+        _ = h5_open(path)
+    except error:
+        refused = String(error).find("file signature not found") >= 0
+    _require(refused, "a file without the HDF5 signature")
+    _drop(path)
+    var w = _W()
+    var entry = _superblock0(w)
+    var pipeline = _W()
+    pipeline.u8(2)
+    pipeline.u8(1)
+    pipeline.le(3, 2)
+    pipeline.le(0, 2)
+    pipeline.le(0, 2)
+    var layout = _W()
+    layout.u8(3)
+    layout.u8(2)
+    layout.u8(2)
+    layout.undef()
+    layout.le(2, 4)
+    layout.le(4, 4)
+    var kinds: List[Int] = [0x01, 0x03, 0x0B, 0x08]
+    var bodies = List[List[UInt8]]()
+    bodies.append(_space1(_d1(4)))
+    bodies.append(_t_int(4, True))
+    bodies.append(pipeline.b.copy())
+    bodies.append(layout.b.copy())
+    var d = _oh1(w, kinds, bodies)
+    var names: List[String] = [String("f")]
+    var addrs: List[Int] = [d]
+    var root = _group_v1(w, names, addrs)
+    w.put(entry + 8, root, 8)
+    var p2 = _base("fletcher.h5")
+    mi_write_file(p2, w.b)
+    var f = h5_open(p2)
+    var o = h5_object(f, h5_path(f, "f"))
+    refused = False
+    try:
+        _ = h5_read_data(f, o, "f")
+    except error:
+        var text = String(error)
+        refused = text.startswith("NotImplementedError") and text.find("fletcher32") >= 0
+    _require(refused, "the fletcher32 filter is refused by its name")
+    _drop(p2)
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

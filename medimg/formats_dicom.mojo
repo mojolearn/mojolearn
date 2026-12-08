@@ -293,7 +293,7 @@ def dicom_open(path: String) raises -> DcmFile:
 
 def _rle_decode(addr: Int, size: Int, rows: Int, cols: Int, bits: Int, dst: Int, path: String) raises:
     """One RLE Lossless frame (DICOM PS3.5 annex G; `size` bytes at `addr`) as little-endian pixel words into `dst`
-    (zeroed by the caller): the header's segment count must be the bytes per pixel; segment s (most significant byte
+    (every byte written here, or refused): the header's segment count must be the bytes per pixel; segment s (most significant byte
     first) PackBits-decoded into byte (item - 1 - s) of each pixel; a segment shorter than the plane refused in
     pydicom's words, a longer one cut."""
     var item = bits // 8
@@ -339,7 +339,7 @@ def _rle_decode(addr: Int, size: Int, rows: Int, cols: Int, bits: Int, dst: Int,
 
 def _pixel_plan(mut f: DcmFile) raises -> List[List[Int]]:
     """The frames of an encapsulated file to decode (their fragments' spans, medimg/jpeg_frames.mojo
-    encap_frame_spans), `f.pixels` sized (zeroed) for them; none for an uncompressed file or one _plane_check will
+    encap_frame_spans), `f.pixels` sized for them; none for an uncompressed file or one _plane_check will
     refuse (no pixels, other bits, several samples or frames: it is left undecoded for that refusal)."""
     if not f.encapsulated:
         return List[List[Int]]()
@@ -353,8 +353,10 @@ def _pixel_plan(mut f: DcmFile) raises -> List[List[Int]]:
     var n_frames = 1
     var spans = encap_frame_spans(f.bytes_addr(), f.elems[k].value_at, f.elems[k].end, n_frames, f.ts != TS_RLE,
                                   f.path)
-    f.pixels = List[UInt8](length=n_frames * dicom_us(f, T_ROWS, 0) * dicom_us(f, T_COLUMNS, 0) * samples * (bits // 8),
-                           fill=UInt8(0))
+    # unfilled: a decoded frame writes every byte of its place (RLE: each segment its whole byte lane, else refused;
+    # the JPEG decoders: every sample's whole word), and a frame that fails refuses the file before any read
+    f.pixels = List[UInt8](
+        unsafe_uninit_length=n_frames * dicom_us(f, T_ROWS, 0) * dicom_us(f, T_COLUMNS, 0) * samples * (bits // 8))
     return spans^
 
 

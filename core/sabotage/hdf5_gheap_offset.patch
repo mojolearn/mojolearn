@@ -1,0 +1,12 @@
+diff --git a/core/hdf5_heap.mojo b/core/hdf5_heap.mojo
+--- a/core/hdf5_heap.mojo
++++ b/core/hdf5_heap.mojo
+@@ -62,7 +62,7 @@
+         while len(objects) < 2 * (index + 1):  # small-loop(the index's slots)
+             objects.append(-1)
+             objects.append(0)
+-        objects[2 * index] = start
++        objects[2 * index] = start + 1  # SABOTAGE hdf5-gheap-offset (lane hdf5): a global heap object's bytes read one byte late (every variable-length string: read_h5ad's names and categories, string attributes)
+         objects[2 * index + 1] = bytes
+         at = start + h5_pad8(bytes)
+     return objects^

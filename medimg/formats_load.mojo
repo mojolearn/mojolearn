@@ -10,9 +10,8 @@ whose header it recognises:
                                      SPM2 / SPM99 Analyze 7.5 (a 348-byte header)    medimg/formats_analyze.mojo
   .mgh, .mgz, .mgh.gz                FreeSurfer MGH                                  medimg/formats_mgh.mojo
   .par, .rec                         Philips PAR/REC                                 medimg/formats_parrec.mojo
-  .mnc                               MINC1 (NetCDF) / MINC2 (HDF5): refused by name: the repository has no HDF5 or
-                                     NetCDF reader (rg hdf5 / h5ad: none; AnnData's .h5ad is read by its own
-                                     adapter's library)
+  .mnc, .mnc.gz                      MINC1 (NetCDF classic, b'CDF\\x01') / MINC2 (HDF5)   medimg/formats_minc.mojo
+                                     (lane hdf5: on core/netcdf_read.mojo and core/hdf5_*.mojo)
   anything else, or a header no class recognises: nibabel's "Cannot work out file type".
 
 Every reader answers the one voxel source (NiftiFile) that nifti_volume and nifti_fill read: the slicing along
@@ -28,6 +27,7 @@ from medimg.formats_nifti import (
 from medimg.formats_analyze import analyze_parse
 from medimg.formats_mgh import mgh_is_path, mgh_open
 from medimg.formats_parrec import parrec_is_path, parrec_open
+from medimg.formats_minc import minc_is_path, minc_open
 
 
 def mi_open_volume(path: String) raises -> NiftiFile:
@@ -50,7 +50,6 @@ def mi_open_volume(path: String) raises -> NiftiFile:
         return mgh_open(path)
     if parrec_is_path(path):
         return parrec_open(path)
-    if mi_ends_with(path, ".mnc") or mi_ends_with(path, ".mnc.gz"):
-        raise Error("NotImplementedError: " + path + " is a MINC file (MINC1 is NetCDF, MINC2 is HDF5); Mojolearn "
-            + "reads NIfTI, Analyze, MGH / MGZ and PAR/REC volumes and DICOM series")
+    if minc_is_path(path):
+        return minc_open(path)
     raise mi_unknown(path)

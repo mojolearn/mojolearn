@@ -22,6 +22,22 @@ from autograd.cast_ops import upload_cast, upload_cast_i32
 from core.cast_in import CastIn
 from core.host_parallel import host_parallelize
 from checks.numerics import identical_mul, identical_div, identical_mul_add, ftz
+# lane dist-train (2026-12-07): the data position, the periodic checkpoint and the Coordinator membership
+from std.memory import bitcast
+from autograd.program import program_words
+from training.checkpoint import Checkpoint, save_checkpoint, CKPT_SECTION_DISTRIBUTED_PROGRAM
+from autograd.distributed_join import DistributedJoin, distributed_owned_shards
+from training.optimizer_cross_worker import (
+    optimizer_state_digest, optimizer_worker_join, optimizer_worker_exchange, optimizer_worker_commit,
+    optimizer_worker_close, optimizer_worker_leave,
+)
+
+# the checkpoint record versions (autograd/distributed_checkpoint.mojo reads both): 1 without THE DATA POSITION, 2
+# with its three header words
+comptime DISTRIBUTED_RECORD_VERSION = 1
+comptime DISTRIBUTED_RECORD_VERSION_2 = 2
+comptime DISTRIBUTED_HEADER_WORDS = 13
+comptime DISTRIBUTED_HEADER_WORDS_2 = 16
 
 
 struct ProgramReplica[E: Exec & Movable & Deinitable](Movable):
@@ -250,6 +266,17 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
     var seed: UInt64
     var busy: Bool
     var usable: Bool
+    # lane dist-train (2026-12-07): THE DATA POSITION. `batch` is the first row of the next minibatch of epoch
+    # `epoch` (0: an epoch boundary); `carry_num` / `carry_den` the epoch's loss fold so far (autograd/loss_fold.mojo
+    # LossFold's num and den), so a fit resumed inside an epoch continues at that minibatch and its loss_curve word is
+    # the uninterrupted run's. Written by a periodic checkpoint (fit(checkpoint_every=)), kept by the checkpoint
+    # (record version 2, autograd/distributed_checkpoint.mojo).
+    var batch: Int
+    var carry_num: Float32
+    var carry_den: Float32
+    # lane dist-train: the membership of a cross-vendor Coordinator's group (autograd/distributed_join.mojo); not
+    # joined: the in-process fold, as before
+    var cross: DistributedJoin
 
     def __init__(out self, p: OpsProgram, trainable: List[Bool], devices: List[Int],
                  logical_shards: Int, cfg: OptimizerConfig, oi: List[Int], of: List[Float32],
@@ -278,6 +305,10 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
         self.seed = seed
         self.busy = False
         self.usable = True
+        self.batch = 0
+        self.carry_num = Float32(0)
+        self.carry_den = Float32(0)
+        self.cross = DistributedJoin()
 
     def ready(self) raises:
         if self.busy or not self.usable or len(self.workers) != len(self.devices):
@@ -331,8 +362,18 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
 
     def fit(mut self, srcs: List[CastIn], shapes: List[ShapeN], target: CastIn,
             loss_kind: Int, delta: Float32, epochs: Int, batch: Int, shuffle: Bool,
-            curve: FP) raises:
+            curve: FP, checkpoint_every: Int = 0, checkpoint_path: String = String("")) raises:
+        """Train `epochs` epochs (THE DATA POSITION: a program whose `batch` stands inside an epoch first finishes
+        that epoch, from that minibatch; the epoch counts as the call's first). Lane dist-train: with
+        `checkpoint_every` k > 0 the program is saved to `checkpoint_path` every k optimizer steps, at a minibatch
+        boundary (the atomic writer: a kill during a write leaves the previous file); load_distributed and fit
+        continue at the next minibatch with no step lost or repeated, on any device count (the same logical_shards:
+        the same bits). Joined to a Coordinator (autograd/distributed_join.mojo) each minibatch is one of its
+        rounds."""
         self.ready()
+        if checkpoint_every < 0 or (checkpoint_every > 0 and checkpoint_path.byte_length() == 0):
+            raise Error("ValueError: distributed fit: checkpoint_every must be >= 0, and a period needs "
+                        + "checkpoint_path")
         if epochs < 1 or batch < 1 or len(srcs) != self.program.n_in or len(shapes) != len(srcs):
             raise Error("distributed fit: invalid epochs, batch size or input count")
         var n = shapes[0].d[0]
@@ -350,11 +391,28 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
             raise Error("ValueError: distributed fit: a program with two outputs (the loss sum and its denominator) "
                         + "trains with loss='output'")
         var bs = min(n, batch)
+        var joined = self.cross.joined()
+        if joined:
+            # lane dist-train: every minibatch is one Coordinator round over ALL logical shards (each shard nonempty),
+            # and the Coordinator exchanges gradients, not loss denominators
+            if num_den:
+                raise Error("ValueError: a joined DistributedProgram trains the built-in losses; a two-output "
+                            + "program's denominator is not exchanged by the Coordinator")
+            var tail = n % bs
+            if bs < self.logical_shards or (tail != 0 and tail < self.logical_shards):
+                raise Error("ValueError: a joined DistributedProgram needs every minibatch to hold at least "
+                            + "logical_shards=" + String(self.logical_shards) + " rows (batch_size "
+                            + String(bs) + ", " + String(n) + " rows)")
+        if self.batch >= n:
+            raise Error("ValueError: distributed fit: the saved position (row " + String(self.batch)
+                        + ") is past the " + String(n) + " rows given; resume on the data that was trained")
         self.busy = True
         try:
             for rank in range(len(self.workers)):  # driver-loop: input residency
                 self.workers[rank].prepare(srcs, shapes, target, bs, loss_kind)
             var wp = rebind[MutPointer[ProgramReplica[Self.E], MutUntrackedOrigin]](self.workers.unsafe_ptr())
+            var owned_p = rebind[MutPointer[Int, MutUntrackedOrigin]](self.cross.owned.unsafe_ptr())
+            var since = 0  # optimizer steps since the last periodic checkpoint
             for e in range(epochs):  # driver-loop: epochs
                 for rank in range(len(self.workers)):  # driver-loop: native row permutations
                     epoch_order(wp[rank].executor.session.ex, shuffle, self.seed, self.epoch, n, wp[rank].indices)
@@ -362,25 +420,34 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
                 # built-in losses the numerator of a shard is rows x its mean and the denominator its rows
                 var epoch_fold = LossFold(not num_den, 0, Float32(0))
                 var start = 0
+                if e == 0 and self.batch > 0:
+                    # THE DATA POSITION: the epoch continues at its saved minibatch, its loss fold carried
+                    start = self.batch
+                    epoch_fold.num = self.carry_num
+                    epoch_fold.den = self.carry_den
                 while start < n:  # driver-loop: optimizer minibatches
                     var count = minibatch_rows(start, n, bs)
                     var shards = min(self.logical_shards, count)
                     # the built-in losses' total denominator is the minibatch's rows, known now; a two-output
                     # program's is learned shard by shard (final_scale after the last wave)
                     var fold = LossFold(not num_den, shards, Float32(0) if num_den else Float32(count))
-                    for rank in range(len(self.workers)):  # driver-loop: reset disjoint accumulators
-                        wp[rank].clear_totals()
+                    # the shards this process runs: all of them, or (joined) the ones it owns
+                    var todo = len(self.cross.owned) if joined else shards
+                    if not joined:
+                        for rank in range(len(self.workers)):  # driver-loop: reset disjoint accumulators
+                            wp[rank].clear_totals()
                     var base = 0
-                    while base < shards:  # driver-loop: fixed logical shard waves
-                        var active = min(len(self.workers), shards - base)
+                    while base < todo:  # driver-loop: fixed logical shard waves
+                        var active = min(len(self.workers), todo - base)
                         var failed = List[String](length=active, fill=String())
                         var fp = rebind[MutPointer[String, MutUntrackedOrigin]](failed.unsafe_ptr())
                         var step = self.step
                         var logical = self.logical_shards
                         def task(rank: Int) {imm wp, imm fp, imm base, imm start, imm count,
-                                             imm shards, imm loss_kind, imm delta, imm step, imm logical}:
+                                             imm shards, imm loss_kind, imm delta, imm step, imm logical,
+                                             imm joined, imm owned_p}:
                             try:
-                                var shard = base + rank
+                                var shard = owned_p[base + rank] if joined else base + rank
                                 var lo = count * shard // shards
                                 var hi = count * (shard + 1) // shards
                                 # Stream coordinates are logical, not physical.
@@ -399,26 +466,50 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
                         for rank in range(active):  # driver-loop: immutable logical left fold
                             # rows / count for the built-in losses (den_i = the shard's rows), as before
                             var den_i = wp[rank].den
-                            self.fold(rank, fold.weight[Self.E](den_i))
+                            if joined:
+                                # lane dist-train: the shard's weighted gradient into its slot of the round's reply
+                                self._send_shard(rank, base + rank, owned_p[base + rank], fold.weight[Self.E](den_i))
+                            else:
+                                self.fold(rank, fold.weight[Self.E](den_i))
                             if num_den:
                                 fold.add_sum(wp[rank].loss, den_i)
                                 epoch_fold.add_sum(wp[rank].loss, den_i)
                             else:
                                 epoch_fold.add_mean(wp[rank].loss, den_i)
+                        _ = len(failed)
                         base += active
-                    var tail_scale = fold.final_scale[Self.E]()
-                    if tail_scale != Float32(1):
-                        for rank in range(len(self.workers)):  # driver-loop: owned gradient ranges, 1 / D
-                            wp[rank].scale_totals(tail_scale)
+                    if joined:
+                        self._receive_total()
+                    else:
+                        var tail_scale = fold.final_scale[Self.E]()
+                        if tail_scale != Float32(1):
+                            for rank in range(len(self.workers)):  # driver-loop: owned gradient ranges, 1 / D
+                                wp[rank].scale_totals(tail_scale)
                     var lr = epoch_lr(self.cfg.lr, self.optimizer_ints[2], self.optimizer_ints[3],
                                       self.optimizer_floats[6], self.epoch)
                     for rank in range(len(self.workers)):  # driver-loop: sharded optimizer updates
                         wp[rank].update(self.cfg, self.step + 1, lr)
                     self.broadcast()
                     self.step += 1
+                    if joined:
+                        optimizer_worker_commit(self.cross.worker)  # THE STATE CHAIN: no parameter read
                     start += count
+                    since += 1
+                    if checkpoint_every > 0 and since >= checkpoint_every and start < n:
+                        # a periodic checkpoint inside the epoch: THE DATA POSITION is the next minibatch
+                        since = 0
+                        self.batch = start
+                        self.carry_num = epoch_fold.num
+                        self.carry_den = epoch_fold.den
+                        self._save_period(checkpoint_path)
                 curve[e] = epoch_fold.mean()
                 self.epoch += 1
+                self.batch = 0
+                self.carry_num = Float32(0)
+                self.carry_den = Float32(0)
+                if checkpoint_every > 0 and since >= checkpoint_every:
+                    since = 0
+                    self._save_period(checkpoint_path)  # the period ended on the epoch's last minibatch
             for rank in range(len(self.workers)):  # driver-loop: free call-scoped data
                 wp[rank].release_dataset()
         except err:
@@ -428,13 +519,205 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
             self.busy = False
             for rank in range(len(self.workers)):  # driver-loop: failed-call dataset owners
                 self.workers[rank].release_dataset()
+            if self.cross.joined():
+                optimizer_worker_close(self.cross.worker)
             raise err
         self.busy = False
+
+    def _save_period(mut self, path: String) raises:
+        """A periodic checkpoint at a minibatch boundary (every owner's update and the broadcast have run)."""
+        var ck = self.checkpoint()
+        _ = save_checkpoint(path, ck)
+
+    def checkpoint(mut self) raises -> Checkpoint:
+        """The complete portable state (autograd/distributed_checkpoint.mojo's record; moved here unchanged by lane
+        dist-train so a periodic checkpoint inside `fit` writes it without an import cycle), record version 2: the
+        header's three last words are THE DATA POSITION (the next minibatch's first row, the epoch's loss fold num
+        and den as float32 bits)."""
+        var ck = Checkpoint()
+        ck.section_kind = CKPT_SECTION_DISTRIBUTED_PROGRAM
+        ck.seed = self.seed
+        ck.t = self.step
+        ck.opt_kind = self.cfg.kind
+        ck.lr = self.cfg.lr
+        ck.beta1 = self.cfg.beta1
+        ck.beta2 = self.cfg.beta2
+        ck.eps = self.cfg.eps
+        ck.weight_decay = self.cfg.weight_decay
+        ck.momentum = self.cfg.momentum
+        ck.nesterov = self.cfg.nesterov
+        var p = self.program.copy()
+        var words = program_words(p)
+        # Header: version, logical shards, epoch, step, seed low/high, K,
+        # graph integer/float lengths, optimizer's four option integers,
+        # (version 2) the next minibatch's first row, the carried loss num / den bits.
+        ck.ext_ints = [Int64(DISTRIBUTED_RECORD_VERSION_2), Int64(self.logical_shards), Int64(self.epoch),
+                       Int64(self.step), Int64(self.seed & 0xffffffff), Int64(self.seed >> 32), Int64(len(p.params)),
+                       Int64(len(words[0])), Int64(len(words[1]))]
+        for k in range(4):  # small-loop(4: optimizer option words): metadata
+            ck.ext_ints.append(Int64(self.optimizer_ints[k]))
+        ck.ext_ints.append(Int64(self.batch))
+        ck.ext_ints.append(Int64(Int(bitcast[DType.uint32](self.carry_num))))
+        ck.ext_ints.append(Int64(Int(bitcast[DType.uint32](self.carry_den))))
+        for k in range(len(self.trainable)):  # driver-loop: parameter flags
+            ck.ext_ints.append(Int64(1) if self.trainable[k] else Int64(0))
+        for k in range(len(words[0])):  # driver-loop: serialized graph metadata
+            ck.ext_ints.append(words[0][k])
+        ck.ext_floats = self.optimizer_floats.copy()
+        for k in range(len(words[1])):  # driver-loop: graph float arguments
+            ck.ext_floats.append(words[1][k])
+        var total = 0
+        ck.offsets.append(0)
+        for j in range(len(p.params)):  # driver-loop: canonical tensor layout
+            total += p.param_shapes[j].count()
+            ck.offsets.append(total)
+            ck.names.append(String("p") + String(j))
+            ck.buf_initialized.append(self.trainable[j] and self.step > 0)
+        ck.param = List[Float32](length=total, fill=Float32(0))
+        ck.m_state = List[Float32](length=total, fill=Float32(0))
+        ck.v_state = List[Float32](length=total, fill=Float32(0))
+        var slots = optimizer_slots(self.cfg)
+        for j in range(len(p.params)):  # driver-loop: physical owners to canonical bytes
+            var off = ck.offsets[j]
+            self.workers[0].executor.session.ex.download(FP(unsafe_from_address=Int(ck.param.unsafe_ptr())) + off,
+                                                         self.workers[0].params[j], p.param_shapes[j].count())
+            var scalar_owner = -1
+            for rank in range(len(self.workers)):  # driver-loop: each owned slice once
+                var n = self.workers[rank].width[j]
+                if n == 0 or not self.trainable[j]:
+                    continue
+                scalar_owner = rank
+                var at = off + self.workers[rank].first[j]
+                if slots[0]:
+                    self.workers[rank].executor.session.ex.download(
+                        FP(unsafe_from_address=Int(ck.m_state.unsafe_ptr())) + at, self.workers[rank].states[j].s1, n)
+                if slots[1]:
+                    self.workers[rank].executor.session.ex.download(
+                        FP(unsafe_from_address=Int(ck.v_state.unsafe_ptr())) + at, self.workers[rank].states[j].s2, n)
+            if scalar_owner >= 0:
+                ck.ext_floats.append(self.workers[scalar_owner].states[j].pw1)
+                ck.ext_floats.append(self.workers[scalar_owner].states[j].pw2)
+                ck.ext_floats.append(self.workers[scalar_owner].states[j].mu_prod)
+            else:
+                ck.ext_floats.append(Float32(1))
+                ck.ext_floats.append(Float32(1))
+                ck.ext_floats.append(Float32(1))
+        return ck^
+
+    def _send_shard(mut self, rank: Int, slot: Int, shard: Int, weight: Float32) raises:
+        """Lane dist-train (joined): logical shard `shard`'s gradient on `rank`, times its fold weight (as `fold`
+        scales it), into reply slot `slot` (owned x n float32, parameter order). Logical shard 0 is sent as 0 + w g
+        (one accumulate onto the rank's zero buffer), the in-process fold's first word, so the Coordinator's fold
+        (first shard as it is) is the in-process one word for word."""
+        var wp = rebind[MutPointer[ProgramReplica[Self.E], MutUntrackedOrigin]](self.workers.unsafe_ptr())
+        var n = self.cross.n
+        var dst = FP(unsafe_from_address=Int(self.cross.send.unsafe_ptr())) + slot * n
+        var zero = self.cross.zeros[rank]
+        for j in range(len(self.program.params)):  # driver-loop: parameters
+            if not self.trainable[j]:
+                continue
+            var count = self.program.param_shapes[j].count()
+            var g = wp[rank].gradients[j]
+            var a = Args()
+            a.p0 = g
+            a.f0 = weight
+            wp[rank].executor.session.ex.launch[OP_SCALE](a, count)
+            if shard == 0:
+                var z = Args()
+                z.p0 = zero
+                z.p1 = g
+                wp[rank].executor.session.ex.launch[OP_AG_ACCUMULATE](z, count)
+            wp[rank].executor.session.ex.download(dst + self.cross.offsets[j], g, count)
+        _ = len(self.cross.send)
+
+    def _receive_total(mut self) raises:
+        """Lane dist-train (joined): the round (this process's shards sent, the Coordinator's ordered total back),
+        then every owner's range of the total uploaded into its accumulator, the in-process fold's result."""
+        var total = 0
+        try:
+            total = optimizer_worker_exchange(self.cross.worker, Int(self.cross.send.unsafe_ptr()))
+        except err:
+            optimizer_worker_close(self.cross.worker)
+            raise err
+        var tp = FP(unsafe_from_address=total)
+        for rank in range(len(self.workers)):  # driver-loop: optimizer slice owners
+            for j in range(len(self.program.params)):  # driver-loop: parameters
+                var n = self.workers[rank].width[j]
+                if not self.trainable[j] or n == 0:
+                    continue
+                self.workers[rank].executor.session.ex.upload(self.workers[rank].totals[j],
+                                                              tp + self.cross.offsets[j] + self.workers[rank].first[j], n)
+            self.workers[rank].executor.session.ex.sync()
+
+    def join(mut self, host: String, port: Int, shards: List[Int], name: String, vendor: String,
+             connect_timeout: Float64, timeout: Float64) raises:
+        """Lane dist-train: join a cross-vendor Coordinator's group as a Worker owning the logical shards `shards`
+        (autograd/distributed_join.mojo). The hello declares SHA-256 over the trainable parameters (read once from
+        rank 0) and the step count; blocks until the Coordinator admits its whole group. Placed once: the send
+        buffer and each rank's zero buffer."""
+        self.ready()
+        if self.cross.joined():
+            raise Error("RuntimeError: DistributedProgram: already joined a Coordinator; leave() first")
+        var owned = distributed_owned_shards(shards, self.logical_shards)
+        var offsets = List[Int]()
+        var n = 0
+        var largest = 1
+        var host_params = List[List[Float32]]()
+        var addresses = List[Int]()
+        var nbytes = List[Int]()
+        for j in range(len(self.program.params)):  # driver-loop: parameters (once a join)
+            if not self.trainable[j]:
+                offsets.append(-1)
+                continue
+            var count = self.program.param_shapes[j].count()
+            offsets.append(n)
+            n += count
+            largest = max(largest, count)
+            var data = List[Float32](length=count, fill=Float32(0))
+            self.workers[0].executor.session.ex.download(FP(unsafe_from_address=Int(data.unsafe_ptr())),
+                                                         self.workers[0].params[j], count)
+            host_params.append(data^)
+        for k in range(len(host_params)):  # driver-loop: the hello digest's tensors (once a join)
+            addresses.append(Int(host_params[k].unsafe_ptr()))
+            nbytes.append(4 * len(host_params[k]))
+        var state = optimizer_state_digest(addresses, nbytes, self.step)
+        _ = len(host_params)
+        var zeros = List[FP]()
+        for rank in range(len(self.workers)):  # driver-loop: optimizer slice owners (once a join)
+            zeros.append(self.workers[rank].executor.session.ex.alloc(largest))  # zero filled
+            self.workers[rank].executor.session.ex.sync()
+        try:
+            optimizer_worker_join(self.cross.worker, host, port, name, owned, self.logical_shards, vendor,
+                                  connect_timeout, timeout, n, state)
+        except err:
+            for rank in range(len(self.workers)):  # driver-loop: optimizer slice owners
+                self.workers[rank].executor.session.ex.free(zeros[rank])
+            raise err
+        self.cross.owned = owned^
+        self.cross.offsets = offsets^
+        self.cross.n = n
+        self.cross.send = List[Float32](length=len(self.cross.owned) * n, fill=Float32(0))
+        self.cross.zeros = zeros^
+
+    def leave(mut self) raises -> Int:
+        """Lane dist-train: end the membership after the Coordinator's last round; the rounds taken."""
+        if not self.cross.joined():
+            raise Error("RuntimeError: DistributedProgram: leave() without join()")
+        var rounds = optimizer_worker_leave(self.cross.worker)
+        self._drop_join()
+        return rounds
+
+    def _drop_join(mut self) raises:
+        for rank in range(len(self.cross.zeros)):  # driver-loop: optimizer slice owners
+            self.workers[rank].executor.session.ex.free(self.cross.zeros[rank])
+        self.cross = DistributedJoin()
 
     def close(mut self) raises:
         if self.busy:
             raise Error("distributed program is busy")
         self.usable = False
+        if self.cross.joined():
+            optimizer_worker_close(self.cross.worker)  # lane dist-train: drop the membership without reading
         for rank in range(len(self.workers)):  # driver-loop: native worker lifetimes
             self.workers[rank].close()
         self.workers.clear()
