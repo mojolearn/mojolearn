@@ -30,17 +30,13 @@ static int64_t misc_b2_check(int64_t scaler, const float *x, int64_t rows, int64
     int64_t shape[2] = {rows, cols};
     const int64_t *shapes[2] = {shape, shape};
     int64_t dtypes[2] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F32};
-    void *dsts[1] = {out};
-    int64_t dranks[1] = {1};
-    int64_t dshape[1] = {cap - 1};
-    const int64_t *dshapes[1] = {dshape};
-    int64_t ddtypes[1] = {MOJOLEARN_DTYPE_U8};
-    int64_t length = 0;
+    int64_t result = 0;
     memset(out, 0, (size_t)cap);
+    /* the report is a data-sized output kept in the RESULT (rt-classical: a dst for it is refused) */
     int64_t rc = mojolearn_function_call(misc_b_fn("check"), 4, keys, kinds, numbers, integers, texts, NULL, NULL,
-                                         with_fit ? 2 : 1, akeys, arrays, ranks, shapes, dtypes, 1, dsts, dranks,
-                                         dshapes, ddtypes, NULL, 0, &length);
-    if (rc == 0 && length >= 0 && length < cap) out[length] = '\0';
+                                         with_fit ? 2 : 1, akeys, arrays, ranks, shapes, dtypes, 0, NULL, NULL, NULL,
+                                         NULL, NULL, 0, &result);
+    if (rc == 0) rc = misc_b_result_text(result, out, cap);
     return rc;
 }
 
