@@ -25,7 +25,7 @@
 /* rt-cnn: the part died (exit 139) on the C smoke of cfcc7709c5 with nothing printed (every check before it passes
    silently), so each step names itself on stdout (line-buffered by main) before it runs: the last line printed is
    the step that crashed */
-#define NNSCVI_STEP(what) printf("capi_smoke: p3nnscvi step %s\n", what)
+#define NNSCVI_STEP(what) (printf("capi_smoke: p3nnscvi step %s\n", what), fflush(stdout))
 
 enum { NNSCVI_N = MOJOLEARN_CONFORMANCE_ROWS, NNSCVI_D = MOJOLEARN_CONFORMANCE_COLS, NNSCVI_K = 2,
        NNSCVI_Q_LATENT = 1, NNSCVI_Q_ELBO = 4, NNSCVI_Q_RECONSTRUCTION = 5, NNSCVI_Q_SAVE = 10 };
@@ -148,7 +148,11 @@ static void nnscvi_fit_case(void) {
                                           MOJOLEARN_DTYPE_F32, 0, 0, MOJOLEARN_OP_TRANSFORM, fitted, NNSCVI_N,
                                           NNSCVI_K, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL, NULL, NULL);
         CHECK(rc == 0, "SCVI.fit_transform: %s", last_error());
+        /* leftovers-a: the crash of dcb495ca05 followed "fit_transform and latent": this line tells the fit (above)
+           from the first latent query (an admit query with one of its two declared arrays) */
+        NNSCVI_STEP("fit_transform returned; latent query");
         CHECK(nnscvi_latent(ft, et, latent) == 0, "get_latent_representation: %s", last_error());
+        NNSCVI_STEP("latent returned");
         CHECK(memcmp(fitted, latent, sizeof latent) == 0, "fit_transform differs from the fitted latent mean");
         for (int i = 0; i < NNSCVI_N * NNSCVI_K; i++) CHECK(isfinite(latent[i]), "latent[%d] is not finite", i);
         mojolearn_member_free(ft, et);
