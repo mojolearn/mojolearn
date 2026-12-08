@@ -25,6 +25,7 @@ optimizers (a handful), the bodies over the given words; no allocation after the
 the lists keep their capacity).
 """
 from sequence.ops import FP, Args, ld, st, mul
+from checks.numerics import ftz, identical_div
 from core.host_parallel import host_parallelize
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -117,6 +118,8 @@ def _unscale_words(mut s: AmpScaler, grads: List[Int], counts: List[Int]) raises
         s.scratch[k] = s.cell[k]
     s.scratch[AMP_CELL_FOUND] = Float32(0.0)
     var cell = FP(unsafe_from_address=Int(s.scratch.unsafe_ptr()))
+    # audit-amp: 1 / scale once a call (op_amp_unscale's own expression), not once a word
+    var inv = ftz(identical_div(Float32(1.0), s.scratch[AMP_CELL_SCALE]))
     for j in range(len(grads)):  # driver-loop: over the optimizer's gradient tensors
         var n = counts[j]
         if n <= 0:
@@ -124,6 +127,8 @@ def _unscale_words(mut s: AmpScaler, grads: List[Int], counts: List[Int]) raises
         var a = Args()
         a.p0 = FP(unsafe_from_address=grads[j])
         a.p1 = cell
+        a.f0 = inv
+        a.i1 = 1
         var split = _split(n)
         var chunk = split[1]
 

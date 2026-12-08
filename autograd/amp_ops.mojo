@@ -139,13 +139,18 @@ def op_amp_round(t: Int, a: Args):
 @always_inline
 def op_amp_unscale(t: Int, a: Args):
     """p0 the gradients (in place), p1 the cell: the flag is set by any non-finite word (read as it is stored,
-    before the product), then the word times 1 / scale (left as it is when that is 1)."""
+    before the product), then the word times 1 / scale (left as it is when that is 1). audit-amp: i1 != 0 gives
+    1 / scale in f0, made once by a caller that holds the scale on the host (autograd/amp_scaler.mojo), so a
+    host pass makes no division a word; on the device the scale is the cell's (no read back) and each thread
+    divides once."""
     var g = a.p0.unsafe_load(t)
     var bits = bitcast[DType.uint32](g)
     if (bits & UInt32(0x7F800000)) == UInt32(0x7F800000):
         # every thread that sees one stores the same 1.0: a benign race
         a.p1.unsafe_store(AMP_CELL_FOUND, Float32(1.0))
-    var inv = ftz(identical_div(Float32(1.0), a.p1.unsafe_load(AMP_CELL_SCALE)))
+    var inv = a.f0
+    if a.i1 == 0:
+        inv = ftz(identical_div(Float32(1.0), a.p1.unsafe_load(AMP_CELL_SCALE)))
     if inv != Float32(1.0):
         st(a.p0, t, mul(ld(a.p0, t), inv))
 
