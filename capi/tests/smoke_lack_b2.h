@@ -153,14 +153,18 @@ static void lackb2_mlb(void) {
     int64_t result = lackb2_result(family, state, MOJOLEARN_OP_INVERSE_TRANSFORM, -1, yt, 2, 3, NULL, 0.0, 0);
     CHECK(result > 0, "MultiLabelBinarizer.inverse_transform refused: %s", last_error());
     if (result > 0) {
-        int32_t codes[3] = {-1, -1, -1};
+        /* the class-coded field answers the LABELS themselves since ABI 14 (lane core-labels-out 2ebb5c4eee: the core
+           decodes a class-coded RESULT field of a labelled fit), Python's [(1, 3), (2,)]: read as float64 (the core
+           converts), not as int32 codes (rt-classical: it needed 24 bytes for the 3 labels) */
+        double got[3] = {-1, -1, -1};
         int64_t rows_n[2] = {-1, -1};
         int64_t rows = -1, bytes = -1, dtype = -1;
-        OK(mojolearn_result_get(result, "labels", codes, (int64_t)sizeof codes, -1, &rows, &bytes, &dtype));
+        OK(mojolearn_result_get(result, "labels", got, (int64_t)sizeof got, MOJOLEARN_DTYPE_F64, &rows, &bytes,
+                                &dtype));
         OK(mojolearn_result_get(result, "counts", rows_n, (int64_t)sizeof rows_n, -1, &rows, &bytes, &dtype));
-        CHECK(codes[0] == 0 && codes[1] == 2 && codes[2] == 1 && rows_n[0] == 2 && rows_n[1] == 1,
-              "MultiLabelBinarizer.inverse_transform codes %d %d %d counts %lld %lld, want 0 2 1 / 2 1", codes[0],
-              codes[1], codes[2], (long long)rows_n[0], (long long)rows_n[1]);
+        CHECK(got[0] == 1.0 && got[1] == 3.0 && got[2] == 2.0 && rows_n[0] == 2 && rows_n[1] == 1,
+              "MultiLabelBinarizer.inverse_transform labels %g %g %g counts %lld %lld, want 1 3 2 / 2 1", got[0],
+              got[1], got[2], (long long)rows_n[0], (long long)rows_n[1]);
         OK(mojolearn_result_free(result));
     }
     OK(mojolearn_member_free(family, state));
