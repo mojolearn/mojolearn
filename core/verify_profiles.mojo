@@ -212,8 +212,11 @@ def verify_graph(vendor: String, expect_path: String, out_path: String, as_json:
     found errors. `vendor` (the old required --vendor) must name this library's vendor (the old assertion)."""
     var here = member_used_vendor_name(MEMBER_ROUTE_VENDOR)
     if vendor.byte_length() > 0 and vendor != here:
-        raise Error("ValueError: " + _WORDS + "verify-graph: --vendor " + vendor + ", and this library's vendor is "
-            + here)
+        # the old run_checks asserted the vendor inside its try: every case cannot_run, exit 4; nothing runs
+        var refused = List[String]()
+        refused.append(String("GRAPH ") + here + " cannot run: --vendor " + vendor + ", and this library's vendor is "
+            + here + " exit 4")
+        return _answer(refused, 4, String(""))
     var family: List[String] = [String("Session"), String("Program")]
     var lanes = profile_lanes(String("graph."), family)
     var outcomes = verify_outcomes_selected(lanes, 0, 1)

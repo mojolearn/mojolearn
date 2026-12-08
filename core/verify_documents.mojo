@@ -615,18 +615,21 @@ def verify_cross_check(scope: String, lanes_text: String, library: String, as_js
                 if k > 0:
                     asked += ","
                 asked += verify_lane_name(k)
-        var r = run_selection(asked, String(""), scope == "quick", 1, False)
+        # the selection first (nothing run), then the CPU column's answer, then this column's run: a missing or wrong
+        # CPU library is said before any lane runs here
+        var chosen = verify_select(_csv(asked), String(""), scope == "quick")
         var names = String("")
-        for i in range(len(r.lanes)):  # small-loop(the lanes compared)
+        for i in range(len(chosen)):  # small-loop(the lanes compared)
             if i > 0:
                 names += ","
-            names += verify_lane_name(r.lanes[i])
+            names += verify_lane_name(chosen[i])
         var path = _library_path(library)
         if path.byte_length() == 0:
             lines.append(String("the CPU column's library was not found (library=, or MOJOLEARN_LIB_DIR), so the GPU "
                 + "side cannot be compared"))
             return _answer(lines, EXIT_CANNOT_RUN, String(""))
         var cpu_text = _cpu_column_document(path, names)
+        var r = run_selection(names, String(""), False, 1, False)
         var cd = JsonDoc()
         var cr = _parse_document(cpu_text, cd, String("the CPU column's document"))
         var cells = json_member(cd, cr, String("cells"))
