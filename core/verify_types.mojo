@@ -178,6 +178,13 @@ struct VerifyCall(Copyable, Movable):
     # placeholder, whose value no output reads); False for every call of every other lane (the first array given).
     # Written by the generator from a call's "tamper": true (WIRING W-VC2).
     var tamper: Bool
+    # lane parity-large-c (G16, the verify-graph control-checkpoint cases): MORE PRODUCTS of this call, each kept after
+    # its own product as one more entry of the run's product list (core/core_verify.mojo `_run_lane_call`, `_pick`):
+    # "made:<k>" the k-th state the call made (Session.load_control's condition 1 and otherwise 2), "field:<name>" the
+    # first integer word of its RESULT field <name> (load_control's restored optimizer id; 0 when absent). Later calls'
+    # `ref_calls` / `on_call` index that product list (equal to the call index while no call keeps picks). Written by
+    # the generator from a call's "also" (WIRING, tools/ops/gen_verify_table.py).
+    var keep_picks: List[String]
 
     def __init__(out self, var method: String):
         self.method = method^
@@ -191,6 +198,7 @@ struct VerifyCall(Copyable, Movable):
         self.digest = False
         self.on_call = -1
         self.tamper = False
+        self.keep_picks = List[String]()
 
 
 struct VerifyLane(Movable):

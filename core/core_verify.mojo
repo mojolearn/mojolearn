@@ -933,12 +933,46 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
         var bumped = _run_method(target, vc.method, keys, values, own, tampered, lane.bump)
         _ = len(own)  # the call read these bytes through its words
         outs.append(-bumped.made[0] if len(bumped.made) > 0 else _first_word(bumped.kept))
+        _keep_picks(lane, c, bumped, outs)
         return bumped^
     var done = _run_method(target, vc.method, keys, values, vc.arrays, tampered, lane.bump)
     # a state a call made is kept NEGATED (its handle), a tensor id as it is: `_product_value` gives the one an
     # ESTIMATOR value (a Program handed to Session.run / gradcheck), the other an INT (lane nn1b)
     outs.append(-done.made[0] if len(done.made) > 0 else _first_word(done.kept))
+    _keep_picks(lane, c, done, outs)
     return done^
+
+
+def _keep_picks(lane: VerifyLane, c: Int, done: _CallDone, mut outs: List[Int]) raises:
+    """Lane parity-large-c (G16): call `c`'s further products (VerifyCall.keep_picks), each appended to `outs` after the
+    call's own product: "made:<k>" the k-th state it made (negated, as a product state), "field:<name>" the first integer
+    word of its RESULT field <name> (0 when the call answered no such field). Nothing for a call without picks (every
+    lane but the control-checkpoint ones): one len() per call."""
+    ref picks = lane.calls[c].keep_picks
+    for p in range(len(picks)):  # small-loop(the call's kept picks: a few)
+        if picks[p].startswith("made:"):
+            var k = atol(String(picks[p][byte=5:]))
+            if k < 0 or k >= len(done.made):
+                raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " made "
+                    + String(len(done.made)) + " states, not a state " + String(k))
+            outs.append(-done.made[k])
+        elif picks[p].startswith("field:"):
+            var name = String(picks[p][byte=6:])
+            var word = 0
+            for f in range(len(done.kept)):  # small-loop(the call's RESULT fields: a handful)
+                if done.kept[f].name != name:
+                    continue
+                var at = Int(done.kept[f].data.unsafe_ptr())
+                if done.kept[f].dtype == MEMBER_I64 and len(done.kept[f].data) >= 8:
+                    word = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[])
+                elif done.kept[f].dtype == MEMBER_I32 and len(done.kept[f].data) >= 4:
+                    word = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[])
+                _ = len(done.kept[f].data)  # read through `at` above
+                break
+            outs.append(word)
+        else:
+            raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " keeps '" + picks[p]
+                + "': a pick is made:<k> or field:<name>")
 
 
 def _lane_or_peer_call(lane: VerifyLane, c: Int, digested: Bool, handle: Int, held: List[Int], mut outs: List[Int],
