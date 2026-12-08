@@ -117,23 +117,6 @@ def member_present_y_role(e: SchemaEstimator, named: Bool, operation: Int, fit_o
     classes = MEMBER_CLASSES_LABELS
 
 
-def member_present_y_role_known(fit_inputs: Int, y_raw: Bool, y_given: Bool) -> Int:
-    """`member_present_y_role` for the PLAIN fit (FIT, fit_output 0) from its schema inputs read once at construction
-    (MemberSchemaRecord.fit_inputs; lane audit-move-c, CARE: a fit given y as held paid a schema lookup and a method
-    scan per fit, where the old call path read one Bool, `record.y_labels`). Bit tests only. The routed `classes`
-    word, or MEMBER_CLASSES_GIVEN when this cannot decide (inputs unknown, or the codes-only refusal, whose words
-    `member_present_y_role` writes)."""
-    if not y_given or y_raw:
-        return 0
-    if fit_inputs < 0:
-        return MEMBER_CLASSES_GIVEN
-    if (fit_inputs & SCHEMA_INPUT_Y_CODES) == 0:
-        return 0  # targets: cast by the core, an integer y included
-    if (fit_inputs & SCHEMA_INPUT_Y_LABELS) == 0:
-        return MEMBER_CLASSES_GIVEN  # the codes-only refusal: the full routing raises it in its words
-    return MEMBER_CLASSES_LABELS
-
-
 def member_present_text_coded(record: MemberSchemaRecord, operation: Int, query: Int, role: Int) -> Bool:
     """A class-coded output of a fit on TEXT labels: written as the labels themselves (a TEXT RESULT field), never as
     class indices an adapter maps through classes_ (NOT_IN_CORE row 5). The method's role says class codes; or a

@@ -82,8 +82,9 @@ from core.member_state_table import member_state_keep_owned
 from core.member_schema_types import SchemaEstimator
 from core.member_families import MEMBER_FAMILY_CAUSAL
 from core.member_schema_cache import schema_estimator_ref
-from core.member_present import member_present_take_y_matrix, member_present_y_role, member_present_y_role_known
-from core.member_labels import MEMBER_CLASSES_GIVEN
+from core.member_present import member_present_take_y_matrix, member_present_y_role
+from core.member_labels import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
+from core.member_schema_types import SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_Y_LABELS
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.meta_admit import meta_admit_release, MetaAdmitFit
 from core.meta_admit_named import meta_admit_renews, meta_admit_renew
@@ -341,6 +342,23 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
             pass
         raise error^
     return handle
+
+
+def _y_role_known(fit_inputs: Int, y_raw: Bool, y_given: Bool) -> Int:
+    """core/member_present.mojo `member_present_y_role` for the PLAIN fit (FIT, fit_output 0) from its schema inputs
+    read once at construction (MemberSchemaRecord.fit_inputs; lane audit-move-c, CARE: a fit given y as held paid a
+    schema lookup and a method scan per fit, where the old call path read one Bool, `record.y_labels`). Bit tests only.
+    The routed `classes` word, or MEMBER_CLASSES_GIVEN when this cannot decide (inputs unknown, or the codes-only
+    refusal, whose words `member_present_y_role` writes)."""
+    if not y_given or y_raw:
+        return 0
+    if fit_inputs < 0:
+        return MEMBER_CLASSES_GIVEN
+    if (fit_inputs & SCHEMA_INPUT_Y_CODES) == 0:
+        return 0  # targets: cast by the core, an integer y included
+    if (fit_inputs & SCHEMA_INPUT_Y_LABELS) == 0:
+        return MEMBER_CLASSES_GIVEN  # the codes-only refusal: the full routing raises it in its words
+    return MEMBER_CLASSES_LABELS
 
 
 def _dict_entry(v: SchemaValue, key: String) -> Int:
@@ -621,7 +639,7 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
         if operation == MEMBER_OP_FIT and call.fit_output == 0:
             # lane audit-move-c (CARE): the plain fit is routed by bit tests on the inputs its record read at
             # construction; the schema lookup and the method scan below only when those cannot decide
-            classes = member_present_y_role_known(entry[].record.fit_inputs, entry[].record.y_raw, call.y.supplied())
+            classes = _y_role_known(entry[].record.fit_inputs, entry[].record.y_raw, call.y.supplied())
         if classes != MEMBER_CLASSES_GIVEN:
             pass
         elif index >= 0:
