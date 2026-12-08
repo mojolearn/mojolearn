@@ -232,6 +232,8 @@ def mi_write_labels(labels: Int, label_dtype: Int, dims: List[Int], header: List
     var cls = mi_header_class(header)
     if cls == MI_HDR_NONE:
         raise Error("TypeError: write_nifti: like is not an image read from a NIfTI file (it holds no header)")
+    if len(affine) != 16:  # every converter below reads 16 words unchecked
+        raise Error("TypeError: write_nifti: like's affine holds " + String(len(affine)) + " values, not a 4 x 4")
     var gz = mi_ends_with(path, ".gz")
     if mi_ends_with(path, ".nii") or mi_ends_with(path, ".nii.gz"):
         if cls == MI_HDR_NIFTI1 or cls == MI_HDR_NIFTI2:
