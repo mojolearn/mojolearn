@@ -89,8 +89,11 @@ from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALU
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import SchemaAttributeRead, schema_attribute_find, schema_attribute_read
 from core.result_store import ResultArray
-from core.fn_entry_kit import fields_mint, field_bytes
-from core.device_plan import device_plan_enter, device_plan_exit, DEVICE_PLAN_WORKER, DEVICE_PLAN_CHOLESKY
+from core.fn_entry_kit import fields_mint, field_bytes, field_i64, field_vector
+from core.device_plan import (
+    device_plan_enter, device_plan_exit, device_plan_ranks_take, device_plan_log_take, DEVICE_PLAN_WORKER,
+    DEVICE_PLAN_CHOLESKY,
+)
 from core.parallel_plan_run import PLAN_VENDOR_REFUSAL, plan_mode_admitted
 from core.parallel_classical_plan import pc_devices_admit
 from core.mode_answer import MODE_FAMILY_LINALG, MODE_FAMILY_KERNEL, MODE_FAMILY_TSA
@@ -120,12 +123,14 @@ comptime PC_FN_SOLVE_CHOLESKY = 15
 comptime PC_FN_FIT_KERNEL_METHOD = 16
 comptime PC_FN_APPLY_KERNEL_METHOD = 17
 comptime PC_FN_TRANSFORM_RBF_SAMPLER = 18
-comptime PC_FN_OPERATION_COUNT = 19
+#: old-python-tools G4 (2026-12-08): the device plans' placement record (no estimator; see `_device_plan_log`)
+comptime PC_FN_DEVICE_PLAN_LOG = 19
+comptime PC_FN_OPERATION_COUNT = 20
 comptime PC_FN_ADDRESSES = 4
 comptime PC_FN_INTS = 16
 comptime PC_FN_FLOATS = 1
 #: The operation list a later tool reads (code, public name, the float words' parameter).
-comptime PC_FN_OPERATIONS = "0 fit_logistic -;1 fit_exponential_smoothing -;2 fit_gram_estimator -;3 fit_arima -;4 fit_kmeans -;5 fit_coordinate_descent -;6 fit_svm -;7 predict_svm -;8 fit_gaussian_process -;9 predict_gaussian_process -;10 fit_dbscan -;11 fit_gaussian_mixture -;12 predict_gaussian_mixture -;13 fit_hdbscan -;14 fit_cholesky -;15 solve_cholesky -;16 fit_kernel_method -;17 apply_kernel_method -;18 transform_rbf_sampler -"
+comptime PC_FN_OPERATIONS = "0 fit_logistic -;1 fit_exponential_smoothing -;2 fit_gram_estimator -;3 fit_arima -;4 fit_kmeans -;5 fit_coordinate_descent -;6 fit_svm -;7 predict_svm -;8 fit_gaussian_process -;9 predict_gaussian_process -;10 fit_dbscan -;11 fit_gaussian_mixture -;12 predict_gaussian_mixture -;13 fit_hdbscan -;14 fit_cholesky -;15 solve_cholesky -;16 fit_kernel_method -;17 apply_kernel_method -;18 transform_rbf_sampler -;19 device_plan_log -"
 
 comptime PR_FN_ABI = "mojolearn.parallel.resample.v1"
 comptime PR_FN_BOOTSTRAP = 0
@@ -982,18 +987,59 @@ def _fit_es(a: _IP, q: _IP, devices: List[Int]) raises:
     _fit_planned(entry, MemberMatrix(), MemberMatrix(), MemberMatrix(), devices, _COOPERATIVE)
 
 
+# ---- the placement record (old-python-tools G4, 2026-12-08)
+
+
+def _device_plan_log() raises -> Int:
+    """The old bindings' `device_plan_log()` -> (plans, ranks) (bindings/device_plan_binding_pack.mojo
+    `device_plan_log_binding` at 78147d0095), served by the core: `ranks` is the number of distinct owner ranks whose
+    device an owner loop opened under a bound plan since the last take (core/device_plan.mojo `used`: the devices,
+    logical or physical, that received work), `plan_sizes` / `plan_devices` the plans bound since the last take, in
+    order (plan i is the next plan_sizes[i] entries of plan_devices). Both records are cleared, in the old order
+    (ranks, then the plans). The device plan is ONE table per library (a SharedSlot), so this reads the work of every
+    multi-GPU entry of the library (parallel_classical, parallel_ensemble, ...), as the old per-binding take did per
+    binding. Read by tools/dev/multi_gpu_checks.py `ranks_take` (its `plan` witness). Once per call: 64 rank flags
+    and the log's words; no estimator, no device, no floating-point value."""
+    var ranks = device_plan_ranks_take()
+    var plans = device_plan_log_take()
+    var n_plans = len(plans)
+    var total = 0
+    for i in range(n_plans):  # driver-loop: over the logged plans
+        total += len(plans[i])
+    var sizes = field_bytes(n_plans, MEMBER_I64)
+    var ids = field_bytes(total, MEMBER_I64)
+    var sp = _I64P(unsafe_from_address=Int(sizes.unsafe_ptr()))
+    var ip = _I64P(unsafe_from_address=Int(ids.unsafe_ptr()))
+    var at = 0
+    for i in range(n_plans):  # driver-loop: over the logged plans
+        sp[i] = Int64(len(plans[i]))
+        for r in range(len(plans[i])):  # driver-loop: over a logged plan's ranks
+            ip[at] = Int64(plans[i][r])
+            at += 1
+    var fields = List[ResultArray]()
+    fields.append(field_vector(String("plan_sizes"), MEMBER_I64, n_plans, sizes^))
+    fields.append(field_vector(String("plan_devices"), MEMBER_I64, total, ids^))
+    fields.append(field_i64(String("ranks"), ranks))
+    return fields_mint(fields^)
+
+
 # ---- the entries
 
 
 def parallel_classical_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                                    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The 19 drivers that take an estimator (module note); answers 0, or the minted RESULT, in the result word."""
+    """The 19 drivers that take an estimator (module note), and operation 19 the device plans' placement record
+    (`_device_plan_log`); answers 0, or the minted RESULT, in the result word."""
     try:
         if (na != PC_FN_ADDRESSES or np != PC_FN_INTS or nf != PC_FN_FLOATS or aa == 0 or pp == 0 or ff == 0
                 or result == 0):
             raise Error("RuntimeError: parallel_classical function entry: the request layout differs")
         if operation < 0 or operation >= PC_FN_OPERATION_COUNT:
             raise Error("RuntimeError: unknown parallel_classical function " + String(operation))
+        if operation == PC_FN_DEVICE_PLAN_LOG:
+            # no estimator and no devices: the placement record only (`_device_plan_log`)
+            _IP(unsafe_from_address=result)[] = _device_plan_log()
+            return 0
         var a = _IP(unsafe_from_address=aa)
         var q = _IP(unsafe_from_address=pp)
         var devices = _devices(a[_A_DEV], q[_I_NDEV])

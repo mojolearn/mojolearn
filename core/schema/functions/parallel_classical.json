@@ -531,6 +531,24 @@
         {"name": "result", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The random Fourier features, (n_samples, n_components)."}
       ],
       "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 5, "text": "TypeError: requires mojolearn.RBFSampler"}, "verify_none": "It reads a fitted estimator state a function case cannot make: its lane is owed with the case form of capi/tests/function_estimator_cases_p1a.json."}
+    },
+    {
+      "name": "device_plan_log",
+      "python": "bindings/device_plan_binding_pack.mojo device_plan_log_binding",
+      "doc": "The placement record of the multi-GPU functions since the last call, then cleared: the device lists of the plans they ran under and the number of distinct devices that received work. A run spread over two GPUs reports two.",
+      "signature": [],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
+      "entry": {"table": "mojolearn.parallel.classical.v1", "operation": 19, "host": "core/parallel_classical_fn_entry.mojo parallel_classical_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 16, "floats": 1},
+      "entry_result": true,
+      "dims": {},
+      "arrays": [], "params": [],
+      "outputs": [
+        {"name": "plan_sizes", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The number of devices of each plan bound since the last call, in order."},
+        {"name": "plan_devices", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The devices of those plans, concatenated: plan i is the next plan_sizes[i] entries."},
+        {"name": "ranks", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The number of distinct devices (logical or physical) that received work under a plan since the last call, rank 0."}
+      ],
+      "note": "Lane old-python-tools G4 (2026-12-08): the old binding modules' device_plan_log() -> (plans, ranks) (bindings/device_plan_binding_pack.mojo device_plan_log_binding at 78147d0095), served by the core: core/parallel_classical_fn_entry.mojo _device_plan_log over core/device_plan.mojo device_plan_ranks_take / device_plan_log_take. The fit functions return their estimator, so the record is its own call on the same table; the plan table is one per library, so it covers every multi-GPU entry (parallel_ensemble's too). The CPU library binds no plan and answers an empty record. Read by tools/dev/multi_gpu_checks.py ranks_take (the plan witness).",
+      "conformance": {"verify_none": "It reads and clears process state (the placement record of earlier calls): two equal calls answer differently."}
     }
   ]
 }

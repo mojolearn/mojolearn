@@ -37,8 +37,10 @@ THE FAULT ARM, two kinds (the `fault` column of UNITS):
           the verdict can read DIFFER; it does NOT show that a device-level defect would be caught. Say so in any
           report. A device-level fault for the cooperative drivers needs a native switch: none exists today.
 
-PLACEMENT WITNESS (the `witness` column): `plan` units read the device-plan work counter of every loaded binding
-(`device_plan_log()` -> (plans, ranks), core/device_plan.mojo `used`) after the multi arm; fewer than two ranks is a
+PLACEMENT WITNESS (the `witness` column): `plan` units read the core library's device-plan work counter
+(`mojolearn_capi.parallel_classical.device_plan_log()` -> (plan_sizes, plan_devices, ranks), served by
+core/parallel_classical_fn_entry.mojo `_device_plan_log` over core/device_plan.mojo `used`; one plan table per library,
+so it covers every multi-GPU entry) after the multi arm; fewer than two ranks is a
 FAIL ("spread"), as in tools/logical_shard_identity.py. `seen` units record the count and print it but are judged
 only under --strict-spread, because their split rule against these fixture sizes has not been read. `none` units
 have no counter in the caller's process (their shards run in worker processes); for the shift units the fault arm
@@ -758,7 +760,7 @@ def unit_verdict(name, arms, n_devices, want_fault=True, strict_spread=False):
     if witness == "plan" or (strict_spread and witness == "seen"):
         if type(ranks) is not int:
             why = arms["multi"].get("rank_errors") or []
-            return ("FAIL", "multi: no rank record (no loaded binding reports the device-plan work counter)%s"
+            return ("FAIL", "multi: no rank record (parallel_classical.device_plan_log gave no rank count)%s"
                     % (("; " + one_line(why[0])) if why else ""), digests)
         if ranks < MIN_SPREAD:
             return ("FAIL", "multi spread its work over %d rank(s), not >= %d: a trivial match" % (ranks, MIN_SPREAD),
@@ -795,35 +797,28 @@ def check_line(name, verdict, reason, digests, ranks=None):
 
 
 # ---------------------------------------------------------------------------------------------------- WORKER
-def ranks_take(modules, errors=None):
-    """The ranks that received work since the last take, over every loaded binding (`device_plan_log()` ->
-    (plans, ranks)); the record is cleared. None when no loaded binding reports ranks. As
-    tools/logical_shard_identity.py `ranks_take`.
-    old-python-tools (2026-12-08): GAP. `device_plan_log` was an attribute of the old package's binding modules; the
-    adapter over the C library exposes no device-plan work counter, so this returns None and every `plan` unit
-    (and `seen` under --strict-spread) is judged FAIL "no rank record" until the core serves the counter."""
-    best = None
-    seen = set()
-    for module in list(modules.values()):
-        if id(module) in seen:
-            continue
-        seen.add(id(module))
-        try:
-            log = getattr(module, "device_plan_log", None)
-        except Exception:
-            continue
-        if not callable(log):
-            continue
-        try:
-            got = log()
-        except Exception as error:
-            if errors is not None:
-                errors.append(one_line("%s.device_plan_log: %s: %s" % (getattr(module, "__name__", "?"),
-                                                                        type(error).__name__, error)))
-            continue
-        if isinstance(got, tuple) and len(got) == 2 and type(got[1]) is int:
-            best = got[1] if best is None else max(best, got[1])
-    return best
+def ranks_take(errors=None):
+    """The ranks that received work since the last take (the core's `parallel_classical.device_plan_log()` ->
+    (plan_sizes, plan_devices, ranks)); the record is cleared. None when the call fails (its one-line reason appended
+    to `errors`). As tools/logical_shard_identity.py `ranks_take`.
+    old-python-tools G4 (2026-12-08): was a scan of every loaded old binding module's `device_plan_log` attribute
+    (one plan per DSO); the C library has one plan table, served by one function."""
+    try:
+        from mojolearn_capi.parallel_classical import device_plan_log
+        got = device_plan_log()
+    except Exception as error:
+        if errors is not None:
+            errors.append(one_line("parallel_classical.device_plan_log: %s: %s" % (type(error).__name__, error)))
+        return None
+    ranks = got[-1] if isinstance(got, (tuple, list)) and len(got) == 3 else None
+    if hasattr(ranks, "reshape"):
+        ranks = ranks.reshape(-1)[0].item() if ranks.size == 1 else None
+    if type(ranks) is not int:
+        if errors is not None:
+            errors.append(one_line("parallel_classical.device_plan_log answered %r, not (sizes, devices, ranks)"
+                                   % (got,)))
+        return None
+    return ranks
 
 
 def worker(name, arm, devices, out_path):
@@ -836,12 +831,12 @@ def worker(name, arm, devices, out_path):
         import mojolearn_capi as ml
         doc.update(column=ml.column(),mojolearn_version=getattr(ml, "__version__", None), mojolearn_file=ml.__file__)
         fx = fixture(np, 1000 + unit_names().index(name), rows=rows, fault=(arm == "fault" and fault == "input"))
-        ranks_take(sys.modules)  # clear what the imports recorded
+        ranks_take()  # clear what the imports recorded
         for part, value in recipe(ml, np, fx, tuple(devices)):
             for leaf, array in flatten(np, part, value):
                 doc["parts"].append(dict(name=leaf, **part_digest(np, array)))
         rank_errors = []
-        doc["ranks"] = ranks_take(sys.modules, rank_errors)
+        doc["ranks"] = ranks_take(rank_errors)
         if rank_errors:
             doc["rank_errors"] = rank_errors[:4]
     except Exception as error:  # fail closed: recorded, judged FAIL
