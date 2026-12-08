@@ -405,20 +405,13 @@ classdef Model < handle
         end
 
         function saved = save_state(obj)
-            % saved = m.save_state(): the fitted state's blocks as plain MATLAB data (a struct a MAT file holds) for
-            % mojolearn.Model.restore_state; for an estimator without a model file.
-            h = obj.live();
-            [blocks, classes] = mojolearn.internal.mojolearn_mex('export', h, obj.Family);
+            % saved = m.save_state(): the state as the core's ONE blob (ABI 14, core-state row 15: mojolearn_state_save,
+            % fitted or not) in a struct a MAT file holds, for mojolearn.Model.restore_state.
             saved = struct();
             saved.estimator = obj.Estimator;
             saved.params = obj.Params;
-            saved.blocks = blocks;
-            saved.classes = classes;
-            saved.label_form = obj.LabelForm;
-            saved.labels = [];
-            if ~isempty(obj.LabelForm)
-                saved.labels = mojolearn.internal.mojolearn_mex('attribute', h, obj.Estimator, 'classes_', 0, -1);
-            end
+            saved.fitted = obj.IsFitted;
+            saved.blob = mojolearn.internal.mojolearn_mex('state_save', obj.live(), obj.Family);
         end
 
         function d = fitted_digest(obj)
@@ -536,18 +529,13 @@ classdef Model < handle
         end
 
         function m = restore_state(saved)
-            % A fitted model from mojolearn.Model.save_state's struct: a new state made by name from its parameters,
-            % then every saved block imported (and a classifier's labels given back).
+            % The model mojolearn.Model.save_state's blob holds (mojolearn_state_load: another class or another library
+            % build is refused in the core's words); a fitted one reads its labels once, as a loaded model does.
             mojolearn.Model.ready();
-            m = mojolearn.Model.make(saved.estimator, reshape(saved.params, 1, []));
-            mojolearn.internal.mojolearn_mex('import', m.Handle, m.Family, saved.blocks, saved.classes);
-            if ~isempty(saved.label_form) && ~isempty(saved.labels)
-                mojolearn.internal.mojolearn_mex('labels_restore', m.Handle, m.Family, saved.labels);
-            end
-            m.IsFitted = true;
-            m.LabelForm = saved.label_form;
-            if strcmp(saved.label_form, 'text')
-                m.TextClasses = saved.labels;
+            [h, f] = mojolearn.internal.mojolearn_mex('state_load', saved.blob, saved.estimator);
+            m = mojolearn.Model.adopt(h, f, saved.estimator, saved.fitted, saved.params);
+            if saved.fitted
+                m.adopt_labels();
             end
         end
 
