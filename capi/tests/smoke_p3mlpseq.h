@@ -34,7 +34,7 @@
  *                    per sequence NumPy's reshape refusal; a refit takes per-step weights as one vector of n T
  *                    words (audit M-MLPSEQ); loss_curve_ has n_iter_ losses; validation_loss_ is absent without
  *                    validation (Python sets it only with validation, bindings/member_rnn_boundary_door.mojo:422).
- *   GRURegressor     sample_weight (one per sequence) fits; hidden_sequence refused in its c_pending words.
+ *   GRURegressor     sample_weight (one per sequence) fits; hidden_sequence answers a RESULT "hidden" (n, T, H).
  *   CNNClassifier    weights (Python's weights(), a list attribute): SCALARS[3] = 2 (blocks + 1) arrays, the first
  *                    conv weight conv_channels[0] * C * k * k = 8 values (input_shape (1, 1, 3), kernel_size 1).
  */
@@ -238,11 +238,28 @@ static void p3ms_rnn_classifier_case(void) {
     OK(mojolearn_member_free(family, state));
 }
 
-/* the fitted digest of `state` (core/member_digest.mojo: the core's one rule) into `buf` (80 bytes) */
-static void p3ms_digest(int64_t family, int64_t state, char *buf) {
-    int64_t len = 0;
-    OK(mojolearn_member_digest(family, state, buf, 80, &len));
-    CHECK(len == 64, "digest of %lld bytes", (long long)len);
+/* the fitted parameters of `state` (params_, as float64) as a 64-bit FNV-1a print of their bytes into `buf` (80
+ * bytes). lane rt-seq: the class_weight cases compared digest_, which hashes the state's settings too
+ * (core/member_digest.mojo THE RULE 2: `~settings.fit_options`, where class_weight packs None 0, 'balanced' 1 and a
+ * dict MEMBER_CW_DICT), so two fits with equal parameters never shared one; what the door's rule decides is the trained
+ * model, its params_ */
+static void p3ms_params_print(const char *est, int64_t state, char *buf) {
+    int64_t r = 0, c = 0, t = -1;
+    buf[0] = '\0';
+    OK(mojolearn_estimator_attribute(est, state, "params_", NULL, 0, MOJOLEARN_DTYPE_F64, &r, &c, &t));
+    if (r * c <= 0) return;
+    double *words = (double *)calloc((size_t)(r * c), sizeof(double));
+    if (words == NULL) return;
+    OK(mojolearn_estimator_attribute(est, state, "params_", words, r * c * (int64_t)sizeof(double),
+                                     MOJOLEARN_DTYPE_F64, &r, &c, &t));
+    uint64_t h = 1469598103934665603ULL;
+    const unsigned char *bytes = (const unsigned char *)words;
+    for (int64_t i = 0; i < r * c * (int64_t)sizeof(double); i++) {
+        h ^= bytes[i];
+        h *= 1099511628211ULL;
+    }
+    free(words);
+    snprintf(buf, 80, "params_ %lld words %016llx", (long long)(r * c), (unsigned long long)h);
 }
 
 /* LSTMClassifier(max_epochs=2, random_state=0[, class_weight=<cw>]) fitted (or partial_fit twice with `partial`) on
@@ -264,7 +281,7 @@ static void p3ms_cw_fit(const int32_t *y, const char *cw, int64_t n_keys, const 
         OK(p3ms_fit(family, state, MOJOLEARN_CONFORMANCE_X, P3MS_D, y, P3MS_N, 1, MOJOLEARN_DTYPE_I32, NULL,
                     MOJOLEARN_CLASSES_LABELS, (partial ? MOJOLEARN_OP_PARTIAL_FIT : 0) | steps, 0, NULL, NULL, NULL,
                     NULL, NULL, NULL));
-    p3ms_digest(family, state, digest);
+    p3ms_params_print(est, state, digest);
     OK(mojolearn_member_free(family, state));
 }
 
@@ -481,11 +498,24 @@ static void p3ms_gru_case(void) {
     for (int i = 0; i < P3MS_N; i++) w[i] = 1.0f + (float)(i % 2);
     OK(p3ms_fit(family, state, MOJOLEARN_CONFORMANCE_X, P3MS_D, MOJOLEARN_CONFORMANCE_Y, P3MS_N, 1, MOJOLEARN_DTYPE_F32,
                 w, 0, steps, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-    float pred[P3MS_N];
-    REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, P3MS_N, P3MS_D,
-                                  MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, pred, P3MS_N, 1, MOJOLEARN_DTYPE_F32,
-                                  steps | 2 /* the query 1 + 1: hidden_sequence */, NULL), "GRURegressor.hidden_sequence");
-    P3MS_EXPECT_PREFIX("NotImplementedError: mojolearn core C API: hidden_sequence is not served yet");
+    /* hidden_sequence (lane rt-seq: served since lane lack-b2, sequence/sequence_member.mojo `_query_c`; its c_pending
+     * refusal is gone): a RESULT, its field "hidden" (n_samples, n_timesteps, hidden_size) as Python's
+     * GRURegressor.hidden_sequence(X) returns it */
+    int64_t result = 0, rank = -1;
+    int64_t shape[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    double unused = 0.0;
+    OK(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, P3MS_N, P3MS_D,
+                                   MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0,
+                                   NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL,
+                                   NULL, NULL, NULL, steps | 2 /* the query 1 + 1: hidden_sequence */, &unused,
+                                   &result));
+    if (result != 0) {
+        OK(mojolearn_result_shape(result, "hidden", &rank, shape));
+        CHECK(rank == 3 && shape[0] == P3MS_N && shape[1] == P3MS_D && shape[2] > 0,
+              "GRURegressor.hidden_sequence: rank %lld, (%lld, %lld, %lld)", (long long)rank, (long long)shape[0],
+              (long long)shape[1], (long long)shape[2]);
+        OK(mojolearn_result_free(result));
+    }
     OK(mojolearn_member_free(family, state));
 }
 
