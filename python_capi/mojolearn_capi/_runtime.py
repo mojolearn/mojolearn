@@ -57,6 +57,7 @@ import re
 import struct as _struct
 import sys
 import threading
+import types
 import warnings
 import weakref
 from ctypes import POINTER, byref, c_char_p, c_double, c_int64, c_void_p
@@ -2551,12 +2552,12 @@ def _contain(value, container, item_types=(), rows=False, keys=None):
     if container == "dict":
         # (item_types type the KEYS here: fitters_ keyed by int(cause))
         return dict(zip(_contain(keys, "list", item_types) if keys is not None else (), list(value)))
-    types = [_ITEM_TYPES[t] for t in item_types]
+    casts = [_ITEM_TYPES[t] for t in item_types]
     make = tuple if container == "tuple" else list
 
     def one(seq):
-        if types:
-            return make(types[k % len(types)](v) for k, v in enumerate(seq))
+        if casts:
+            return make(casts[k % len(casts)](v) for k, v in enumerate(seq))
         return make(v.item() if hasattr(v, "item") else v for v in seq)
 
     if hasattr(value, "tolist") and getattr(value, "ndim", 1) == 0:
@@ -4541,12 +4542,12 @@ class _Function:
                  "follows",
                  # adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (read_h5ad's elements)
                  "by_key",
-                 # lane parity-wiring: the outputs' containers (plan.container_of)
-                 "containers")
+                 # lane parity-wiring: the outputs' containers (plan.container_of), the RESULT's Python form
+                 "containers", "python_result")
 
     def __init__(self, path, types, result_object=False, json_outputs=(), dtypes=None, lists=None,
                  list_outputs=None, sparse_outputs=(), star=None, result_class=None, texts=None, json_text=(),
-                 states=None, ints_exact=(), follows=None, by_key=(), containers=None):
+                 states=None, ints_exact=(), follows=None, by_key=(), containers=None, python_result=None):
         """ABI 11 (lane W2-GEN): `dtypes` {array: its manifest dtype names} (the dtypes passed by pointer as they are;
         an array not named takes the four core reals); `lists` {array: "list" | "named"} (an ARRAY LIST: the caller
         gives a sequence of arrays, or a dict of them for "named"; the key is repeated once per item, or
@@ -4578,6 +4579,7 @@ class _Function:
         self.states = dict(states or {})
         # lane parity-wiring (plan.container_of): {output: (container, item types, rows, split_by, split_minus)}
         self.containers = dict(containers or {})
+        self.python_result = python_result  # "dict" | "namespace" | None (the manifest's "python_result")
         self.result_type = None
         self.id = -1
         self.out_names = ()
@@ -4875,7 +4877,7 @@ def _function_call(f, arrays, values, outs=()):
         # lengths output into a list of per-item arrays (that lengths output then left out: it is the layout)
         by = {names[k]: k for k in range(no)}
         cut = set()
-        for name, (container, types, rows, split_by, minus) in f.containers.items():
+        for name, (container, itypes, rows, split_by, minus) in f.containers.items():
             k = by.get(name)
             if k is None or outputs[k] is None:
                 continue
@@ -4883,13 +4885,19 @@ def _function_call(f, arrays, values, outs=()):
                 outputs[k] = _split_by(outputs[k], outputs[by[split_by]], minus)
                 cut.add(by[split_by])
             else:
-                outputs[k] = _contain(outputs[k], container, types, rows)
+                outputs[k] = _contain(outputs[k], container, itypes, rows)
         if cut:
             keep = [k for k in range(no) if k not in cut]
             outputs = [outputs[k] for k in keep]
             s_dtypes = [s_dtypes[k] for k in keep]
             names = tuple(names[k] for k in keep)
             no = len(keep)
+    if f.python_result is not None:
+        # lane parity-wiring (the manifest's "python_result"): Python's dict / SimpleNamespace of the RESULT's present
+        # fields (cross_validate, vpc, npde, mcrisk, pharmadev), a rank-0 field its Python scalar
+        fields = {names[k]: (outputs[k].item() if getattr(outputs[k], "ndim", 1) == 0 else outputs[k])
+                  for k in range(no) if not (outputs[k] is None and s_dtypes[k] < 0)}
+        return types.SimpleNamespace(**fields) if f.python_result == "namespace" else fields
     if f.result_class is not None:
         return _make_record(f.result_class, {names[k]: outputs[k] for k in range(no)})
     if f.result_type is not None:

@@ -60,7 +60,7 @@
       "conformance": {"refusal": {"param": "model", "kind": "int", "value": 1, "text": "TypeError: simulate: model must be a string"}}
     },
     {
-      "name": "vpc", "python": "bindings/mojolearn/_pmx_diagnostics.py", "doc": "Visual predictive check: observed and simulated percentiles by time bin.",
+      "name": "vpc", "python_result": "dict", "python": "bindings/mojolearn/_pmx_diagnostics.py", "doc": "Visual predictive check: observed and simulated percentiles by time bin.",
       "signature": ["time", "observed", "simulated", "*", "bins", "stratify", "pi", "ci", "pred_corr", "pred", "pred_corr_lower_bnd", "lloq", "uloq", "bin_mid", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.pharmacometrics.functions.v1", "operation": 2, "host": "core/pmx_fn_entry.mojo pmx_fn_entry_v1", "layout": "descriptor", "addresses": 32, "ints": 120, "floats": 12},
       "entry_result": true,
@@ -102,7 +102,7 @@
       "conformance": {"refusal": {"param": "bin_mid", "kind": "int", "value": 1, "text": "TypeError: mojolearn vpc: bin_mid must be a str, got int"}}
     },
     {
-      "name": "npde", "python": "bindings/mojolearn/_pmx_diagnostics.py", "doc": "Normalised prediction distribution errors (NPDE) and discrepancies (NPD).",
+      "name": "npde", "python_result": "dict", "python": "bindings/mojolearn/_pmx_diagnostics.py", "doc": "Normalised prediction distribution errors (NPDE) and discrepancies (NPD).",
       "signature": ["observed", "simulated", "ids", "*", "decorr_method", "lloq", "cens_method", "ties", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.pharmacometrics.functions.v1", "operation": 3, "host": "core/pmx_fn_entry.mojo pmx_fn_entry_v1", "layout": "descriptor", "addresses": 32, "ints": 120, "floats": 12},
       "dims": {"n": {"int": 0}, "k": {"int": 2}, "n1": {"int": 3}, "n2": {"int": 4}},

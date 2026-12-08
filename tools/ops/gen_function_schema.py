@@ -91,7 +91,17 @@ FUNCTION_KEYS = {"name", "python", "doc", "signature", "devices", "modes", "entr
                  "result_class", "python_required",
                  # lane wire-gen2 (lack-b2 W7; manifest only): a Python argument that is a PAIR of two arrays of the C
                  # form ({python name: [lower array, upper array]}: portfolio's weight_bounds=(0, 1))
-                 "python_pair"}
+                 "python_pair",
+                 # lane parity-wiring (wave 3; manifest only): Python's **kwds are a nested estimator's keywords, sent
+                 # as the C-only state param ({"param": <c_only estimator param>, "class": <its class>}:
+                 # rank_genes_groups' LogisticRegression, parity-large-b PW-2); the function returns the argument it
+                 # was given as this param (the 13 parallel_classical.fit_* return their estimator: "returns_param":
+                 # "estimator", allowed with no visible output); the RESULT presented as Python's dict / namespace of
+                 # its fields ("python_result": "dict" | "namespace": cross_validate, vpc, npde, split_descriptor,
+                 # mcrisk, pharmadev)
+                 "python_kwargs_to", "returns_param", "python_result"}
+#: lane parity-wiring: a function's "python_result" forms
+FUNCTION_PYTHON_RESULTS = ("dict", "namespace")
 #: lane wire-gen: a "result_class" object's keys, and each of its "parts" (a nested object of named fields: osqp's
 #: results.info, misc-a W-OPT-1)
 RESULT_CLASS_KEYS = {"name", "python", "doc", "fields", "parts", "note"}
@@ -410,6 +420,21 @@ def check_function(gen, f):
         pr = f["python_required"]
         if not isinstance(pr, list) or not pr or not all(x in known for x in pr) or len(set(pr)) != len(pr):
             gen.problem(where, "python_required lists params or arrays of the function, each once")
+    # lane parity-wiring (wave 3)
+    pnames = {p.get("name"): p for p in f["params"] if isinstance(p, dict)}
+    if "python_kwargs_to" in f:
+        kt = f["python_kwargs_to"]
+        if (not isinstance(kt, dict) or set(kt) != {"param", "class"} or not isinstance(kt.get("class"), str)
+                or not (pnames.get(kt.get("param")) or {}).get("c_only")
+                or (pnames.get(kt.get("param")) or {}).get("type") != "estimator"):
+            gen.problem(where, "python_kwargs_to is {\"param\": a c_only estimator param, \"class\": its class}")
+    if "returns_param" in f:
+        rp = pnames.get(f["returns_param"]) or {}
+        if rp.get("type") not in ("estimator", "estimator_list") or any(
+                isinstance(o, dict) and not o.get("hidden") for o in f["outputs"]):
+            gen.problem(where, "returns_param names an estimator param, on a function with no visible output")
+    if "python_result" in f and f["python_result"] not in FUNCTION_PYTHON_RESULTS:
+        gen.problem(where, "python_result is one of %s" % " / ".join(FUNCTION_PYTHON_RESULTS))
     if "python_pair" in f:
         # lack-b2 W7 (lane wire-gen2): {python name: [lower, upper]}, two arrays of the function each
         arrays = [a.get("name") for a in f["arrays"] if isinstance(a, dict)]
@@ -1771,6 +1796,9 @@ def manifest_function(gen, f):
         out["python_required"] = list(f["python_required"])
     if "python_pair" in f:
         out["python_pair"] = {k: list(v) for k, v in f["python_pair"].items()}  # lack-b2 W7 (lane wire-gen2)
+    for key in ("python_kwargs_to", "returns_param", "python_result"):
+        if key in f:
+            out[key] = dict(f[key]) if isinstance(f[key], dict) else f[key]  # lane parity-wiring (manifest only)
     if "." in f["name"]:
         out["method_of"] = f["name"].split(".")[0]
     return out

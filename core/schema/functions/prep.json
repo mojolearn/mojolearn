@@ -170,6 +170,7 @@
       "python": "mojolearn.rank_genes_groups",
       "doc": "Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.",
       "signature": ["X", "groupby", "*", "method", "reference", "tie_correct", "corr_method", "device", "n_genes", "rankby_abs", "pts", "groups", "estimator"],
+      "python_kwargs_to": {"param": "estimator", "class": "LogisticRegression"},
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 7, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
       "dims": {"n": {"int": 0}, "g": {"int": 1}, "m": {"int": 2}, "t": {"int": 18}},

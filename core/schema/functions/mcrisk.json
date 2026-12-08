@@ -234,7 +234,7 @@
       "conformance": {"refusal": {"param": "rho", "kind": "None", "value": null, "text": "TypeError: float() argument must be a string or a real number, not 'NoneType'"}}
     },
     {
-      "name": "mc_european", "python": "bindings/mojolearn/mcrisk.py", "doc": "The Monte Carlo price of a European option under geometric Brownian motion.",
+      "name": "mc_european", "python_result": "namespace", "python": "bindings/mojolearn/mcrisk.py", "doc": "The Monte Carlo price of a European option under geometric Brownian motion.",
       "signature": ["flag", "S", "K", "T", "r", "sigma", "q", "*", "n_paths", "antithetic", "random_state", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 12, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "result_object": true,
@@ -262,7 +262,7 @@
       "conformance": {"refusal": {"param": "flag", "kind": "int", "value": 1, "text": "TypeError: mc_european: flag must be 'c' or 'p'"}}
     },
     {
-      "name": "mc_asian", "python": "bindings/mojolearn/mcrisk.py", "doc": "The Monte Carlo price of an Asian option (arithmetic or geometric average) under geometric Brownian motion.",
+      "name": "mc_asian", "python_result": "namespace", "python": "bindings/mojolearn/mcrisk.py", "doc": "The Monte Carlo price of an Asian option (arithmetic or geometric average) under geometric Brownian motion.",
       "signature": ["flag", "S", "K", "T", "r", "sigma", "q", "*", "average", "n_steps", "n_paths", "antithetic", "random_state", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 13, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "result_object": true,
@@ -291,7 +291,7 @@
       ]
     },
     {
-      "name": "mc_barrier", "python": "bindings/mojolearn/mcrisk.py", "doc": "The Monte Carlo price of a barrier option (up/down, in/out, with a rebate) under geometric Brownian motion.",
+      "name": "mc_barrier", "python_result": "namespace", "python": "bindings/mojolearn/mcrisk.py", "doc": "The Monte Carlo price of a barrier option (up/down, in/out, with a rebate) under geometric Brownian motion.",
       "signature": ["flag", "S", "K", "T", "r", "sigma", "barrier", "barrier_type", "q", "*", "rebate", "n_steps", "n_paths", "antithetic", "random_state", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 14, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "result_object": true,
@@ -323,7 +323,7 @@
       "conformance": {"verify": {"note": "lane coverage (2026-12-08): the core verify's lane, an up-and-out call (S 100, K 90, barrier 120, T 1, r 0.02, sigma 0.2) over 256 seeded paths of 16 steps", "values": [{"key": "flag", "kind": "str", "text": "c"}, {"key": "S", "kind": "float", "number": 100.0}, {"key": "K", "kind": "float", "number": 90.0}, {"key": "T", "kind": "float", "number": 1.0}, {"key": "r", "kind": "float", "number": 0.02}, {"key": "sigma", "kind": "float", "number": 0.2}, {"key": "barrier", "kind": "float", "number": 120.0}, {"key": "barrier_type", "kind": "str", "text": "up-and-out"}, {"key": "n_steps", "kind": "int", "integer": 16}, {"key": "n_paths", "kind": "int", "integer": 256}, {"key": "random_state", "kind": "int", "integer": 7}]}}
     },
     {
-      "name": "mc_american", "python": "bindings/mojolearn/mcrisk.py", "doc": "The price of an American option by least-squares Monte Carlo (Longstaff-Schwartz) under geometric Brownian motion.",
+      "name": "mc_american", "python_result": "namespace", "python": "bindings/mojolearn/mcrisk.py", "doc": "The price of an American option by least-squares Monte Carlo (Longstaff-Schwartz) under geometric Brownian motion.",
       "signature": ["flag", "S", "K", "T", "r", "sigma", "q", "*", "n_steps", "n_paths", "antithetic", "random_state", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 15, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "result_object": true,
@@ -352,7 +352,7 @@
       "conformance": {"verify": {"note": "lane coverage (2026-12-08): the core verify's lane, an American put (S 100, K 100, T 1, r 0.05, sigma 0.2) by Longstaff-Schwartz over 256 seeded paths of 8 exercise steps", "values": [{"key": "flag", "kind": "str", "text": "p"}, {"key": "S", "kind": "float", "number": 100.0}, {"key": "K", "kind": "float", "number": 100.0}, {"key": "T", "kind": "float", "number": 1.0}, {"key": "r", "kind": "float", "number": 0.05}, {"key": "sigma", "kind": "float", "number": 0.2}, {"key": "n_steps", "kind": "int", "integer": 8}, {"key": "n_paths", "kind": "int", "integer": 256}, {"key": "random_state", "kind": "int", "integer": 7}]}}
     },
     {
-      "name": "var_es", "python": "bindings/mojolearn/mcrisk.py", "doc": "Historical value at risk and expected shortfall of a P&L sample (the k = max(1, floor(n (1 - confidence))) worst scenarios).",
+      "name": "var_es", "python_result": "namespace", "python": "bindings/mojolearn/mcrisk.py", "doc": "Historical value at risk and expected shortfall of a P&L sample (the k = max(1, floor(n (1 - confidence))) worst scenarios).",
       "signature": ["pnl", "confidence", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 16, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "result_object": true,
@@ -400,7 +400,7 @@
       "outputs": [{"name": "expected_shortfall", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The expected shortfall of each portfolio (positive for a loss): (m,) float32 for a 2-D pnl, a float64 scalar (Python's float) for a 1-D pnl."}]
     },
     {
-      "name": "monte_carlo_var", "python": "bindings/mojolearn/mcrisk.py", "doc": "Monte Carlo value at risk and expected shortfall of a linear portfolio of normal or Student t risk factors.",
+      "name": "monte_carlo_var", "python_result": "namespace", "python": "bindings/mojolearn/mcrisk.py", "doc": "Monte Carlo value at risk and expected shortfall of a linear portfolio of normal or Student t risk factors.",
       "signature": ["weights", "mean", "cov", "confidence", "*", "n_scenarios", "distribution", "df", "random_state", "return_pnl", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.mcrisk.functions.v1", "operation": 19, "host": "core/mcrisk_fn_entry.mojo mcrisk_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 71, "floats": 10}, "entry_result": true,
       "result_object": true,

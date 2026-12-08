@@ -4,7 +4,7 @@
   "note": "C FORMS (core/msel_cv_entry.mojo module note): scoring a scorer name, several names joined by chr(31) (cross_validate's list), a make_scorer specification handle, or None; cv None, an int, or a splitter handle (explicit index lists are not a cv value of the C library, as split_descriptor); groups numeric ids; param_range and train_sizes float64 numbers (an integral value is an int: RESULT doubt D-MSEL-1). error_score: 'raise', a number, or not given (each tool's scikit-learn default). The verify has no lane for these yet: a function lane cannot make the estimator state it needs (RESULT WIRING W-VERIFY-1: function lanes with makes, as the estimator lanes' `make`).",
   "functions": [
     {
-      "name": "cross_validate", "python": "bindings/mojolearn/model_selection.py",
+      "name": "cross_validate", "python_result": "dict", "python": "bindings/mojolearn/model_selection.py",
       "doc": "Evaluate one or more scores by cross-validation, with fit and score times.",
       "signature": ["estimator", "X", "y", "*", "groups", "scoring", "cv", "n_jobs", "return_train_score", "return_estimator", "return_indices", "error_score", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

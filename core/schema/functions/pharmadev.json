@@ -4,7 +4,7 @@
   "note": "THE C FORM: every record column is a vector of one value per record (subject IDs int64). A per-subject value (nca dose / duration; pbpk_simulate's physiology, bioavailability, lag, initial) is an OPTIONAL ARRAY of any rank (rank_pack / extents_pack, audit-p3-f3b SN1): absent is Python's None (or its default), rank 0 a number, rank 1 / 2 Python's (width,), (subjects,) or (subjects, width), decided by the RANK exactly as the door decides it (bindings/pharmadev_native_door.mojo pd_per_unit :144-166, _pd_fill_rows :546-575). bioequivalence's test / reference and drm's start are '[n] or [n,k]' with their rank packed (a (n, 1) matrix is 2-D, as in Python). Every function answers a RESULT the entry mints (audit-p3-f3b SN2 entry_result) with the door's dict keys, dtypes and shapes (uint8 flags as uint8). Kind refusals: the door reads its scalars with Python's int(), float() and bool() (bindings/pharmadev_native_door.mojo:80-96), so their kind texts are those functions' own words, and a str goes through text_read; the door's other refusals are made by the entry in the door's words. Request: 25 addresses, 141 ints, 7 floats (core/pharmadev_fn_entry.mojo THE REQUEST); a float slot j is word 141 + j of a union's words.",
   "functions": [
     {
-      "name": "nca", "python": "bindings/mojolearn/pharmadev.py", "doc": "Non-compartmental analysis of one or many concentration-time profiles (PKNCA's single-dose parameters).",
+      "name": "nca", "python_result": "dict", "python": "bindings/mojolearn/pharmadev.py", "doc": "Non-compartmental analysis of one or many concentration-time profiles (PKNCA's single-dose parameters).",
       "signature": ["conc", "time", "*", "subject", "dose", "route", "duration", "auc_method", "min_hl_points", "adj_r_squared_factor", "allow_tmax_in_half_life", "first_tmax", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.pharmadev.functions.v1", "operation": 1, "host": "core/pharmadev_fn_entry.mojo pharmadev_fn_entry_v1", "layout": "descriptor", "addresses": 25, "ints": 141, "floats": 7},
       "entry_result": true,
@@ -58,7 +58,7 @@
       "conformance": {"refusal": {"param": "route", "kind": "int", "value": 1, "text": "TypeError: nca: route must be a string"}}
     },
     {
-      "name": "bioequivalence", "python": "bindings/mojolearn/pharmadev.py", "doc": "Average bioequivalence by two one-sided tests on the log scale (2x2 crossover, paired or parallel).",
+      "name": "bioequivalence", "python_result": "dict", "python": "bindings/mojolearn/pharmadev.py", "doc": "Average bioequivalence by two one-sided tests on the log scale (2x2 crossover, paired or parallel).",
       "signature": ["test", "reference", "sequence", "*", "design", "alpha", "theta1", "theta2", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.pharmadev.functions.v1", "operation": 2, "host": "core/pharmadev_fn_entry.mojo pharmadev_fn_entry_v1", "layout": "descriptor", "addresses": 25, "ints": 141, "floats": 7},
       "entry_result": true,
@@ -93,7 +93,7 @@
       "conformance": {"refusal": {"param": "design", "kind": "None", "value": null, "text": "TypeError: bioequivalence: design must be a string"}}
     },
     {
-      "name": "drm", "python": "bindings/mojolearn/pharmadev.py", "doc": "Fit dose-response curves by nonlinear least squares (drc's LL.4 and LL.5, the Emax and sigmoid Emax models).",
+      "name": "drm", "python_result": "dict", "python": "bindings/mojolearn/pharmadev.py", "doc": "Fit dose-response curves by nonlinear least squares (drc's LL.4 and LL.5, the Emax and sigmoid Emax models).",
       "signature": ["dose", "response", "*", "curveid", "fct", "weights", "start", "max_it", "rel_tol", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.pharmadev.functions.v1", "operation": 3, "host": "core/pharmadev_fn_entry.mojo pharmadev_fn_entry_v1", "layout": "descriptor", "addresses": 25, "ints": 141, "floats": 7},
       "entry_result": true,
@@ -127,7 +127,7 @@
       "conformance": {"refusal": {"param": "fct", "kind": "int", "value": 4, "text": "TypeError: drm: fct must be a string"}}
     },
     {
-      "name": "pbpk_simulate", "python": "bindings/mojolearn/pharmadev.py", "doc": "Simulate a flow-limited whole-body PBPK model from NONMEM-style dosing and observation records.",
+      "name": "pbpk_simulate", "python_result": "dict", "python": "bindings/mojolearn/pharmadev.py", "doc": "Simulate a flow-limited whole-body PBPK model from NONMEM-style dosing and observation records.",
       "signature": ["time", "amt", "*", "id", "evid", "cmt", "rate", "ii", "ss", "addl", "volumes", "flows", "partition_coefficients", "blood_to_plasma", "fraction_unbound", "hepatic_clint", "renal_clearance", "ka", "vmax", "km", "bioavailability", "lag", "initial", "method", "rtol", "atol", "max_step", "first_step", "dense_output", "max_steps", "ss_rtol", "ss_atol", "max_ss_iter", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.pharmadev.functions.v1", "operation": 4, "host": "core/pharmadev_fn_entry.mojo pharmadev_fn_entry_v1", "layout": "descriptor", "addresses": 25, "ints": 141, "floats": 7},
       "entry_result": true,

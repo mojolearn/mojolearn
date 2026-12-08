@@ -2353,6 +2353,17 @@ def function_lines(f, def_name=None):
         # a folded value: its item when the tuple holds it, else its default object (nothing sent)
         values = [(n, "_item_or(%s, %d, %s)" % (folded[n][0], folded[n][1], dflt), dflt) if n in folded
                   else (n, expr, dflt) for n, expr, dflt in values]
+    kw_to = f.get("python_kwargs_to") if isinstance(f.get("python_kwargs_to"), dict) else None
+    kw_pre = []
+    if kw_to:
+        # lane parity-wiring (parity-large-b PW-2): Python's **kwds are the keywords of a nested estimator of class
+        # kw_to["class"], sent as the C-only state param kw_to["param"] (rank_genes_groups(method='logreg', **kwds) ->
+        # estimator=LogisticRegression(**kwds)); the core decides what the state means (no kwds: nothing sent). The
+        # C-only param is no argument of Python's.
+        hidden_p = kw_to["param"]
+        args = [s for s in args if s.split("=")[0] != hidden_p] + ["**kwds"]
+        kw_pre.append("    _kw_state = _class_for(%r)(**kwds) if kwds else None" % kw_to["class"])
+        values = [(n, "_kw_state", "None") if n == hidden_p else (n, expr, dflt) for n, expr, dflt in values]
     slot = function_slot(f)
     # the defaults in the signature's order of values (function_signature numbers them as it meets them)
     order = [s["name"] for s in f["signature"] if not s["array"]]
@@ -2425,6 +2436,9 @@ def function_lines(f, def_name=None):
     if containers:
         # lane parity-wiring (plan.container_of): an output as a tuple / list, or cut by its lengths output
         extra.append("containers=%s" % py_value(containers))
+    if f.get("python_result") in ("dict", "namespace"):
+        # lane parity-wiring: the RESULT as Python's dict / SimpleNamespace of its fields
+        extra.append("python_result=%r" % f["python_result"])
     lines = ["%s = _Function(%r, {%s}%s%s%s)" % (slot, f["path"], ", ".join(
         "%r: %r" % kv for kv in special_types(f["params"]).items()),
         ", result_object=True" if f.get("result_object") else "",
@@ -2462,14 +2476,18 @@ def function_lines(f, def_name=None):
     # _runtime._digest_parts, at the call
     filled_arrays = [a["name"] for a in f["arrays"] if a.get("adapter_filled")]
     filled_params = [p["name"] for p in f["params"] if p.get("adapter_filled")]
-    pre = []
+    pre = list(kw_pre)
     if filled_arrays or filled_params:
         source = (next(a for a in f["arrays"] if a.get("adapter_filled")) if filled_arrays
                   else next(p for p in f["params"] if p.get("adapter_filled")))["adapter_filled"]
         pre.append("    _filled_text, _filled_items, %s = _digest_parts(%s)" % (source, source))
         arrays = list(arrays) + [(n, "_filled_items") for n in filled_arrays]
         values = list(values) + [(n, "_filled_text", "None") for n in filled_params]
-    body = "\n".join(pre + ["    return _function_call(%s, (%s%s), (%s%s)%s)"]) % (
+    # lane parity-wiring (the manifest's "returns_param", parity-main G19 W1): the call, then the argument given as that
+    # param (parallel_classical.fit_* return the fitted estimator, the same object; the core fitted its state in place)
+    call_form = ("    _function_call(%s, (%s%s), (%s%s)%s)\n    return " + f["returns_param"]
+                 if f.get("returns_param") else "    return _function_call(%s, (%s%s), (%s%s)%s)")
+    body = "\n".join(pre + [call_form]) % (
         slot, ", ".join("(%r, %s)" % a for a in arrays), "," if len(arrays) == 1 else "",
         ", ".join("(%r, %s, %s)" % v for v in values), "," if len(values) == 1 else "",
         (", (%s,)" % ", ".join("(%r, %s)" % o for o in outs)) if outs else "")
@@ -2492,7 +2510,9 @@ def functions_py(plans):
     out += plan.header_lines(left, "#")
     out += ['"""The public functions of mojolearn_capi (generated from the Mojolearn core\'s function schema)."""', "",
             "from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item, _item_or  # noqa: F401",
-            "from ._runtime import _digest_parts  # noqa: F401", "",
+            "from ._runtime import _digest_parts  # noqa: F401",
+            # lane parity-wiring (python_kwargs_to): a nested estimator made from Python's **kwds by its class name
+            "from ._runtime import _class_for  # noqa: F401", "",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
