@@ -98,19 +98,15 @@ def nn_amp_admit(kind: Int, scaler: Bool, init_scale: Float64, growth_factor: Fl
 
 
 def nn_amp_admit_fit(amp: AmpConfig, opt_kind: Int, grouped: Bool, adafactor: Bool, lamb: Bool, opt2: Bool) raises:
-    """The refusals of what the AMP instance of the fit loop does not train (compile and the fit's dispatch)."""
+    """The refusals of what the AMP instance of the fit loop does not train (compile and the fit's dispatch). Lane
+    mixed-precision2: autocast trains every optimizer, with or without param_groups (the grouped instances of the
+    loop); the scaler steps every optimizer of one parameter group (lamb, nadam, radam, adadelta and adafactor too:
+    their counters on the device, autograd/amp.mojo). `opt_kind`, `adafactor`, `lamb` and `opt2` are kept for the
+    callers' words; none refuses now."""
     if not amp.on():
         return
-    if grouped:
-        raise Error("NotImplementedError: autocast and grad_scaler train one parameter group: compile without "
-                    + "param_groups and no_decay to train in mixed precision")
-    if adafactor:
-        raise Error("NotImplementedError: autocast and grad_scaler do not train with adafactor; choose another "
-                    + "optimizer")
-    if not amp.scaler:
-        return
-    if not (opt_kind == OPT_SGD or opt_kind == OPT_ADAM or opt_kind == OPT_ADAMW or opt_kind == OPT_RMSPROP
-            or opt_kind == OPT_ADAGRAD or opt_kind == OPT_ADAMAX) or lamb or opt2:
-        raise Error("NotImplementedError: grad_scaler steps sgd, momentum, adam, adamw, rmsprop, adagrad and adamax: "
-                    + "a skipped step is decided on the device, and this optimizer's step reads scalars the host "
-                    + "advances; train it with autocast='bfloat16' and grad_scaler=False (bfloat16 needs no scaler)")
+    if grouped and amp.scaler:
+        # the grouped step (autograd/nn_pgseq.mojo pgseq_step) runs a launch sequence a run of tensors, each group at
+        # its own step scalars: it has no device-side counter, so a skip decided on the device cannot hold it
+        raise Error("NotImplementedError: grad_scaler steps one parameter group: compile without param_groups and "
+                    + "no_decay to train with grad_scaler, or train the groups with autocast and grad_scaler=False")

@@ -101,6 +101,7 @@ from autograd.nn_optim import NN_SCHED_LAST, NnTrainLane, nn_opt2_kind, nn_opt2_
 from autograd.amp import (
     AmpRules, amp_cast, amp_cell_open, amp_cell_read, amp_word_int, amp_scale_loss, amp_unscale, amp_step, amp_update,
 )
+from autograd.amp import amp_step_lamb, amp_step2, amp_adafactor_prepare, amp_adafactor_update  # lane mixed-precision2
 from autograd.amp_words import AmpConfig, AMP_STATE_WORDS, nn_amp_admit, nn_amp_admit_fit
 # lane mixed-precision2: the half-precision Linear inside autocast (16-bit operands on the matrix unit)
 from autograd.amp_half import (
@@ -111,6 +112,7 @@ from checks.mode_policy import FAST_BUILD
 from autograd.nn_optim import NN_OPT_LAMB
 from autograd.amp_ops import (
     AMP_OFF, AMP_CELL_SCALE, AMP_CELL_TRACKER, AMP_CELL_SKIPPED, AMP_CELL_PW1, AMP_CELL_PW2, AMP_CELL_WORDS,
+    AMP_CELL_MU,
 )
 # lane stream-fits (2026-11-25): Sequential.fit(source=), the streamed instance of the fit loop
 from std.math import nan
@@ -2556,6 +2558,23 @@ def _dispatch_fit_state[E: Exec, streamed: Bool, stepped: Bool = False](
         comptime if FAST_BUILD:
             nn_amp_admit_fit(cfg_in.amp, cfg_in.opt.kind, cfg_in.groups.on(), cfg_in.opt.kind == NN_OPT_ADAFACTOR,
                              cfg_in.opt.kind == NN_OPT_LAMB, nn_opt2_kind(cfg_in.opt.kind))
+            # lane mixed-precision2: autocast with param_groups (the grouped instances) and the scaler or autocast
+            # with adafactor (the adafactor instances), as the float32 dispatch below selects them
+            if cfg_in.opt.kind == NN_OPT_ADAFACTOR:
+                if cfg_in.groups.on():
+                    return _model_fit_state[E, True, streamed, True, stepped, _AmpTrainTopology](
+                        ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
+                        codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out,
+                        part, step_loss, step_grads, session)
+                return _model_fit_state[E, False, streamed, True, stepped, _AmpTrainTopology](
+                    ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
+                    codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out,
+                    part, step_loss, step_grads, session)
+            if cfg_in.groups.on():
+                return _model_fit_state[E, True, streamed, False, stepped, _AmpTrainTopology](
+                    ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
+                    codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out,
+                    part, step_loss, step_grads, session)
             return _model_fit_state[E, False, streamed, False, stepped, _AmpTrainTopology](
                 ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
                 codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out,
@@ -2581,6 +2600,25 @@ def _dispatch_fit_state[E: Exec, streamed: Bool, stepped: Bool = False](
         ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
         codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out,
         part, step_loss, step_grads, session)
+
+
+@always_inline
+def _amp_scaled_step[E: Exec](
+    mut ex: E, cfg: FitConfig, lr: Float32, P: FP, Gr: FP, s1: FP, s2: FP, s3: FP, n: Int, cell: FP, lamb: NnLamb,
+    opt2: Bool, part: Int,
+) raises:
+    """lane mixed-precision2 (the AMP instance's scaled fits only): GradScaler.step for the fit's one parameter group
+    (RAdam / Adadelta when `opt2`, LAMB, every op_opt kind including NAdam), skipped on the device when a gradient was
+    not finite, then GradScaler.update (not after apply_gradients, as the first lane's step). Adafactor's per-tensor
+    steps are the loop's (amp_adafactor_update)."""
+    if opt2:
+        amp_step2(ex, cfg.opt, lr, P, Gr, s1, s2, n, cell)
+    elif cfg.opt.kind == NN_OPT_LAMB:
+        amp_step_lamb(ex, cfg.opt, lr, P, Gr, s1, s2, n, cell, lamb)
+    else:
+        amp_step(ex, cfg.opt, lr, P, Gr, s1, s2, s3, n, cell)
+    if part != STEP_PART_APPLY:
+        amp_update(ex, cell, cfg.amp)
 
 
 @always_inline
@@ -3193,7 +3231,8 @@ def _model_fit_state[
                 skipped = Int(St[FS_AMP + 3])
             # the optimizer steps taken before this call: those counted (rate_first - 1) less the skipped ones;
             # FS_PW1 / FS_PW2 already hold the products of the taken ones (a scaled fit wrote them)
-            amp_cell = amp_cell_open(ex, scale, tracker, skipped, rate_first - 1 - skipped, st.pw1, st.pw2)
+            amp_cell = amp_cell_open(ex, scale, tracker, skipped, rate_first - 1 - skipped, st.pw1, st.pw2,
+                                     st.mu_prod)
             amp_scaled = True
             if restore:
                 amp_best = ex.alloc(AMP_CELL_WORDS)
@@ -3409,12 +3448,15 @@ def _model_fit_state[
             for r in range(len(ranges) // 2):  # driver-loop: over state ranges (at most one a batch-norm layer)
                 _copy(ex, Sv + so, P + ranges[2 * r], ranges[2 * r + 1])
                 so += ranges[2 * r + 1]
+            var amp_stepped = True  # lane mixed-precision2: an optimizer step ran this batch (the lane's may not)
             if lane.on:
                 # lane p090n-optim (autograd/nn_optim.mojo NnTrainLane): the batch joins its accumulation group and,
                 # when the group is complete, its mean gradient is clipped and stepped at the optimizer step t_opt
                 # (the batch counter unless accumulation_steps > 1). The same three updates as below; radam and
                 # adadelta step through nn_opt2_step. A fit with the lane off pays this one Bool test a batch.
+                amp_stepped = False
                 if lane.before_step(ex, Gr, np_, bi, n_batches):
+                    amp_stepped = True
                     var t_opt = step if lane.accum == 1 else lane.step_of(epoch, bi)
                     var lr_t = step_lrs[t_opt - rate_first] if per_step else lr
                     comptime if grouped:
@@ -3422,6 +3464,10 @@ def _model_fit_state[
                             for g in range(cfg.groups.groups()):  # driver-loop: over parameter groups (a rate a group)
                                 pg_rates[g] = pg_step_lrs[g][t_opt - rate_first]
                     comptime if adafactor:
+                        comptime if T.AMP:
+                            if amp_scaled:
+                                # lane mixed-precision2: GradScaler.step(Adafactor): the taken count, w and rho
+                                amp_adafactor_prepare(ex, amp_cell, lr_t, Float32(-0.8))
                         for j in range(len(cfg.af_tensors)):  # driver-loop: over parameter tensors on the executor
                             var tensor = cfg.af_tensors[j]
                             var off = tensor[0]
@@ -3433,24 +3479,35 @@ def _model_fit_state[
                                 rate = pg_rates[group]
                                 eps = cfg.groups.cfgs[group].eps
                                 decay = cfg.groups.cfgs[group].wd
-                            adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1], tensor[2], t_opt,
-                                             Float64(rate), -0.8, Float64(eps), 0.001, 1.0, Float64(decay),
-                                             af_update, af_scales, af_parts)
+                            var af_done = False
+                            comptime if T.AMP:
+                                if amp_scaled:
+                                    amp_adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1],
+                                                         tensor[2], Float64(rate), Float64(eps), 0.001, 1.0,
+                                                         Float64(decay), af_update, af_scales, af_parts, amp_cell)
+                                    af_done = True
+                            if not af_done:
+                                adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1], tensor[2], t_opt,
+                                                 Float64(rate), -0.8, Float64(eps), 0.001, 1.0, Float64(decay),
+                                                 af_update, af_scales, af_parts)
+                        comptime if T.AMP:
+                            if amp_scaled and part != STEP_PART_APPLY:
+                                amp_update(ex, amp_cell, cfg.amp)
                     elif grouped:
                         pgseq_step(ex, cfg.groups, pg_state, t_opt, pg_rates, P, Gr, s1, s2, s3, lamb, pg_lamb)
                     else:
-                        if lane.kind_on:
-                            nn_opt2_step(ex, cfg.opt, t_opt, lr_t, P, Gr, s1, s2, np_)
-                        else:
-                            comptime if T.AMP:
-                                # lane mixed-precision: GradScaler.step (skipped on the device when a gradient was
-                                # not finite) and GradScaler.update; nn_amp_admit_fit refused the other kinds
-                                if amp_scaled:
-                                    amp_step(ex, cfg.opt, lr_t, P, Gr, s1, s2, s3, np_, amp_cell)
-                                    if part != STEP_PART_APPLY:
-                                        amp_update(ex, amp_cell, cfg.amp)
-                                else:
-                                    nn_opt_step(ex, cfg.opt, st, t_opt, lr_t, P, Gr, s1, s2, s3, np_, lamb)
+                        var scaled_done = False
+                        comptime if T.AMP:
+                            # lane mixed-precision: GradScaler.step (skipped on the device when a gradient was not
+                            # finite) and GradScaler.update; lane mixed-precision2: every kind (radam and adadelta,
+                            # lamb, nadam too)
+                            if amp_scaled:
+                                _amp_scaled_step(ex, cfg, lr_t, P, Gr, s1, s2, s3, np_, amp_cell, lamb, lane.kind_on,
+                                                 part)
+                                scaled_done = True
+                        if not scaled_done:
+                            if lane.kind_on:
+                                nn_opt2_step(ex, cfg.opt, t_opt, lr_t, P, Gr, s1, s2, np_)
                             else:
                                 nn_opt_step(ex, cfg.opt, st, t_opt, lr_t, P, Gr, s1, s2, s3, np_, lamb)
             else:
@@ -3461,6 +3518,10 @@ def _model_fit_state[
                         for g in range(cfg.groups.groups()):  # driver-loop: over parameter groups (a rate a group)
                             pg_rates[g] = pg_step_lrs[g][step - step0 - 1]
                 comptime if adafactor:
+                    comptime if T.AMP:
+                        if amp_scaled:
+                            # lane mixed-precision2: GradScaler.step(Adafactor): the taken count, w and rho
+                            amp_adafactor_prepare(ex, amp_cell, step_lr, Float32(-0.8))
                     for j in range(len(cfg.af_tensors)):  # driver-loop: over parameter tensors on the executor
                         var tensor = cfg.af_tensors[j]
                         var off = tensor[0]
@@ -3472,21 +3533,30 @@ def _model_fit_state[
                             rate = pg_rates[group]
                             eps = cfg.groups.cfgs[group].eps
                             decay = cfg.groups.cfgs[group].wd
-                        adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1], tensor[2], step,
-                                         Float64(rate), -0.8, Float64(eps), 0.001, 1.0, Float64(decay),
-                                         af_update, af_scales, af_parts)
+                        var af_done = False
+                        comptime if T.AMP:
+                            if amp_scaled:
+                                amp_adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1], tensor[2],
+                                                     Float64(rate), Float64(eps), 0.001, 1.0, Float64(decay),
+                                                     af_update, af_scales, af_parts, amp_cell)
+                                af_done = True
+                        if not af_done:
+                            adafactor_update(ex, P + off, Gr + off, s1 + off, s2 + off, tensor[1], tensor[2], step,
+                                             Float64(rate), -0.8, Float64(eps), 0.001, 1.0, Float64(decay),
+                                             af_update, af_scales, af_parts)
+                    comptime if T.AMP:
+                        if amp_scaled and part != STEP_PART_APPLY:
+                            amp_update(ex, amp_cell, cfg.amp)
                 elif grouped:
                     pgseq_step(ex, cfg.groups, pg_state, step, pg_rates, P, Gr, s1, s2, s3, lamb, pg_lamb)
                 else:
+                    var scaled_done = False
                     comptime if T.AMP:
                         # lane mixed-precision: GradScaler.step and GradScaler.update (as in the lane's branch)
                         if amp_scaled:
-                            amp_step(ex, cfg.opt, step_lr, P, Gr, s1, s2, s3, np_, amp_cell)
-                            if part != STEP_PART_APPLY:
-                                amp_update(ex, amp_cell, cfg.amp)
-                        else:
-                            nn_opt_step(ex, cfg.opt, st, step, step_lr, P, Gr, s1, s2, s3, np_, lamb)
-                    else:
+                            _amp_scaled_step(ex, cfg, step_lr, P, Gr, s1, s2, s3, np_, amp_cell, lamb, False, part)
+                            scaled_done = True
+                    if not scaled_done:
                         nn_opt_step(ex, cfg.opt, st, step, step_lr, P, Gr, s1, s2, s3, np_, lamb)
             if has_blocks:
                 # p090n-blocks: the block weights moved in place: the step entries re-check them (both arms; a
@@ -3496,6 +3566,12 @@ def _model_fit_state[
             for r in range(len(ranges) // 2):  # driver-loop: over state ranges (at most one a batch-norm layer)
                 _copy(ex, P + ranges[2 * r], Sv + so, ranges[2 * r + 1])
                 so += ranges[2 * r + 1]
+            comptime if T.AMP:
+                # lane mixed-precision2: the half Linears' weight images from the stepped masters, ONCE per optimizer
+                # step (a batch that only joined an accumulation group keeps the step's images; a skipped step
+                # narrows unchanged weights)
+                if amp_stepped:
+                    amp_half_refresh(amp_half, ex, P)
             comptime if streamed:
                 # this batch is consumed (its step is queued); then the next batch is read ahead while the device
                 # trains this one. The training state records the consumed position, never the read-ahead.
@@ -3667,6 +3743,7 @@ def _model_fit_state[
             amp_cell_read(ex, amp_cell, cw)
             St[FS_PW1] = _f32_word(cw[AMP_CELL_PW1])
             St[FS_PW2] = _f32_word(cw[AMP_CELL_PW2])
+            St[FS_MU] = _f32_word(cw[AMP_CELL_MU])  # lane mixed-precision2: NAdam's product of the taken steps
             St[FS_AMP] = 1
             St[FS_AMP + 1] = _f32_word(cw[AMP_CELL_SCALE])
             St[FS_AMP + 2] = Int64(amp_word_int(cw, AMP_CELL_TRACKER))
@@ -3677,6 +3754,7 @@ def _model_fit_state[
         else:
             for k in range(AMP_STATE_WORDS):  # small-loop(4: the scaler's state words)
                 St[FS_AMP + k] = 0
+        amp_half_close(amp_half, ex)  # lane mixed-precision2 (after the call's last sync)
     lamb.release(ex)
     lane.release(ex)  # lane p090n-optim
     pg_lamb.release(ex)  # nn-blocks-pgseq
