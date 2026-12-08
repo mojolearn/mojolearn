@@ -18,12 +18,11 @@ the row losses and the loss scalar.
 
 Each form runs the host entry's own calls in the host entry's order on the
 same values (the certified GEMM, `identical_ce_loss_resident`), with the
-non-finite refusals as device scans: no bit moves. IDENTICAL, GPU columns;
+non-finite refusals as device scans: no bit moves. GPU columns of both modes;
 the CPU column leaves the entries unregistered and the Python functions
 then refuse a device array by name."""
 from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_scan import device_first_nonfinite
 from gemm.neural_backward import (
     identical_gemm_backward_a_into,
@@ -47,10 +46,12 @@ from training.estimator import identical_ce_loss_dev
 # TOMBSTONE: MOJOLEARN_IDN_TRAIN_DEV_TENSORS_OFF (old path, no A/B recorded) and the MOJOLEARN_IDN_ALL_OFF term
 # (old path; owner elsewhere) deleted 2026-11-15 by lane/expdel2-31-neural; code recoverable at 89a7547f4e.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_TRAIN_DEV_TENSORS_OFF.patch
-comptime IDN_TRAIN_DEV_TENSORS = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    and not is_defined["MOJOLEARN_COLUMN_CPU"]()
-)
+# fast-kernels (2026-12-07): every GPU build has the training device arrays. A `fast` set runs the same
+# identical-profile kernels on them (the identical kernel without its pinning: quality equal); before, it refused
+# every device-array operation in words. Every reader of this switch is an availability gate (a refusal or an
+# export), none picks between two routes of an operation that already ran in `fast`, so no default moves and no
+# define is owed. The name keeps its IDN_ prefix (21 readers, the tombstones and a removed-define guard cite it).
+comptime IDN_TRAIN_DEV_TENSORS = not is_defined["MOJOLEARN_COLUMN_CPU"]()
 
 comptime _FP = MutPointer[Float32, MutUntrackedOrigin]
 comptime _DP = MutPointer[Float32, MutAnyOrigin]

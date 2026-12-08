@@ -10,9 +10,9 @@ bits as the host-input path and, through the host column the host image runs, th
 binding's own context, and synchronizes that context before returning, so the result is complete before any other
 binding's context reads the handle.
 
-IDENTICAL GPU builds only (the device arrays exist only there, training/dev_tensors.mojo `IDN_TRAIN_DEV_TENSORS`):
-a fast set refuses in words (its GEMM routes differ from the identical chain), and the host image's table refuses
-the operation codes (gemm/host/linalg_dispatch.mojo).
+GPU builds of both modes (the device arrays exist there, training/dev_tensors.mojo `IDN_TRAIN_DEV_TENSORS`; a fast
+set runs the same identical-profile kernels on them, fast-kernels 2026-12-07); the host image's table refuses the
+operation codes (gemm/host/linalg_dispatch.mojo).
 """
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -45,11 +45,10 @@ from gemm.contract import INT8_MAX_K, INT15_MAX_K, OP_NN, OP_NT, OP_TN
 comptime _DEVCTX_SLOT = "MojolearnLinalgContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnLinalgContextFastV3"
 
 
-def lin_dev_ready(who: String) raises:
-    """The refusal of a device-array operand outside an identical GPU set."""
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        raise Error("RuntimeError: mojolearn.linalg." + who + ": training device arrays are read in identical mode "
-                    + "only; pass host arrays, or select identical")
+# fast-kernels (2026-12-07): `lin_dev_ready` (a `fast` set refused device-array operands in words) is deleted with
+# its twelve calls. The training device arrays exist on every GPU set now (training/dev_tensors.mojo
+# `IDN_TRAIN_DEV_TENSORS`), and each entry below runs the host-address entry's own identical-profile kernel on them in
+# a `fast` set too: the identical kernel without its pinning, quality equal; the host-array path keeps its fast GEMM.
 
 
 def gemm_dev_native(c_h: Int, a_h: Int, b_h: Int, params: List[Int]) raises -> Int:
@@ -57,7 +56,6 @@ def gemm_dev_native(c_h: Int, a_h: Int, b_h: Int, params: List[Int]) raises -> I
     as `gemm_native`. The host-address entry's refusals and its one kernel call (gemm/host_entry.mojo
     `identical_gemm_host`: `identical_gemm_into` on the dispatcher's workspace); the uploads and the download are
     the only lines that differ. Returns m * n."""
-    lin_dev_ready("matmul")
     if len(params) != 4:
         raise Error("gemm: params must contain 4 values (m, n, k, op), got " + String(len(params)))
     var m = params[0]
@@ -94,7 +92,6 @@ def gemm_dev_native(c_h: Int, a_h: Int, b_h: Int, params: List[Int]) raises -> I
 def to_bf16_dev_native(dst_h: Int, src_h: Int, params: List[Int]) raises -> Int:
     """`to_bf16` on device arrays: handle dst_h (count uint16 bf16 bits, written) from handle src_h (count float32);
     `bf16_narrow` as `to_bf16_native`. Returns count."""
-    lin_dev_ready("to_bf16")
     if len(params) != 1:
         raise Error("to_bf16: params must contain 1 value (count)")
     var count = params[0]
@@ -113,7 +110,6 @@ def to_bf16_dev_native(dst_h: Int, src_h: Int, params: List[Int]) raises -> Int:
 def from_bf16_dev_native(dst_h: Int, src_h: Int, params: List[Int]) raises -> Int:
     """`from_bf16` on device arrays: handle dst_h (count float32, written) from handle src_h (count uint16 bf16 bits);
     `bf16_widen` as `from_bf16_native`. Returns count."""
-    lin_dev_ready("from_bf16")
     if len(params) != 1:
         raise Error("from_bf16: params must contain 1 value (count)")
     var count = params[0]
@@ -132,7 +128,6 @@ def from_bf16_dev_native(dst_h: Int, src_h: Int, params: List[Int]) raises -> In
 def quantize_int8_dev_native(q_h: Int, e_h: Int, x_h: Int, params: List[Int]) raises -> Int:
     """`quantize_int8` on device arrays: codes q_h (rows x cols int8, written) and row exponents e_h (rows int32,
     written) of x_h (rows x cols float32); `quantize_rows_int8_device` as `quantize_int8_native`. Returns rows * cols."""
-    lin_dev_ready("quantize_int8")
     if len(params) != 2:
         raise Error("quantize_int8: params must contain 2 values (rows, cols), got " + String(len(params)))
     var rows = params[0]
@@ -154,7 +149,6 @@ def quantize_int8_dev_native(q_h: Int, e_h: Int, x_h: Int, params: List[Int]) ra
 def dequantize_int8_dev_native(y_h: Int, q_h: Int, e_h: Int, params: List[Int]) raises -> Int:
     """`dequantize_int8` on device arrays: y_h (rows x cols float32, written) from codes q_h and exponents e_h;
     `dequantize_rows_int8_device` as `dequantize_int8_native`. Returns rows * cols."""
-    lin_dev_ready("dequantize_int8")
     if len(params) != 2:
         raise Error("dequantize_int8: params must contain 2 values (rows, cols), got " + String(len(params)))
     var rows = params[0]
@@ -176,7 +170,6 @@ def dequantize_int8_dev_native(y_h: Int, q_h: Int, e_h: Int, params: List[Int]) 
 def gemm_int8_dev_native(c_h: Int, qa_h: Int, ea_h: Int, qb_h: Int, eb_h: Int, params: List[Int]) raises -> Int:
     """`matmul_int8` on device arrays: c_h (m x n float32, written) from the codes and exponents of a (m x k) and b
     (n x k, OP_NT); `identical_gemm_int8_into` as `gemm_int8_native`. Returns m * n."""
-    lin_dev_ready("matmul_int8")
     if len(params) != 3:
         raise Error("gemm_int8: params must contain 3 values (m, n, k), got " + String(len(params)))
     var m = params[0]
@@ -205,7 +198,6 @@ def gemm_bf16_dev_native(c_h: Int, a_h: Int, b_h: Int, params: List[Int]) raises
     """`matmul_bf16` on device arrays: c_h (m x n float32, written) = op(a) . op(b), b uint16 bf16 bits, a float32 or
     (params[4] != 0) bf16 bits widened first; `bf16_widen` + `identical_gemm_bf16w_into` as `gemm_bf16_native` (the
     identical route; the Apple fast simdgroup arm is not in an identical set). Returns m * n."""
-    lin_dev_ready("matmul_bf16")
     if len(params) != 5:
         raise Error("gemm_bf16: params must contain 5 values (m, n, k, op, a_bf16), got " + String(len(params)))
     var m = params[0]
@@ -246,7 +238,6 @@ def quantize_int15_dev_native(addrs: List[Int], params: List[Int]) raises -> Int
     """`quantize_int15` on device arrays: handles (hi, lo, exponents, x) word for word as `quantize_int15_native`;
     hi and lo (rows x cols int8) and the row exponents (rows int32) written from x (rows x cols float32) by
     `quantize_planes_int15_parallel_device`. Returns rows * cols."""
-    lin_dev_ready("quantize_int15")
     if len(addrs) != 4:
         raise Error("quantize_int15: handles must be 4 (hi, lo, exponents, x), got " + String(len(addrs)))
     if len(params) != 2:
@@ -274,7 +265,6 @@ def quantize_int15_dev_native(addrs: List[Int], params: List[Int]) raises -> Int
 def dequantize_int15_dev_native(addrs: List[Int], params: List[Int]) raises -> Int:
     """`dequantize_int15` on device arrays: handles (y, hi, lo, exponents) as `dequantize_int15_native`; y (rows x
     cols float32) written by `dequantize_planes_int15_device`. Returns rows * cols."""
-    lin_dev_ready("dequantize_int15")
     if len(addrs) != 4:
         raise Error("dequantize_int15: handles must be 4 (y, hi, lo, exponents), got " + String(len(addrs)))
     if len(params) != 2:
@@ -300,7 +290,6 @@ def dequantize_int15_dev_native(addrs: List[Int], params: List[Int]) raises -> I
 def gemm_int15_dev_native(addrs: List[Int], params: List[Int]) raises -> Int:
     """`matmul_int15` on device arrays: handles (c, a hi, a lo, a exponents, b hi, b lo, b exponents) as
     `gemm_int15_native`; c (m x n float32) = a . b^T by `identical_gemm_int15_planes_into`. Returns m * n."""
-    lin_dev_ready("matmul_int15")
     if len(addrs) != 7:
         raise Error("gemm_int15: handles must be 7 (c, a hi, a lo, a exponents, b hi, b lo, b exponents), got "
                     + String(len(addrs)))
@@ -335,7 +324,6 @@ def gemm_int15_dev_native(addrs: List[Int], params: List[Int]) raises -> Int:
 def from_f16_dev_native(dst_h: Int, src_h: Int, params: List[Int]) raises -> Int:
     """`from_f16` on device arrays: handle dst_h (count float32, written) from handle src_h (count uint16 float16
     bits); the host-address entry's one launch (decomposition/linalg_door_impl.mojo `from_f16_into`). Returns count."""
-    lin_dev_ready("from_f16")
     if len(params) != 1:
         raise Error("from_f16: params must contain 1 value (count)")
     var count = params[0]
@@ -396,7 +384,6 @@ def copy_dev_native(src_h: Int, dst_h: Int, params: List[Int]) raises -> Int:
     handle src_h's first `words` float32 words (params (words,)), whatever the storage dtype they pack. The copy that
     `lowbit.pack_one(..., 'float32')` and a same-format repack of a device packed weight return, as the host path
     returns a copy (no aliasing of the caller's array). Returns words."""
-    lin_dev_ready("copy")
     if len(params) != 1:
         raise Error("copy: params must contain 1 value (words), got " + String(len(params)))
     var words = params[0]
