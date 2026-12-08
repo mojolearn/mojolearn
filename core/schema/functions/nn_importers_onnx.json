@@ -16,8 +16,8 @@
          "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"],
          "stage": "construct", "value": "str", "doc": "The ONNX model file."},
         {"name": "binding", "type": "ignored", "default": null,
-         "kind_texts": ["TypeError: binding must be None through the C library (the reader of this library reads the file)", "TypeError: binding must be None through the C library (the reader of this library reads the file)", "TypeError: binding must be None through the C library (the reader of this library reads the file)", "TypeError: binding must be None through the C library (the reader of this library reads the file)", ""],
-         "stage": "construct", "value": "None", "note": "Python's binding names one of its own images; through C the library is the one image", "doc": "None."}
+         "kind_texts": ["", "", "", "", "", "", "", ""],
+         "stage": "construct", "value": "int|float|bool|str|None|tuple|list|dict", "note": "Andrew, 2026-12-08 (parity-main G08, lane parity-large-b): accepted and ignored. origin/main's binding named one of the package's native images (providers/python/autograd_reader_frontend_pyapi_door.mojo:164-182); through C the library is the one image and the reader's output does not depend on it, and the core cannot tell an image object from another value, so any value is taken (was: refused unless None)", "doc": "Accepted for compatibility and not used: the library's own reader reads the file."}
       ],
       "texts": [{"param": "path", "address": 0, "length": {"int": 0}}],
       "outputs": [

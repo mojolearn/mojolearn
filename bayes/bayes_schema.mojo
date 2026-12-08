@@ -27,8 +27,9 @@ values after the head in parameter order; a nested specification is its word cou
 own lowering (usermodel/lower.mojo `um_lower_file`, the body the door's `usermodel_plan` calls:
 bindings/usermodel_unpack.mojo:60-65) and its plan packed after the head (core/cluster_member_words.mojo
 `member_words_append_f32`); a lowering refusal is the lowering's own words. The record tuple (int_words,
-float_words, parameters) has no C value form: refused in words with the owed work. Any other value: the door's
-TypeError (:91-92).
+float_words, parameters) is program None with the three C-only params program_int_words / program_float_words /
+program_parameters, lowered by `um_lower_record` (bindings/usermodel_unpack.mojo:72-80; lane parity-large-b). Any
+other value: the door's TypeError (:91-92).
 
 `bayes_extra_fields_hook` (audit-p3-n-mixbayes: the lane refused a non-empty extra_fields): MCMC.run's
 `extra_fields`, the door's admission (bindings/bayes_mcmc_door.mojo:404-413, Python's len() and item reads) packed
@@ -48,7 +49,8 @@ from core.member_schema_types import (
 )
 from core.member_schema_text import schema_word_put, schema_hook_refuse
 from core.cluster_member_words import member_words_append_f32
-from usermodel.lower import um_lower_file
+from core.member_lent import lent_len, lent_f64_ptr
+from usermodel.lower import um_lower_file, um_lower_record
 
 #: The kinds of family 49 (module note).
 comptime BAYES_KIND_MCMC = 0
@@ -115,33 +117,100 @@ def bayes_head(kind: Int) -> Int:
     return -1
 
 
+#: the record tuple's three parts as UserModel's C-only params (lane parity-large-b, parity-main G12 OPEN-LARGE)
+comptime BAYES_RECORD_INT_WORDS = "program_int_words"
+comptime BAYES_RECORD_FLOAT_WORDS = "program_float_words"
+comptime BAYES_RECORD_PARAMETERS = "program_parameters"
+
+
+def _param_at(e: SchemaEstimator, name: StaticString) -> Int:
+    """The index of `e`'s param `name`, -1 none. Once per reading (a handful of params)."""
+    for j in range(len(e.params)):  # small-loop(the specification's params: five)
+        if e.params[j].name == String(name):
+            return j
+    return -1
+
+
+def _record_given(finals: List[SchemaValue], j: Int) -> Bool:
+    return j >= 0 and j < len(finals) and finals[j].kind != SCHEMA_VALUE_NONE
+
+
+def _record_f32(value: SchemaValue) -> List[Float32]:
+    """A record part's float32 words (the door's `_words_f32`, `admitted_typed_c(..., "<f4")`): each element of the
+    NUMBERS / ARRAY value (lent or owned; a float32 value's float64 view is exact, so the words come back bit for
+    bit). Once per reading."""
+    var n = lent_len(value)
+    var src = lent_f64_ptr(value)
+    var out = List[Float32](capacity=max(n, 1))
+    for k in range(n):  # admission: the record's words, once per reading (the door's one copy)
+        out.append(Float32(src[k]))
+    return out^
+
+
+def _record_i64(value: SchemaValue) -> List[Int64]:
+    """The record's int_words (the door's `_words_i64`, "<i8"): the exact int64 elements of an INTEGERS value, else
+    each float64 element truncated as numpy's astype. Once per reading."""
+    if len(value.exact) > 0:
+        return value.exact.copy()
+    var n = lent_len(value)
+    var src = lent_f64_ptr(value)
+    var out = List[Int64](capacity=max(n, 1))
+    for k in range(n):  # admission: the record's int words, once per reading
+        out.append(Int64(Int(src[k])))
+    return out^
+
+
+def _plan_put(p_index: Int, plan: List[Float32], mut words: List[Float64]):
+    """Word `p_index` the plan's float32 word count, the plan packed after the head (module note)."""
+    schema_word_put(words, p_index, Float64(len(plan)))
+    while len(words) < BAYES_USER_HEAD:  # small-loop(the head words before the plan, once)
+        words.append(0.0)
+    member_words_append_f32(words, Int(plan.unsafe_ptr()), len(plan))
+
+
 def bayes_program_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                        validate: Bool) raises:
     """UserModel `program` (module note): word `index` the plan's float32 word count, the plan packed after the
-    head."""
+    head. The program is a saved file's path (TEXT), or None with the RECORD given as the three C-only params
+    `program_int_words`, `program_float_words`, `program_parameters` (Python's record tuple (int_words, float_words,
+    parameters), lowered by `um_lower_record` as origin/main bindings/usermodel_unpack.mojo:72-80 did)."""
     ref p = e.params[at]
     ref value = finals[at]
+    var ji = _param_at(e, BAYES_RECORD_INT_WORDS)
+    var jf = _param_at(e, BAYES_RECORD_FLOAT_WORDS)
+    var jp = _param_at(e, BAYES_RECORD_PARAMETERS)
+    var parts = Int(_record_given(finals, ji)) + Int(_record_given(finals, jf)) + Int(_record_given(finals, jp))
     if value.kind == SCHEMA_VALUE_TEXT:
+        if parts > 0:
+            _ = schema_hook_refuse(validate, "TypeError: UserModel: the program is the path of a saved program or the "
+                + "record (int_words, float_words, parameters), not both")
+            return
         var plan = List[Float32]()
         try:
             plan = um_lower_file(value.text)
         except error:
             _ = schema_hook_refuse(validate, String(error))
             return
-        schema_word_put(words, p.index, Float64(len(plan)))
-        while len(words) < BAYES_USER_HEAD:  # small-loop(the head words before the plan, once)
-            words.append(0.0)
-        member_words_append_f32(words, Int(plan.unsafe_ptr()), len(plan))
+        _plan_put(p.index, plan, words)
         _ = len(plan)  # read through its address above
         return
-    if value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY:
-        # C_LIBRARY_PASS3_SPEC.md 5.3: a C caller passes a program as a saved file's path (TEXT) or, once 5.2 (a)
-        # exists, as a PROGRAM handle; the record tuple is that handle's form, not three arrays (audit-p3-n-mixbayes)
-        _ = schema_hook_refuse(validate, "NotImplementedError: mojolearn core C API: UserModel: a program record "
-            + "(int_words, float_words, parameters) is not taken yet (owed: a PROGRAM handle value, "
-            + "C_LIBRARY_PASS3_SPEC.md 5.2 (a) and 5.3, lane NN1's program surface, read by this hook as the record "
-            + "the door lowers, bindings/usermodel_unpack.mojo:72-80); pass the path of a saved program "
-            + "(Program.save)")
+    if value.kind == SCHEMA_VALUE_NONE and parts > 0:
+        if parts != 3:
+            # the door's words for a record that is not the three parts (bindings/usermodel_unpack.mojo:72-73)
+            _ = schema_hook_refuse(validate, "TypeError: UserModel: a program record is the tuple (int_words, "
+                + "float_words, parameters)")
+            return
+        var xi = _record_i64(finals[ji])
+        var xf = _record_f32(finals[jf])
+        var params = _record_f32(finals[jp])
+        var plan = List[Float32]()
+        try:
+            plan = um_lower_record(xi, xf, params, "UserModel: the program record")
+        except error:
+            _ = schema_hook_refuse(validate, String(error))
+            return
+        _plan_put(p.index, plan, words)
+        _ = len(plan)  # read through its address above
         return
     _ = schema_hook_refuse(validate, String(BAYES_PROGRAM_KIND_TEXT))
 

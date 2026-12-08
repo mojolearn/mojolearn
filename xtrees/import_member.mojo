@@ -76,6 +76,8 @@ comptime _O_START = 3
 #: given (none_flag_word), its two values the first two words after the option words (IMPORT_OPTION_WORDS, +1)
 comptime _O_RANGE_COUNT = 4
 comptime _O_NUM = 5
+#: num_iteration None (core/schema/explain.json "none": -3.0e38; lane parity-large-b): apart from num_iteration=0
+comptime _NUM_NONE = Float64(-3.0e38)
 comptime _O_RANGE_GIVEN = 6
 comptime _O_MISSING = 7
 comptime _O_CONTRIBS = 8
@@ -257,11 +259,15 @@ def _tree_range(slot: _Slot, call: _Call) raises -> Tuple[Int, Int]:
     var n_iter = nt // per_iter
     var begin = Int(_option(call, _O_START, 0.0))
     var end = n_iter
+    # num_iteration's word: None packs _NUM_NONE (lane parity-large-b: was 0, the word of num_iteration=0 too), read as
+    # a float before any Int conversion
+    var num_word = _option(call, _O_NUM, _NUM_NONE)
+    var num_given = num_word != _NUM_NONE
     if _flag(call, _O_RANGE_GIVEN, False):
         # iteration_range (origin/main bindings/trees_import_door.mojo:174-186, its words): the pair, not with
-        # start_iteration / num_iteration (num_iteration None and 0 are one C word: 0); the pair's kind, length and
-        # int-ness were refused by the schema (int_list, length 2)
-        if begin != 0 or Int(_option(call, _O_NUM, 0.0)) != 0:
+        # start_iteration / num_iteration (any num_iteration other than None, 0 included, as `num is not None`); the
+        # pair's kind, length and int-ness were refused by the schema (int_list, length 2)
+        if begin != 0 or num_given:
             raise Error("ValueError: " + _NAME + ".predict takes iteration_range or start_iteration/num_iteration,"
                         + " not both")
         if Int(_option(call, _O_RANGE_COUNT, 0.0)) != 2:
@@ -276,8 +282,8 @@ def _tree_range(slot: _Slot, call: _Call) raises -> Tuple[Int, Int]:
         return (begin * per_iter, end * per_iter)
     if begin < 0 or begin >= n_iter:
         raise Error("ValueError: " + _NAME + ".predict start_iteration must be in [0, " + String(n_iter) + ")")
-    if True:  # num_iteration: a value <= 0 (the C form of None) uses every remaining iteration
-        var count = Int(_option(call, _O_NUM, 0.0))
+    if num_given:  # num_iteration: None, or a value <= 0, uses every remaining iteration
+        var count = Int(num_word)
         if count > 0:
             end = min(begin + count, n_iter)
     return (begin * per_iter, end * per_iter)
