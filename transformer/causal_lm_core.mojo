@@ -1418,12 +1418,9 @@ def causal_core_forward(mut m: CausalCoreModel, mut st: CausalCoreState, ids: Li
         if m.route == CAUSAL_CORE_ROUTE_RESIDENT:
             _resident_forward(m, st, ids, b, l, logits)
             return
-    var plan = CausalForwardPlan()
-    swap(plan, st.plan)
-    try:
-        _forward_walk(m, st, plan, ids, b, l, logits)
-    finally:
-        swap(plan, st.plan)
+    # the state's own plan, by address (no temporary plan per call: its head lists would be two allocations)
+    var plan = MutPointer[CausalForwardPlan, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=st.plan)))
+    _forward_walk(m, st, plan[], ids, b, l, logits)
 
 
 def _forward_walk(mut m: CausalCoreModel, mut st: CausalCoreState, mut plan: CausalForwardPlan, ids: List[Int32],
