@@ -41,6 +41,11 @@ from core.member_notice_text import member_notice_texts
 from core.member_notice_text import MEMBER_NOTICE_CATEGORY_COMPLEX, MEMBER_NOTICE_COMPLEX_TEXT
 from core.member_abi import MEMBER_C64, MEMBER_C128
 from core.member_families import MEMBER_FAMILY_FORECAST_X
+# lane old-python-core r2 F9: a size-1 array read as a float at fit (`_size1_notices`)
+from core.member_families import MEMBER_FAMILY_DENSITY
+from core.member_notice_text import MEMBER_NOTICE_CATEGORY_DEPRECATION, MEMBER_NOTICE_SIZE1_SCALAR_TEXT
+from core.member_schema_types import SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY
+from core.member_lent import lent_len
 from core.result_store import ResultArray
 from core.member_state_table import (
     MemberStatePtr, member_state_mint, member_state_at, member_state_release, member_state_defer_free,
@@ -814,7 +819,28 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     _ = len(meta_fit.counts)
     if y_column:
         _y_column_notice(entry)  # after keep_fit, which clears the last call's warnings
+    if entry[].plan.family == MEMBER_FAMILY_DENSITY and entry[].record.index >= 0:
+        _size1_notices(entry)  # lane old-python-core r2 F9: one compare for every other family
     _ = member_state_complex_notices(entry, x_given_word, y_word)  # lane old-python-core r2 F9: two compares otherwise
+
+
+def _size1_notices(entry: MemberStatePtr) raises:
+    """lane old-python-core r2 F9: numpy's DeprecationWarning of a size-1 array given where the fit reads a float
+    (KernelDensity's bandwidth: the schema's "scalar_from_size1" params, read as their element by core/member_schema.mojo
+    `_kind_phase`; the old bindings/host_kde_bandwidth_native_unpack.mojo:91-103 raised it at each fit), one per such
+    value on the record's per-call notice channel, after keep_fit. Once per fit of the DENSITY family: a scan of the
+    state's given named values (a handful), the schema's params read only for a one-element array."""
+    ref e = schema_estimator_ref(entry[].record.index)[]
+    for k in range(len(entry[].record.keys)):  # small-loop(the state's given named values, once per such fit)
+        ref v = entry[].record.values[k]
+        if v.kind != SCHEMA_VALUE_NUMBERS and v.kind != SCHEMA_VALUE_ARRAY:
+            continue
+        if lent_len(v) != 1 and not (lent_len(v) == 0 and len(v.exact) == 1):
+            continue
+        for j in range(len(e.params)):  # small-loop(the estimator's parameters: its name's one)
+            if e.params[j].scalar_from_size1 and e.params[j].name == entry[].record.keys[k]:
+                entry[].record.add_call_notice(MEMBER_NOTICE_CATEGORY_DEPRECATION,
+                                               String(MEMBER_NOTICE_SIZE1_SCALAR_TEXT))
 
 
 comptime _FX_KIND_PROPHET = 8  # sequence/prophet_member_form.mojo FX_KIND_PROPHET (core/schema/forecast_x.json kind 8)

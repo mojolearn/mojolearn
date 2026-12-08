@@ -64,6 +64,10 @@ comptime MEMBER_NOTICE_CATEGORY_NUMERIC_SPEED = 7
 #: door bindings/prophet_buffers_pyapi_door.mojo:158 raised them through numpy's own astype), raised as
 #: MEMBER_NOTICE_CATEGORY_COMPLEX
 comptime MEMBER_NOTICE_COMPLEX_TEXT: StaticString = "Casting complex values to real discards the imaginary part"
+#: lane old-python-core r2 F9: numpy's words for float() of a size-1 array of ndim > 0 (NumPy 1.25's deprecation; the
+#: old bindings/host_kde_bandwidth_native_unpack.mojo:101), raised as MEMBER_NOTICE_CATEGORY_DEPRECATION by a fit whose
+#: "scalar_from_size1" param was given one (core/member_state_ops.mojo `_size1_notices`)
+comptime MEMBER_NOTICE_SIZE1_SCALAR_TEXT: StaticString = "Conversion of an array with ndim > 0 to a scalar is deprecated, and will error in future. Ensure you extract a single element from your array before performing this operation. (Deprecated NumPy 1.25.)"
 
 #: scikit-learn's `column_or_1d(y, warn=True)` words (sklearn/utils/validation.py; the old package's
 #: bindings/classical_warnings_unpack.mojo:11 COLUMN_WARNING), raised as MEMBER_NOTICE_CATEGORY_DATA_CONVERSION

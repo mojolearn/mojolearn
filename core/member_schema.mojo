@@ -937,6 +937,17 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
         var listed = SchemaValue(one^)
         listed.text = schema_repr(value)
         value = listed^
+    if p.scalar_from_size1 and (value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY):
+        # lane old-python-core r2 F9 (the old bindings/host_kde_bandwidth_native_unpack.mojo:91-103, decided): Python's
+        # float() of a size-1 array is its element (numpy's DeprecationWarning is the fit's, core/member_state_ops.mojo
+        # `_size1_notices`); any other size keeps the kind text's refusal below. Only a param with the key pays the test
+        var count = lent_len(value)
+        if count == 1:
+            var element = lent_f64_ptr(value)[0] if lent_f32_source(value) == 0 else Float64(
+                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=lent_f32_source(value))[0])
+            value = SchemaValue(SCHEMA_VALUE_FLOAT, element, String(""))
+        elif count == 0 and len(value.exact) == 1:
+            value = SchemaValue(SCHEMA_VALUE_FLOAT, Float64(value.exact[0]), String(""))
     if value.kind == SCHEMA_VALUE_CALLABLE:
         # decision (s): a callable (a Python function, an R closure, a Go func) is no value the core reads: refused in
         # the parameter's own words for a value of no kind it takes (its first kind text, as Python's isinstance chain

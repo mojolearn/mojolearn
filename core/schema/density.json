@@ -29,6 +29,7 @@
           ],
           "min": {"value": 0, "inclusive": false, "text": "mojolearn KernelDensity: bandwidth must be positive, got {repr_float}"},
           "nan_refused": true,
+          "scalar_from_size1": true,
           "stage": "fit",
           "value": "float",
           "doc": "Kernel bandwidth; a rule name ('scott', 'silverman') is refused: compute it and pass the float."

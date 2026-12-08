@@ -701,6 +701,11 @@ struct SchemaParam(Copyable, Movable):
     var element_min_inclusive: Bool
     var element_min_text: String
     var scalar_as_list: Int    # C6: 0 no, 1 an int / float / bool is a one-element list, 2 only a float, 3 only an int (a float / bool keeps its kind text; audit-p3-n-rand R1-8)
+    # lane old-python-core r2 F9 (JSON "scalar_from_size1": true; KernelDensity's bandwidth, the old
+    # bindings/host_kde_bandwidth_native_unpack.mojo:91-103): a NUMBERS / ARRAY value of ONE element is that element as a
+    # float (Python's float() of a size-1 array; core/member_schema.mojo `_kind_phase`), the fit raising numpy's
+    # DeprecationWarning (core/member_state_ops.mojo `_size1_notices`); any other size keeps the kind text's refusal
+    var scalar_from_size1: Bool
     # ---- pass 3 second wiring (lane W2-CORE; GEN's keys, wiring-contracts.md W2-GEN B)
     var also_stage: Int        # -1, or a second stage this param's checks also run at (audit-p3-n-geo S-A)
     var cols_word: Int         # -1, or the word that receives an ARRAY value's columns beside its count_tail (audit-p3-n-mixbayes R1-A)
@@ -891,6 +896,7 @@ struct SchemaParam(Copyable, Movable):
         self.element_min_inclusive = True
         self.element_min_text = String("")
         self.scalar_as_list = 0
+        self.scalar_from_size1 = False
         self.also_stage = -1
         self.cols_word = -1
         self.datetime_word = -1

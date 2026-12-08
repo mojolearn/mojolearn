@@ -532,6 +532,9 @@ PARAM_KEYS = {
     "text_of_any", "int_code", "min_code", "truthy_otherwise", "falsy_as", "none_from", "read_when", "unread_text",
     "range_when", "when", "refuse_when", "forms", "hook", "length_rule", "nonnegative_text", "sum_one_text",
     "empty_text", "element_text", "scalar_as_list", "element_min", "dict_keys", "default_python", "default_number",
+    # lane old-python-core r2 F9: a number param that takes a size-1 array as its element (core SchemaParam.
+    # scalar_from_size1; KernelDensity's bandwidth, numpy's float() of a size-1 array with its DeprecationWarning)
+    "scalar_from_size1",
     # lane wiring-rows (parity-main G02 W2): a list element that is no number (core SchemaParam.element_type_text)
     "element_type_text",
     "required", "python_pending", "c_refuse_unless_default", "element_range", "requires_range", "rows_text",
@@ -1813,6 +1816,9 @@ def check_param(e, p, j, where, ctx):
     if "scalar_as_list" in p and p["scalar_as_list"] not in ("all", "float", "int"):
         # ("int": audit-p3-n-rand R2-5 / R1-8, only an int is a one-element list)
         problem(where, "scalar_as_list is all / float / int")
+    if "scalar_from_size1" in p and (p["scalar_from_size1"] is not True or p.get("type") != "number"):
+        # lane old-python-core r2 F9: true, on a "number" param (its size-1 array is read as the float)
+        problem(where, "scalar_from_size1 takes true, on a \"number\" param")
     if "element_min" in p and _keys(p["element_min"], RANGE_KEYS, where + " element_min"):
         check_range(p["element_min"], where + " element_min", e, value_place | {"element_type"})
     if "str_as_sequence" in p:
@@ -4883,6 +4889,8 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
         lines.append("    %s.element_min_text = %s" % (v, texts.add(const_name(e, p, "ELEMMIN"), r["text"])))
     if "scalar_as_list" in p:
         lines.append("    %s.scalar_as_list = %d" % (v, {"all": 1, "float": 2, "int": 3}[p["scalar_as_list"]]))
+    if p.get("scalar_from_size1"):
+        lines.append("    %s.scalar_from_size1 = True" % v)  # lane old-python-core r2 F9
     if p.get("dict_keys") == "text":
         lines.append("    %s.dict_text_keys = True" % v)
     # C34
