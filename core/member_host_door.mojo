@@ -2181,7 +2181,10 @@ def member_host_grid(mut record: MemberSchemaRecord, grid: Int, key: String, val
     estimator's parameter `key` takes at its construction (the nested estimator's own refusal words). A key
     `a__b` (a parameter of an estimator nested in the nested one) is kept as given: its candidates are checked
     when the search's run sets them (core/msel_search_run.mojo). Kept in the record for the fit (lane E1c expands
-    the candidates in ParameterGrid order). Once per entry, before the fit."""
+    the candidates in ParameterGrid order). Once per entry, before the fit.
+    Lane core-params (rows 18, 35): a WHOLE grid (one TREE value, at construction, set_params or the grid entry) is
+    read by core/member_host_params.mojo `member_host_grid_value` (its shape and candidates: core/member_param_tree.mojo
+    `tree_grid_entries`), which calls this stage once per (dict, key) entry: one grid stage."""
     if not record.named():
         raise Error("ValueError: mojolearn core: a parameter grid is read by the schema: make the search by name")
     ref e = schema_estimator_ref(record.index)[]  # read in place (lane LOOP-SPINE)
