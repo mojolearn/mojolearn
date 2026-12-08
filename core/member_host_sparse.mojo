@@ -9,6 +9,9 @@ loop.
   rule        what the member gets in `call.x`
   UNSET       the descriptor, untouched (a table written before C60: the member admits it or refuses it itself)
   REFUSE      nothing: scikit-learn's refusal with the estimator's name (2.5)
+  (lane core-admission, row 34) a descriptor carrying MOJOLEARN_SPARSE_DENSIFY on UNSET, REFUSE or a refusing
+              KERNEL_OR_REFUSE: the dense float32 copy (DENSIFY's), refused above the descriptor's limit word (0: 5e7
+              elements, R's `mojolearn.densify_limit`) in `member_densify_limit_text`'s words
   DENSIFY     the exact dense float32 X (core/sparse_admit.mojo `sparse_densify`), then the dense path; an XDECOMP
               member is told so (MEMBER_X_FROM_SPARSE: the random projections take their door's sparse route)
   KERNEL      by the method's form: DESCRIPTOR the descriptor itself (the member's `member_csr_admit` reads every
