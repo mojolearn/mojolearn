@@ -95,8 +95,7 @@ from autograd.import_ops import (
     IMP_ELU,
 )
 from autograd.nn_optim import (
-    NN_SCHED_MULTI_STEP, NN_SCHED_PLATEAU, nn_multi_step_count, nn_sched_per_step, nn_epoch_lr, nn_step_lrs,
-    nn_radam_scalars,
+    NN_SCHED_MULTI_STEP, nn_multi_step_count, nn_sched_per_step, nn_epoch_lr, nn_step_lrs,
 )
 from core.normal_dist_helpers_run import erfc64
 from core.tails64 import log1p64, expm1_64
@@ -1558,11 +1557,11 @@ def _loss2_term[A: DType](kind: Int, variant: Int, p: Scalar[A], y: Scalar[A], k
     if kind == WIDE_LOSS_BCE:
         var lp = _log[A](p)
         var lq = _log[A](_sub[A](one, p))
-        var floor = Scalar[A](-100)
-        if lp < floor:
-            lp = floor
-        if lq < floor:
-            lq = floor
+        var log_cap = Scalar[A](-100)
+        if lp < log_cap:
+            lp = log_cap
+        if lq < log_cap:
+            lq = log_cap
         var term = -_fma[A](y, lp, _mul[A](_sub[A](one, y), lq))
         var den = _mul[A](_sub[A](one, p), p)
         var lo = Scalar[A](1.0e-12)

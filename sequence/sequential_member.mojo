@@ -3637,7 +3637,7 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
         cfg.given_moments = True
         cfg.start_epoch = Int(slot[].fit_state[FS_EPOCH])
         cfg.start_step = Int(slot[].fit_state[FS_STEP])
-        cfg.mu_prod = bitcast[DType.float64](UInt64(Int(slot[].fit_state[FS_MU])))
+        cfg.mu_prod = bitcast[DType.float64](slot[].fit_state[FS_MU])
         if cfg.mu_prod == 0.0:
             cfg.mu_prod = 1.0
     elif warm:
@@ -3664,7 +3664,7 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
     state[FS_NPARAMS] = Int64(plan.NP)
     state[FS_SEED_LO] = Int64(seed_lo)
     state[FS_SEED_HI] = Int64(seed_hi)
-    state[FS_MU] = Int64(Int(bitcast[DType.uint64](st.mu_prod)))
+    state[FS_MU] = bitcast[DType.int64](st.mu_prod)
     slot[].w_params = st.params^
     slot[].w_moment = st.moment^
     slot[].w_variance = st.variance^
@@ -3859,7 +3859,7 @@ def _wide_held(slot: _SlotP, mut cfg: WideConfig, mut st: WideState, n_params: I
             cfg.given_moments = True
             cfg.start_epoch = Int(held[FS_EPOCH])
             cfg.start_step = Int(held[FS_STEP])
-            cfg.mu_prod = bitcast[DType.float64](UInt64(Int(held[FS_MU])))
+            cfg.mu_prod = bitcast[DType.float64](held[FS_MU])
             if cfg.mu_prod == 0.0:
                 cfg.mu_prod = 1.0
 
@@ -4027,7 +4027,7 @@ def _wide_step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
         state[FS_NPARAMS] = Int64(n_params)
         state[FS_SEED_LO] = Int64(seed & 0xFFFFFFFF)
         state[FS_SEED_HI] = Int64((seed >> 32) & 0xFFFFFFFF)
-        state[FS_MU] = Int64(Int(bitcast[DType.uint64](st.mu_prod)))
+        state[FS_MU] = bitcast[DType.int64](st.mu_prod)
         if not cfg.given_moments:
             slot[].n_iter = 0
             slot[].curve = List[Float32]()

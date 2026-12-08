@@ -14,6 +14,10 @@ is built for (the CPU column's host split, or the GPU column's one-thread-per-el
 Sabotage (tools/identity_lanes/native_faults.checks): seq_wide/sabotage/bias_sub.patch (the linear body subtracts the
 bias: 5.875 and 7.25 by hand) fails the first; seq_wide/sabotage/sgd_ascent.patch (sgd climbs the gradient) fails the
 third.
+lane seq-dtypes2: test_seq_wide_next_layers_by_hand (every next layer's float64 predict derived by hand, the table
+below), test_seq_wide_gru_by_hand, test_seq_wide_rmsprop_huber_descends, test_seq_wide_conv_fit_descends; their fault
+patches sequence/sabotage/seq_wide_{conv_bias,pool_min,bn_eps,gru_z,att_denominator,emb_row,mul_add,rmsprop_ascent}
+.patch each fail one of them.
 """
 from std.memory import bitcast, unsafe_memcpy
 from std.testing import TestSuite, assert_true, assert_equal
@@ -22,8 +26,194 @@ from checks.kernel_matrix import TARGET_COLUMN, COLUMN_APPLE
 from autograd.model import parse_model, LAYER_LINEAR
 from sequence.seq_wide import (
     WidePlan, WideConfig, seq_wide_plan, seq_wide_fit, seq_wide_predict, tanh64, WIDE_F64, WIDE_F16, WIDE_OUT_RAW,
-    WIDE_LOSS_MSE, WIDE_OPT_SGD,
+    WIDE_LOSS_MSE, WIDE_OPT_SGD, WideData, WideState,
 )
+from std.math import exp, tanh
+
+
+# ---------------------------------------------------------------- lane seq-dtypes2: the next layers by hand
+#
+#   conv1d      x (1, 4) = 1 2 3 4, w (1, 1, 2) = 0.5 -1, b 0.25: 0.5 x_j - x_j+1 + 0.25 = -1.25 -1.75 -2.25;
+#               flatten, linear(3 -> 1) w 1 2 4, b 0: -1.25 - 3.5 - 9 = -13.75
+#   conv2d      x (1, 2, 2) = 1 2 3 4, w (1, 1, 2, 2) = 1 0.5 0.25 2, no bias: 1 + 1 + 0.75 + 8 = 10.75; flatten,
+#               linear(1 -> 1) w 1: 10.75
+#   max_pool1d  x (1, 4) = 1 5 3 2, kernel 2 stride 2: 5 3; flatten, linear(2 -> 1) w 1 10: 35
+#   avg_pool1d  the same windows: 3 2.5; 3 + 25 = 28
+#   batch_norm  (eval: running statistics) x (2,) = 3 1, weight 2 1, bias 0.5 0, running mean 1 -1, var 3 0, eps 1:
+#               (3 - 1) / 2 * 2 + 0.5 = 2.5, (1 + 1) / 1 * 1 = 2; linear(2 -> 1) w 1 1: 4.5
+#   embedding   ids (2,) = 1 0 of the table (3, 2) = 0 0 / 1 2 / 3 4: 1 2 0 0; flatten, linear(4 -> 1) w 1 2 4 8: 5
+#   leaky_relu  x (2,) = -2 3, slope 0.5: -1 3; linear(2 -> 1) w 1 1: 2
+#   attention   one head, embed 1, x (2, 1) = 1 3, in_proj [wq wk wv] = 1 0 2 (every key 0: the weights are 1/2
+#               exactly), out_proj 0.5, no bias: ctx = (2 + 6) / 2 = 4, out 2 2; flatten, linear(2 -> 1) w 1 1: 4
+#   concat      x (1,) = 3, linear(1 -> 1) w 2 (6), concat(input, layer 0) = 3 6, linear(2 -> 1) w 1 10: 63
+#   multiply    x (1,) = 3, linear(1 -> 1) w 2 (6), multiply(input) = 18, linear(1 -> 1) w 1: 18
+#   gru         final state of x (2, 1) = 1 -0.5 by PyTorch's GRU equations, written out below in float64
+
+
+def _v2(dims: List[Int], rows: List[List[Int]], floats: List[Float32], dtype: Int) raises -> WidePlan:
+    """A version-2 description: [2, ndim, d0 .. d7, layer count, (code, a0 .. a5, 0) a layer]; one float a layer."""
+    var prog: List[Int] = [2, len(dims)]
+    for k in range(8):  # the eight dims slots
+        prog.append(dims[k] if k < len(dims) else 1)
+    prog.append(len(rows))
+    for r in range(len(rows)):  # the layers
+        for q in range(7):  # code and six arguments
+            prog.append(rows[r][q] if q < len(rows[r]) else 0)
+        prog.append(0)
+    var scal = List[Float64]()
+    for k in range(len(floats)):
+        scal.append(Float64(floats[k]))
+    return seq_wide_plan(parse_model(prog, floats), scal, dtype)
+
+
+def _pred64(plan: WidePlan, params: List[Float64], x: List[Float32], cols: Int) raises -> Float64:
+    var p = List[UInt8](length=8 * len(params), fill=0)
+    unsafe_memcpy(dest=p.unsafe_ptr(), src=params.unsafe_ptr().bitcast[UInt8](), count=8 * len(params))
+    var out = List[Float64](length=1, fill=0.0)
+    seq_wide_predict(WIDE_F64, plan, p, CastIn.f32_c(Int(x.unsafe_ptr()), 1, cols), WIDE_OUT_RAW, List[UInt8](), 0,
+                     Int(out.unsafe_ptr()), List[Int32]())
+    _ = x.unsafe_ptr()
+    _ = params.unsafe_ptr()
+    return out[0]
+
+
+def test_seq_wide_next_layers_by_hand() raises:
+    comptime if TARGET_COLUMN != COLUMN_APPLE:
+        var lin3: List[Int] = [1, 1, 1]
+        # conv1d (15: out 1, kernel 2, stride 1, padding 0, bias 1, groups 1), flatten (11), linear (1)
+        var c1: List[List[Int]] = [[15, 1, 2, 1, 0, 1, 1], [11], lin3]
+        var c1p: List[Float64] = [0.5, -1.0, 0.25, 1.0, 2.0, 4.0, 0.0]
+        var x4: List[Float32] = [1.0, 2.0, 3.0, 4.0]
+        assert_equal(_pred64(_v2([1, 4], c1, [0.0, 0.0, 0.0], WIDE_F64), c1p, x4, 4), -13.75)
+        # conv2d (12: out 1, kernel 2, stride 1, padding 0, no bias)
+        var c2: List[List[Int]] = [[12, 1, 2, 1, 0, 0, 1], [11], lin3]
+        var c2p: List[Float64] = [1.0, 0.5, 0.25, 2.0, 1.0, 0.0]
+        assert_equal(_pred64(_v2([1, 2, 2], c2, [0.0, 0.0, 0.0], WIDE_F64), c2p, x4, 4), 10.75)
+        # max_pool1d (16) / avg_pool1d (17): kernel 2, stride 2, padding 0
+        var xp: List[Float32] = [1.0, 5.0, 3.0, 2.0]
+        var pw: List[Float64] = [1.0, 10.0, 0.0]
+        var mp: List[List[Int]] = [[16, 2, 2, 0], [11], lin3]
+        assert_equal(_pred64(_v2([1, 4], mp, [0.0, 0.0, 0.0], WIDE_F64), pw, xp, 4), 35.0)
+        var ap: List[List[Int]] = [[17, 2, 2, 0], [11], lin3]
+        assert_equal(_pred64(_v2([1, 4], ap, [0.0, 0.0, 0.0], WIDE_F64), pw, xp, 4), 28.0)
+        # batch_norm (46: channels 2, momentum 0.1's bits, dims 1; eps 1) in eval, then linear
+        var mom = Int(bitcast[DType.int32](Float32(0.1)))
+        var bn: List[List[Int]] = [[46, 2, mom, 1], lin3]
+        var bnp: List[Float64] = [2.0, 1.0, 0.5, 0.0, 1.0, -1.0, 3.0, 0.0, 1.0, 1.0, 0.0]
+        var xb: List[Float32] = [3.0, 1.0]
+        assert_equal(_pred64(_v2([2], bn, [1.0, 0.0], WIDE_F64), bnp, xb, 2), 4.5)
+        # embedding (39: 3 rows of 2), flatten, linear
+        var em: List[List[Int]] = [[39, 3, 2], [11], lin3]
+        var emp: List[Float64] = [0.0, 0.0, 1.0, 2.0, 3.0, 4.0, 1.0, 2.0, 4.0, 8.0, 0.0]
+        var ids: List[Float32] = [1.0, 0.0]
+        assert_equal(_pred64(_v2([2], em, [0.0, 0.0, 0.0], WIDE_F64), emp, ids, 2), 5.0)
+        # leaky_relu (48, slope 0.5), linear
+        var lr: List[List[Int]] = [[48], lin3]
+        var lrp: List[Float64] = [1.0, 1.0, 0.0]
+        var xl: List[Float32] = [-2.0, 3.0]
+        assert_equal(_pred64(_v2([2], lr, [0.5, 0.0], WIDE_F64), lrp, xl, 2), 2.0)
+        # multihead_attention (67: one head, flags 0, self -2, embed 1, kdim 0), flatten, linear
+        var mh: List[List[Int]] = [[67, 1, 0, -2, 1, 0], [11], lin3]
+        var mhp: List[Float64] = [1.0, 0.0, 2.0, 0.5, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0]
+        var xm: List[Float32] = [1.0, 3.0]
+        assert_equal(_pred64(_v2([2, 1], mh, [0.0, 0.0, 0.0], WIDE_F64), mhp, xm, 2), 4.0)
+        # concat (20: sources -1 and 0, the rest unused) after linear(1 -> 1)
+        var cc: List[List[Int]] = [lin3, [20, -1, 0, -2, -2, -2, -2], lin3]
+        var ccp: List[Float64] = [2.0, 0.0, 1.0, 10.0, 0.0]
+        var x1: List[Float32] = [3.0]
+        assert_equal(_pred64(_v2([1], cc, [0.0, 0.0, 0.0], WIDE_F64), ccp, x1, 1), 63.0)
+        # multiply (37: source -1) after linear(1 -> 1)
+        var mu: List[List[Int]] = [lin3, [37, -1], lin3]
+        var mup: List[Float64] = [2.0, 0.0, 1.0, 0.0]
+        assert_equal(_pred64(_v2([1], mu, [0.0, 0.0, 0.0], WIDE_F64), mup, x1, 1), 18.0)
+
+
+def _sig(v: Float64) -> Float64:
+    return 1.0 / (1.0 + exp(-v))
+
+
+def test_seq_wide_gru_by_hand() raises:
+    comptime if TARGET_COLUMN != COLUMN_APPLE:
+        # recurrent (41: hidden 1, cell gru (2), forward, final state), linear(1 -> 1) w 1
+        var rows: List[List[Int]] = [[41, 1, 2, 0, 1], [1, 1, 1]]
+        var p: List[Float64] = [0.5, -0.5, 1.0, 0.25, 0.5, -1.0, 0.0, 0.0, 0.1, 0.0, 0.0, 0.2, 1.0, 0.0]
+        var x: List[Float32] = [1.0, -0.5]
+        var got = _pred64(_v2([2, 1], rows, [0.0, 0.0], WIDE_F64), p, x, 2)
+        var r1 = _sig(0.5)
+        var z1 = _sig(-0.5)
+        var n1 = tanh(1.0 + 0.1 + r1 * 0.2)
+        var h1 = n1 + z1 * (0.0 - n1)
+        var r2 = _sig(-0.25 + 0.25 * h1)
+        var z2 = _sig(0.25 + 0.5 * h1)
+        var n2 = tanh(-0.5 + 0.1 + r2 * (-h1 + 0.2))
+        var h2 = n2 + z2 * (h1 - n2)
+        assert_true(_near(got, h2, 64.0), "gru final state " + String(got) + " != " + String(h2))
+
+
+def test_seq_wide_rmsprop_huber_descends() raises:
+    """The first fixture (y = x0 + 2 x1 - x2) under huber (delta 1) by rmsprop (alpha 0.99, eps 1e-8, lr 0.01),
+    float64 and float16: the last epoch's loss below the first's (the remaining losses' and optimizers' bodies)."""
+    var n = 12
+    var x = List[Float32](length=n * 3, fill=0.0)
+    var y = List[Float32](length=n, fill=0.0)
+    for r in range(n):  # fixture rows (12)
+        x[3 * r] = Float32(r % 3)
+        x[3 * r + 1] = Float32(r % 4) * 0.5
+        x[3 * r + 2] = Float32(r % 5) - 2.0
+        y[r] = x[3 * r] + 2.0 * x[3 * r + 1] - x[3 * r + 2]
+    var cfg = WideConfig()
+    cfg.loss = 3      # huber
+    cfg.loss_k = 1.0  # delta
+    cfg.opt = 3       # rmsprop
+    cfg.f2 = 0.99     # alpha
+    cfg.eps = 1e-8
+    cfg.lr = 0.01
+    cfg.batch = 4
+    cfg.epochs = 10
+    cfg.shuffle = False
+    cfg.seed = 5
+    comptime if TARGET_COLUMN != COLUMN_APPLE:
+        var data = WideData(CastIn.f32_c(Int(x.unsafe_ptr()), n, 3), CastIn.f32_c(Int(y.unsafe_ptr()), n, 1), False,
+                            0)
+        var st = WideState()
+        _ = seq_wide_fit(WIDE_F64, _plan(WIDE_F64), cfg, data, st)
+        assert_true(st.curve[9] < st.curve[0], "float64 rmsprop / huber did not lower the loss")
+    var data16 = WideData(CastIn.f32_c(Int(x.unsafe_ptr()), n, 3), CastIn.f32_c(Int(y.unsafe_ptr()), n, 1), False, 0)
+    var st16 = WideState()
+    _ = seq_wide_fit(WIDE_F16, _plan(WIDE_F16), cfg, data16, st16)
+    assert_true(st16.curve[9] < st16.curve[0], "float16 rmsprop / huber did not lower the loss")
+    _ = x.unsafe_ptr()
+    _ = y.unsafe_ptr()
+
+
+def test_seq_wide_conv_fit_descends() raises:
+    comptime if TARGET_COLUMN != COLUMN_APPLE:
+        # conv1d(1 -> 2, kernel 2, bias), relu, flatten, linear(6 -> 1): mse by sgd, float64, 8 epochs of 2 batches
+        var rows: List[List[Int]] = [[15, 2, 2, 1, 0, 1, 1], [2], [11], [1, 1, 1]]
+        var plan = _v2([1, 4], rows, [0.0, 0.0, 0.0, 0.0], WIDE_F64)
+        var n = 8
+        var x = List[Float32](length=n * 4, fill=0.0)
+        var y = List[Float32](length=n, fill=0.0)
+        for r in range(n):  # fixture rows
+            for j in range(4):
+                x[4 * r + j] = Float32((r + j) % 5) * 0.25
+            y[r] = x[4 * r] - x[4 * r + 3]
+        var cfg = WideConfig()
+        cfg.loss = WIDE_LOSS_MSE
+        cfg.opt = WIDE_OPT_SGD
+        cfg.lr = 0.05
+        cfg.batch = 4
+        cfg.epochs = 8
+        cfg.shuffle = False
+        cfg.seed = 3
+        var data = WideData(CastIn.f32_c(Int(x.unsafe_ptr()), n, 4), CastIn.f32_c(Int(y.unsafe_ptr()), n, 1), False, 0)
+        var st = WideState()
+        _ = seq_wide_fit(WIDE_F64, plan, cfg, data, st)
+        assert_equal(len(st.curve), 8)
+        assert_equal(st.steps, 16)
+        assert_true(st.curve[7] < st.curve[0], "float64 conv1d sgd did not lower the loss")
+        _ = x.unsafe_ptr()
+        _ = y.unsafe_ptr()
 
 
 def _plan(dtype: Int) raises -> WidePlan:
@@ -44,7 +234,7 @@ def test_seq_wide_predict_by_hand() raises:
         unsafe_memcpy(dest=p64.unsafe_ptr(), src=w64.unsafe_ptr().bitcast[UInt8](), count=32)
         var out64 = List[Float64](length=2, fill=0.0)
         seq_wide_predict(WIDE_F64, _plan(WIDE_F64), p64, src, WIDE_OUT_RAW, List[UInt8](), 0,
-                         Int(out64.unsafe_ptr()))
+                         Int(out64.unsafe_ptr()), List[Int32]())
         assert_equal(out64[0], 6.125)
         assert_equal(out64[1], 7.5)
     # float16 (the parameters' binary16 words; float32 accumulation)
@@ -52,7 +242,8 @@ def test_seq_wide_predict_by_hand() raises:
     var p16 = List[UInt8](length=8, fill=0)
     unsafe_memcpy(dest=p16.unsafe_ptr(), src=w16.unsafe_ptr().bitcast[UInt8](), count=8)
     var out16 = List[Float16](length=2, fill=0.0)
-    seq_wide_predict(WIDE_F16, _plan(WIDE_F16), p16, src, WIDE_OUT_RAW, List[UInt8](), 0, Int(out16.unsafe_ptr()))
+    seq_wide_predict(WIDE_F16, _plan(WIDE_F16), p16, src, WIDE_OUT_RAW, List[UInt8](), 0, Int(out16.unsafe_ptr()),
+                     List[Int32]())
     assert_equal(bitcast[DType.uint16](out16[0]), bitcast[DType.uint16](Float16(6.125)))
     assert_equal(bitcast[DType.uint16](out16[1]), bitcast[DType.uint16](Float16(7.5)))
     _ = x.unsafe_ptr()
@@ -93,14 +284,14 @@ def _fit_curve(dtype: Int, mut curve: List[Float64], mut steps: Int) raises -> L
     cfg.epochs = 10
     cfg.shuffle = False
     cfg.seed = 7
-    var params = List[UInt8]()
-    var m = List[UInt8]()
-    var v = List[UInt8]()
-    _ = seq_wide_fit(dtype, _plan(dtype), cfg, CastIn.f32_c(Int(x.unsafe_ptr()), n, 3),
-                     CastIn.f32_c(Int(y.unsafe_ptr()), n, 1), False, 0, params, m, v, curve, steps)
+    var data = WideData(CastIn.f32_c(Int(x.unsafe_ptr()), n, 3), CastIn.f32_c(Int(y.unsafe_ptr()), n, 1), False, 0)
+    var st = WideState()
+    _ = seq_wide_fit(dtype, _plan(dtype), cfg, data, st)
+    curve = st.curve.copy()
+    steps = st.steps
     _ = x.unsafe_ptr()
     _ = y.unsafe_ptr()
-    return params^
+    return st.params^
 
 
 def test_seq_wide_fit_descends() raises:
