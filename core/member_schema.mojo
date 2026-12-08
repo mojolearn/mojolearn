@@ -1041,6 +1041,11 @@ def _enum(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
         var on = _truthy(value)
         _put(e, p, sink, 1.0 if on else 0.0, Int64(1) if on else Int64(0))
         return False
+    if p.has_unknown_code:
+        # lane parity-wiring (G14 W11): THE DEFERRED ENUM: the member refuses this code in its own words, at its own
+        # stage (survx/survx_member.mojo `_cox_settings`: ties after the subjects, "(cause k)")
+        _put(e, p, sink, p.unknown_code, _int64_of(p.unknown_code))
+        return False
     return _refuse(validate, schema_format_at(p.enum_text, value, e, finals, at))
 
 

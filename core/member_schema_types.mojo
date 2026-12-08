@@ -651,7 +651,9 @@ struct SchemaParam(Copyable, Movable):
     var min_code: Float64
     var min_code_text: String
     var truthy_otherwise: Bool # C13: a listed spelling's code, else 0 / 1 by truthiness
-    var falsy_as: Int          # C13: 0 no, 1 a falsy value reads as the default, 2 as None
+    var has_unknown_code: Bool # lane parity-wiring (G14 W11): a text that is no spelling packs `unknown_code` (the
+    var unknown_code: Float64  # member refuses it in its own words at its own stage) instead of the enum_text refusal
+    var falsy_as: Int         # C13: 0 no, 1 a falsy value reads as the default, 2 as None
     var none_from: Int         # C13: -1, or the param index whose final value a None takes
     var value_stage: Int       # C11: the stage of the VALUE phase; -1: `stage` (the generator may write it either way)
     var truncate_stage: Int    # C11: -1, or the stage at which Python's int() of the value is taken
@@ -832,6 +834,8 @@ struct SchemaParam(Copyable, Movable):
         self.min_code = 0.0
         self.min_code_text = String("")
         self.truthy_otherwise = False
+        self.has_unknown_code = False
+        self.unknown_code = 0.0
         self.falsy_as = 0
         self.none_from = -1
         self.value_stage = -1

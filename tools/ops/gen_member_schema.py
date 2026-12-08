@@ -577,6 +577,9 @@ PARAM_KEYS = {
     # be a class or numpy dtype, sent as the TEXT of its __name__ (contingency_matrix dtype, PhenoGraph partition_type:
     # G01 W2, G03 W3)
     "python_tuple_to", "callable_by_name", "type_as_name",
+    # lane parity-wiring (G14 W11): an enum's text that is no spelling packs this int code (the member refuses it in its
+    # words, after the checks Python ran first: FineGray / CauseSpecificCox ties after the subjects)
+    "unknown_code",
     } | {
     # pass 3 (C_LIBRARY_PASS3_SPEC.md 3.3, C46-C51): each allowed on its own reading only (READING_KEYS)
     k for keys in READING_KEYS.values() for k in keys}
@@ -4342,6 +4345,11 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
     if "_alias" in e and "_method" not in p and p["name"] in e["_alias"]["fixed"]:
         # C9: the alias fixes it (its value is the default above) and its signature has no such keyword
         lines.append("    %s.alias_fixed = True" % v)
+    if _is_int(p.get("unknown_code")):
+        # lane parity-wiring (parity-main G14 W11): THE DEFERRED ENUM: a text that is no spelling packs this code and
+        # the member refuses it in its own words at its own stage (SchemaParam.has_unknown_code / unknown_code)
+        lines.append("    %s.has_unknown_code = True" % v)
+        lines.append("    %s.unknown_code = %s" % (v, mojo_float(p["unknown_code"])))
     if "none" in p and t != "tensor":
         # (a tensor param's "none": true is its None kind text "": `kind_texts`, lane wire-gen)
         lines.append("    %s.none_number = %s" % (v, mojo_float(p["none"])))
