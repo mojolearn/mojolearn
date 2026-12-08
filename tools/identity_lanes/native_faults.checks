@@ -1112,6 +1112,10 @@ checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_scaler_no_scale.patch
 # running products instead of its group's block (amp-fix, grad_scaler with param_groups; both columns). Caught by
 # amp_ops test_groups_prepare_and_step (group 0's products 0.9 / 0.999, the cell's stay 1).
 checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_group_block_shared.patch
+# faults-amp-unscale-skipped: autograd/amp_ops.mojo:180 OP_AMP_UNSCALE leaves every gradient word scaled (both columns);
+# grad_scaler=True, with or without autocast (amp-fix: the identical lane Sequential.grad_scaler, parity-WIRING.md
+# "## amp-fix"). Caught by amp_ops test_unscale ([4, 8, -2] / 4 -> [1, 2, -0.5]).
+checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_unscale_skipped.patch
 # ---- seq-dtypes (lane seq-dtypes, 2026-12-07): Sequential in float64 and float16 (sequence/seq_wide.mojo)
 # faults-seq-wide-bias-sub: sequence/seq_wide.mojo:1793 W_LINEAR_FWD subtracts the bias (both columns); Sequential
 # .to(dtype='float64'|'float16') then predict / fit. Caught by seq_wide_check test_seq_wide_predict_by_hand (5.875 for
