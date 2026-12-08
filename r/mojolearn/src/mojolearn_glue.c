@@ -113,6 +113,26 @@ static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) 
         if (ml_rc_ != 0) ml_raise_core(what, ml_rc_); \
     } while (0)
 
+/* adapters3 (wire6 W6-2, THE PER-CALL NOTICE CHANNEL): a member call made with MOJOLEARN_CALL_NOTICES that answers
+ * MOJOLEARN_NOTICED succeeded (its outputs written) and left warnings on the state: `g_ml_noticed` records it and the
+ * entry marks its answer with the attribute "ml_noticed" (`ml_mark_noticed`, before its last UNPROTECT), so R/model.R
+ * `.ml_noticed` raises them with their Python classes (`.ml_warn_notices`). No C call and no allocation when the call
+ * left none. */
+static int g_ml_noticed = 0;
+#define ML_CHECK_N(what, call)                                    \
+    do {                                                          \
+        int64_t ml_rc_ = (call);                                  \
+        if (ml_rc_ == MOJOLEARN_NOTICED) g_ml_noticed = 1;        \
+        else if (ml_rc_ != 0) ml_raise_core(what, ml_rc_);        \
+    } while (0)
+
+/* The answer `out` (protected by the caller) marked "ml_noticed" when the call left warnings; the flag cleared. */
+static void ml_mark_noticed(SEXP out) {
+    if (!g_ml_noticed) return;
+    g_ml_noticed = 0;
+    if (out != R_NilValue) Rf_setAttrib(out, Rf_install("ml_noticed"), Rf_ScalarLogical(1));
+}
+
 /* ---- 1. load and check --------------------------------------------------------------------------- */
 
 static void ml_check_library(void) {
@@ -1234,6 +1254,10 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP fit_output, SEXP keyw
     const void *xv = ml_x(X, &sp, &rows, &cols, &x_dtype);
     int64_t flags = (int64_t)Rf_asReal(flags_);
     int64_t op = (int64_t)Rf_asInteger(fit_output);
+    /* adapters3 (wire6 W6-2): a partial step asks for its warnings (R/model.R reads a fit's notices after every fit,
+       `.ml_warn_notices`, so MOJOLEARN_NOTICED is success here and needs no mark) */
+    g_ml_noticed = 0;
+    if ((flags & (int64_t)MOJOLEARN_QUERY_MASK) == MOJOLEARN_OP_PARTIAL_FIT) flags |= MOJOLEARN_CALL_NOTICES;
     const void *yv = ml_y(y, &ny, &ycols, &y_dtype);
     /* ABI 14 (row 4): y AS R HOLDS IT; the core routes it by the method's schema (labels, targets, as given) */
     int64_t yword = ml_y_word(y, y_dtype);
@@ -1264,11 +1288,12 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP fit_output, SEXP keyw
                                                                                               : MOJOLEARN_OP_FIT;
             double value = 0.0;
             int64_t result = 0;
-            ML_CHECK("fit", mojolearn_member_call_named(
+            ML_CHECK_N("fit", mojolearn_member_call_named(
                 h->family, h->state, fop, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, w, nw, MOJOLEARN_DTYPE_F64,
                 kw.n, kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, 0,
                 NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
                 (flags & ~(int64_t)MOJOLEARN_QUERY_MASK) | op, &value, &result));
+            g_ml_noticed = 0;  /* (a fit's notices: read after every fit by R/model.R) */
             return ml_first_field(result);
         }
         orows = form[0];
@@ -1276,9 +1301,10 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP fit_output, SEXP keyw
         out = ml_result(orows, oc, form[2], &dst_dtype, &dst);
         if (form[3] == 1) Rf_setAttrib(out, R_DimSymbol, R_NilValue);  /* the core's rank: a vector */
     }
-    ML_CHECK("fit", mojolearn_member_fit(h->family, h->state, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype,
-                                         w, nw, MOJOLEARN_DTYPE_F64, k, flags, op, dst, orows, oc, dst_dtype, kw.n,
-                                         kw.keys, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples));
+    ML_CHECK_N("fit", mojolearn_member_fit(h->family, h->state, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype,
+                                           w, nw, MOJOLEARN_DTYPE_F64, k, flags, op, dst, orows, oc, dst_dtype, kw.n,
+                                           kw.keys, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples));
+    g_ml_noticed = 0;  /* (a fit's notices: read after every fit by R/model.R) */
     if (op == 0) return R_NilValue;
     UNPROTECT(1);
     return out;
@@ -1300,14 +1326,19 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
     mojolearn_sparse sp;
     const void *xv = ml_x(X, &sp, &rows, &cols, &x_dtype);
     const void *yv = ml_y(y, &ny, &ycols, &y_dtype);
+    g_ml_noticed = 0;  /* (adapters3, wire6 W6-2: the calls below ask for their warnings, MOJOLEARN_CALL_NOTICES) */
     if (op == MOJOLEARN_OP_SCORE) {
         double value = 0.0;
         /* ABI 8 (lane PASS2-WIRE): score's sample_weight (NULL: none), doubles cast once by the core */
         int64_t nw = 0;
         const void *w = ml_weights(weights, &nw);
-        ML_CHECK("score", mojolearn_member_call(h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols,
-                                                y_dtype, w, nw, MOJOLEARN_DTYPE_F64, NULL, 0, 0, 0, flags, &value));
-        return Rf_ScalarReal(value);
+        ML_CHECK_N("score", mojolearn_member_call(h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols,
+                                                  y_dtype, w, nw, MOJOLEARN_DTYPE_F64, NULL, 0, 0, 0,
+                                                  flags | MOJOLEARN_CALL_NOTICES, &value));
+        SEXP score = PROTECT(Rf_ScalarReal(value));
+        ml_mark_noticed(score);
+        UNPROTECT(1);
+        return score;
     }
     /* ABI 9 amended (lane P3-W1B): the call's flags size a query method by its own rule (refused in words when the
        inputs do not size it), never by its base operation's width. A method without X (a label transformer's
@@ -1320,18 +1351,24 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
     if (form[7] == MOJOLEARN_CALL_FORM_RESULT) {
         double value = 0.0;
         int64_t result = 0;
-        ML_CHECK("call", mojolearn_member_call_named(
+        ML_CHECK_N("call", mojolearn_member_call_named(
             h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, NULL, 0, 0, 0, NULL, NULL, NULL,
-            NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, flags, &value, &result));
-        return ml_first_field(result);
+            NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
+            flags | MOJOLEARN_CALL_NOTICES, &value, &result));
+        SEXP first = PROTECT(ml_first_field(result));
+        ml_mark_noticed(first);
+        UNPROTECT(1);
+        return first;
     }
     int64_t out_rows = form[0], out_cols = form[1], out_dtype = form[2];
     void *dst = NULL;
     int64_t dst_dtype = 0;
     SEXP out = ml_result(out_rows, out_cols, out_dtype, &dst_dtype, &dst);
     if (form[3] == 1) Rf_setAttrib(out, R_DimSymbol, R_NilValue);  /* the core's rank: a vector */
-    ML_CHECK("call", mojolearn_member_call(h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype,
-                                           NULL, 0, 0, dst, out_rows, out_cols, dst_dtype, flags, NULL));
+    ML_CHECK_N("call", mojolearn_member_call(h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype,
+                                             NULL, 0, 0, dst, out_rows, out_cols, dst_dtype,
+                                             flags | MOJOLEARN_CALL_NOTICES, NULL));
+    ml_mark_noticed(out);
     UNPROTECT(1);
     return out;
 }
@@ -1593,13 +1630,16 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
     }
     double value = 0.0;
     int64_t result = 0;
-    ML_CHECK("call_named", mojolearn_member_call_named(
+    g_ml_noticed = 0;  /* (adapters3, wire6 W6-2: the call asks for its warnings, MOJOLEARN_CALL_NOTICES) */
+    ML_CHECK_N("call_named", mojolearn_member_call_named(
         h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, w, nw, MOJOLEARN_DTYPE_F64, kw.n,
         kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, 0, NULL, NULL,
         NULL, NULL, NULL, n_dst, n_dst > 0 ? (void *const *)dsts : NULL, n_dst > 0 ? dranks : NULL,
-        n_dst > 0 ? dshapes : NULL, n_dst > 0 ? ddtypes : NULL, flags, &value, want ? &result : NULL));
+        n_dst > 0 ? dshapes : NULL, n_dst > 0 ? ddtypes : NULL, flags | MOJOLEARN_CALL_NOTICES, &value,
+        want ? &result : NULL));
     SET_VECTOR_ELT(out, 1, Rf_ScalarReal(value));
     if (result != 0) SET_VECTOR_ELT(out, 2, ml_result_fields(result));
+    ml_mark_noticed(out);
     UNPROTECT(1);
     return out;
 }
@@ -1716,13 +1756,14 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
     double value = 0.0;
     int64_t result = 0;
     int want = Rf_asLogical(want_result) == TRUE;
-    ML_CHECK("call_named", mojolearn_member_call_named(
+    g_ml_noticed = 0;  /* (adapters3, wire6 W6-2: the call asks for its warnings, MOJOLEARN_CALL_NOTICES) */
+    ML_CHECK_N("call_named", mojolearn_member_call_named(
         h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, w, nw, MOJOLEARN_DTYPE_F64, kw.n,
         kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, ab.n,
         ab.n > 0 ? ab.keys : NULL, ab.n > 0 ? (const void *const *)ab.data : NULL, ab.n > 0 ? ab.ranks : NULL,
         ab.n > 0 ? ab.shapes : NULL, ab.n > 0 ? ab.dtypes : NULL, any_dst ? n_dst : 0,
         any_dst ? (void *const *)dsts : NULL, any_dst ? dranks : NULL, any_dst ? dshapes : NULL,
-        any_dst ? ddtypes : NULL, flags, &value, want ? &result : NULL));
+        any_dst ? ddtypes : NULL, flags | MOJOLEARN_CALL_NOTICES, &value, want ? &result : NULL));
     /* lane adapt2: the held INOUT arrays the core wrote, back into their double vectors (one widening each) */
     for (int64_t b = 0; b < ab.n_back; b++) {  /* driver-loop: over the held arrays (a model's params) */
         double *dst = REAL(ab.back_data[b]);
@@ -1770,6 +1811,7 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
         SET_VECTOR_ELT(out, 2, fields);
         UNPROTECT(2);
     }
+    ml_mark_noticed(out);
     UNPROTECT(1);
     return out;
 }

@@ -485,6 +485,17 @@ centers <- function(model, ...) UseMethod("centers")
   invisible(NULL)
 }
 
+# adapters3 (wire6 W6-2, the per-call notice channel): a method call's answer the glue marked "ml_noticed" (the call
+# made with MOJOLEARN_CALL_NOTICES answered MOJOLEARN_NOTICED: success, warnings left on the state) has its warnings
+# raised here with their Python classes; the mark is dropped. An unmarked answer is returned as it is (an attribute
+# read, no C call).
+.ml_noticed <- function(out, state) {
+  if (is.null(attr(out, "ml_noticed", exact = TRUE))) return(out)
+  attr(out, "ml_noticed") <- NULL
+  .ml_warn_notices(state)
+  out
+}
+
 # The unfitted model of a generated estimator function. The constructor's checks (the schema's construct stage)
 # run NOW, as the Python constructor's: the core makes a state from the named values and it is freed at once (one
 # NEW and one FREE per R construction; no data is read). Every other check runs at fit, as in Python.
@@ -819,9 +830,9 @@ tuple_texts <- function(tuples) {
   want <- any(vapply(outs, function(o) o$kind %in% c("tensors", "data", "array"), logical(1)))
   raw <- unlist(lapply(outs, function(o) if (isTRUE(o$raw)) o$name))
   flags <- (if (m[[7L]] >= 0L) m[[7L]] + 1 else 0) + steps * 65536
-  r <- .ml_na_words(.Call(C_ml_call_rich, state, m[[1L]], X, y, sample_weight, kw, flags, keys, arrays,
-                          as.integer(kinds), classes, want, if (is.null(raw)) character(0) else raw),
-                    newdata = X, y = y, sample_weight = sample_weight)
+  r <- .ml_noticed(.ml_na_words(.Call(C_ml_call_rich, state, m[[1L]], X, y, sample_weight, kw, flags, keys, arrays,
+                                      as.integer(kinds), classes, want, if (is.null(raw)) character(0) else raw),
+                                newdata = X, y = y, sample_weight = sample_weight), state)
   if (!is.null(r$fields)) .ml_warn_result(r$fields)
   values <- list()
   for (i in seq_along(outs)) {
@@ -1204,11 +1215,12 @@ is_live <- function(model) {
     return(if (is.null(meth$result_object)) out else .ml_result_object(model, meth))
   }
   if (form == .ml_outputs[["scalar"]]) {
-    return(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], sample_weight, x3$steps),
-                        newdata = X, y = y, sample_weight = sample_weight))
+    return(.ml_noticed(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], sample_weight, x3$steps),
+                                    newdata = X, y = y, sample_weight = sample_weight), state))
   }
   # m[[7L]]: the method's query (-1 none; ABI 8), handed to the core as the call's query field
-  out <- .ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], NULL, x3$steps), newdata = X)
+  out <- .ml_noticed(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], NULL, x3$steps), newdata = X),
+                     state)
   .ml_output(model, method, m[[6L]], out, X)
 }
 
@@ -1225,8 +1237,8 @@ is_live <- function(model) {
     kw <- unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples", "handles")])
   }
   flags <- (if (m[[7L]] >= 0L) m[[7L]] + 1 else 0) + steps * 65536
-  r <- .ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, NULL, NULL, kw, flags, 0L, integer(0), integer(0), TRUE),
-                    newdata = X)
+  r <- .ml_noticed(.ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, NULL, NULL, kw, flags, 0L, integer(0),
+                                      integer(0), TRUE), newdata = X), state)
   .ml_warn_result(r$fields)
   f <- r$fields
   if (is.null(f$indptr) || is.null(f$indices)) {
@@ -1273,9 +1285,9 @@ is_live <- function(model) {
     r <- if (outs$n >= n_dst) outs$ranks[seq_len(n_dst)] else rep(2L, n_dst)
     as.integer(ifelse(r == 1L, 1L, 2L))
   } else integer(0)
-  r <- .ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight, kw, flags, n_dst, as.integer(dtypes),
-                          ranks, result),
-                    newdata = X, y = y, sample_weight = sample_weight)
+  r <- .ml_noticed(.ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight, kw, flags, n_dst,
+                                      as.integer(dtypes), ranks, result),
+                                newdata = X, y = y, sample_weight = sample_weight), state)
   .ml_warn_result(r$fields)  # a method's RESULT warnings (mojolearn_result_notice), as Python raises them
   positions <- .ml_estimators[[model$estimator]]$positions
   if (call == "names") {
