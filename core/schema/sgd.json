@@ -49,7 +49,7 @@
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "Coefficients: one row for two classes, one row per class for more."},
         {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "Intercepts, one per row of `coef_`."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The number of epochs run."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The number of epochs run."},
         {"name": "t_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of weight updates performed."},
         {"name": "fit_loop_", "block": "FAMILY", "shape": "[2]", "dtype": "F64", "doc": "The epochs run and the fit loop's milliseconds."},
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The sorted class labels."},
@@ -97,7 +97,7 @@
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
         {"name": "intercept_", "block": "INTERCEPT", "shape": "[1]", "dtype": "F32", "doc": "The fitted intercept."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The number of epochs run."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The number of epochs run."},
         {"name": "t_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of weight updates performed."},
         {"name": "fit_loop_", "block": "FAMILY", "shape": "[2]", "dtype": "F64", "doc": "The epochs run and the fit loop's milliseconds."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."}
@@ -143,7 +143,7 @@
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "Coefficients: one row for two classes, one row per class for more."},
         {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "Intercepts, one per row of `coef_`."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The number of epochs run."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The number of epochs run."},
         {"name": "t_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of weight updates performed."},
         {"name": "fit_loop_", "block": "FAMILY", "shape": "[2]", "dtype": "F64", "doc": "The epochs run and the fit loop's milliseconds."},
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The sorted class labels."},
@@ -189,7 +189,7 @@
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "Coefficients: one row for two classes, one row per class for more."},
         {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "Intercepts, one per row of `coef_`."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The number of epochs run."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The number of epochs run."},
         {"name": "t_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of weight updates performed."},
         {"name": "fit_loop_", "block": "FAMILY", "shape": "[2]", "dtype": "F64", "doc": "The epochs run and the fit loop's milliseconds."},
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The sorted class labels."},
@@ -233,7 +233,7 @@
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
         {"name": "intercept_", "block": "INTERCEPT", "shape": "[1]", "dtype": "F32", "doc": "The fitted intercept."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The number of epochs run."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The number of epochs run."},
         {"name": "t_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of weight updates performed."},
         {"name": "fit_loop_", "block": "FAMILY", "shape": "[2]", "dtype": "F64", "doc": "The epochs run and the fit loop's milliseconds."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."}
@@ -274,7 +274,7 @@
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
         {"name": "offset_", "block": "INTERCEPT", "shape": "[1]", "dtype": "F32", "doc": "The offset of the decision function."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The number of epochs run."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The number of epochs run."},
         {"name": "t_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The number of weight updates performed."},
         {"name": "fit_loop_", "block": "FAMILY", "shape": "[2]", "dtype": "F64", "doc": "The epochs run and the fit loop's milliseconds."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."}
