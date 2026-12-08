@@ -561,6 +561,14 @@ def _shape_of_block(plan: MemberPlan, state: Int, e: SchemaEstimator, which: Int
         raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + "'s shape block is not 1 .. 8 float64 "
             + "extents")
     var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=v.data + v.offset * v.stride * 8)
+    if n == 1 and words[0] < 0.0:
+        # lane wiring-rows (parity-main G11 W3): one negative extent is a SCALAR (rank 0: StandardScaler's
+        # n_samples_seen_ of an int or a float seen kind), one element
+        if count != 1:
+            raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " holds " + String(count)
+                + " values, its shape block says a scalar")
+        var scalar: List[Int] = [0]
+        return scalar^
     var answer = List[Int](capacity=n + 1)
     answer.append(n)
     var product = 1

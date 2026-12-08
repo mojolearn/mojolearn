@@ -231,9 +231,9 @@
           "dtype": "F32",
           "doc": "Per-feature scale; None when `with_std=False`."
         },
-        {"name": "n_samples_seen_", "block": "SCALARS", "at": 2, "as": "I64", "shape": "scalar", "dtype": "F64",
-         "refuse_unless_zero": {"at": 1, "text": "AttributeError: mojolearn core C API: StandardScaler.n_samples_seen_ of this fit is not served yet: it is a float (a weighted fit) or a per-feature row (NaN in X), seen kind {value}; owed: an attribute whose source follows the seen kind word SCALARS[1] (SCALARS[2] as an int or a float, the SEEN float32 row, the COUNTS int64 row)"},
-         "doc": "Rows seen; served as an int for an unweighted fit without NaN."},
+        {"name": "n_samples_seen_", "block": "FAMILY+6", "shape_block": "FAMILY+7", "dtype_from_block": true, "shape": "scalar", "dtype": "I64",
+         "note": "lane wiring-rows (parity-main G11 W3): the member exports it in the form the fit left (core/scaler_member.mojo SCALER_BLOCK_SEEN_ANSWER: an int, a float for a weighted fit, the int64 counts row or the float32 seen row with NaN in X) and its shape (SCALER_BLOCK_SEEN_SHAPE: a scalar or [d]), as origin/main's door published it. Replaces the refuse_unless_zero of the int form only.",
+         "doc": "Rows seen: an int, a float for a weighted fit, or one count per feature when X held NaN."},
         {"name": "numeric_mode_", "block": "FAMILY+4", "text_codes": ["fast", "identical"], "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."}
       ]
     },

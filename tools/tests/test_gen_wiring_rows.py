@@ -156,3 +156,18 @@ def test_g08_w4_config_answers_the_ordered_dict():
     assert "_ordered_answer(%s, %r, {%s}, %r)" in template and "def _ordered_answer(" in runtime
     hook = (ROOT / "training" / "schedule_schema.mojo").read_text()
     assert "def _tree_config(" in hook
+
+
+# ---- G11 W3: StandardScaler n_samples_seen_ by its seen kind
+
+
+def test_g11_w3_n_samples_seen_follows_the_seen_kind():
+    ss = _estimator(_schema("scaler.json"), "StandardScaler")
+    a = [x for x in ss["attributes"] if x["name"] == "n_samples_seen_"][0]
+    assert a["block"] == "FAMILY+6" and a["shape_block"] == "FAMILY+7" and a["dtype_from_block"] is True
+    assert "refuse_unless_zero" not in a
+    member = (ROOT / "core" / "scaler_member.mojo").read_text()
+    assert "comptime SCALER_BLOCK_SEEN_ANSWER = MEMBER_BLOCK_FAMILY + 6" in member
+    assert "comptime SCALER_BLOCK_SEEN_SHAPE = MEMBER_BLOCK_FAMILY + 7" in member
+    run = (ROOT / "core" / "member_schema_run.mojo").read_text()
+    assert "if n == 1 and words[0] < 0.0:" in run

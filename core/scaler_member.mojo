@@ -132,6 +132,13 @@ comptime SCALER_BLOCK_WORDS = MEMBER_BLOCK_FAMILY + 3
 comptime SCALER_BLOCK_MODE = MEMBER_BLOCK_FAMILY + 4
 #: words 3 .. 4, float64 1 x 2: MinMaxScaler feature_range_ (as rounded to float32 at admission)
 comptime SCALER_BLOCK_RANGE = MEMBER_BLOCK_FAMILY + 5
+# lane wiring-rows (parity-main G11 W3; EXPORT-ONLY, as the three above): StandardScaler's n_samples_seen_ in the form
+# the fit left it (SCALARS[1], the seen kind): an int64 1 x 1 (SCALER_SEEN_INT), a float64 1 x 1 (SCALER_SEEN_FLOAT:
+# a weighted fit), the int64 COUNTS row (SCALER_SEEN_INT_ROW: NaN in X) or the float32 SEEN row (SCALER_SEEN_FLOAT_ROW);
+# and its shape block (core/member_schema_run.mojo `_shape_of_block`): float64 [-1] for a scalar, [d] for a row.
+# Made at the read (two words), never at fit: a fit pays nothing
+comptime SCALER_BLOCK_SEEN_ANSWER = MEMBER_BLOCK_FAMILY + 6
+comptime SCALER_BLOCK_SEEN_SHAPE = MEMBER_BLOCK_FAMILY + 7
 comptime SCALER_ROUTE_DIRECT = 1
 #: `route.flags` bit (lane vdf-scope-neural2): `route.fifth` is the GPU
 #: image's preprocessing member store (the bit core/seq_member_rows.mojo reads).
@@ -157,6 +164,10 @@ struct ScalerMemberSlot(Copyable, Movable, Defaultable):
     # 1 once `rows` holds the derived rows of this fitted state (release store under the store's lock,
     # `_rows_keep`; acquire load in `_transform_held`); 0 whenever `rows` is emptied.
     var rows_ready: Int64
+    # lane wiring-rows (G11 W3): the n_samples_seen_ int word and its shape word (SCALER_BLOCK_SEEN_ANSWER / _SHAPE),
+    # written at the read that exports them
+    var seen_int: List[Int64]
+    var seen_shape: List[Float64]
 
     def __init__(out self):
         self.generation = 0
@@ -170,6 +181,8 @@ struct ScalerMemberSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
         self.rows = List[Float32]()
         self.rows_ready = 0
+        self.seen_int = List[Int64](length=1, fill=Int64(0))
+        self.seen_shape = List[Float64](length=1, fill=-1.0)
 
     def kind(self) -> Int:
         return Int(self.words[0])
@@ -732,6 +745,24 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].seen.unsafe_ptr()), 1, len(slot[].seen))
     elif block == SCALER_BLOCK_COUNTS and standard:
         call[].dst = MemberMatrix(Int(slot[].counts.unsafe_ptr()), 1, len(slot[].counts), MEMBER_I64)
+    elif (block == SCALER_BLOCK_SEEN_ANSWER or block == SCALER_BLOCK_SEEN_SHAPE) and standard and len(slot[].scalars) >= 3:
+        # lane wiring-rows (parity-main G11 W3): n_samples_seen_ in its seen kind's form, as origin/main's door
+        # published it (an int, a float, the int64 counts row or the float32 seen row), and its shape
+        var seen_kind = Int(slot[].scalars[1])
+        var row = seen_kind == SCALER_SEEN_INT_ROW or seen_kind == SCALER_SEEN_FLOAT_ROW
+        if block == SCALER_BLOCK_SEEN_SHAPE:
+            slot[].seen_shape[0] = Float64(len(slot[].counts) if seen_kind == SCALER_SEEN_INT_ROW
+                                           else len(slot[].seen)) if row else -1.0
+            call[].dst = MemberMatrix(Int(slot[].seen_shape.unsafe_ptr()), 1, 1, MEMBER_F64)
+        elif seen_kind == SCALER_SEEN_INT_ROW:
+            call[].dst = MemberMatrix(Int(slot[].counts.unsafe_ptr()), 1, len(slot[].counts), MEMBER_I64)
+        elif seen_kind == SCALER_SEEN_FLOAT_ROW:
+            call[].dst = MemberMatrix(Int(slot[].seen.unsafe_ptr()), 1, len(slot[].seen))
+        elif seen_kind == SCALER_SEEN_FLOAT:
+            call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + 2 * size_of[Float64](), 1, 1, MEMBER_F64)
+        else:
+            slot[].seen_int[0] = Int64(Int(slot[].scalars[2]))
+            call[].dst = MemberMatrix(Int(slot[].seen_int.unsafe_ptr()), 1, 1, MEMBER_I64)
     elif (block == SCALER_BLOCK_WORDS or block == SCALER_BLOCK_MODE or (block == SCALER_BLOCK_RANGE and not standard)) and (
             len(slot[].words) == SCALER_PARAM_COUNT):
         # the NEW words' views (lane M-NB; note at SCALER_BLOCK_WORDS): no copy, valid while the state lives
