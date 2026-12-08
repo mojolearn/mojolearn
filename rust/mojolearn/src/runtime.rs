@@ -304,7 +304,7 @@ static LOADED: OnceLock<Result<()>> = OnceLock::new();
 // adapters2, ABI 14: the strided descriptor, y as given, the presented forms, the TREE value, the one-call
 // construction, the device word): a -sys crate of another header does not compile with it, and a linked library of
 // another version is refused at the first call (ensure_loaded).
-const _: () = assert!(sys::MOJOLEARN_CORE_ABI_VERSION == 14);
+const _: () = assert!(sys::MOJOLEARN_CORE_ABI_VERSION == 15);
 
 /// Refuses, once per process, a library of another C API version or another estimator schema than the one this
 /// crate was generated from (every construction and function lookup asks; after the first it is one atomic load).

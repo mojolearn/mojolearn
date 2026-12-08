@@ -250,7 +250,11 @@ extern "C" {
 /* ---- version ---------------------------------------------------------------------------------- */
 
 /* The layout of THIS header's functions; bumped on any change of a signature or a meaning. */
-#define MOJOLEARN_CORE_ABI_VERSION 14
+#define MOJOLEARN_CORE_ABI_VERSION 15
+/* 15 (2026-12-08, wave 3, ONE BUMP for the wave's additions; lane parity-wiring): every ABI 14 signature is unchanged.
+ * New entry: mojolearn_estimator_get_param_times (a DATETIMES parameter's elements in the caller's tick and epoch:
+ * the core converts, Julia's get_params no longer turns nanoseconds back into DateTime ticks itself). Meaning widens:
+ * an array block's MOJOLEARN_DTYPE_BOOL (16) array is taken where the method declares BOOL / U8 (it was refused). */
 /* 14 (2026-12-07, lane wire5-core: THE MOVE LANES' LOGIC BEHIND THE C INTERFACE, ONE BUMP for every addition;
  * docs/plans/WIRE_MOVE_CONTRACT.md). Every ABI 13 signature is unchanged. New entries: mojolearn_estimator_new_with_block
  * (construction, array block and construct fit in one call), mojolearn_state_save / mojolearn_state_load (THE STATE
@@ -1578,6 +1582,15 @@ int64_t mojolearn_estimator_param_names(int64_t state, int64_t deep, char *buf, 
 int64_t mojolearn_estimator_get_param_items(int64_t state, const char *key, double *numbers, int64_t numbers_cap,
                                             int64_t *integers, int64_t integers_cap, char *texts_buf,
                                             int64_t texts_cap, int64_t *count, int64_t *texts_length);
+
+/* ABI 15: THE ELEMENTS of a DATETIMES get_params()[key] in the CALLER'S tick: int64 ticks of `unit` x `unit_count`
+ * (the mojolearn_strided unit words: D 4, h 5, m 6, s 7, ms 8, us 9, ns 10; floored as numpy's astype), counted from
+ * 1970-01-01, or from 0000-12-31 with MOJOLEARN_STRIDED_EPOCH_RATA_DIE in `flags` (Julia's DateTime milliseconds).
+ * The core converts; the adapter wraps the ticks in its own date-time type. NaT stays INT64_MIN. *count the element
+ * count, written first (ticks may be NULL to ask it; count may be NULL); a ticks_cap too short is refused before
+ * anything is written; a value that is not DATETIMES, or a calendar unit, is refused in words. */
+int64_t mojolearn_estimator_get_param_times(int64_t state, const char *key, int64_t unit, int64_t unit_count,
+                                            int64_t flags, int64_t *ticks, int64_t ticks_cap, int64_t *count);
 
 /* One entry of a search's param_grid (or param_distributions): `grid` the index of its dict in a list of dicts
  * (0 for one dict), `key` the parameter, its n candidate values (kinds[i], numbers[i], integers[i], texts[i],

@@ -163,6 +163,8 @@ const _fp_member_output_form = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_attribute_form = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_result = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_get_param_items = Ref{Ptr{Cvoid}}(C_NULL)
+# ABI 15 (wave 3, lane parity-wiring): a DATETIMES parameter in Julia's own tick (ms from Rata Die day 0)
+const _fp_estimator_get_param_times = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 11 (decision (m)): the class of a state the core made (by name, loaded, cloned, minted by a fit)
 const _fp_estimator_class = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 11 (THE ONE LIST row 2): the warnings a function's or a method's RESULT carries
@@ -216,6 +218,7 @@ const _ENTRIES = (
     :mojolearn_estimator_clone => _fp_estimator_clone,
     :mojolearn_estimator_result => _fp_estimator_result,
     :mojolearn_estimator_get_param_items => _fp_estimator_get_param_items,
+    :mojolearn_estimator_get_param_times => _fp_estimator_get_param_times,
     :mojolearn_estimator_class => _fp_estimator_class,
     :mojolearn_result_notice => _fp_result_notice,
     :mojolearn_verify_run => _fp_verify_run,
@@ -2428,6 +2431,24 @@ end
 # THE ELEMENTS of a list, tuple, array, dict or INTEGERS value (ABI 10, mojolearn_estimator_get_param_items: the counts
 # get_param answered size the buffers, one call). An ARRAY's columns are its *number (0: a vector), as it was given.
 function _param_items(m::Estimator{N}, h::Int64, k::String, kind::Int64, number::Float64, count::Int64) where {N}
+    if kind == _VALUE_DATETIMES
+        # ABI 15 (lane parity-wiring; adapters-cost W1 left): the core answers Julia's own ticks, milliseconds (unit 8)
+        # from Rata Die day 0 (MOJOLEARN_STRIDED_EPOCH_RATA_DIE); each is wrapped as a DateTime, no arithmetic here
+        # (was: nanoseconds since 1970 shifted and divided per element in this adapter)
+        ticks = Vector{Int64}(undef, count)
+        _serially(m) do
+            GC.@preserve ticks _check("estimator_get_param_times",
+                ccall(_fp_estimator_get_param_times[], Int64,
+                      (Int64, Cstring, Int64, Int64, Int64, Ptr{Int64}, Int64, Ptr{Int64}),
+                      h, k, Int64(8), Int64(1), _STRIDED_EPOCH_RATA_DIE,
+                      isempty(ticks) ? Ptr{Int64}(C_NULL) : pointer(ticks), length(ticks), Ptr{Int64}(C_NULL)))
+        end
+        dts = Dates.DateTime[Dates.DateTime(Dates.UTM(t)) for t in ticks]
+        given_t = findfirst(p -> String(first(p)) == k, m.params)
+        cols_t = Int(number) > 0 ? Int(number) :
+                 (given_t !== nothing && last(m.params[given_t]) isa AbstractMatrix ? size(last(m.params[given_t]), 2) : 0)
+        return cols_t > 0 ? permutedims(reshape(dts, cols_t, :)) : dts
+    end
     is_dict = kind == _VALUE.dict
     # INTEGERS and (ABI 11) DATETIMES answer their exact int64 elements
     exact = kind == _VALUE.integers || kind == _VALUE_DATETIMES
@@ -2460,11 +2481,7 @@ function _param_items(m::Estimator{N}, h::Int64, k::String, kind::Int64, number:
     given = findfirst(p -> String(first(p)) == k, m.params)
     cols = Int(number) > 0 ? Int(number) :
            (given !== nothing && last(m.params[given]) isa AbstractMatrix ? size(last(m.params[given]), 2) : 0)
-    if kind == _VALUE_DATETIMES
-        # nanoseconds since 1970 back to DateTime (millisecond resolution, Julia's DateTime)
-        dts = Dates.DateTime[Dates.DateTime(Dates.UTM(Dates.UNIXEPOCH + fld(n, 1_000_000))) for n in ints]
-        return cols > 0 ? permutedims(reshape(dts, cols, :)) : dts
-    elseif kind == _VALUE.integers
+    if kind == _VALUE.integers
         return cols > 0 ? permutedims(reshape(ints, cols, :)) : ints
     elseif is_dict
         if tlen[] > 0

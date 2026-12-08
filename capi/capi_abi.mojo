@@ -3,7 +3,10 @@
 tools/ops/check_capi_header.py fails when they differ). Bump both on any change of a function's
 signature or meaning in the header."""
 
-comptime CAPI_ABI_VERSION = 14
+comptime CAPI_ABI_VERSION = 15
+#: 15 (2026-12-08, wave 3, ONE bump for the wave's additions; lane parity-wiring): new entry
+#:   mojolearn_estimator_get_param_times (a DATETIMES parameter in the caller's tick and epoch); a block's BOOL (16)
+#:   array taken where the method declares BOOL / U8. Every ABI 14 signature unchanged.
 #: 14 (2026-12-07, lane wire5-core: the move lanes' logic behind the C interface, ONE bump for every addition;
 #:   docs/plans/WIRE_MOVE_CONTRACT.md): new entries mojolearn_estimator_new_with_block (construction + array block +
 #:   construct fit in one call), mojolearn_state_save / _state_load (THE STATE BLOB), mojolearn_model_load_as,

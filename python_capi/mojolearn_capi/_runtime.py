@@ -85,7 +85,9 @@ DTYPE_ESTIMATOR, DTYPE_NONE, DTYPE_DATETIME_NS = 13, 14, 15
 #: ABI 14 (lane wire5-gen, docs/plans/WIRE_MOVE_CONTRACT.md): the move lanes' entries (state blob, one-call
 #: construction, presented forms, device word, param names, method for flags) and words (strided arrays, y as given,
 #: the TREE value); this runtime lays values out and calls them, and decides nothing they decide
-RUNTIME_ABI = 14
+#: ABI 15 (wave 3, lane parity-wiring): mojolearn_estimator_get_param_times (not called here: Python keeps datetime64[ns]
+#: as the core's nanoseconds); a block's bool array taken as MOJOLEARN_DTYPE_BOOL
+RUNTIME_ABI = 15
 #: ABI 13 (wire-core contract A3.1): or-ed into an array's dtype word: the core writes it in place
 ARRAY_INOUT = 512
 # ABI 14: the move lanes' header words, as the manifest carries them (capi/mojolearn_api.json "core_words")

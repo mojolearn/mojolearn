@@ -120,7 +120,9 @@ REQUIRED_ENTRIES = ("mojolearn_core_version", "mojolearn_member_training_digest"
                     "mojolearn_member_output_form", "mojolearn_estimator_attribute_form", "mojolearn_device_word",
                     "mojolearn_state_save", "mojolearn_state_load", "mojolearn_model_load_as",
                     "mojolearn_estimator_new_with_block", "mojolearn_estimator_param_names",
-                    "mojolearn_estimator_new_framework", "mojolearn_estimator_method_for")
+                    "mojolearn_estimator_new_framework", "mojolearn_estimator_method_for",
+                    # ABI 15 (wave 3, lane parity-wiring): a DATETIMES parameter in the caller's tick (Julia get_params)
+                    "mojolearn_estimator_get_param_times")
 
 #: Evidence tests (verification/EVIDENCE.md; AGENTS.md "Public verify and evidence tests"): the library's INTERNAL
 #: entries, by NAME with their argument count. Each is exported by capi/mojolearn_core_capi.mojo for one internal
@@ -137,7 +139,10 @@ INTERNAL_EXPORTS = {
 #: its Mojo constant). MOJOLEARN_LAYOUT_Y_MATRIX is NOT 2048: core-admission's MOJOLEARN_LAYOUT_STRIDED 2048 is or-ed
 #: into the same y_dtype word (core-labels-out's 2048 collided with it; the contract moves Y_MATRIX to 4096).
 MOVE_ABI_VERSION = 14
-MOVE_DEFINES = {"MOJOLEARN_CORE_ABI_VERSION": MOVE_ABI_VERSION, "MOJOLEARN_CLASSES_GIVEN": -2,
+#: ABI 15 (2026-12-08, wave 3, lane parity-wiring: mojolearn_estimator_get_param_times): the header's version now; the
+#: move lanes' other words are unchanged since 14
+WAVE3_ABI_VERSION = 15
+MOVE_DEFINES = {"MOJOLEARN_CORE_ABI_VERSION": WAVE3_ABI_VERSION, "MOJOLEARN_CLASSES_GIVEN": -2,
                 "MOJOLEARN_LAYOUT_STRIDED": 2048, "MOJOLEARN_LAYOUT_Y_MATRIX": 4096, "MOJOLEARN_STRIDED_WORDS": 22,
                 "MOJOLEARN_DTYPE_BOOL": 16, "MOJOLEARN_DTYPE_I16": 17, "MOJOLEARN_DTYPE_U16": 18,
                 "MOJOLEARN_DTYPE_U64": 19, "MOJOLEARN_DTYPE_DATETIME": 20, "MOJOLEARN_SPARSE_DENSIFY": 4,

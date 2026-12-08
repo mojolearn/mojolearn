@@ -388,6 +388,41 @@ def admission_datetime_ns(ticks: Int64, unit: Int, count: Int) -> Int64:
     return Int64(v)  # ns
 
 
+def admission_ns_per_tick(unit: Int, count: Int, arg: String) raises -> Int64:
+    """THE OUTPUT DIRECTION (parity-wiring, adapters-cost W1 left: Julia's get_params turned the core's nanoseconds back
+    into its own ticks): the nanoseconds of one tick of `unit` x `count`, a fixed-length unit from a day to a nanosecond
+    (a calendar unit or a week, or a tick finer than a nanosecond, refused in words: the core keeps nanoseconds). Once
+    per read."""
+    var per = Int64(0)
+    if unit == ADMIT_UNIT_D:
+        per = _NS_PER_DAY
+    elif unit == ADMIT_UNIT_H:
+        per = Int64(3600000000000)
+    elif unit == ADMIT_UNIT_MIN:
+        per = Int64(60000000000)
+    elif unit == ADMIT_UNIT_S:
+        per = Int64(1000000000)
+    elif unit == ADMIT_UNIT_MS:
+        per = Int64(1000000)
+    elif unit == ADMIT_UNIT_US:
+        per = Int64(1000)
+    elif unit == ADMIT_UNIT_NS:
+        per = Int64(1)
+    else:
+        raise Error("TypeError: " + arg + ": date-times are answered in a day, hour, minute, second, millisecond, "
+            + "microsecond or nanosecond tick, not '" + _unit_text(unit) + "'")
+    return per * Int64(count if count > 1 else 1)
+
+
+@always_inline
+def admission_ns_ticks(ns: Int64, per: Int64, shift: Int64) -> Int64:
+    """One nanosecond value as ticks of `per` nanoseconds (floored, numpy's astype of a coarser unit) plus `shift` (the
+    epoch's ticks: admission_epoch_shift_ticks, 0 for 1970); NaT stays NaT."""
+    if ns == _NAT:
+        return _NAT
+    return ns // per + shift
+
+
 def admission_epoch_shift_ticks(source: Int, unit: Int, count: Int, arg: String) raises -> Int64:
     """THE RATA DIE EPOCH (word 4's ADMIT_STRIDED_EPOCH_RATA_DIE; lane adapters-cost round 2: Julia's `_ns` did this in
     the adapter): the ticks of `unit` x `count` from Rata Die day 0 (0000-12-31T00:00:00) to 1970-01-01, which the

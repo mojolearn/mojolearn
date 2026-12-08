@@ -186,6 +186,8 @@ from core.member_families import MEMBER_FAMILY_LM_CAUSAL
 from core.admission_array import (
     admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_LAYOUT_COLUMN_MAJOR, ADMIT_ACCEPT_GIVEN, ADMIT_ACCEPT_CORE_REALS,
     ADMIT_ACCEPT_FLOATS, ADMIT_RANK_1, ADMIT_RANK_2, ADMIT_RANK_1_OR_2,
+    admission_ns_per_tick, admission_ns_ticks, admission_epoch_shift_ticks, ADMIT_DTYPE_DATETIME,
+    ADMIT_STRIDED_EPOCH_RATA_DIE,
 )
 from core.admission_words import admission_tensor_sibling, admission_tensor_choice, admission_device_word
 from core.admission_feature_names import (
@@ -3492,6 +3494,42 @@ def mojolearn_estimator_get_param_items(state: Int, key: Int, numbers: Int, numb
             for k in range(len(ints)):  # small-loop(the value's integers, once per read)
                 dst[k] = ints[k]
         _copy_name(joined, texts_buf, texts_cap, "the texts")
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_estimator_get_param_times(state: Int, key: Int, unit: Int, unit_count: Int, flags: Int, ticks: Int,
+                                        ticks_cap: Int, count: Int) abi("C") -> Int:
+    """ABI 15 (parity-wiring; lane adapters-cost W1 left): THE ELEMENTS of a DATETIMES get_params()[key] in the
+    CALLER'S tick: int64 ticks of `unit` x `unit_count` (the mojolearn_strided words: D 4, h 5, m 6, s 7, ms 8, us 9,
+    ns 10; floored as numpy's astype), counted from 1970-01-01 or, with MOJOLEARN_STRIDED_EPOCH_RATA_DIE in `flags`,
+    from 0000-12-31 (Julia's DateTime milliseconds): the core converts, the adapter wraps the ticks in its own type.
+    NaT stays INT64_MIN. *count the element count (written first; `ticks` may be NULL to ask it); a `ticks_cap` too
+    short is refused before anything is written. A value that is not DATETIMES is refused in words. Once per read."""
+    if state == 0 or key == 0:
+        return _arguments("mojolearn_estimator_get_param_times: state and key must not be 0 / NULL")
+    try:
+        var value = _param_value(state, key, "mojolearn_estimator_get_param_times")
+        if value.kind != SCHEMA_VALUE_DATETIMES:
+            return _arguments("mojolearn_estimator_get_param_times: " + _c_text(key) + " does not hold date-times")
+        var exact = len(value.exact) > 0
+        var n = len(value.exact) if exact else len(value.numbers)
+        _put_or_skip(count, n)
+        if ticks == 0:
+            return CAPI_OK
+        if ticks_cap < n:
+            return _arguments("mojolearn_estimator_get_param_times: the value holds " + String(n)
+                + " date-times, ticks holds " + String(ticks_cap))
+        var per = admission_ns_per_tick(unit, unit_count, "mojolearn_estimator_get_param_times")
+        var shift = Int64(0)
+        if (flags & ADMIT_STRIDED_EPOCH_RATA_DIE) != 0:
+            shift = admission_epoch_shift_ticks(ADMIT_DTYPE_DATETIME, unit, unit_count,
+                                                "mojolearn_estimator_get_param_times")
+        var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ticks)
+        for k in range(n):  # small-loop(the value's date-times, once per read)
+            dst[k] = admission_ns_ticks(value.exact[k] if exact else Int64(Int(value.numbers[k])), per, shift)
         return CAPI_OK
     except error:
         return _refused(String(error))

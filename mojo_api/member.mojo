@@ -89,8 +89,8 @@ from core.archive_member_common import ARCHIVE_DEVICE_DEFAULT
 
 # ABI 14 (lane wire5-gen): the C API version a state blob records (capi/capi_abi.mojo CAPI_ABI_VERSION; the Mojo API
 # links the core, not the C library, so the number is restated here: tools/ops/check_capi_header.py's MOVE_DEFINES
-# pins the header's to the same 14)
-comptime MOJO_API_STATE_ABI = 14
+# pins the header's to the same; 15 since wave 3, lane parity-wiring)
+comptime MOJO_API_STATE_ABI = 15
 # lane wire-gen2 (lack-a2 W10): the fit's keyword arrays, read by the core's one reading
 from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
 # lane wire-gen2 (contract A10.3): the late-bound member entries (PARALLEL, NN_SCVI), published before a construction
