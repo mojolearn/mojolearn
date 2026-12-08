@@ -172,10 +172,8 @@ NOT_MEASURED = (
                                 "pinned GPU peer to race"),
     ("mojolearn.select_features_by_iv", "a model-sized read of a fitted binning's d totals (one thread per "
                                         "feature); no array compute"),
-    ("mojolearn.StepLR", "learning-rate schedule: host lr_at calls, call overhead and not a race (Andrew "
-                         "2026-11-17; race_fairness.lane_class rule 1c)"),
-    ("mojolearn.ExponentialLR", "learning-rate schedule: call overhead, not a race (Andrew 2026-11-17)"),
-    ("mojolearn.OneCycleLR", "learning-rate schedule: call overhead, not a race (Andrew 2026-11-17)"),
+    ("mojolearn.digest", "a digest of the caller's arrays (a hashing helper of the verification tooling); not a race"),
+    ("mojolearn.johnson_lindenstrauss_min_dim", "a closed-form bound on a few scalars; no array compute"),
 )
 
 
@@ -183,6 +181,10 @@ NOT_MEASURED = (
 #: functions) the board does not time, beyond NOT_MEASURED. Kept apart from NOT_MEASURED because these patterns
 #: name C-library entries the 418-name runtime inventory does not list (that table's rows must stay live there).
 API_NOT_MEASURED = (
+    ("mojolearn.*StepLR", "learning-rate schedule: host lr_at calls, call overhead and not a race (Andrew "
+                         "2026-11-17; race_fairness.lane_class rule 1c)"),
+    ("mojolearn.*ExponentialLR", "learning-rate schedule: call overhead, not a race (Andrew 2026-11-17)"),
+    ("mojolearn.*OneCycleLR", "learning-rate schedule: call overhead, not a race (Andrew 2026-11-17)"),
     ("mojolearn.*Inference", "CPU host binding (inference); the board never times a CPU route (AGENTS.md)"),
     ("mojolearn.verify*", "the verify command's own entries (a testing tool, never product work to time)"),
     ("mojolearn.conformance_*", "the cross-language conformance tooling; no compute"),
