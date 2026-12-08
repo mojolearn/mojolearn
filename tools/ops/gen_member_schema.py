@@ -6701,9 +6701,9 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
                 if cls is not None and c.get("method") not in served(cls):
                     problem(w, "method %r is no served method of %s (the state %r made)" % (
                         c.get("method"), cls.get("name"), c["on"]))
-        ran_on.append(cls)
         elif not _is_int(c.get("on", -1)) or not -1 <= c.get("on", -1) < n_made:
             problem(w, "on is -1 (the lane's state), a make index or \"$name\" (an earlier call's state)")
+        ran_on.append(cls)
         if isinstance(c.get("as"), str):
             as_index[c["as"]] = k
         for v in c.get("values", []) if isinstance(c.get("values", []), list) else [None]:

@@ -1674,7 +1674,7 @@ def slot_lines(e, m):
                 "tuple_texts" if isinstance(p.get("tuple_items"), list) else (
                     # ABI 14 (lane wire5-gen): a structured value the core reads (JSON text, groups it lifts) is
                     # ONE TREE value (core-params rows 11 / 12)
-                    "json_text" if p.get("json_text") else ("tree" if p.get("python_dict_lift") else None))))
+                    "json_text" if p.get("json_text") else ("tree" if p.get("python_dict_lift") else None)))))
             for p in kw),
             "," if len(kw) == 1 else ""))
     return lines

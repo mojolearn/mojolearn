@@ -204,7 +204,11 @@ class Stream:
 def _binaries():
     import numpy.random._generator as gen
     here = Path(gen.__file__).parent
+    # every binary of numpy.random: which one holds the tables depends on the build (the static npyrandom library is
+    # linked into several extension modules)
     files = [Path(gen.__file__)] + sorted(here.glob("lib/*npyrandom*")) + sorted(here.glob("_common*"))
+    files += [f for f in sorted(here.glob("*.so")) + sorted(here.glob("*.pyd")) + sorted(here.glob("*.dylib"))
+              if f not in files]
     return [f for f in files if f.is_file()]
 
 
@@ -219,7 +223,7 @@ def read_tables(c):
             u = np.frombuffer(data, dtype="<u8", count=n, offset=align)
             wi = fi = ki = None
             with np.errstate(all="ignore"):
-                for k in np.flatnonzero(f * TWO52 == r):
+                for k in np.flatnonzero(np.abs(f * TWO52 - r) <= 1e-12 * r):  # the last weight is r / 2**52 to the last bit or one off
                     if k >= 255:
                         cand = f[k - 255:k + 1]
                         body = cand[1:]
@@ -237,7 +241,8 @@ def read_tables(c):
                 for k in np.flatnonzero(u == 0):
                     if 1 <= k < n - 254:
                         cand = u[k - 1:k + 255]
-                        if abs(float(cand[0]) - want0) <= 1e-6 * want0 and np.all(np.diff(cand[1:].astype(object)) > 0):
+                        # (the acceptance thresholds: 52-bit words, the second is 0; they are NOT monotone over the whole table)
+                        if abs(float(cand[0]) - want0) <= 1e-6 * want0 and int(cand[1]) == 0 and int(cand.max()) < 2 ** 52:
                             ki = [int(v) for v in cand]
                             break
             if wi and fi and ki:
