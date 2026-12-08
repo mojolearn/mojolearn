@@ -13,18 +13,34 @@ position]; write_dicom's files carry the labels as unsigned 16-bit words with th
 
 Light fixtures (a 2 x 3 x 2 volume, a two-slice 2 x 3 series); the tests run in order, each a few calls.
 The fault arm: medimg/sabotage/nifti_scl_inter.patch (the scaled read drops scl_inter: test_nifti_scaled_read
-fails)."""
+fails).
+
+LANE FORMATS2 (2026-12-07): the same light volume (v(x, y, z) = x + 2 y + 6 z, shape (2, 3, 2)) written byte by
+byte as an MGZ file, an Analyze pair with an SPM `.mat` (MATLAB v4) and a PAR/REC pair, read through nibabel.load's
+dispatch (medimg/formats_load.mojo) and written back through write_nifti's targets (medimg/formats_write.mojo); the
+expectations are the formats' definitions and nibabel's rules (module notes of formats_mgh / formats_analyze /
+formats_parrec): an MGH affine Mdc^T delta with the translation Pxyz_c - MdcD dims / 2; an SPM2 Analyze slope from
+cal / gl; a non-zero origin minus 1; a `.mat` "mat" times to_111; a transverse PAR/REC's PSL_TO_RAS . ACQ_TO_PSL .
+zooms . centring; the planes sorted by slice number with each image's own rescale. nibabel's write scaling: integer
+labels 1000 .. 1011 into uint8 are an intercept of 1000 (SlopeInter's _iu2iu); labels 0 / 150 / 300 into uint8 a
+float32 slope of 300 / 255. RLE Lossless: two PackBits segments, most significant byte first; a Deflated series is
+written deflated. The qform of diag(-2, 3, 4) has qfac -1 and the quaternion (0, 1, 0).
+Fault arms: medimg/sabotage/mgh_centre.patch, analyze_origin.patch, parrec_rescale.patch, scale_intercept.patch,
+dicom_rle_order.patch, orient_quat_sign.patch (each fails its test below)."""
 from std.testing import TestSuite
 from std.os import getenv, remove, listdir, rmdir
 from std.ffi import external_call
 from std.memory import bitcast
 from checks.native_tests.testsuite_cases import require as _require
 from medimg.formats_io import (
-    MiVolume, MI_OUT_F32, MI_OUT_I64, mi_write_file, mi_make_dirs, mi_join, mi_put_u16, mi_put_u32, mi_put_f32,
-    mi_append_u16, mi_append_u32, mi_text_bytes,
+    MiVolume, MI_OUT_F32, MI_OUT_F64, MI_OUT_I64, mi_write_file, mi_make_dirs, mi_join, mi_put_u16, mi_put_u32,
+    mi_put_f32, mi_append_u16, mi_append_u32, mi_text_bytes, mi_gzip, mi_deflate, mi_file_bytes, mi_f32, mi_f64,
 )
-from medimg.formats_nifti import nifti_open, nifti_volume, nifti_fill, nifti_write, NII_INT16, NII_UINT8
-from medimg.formats_orient import mi_axcodes
+from medimg.formats_analyze import analyze_mat_bytes
+from medimg.formats_nifti import nifti_open, nifti_volume, nifti_fill, NII_INT16, NII_UINT8
+from medimg.formats_load import mi_open_volume
+from medimg.formats_write import mi_write_labels
+from medimg.formats_orient import mi_axcodes, mi_qform_words
 from medimg.formats_dicom import (
     dicom_open, dicom_series, dicom_volume, dicom_fill, dicom_write, dicom_text, dicom_us, dicom_has, T_ROWS,
     T_COLUMNS, T_BITS_ALLOCATED, T_PIXEL_DATA, T_IMAGE_TYPE, T_SERIES_DESCRIPTION, T_SOURCE_IMAGE_SEQUENCE,
@@ -113,7 +129,8 @@ def test_nifti_mask_write_gzip() raises:
     for k in range(len(labels)):
         as_i32[k] = Int32(labels[k])
     var out_path = _base("labels.nii.gz")
-    nifti_write(Int(as_i32.unsafe_ptr()), 2, v.shape, v.header, v.order, v.voxel_shape, out_path, NII_UINT8)
+    mi_write_labels(Int(as_i32.unsafe_ptr()), 2, v.shape, v.header, v.affine, v.spacing, v.order, v.voxel_shape,
+                    out_path, String("uint8"))
     var g = nifti_open(out_path)
     var w = nifti_volume(g, 2, False)
     _require(w.dtype_name == "uint8" and w.shape[0] == 2 and w.shape[1] == 2 and w.shape[2] == 3,
@@ -170,9 +187,55 @@ def _us(v: Int) -> List[UInt8]:
     return out^
 
 
-def _slice_bytes(z: Int, instance: String) -> List[UInt8]:
+def _slice_bytes(z: Int, instance: String) raises -> List[UInt8]:
     """A DICOM Part 10 slice (Explicit VR Little Endian): 2 rows x 3 columns of uint16 10 z + i at position (0, 0, z),
     orientation (1, 0, 0, 0, 1, 0), spacing (0.5, 0.5), thickness 2, rescale slope 1 / intercept 0."""
+    return _slice_bytes_ts(z, instance, 0)
+
+
+def _rle_pixels(z: Int) -> List[UInt8]:
+    """The encapsulated Pixel Data of one RLE Lossless frame of 2 x 3 uint16 300 + 10 z + i: the offset table item,
+    one fragment (the 64-byte RLE header: 2 segments at 64 and 71; each a literal run of six bytes, the most
+    significant bytes first), the sequence delimiter."""
+    var frame = List[UInt8](length=64, fill=UInt8(0))
+    mi_put_u32(frame, 0, 2, False)
+    mi_put_u32(frame, 4, 64, False)
+    mi_put_u32(frame, 8, 71, False)
+    frame.append(UInt8(5))
+    for i in range(6):
+        frame.append(UInt8((300 + 10 * z + i) >> 8))
+    frame.append(UInt8(5))
+    for i in range(6):
+        frame.append(UInt8((300 + 10 * z + i) & 255))
+    frame.append(UInt8(0))  # even length
+    var out = List[UInt8]()
+    mi_append_u16(out, 0x7FE0)
+    mi_append_u16(out, 0x0010)
+    out.append(UInt8(79))  # "OB"
+    out.append(UInt8(66))
+    mi_append_u16(out, 0)
+    mi_append_u32(out, 0xFFFFFFFF)
+    mi_append_u16(out, 0xFFFE)
+    mi_append_u16(out, 0xE000)
+    mi_append_u32(out, 0)
+    mi_append_u16(out, 0xFFFE)
+    mi_append_u16(out, 0xE000)
+    mi_append_u32(out, len(frame))
+    out.extend(frame^)
+    mi_append_u16(out, 0xFFFE)
+    mi_append_u16(out, 0xE0DD)
+    mi_append_u32(out, 0)
+    return out^
+
+
+def _slice_bytes_ts(z: Int, instance: String, mode: Int) raises -> List[UInt8]:
+    """_slice_bytes in transfer syntax `mode`: 0 Explicit VR Little Endian, 1 RLE Lossless (pixels 300 + 10 z + i),
+    2 Deflated Explicit VR Little Endian (the dataset raw-deflated after the meta)."""
+    var ts = String("1.2.840.10008.1.2.1")
+    if mode == 1:
+        ts = String("1.2.840.10008.1.2.5")
+    elif mode == 2:
+        ts = String("1.2.840.10008.1.2.1.99")
     var meta = List[UInt8]()
     var version = List[UInt8]()
     version.append(UInt8(0))
@@ -180,13 +243,14 @@ def _slice_bytes(z: Int, instance: String) -> List[UInt8]:
     _el(meta, 0x0002, 0x0001, "OB", version^)
     _el(meta, 0x0002, 0x0002, "UI", mi_text_bytes("1.2.840.10008.5.1.4.1.1.2"))
     _el(meta, 0x0002, 0x0003, "UI", mi_text_bytes(instance))
-    _el(meta, 0x0002, 0x0010, "UI", mi_text_bytes("1.2.840.10008.1.2.1"))
-    var out = List[UInt8](length=128, fill=UInt8(0))
-    out.extend(mi_text_bytes("DICM"))
+    _el(meta, 0x0002, 0x0010, "UI", mi_text_bytes(ts))
+    var head = List[UInt8](length=128, fill=UInt8(0))
+    head.extend(mi_text_bytes("DICM"))
     var length = List[UInt8]()
     mi_append_u32(length, len(meta))
-    _el(out, 0x0002, 0x0000, "UL", length^)
-    out.extend(meta^)
+    _el(head, 0x0002, 0x0000, "UL", length^)
+    head.extend(meta^)
+    var out = List[UInt8]()
     _el(out, 0x0008, 0x0008, "CS", mi_text_bytes("ORIGINAL\\PRIMARY"))
     _el(out, 0x0008, 0x0016, "UI", mi_text_bytes("1.2.840.10008.5.1.4.1.1.2"))
     _el(out, 0x0008, 0x0018, "UI", mi_text_bytes(instance))
@@ -207,11 +271,21 @@ def _slice_bytes(z: Int, instance: String) -> List[UInt8]:
     _el(out, 0x0028, 0x1050, "DS", mi_text_bytes("40"))
     _el(out, 0x0028, 0x1052, "DS", mi_text_bytes("0"))
     _el(out, 0x0028, 0x1053, "DS", mi_text_bytes("1"))
-    var pixels = List[UInt8]()
-    for i in range(6):
-        mi_append_u16(pixels, 10 * z + i)
-    _el(out, 0x7FE0, 0x0010, "OW", pixels^)
-    return out^
+    if mode == 1:
+        out.extend(_rle_pixels(z))
+    else:
+        var pixels = List[UInt8]()
+        for i in range(6):
+            mi_append_u16(pixels, 10 * z + i)
+        _el(out, 0x7FE0, 0x0010, "OW", pixels^)
+    if mode == 2:
+        var packed = mi_deflate(out, -15, -1)
+        if len(packed) % 2 == 1:
+            packed.append(UInt8(0))
+        head.extend(packed^)
+    else:
+        head.extend(out^)
+    return head^
 
 
 def test_dicom_series_read_write() raises:
@@ -265,6 +339,334 @@ def test_dicom_series_read_write() raises:
         rmdir(root)
     except:
         pass
+
+
+# ---- lane formats2
+
+
+def _volume_check(out: List[Float32], scale: Float32, shift: Float32, what: String) raises:
+    """The (2, 1, 2, 3) slices along axis 2 of v(x, y, z) = x + 2 y + 6 z, each scale * v + shift."""
+    for k in range(2):
+        for a in range(2):
+            for b in range(3):
+                var want = scale * Float32(a + 2 * b + 6 * k) + shift
+                _require(out[(k * 2 + a) * 3 + b] == want, what)
+
+
+def _mgh_bytes() -> List[UInt8]:
+    """An MGH file: int16 (type 4) v(x, y, z) of shape (2, 3, 2), delta (2, 3, 4), Mdc the identity, Pxyz_c
+    (10, 20, 30), big-endian, the mrparams footer (2000, 90, 30, 0)."""
+    var h = List[UInt8](length=284 + 24 + 16, fill=UInt8(0))
+    mi_put_u32(h, 0, 1, True)
+    mi_put_u32(h, 4, 2, True)
+    mi_put_u32(h, 8, 3, True)
+    mi_put_u32(h, 12, 2, True)
+    mi_put_u32(h, 16, 1, True)
+    mi_put_u32(h, 20, 4, True)
+    mi_put_u16(h, 28, 1, True)
+    mi_put_f32(h, 30, 2.0, True)
+    mi_put_f32(h, 34, 3.0, True)
+    mi_put_f32(h, 38, 4.0, True)
+    mi_put_f32(h, 42, 1.0, True)
+    mi_put_f32(h, 58, 1.0, True)
+    mi_put_f32(h, 74, 1.0, True)
+    mi_put_f32(h, 78, 10.0, True)
+    mi_put_f32(h, 82, 20.0, True)
+    mi_put_f32(h, 86, 30.0, True)
+    for t in range(12):
+        mi_put_u16(h, 284 + 2 * t, t, True)  # Fortran index t = x + 2 y + 6 z is the value itself
+    mi_put_f32(h, 308, 2000.0, True)
+    mi_put_f32(h, 312, 90.0, True)
+    mi_put_f32(h, 316, 30.0, True)
+    return h^
+
+
+def test_mgh_read_write() raises:
+    var path = _base("vol.mgz")
+    mi_write_file(path, mi_gzip(_mgh_bytes()))
+    var f = mi_open_volume(path)
+    var v = nifti_volume(f, 2, True)
+    var out = List[Float32](length=v.count(), fill=Float32(0))
+    nifti_fill(f, v, Int(out.unsafe_ptr()))
+    _volume_check(out, 1.0, 0.0, "an MGZ file's voxels, big-endian int16, sliced along axis 2")
+    # MdcD = diag(2, 3, 4); translation Pxyz_c - MdcD . (2, 3, 2) / 2 = (10 - 2, 20 - 4.5, 30 - 4)
+    _require(v.affine[0] == 2.0 and v.affine[5] == 3.0 and v.affine[10] == 4.0, "the MGH affine's MdcD")
+    _require(v.affine[3] == 8.0 and v.affine[7] == 15.5 and v.affine[11] == 26.0,
+             "the MGH affine's translation is Pxyz_c minus the volume's centre")
+    _require(v.orientation[0] == "R" and v.orientation[1] == "A" and v.orientation[2] == "S", "an MGH image is RAS")
+    _require(v.spacing[0] == 2.0 and v.spacing[2] == 4.0, "the MGH zooms are delta")
+    var m = nifti_volume(f, 2, False)
+    _require(m.out_dtype == MI_OUT_I64 and m.dtype_name == "int16", "an MGH int16 mask reads as int16 labels")
+    var labels = List[Int32](length=12, fill=Int32(0))
+    for k in range(2):
+        for a in range(2):
+            for b in range(3):
+                labels[(k * 2 + a) * 3 + b] = Int32(a + 2 * b + 6 * k)
+    var shape: List[Int] = [2, 2, 3]
+    var mgz = _base("labels.mgz")
+    mi_write_labels(Int(labels.unsafe_ptr()), 2, shape, m.header, m.affine, m.spacing, m.order, m.voxel_shape, mgz,
+                    String("uint8"))
+    var g = mi_open_volume(mgz)
+    var w = nifti_volume(g, 2, False)
+    _require(w.dtype_name == "uint8" and w.affine[3] == 8.0 and w.affine[11] == 26.0,
+             "write_nifti to an .mgz keeps the MGH header's affine and stores uint8")
+    var back = List[Int64](length=w.count(), fill=Int64(0))
+    nifti_fill(g, w, Int(back.unsafe_ptr()))
+    for i in range(12):
+        _require(back[i] == Int64(labels[i]), "the MGZ labels read back")
+    _require(len(w.header) == 300 and mi_f32(w.header, 284, True) == 2000.0, "the source's mrparams footer is kept")
+    # a NIfTI target from the MGH image: Nifti1Image.from_image, the affine as the sform
+    var nii = _base("from_mgh.nii")
+    mi_write_labels(Int(labels.unsafe_ptr()), 2, shape, m.header, m.affine, m.spacing, m.order, m.voxel_shape, nii,
+                    String("int16"))
+    var n = nifti_open(nii)
+    var nv = nifti_volume(n, 2, False)
+    _require(nv.affine[3] == 8.0 and nv.affine[7] == 15.5 and nv.affine[0] == 2.0,
+             "a NIfTI written from an MGH image carries its affine (sform 'aligned')")
+    _drop(path)
+    _drop(mgz)
+    _drop(nii)
+
+
+def _analyze_header() -> List[UInt8]:
+    """An Analyze 7.5 header (little-endian, no NIfTI magic): uint8 (2, 3, 2), pixdim (2, 3, 4), vox_offset 0,
+    funused1 0, cal_max 20 / cal_min 0, glmax 10 / glmin 0 (SPM2's slope 2), origin (1, 1, 1)."""
+    var h = List[UInt8](length=348, fill=UInt8(0))
+    mi_put_u32(h, 0, 348, False)
+    mi_put_u16(h, 40, 3, False)
+    mi_put_u16(h, 42, 2, False)
+    mi_put_u16(h, 44, 3, False)
+    mi_put_u16(h, 46, 2, False)
+    for k in range(4):
+        mi_put_u16(h, 48 + 2 * k, 1, False)
+    mi_put_u16(h, 70, 2, False)
+    mi_put_u16(h, 72, 8, False)
+    mi_put_f32(h, 80, 2.0, False)
+    mi_put_f32(h, 84, 3.0, False)
+    mi_put_f32(h, 88, 4.0, False)
+    mi_put_f32(h, 124, 20.0, False)
+    mi_put_u32(h, 140, 10, False)
+    for k in range(3):
+        mi_put_u16(h, 253 + 2 * k, 1, False)
+    return h^
+
+
+def test_analyze_read_mat_write() raises:
+    var hdr = _base("ana.hdr")
+    var img = _base("ana.img")
+    var mat = _base("ana.mat")
+    mi_write_file(hdr, _analyze_header())
+    var voxels = List[UInt8]()
+    for t in range(12):
+        voxels.append(UInt8(t))
+    mi_write_file(img, voxels)
+    var f = mi_open_volume(hdr)
+    var v = nifti_volume(f, 2, True)
+    var out = List[Float32](length=v.count(), fill=Float32(0))
+    nifti_fill(f, v, Int(out.unsafe_ptr()))
+    _volume_check(out, 2.0, 0.0, "SPM2's cal / gl slope (20 - 0) / (10 - 0) scales the Analyze voxels")
+    _require(v.affine[0] == -2.0 and v.affine[3] == 0.0 and v.affine[5] == 3.0 and v.affine[11] == 0.0,
+             "the origin (1, 1, 1) minus 1 is voxel 0; x flipped")
+    _require(v.orientation[0] == "L" and v.orientation[1] == "A" and v.orientation[2] == "S", "an Analyze image is LAS")
+    var m = nifti_volume(f, 2, False)
+    _require(m.out_dtype == MI_OUT_F64 and m.dtype_name == "float64", "a float64 slope reads the mask in float64")
+    # SPM's .mat: mat = A . from_111 is read back as A
+    var a = List[Float64](length=16, fill=0.0)
+    a[0] = 1.0
+    a[5] = 1.0
+    a[10] = 1.0
+    a[15] = 1.0
+    a[3] = 5.0
+    a[7] = 6.0
+    a[11] = 7.0
+    mi_write_file(mat, analyze_mat_bytes(a))
+    var raw = mi_file_bytes(mat, "missing")
+    _require(mi_f64(raw, 150 + 24 + 12 * 8, False) == 4.0, "the .mat's mat[0, 3] is A[0, 3] - (A[0, 0] + A[0, 1] + A[0, 2])")
+    var g = mi_open_volume(hdr)
+    var gv = nifti_volume(g, 2, False)
+    _require(gv.affine[3] == 5.0 and gv.affine[7] == 6.0 and gv.affine[11] == 7.0 and gv.affine[0] == 1.0,
+             "the .mat beside the pair overrides the origin affine")
+    # write_nifti to an Analyze pair: header, image and .mat
+    var labels = List[Int64](length=12, fill=Int64(0))
+    for k in range(2):
+        for a2 in range(2):
+            for b in range(3):
+                labels[(k * 2 + a2) * 3 + b] = Int64(a2 + 2 * b + 6 * k)
+    var shape: List[Int] = [2, 2, 3]
+    var out_hdr = _base("lab.hdr")
+    mi_write_labels(Int(labels.unsafe_ptr()), 3, shape, gv.header, gv.affine, gv.spacing, gv.order, gv.voxel_shape,
+                    out_hdr, String("uint8"))
+    var w = mi_open_volume(out_hdr)
+    var wv = nifti_volume(w, 2, False)
+    _require(wv.out_dtype == MI_OUT_I64 and wv.dtype_name == "uint8", "the written pair's scl_slope 1: unscaled labels")
+    var back = List[Int64](length=wv.count(), fill=Int64(0))
+    nifti_fill(w, wv, Int(back.unsafe_ptr()))
+    for i in range(12):
+        _require(back[i] == labels[i], "the Analyze labels read back")
+    _require(wv.affine[3] == 5.0 and wv.affine[11] == 7.0, "the written .mat carries the affine")
+    _drop(hdr)
+    _drop(img)
+    _drop(mat)
+    _drop(out_hdr)
+    _drop(_base("lab.img"))
+    _drop(_base("lab.mat"))
+
+
+def _par_row(number: Int, intercept: Int, slope: Int) -> String:
+    """One V4.2 image row: recon 2 x 3, 16 bits, thickness 4, gap 0, transverse, spacing (2, 3)."""
+    return (String(number) + " 1 1 1 0 2 0 16 100 2 3 " + String(intercept) + " " + String(slope)
+            + " 1 0 0 0 0 0 0 0 0 4 0 0 1 0 0 2 3 0 0 0 0 1 90 0 0 0 0 0\n")
+
+
+def test_parrec_read() raises:
+    var par = _base("scan.PAR")
+    var rec = _base("scan.REC")
+    var text = String("# === DATA DESCRIPTION FILE ===\n")
+    text += "# CLINICAL TRYOUT             Research image export tool     V4.2\n"
+    text += ".    Max. number of slices/locations    :   2\n"
+    text += ".    Max. number of dynamics            :   1\n"
+    text += ".    Angulation midslice(ap,fh,rl)[degr]:   0.000  0.000  0.000\n"
+    text += ".    Off Centre midslice(ap,fh,rl) [mm] :   0.000  0.000  0.000\n"
+    text += ".    Repetition time [ms]               :   2000.0\n"
+    text += "# === IMAGE INFORMATION ===\n"
+    text += _par_row(2, 0, 1)
+    text += _par_row(1, 1, 2)
+    text += "# === END OF DATA DESCRIPTION FILE ===\n"
+    mi_write_file(par, mi_text_bytes(text))
+    var pixels = List[UInt8]()
+    for i in range(6):
+        mi_append_u16(pixels, i)  # image 0: slice 2
+    for i in range(6):
+        mi_append_u16(pixels, 10 + i)  # image 1: slice 1
+    mi_write_file(rec, pixels)
+    var f = mi_open_volume(par)
+    var v = nifti_volume(f, 2, True)
+    var out = List[Float32](length=v.count(), fill=Float32(0))
+    nifti_fill(f, v, Int(out.unsafe_ptr()))
+    for a in range(2):
+        for b in range(3):
+            _require(out[a * 3 + b] == Float32((10 + a + 2 * b) * 2 + 1),
+                     "slice 1 (the second row) first, with its own rescale slope 2 and intercept 1")
+            _require(out[6 + a * 3 + b] == Float32(a + 2 * b), "slice 2 (the first row) second, unscaled")
+    # PSL_TO_RAS . ACQ_TO_PSL[transverse] . diag(2, 3, 4) . centring
+    _require(v.affine[0] == -2.0 and v.affine[3] == 1.0 and v.affine[5] == -3.0 and v.affine[7] == 3.0
+             and v.affine[10] == 4.0 and v.affine[11] == -2.0, "a transverse PAR/REC's affine")
+    _require(v.orientation[0] == "L" and v.orientation[1] == "P" and v.orientation[2] == "S", "a transverse scan is LPS")
+    var m = nifti_volume(f, 2, False)
+    _require(m.out_dtype == MI_OUT_F64, "PAR/REC masks are float64 (the 'dv' scaling always applies)")
+    _drop(par)
+    _drop(rec)
+
+
+def test_write_scaling() raises:
+    var path = _base("scale.nii")
+    mi_write_file(path, _nifti_bytes(0.0, 0.0))
+    var f = nifti_open(path)
+    var v = nifti_volume(f, 2, False)
+    var shape: List[Int] = [2, 2, 3]
+    # integer labels 1000 .. 1011 into uint8: SlopeInter's intercept alone (1000), slope 1
+    var shifted = List[Int32](length=12, fill=Int32(0))
+    for i in range(12):
+        shifted[i] = Int32(1000 + i)
+    var shift_path = _base("shift.nii")
+    mi_write_labels(Int(shifted.unsafe_ptr()), 2, shape, v.header, v.affine, v.spacing, v.order, v.voxel_shape,
+                    shift_path, String("uint8"))
+    var g = nifti_open(shift_path)
+    _require(mi_f32(g.head, 112, False) == 1.0 and mi_f32(g.head, 116, False) == 1000.0,
+             "nibabel stores labels 1000 .. 1011 in uint8 as an intercept of 1000")
+    var gv = nifti_volume(g, 2, False)
+    var back = List[Float32](length=gv.count(), fill=Float32(0))
+    nifti_fill(g, gv, Int(back.unsafe_ptr()))
+    for i in range(12):
+        _require(back[i] == Float32(1000 + i), "the shifted labels read back exactly")
+    # labels 0 / 150 / 300 into uint8: a float32 slope 300 / 255, no intercept
+    var wide = List[Int32](length=12, fill=Int32(0))
+    for i in range(12):
+        wide[i] = Int32((i % 3) * 150)
+    var slope_path = _base("slope.nii")
+    mi_write_labels(Int(wide.unsafe_ptr()), 2, shape, v.header, v.affine, v.spacing, v.order, v.voxel_shape,
+                    slope_path, String("uint8"))
+    var s = nifti_open(slope_path)
+    _require(mi_f32(s.head, 112, False) == Float64(Float32(300.0 / 255.0)) and mi_f32(s.head, 116, False) == 0.0,
+             "nibabel scales 0 .. 300 into uint8 by a slope of 300 / 255")
+    var sv = nifti_volume(s, 2, False)
+    var sback = List[Float32](length=sv.count(), fill=Float32(0))
+    nifti_fill(s, sv, Int(sback.unsafe_ptr()))
+    for i in range(12):
+        _require(abs(Float64(sback[i]) - Float64(wide[i])) < 0.6, "the scaled labels read back within half a step")
+    _drop(path)
+    _drop(shift_path)
+    _drop(slope_path)
+
+
+def test_dicom_rle_deflated() raises:
+    var root = _base("rle")
+    mi_make_dirs(root)
+    var a = mi_join(root, "a.dcm")
+    var b = mi_join(root, "b.dcm")
+    mi_write_file(a, _slice_bytes_ts(2, "1.2.3.5.10", 1))
+    mi_write_file(b, _slice_bytes_ts(0, "1.2.3.5.11", 1))
+    var paths: List[String] = [a.copy(), b.copy()]
+    var series = dicom_series(paths)
+    var v = dicom_volume(series, False)
+    var out = List[Int64](length=v.count(), fill=Int64(0))
+    dicom_fill(series, v, Int(out.unsafe_ptr()))
+    for i in range(6):
+        _require(out[i] == Int64(320 + i) and out[6 + i] == Int64(300 + i),
+                 "RLE Lossless: two segments, most significant byte first, in slice order")
+    var c = mi_join(root, "c.dcm")
+    var d = mi_join(root, "d.dcm")
+    mi_write_file(c, _slice_bytes_ts(2, "1.2.3.6.10", 2))
+    mi_write_file(d, _slice_bytes_ts(0, "1.2.3.6.11", 2))
+    var dpaths: List[String] = [c.copy(), d.copy()]
+    var dseries = dicom_series(dpaths)
+    var dv = dicom_volume(dseries, False)
+    var dout = List[Int64](length=dv.count(), fill=Int64(0))
+    dicom_fill(dseries, dv, Int(dout.unsafe_ptr()))
+    for i in range(6):
+        _require(dout[i] == Int64(20 + i) and dout[6 + i] == Int64(i), "a Deflated series reads")
+    var labels = List[Int32](length=12, fill=Int32(0))
+    for i in range(12):
+        labels[i] = Int32(i % 4)
+    var shape: List[Int] = [2, 2, 3]
+    var target = mi_join(root, "out")
+    var written = dicom_write(Int(labels.unsafe_ptr()), 2, shape, dv.files, dv.voxel_shape, target,
+                              String("Mojolearn segmentation"))
+    var w = dicom_open(written[0])
+    _require(w.ts == "1.2.840.10008.1.2.1.99", "a Deflated source is written deflated")
+    var again = dicom_series(written)
+    var av = dicom_volume(again, False)
+    var aout = List[Int64](length=av.count(), fill=Int64(0))
+    dicom_fill(again, av, Int(aout.unsafe_ptr()))
+    for i in range(12):
+        _require(aout[i] == Int64(i % 4), "the deflated labels read back")
+    for k in range(len(written)):
+        _drop(written[k])
+    _drop(a)
+    _drop(b)
+    _drop(c)
+    _drop(d)
+    try:
+        rmdir(target)
+        rmdir(root)
+    except:
+        pass
+
+
+def test_qform_words() raises:
+    var a = List[Float64](length=16, fill=0.0)
+    a[0] = -2.0
+    a[5] = 3.0
+    a[10] = 4.0
+    a[15] = 1.0
+    a[3] = 1.0
+    a[7] = 2.0
+    a[11] = 3.0
+    var q = mi_qform_words(a)
+    _require(abs(q[0]) < 1e-12 and abs(q[1] - 1.0) < 1e-12 and abs(q[2]) < 1e-12,
+             "diag(-1, 1, 1) with qfac -1 is the half turn about y: quaternion (0, 1, 0)")
+    _require(q[3] == -1.0 and q[4] == 2.0 and q[5] == 3.0 and q[6] == 4.0, "qfac -1; zooms (2, 3, 4)")
+    _require(q[7] == 1.0 and q[8] == 2.0 and q[9] == 3.0, "the qoffsets are the translation")
 
 
 def main() raises:
