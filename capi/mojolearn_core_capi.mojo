@@ -154,7 +154,7 @@ from core.member_schema_cache import schema_estimator_ref
 # the META kinds' RESULT attributes (audit-p3-e0b B) and a search's notices (audit-p3-e1c W-5); the construction itself
 # is core/member_host_params.mojo `member_host_meta_new_named`
 from core.meta_admit_named import meta_admit_result
-from core.meta_admit_search import meta_search_renews, meta_search_notices
+from core.meta_admit_search import meta_search_renews, meta_search_notices_keep
 from core.member_notice_text import member_notices_render
 from core.function_route import (
     function_count, function_name, function_find, function_plan_at, function_run, function_sizes,
@@ -3513,20 +3513,24 @@ def mojolearn_estimator_notice(family: Int, state: Int, index: Int, buf: Int, ca
         if meta_search_renews(entry[].plan):
             # a search renders its own warnings (core/meta_admit_search.mojo: the sampler's, the failed scores' words,
             # the FitFailedWarning, the non-finite means), read at every call (audit-p3-e1c W-5); one family compare
-            # for every other state
-            var found = meta_search_notices(entry)
+            # for every other state. Lane audit-late-a (design-choices WIRING W1, not applied by wire6): rendered ONCE
+            # per fit into the record (`meta_search_notices_keep`, one Int compare when current) and read in place;
+            # was a copy of every kept text at every read (the count, then each index: O(N^2) strings)
+            meta_search_notices_keep(entry)
+            ref kept_texts = entry[].record.notice_texts
+            var n_kept = len(kept_texts)
             if count != 0:
-                _put(count, found.count())
+                _put(count, n_kept)
             if index < 0:
                 return CAPI_OK
-            if index >= found.count():
+            if index >= n_kept:
                 return _arguments("mojolearn_estimator_notice: index " + String(index) + " is not in 0 .. "
-                    + String(found.count() - 1))
+                    + String(n_kept - 1))
             if length != 0:
-                _put(length, found.texts[index].byte_length())
+                _put(length, kept_texts[index].byte_length())
             if category != 0:
-                _put(category, found.categories[index])
-            _copy_name(found.texts[index], buf, cap, "the notice text")
+                _put(category, entry[].record.notice_categories[index])
+            _copy_name(kept_texts[index], buf, cap, "the notice text")
             return CAPI_OK
         if (entry[].record.mask & MEMBER_CAN_NOTICES) == 0:
             # a family that keeps no notices (most of them: every R fit asks once): no plan copy, no member call
