@@ -91,6 +91,7 @@ COST PER CALL on the route: three integer compares and one multiply chain in `ma
 allocation, lock or wait. The route is one compile-time constant (`GEMM_FAST_MATRIX_UNITS`), resolved once in
 checks/mode_policy.mojo; where it is False nothing here is compiled into a launch.
 """
+from std.sys.compile import is_defined
 from layout import TileTensor
 from layout.tile_layout import row_major
 from linalg.matmul import matmul
@@ -106,6 +107,23 @@ from gemm.contract import OP_NN, OP_NT, OP_TN
 #: True in every `fast` build (fast-rows and the shipped legacy set) on NVIDIA and AMD; False under the
 #: contract, on Apple and on the host.
 comptime GEMM_FAST_MATRIX_UNITS = ROUTE_GEMM_MATRIX_UNITS
+
+# lane max-kernels-ab (2026-12-08, Andrew: "in fast mode we just use MAX's tuned matmul"), EXPERIMENT
+# MOJOLEARN_GEMM_FAST_MAX_MATMUL, default OFF, A/B owed (NVIDIA L40S, docs/apple-fast/EXPERIMENTS.md row):
+# EVERY fp32 product the route's callers ask about runs on MAX `linalg.matmul`, not only those over the size rule
+# below. `matrix_units_takes` answers True for any m, n, k >= 1, so the neural dispatch (both entries and
+# GemmWorkspace), the public `linalg.matmul` entry (gemm/host_entry.mojo), the Mamba projections
+# (mamba/impl/modules/idn_gemm_ws.mojo) and the sequence executor's plain dense form
+# (sequence/gemm_matrix_units_route.mojo) all send their small products (edges under 64, K under 32, the bias
+# column sums, M N K under 2^27) to MAX as well. Operand forms: OP_NN = transpose_b False, OP_NT = transpose_b
+# True, OP_TN = A transposed into the caller's workspace then NN (`vendor_matmul_gemm_into`); an OP_TN whose
+# workspace is short, and the sequence executor's strided / split-K / batched forms, stay on our kernels.
+# Component screening (~/mojolearn-evidence/abtest-max-matmul/RESULT.md, L40S): MAX 1.4x to 5.4x faster than
+# `identical_gemm_into` at 256^3 .. 4096^3, mean relative difference 4e-4 to 7e-4 (TF32 operands; `use_tf32=False`
+# is refused at compile time on sm_89). Only where the route is compiled (a `fast` build on NVIDIA or AMD; never
+# under the contract, core/experiment_guards_neural.mojo refuses the define in an identical build). Cost per call:
+# three integer compares in place of the rule's.
+comptime GEMM_FAST_MAX_MATMUL = GEMM_FAST_MATRIX_UNITS and is_defined["MOJOLEARN_GEMM_FAST_MAX_MATMUL"]()
 
 #: rule 1: four `m16n8k8` instructions of k
 comptime MATRIX_UNITS_MIN_K = 32
@@ -132,6 +150,9 @@ def matrix_units_takes(m: Int, n: Int, k: Int) -> Bool:
     docstring). Always False without the route."""
     comptime if not GEMM_FAST_MATRIX_UNITS:
         return False
+    comptime if GEMM_FAST_MAX_MATMUL:
+        # the experiment: every non-empty product (an empty one keeps the route below, which returns or zeroes)
+        return m > 0 and n > 0 and k > 0
     return vendor_matmul_size_rule(m, n, k)
 
 

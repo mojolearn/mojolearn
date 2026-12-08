@@ -78,6 +78,8 @@ from x_cnn.ops import (
 from x_cnn.ops import IDN_XENT_DEV_FOLD, LOSS_FOLD_BLOCK, blk_fold_at, fold_plan
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from sequence.seq_context import sequence_ctx
+# lane max-kernels-ab (2026-12-08): EXPERIMENT MOJOLEARN_CNN_FAST_MAX_CONV, default off (x_cnn/max_conv_arm.mojo)
+from x_cnn.max_conv_arm import CNN_FAST_MAX_CONV, max_conv_nhwc_into
 
 comptime TPB = 256
 # Neural 2026-10-06 source-only experiment controls. Every new control is
@@ -1316,7 +1318,10 @@ def conv2d_forward_m(a: List[Int], dev: Int, prm: List[Int32]) raises:
     var cols = ws(ctx, 4, 1 if implicit else rows * ckk)
     var y2 = ws(ctx, 5, 1 if implicit else rows * OC)
     var dout = m_out(ctx, 6, a[3], rows * OC, isdev(dev, 3))
-    _conv_relu_on_device(ctx, dx, dw, dbias, dp, cols, y2, dout, rows, OC, ckk, N, C, False)
+    comptime if CNN_FAST_MAX_CONV:
+        _ = _max_conv_relu_on_device(ctx, dx, dw, dbias, dp, cols, y2, dout, rows, OC, ckk, N, C, False, 0, prm)
+    else:
+        _conv_relu_on_device(ctx, dx, dw, dbias, dp, cols, y2, dout, rows, OC, ckk, N, C, False)
     m_fetch(ctx, dout, a[3], rows * OC, isdev(dev, 3))
     ctx.synchronize()
     _ = dx^
@@ -2653,6 +2658,42 @@ def _conv_out(
         )
 
 
+#: lane max-kernels-ab: the arm's two workspace slots (above GEMM_WS_SLOT, used by no other entry): the NHWC copy
+#: of x and MAX's NHWC output when the caller's y2 is a one-word implicit-layer slot.
+comptime MAX_CONV_XT_SLOT = 32
+comptime MAX_CONV_Y_SLOT = 33
+
+
+def _max_conv_relu_on_device(
+    ctx: DeviceContext, mut dx: DeviceBuffer[DType.float32], mut dw: DeviceBuffer[DType.float32],
+    mut dbias: DeviceBuffer[DType.float32], mut dp: DeviceBuffer[DType.int32], mut cols: DeviceBuffer[DType.float32],
+    mut y2: DeviceBuffer[DType.float32], mut yconv: DeviceBuffer[DType.float32], rows: Int, OC: Int, ckk: Int,
+    N: Int, C: Int, need_cols: Bool, relu_addr: Int, prm: List[Int32],
+) raises -> Bool:
+    """EXPERIMENT MOJOLEARN_CNN_FAST_MAX_CONV (x_cnn/max_conv_arm.mojo; default off, called only under
+    `comptime if CNN_FAST_MAX_CONV`): `_conv_relu_on_device` with the convolution on MAX's conv_gpu where no
+    im2col columns are owed to a backward (`need_cols` False, or an implicit layer, which keeps none); yconv
+    is then `_conv_out` of MAX's NHWC rows, the same epilogue as after our GEMM, and the ReLU is the caller's
+    (returns False). Every other call is `_conv_relu_on_device` unchanged. Per call on the arm: one NCHW ->
+    NHWC launch, MAX's launches, the bias / layout launch; no wait, no allocation once the slots have grown."""
+    comptime if CNN_FAST_MAX_CONV:
+        if rows > 0 and OC > 0 and N > 0 and (not need_cols or ni12_implicit_layer(OC, ckk)):
+            var H = Int(prm[CP_H]); var W = Int(prm[CP_W])
+            var xt = ws(ctx, MAX_CONV_XT_SLOT, N * C * H * W)
+            var yt = ws(ctx, MAX_CONV_Y_SLOT, rows * OC)
+            max_conv_nhwc_into(
+                ctx, fp(dx), fp(dw), fp(xt), fp(yt), N, C, H, W, OC,
+                Int(prm[CP_KH]), Int(prm[CP_KW]), Int(prm[CP_SH]), Int(prm[CP_SW]),
+                Int(prm[CP_PH]), Int(prm[CP_PW]), Int(prm[CP_DH]), Int(prm[CP_DW]),
+                Int(prm[CP_OH]), Int(prm[CP_OW]),
+            )
+            _conv_out(ctx, yt, dbias, yconv, dp, N, rows // N, OC)
+            _ = xt^
+            _ = yt^
+            return False
+    return _conv_relu_on_device(ctx, dx, dw, dbias, dp, cols, y2, yconv, rows, OC, ckk, N, C, need_cols, relu_addr)
+
+
 def conv_block_forward_into[resident: Bool = False](
     x: FP, w: FP, bias: FP, cprm: List[Int32], pprm: List[Int32], pool: Bool, dst: FP, idx_out: IP,
     save_cols: Int = 0, save_y: Int = 0, may_defer: Bool = False,
@@ -2681,7 +2722,11 @@ def conv_block_forward_into[resident: Bool = False](
     var yconv = view(ctx, FP(unsafe_from_address=save_y), ny) if saved else ws(ctx, 6, ny)
     var pout = outb[resident](ctx, 7, dst, no)
     var relu_addr = 0
-    var fused_relu = _conv_relu_on_device(ctx, dx, dw, dbias, dp, cols, y2, yconv, rows, OC, ckk, N, C, saved, relu_addr)
+    var fused_relu: Bool
+    comptime if CNN_FAST_MAX_CONV:
+        fused_relu = _max_conv_relu_on_device(ctx, dx, dw, dbias, dp, cols, y2, yconv, rows, OC, ckk, N, C, saved, relu_addr, cprm)
+    else:
+        fused_relu = _conv_relu_on_device(ctx, dx, dw, dbias, dp, cols, y2, yconv, rows, OC, ckk, N, C, saved, relu_addr)
     # the block's output: the pool's, or the ReLU's when there is no pool
     if pool:
         var dpp = put_prm(ctx, 9, pprm)
