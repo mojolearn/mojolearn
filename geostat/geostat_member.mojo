@@ -300,7 +300,7 @@ struct GeoMemberStore(Defaultable, Movable):
 
 # V2 (THE RULE, core/shared_slot.mojo: bump on a change of GeoMemberSlot): audit-p3-n-geo added zin, out_rank,
 # out_steps (V1: the lane's first layout).
-comptime _STORE = SharedSlot[GeoMemberStore, "MojolearnGeostatMemberStoreV2", 1]
+comptime _STORE = SharedSlot[GeoMemberStore, "MojolearnGeostatMemberStoreV2", 2]  # version 2 with its V2 name (lane concurrency, THE RULE)
 comptime _Slot = MutPointer[GeoMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 

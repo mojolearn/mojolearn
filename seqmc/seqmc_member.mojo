@@ -164,7 +164,7 @@ struct SeqmcMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[SeqmcMemberStore, "MojolearnSeqmcMemberStoreV1", 2]
+comptime _STORE = SharedSlot[SeqmcMemberStore, "MojolearnSeqmcMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
 comptime _SlotPtr = MutPointer[SeqmcMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 

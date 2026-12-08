@@ -204,7 +204,7 @@ struct RandStreamStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[RandStreamStore, "MojolearnRandStreamMemberStoreV1", 2]
+comptime _STORE = SharedSlot[RandStreamStore, "MojolearnRandStreamMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
 comptime _SlotPtr = MutPointer[RandStreamSlot, MutUntrackedOrigin]
 
 

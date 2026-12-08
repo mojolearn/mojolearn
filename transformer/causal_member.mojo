@@ -305,7 +305,7 @@ struct LmCausalStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[LmCausalStore, "MojolearnLmCausalMemberStoreV1", 2]
+comptime _STORE = SharedSlot[LmCausalStore, "MojolearnLmCausalMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
 comptime _SlotPtr = MutPointer[LmCausalSlot, MutUntrackedOrigin]
 
 

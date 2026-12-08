@@ -193,7 +193,7 @@ struct StatespaceMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[StatespaceMemberStore, "MojolearnStatespaceMemberStoreV1", 2]
+comptime _STORE = SharedSlot[StatespaceMemberStore, "MojolearnStatespaceMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
 comptime _SlotPtr = MutPointer[StatespaceMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 

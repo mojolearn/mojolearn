@@ -148,7 +148,7 @@ struct CopulaStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[CopulaStore, "MojolearnCopulaMemberStoreV1", 2]
+comptime _STORE = SharedSlot[CopulaStore, "MojolearnCopulaMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
 comptime _SlotPtr = MutPointer[CopulaSlot, MutUntrackedOrigin]
 
 

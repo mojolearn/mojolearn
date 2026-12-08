@@ -293,7 +293,7 @@ struct SurvStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[SurvStore, "MojolearnSurvivalMemberStoreV1", 2]
+comptime _STORE = SharedSlot[SurvStore, "MojolearnSurvivalMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
 comptime _SlotPtr = MutPointer[SurvSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 

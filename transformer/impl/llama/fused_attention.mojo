@@ -1470,7 +1470,7 @@ struct _AttnEstashGate(Defaultable, Movable):
         self.free = 0
 
 
-comptime _ATTN_ESTASH_GATE = SharedSlot[_AttnEstashGate, "MojolearnAttnEstashGateV3"]
+comptime _ATTN_ESTASH_GATE = SharedSlot[_AttnEstashGate, "MojolearnAttnEstashGateV3", 3]  # version with the name (lane concurrency)
 
 
 def attention_estash_granted() -> Bool:

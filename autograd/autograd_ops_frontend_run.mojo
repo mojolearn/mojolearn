@@ -642,7 +642,7 @@ struct _SessionOpCodes(Defaultable, Movable):
 # V9 (merge-wave-7, 2026-11-29): fft-2's spectral names fft .. irfftn and afno2d (1280..1288).
 # V10 (p090n-gradcheck, 2026-12-01): gradcheck (1262).
 # V11 (tensor-ops, 2026-12-04): the tensor-op library's names (1400..1429).
-comptime _SESSION_OP_CODES = SharedSlot[_SessionOpCodes, "MojolearnSessionOpCodesV11"]
+comptime _SESSION_OP_CODES = SharedSlot[_SessionOpCodes, "MojolearnSessionOpCodesV11", 11]  # version with the name (lane concurrency)
 
 
 # The name lookup is the door's (bindings/autograd_ops_frontend_pyapi_door.mojo

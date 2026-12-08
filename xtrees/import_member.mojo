@@ -144,7 +144,7 @@ struct ImportMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[ImportMemberStore, "MojolearnImportedTreeMemberStoreV1", 2]
+comptime _STORE = SharedSlot[ImportMemberStore, "MojolearnImportedTreeMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
 comptime _Slot = MutPointer[ImportMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 

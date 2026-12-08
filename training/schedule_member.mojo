@@ -164,7 +164,7 @@ struct ScheduleStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[ScheduleStore, "MojolearnNnScheduleMemberStoreV1", 2]
+comptime _STORE = SharedSlot[ScheduleStore, "MojolearnNnScheduleMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
 comptime _SlotPtr = MutPointer[ScheduleSlot, MutUntrackedOrigin]
 
 
