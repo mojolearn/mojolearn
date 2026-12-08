@@ -1198,22 +1198,202 @@ def _labels_in(y):
 class Array:
     """A dense array the core wrote, returned when numpy is not installed: a buffer with `__array_interface__`
     (`numpy.asarray(a)` is a view, no copy), `shape`, `dtype`, `tolist()`, `tobytes()`, indexing through its
-    memoryview, and (Python 3.12+) the buffer protocol."""
+    memoryview, and (Python 3.12+) the buffer protocol.
+
+    ``Array`` is a container, not a NumPy replacement: it has no arithmetic operators, no broadcasting and no fancy
+    indexing. :meth:`from_buffer`, :meth:`from_list`, :meth:`copy`, :meth:`astype`, :meth:`reshape`, :meth:`ravel`,
+    the reductions :meth:`min`, :meth:`max`, :meth:`sum` and :meth:`argmax`, and :attr:`real` / :attr:`imag` let you
+    build and inspect arrays without NumPy. Without NumPy a complex result is its (real, imaginary) pairs on a last
+    axis of 2.
+
+    Examples
+    --------
+    >>> from mojolearn import Array
+    >>> a = Array.from_list([[1.0, 2.0], [3.0, 4.0]], "<f4")
+    >>> a.shape, a.sum()
+    ((2, 2), 10.0)
+    """
 
     __slots__ = ("_buf", "_c", "_view", "shape", "typestr", "__weakref__")
 
     def __init__(self, buf, typestr, shape):
-        # buf: a bytearray of at least the array's bytes (one byte for an empty array); _c: a ctypes view of the same
-        # memory, whose address the core writes to
+        # buf: a bytearray of at least the array's bytes (one byte for an empty array), or (from_buffer / reshape) any
+        # writable C-contiguous buffer it views; _c: a ctypes view of the same memory, whose address the core writes to
+        raw = buf if type(buf) is bytearray else memoryview(buf).cast("B")
         self._buf = buf
-        self._c = (ctypes.c_char * len(buf)).from_buffer(buf)
+        self._c = (ctypes.c_char * len(raw)).from_buffer(raw)
         self.typestr = typestr
         self.shape = tuple(shape)
         code = _CODE_OF_TYPESTR[typestr]
         n = _ITEM[code]
         for s in self.shape:
             n *= s
-        self._view = memoryview(buf)[:n].cast(_FORMAT[code], self.shape)
+        self._view = memoryview(raw)[:n].cast(_FORMAT[code], self.shape)
+
+    # ---- construction and inspection without numpy (lane old-python-core r2 F3; the old package's
+    # bindings/mojolearn/_array.py:175). Layout and small reductions over a returned array, for callers without numpy:
+    # presentation of an array the core already wrote. The core has no element-wise array function to call for these
+    # (core/schema/functions has no reduction, cast or reshape entry); each is one pass of Python's C-level builtins
+    # over the memoryview, paid only by a caller who calls the method.
+
+    @classmethod
+    def from_buffer(cls, obj):
+        """A zero-copy view of a writable, C-contiguous buffer-protocol object.
+
+        The result keeps ``obj`` alive but does not own it; writes through the result reach ``obj``.
+
+        Parameters
+        ----------
+        obj : buffer-protocol object
+            For example a NumPy array, ``array.array``, ``bytearray`` or ``memoryview``.
+
+        Returns
+        -------
+        Array
+
+        Raises
+        ------
+        ValueError, TypeError
+            For a read-only or non-contiguous buffer, or an unsupported format (no copy is made).
+        """
+        mv = memoryview(obj)
+        if not mv.c_contiguous:
+            raise ValueError("Array.from_buffer: the buffer is not C-contiguous (no copy is made)")
+        if mv.readonly:
+            raise TypeError("Array.from_buffer: the buffer is read-only; a view needs writable memory "
+                            "(copy it first, for example bytearray(obj))")
+        fmt = mv.format.lstrip("@=<")
+        typestr = _TYPESTR_OF_FORMAT.get((fmt, mv.itemsize))
+        if typestr is None:
+            raise TypeError("Array.from_buffer: unsupported buffer format %r (item size %d)" % (mv.format, mv.itemsize))
+        if mv.nbytes == 0:
+            return cls(bytearray(1), typestr, mv.shape)
+        return cls(obj, typestr, mv.shape)
+
+    @classmethod
+    def from_list(cls, nested, dtype="<f8"):
+        """A new C-order Array from a (nested) list of Python numbers.
+
+        The shape is inferred and must be rectangular. Floats converted to ``"<f4"`` round to nearest even. Floats are
+        not converted to integer dtypes (an error is raised instead of truncating), and integers too large for the
+        dtype raise an error rather than wrap.
+
+        Parameters
+        ----------
+        nested : list
+            Nested lists of numbers.
+        dtype : str, default "<f8"
+            Element type: ``"<f4"``, ``"<f8"``, ``"<f2"``, ``"<i4"``, ``"<i8"``, ``"|i1"``, ``"<u4"``, ``"|u1"``.
+
+        Returns
+        -------
+        Array
+        """
+        typestr = _array_typestr(dtype)
+        shape, flat = _nested_shape(nested)
+        return cls(_pack_values(flat, typestr), typestr, shape)
+
+    def _flat_view(self):
+        """The elements as a 1-D memoryview in storage (C) order, no copy."""
+        return self._view.cast("B").cast(self._view.format)
+
+    def copy(self):
+        """A new Array with the same dtype, shape and values."""
+        data = self._view.tobytes()
+        return type(self)(bytearray(data) if data else bytearray(1), self.typestr, self.shape)
+
+    def astype(self, dtype):
+        """A converted copy (always a copy, even for the same dtype).
+
+        Float to ``"<f4"`` rounds to nearest even; float to ``"<f8"`` and integers up to 2**53 to float are exact.
+        Float to integer truncates toward zero, like NumPy; a value out of the integer dtype's range raises.
+
+        Parameters
+        ----------
+        dtype : str
+            Target element type.
+
+        Returns
+        -------
+        Array
+        """
+        typestr = _array_typestr(dtype)
+        if typestr == self.typestr:
+            return self.copy()
+        flat = self._flat_view().tolist()
+        if _FORMAT[_CODE_OF_TYPESTR[typestr]] not in "efd" and _FORMAT[_CODE_OF_TYPESTR[self.typestr]] in "efd":
+            flat = list(map(int, flat))  # truncation toward zero, as numpy's float -> integer cast
+        return type(self)(_pack_values(flat, typestr), typestr, self.shape)
+
+    def reshape(self, *shape):
+        """A view of the same memory with a new shape (one dimension may be ``-1``).
+
+        Parameters
+        ----------
+        shape : int or tuple of int
+
+        Returns
+        -------
+        Array
+        """
+        if len(shape) == 1 and not isinstance(shape[0], int):
+            shape = tuple(shape[0])
+        size = self.size
+        known = 1
+        free = [i for i, s in enumerate(shape) if s == -1]  # driver-loop: over the new shape's dimensions
+        if len(free) > 1:
+            raise ValueError("reshape: only one dimension may be -1")
+        for i, s in enumerate(shape):  # driver-loop: over the new shape's dimensions
+            if s != -1:
+                if s < 0:
+                    raise ValueError("reshape: negative dimension %d" % s)
+                known *= s
+        if free:
+            if known == 0 or size % known:
+                raise ValueError("reshape: cannot reshape an array of size %d into shape %r" % (size, shape))
+            shape = shape[:free[0]] + (size // known,) + shape[free[0] + 1:]
+        elif known != size:
+            raise ValueError("reshape: cannot reshape an array of size %d into shape %r" % (size, shape))
+        return type(self)(self._buf, self.typestr, shape)
+
+    def ravel(self):
+        """A 1-D view, same as ``reshape(-1)``."""
+        return self.reshape(-1)
+
+    def min(self):
+        """Smallest element, in storage order; ValueError for an empty Array."""
+        if self.size == 0:
+            raise ValueError("min of an empty Array")
+        return builtins.min(self._flat_view())
+
+    def max(self):
+        """Largest element, in storage order; ValueError for an empty Array."""
+        if self.size == 0:
+            raise ValueError("max of an empty Array")
+        return builtins.max(self._flat_view())
+
+    def sum(self):
+        """Sum of all elements: an exact ``int`` for integer dtypes, a float summed in storage order for float
+        dtypes."""
+        flat = self._flat_view()
+        return builtins.sum(flat, 0.0 if flat.format in "efd" else 0)
+
+    def argmax(self):
+        """Flat (C-order) index of the first maximum; ValueError for an empty Array."""
+        if self.size == 0:
+            raise ValueError("argmax of an empty Array")
+        values = self._flat_view().tolist()
+        return values.index(builtins.max(values))
+
+    @property
+    def real(self):
+        """The real parts: for a real Array, the Array itself."""
+        return self
+
+    @property
+    def imag(self):
+        """The imaginary parts: for a real Array, zeros of its dtype and shape."""
+        return type(self)(bytearray(max(self._view.nbytes, 1)), self.typestr, self.shape)
 
     @property
     def address(self):
@@ -1269,6 +1449,50 @@ class Array:
 
 
 _CODE_OF_TYPESTR = {v: k for k, v in _TYPESTR.items()}
+# (buffer format, item size) -> typestr, for Array.from_buffer ('l' is 4 or 8 bytes by platform)
+_TYPESTR_OF_FORMAT = {(_FORMAT[c], _ITEM[c]): _TYPESTR[c] for c in _FORMAT}
+_TYPESTR_OF_FORMAT.update({("l", 8): _TYPESTR[DTYPE_I64], ("l", 4): _TYPESTR[DTYPE_I32]})
+# the dtype spellings Array.from_list / astype take: a typestr, numpy's name, or its short code
+_ARRAY_DTYPES = {"float32": "<f4", "float64": "<f8", "float16": "<f2", "int32": "<i4", "int64": "<i8", "int8": "|i1",
+                 "uint32": "<u4", "uint8": "|u1", "f4": "<f4", "f8": "<f8", "f2": "<f2", "i4": "<i4", "i8": "<i8",
+                 "i1": "|i1", "u4": "<u4", "u1": "|u1", "<i1": "|i1", "<u1": "|u1"}
+
+
+def _array_typestr(dtype):
+    """A dtype spelling -> the Array typestr (refused in words when it is not one Array stores)."""
+    typestr = _ARRAY_DTYPES.get(dtype, dtype) if isinstance(dtype, str) else getattr(dtype, "str", None)
+    code = _CODE_OF_TYPESTR.get(typestr)
+    if code is None or code not in _FORMAT or code == DTYPE_BF16:
+        raise TypeError("Array: unsupported dtype %r (one of '<f4', '<f8', '<f2', '<i4', '<i8', '|i1', '<u4', '|u1')"
+                        % (dtype,))
+    return typestr
+
+
+def _nested_shape(nested):
+    """(shape, flat values in C order) of a rectangular nest of lists / tuples (a scalar: shape ())."""
+    shape = []
+    level = [nested]
+    while level and isinstance(level[0], (list, tuple)):  # driver-loop: over the nesting depth
+        n = len(level[0])
+        if any(not isinstance(v, (list, tuple)) or len(v) != n for v in level):
+            raise ValueError("Array.from_list: the nested lists are not rectangular")
+        shape.append(n)
+        level = [x for v in level for x in v]
+    if any(isinstance(v, (list, tuple)) for v in level):
+        raise ValueError("Array.from_list: the nested lists are not rectangular")
+    return tuple(shape), level
+
+
+def _pack_values(flat, typestr):
+    """The bytes of `flat` as `typestr`'s elements, in a new bytearray (one byte when empty). Floats are refused for
+    an integer dtype and out-of-range integers raise (the array module's checks), never wrapped or truncated."""
+    import array as _arraymod
+    fmt = _FORMAT[_CODE_OF_TYPESTR[typestr]]
+    if fmt == "e":  # the array module has no float16: struct packs it (round to nearest even)
+        data = _struct.pack("=%de" % len(flat), *flat)
+    else:
+        data = _arraymod.array(fmt, flat).tobytes()
+    return bytearray(data) if data else bytearray(1)
 
 
 def _array_from_bytes(data, typestr, shape):
