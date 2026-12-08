@@ -882,7 +882,8 @@ def h5_text_bytes(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: In
     var places = List[Int](length=n + 1, fill=0)
     for i in range(n):  # driver-loop: over the values (a prefix sum: each place depends on the last)
         places[i + 1] = places[i] + lengths[i] + 1
-    var out = List[UInt8](length=max(places[n], 1), fill=UInt8(0))
+    # unfilled: the copy below writes every byte (each value's bytes, then its NUL; the places tile the field)
+    var out = List[UInt8](unsafe_uninit_length=max(places[n], 1))
     var dst = Int(out.unsafe_ptr())
     var places_at = Int(places.unsafe_ptr())
 
