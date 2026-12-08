@@ -1623,7 +1623,9 @@ def _loss2_body[S: DType, A: DType](t: Int, a: WArgs):
         return
     for j in range(O):
         var i = t * O + j
-        var r = _loss2_term[A](a.i1, a.i2, _lds[S, A](a.p0, i), _lds[S, A](a.p1, i), k)
+        # i3: the targets are the class codes of a bce_with_logits classifier (one logit, the code 0 / 1 its target)
+        var y = Scalar[A](_i32(a.p1, t)) if a.i3 != 0 else _lds[S, A](a.p1, i)
+        var r = _loss2_term[A](a.i1, a.i2, _lds[S, A](a.p0, i), y, k)
         acc = _add[A](acc, r[0])
         _sts[S, A](a.p3, i, _mul[A](r[1], norm))
     _sta[A](a.p2, t, acc)
@@ -1971,6 +1973,9 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
             if v > best:
                 best = v
                 at = j
+        if O == 1:
+            # lane seq-dtypes2: a bce_with_logits classifier's one logit: class 1 when it is positive
+            at = 1 if best > Scalar[A](0) else 0
         a.p1.bitcast[Int32]().unsafe_store(t, Int32(at))
     elif OP == W_LABELS:
         var item = a.i0
@@ -3624,6 +3629,7 @@ struct WideConfig(Copyable, Movable):
     var restore_best: Bool
     var given_params: Bool         # resume or load_state_dict's weights: the fit starts from the caller's params
     var given_moments: Bool        # resume: and from its optimizer buffers
+    var codes: Bool                # the targets are class codes (cross_entropy, nll, a bce_with_logits classifier)
     #: param_groups: per run (first word, words, lr, flags, f1, f2, eps, weight_decay, f7) of the parameter vector
     #: (empty: one group, the compile words)
     var runs: List[Float64]
@@ -3660,6 +3666,7 @@ struct WideConfig(Copyable, Movable):
         self.restore_best = False
         self.given_params = False
         self.given_moments = False
+        self.codes = False
         self.runs = List[Float64]()
 
 
@@ -3913,6 +3920,7 @@ def _loss_launch[S: DType, A: DType, DEV: Bool](
         la.f1 = wide_word[A](1.0 if cfg.loss == WIDE_LOSS_MULTILABEL else cfg.loss_k)
         la.i1 = cfg.loss
         la.i2 = Int(cfg.loss_k) if cfg.loss == WIDE_LOSS_POISSON else 0
+        la.i3 = 1 if cfg.loss == WIDE_LOSS_BCE_LOGITS and cfg.codes else 0
         rt.launch[S, A, W_LOSS2](la, B, 8 * B * O)
     return (lscale, 1.0 if cfg.reduction_sum else Float64(B))
 
@@ -4079,7 +4087,7 @@ def _fit[S: DType, A: DType](
             k = device_unique_inverse_cast(rt.ctx.value(), Y, kind, data.classes_addr, rt.at(o_y), True)
         else:
             k = host_unique_inverse_cast(Y, kind, data.classes_addr, rt.at(o_y))
-        k = model_class_count(k, O, 1)
+        k = model_class_count(k, O, 2 if cfg.loss == WIDE_LOSS_BCE_LOGITS else 1)
     else:
         var ys = Y.start()
         comptime if DEV:

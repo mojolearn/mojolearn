@@ -139,6 +139,9 @@ from autograd.model_verify import (
 # lane custom-evidence: the one report writer and the verifier's file inputs
 from autograd.model_verify_report import VerifyGiven, verify_report_text, verify_array_entry
 from autograd.nn_optim import NN_SCHED_ARGS, NN_TRAIN_MARK, NN_TRAIN_WORDS, nn_opt_keeps_third
+# lane seq-dtypes2: the wide fit's optimizer admission and refusal of reduce_on_plateau, param_groups' word width
+from autograd.nn_optim import NN_SCHED_PLATEAU, nn_optim_admit
+from autograd.nn_pgseq import PGSEQ_GROUP_WORDS
 from autograd.nn_losses3_ops import NN_LOSS_MARK, NN_LOSS_WORDS
 from autograd.model_blocks import block_param_names, is_block
 from autograd.batch_source import batch_source_fit_words, BatchSourcePtr
@@ -158,6 +161,13 @@ from sequence.seq_wide import (
     WidePlan, WideConfig, seq_wide_plan, seq_wide_fit, seq_wide_predict, seq_wide_convert, wide_item, wide_dtype_name,
     WIDE_F64, WIDE_F16, WIDE_LOSS_MSE, WIDE_LOSS_CE, WIDE_LOSS_L1, WIDE_OPT_SGD, WIDE_OPT_ADAM, WIDE_OPT_ADAMW,
     WIDE_OUT_RAW, WIDE_OUT_PROBA, WIDE_OUT_LABELS, WIDE_MPS_F64,
+)
+# lane seq-dtypes2: the wide fit's arrays and buffers, the wide steps (sequence/seq_wide_step.mojo)
+from sequence.seq_wide import WideData, WideState
+from autograd.model import FS_MU
+from autograd.sequential_compile_admit import (
+    SEQ_LOSS_MSE, SEQ_LOSS_HUBER, SEQ_LOSS_L1, SEQ_LOSS_SMOOTH_L1, SEQ_LOSS_KL_DIV, SEQ_LOSS_BCE, SEQ_LOSS_POISSON_NLL,
+    SEQ_LOSS_SOFT_MARGIN, SEQ_LOSS_MULTILABEL_SOFT_MARGIN, SEQ_LOSS_HINGE_EMBEDDING,
 )
 from autograd.model import FS_EPOCH, LAYER_SOFTMAX, LAYER_SIGMOID
 from autograd.model_checkpoint import model_checkpoint_wide_append, model_checkpoint_wide_read
@@ -364,6 +374,10 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
     var w_moment: List[UInt8]
     var w_variance: List[UInt8]
     var w_curve: List[Float64]
+    # lane seq-dtypes2: a wide model's third optimizer buffer (centered rmsprop's momentum), the wide training session
+    # of train_step / train_steps / loss_and_grads / apply_gradients (sequence/seq_wide.mojo WideSession; 0: none)
+    var w_third: List[UInt8]
+    var w_grads: List[UInt8]
 
     def __init__(out self):
         self.generation = 0
@@ -434,6 +448,8 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
         self.w_moment = List[UInt8]()
         self.w_variance = List[UInt8]()
         self.w_curve = List[Float64]()
+        self.w_third = List[UInt8]()
+        self.w_grads = List[UInt8]()
 
 
 struct SeqMemberStore(Defaultable, Movable):
@@ -2703,7 +2719,7 @@ def _probe_report(
         # (one Int compare a probe for every model)
         var wout = List[UInt8](length=rows * n_out * wide_item(slot[].wide), fill=0)
         seq_wide_predict(slot[].wide, seq_wide_plan(spec, slot[].prog_scal, slot[].wide), slot[].w_params, src,
-                         WIDE_OUT_RAW, List[UInt8](), 0, Int(wout.unsafe_ptr()))
+                         WIDE_OUT_RAW, List[UInt8](), 0, Int(wout.unsafe_ptr()), List[Int32]())
         output_json = verify_array_entry(String("output"), out_dims, String(""), 0,
                                          verify_digest(Int(wout.unsafe_ptr()), len(wout)))
         _ = wout.unsafe_ptr()
@@ -2880,6 +2896,7 @@ def _load_checkpoint_into(slot: _SlotP, ck: Checkpoint, name: String) raises:
     slot[].w_moment = List[UInt8]()
     slot[].w_variance = List[UInt8]()
     slot[].w_curve = List[Float64]()
+    slot[].w_third = List[UInt8]()
     if info.wide_at > 0:
         var wide = model_checkpoint_wide_read(ck, info.wide_at, name)
         comptime if TARGET_COLUMN == COLUMN_APPLE:
@@ -3172,6 +3189,8 @@ def _wide_convert(slot: _SlotP, target: Int) raises:
         slot[].fit_state = List[Int64]()
         slot[].w_moment = List[UInt8]()
         slot[].w_variance = List[UInt8]()
+        slot[].w_third = List[UInt8]()
+        slot[].w_grads = List[UInt8]()
         slot[].token = seq_resident_token()
     if target == MEMBER_F32:
         slot[].w_params = List[UInt8]()
@@ -3466,26 +3485,34 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
         raise Error("RuntimeError: mojolearn core: Sequential.fit packed " + String(o[1]) + " option words, not "
             + String(_FIT_WORDS))
     var w = _F64P(unsafe_from_address=o[0])
+    var lengths_a = seq_array(call, _FA_LENGTHS)
+    var vcount = call[].array_count - _FA_VALIDATION if call[].array_count > _FA_VALIDATION else 0
     if w[_FW_SOURCE] != 0.0:
-        raise _wide_refuse(slot, "source=")
+        raise _wide_refuse(slot, "source= (a BatchSource stream, read on the host a batch at a time)")
     if len(slot[].desc.layers) == 0:
         raise Error("ValueError: add at least one layer before fit")
     if len(slot[].compiled) == 0:
         raise Error("ValueError: call compile before fit")
-    if call[].array_count > _FA_VALIDATION:
-        raise _wide_refuse(slot, "validation_data")
-    if w[_FW_RESTORE_BEST] != 0.0:
-        raise _wide_refuse(slot, "restore_best_weights")
-    if w[_FW_RESUME] != 0.0:
-        raise _wide_refuse(slot, "resume=True")
-    if seq_array(call, _FA_LENGTHS).given() or seq_array(call, _FA_TARGET_LENGTHS).given():
-        raise _wide_refuse(slot, "lengths / target_lengths")
+    # lane seq-dtypes2: `_fit`'s admissions of validation_data, restore_best_weights and resume, in its words
+    if vcount != 0:
+        if vcount == 3 and not lengths_a.given():
+            raise Error("ValueError: validation_data=(X, y, lengths) needs the training lengths (fit(..., lengths=))")
+        if vcount == 2 and lengths_a.given():
+            raise Error("ValueError: with lengths, validation_data takes (X, y, lengths)")
+    var restore_best = w[_FW_RESTORE_BEST] != 0.0
+    if restore_best and vcount == 0:
+        raise Error("ValueError: restore_best_weights requires validation_data")
+    var resume = w[_FW_RESUME] != 0.0
+    if resume and (len(slot[].fit_state) == 0 or len(slot[].w_params) == 0):
+        raise Error("ValueError: resume=True continues an earlier fit: call fit (or from_checkpoint) first")
+    if seq_array(call, _FA_TARGET_LENGTHS).given():
+        raise _wide_refuse(slot, "target_lengths (the ctc loss)")
     if seq_array(call, _FA_GRAPH).given():
         raise _wide_refuse(slot, "graph")
     if w[_FW_STEPS_GIVEN] != 0.0:
-        raise _wide_refuse(slot, "steps")
-    var batch = Int(w[_FW_BATCH]) if w[_FW_BATCH_GIVEN] != 0.0 else 32
-    var shuffle = (w[_FW_SHUFFLE] != 0.0) if w[_FW_SHUFFLE_GIVEN] != 0.0 else True
+        raise _wide_refuse(slot, "steps (it bounds a source= stream)")
+    var batch = Int(w[_FW_BATCH]) if w[_FW_BATCH_GIVEN] != 0.0 else (slot[].batch if resume else 32)
+    var shuffle = (w[_FW_SHUFFLE] != 0.0) if w[_FW_SHUFFLE_GIVEN] != 0.0 else (slot[].shuffle if resume else True)
     var epochs = Int(w[_FW_EPOCHS])
     if epochs < 1 or batch < 1:
         raise Error("ValueError: epochs and batch_size must be >= 1")
@@ -3499,9 +3526,17 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
     var d = x.cols
     if n < 1 or n >= 16777216:
         raise Error("model fit: the number of samples must be between 1 and 2^24 - 1")
+    if resume and d != slot[].n_features:
+        raise Error("ValueError: X has a different feature count from the fitted model")
     _dims_into(x, slot[].s_dims)
     var sample = List[Int]()
     var ranked = seq_sample_shape(slot[].desc, slot[].s_dims, sample)
+    if resume and (ranked != slot[].ranked or sample != slot[].sample):
+        raise Error("ValueError: resume=True takes inputs of the shape the model was fitted on")
+    # load_state_dict's weights (a wide model's w_params, in its dtype): the fit starts from them
+    var warm = not resume and slot[].imported and len(slot[].w_params) > 0
+    if warm and (d != slot[].n_features or ranked != slot[].ranked or sample != slot[].sample):
+        raise Error("ValueError: X has a different feature count or sample shape from the imported weights")
     _program(slot, 0 if ranked else d, sample, ranked)
     var n_out = slot[].prog_outputs
     var plan = _wide_plan(slot)
@@ -3509,29 +3544,41 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
         raise Error("model fit: X must be (n_samples, " + String(plan.D) + ")")
     ref c = slot[].compiled
     var loss = Int(c[SEQ_C_LOSS])
-    if loss != WIDE_LOSS_MSE and loss != WIDE_LOSS_L1 and loss != WIDE_LOSS_CE:
-        raise _wide_refuse(slot, "loss='" + _loss_name(loss) + "' (this dtype trains mse, l1 and cross_entropy)")
+    if not _wide_loss_ok(loss):
+        raise _wide_refuse(slot, "loss='" + _loss_name(loss) + "' (this dtype trains mse, cross_entropy, "
+            + "bce_with_logits, huber, l1, smooth_l1, nll, kl_div, bce, poisson_nll, soft_margin, "
+            + "multilabel_soft_margin and hinge_embedding)")
     var red = Int(c[SEQ_C_REDUCTION])
-    if red != 0 and red != 1:
-        raise _wide_refuse(slot, "reduction='batchmean'")
+    if red != 0 and red != 1 and not (red == 2 and loss == SEQ_LOSS_KL_DIV):
+        raise _wide_refuse(slot, "reduction='batchmean' with loss='" + _loss_name(loss) + "'")
     var opt = Int(c[SEQ_C_OPT])
-    if opt != WIDE_OPT_SGD and opt != WIDE_OPT_ADAM and opt != WIDE_OPT_ADAMW:
-        raise _wide_refuse(slot, "this optimizer (this dtype trains sgd, momentum, adam and adamw)")
+    if not (opt == WIDE_OPT_SGD or opt == WIDE_OPT_ADAM or opt == WIDE_OPT_ADAMW or opt == 3 or opt == 4 or opt == 7
+            or opt == 8 or opt == 9 or opt == 12 or opt == 13):
+        raise _wide_refuse(slot, "this optimizer (lamb, adafactor and scikit-learn's adam and sgd; this dtype trains "
+            + "sgd, adam, adamw, rmsprop, adagrad, lion, adamax, nadam, radam and adadelta)")
     var sched = Int(c[SEQ_C_SCHED])
-    if sched < 0 or sched > 2:
-        raise _wide_refuse(slot, "this learning-rate schedule (this dtype trains constant, step and exponential)")
-    if c[SEQ_C_TRAIN] != 0.0:
-        raise _wide_refuse(slot, "clip_norm, clip_value and accumulation_steps")
+    if sched == NN_SCHED_PLATEAU:
+        raise _wide_refuse(slot, "reduce_on_plateau (its rate is the fit's monitored state)")
+    if sched < 0 or sched > 13:
+        raise Error("ValueError: unknown learning-rate schedule code " + String(sched))
     if c[SEQ_C_LOSS_WORDS] != 0.0:
         raise _wide_refuse(slot, "ignore_index and p")
-    if len(slot[].groups) > 0 or len(slot[].pg_words) > 0:
-        raise _wide_refuse(slot, "param_groups")
     var cfg = WideConfig()
     cfg.loss = loss
     cfg.reduction_sum = red == 1
+    cfg.batchmean = red == 2
     cfg.opt = opt
-    cfg.momentum = opt == WIDE_OPT_SGD and c[SEQ_C_F1] != 0.0
-    cfg.nesterov = (Int(c[SEQ_C_FLAGS]) & 1) != 0
+    cfg.flags = Int(c[SEQ_C_FLAGS])
+    cfg.f7 = c[SEQ_C_F7]
+    cfg.loss_k = c[SEQ_C_SCALAR]
+    for k in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words)
+        cfg.sched_args[k] = c[SEQ_C_SCHED_ARGS + k]
+    if c[SEQ_C_TRAIN] != 0.0:
+        cfg.clip_norm = c[SEQ_C_TRAIN + 1]
+        cfg.clip_value = c[SEQ_C_TRAIN + 2]
+        cfg.accum = max(1, Int(c[SEQ_C_TRAIN + 3]))
+    cfg.restore_best = restore_best
+    cfg.codes = _classifying(loss)
     cfg.lr = c[SEQ_C_LR]
     cfg.f1 = c[SEQ_C_F1]
     cfg.f2 = c[SEQ_C_F2]
@@ -3554,20 +3601,25 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
         raise Error("model fit: the schedule's gamma must be positive")
     if cfg.patience < 0:
         raise Error("model fit: n_iter_no_change must be >= 0 (0 trains every epoch)")
+    nn_optim_admit(opt, cfg.flags, cfg.f1, cfg.f2, cfg.eps, cfg.wd, cfg.f7, sched, cfg.sched_args)
+    # param_groups (the groups' words resolved against the program's tensors by `_program`): one run of parameter
+    # words a maximal stretch of tensors of one group, with the group's words
+    if len(slot[].groups) > 0:
+        _wide_runs_into(slot, plan, cfg)
     # the targets (the door's `sequential_targets`)
     ref y = call[].y
     if not y.given():
         raise Error("TypeError: Sequential.fit() missing 1 required positional argument: 'y'")
-    var labels = loss == WIDE_LOSS_CE
+    var labels = _classifying(loss)
     var yd = _cast_in(y, "y")
     if y.rows != n or (labels and y.cols != 1):
         raise Error("ValueError: y must hold one target row per input sample")
     var y_1d = False
     if labels:
-        if n_out < 2:
+        if n_out < 2 and loss != SEQ_LOSS_BCE_WITH_LOGITS:
             raise Error("model fit: cross_entropy needs at least two outputs")
         var last = plan.kinds[plan.n - 1]
-        if last == LAYER_SOFTMAX or last == LAYER_SIGMOID:
+        if loss != SEQ_LOSS_NLL and (last == LAYER_SOFTMAX or last == LAYER_SIGMOID):
             raise Error("model fit: cross_entropy and bce_with_logits take logits; remove the final "
                         + "Softmax or Sigmoid layer")
     else:
@@ -3577,31 +3629,82 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
             raise Error("ValueError: y has " + String(y.cols) + " outputs but the model has " + String(n_out))
     var class_dtype = y.dtype & 255
     var classes = List[UInt8](length=n * yd.itemsize if labels else 0, fill=0)
-    var params = List[UInt8]()
-    var moment = List[UInt8]()
-    var variance = List[UInt8]()
-    var curve = List[Float64]()
-    var steps = 0
-    var k = seq_wide_fit(slot[].wide, plan, cfg, xd, yd, labels, Int(classes.unsafe_ptr()), params, moment, variance,
-                         curve, steps)
+    var data = WideData(xd, yd, labels, Int(classes.unsafe_ptr()))
+    data.lens = _wide_lengths(lengths_a, n, plan, "lengths")
+    if vcount != 0:
+        if vcount != 2 and vcount != 3:
+            raise Error("ValueError: validation_data must be (X, y), or (X, y, lengths) with lengths")
+        var va = seq_array(call, _FA_VALIDATION)
+        var vb = seq_array(call, _FA_VALIDATION + 1)
+        if va.rank < 2 or va.rank > 8:
+            raise Error("ValueError: validation X must have shape (n_samples, ...) with 2 to 8 dimensions")
+        var vxd = seq_array_cast_in(va, "validation X")
+        var vdims = List[Int]()
+        seq_array_dims_into(va, vdims)
+        var vsample = List[Int]()
+        var vranked = seq_sample_shape(slot[].desc, vdims, vsample)
+        if vranked != ranked or vsample != sample or vxd.cols != d:
+            raise Error("ValueError: validation inputs must have the training sample shape")
+        if vb.rank < 1 or vb.rank > 2 or vb.dim(0) != vxd.rows:
+            raise Error("ValueError: validation targets must match the validation rows")
+        if labels and vb.rank != 1:
+            raise Error("ValueError: validation classification targets must be a vector")
+        var vyd = seq_array_cast_in(vb, "validation y")
+        if labels and (vyd.kind != yd.kind or vyd.itemsize != yd.itemsize):
+            raise _wide_refuse(slot, "validation labels of another dtype than y's")
+        if not labels and vyd.cols != n_out:
+            raise Error("ValueError: validation targets must match the validation rows")
+        data.has_val = True
+        data.VX = vxd
+        data.VY = vyd
+        if vcount == 3:
+            data.vlens = _wide_lengths(seq_array(call, _FA_VALIDATION + 2), vxd.rows, plan, "validation lengths")
+    # the starting buffers: resume's (params, the optimizer buffers, the epoch and step), load_state_dict's weights
+    var st = WideState()
+    if resume:
+        if slot[].fit_state[FS_OPT] != Int64(opt) or Int(slot[].fit_state[FS_NPARAMS]) != plan.NP:
+            raise Error("ValueError: resume=True continues the optimizer the model was fitted with; call compile "
+                + "with it, or fit without resume")
+        st.params = slot[].w_params.copy()
+        st.moment = slot[].w_moment.copy()
+        st.variance = slot[].w_variance.copy()
+        st.third = slot[].w_third.copy()
+        cfg.given_params = True
+        cfg.given_moments = True
+        cfg.start_epoch = Int(slot[].fit_state[FS_EPOCH])
+        cfg.start_step = Int(slot[].fit_state[FS_STEP])
+        cfg.mu_prod = bitcast[DType.float64](UInt64(Int(slot[].fit_state[FS_MU])))
+        if cfg.mu_prod == 0.0:
+            cfg.mu_prod = 1.0
+    elif warm:
+        st.params = slot[].w_params.copy()
+        cfg.given_params = True
+    var k = seq_wide_fit(slot[].wide, plan, cfg, data, st)
     _ = classes.unsafe_ptr()
     # the fitted fields (`_fitted`'s, the float32 lists empty but the curve and the training-state words, which the
-    # checkpoint writes)
+    # checkpoint writes); a resumed fit's curve continues the earlier one
+    var curve = List[Float64]()
+    if resume:
+        curve = slot[].w_curve.copy()
+    for e in range(len(st.curve)):  # driver-loop: over this fit's epochs' curve words
+        curve.append(st.curve[e])
     var n_iter = len(curve)
     var curve32 = List[Float32](capacity=n_iter)
     for e in range(n_iter):  # driver-loop: over the epochs' curve words
         curve32.append(Float32(curve[e]))
     var state = List[Int64](length=FIT_STATE_WORDS, fill=0)
     state[FS_VALID] = 1
-    state[FS_EPOCH] = Int64(n_iter)
-    state[FS_STEP] = Int64(steps)
+    state[FS_EPOCH] = Int64(cfg.start_epoch + st.epochs_run)
+    state[FS_STEP] = Int64(st.steps)
     state[FS_OPT] = Int64(opt)
     state[FS_NPARAMS] = Int64(plan.NP)
     state[FS_SEED_LO] = Int64(seed_lo)
     state[FS_SEED_HI] = Int64(seed_hi)
-    slot[].w_params = params^
-    slot[].w_moment = moment^
-    slot[].w_variance = variance^
+    state[FS_MU] = Int64(Int(bitcast[DType.uint64](st.mu_prod)))
+    slot[].w_params = st.params^
+    slot[].w_moment = st.moment^
+    slot[].w_variance = st.variance^
+    slot[].w_third = st.third^
     slot[].w_curve = curve^
     slot[].params = List[Float32]()
     slot[].moment = List[Float32]()
@@ -3616,7 +3719,7 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
     slot[].n_features = d
     slot[].n_outputs = n_out
     slot[].fit_loss = loss
-    slot[].target = 1 if labels else 0
+    slot[].target = (2 if loss == SEQ_LOSS_BCE_WITH_LOGITS else 1) if labels else 0
     slot[].batch = batch
     slot[].shuffle = shuffle
     slot[].y_1d = y_1d
@@ -3630,11 +3733,81 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
     else:
         slot[].class_count = 0
     slot[].classes = classes^
-    slot[].epochs_run = n_iter
-    slot[].best_epoch = -1
-    slot[].val_curve = List[Float32]()
+    if data.has_val:
+        slot[].epochs_run = st.epochs_run
+        slot[].best_epoch = st.best_epoch
+        var vc = List[Float32](capacity=len(st.val_curve))
+        for e in range(len(st.val_curve)):  # driver-loop: over the epochs' validation words
+            vc.append(Float32(st.val_curve[e]))
+        slot[].val_curve = vc^
+    else:
+        slot[].epochs_run = st.epochs_run
+        slot[].best_epoch = -1
+        slot[].val_curve = List[Float32]()
+    _ = data.lens.unsafe_ptr()
     slot[].loop = fit_loop_words()
-    slot[].scalars = [Float64(n_iter), Float64(d), Float64(n_out), Float64(slot[].class_count), Float64(n_iter), -1.0]
+    slot[].scalars = [Float64(n_iter), Float64(d), Float64(n_out), Float64(slot[].class_count),
+                      Float64(slot[].epochs_run), Float64(slot[].best_epoch)]
+
+
+def _wide_loss_ok(loss: Int) -> Bool:
+    """The losses a float64 / float16 model trains (sequence/seq_wide.mojo `_loss_launch`)."""
+    return (loss == SEQ_LOSS_MSE or loss == SEQ_LOSS_CROSS_ENTROPY or loss == SEQ_LOSS_BCE_WITH_LOGITS
+            or loss == SEQ_LOSS_HUBER or loss == SEQ_LOSS_L1 or loss == SEQ_LOSS_SMOOTH_L1 or loss == SEQ_LOSS_NLL
+            or loss == SEQ_LOSS_KL_DIV or loss == SEQ_LOSS_BCE or loss == SEQ_LOSS_POISSON_NLL
+            or loss == SEQ_LOSS_SOFT_MARGIN or loss == SEQ_LOSS_MULTILABEL_SOFT_MARGIN
+            or loss == SEQ_LOSS_HINGE_EMBEDDING)
+
+
+def _wide_lengths(a: SeqArray, n: Int, plan: WidePlan, name: String) raises -> List[Int32]:
+    """A wide fit's or predict's lengths (the door's `_sequential_lengths` admission cast, then int32): each a whole
+    number from 1 to the input's sequence length (the sample's first axis). Empty: none given. Admission: one host
+    pass over the n length words (the float32 door's own cast copy), before any work."""
+    var out = List[Int32]()
+    if not a.given():
+        return out^
+    var f = List[Float32]()
+    _ = _lengths_into(a, n, f, name)
+    var T = plan.spec.sample.d[0] if plan.spec.sample.ndim >= 1 else 1
+    out = List[Int32](length=n, fill=0)
+    for r in range(n):  # admission: the lengths vector's one cast (n words, the door's)
+        var v = f[r]
+        if not (v >= Float32(1) and v <= Float32(T)) or Float32(Int(v)) != v:
+            raise Error("ValueError: " + name + " must be whole numbers from 1 to the sequence length " + String(T))
+        out[r] = Int32(Int(v))
+    return out^
+
+
+def _wide_runs_into(slot: _SlotP, plan: WidePlan, mut cfg: WideConfig) raises:
+    """param_groups' runs for a wide fit (autograd/nn_pgseq.mojo's words: [G, T, D, G groups of (lr, flags, f1, f2,
+    eps, weight_decay, f7, 0), T group indices]): per maximal stretch of tensors of one group, its first word, words
+    and the group's configuration. Once a fit, model structure only."""
+    ref gw = slot[].groups
+    var G = Int(gw[0])
+    var T = Int(gw[1])
+    var offsets = List[Int]()
+    var layout = List[String]()
+    model_layout(plan.spec, offsets, layout)
+    if G < 1 or T != len(offsets) - 1 or len(gw) != 3 + G * PGSEQ_GROUP_WORDS + T:
+        raise Error("model fit: the parameter groups do not match this model's " + String(len(offsets) - 1)
+                    + " parameter tensors; call compile again")
+    var at = 3 + G * PGSEQ_GROUP_WORDS
+    var k = 0
+    while k < T:  # driver-loop: over parameter tensors (model structure, once a fit)
+        var g = Int(gw[at + k])
+        if g < 0 or g >= G:
+            raise Error("model fit: the parameter-group words are damaged; call compile again")
+        var e = k + 1
+        while e < T and Int(gw[at + e]) == g:  # driver-loop: over the run's tensors
+            e += 1
+        var wo = 3 + g * PGSEQ_GROUP_WORDS
+        nn_optim_admit(cfg.opt, Int(gw[wo + 1]), gw[wo + 2], gw[wo + 3], gw[wo + 4], gw[wo + 5], gw[wo + 6],
+                       cfg.sched, cfg.sched_args)
+        var first: List[Float64] = [Float64(offsets[k]), Float64(offsets[e] - offsets[k]), gw[wo], gw[wo + 1],
+                                    gw[wo + 2], gw[wo + 3], gw[wo + 4], gw[wo + 5], gw[wo + 6]]
+        for q in range(9):  # small-loop(9: a run's words)
+            cfg.runs.append(first[q])
+        k = e
 
 
 def _wide_predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
