@@ -241,6 +241,7 @@
     },
     {
       "name": "LassoLars", "kind": 7, "role": "regressor", "python": "bindings/mojolearn/_linear_lars.py",
+      "conformance_construct": {"max_iter": 16},
       "doc": "Lasso fitted by least angle regression.",
       "signature": ["alpha", "*", "fit_intercept", "verbose", "precompute", "max_iter", "eps", "copy_X", "fit_path", "positive", "jitter", "random_state", "numeric_mode", "device"],
       "words": 5,
