@@ -73,6 +73,8 @@ RUNTIME_METHODS = {"close", "get_params", "set_params", "fitted_digest", "digest
 # constant, or a module of the same name is refused.
 RUNTIME_NAMES = {"Array", "LibraryError", "MojolearnError", "NotFittedError", "UndefinedMetricWarning", "column",
                  "core_text", "core_version", "estimator_names", "__version__",
+                 # lane verify-in-core round 2 (old-python-core's ask): the ROCm runtime refusal, exported
+                 "RocmRuntimeConflict",
                  # lane AUDIT-A3-PYTHON: the package's `exceptions` module (the old package's mojolearn.exceptions)
                  "exceptions",
                  # lane W2-GEN (ABI 11): any model file loaded as ITS class (mojolearn_estimator_class)
