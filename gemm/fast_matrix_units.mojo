@@ -108,8 +108,13 @@ from gemm.contract import OP_NN, OP_NT, OP_TN
 #: contract, on Apple and on the host.
 comptime GEMM_FAST_MATRIX_UNITS = ROUTE_GEMM_MATRIX_UNITS
 
-# lane max-kernels-ab (2026-12-08, Andrew: "in fast mode we just use MAX's tuned matmul"), EXPERIMENT
-# MOJOLEARN_GEMM_FAST_MAX_MATMUL, default OFF, A/B owed (NVIDIA L40S, docs/apple-fast/EXPERIMENTS.md row):
+# lane max-kernels-ab (2026-12-08, Andrew: "in fast mode we just use MAX's tuned matmul"), DEFAULT ON in every
+# `fast` build on NVIDIA and AMD; `-D MOJOLEARN_GEMM_FAST_MAX_MATMUL_OFF` builds the old route (the size rule
+# below) for the next A/B. PROMOTED on A/B <TAG> (<DATE>, NVIDIA L40S host <HOST>, base wheel <BASE>, arm wheel
+# <ARM>, one job, one run per arm, full datasets): <N> cells, median arm / base <MEDIAN>; gemm <..>, mlp-fit <..>,
+# lm-train-step <..>, lm-forward <..>, transformer-forward <..>, mamba <..>, loop-nn <..>; quality <..>. Limits:
+# NVIDIA only (AGENTS.md part 8); AMD takes the same source untimed.
+# (The text below is the arm's description at the time it was written.)
 # EVERY fp32 product the route's callers ask about runs on MAX `linalg.matmul`, not only those over the size rule
 # below. `matrix_units_takes` answers True for any m, n, k >= 1, so the neural dispatch (both entries and
 # GemmWorkspace), the public `linalg.matmul` entry (gemm/host_entry.mojo), the Mamba projections
@@ -123,7 +128,7 @@ comptime GEMM_FAST_MATRIX_UNITS = ROUTE_GEMM_MATRIX_UNITS
 # is refused at compile time on sm_89). Only where the route is compiled (a `fast` build on NVIDIA or AMD; never
 # under the contract, core/experiment_guards_neural.mojo refuses the define in an identical build). Cost per call:
 # three integer compares in place of the rule's.
-comptime GEMM_FAST_MAX_MATMUL = GEMM_FAST_MATRIX_UNITS and is_defined["MOJOLEARN_GEMM_FAST_MAX_MATMUL"]()
+comptime GEMM_FAST_MAX_MATMUL = GEMM_FAST_MATRIX_UNITS and not is_defined["MOJOLEARN_GEMM_FAST_MAX_MATMUL_OFF"]()
 
 #: rule 1: four `m16n8k8` instructions of k
 comptime MATRIX_UNITS_MIN_K = 32

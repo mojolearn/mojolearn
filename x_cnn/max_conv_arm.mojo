@@ -36,10 +36,14 @@ from nn.conv.conv import conv_gpu
 from checks.mode_policy import FAST_BUILD, POLICY_COLUMN, POLICY_COLUMN_NVIDIA
 from x_cnn.ops import FP
 
-#: The arm: a `fast` build (the shipped fast set or the fast-rows measurement set) on the NVIDIA column, with the
-#: define. NVIDIA first (Andrew's direction; AMD would take MIOpen through the same call, untimed and not enabled).
+#: The route: DEFAULT ON in every `fast` build (the shipped fast set or the fast-rows measurement set) on the NVIDIA
+#: column; `-D MOJOLEARN_CNN_FAST_MAX_CONV_OFF` builds our kernels for the next A/B. NVIDIA first (Andrew's
+#: direction; AMD would take MIOpen through the same call, untimed and not enabled).
+#: PROMOTED on A/B <TAG> (<DATE>, NVIDIA L40S host <HOST>, base wheel <BASE>, arm wheel <ARM>, one job, one run per
+#: arm, full datasets): conv2d fit <..> / infer <..>, resnet-block fit <..> / infer <..>, cnn-clf infer <..> / fit
+#: <..>; quality <..>. Limits: NVIDIA only (AGENTS.md part 8).
 comptime CNN_FAST_MAX_CONV = (
-    is_defined["MOJOLEARN_CNN_FAST_MAX_CONV"]() and FAST_BUILD and POLICY_COLUMN == POLICY_COLUMN_NVIDIA
+    not is_defined["MOJOLEARN_CNN_FAST_MAX_CONV_OFF"]() and FAST_BUILD and POLICY_COLUMN == POLICY_COLUMN_NVIDIA
 )
 
 comptime _MC_TPB = 256
