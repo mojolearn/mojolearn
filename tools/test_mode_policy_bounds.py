@@ -12,23 +12,29 @@ import mode_policy_bounds as P  # noqa: E402
 ATOL, RTOL = 1e-6, 1e-5
 
 
-def _package(numeric_mode):
-    # the shipped adapter's column (mojolearn_capi.column())
+def _package(numeric_mode, mask=None):
+    # the shipped adapter's column (mojolearn_capi.column()) and the core's mode_policy_mask()
     column = {"device": "gpu", "vendor": "cuda", "numeric_mode": numeric_mode, "library": "fake_core"}
-    return types.SimpleNamespace(__name__="fake_mojolearn_capi", column=lambda: dict(column))
+    calls = []
+
+    def mode_policy_mask():
+        calls.append(1)
+        if mask is None:
+            raise AssertionError("an identical column must not ask the core for its mask")
+        return mask
+    return types.SimpleNamespace(__name__="fake_mojolearn_capi", column=lambda: dict(column),
+                                 mode_policy_mask=mode_policy_mask, calls=calls)
 
 
 def test_an_identical_column_relaxes_no_row():
-    assert P.wheel_policy_mask(_package("identical")) == 0
+    ml = _package("identical")
+    assert P.wheel_policy_mask(ml) == 0 and not ml.calls
 
 
-def test_a_fast_column_refuses_without_a_core_mask_entry():
-    try:
-        P.wheel_policy_mask(_package("fast"))
-    except RuntimeError as exc:
-        assert "mode policy mask" in str(exc)
-    else:
-        raise AssertionError("a fast column must refuse until the core serves its mode policy mask")
+def test_a_fast_column_reads_the_core_mask():
+    for mask in (0, 16, 79, 95):
+        ml = _package("fast", mask)
+        assert P.wheel_policy_mask(ml) == mask and ml.calls == [1]
 
 
 def test_rows_follow_the_table_of_the_policy_module():

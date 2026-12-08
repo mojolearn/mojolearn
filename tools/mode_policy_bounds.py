@@ -8,7 +8,8 @@ The board harness holds our arm to FP32-identity bounds (the host-reference chec
 `quality_failed` for arithmetic it is allowed. This module reads the mask from the wheel and widens exactly the
 bounds a relaxed row moves. Mask 0 returns today's bounds unchanged; a wheel without the mask entry is mask 0.
 
-The mask is read through the export `mojolearn_mode_policy_mask` of the `_mojolearn` binding (bit i = row i).
+The mask is read through the shipped adapter: `mojolearn_capi.mode_policy_mask()`, the core's runtime function
+(bit i = row i); an identical column is mask 0 without a call.
 
 THE MATRIX-UNITS ROW (bit 4, lane fx-fast-matrix-units, gemm/fast_matrix_units.mojo `matrix_units_cell_bound`).
 TF32 keeps 11 significant bits of each operand (relative operand error <= 2^-10), so per cell of K terms
@@ -35,17 +36,13 @@ MATRIX_UNITS_RMS_REL = 1.25 * 2.0 ** -10
 
 def wheel_policy_mask(ml=None):
     """The mode policy mask of the loaded core library (the column `mojolearn_capi.column()` reports). An
-    `identical` column relaxes no row, so its mask is 0. The C library does not serve the mask of a `fast`
-    column yet, so a `fast` column refuses here rather than report a mask it cannot read."""
+    `identical` column relaxes no row, so its mask is 0 without a call; a `fast` column's mask is the core's
+    `mode_policy_mask()` (core/runtime_fn_entry.mojo, checks/mode_policy.mojo MODE_POLICY_MASK of the build)."""
     if ml is None:
         import mojolearn_capi as ml
-    column = ml.column()
-    if column["numeric_mode"] == "identical":
+    if ml.column()["numeric_mode"] == "identical":
         return 0
-    # GAP: the C library has no mode policy mask entry (the old binding's `mojolearn_mode_policy_mask`); a `fast`
-    # column's relaxed rows cannot be read, and guessing 0 would hold a relaxed build to FP32 bounds silently.
-    raise RuntimeError("mode_policy_bounds: the C library (%s) serves no mode policy mask for a fast column; "
-                       "add a core entry for it before judging fast quality bounds" % column["library"])
+    return int(ml.mode_policy_mask())
 
 
 def relaxed_rows(mask):
