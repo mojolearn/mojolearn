@@ -1437,6 +1437,11 @@ struct SchemaEstimator(Movable):
     # ---- lane wire-core (2026-12-07, interface version 13; docs/plans/WIRE_WAVE1_CONTRACT.md A4)
     var constructs: Int        # C56: the index of the estimator a named constructor makes (-1 none)
     var admit: String          # C59: the admit function's text (documentation; the core dispatches by family)
+    # ---- lane core-state (2026-12-07; docs/plans/NOT_IN_CORE_2026-12-07.md row 28): the manifest's "construct_input"
+    # (WaveletPacket(data, ...), BatchFeed(batches)): the index of the FIT method the construction runs on its data
+    # (-1: a construction that does not fit). The generator writes `eN.construct_fit = <method index>`
+    # (tools/ops/gen_member_schema.py, WIRING W-CS3); core/member_construct_steps.mojo reads it
+    var construct_fit: Int
 
     def __init__(out self, var name: String, family: Int, kind: Int, words: Int):
         self.name = name^
@@ -1480,3 +1485,4 @@ struct SchemaEstimator(Movable):
         self.int_words = 0
         self.constructs = -1
         self.admit = String("")
+        self.construct_fit = -1
