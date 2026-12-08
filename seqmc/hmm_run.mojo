@@ -20,10 +20,9 @@ strict `<`; hmmlearn's ConvergenceMonitor, whose `converged` is also True when t
 
 No Python object, no module state.
 """
-from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from cluster.host.kmeans_oracle import host_kmeans_fit
+from cluster.host.kmeans_oracle import host_kmeans_fit_ptr
 from cluster.impl.kmeans_params import INIT_KMEANS_PLUS_PLUS, METRIC_L2_EXPANDED
 from seqmc.arith import (
     F32P, I32P, I64P, f32p, i32p, i64p, ml, ad, sb, dv, lg, mx, tree_sum, LOG_2PI,
@@ -466,14 +465,12 @@ def hmm_kmeans_centers_host(r: HmmRequest) raises -> List[Float32]:
     (`host_kmeans_fit`, the device `kmeans_fit`'s twin), K x D float32 centres. Once per fit."""
     var n = r.n
     var dm = r.dm
-    var x = List[Float32](length=max(n * dm, 1), fill=Float32(0.0))
-    if n * dm > 0:
-        # the k-means takes a List: one copy of X, once per fit
-        unsafe_memcpy(dest=x.unsafe_ptr(), src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=r.x),
-                      count=n * dm)
+    # care-classical (2026-12-08): X read in place through `host_kmeans_fit_ptr` (was one n x dm copy into a List
+    # per fit, because host_kmeans_fit took a List); the request's X words stay alive for the whole call
+    var x = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=r.x)
     var centers = List[Float32](length=max(r.k * dm, 1), fill=Float32(0.0))
     var labels = List[UInt32](length=max(n, 1), fill=UInt32(0))
-    _ = host_kmeans_fit(x, n, dm, r.k, centers, labels, List[Float32](), 0, HMM_KMEANS_MAX_ITER, HMM_KMEANS_TOL,
+    _ = host_kmeans_fit_ptr(x, n, dm, r.k, centers, labels, List[Float32](), 0, HMM_KMEANS_MAX_ITER, HMM_KMEANS_TOL,
                         UInt64(r.seed), HMM_KMEANS_N_INIT, INIT_KMEANS_PLUS_PLUS, METRIC_L2_EXPANDED,
                         oversampling_factor=HMM_KMEANS_OVERSAMPLING)
     return centers^
