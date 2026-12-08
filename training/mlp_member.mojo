@@ -123,7 +123,7 @@ the image's own parallel kernels.
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
-from std.ffi import external_call
+from core.seed_none import seed_of_none
 from core.device_route import DeviceRoute
 from core.metrics_entry_table import MR_R2, MR_R2_WEIGHTED
 from core.native_descriptor_call import native_descriptor_call
@@ -387,17 +387,10 @@ def _output_entry(route: DeviceRoute) -> XseqNeuralEntry:
 
 
 def _entropy_seed() raises -> UInt64:
-    """One 64-bit seed from eight bytes of OS entropy (`getentropy`, the
-    source `os.urandom` reads), little-endian as the estimator's own
-    `XseqStream` decodes `os.urandom(8)`. Thread-safe: no shared state."""
-    var raw = List[UInt8](length=8, fill=0)
-    var status = external_call["getentropy", Int32](raw.unsafe_ptr(), Int(8))
-    if status != 0:
-        raise Error("RuntimeError: OS entropy must return eight bytes")
-    var seed = UInt64(0)
-    for i in range(8):  # small-loop(one seed word from native entropy)
-        seed |= UInt64(raw[i]) << UInt64(8 * i)
-    return seed
+    """random_state=None's seed: core/seed_none.mojo `seed_of_none`, the one meaning of a None seed (lane seeds:
+    this file's own getentropy body is gone; x_cnn/cnn_member.mojo and sequence/sequence_member.mojo import this
+    name)."""
+    return seed_of_none(String(""))
 
 
 def _name_params(slot: _SlotP):

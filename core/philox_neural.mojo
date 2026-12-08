@@ -216,7 +216,9 @@ def neural_rng_kernel_cell(gid_: Int,
         return
     var coin = neural_unit_at(seed_lo, seed_hi, stream, index)
     var value = Float32(0.0)
-    if coin >= a:
+    # lane seeds: p flushed as residual_dropout's cell flushes it (training/residual_dropout_contract.mojo:64): a
+    # subnormal p against a zero draw compared differently on the host and a denormal-flushing device
+    if coin >= ftz(a):
         value = ftz(identical_mul(ftz(in_buf.unsafe_load(i)), ftz(b)))
     out_buf.unsafe_store(i, value)
 

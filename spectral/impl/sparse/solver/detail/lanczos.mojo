@@ -194,7 +194,7 @@ from checks.numerics import (
     identical_sqrt,
 )
 from spectral.checks.device_io import download_f32, upload_f32
-from std.time import perf_counter_ns
+from core.seed_none import seed_of_none
 from spectral.checks.symmetric_eig_host import (
     SAB_ROTATE_UNFUSED,
     SAB_SWEEP_CAP,
@@ -2839,8 +2839,8 @@ def _residual(
 
 def _lanczos_seed_or_entropy(config: LanczosSolverConfig) raises -> UInt64:
     """The start vector's seed: the caller's, else (seed=None, the reference's std::random_device) a refusal under
-    IDENTICAL (DEVIATION 772: not reproducible) and, fast-refusals 2026-12-07, a seed drawn from the clock under
-    FAST, which promises no run-to-run bits. Once per solve, before the device loop."""
+    IDENTICAL (DEVIATION 772: not reproducible) and, fast-refusals 2026-12-07, core/seed_none.mojo `seed_of_none`
+    under FAST, which promises no run-to-run bits (lane seeds: was the clock). Once per solve, before the device loop."""
     if config.has_seed:
         return config.seed
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
@@ -2849,7 +2849,9 @@ def _lanczos_seed_or_entropy(config: LanczosSolverConfig) raises -> UInt64:
             " reproducible; pass a seed (DEVIATION 772)"
         )
     else:
-        return UInt64(perf_counter_ns())
+        # lane seeds: the one meaning of a None seed (core/seed_none.mojo), not the clock (two solves in one clock
+        # tick drew the same start; the clock is no seed source)
+        return seed_of_none(String("lanczos"))
 
 
 def lanczos_compute_eigenpairs(

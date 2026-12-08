@@ -44,7 +44,7 @@ them apart. SERIAL BY NATURE: the store's bookkeeping and per-call admission; th
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
-from std.ffi import external_call
+from core.seed_none import seed_of_none
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8,
     MEMBER_NONE, MEMBER_DTYPE_MASK,
@@ -755,16 +755,8 @@ def nn_f32_only(a: NnArray, mut scratch: List[Float32], what: String) raises -> 
 
 
 def _entropy_seed() raises -> UInt64:
-    """Eight bytes of OS entropy, little-endian (the doors' `os.urandom(8)`); the same body as core/split_member.mojo
-    `_entropy_seed` (private there)."""
-    var raw = List[UInt8](length=8, fill=0)
-    var status = external_call["getentropy", Int32](raw.unsafe_ptr(), Int(8))
-    if status != 0:
-        raise Error("RuntimeError: OS entropy must return eight bytes")
-    var seed = UInt64(0)
-    for i in range(8):  # small-loop(one seed word from native entropy)
-        seed |= UInt64(raw[i]) << UInt64(8 * i)
-    return seed
+    """random_state=None's seed: core/seed_none.mojo `seed_of_none`, the one meaning of a None seed (lane seeds)."""
+    return seed_of_none(String(""))
 
 
 def _seed(w: _F64P, low: Int) raises -> UInt64:

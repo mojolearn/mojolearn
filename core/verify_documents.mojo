@@ -47,6 +47,7 @@ from std.ffi import OwnedDLHandle
 from std.os import getenv
 from std.os.path import exists
 from std.sys.info import CompilationTarget
+from core.seed_none import os_entropy_bytes
 from core.core_verify import (
     verify_select, verify_outcomes_selected, verify_lane_find, verify_lane_name, verify_lane_names, verify_lane_kind,
     verify_lane_count,
@@ -742,15 +743,10 @@ def _published(value: String) raises -> String:
 
 
 def _random_hex(n: Int) raises -> String:
-    """`n` random bytes from the operating system, as hex (a nonce)."""
-    var bytes = List[UInt8]()
-    with open("/dev/urandom", "r") as fh:
-        var got = fh.read_bytes(n)
-        for i in range(len(got)):  # small-loop(a nonce's bytes)
-            bytes.append(got[i])
-    if len(bytes) != n:
-        raise Error("RuntimeError: " + _WORDS + "the operating system gave " + String(len(bytes)) + " random bytes of "
-            + String(n))
+    """`n` random bytes from the operating system, as hex (a nonce). Lane seeds: read through core/seed_none.mojo
+    `os_entropy_bytes`, the core's one entropy reader (was its own /dev/urandom read); a failed read gives no bytes."""
+    var bytes = os_entropy_bytes(n, "RuntimeError: " + _WORDS + "the operating system gave 0 random bytes of "
+                                 + String(n))
     return _hex(bytes)
 
 

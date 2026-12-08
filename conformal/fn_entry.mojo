@@ -49,7 +49,7 @@ CARE: once per call: the door's scans (each split across the host cores by its c
 one entry call. Nothing per row here beyond the door's own work; the NaN scan of a block runs across the cores (the
 door's was a serial slow path). State: none (two libraries in one process share nothing of this file).
 """
-from std.ffi import external_call
+from core.seed_none import seed_of_none
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
@@ -243,14 +243,9 @@ def _seed(q: WP, who: String) raises -> UInt64:
     # the old sentinel test read as the seed 0
     if q[_I_SEED_GIVEN] != 0:
         return UInt64(q[_I_SEED])
-    var raw = List[UInt8](length=8, fill=0)
-    var status = external_call["getentropy", Int32](raw.unsafe_ptr(), Int(8))
-    if status != 0:
-        raise Error("RuntimeError: " + who + ": OS entropy must return eight bytes")
-    var seed = UInt64(0)
-    for i in range(8):  # small-loop(one seed word from eight entropy bytes)
-        seed |= UInt64(raw[i]) << UInt64(8 * i)
-    return seed & UInt64(0x7FFFFFFFFFFFFFFF)
+    # lane seeds: None is core/seed_none.mojo `seed_of_none` (the one meaning of a None seed); the 63-bit mask is the
+    # door's packing and stays here
+    return seed_of_none(who) & UInt64(0x7FFFFFFFFFFFFFFF)
 
 
 def _capacity(q: WP, slot: Int, need: Int) raises:

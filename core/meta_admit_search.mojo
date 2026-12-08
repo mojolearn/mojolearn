@@ -81,6 +81,7 @@ from core.member_abi import (
     MEMBER_F64, MEMBER_I32, MEMBER_I64,
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.seed_none import seed_of_none
 from core.member_families import MEMBER_FAMILY_SPLIT  # lane lack-a3 (scorer_)
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT, MEMBER_ROUTE_COLUMN_HOST
 from core.member_route_resolve import member_route, member_route_words
@@ -550,14 +551,10 @@ def _seed_word(state: SchemaValue) raises -> Int:
     """`_search_seed_word` (:2997-3031) and the sampler's checks (bindings/msel_candidates_door.mojo `_search_seed`,
     `MselRng`): None draws 52 fresh bits once per fit (scikit-learn's sampler draws afresh per fit); a
     non-negative int is folded to 52 bits (`_seed_fold`); a bool or a negative int is refused in the sampler's
-    words. The draw reads the operating system's random bytes (/dev/urandom) once per fit, as os.urandom does."""
+    words. None is core/seed_none.mojo `seed_of_none` once per fit (lane seeds: the one meaning of a None seed; was
+    its own /dev/urandom read of seven bytes); the 52-bit fold is the sampler's packing and stays here."""
     if state.kind == SCHEMA_VALUE_NONE:
-        var raw = UInt64(0)
-        with open("/dev/urandom", "r") as source:
-            var bytes = source.read_bytes(7)
-            for i in range(len(bytes)):  # small-loop(seven random bytes, little-endian as int.from_bytes)
-                raw |= UInt64(bytes[i]) << UInt64(8 * i)
-        return Int(raw >> 4)  # 52 random bits
+        return Int(seed_of_none(String("")) >> 12)  # 52 random bits
     if state.kind == SCHEMA_VALUE_BOOL:
         raise Error("TypeError: random_state must be None or a non-negative native integer")
     if state.kind != SCHEMA_VALUE_INT:
