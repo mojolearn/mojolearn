@@ -399,10 +399,9 @@ def _causal_host_decode_steps[C: CausalHostDecodeCalls](
         if plan.normalize:
             unsafe_memset_zero(f32_ptr(hn), n * d)
         unsafe_memset_zero(f32_ptr(logits_address), n * v)
-        if plan.packed:
-            unsafe_memset_zero(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=hi_address), n * d)
-            unsafe_memset_zero(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=lo_address), n * d)
-            unsafe_memset_zero(i32_ptr(ex_address), n)
+        # audit-move-b: the int15 activation planes (hi, lo, ex) are not filled: the quantizer writes all n*d, n*d and
+        # n words of them before the GEMM reads one (`quantize_int15_native`, host and device), as the door's engine
+        # relies on (`head15_prepare`: kept unfilled across tokens); the fill was 2*n*d + 4*n bytes per token
         head.run[C](n, x, hn)
         # The read plan's position advance (the forward's PACK).
         plan.positions = plan.positions + l

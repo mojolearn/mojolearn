@@ -1470,12 +1470,10 @@ def _forward_walk(mut m: CausalCoreModel, mut st: CausalCoreState, mut plan: Cau
         if m.has_norm:
             unsafe_memset_zero(f32_ptr(hn), n * d)
         unsafe_memset_zero(f32_ptr(logits), n * v)
-        if m.head_packed:
-            unsafe_memset_zero(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=Int(plan.hi.unsafe_ptr())),
-                               n * d)
-            unsafe_memset_zero(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=Int(plan.lo.unsafe_ptr())),
-                               n * d)
-            unsafe_memset_zero(i32_ptr(Int(plan.ex.unsafe_ptr())), n)
+        # audit-move-b: no fill of the int15 activation planes (hi, lo, ex): the quantizer writes every one of their
+        # n*d, n*d and n words (gemm/host/linalg_native.mojo and gemm/linalg_native.mojo `quantize_int15_native`), and
+        # the door's engine keeps them unfilled across tokens (`head15_prepare`); the fill was 2*n*d + 4*n bytes per
+        # forward the door never paid
         plan.head.target(logits)
         plan.head.run[_CoreDecodeCalls](n, x, hn)
         st.positions += l
