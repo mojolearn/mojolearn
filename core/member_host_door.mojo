@@ -2703,12 +2703,20 @@ def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, stat
                 + "sized before the call (its shape names a size the inputs do not give; c_pending: its member's OUTPUTS "
                 + "does not size it): pass its dst as its documented shape (capi/mojolearn_estimators.h) or read a RESULT")
         var base_answer = member_host_outputs(plan, record, state, sized_as, features, targets)
-        var as_named: List[Int] = [rows, base_answer[0], base_answer[1]]
-        return as_named^
+        # [cols, dtype, member rows] reordered in place into [rows, cols, dtype] (lane care-spine: one list per sizing
+        # call, the member's answer; a second list was built per call)
+        base_answer[2] = base_answer[1]
+        base_answer[1] = base_answer[0]
+        base_answer[0] = rows
+        return base_answer^
     var answer = member_host_outputs(plan, record, state, operation, features, targets, rows)
-    # the member's own rows where its output's rows are not X's (audit-p3-n-prophet X6), else the call's
-    var sized: List[Int] = [answer[2] if answer[2] > 0 else rows, answer[0], answer[1]]
-    return sized^
+    # the member's own rows where its output's rows are not X's (audit-p3-n-prophet X6), else the call's; reordered in
+    # place into [rows, cols, dtype] (lane care-spine: the sizing call of every two-call predict built a second list)
+    var member_rows = answer[2]
+    answer[2] = answer[1]
+    answer[1] = answer[0]
+    answer[0] = member_rows if member_rows > 0 else rows
+    return answer^
 
 
 def member_host_clone(record: MemberSchemaRecord) raises -> MemberNamed:
