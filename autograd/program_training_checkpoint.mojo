@@ -42,6 +42,15 @@ was trained is refused). `program_training_source_refuse` is the one comparison;
 session changes and the handle's restore calls it again. Version 1 files (counts-only fingerprint, no mapping) are
 refused as an unknown version.
 
+THE ARRAY POSITION (lane driver-gaps, 2026-12-08; version 3). `Program.fit(arrays, checkpoint_every=k,
+checkpoint_path=p)` writes this file every k batches of a fit on ARRAYS, inside an epoch: the source record is absent
+and an array record follows it: present (0/1), then the schedule epoch the position stands in, the next batch of that
+epoch, and the fit's rows, batch_size, shuffle and seed (hi, lo), the words that make the epoch's row order
+(autograd/program_runtime.mojo: `permutation(seed, epoch)`). `Session.load_training` returns it on the program, and
+the next `Program.fit` on arrays continues at that batch with no step lost or repeated; a fit whose rows, batch_size,
+shuffle or seed differ is refused in words (its row order would not be the saved one). Version 2 files load (no
+array record: an epoch boundary). Files are written as version 3.
+
 An optimizer without groups is one group holding every parameter of the table. The container has slots for two
 state buffers; the third (lane fable-review-2: it was refused by name) rides in the extension's floats, so a file
 without one is the bytes it was.
@@ -87,9 +96,46 @@ comptime PT_SABOTAGE_IN_PLACE_HOST = is_defined["MOJOLEARN_PT_SABOTAGE_IN_PLACE_
 comptime PT_SABOTAGE_SOURCE_UNBOUND = is_defined["MOJOLEARN_PT_SABOTAGE_SOURCE_UNBOUND"]()
 comptime PT_SABOTAGE_SOURCE_UNBOUND_HOST = is_defined["MOJOLEARN_PT_SABOTAGE_SOURCE_UNBOUND_HOST"]()
 
-comptime _PT_VERSION = 2
+comptime _PT_VERSION = 3
+comptime _PT_VERSION_NO_ARRAY = 2  # lane driver-gaps: the version before THE ARRAY POSITION, still read
 comptime _PT_SOURCE_FIELDS_MAX = 64
 comptime _PT_GROUP_FLOATS = 13
+
+
+struct ProgramArrayPosition(Copyable, Movable):
+    """Lane driver-gaps: THE ARRAY POSITION (module note): where a fit on arrays stood when its periodic checkpoint
+    was written (`present` False: an epoch boundary, every file before version 3)."""
+    var present: Bool
+    var epoch: Int
+    var batch: Int
+    var rows: Int
+    var batch_size: Int
+    var shuffle: Bool
+    var seed: UInt64
+
+    def __init__(out self):
+        self.present = False
+        self.epoch = 0
+        self.batch = 0
+        self.rows = 0
+        self.batch_size = 0
+        self.shuffle = False
+        self.seed = 0
+
+    def refuse(self, rows: Int, batch_size: Int, shuffle: Bool, seed: UInt64, epoch: Int) raises:
+        """The one comparison of a resumed fit on arrays against the saved position: the same rows, batch_size,
+        shuffle and seed (the epoch's row order) and the restored optimizer at the saved schedule epoch."""
+        if not self.present:
+            return
+        if rows != self.rows or batch_size != self.batch_size or shuffle != self.shuffle or seed != self.seed:
+            raise Error("ValueError: Program.fit: the training checkpoint stands at batch " + String(self.batch)
+                        + " of a fit on " + String(self.rows) + " rows with batch_size=" + String(self.batch_size)
+                        + ", shuffle=" + String(self.shuffle) + " and seed=" + String(self.seed)
+                        + "; continue it with the same rows, batch_size, shuffle and seed (another order would repeat "
+                        + "or skip rows of the saved epoch)")
+        if epoch != self.epoch:
+            raise Error("ValueError: Program.fit: the training checkpoint stands in epoch " + String(self.epoch)
+                        + " of its optimizer; fit with the optimizer Session.load_training returned")
 
 
 def _hi(v: UInt64) -> Int64:
@@ -125,7 +171,20 @@ def _put_group[E: Exec & Movable & Deinitable](mut ck: Checkpoint, s: OpsSession
 def program_training_save[E: Exec & Movable & Deinitable, KIND: Int](
     sid: Int, pid: Int, optimizer: Int, file: String, source: ProgramTrainingSource,
 ) raises -> Int:
-    """Write program `pid`'s training checkpoint (module note) to `file`; returns the byte count."""
+    """Write program `pid`'s training checkpoint (module note) to `file`; returns the byte count. An epoch boundary
+    (no array position): `program_training_save_at`'s one body."""
+    var none = ProgramArrayPosition()
+    return program_training_save_at[E, KIND](sid, pid, optimizer, file, source, none)
+
+
+def program_training_save_at[E: Exec & Movable & Deinitable, KIND: Int](
+    sid: Int, pid: Int, optimizer: Int, file: String, source: ProgramTrainingSource, array: ProgramArrayPosition,
+) raises -> Int:
+    """Write program `pid`'s training checkpoint (module note) to `file` with THE ARRAY POSITION `array` (lane
+    driver-gaps: a periodic checkpoint of a fit on arrays); returns the byte count."""
+    if source.present and array.present:
+        raise Error("RuntimeError: mojolearn core: a training checkpoint holds a source position or an array "
+                    + "position, not both")
     var s = ops_session[E, KIND](sid)
     var p = s[].program(pid)
     var oi = s[]._opt_index(optimizer)
@@ -252,6 +311,16 @@ def program_training_save[E: Exec & Movable & Deinitable, KIND: Int](
         for k in range(len(source.inputs)):  # small-loop(inputs: the source's input fields, in capture order)
             ck.ext_ints.append(Int64(source.inputs[k]))
         ck.ext_ints.append(Int64(source.target))
+    # lane driver-gaps (version 3): THE ARRAY POSITION
+    ck.ext_ints.append(Int64(1) if array.present else Int64(0))
+    if array.present:
+        ck.ext_ints.append(Int64(array.epoch))
+        ck.ext_ints.append(Int64(array.batch))
+        ck.ext_ints.append(Int64(array.rows))
+        ck.ext_ints.append(Int64(array.batch_size))
+        ck.ext_ints.append(Int64(1) if array.shuffle else Int64(0))
+        ck.ext_ints.append(_hi(array.seed))
+        ck.ext_ints.append(_lo(array.seed))
     s[].ex.sync()
     # the file is replaced whole (training/checkpoint.mojo): an interrupted save leaves the previous checkpoint
     comptime if (PT_SABOTAGE_IN_PLACE and E.IS_DEVICE) or (PT_SABOTAGE_IN_PLACE_HOST and not E.IS_DEVICE):
@@ -270,12 +339,14 @@ struct ProgramTrainingLoad(Movable):
     var params: List[Int]
     var optimizer: Int
     var source: ProgramTrainingSource
+    var array: ProgramArrayPosition  # lane driver-gaps (version 3; absent in version 2)
 
     def __init__(out self):
         self.program = 0
         self.params = List[Int]()
         self.optimizer = 0
         self.source = ProgramTrainingSource()
+        self.array = ProgramArrayPosition()
 
 
 struct _Group(Copyable, Movable):
@@ -314,7 +385,8 @@ def program_training_load[E: Exec & Movable & Deinitable, KIND: Int](
         raise Error("ValueError: not a Program training checkpoint (Program.save_training writes one)")
     var r = _Reader(len(ck.ext_ints))
     var float_at = 0
-    if r.take(ck.ext_ints, what) != _PT_VERSION:
+    var version = r.take(ck.ext_ints, what)
+    if version != _PT_VERSION and version != _PT_VERSION_NO_ARRAY:
         raise Error(what + ": unknown version")
     var count = r.take(ck.ext_ints, what)
     if count < 1 or ck.j_count() != count:
@@ -435,6 +507,27 @@ def program_training_load[E: Exec & Movable & Deinitable, KIND: Int](
         out.source.target = r.take(ck.ext_ints, what)
         if out.source.target != 0 and out.source.target != BS_FIELD_TARGETS:
             raise Error(what + ": invalid source target field")
+    if version == _PT_VERSION:
+        # lane driver-gaps: THE ARRAY POSITION (module note)
+        var arrayed = r.take(ck.ext_ints, what)
+        if arrayed != 0 and arrayed != 1:
+            raise Error(what + ": invalid array position flag")
+        if arrayed == 1:
+            if present == 1:
+                raise Error(what + ": a source position and an array position")
+            out.array.present = True
+            out.array.epoch = r.take(ck.ext_ints, what)
+            out.array.batch = r.take(ck.ext_ints, what)
+            out.array.rows = r.take(ck.ext_ints, what)
+            out.array.batch_size = r.take(ck.ext_ints, what)
+            var shuffled = r.take(ck.ext_ints, what)
+            var seed_hi = r.take(ck.ext_ints, what)
+            out.array.seed = _word(seed_hi, r.take(ck.ext_ints, what))
+            out.array.shuffle = shuffled == 1
+            if (out.array.epoch < 0 or out.array.rows < 1 or out.array.batch_size < 1 or out.array.batch < 1
+                    or out.array.batch * min(out.array.batch_size, out.array.rows) >= out.array.rows
+                    or (shuffled != 0 and shuffled != 1) or out.array.epoch != epoch):
+                raise Error(what + ": invalid array position")
     if r.at != len(ck.ext_ints) or float_at != len(ck.ext_floats):
         raise Error(what + ": trailing records")
     if expect.present:

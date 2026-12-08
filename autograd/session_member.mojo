@@ -93,6 +93,8 @@ from autograd.program_optimize import program_optimize
 from autograd.program_tools import program_op_name
 from autograd.program_save import program_save_verified
 from autograd.program_training_checkpoint import program_training_save, program_training_load
+from autograd.program_training_checkpoint import program_training_save_at, ProgramArrayPosition  # lane driver-gaps
+from autograd.program_runtime import ProgramFitPeriod  # lane driver-gaps
 from autograd.control_checkpoint import control_save, control_load
 from autograd.session_weights_load import session_weights_checkpoint, session_weights_named_arrays
 from autograd.import_reader import onnx_close
@@ -232,6 +234,9 @@ struct SessionSlot(Copyable, Movable, Defaultable):
     var validation_curve: List[Float64]
     var has_validation: Bool
     var fitted: Bool
+    # lane driver-gaps: a Program loaded by Session.load_training from a checkpoint taken inside an epoch of a fit on
+    # arrays: THE ARRAY POSITION its next fit continues at (not present: an epoch boundary)
+    var array_at: ProgramArrayPosition
     # BatchSource (kind 1): its words, its opened figures and the opened source kept across fits (0: none)
     var spec: BatchSourceSpec
     var n_records: Int
@@ -283,6 +288,7 @@ struct SessionSlot(Copyable, Movable, Defaultable):
         self.validation_curve = List[Float64]()
         self.has_validation = False
         self.fitted = False
+        self.array_at = ProgramArrayPosition()
         self.spec = BatchSourceSpec()
         self.n_records = 0
         self.n_batches = 0
@@ -1201,6 +1207,7 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         made.kind = SESSION_KIND_PROGRAM
         made.owner = handle
         made.pid = loaded.program
+        made.array_at = loaded.array.copy()  # lane driver-gaps: THE ARRAY POSITION the next fit continues at
         sink.out_state = _mint(made^)
         sink.out_state_kind = SESSION_KIND_PROGRAM
         sink.put_int(1, "optimizer", loaded.optimizer)
@@ -1898,7 +1905,8 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
             var src = _source_of_handle(a.handle_of(2), "Program.save_training")
             _need_sealed(src[].spec, "a training checkpoint with source=")
             part = batch_source_part_of(src[].spec)
-        sink.put_int(0, "bytes", program_training_save[E, KIND](sid, pid, opt, a.text(0), part))
+        # lane driver-gaps: a program loaded at a position inside an epoch and not fitted since keeps it in the file
+        sink.put_int(0, "bytes", program_training_save_at[E, KIND](sid, pid, opt, a.text(0), part, slot[].array_at))
         return
     if query == SESSION_Q_PROGRAM_SAVE_CONTROL:
         # save_control(path, *, condition, otherwise=None, max_iterations=None, optimizer=None, seed=0)
@@ -2064,10 +2072,21 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
         return
     if not a.nil(11) and not if_form:
         raise Error("ValueError: Program.fit steps applies to a source (source=)")
+    # lane driver-gaps (2026-12-08): fit(arrays, checkpoint_every=k, checkpoint_path=p) (finals 17, 18): the
+    # training checkpoint (save_training's file, THE ARRAY POSITION: autograd/program_training_checkpoint.mojo) every
+    # k batches, at a batch boundary, written from inside the loop (the PERIODIC instance, autograd/program_runtime.
+    # mojo); Session.load_training and fit on the same arrays continue at the next batch, no step lost or repeated
+    var every = 0
+    var ck_path = String("")
     if not if_form and not a.nil(17):
-        # lane dist-train: a fit on arrays trains whole epochs a call; its batch position is a source's
-        raise Error("ValueError: Program.fit checkpoint_every applies to a source (source=): its consumed position is "
-                    + "what save_training keeps; fit arrays a call at a time and save_training between calls")
+        every = a.integer(17, "checkpoint_every", 1)
+        ck_path = a.text(18)
+        if ck_path.byte_length() == 0:
+            raise Error("ValueError: Program.fit: checkpoint_every needs checkpoint_path, the file each period "
+                        + "replaces")
+        if tol_given or scaler_address != 0 or not a.nil(12) or a.integer(13, "validation", 0) > 0:
+            raise Error("ValueError: Program.fit(checkpoint_every=) on arrays takes no tol= (a stop may undo epochs "
+                        + "after a checkpoint), grad_scaler=, schedule= or validation=")
     if (kind == 0) == targets_given:
         raise Error("ValueError: omit targets only when loss='output'")
     var tol = Float32(0)
@@ -2086,11 +2105,38 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
         target_owners.append(ProgramInput(made[0], made[1], List[Float64](), List[Int64]()))
         at += 1
     var extras_wanted = (not if_form) and (not a.nil(12) or a.integer(13, "validation", 0) > 0)
+    # lane driver-gaps: a program loaded from a checkpoint taken inside an epoch continues at its batch (one Bool
+    # test a fit for every other program); the position is used once
+    var array_first = 0
+    if slot[].array_at.present:
+        if if_form or extras_wanted or scaler_address != 0:
+            raise Error("ValueError: Program.fit continues a checkpoint taken inside an epoch as a plain fit on "
+                        + "arrays: no condition, schedule=, validation= or grad_scaler=")
+        var rows = owners[0].shape.d[0] if len(owners) > 0 else 0
+        slot[].array_at.refuse(rows, batch, a.truthy(o + 5), seed_word, _optimizer_epoch[E](s, opt))
+        array_first = slot[].array_at.batch
     if not extras_wanted:
         var params = program_fit_parameters[E, KIND](sid, pid, otherwise, explicit[0], explicit[1])
+        var period = ProgramFitPeriod()
+        var period_at = 0
+        if every > 0:
+            period.call.append(_program_period_write[E, KIND])
+            period.every = every
+            period.sid = sid
+            period.pid = pid
+            period.optimizer = opt
+            period.path = ck_path.copy()
+            period.rows = owners[0].shape.d[0] if len(owners) > 0 else 0
+            period.batch_size = batch
+            period.shuffle = a.truthy(o + 5)
+            period.seed = seed_word
+            period_at = Int(UnsafePointer(to=period))
         var branches = program_fit_native[E, KIND](sid, pid, owners^, target_owners^, kind, a.f32(o + 7,
             "huber_delta"), opt, params, count, batch, a.truthy(o + 5), seed_word,
-            FP(unsafe_from_address=Int(curve.unsafe_ptr())), condition, otherwise, tol, patience, scaler_address)
+            FP(unsafe_from_address=Int(curve.unsafe_ptr())), condition, otherwise, tol, patience, scaler_address,
+            period_at, array_first)
+        _ = period.written  # read through its address by the loop's periods
+        slot[].array_at = ProgramArrayPosition()  # the position was continued (lane driver-gaps)
         _fit_kept(slot, curve, branches[2], if_form, branches[0], branches[1])
         _fit_out(slot, sink)
         return
@@ -2145,6 +2191,38 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
             slot[].validation_curve.append(Float64(val_curve[k]))
     _fit_out(slot, sink)
     _ = len(val_curve)  # written by the fit through extras.val_curve
+
+
+def _optimizer_epoch[E: Exec & Movable & Deinitable](
+    s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], optimizer: Int
+) raises -> Int:
+    """Lane driver-gaps: the optimizer's schedule epoch (the epoch whose row order a fit on arrays draws)."""
+    return s[].opts[s[]._opt_index(optimizer)].epoch
+
+
+def _program_period_write[E: Exec & Movable & Deinitable, KIND: Int](address: Int) abi("C") -> Int:
+    """Lane driver-gaps: Program.fit(arrays, checkpoint_every=)'s writer (autograd/program_runtime.mojo
+    ProgramFitPeriod): save_training's one builder with THE ARRAY POSITION the loop set (batch 0: an epoch
+    boundary, no position). 0 written; 1 refused, the words in the period's `error`."""
+    var per = UnsafePointer[ProgramFitPeriod, MutUntrackedOrigin](unsafe_from_address=address)
+    try:
+        var position = ProgramArrayPosition()
+        if per[].batch > 0:
+            position.present = True
+            position.epoch = per[].epoch
+            position.batch = per[].batch
+            position.rows = per[].rows
+            position.batch_size = per[].batch_size
+            position.shuffle = per[].shuffle
+            position.seed = per[].seed
+        var no_source = ProgramTrainingSource()
+        _ = program_training_save_at[E, KIND](per[].sid, per[].pid, per[].optimizer, per[].path, no_source,
+                                              position)
+        per[].written += 1
+        return 0
+    except error:
+        per[].error = String(error)
+        return 1
 
 
 def _fit_kept(slot: _SlotPtr, curve: List[Float32], ran: Int, branches: Bool, yes: Int, no: Int):
