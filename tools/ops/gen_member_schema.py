@@ -739,7 +739,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # lane wiring-core (G16 W4; manifest only): X of any rank as one column, the answer in X's shape
                "x_any_rank",
                # lane wiring-core (G14 W9; manifest only): a structured y (event, time) as n x 2 rows, event first
-               "y_structured"}
+               "y_structured",
+               # lane wiring-core (G16 W5; manifest only): the answer's columns cut by this list attribute's items
+               "python_split_by"}
 #: lane parity-wiring round 2: the forms of a method's "python_answer"
 PYTHON_ANSWERS = ("self", "none", "scalar_dict", "shaped",
                   # lane wiring-core: the RESULT's fields as a dict / SimpleNamespace (G08 W4 config, get_state,
@@ -801,6 +803,9 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   # lane wiring-core (parity-main G07 W2; manifest only): the param whose given spelling a text read
                   # answers when the two are the same word (effective_metric_ of metric)
                   "spelling_of",
+                  # lane wiring-core (G16 W5; manifest only): a RESULT attribute's [values field, lengths field]
+                  # presented as a list of per-item arrays
+                  "split_fields",
                   # lane parity-wiring (parity-large-c W5): the export block whose float64 words are the attribute's
                   # FULL shape for this state (SchemaAttribute.shape_block; up to MOJOLEARN_SHAPE_MAX 8 extents, read
                   # with mojolearn_estimator_attribute_shape_n)
@@ -5785,7 +5790,7 @@ def manifest_method(m):
                 "python_answer",
                 # lane wiring-core: a rows answer presented as (rows, t, o); a fit's forwarded keywords (**fit_params)
                 "python_rank3", "fit_keywords_of", "exog_rows", "x_vector_row", "x_vector_column", "x_any_rank",
-                "y_structured"):
+                "y_structured", "python_split_by"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):
@@ -6479,7 +6484,7 @@ def manifest_estimators(estimators):
             # lane parity-wiring (wave 3): the container a language presents the read in (plan.py `container_of`);
             # the core's presented forms (present bits, rank3) need no manifest word: the form is the core's answer
             for key in ("container", "item_types", "container_rows", "keys_from", "csr_shape", "item_keys",
-                        "spelling_of"):
+                        "spelling_of", "split_fields"):
                 if key in a:
                     attr[key] = a[key] if not isinstance(a[key], list) else list(a[key])
             entry["attributes"].append(attr)

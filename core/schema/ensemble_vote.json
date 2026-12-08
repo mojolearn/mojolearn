@@ -460,7 +460,7 @@
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
-        {"name": "classes_", "result": true, "note": "classes_ is a RESULT: read it with mojolearn_estimator_result(state, 'classes_'): its field classes_ holds every output's sorted labels one output after the other (float64), its field class_counts each output's count (core/meta_admit_result.mojo)", "shape": "[t]", "dtype": "F64", "doc": "The sorted class labels of each output column."},
+        {"name": "classes_", "result": true, "split_fields": ["classes_", "class_counts"], "note": "lane wiring-core (parity-main G16 W5): Python's list of per-output arrays (split_fields). classes_ is a RESULT: read it with mojolearn_estimator_result(state, 'classes_'): its field classes_ holds every output's sorted labels one output after the other (float64), its field class_counts each output's count (core/meta_admit_result.mojo)", "shape": "[t]", "dtype": "F64", "doc": "The sorted class labels of each output column."},
         {"name": "estimators_", "result": true, "note": "estimators_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimators_'): one NEW state handle per output, labelled with that output's classes, the caller owns them; its field family their families (core/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "One fitted clone per column of y."}
       ]
     }

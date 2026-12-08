@@ -2964,6 +2964,39 @@ def _split_by(flat, lengths, minus=0, ends=False):
     return out
 
 
+class _SplitFields:
+    """Lane wiring-core (parity-main G16 W5, the manifest's "split_fields" [values, lengths]): a RESULT attribute whose
+    flat `values` field is cut by its `lengths` field into a list of per-item arrays (MultiOutputClassifier.classes_:
+    one array per output). Views, nothing computed."""
+
+    def __init__(self, inner, values, lengths):
+        self.inner = inner
+        self.values = values
+        self.lengths = lengths
+        self.__doc__ = getattr(inner, "__doc__", None)
+
+    def __get__(self, obj, cls=None):
+        if obj is None:
+            return self
+        v = self.inner.__get__(obj, cls)
+        if v is None:
+            return None
+        return _split_by(_field(v, self.values), _field(v, self.lengths))
+
+
+def _split_cols(rows, parts):
+    """Lane wiring-core (parity-main G16 W5, "python_split_by"): an (n, sum k_j) answer cut by columns into a list of
+    (n, k_j) views, k_j the length of each item of `parts` (the outputs' classes_). Views, nothing computed."""
+    if rows is None or not hasattr(rows, "shape"):
+        return rows
+    out, at = [], 0
+    for p in parts:
+        k = len(p)
+        out.append(rows[:, at:at + k])
+        at += k
+    return out
+
+
 class _SpellingOf:
     """Lane wiring-core (parity-main G07 W2, the manifest's "spelling_of"): a text attribute the core answers in its
     folded spelling (effective_metric_ 'l2') read as the named parameter AS GIVEN ('L2') when the two are the same

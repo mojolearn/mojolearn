@@ -1412,6 +1412,10 @@ def method_lines(e, m):
     if len(m.get("outputs", [])) == 1 and outs_c:
         cf = outs_c[0]["container_form"]
         call = "_contain(%s, %r, %r, %r)" % (call, cf["container"], tuple(cf["item_types"]), cf["rows"])
+    if m.get("python_split_by"):
+        # lane wiring-core (parity-main G16 W5): the (n, sum k_j) answer as a list of (n, k_j), k_j from the attribute's
+        # items (MultiOutputClassifier.predict_proba by classes_)
+        call = "_split_cols(%s, self.%s)" % (call, m["python_split_by"])
     if vector_row:
         call = "_scalar_if(%s, _vec)" % call  # (lane wiring-core, G10 W3: a vector in, a Python float out)
     elif vector_column:
@@ -2146,6 +2150,10 @@ def class_lines(e):
                     head, a["name"], expr, cf["container"], tuple(cf["item_types"]), cf["rows"], cf["keys_from"],
                     (", csr_shape=%r" % (tuple(cf["csr_shape"]),) if cf["csr_shape"] else "")
                     + (", item_keys=%r" % (tuple(cf["item_keys"]),) if cf.get("item_keys") else ""))
+            if isinstance(a.get("split_fields"), list):
+                # lane wiring-core (parity-main G16 W5): a RESULT's flat field cut by its lengths field into a list
+                head, expr = out[-1].split(" = ", 1)
+                out[-1] = "%s = _SplitFields(%s, %r, %r)" % (head, expr, a["split_fields"][0], a["split_fields"][1])
             if a.get("spelling_of"):
                 # lane wiring-core (parity-main G07 W2): the parameter as given when it is the same word as the read
                 head, expr = out[-1].split(" = ", 1)
@@ -2271,7 +2279,7 @@ def estimators_py(plans):
             # lane wiring-core: a rows answer as (rows, t, o); a method's Python answer forms
             "                       _rank3, _answer_form, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,",
             "                       _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,",
-            "                       _SpellingOf, _structured_y)", "",
+            "                       _SpellingOf, _structured_y, _SplitFields, _split_cols)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
