@@ -31,7 +31,7 @@ THE NEW WORDS (word 0 the kind, fixed in the schema):
   Conv2d 0 / Conv1d 1  [1] in_channels [2] out_channels [3] kh [4] kw [5] sh [6] sw [7] pad top [8] bottom [9] left
                        [10] right [11] dh [12] dw [13] groups [14] bias [15] padding_mode code (0 zeros, 1 reflect,
                        2 replicate, 3 circular) [16] seed low 32 bits [17] seed high 32 bits [18] 1: random_state None
-                       (eight bytes of OS entropy, as `XseqStream(None)`) [19] padding form (0 sizes, 1 'same',
+                       (the model group's fixed None seed 0, core/seed_none.mojo) [19] padding form (0 sizes, 1 'same',
                        2 'valid') [20] input_shape rank r (0: None) [21 .. 21 + r) its dimensions
   MaxPool2d 2, AvgPool2d 3, MaxPool1d 4, AvgPool1d 5
                        [1] kh [2] kw [3] sh [4] sw [5] ph [6] pw [7] dh [8] dw [9] ceil_mode [10] count_include_pad

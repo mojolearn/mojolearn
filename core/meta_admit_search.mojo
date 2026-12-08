@@ -549,7 +549,7 @@ def _sampler_settings(e: SchemaEstimator, record: MemberSchemaRecord, mut settin
 
 def _seed_word(state: SchemaValue) raises -> Int:
     """`_search_seed_word` (:2997-3031) and the sampler's checks (bindings/msel_candidates_door.mojo `_search_seed`,
-    `MselRng`): None draws 52 fresh bits once per fit (scikit-learn's sampler draws afresh per fit); a
+    `MselRng`): None is the search group's fixed seed 0 (Andrew, 2026-12-08; was 52 fresh bits per fit); a
     non-negative int is folded to 52 bits (`_seed_fold`); a bool or a negative int is refused in the sampler's
     words. None is core/seed_none.mojo `seed_of_none` once per fit (lane seeds: the one meaning of a None seed; was
     its own /dev/urandom read of seven bytes); the 52-bit fold is the sampler's packing and stays here."""

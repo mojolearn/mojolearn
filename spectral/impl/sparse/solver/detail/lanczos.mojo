@@ -2839,8 +2839,9 @@ def _residual(
 
 def _lanczos_seed_or_entropy(config: LanczosSolverConfig) raises -> UInt64:
     """The start vector's seed: the caller's, else (seed=None, the reference's std::random_device) a refusal under
-    IDENTICAL (DEVIATION 772: not reproducible) and, fast-refusals 2026-12-07, core/seed_none.mojo `seed_of_none`
-    under FAST, which promises no run-to-run bits (lane seeds: was the clock). Once per solve, before the device loop."""
+    IDENTICAL (DEVIATION 772: not reproducible) and, fast-refusals 2026-12-07, core/seed_none.mojo
+    `seed_of_none(SEED_NONE_SOLVER)` under FAST: the solver group's fixed seed 0 (Andrew, 2026-12-08; lane seeds:
+    was the clock). Once per solve, before the device loop."""
     if config.has_seed:
         return config.seed
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:

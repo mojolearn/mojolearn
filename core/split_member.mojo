@@ -80,7 +80,7 @@ per row, built across the host's workers).
 from std.sys.info import size_of
 from std.memory import bitcast, unsafe_memcpy
 from std.math import floor, isinf, isnan
-from core.seed_none import seed_of_none, SEED_NONE_SPLITTER, SEED_NONE_SEARCH
+from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
 from std.os import getenv
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
@@ -1233,7 +1233,7 @@ def _grid_iter(slot: _SlotPtr, call: _CallPtr) raises:
         n_iter = total
     var seed = UInt64(0)
     if words[SPLIT_W_SEED_NONE] != 0.0:
-        seed = _entropy_seed(SEED_NONE_SEARCH)  # ParameterSampler
+        seed = _entropy_seed(SEED_NONE_SPLITTER)  # ParameterSampler: a sampler users iterate (Andrew, 2026-12-08)
     else:
         var bits = _seed_bits(words)
         if bitcast[DType.int64](bits) < 0:

@@ -760,8 +760,8 @@ def _entropy_seed() raises -> UInt64:
 
 
 def _seed(w: _F64P, low: Int) raises -> UInt64:
-    """random_state's 64-bit word from its two split32 halves (words low, low + 1), or OS entropy when the None
-    flag (word low + 2) is set."""
+    """random_state's 64-bit word from its two split32 halves (words low, low + 1), or the model group's fixed
+    None seed (core/seed_none.mojo) when the None flag (word low + 2) is set."""
     if w[low + 2] != 0.0:
         return _entropy_seed()
     return (UInt64(Int(w[low + 1])) << 32) | UInt64(Int(w[low]))

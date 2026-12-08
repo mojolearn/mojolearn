@@ -29,9 +29,9 @@ MEMBER_OP_NEW parameters (Float64 words, `21 + H` of them):
   (0 = "auto", else the integer); [15] max_iter; [16] n_iter_no_change;
   [17] seed, low 32 bits; [18] seed, high 32 bits (the 64-bit word of the
   estimator's seeded stream for an integer `random_state`); [19] H, the
-  hidden layer count; [20] fresh seed (1: `random_state` is None, so every
-  FIT draws its own eight bytes of OS entropy, as the estimator's own fit
-  does, and words 17 and 18 are not read; 0: the seed words);
+  hidden layer count; [20] None seed (1: `random_state` is None, so the fit
+  takes core/seed_none.mojo `seed_of_none(SEED_NONE_MODEL)`, the fixed seed 0
+  (Andrew, 2026-12-08), and words 17 and 18 are not read; 0: the seed words);
   [21 .. 21 + H) the hidden layer widths.
 
 VIEWS: X dense row-major host float32. Regressor: y host float32, rows x
@@ -539,8 +539,8 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         # shuffle.
         var seed: UInt64
         if w[20] != 0.0:
-            # random_state=None: a fresh seed at every fit, so every fold or
-            # candidate of a caller starts from its own weights.
+            # random_state=None: the model group's fixed None seed
+            # (core/seed_none.mojo; Andrew, 2026-12-08), the same every fit.
             seed = _entropy_seed()
         else:
             seed = UInt64(Int(w[17])) | (UInt64(Int(w[18])) << 32)
