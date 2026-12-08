@@ -1069,7 +1069,7 @@
      ]},
 
     {"lane": "GridSearchCV.score_scoring",
-     "note": "lane parity-large-c (G17): GridSearchCV's own lane (core/schema/ensemble_search.json conformance_verify: LogisticRegression, C in 0.1 / 1 / 10, cv 3) with scoring='balanced_accuracy', then score(X, y): the refit scorer over best_estimator_ (core/ensemble_member.mojo `_score_search`, core/msel_search_run.mojo THE FITTED UNIT), as origin/main's search score. Reference OWED until the CPU column's record. Fault arm: core/sabotage/search_score_prefit_refit.patch (the score refits instead of scoring the fitted best).",
+     "note": "lane parity-large-c (G17): GridSearchCV's own lane (core/schema/ensemble_search.json conformance_verify: LogisticRegression, C in 0.1 / 1 / 10, cv 3) with scoring='balanced_accuracy', then score(X, y): the refit scorer over best_estimator_ (core/ensemble_member.mojo `_score_search`, core/msel_search_run.mojo THE FITTED UNIT), as origin/main's search score. Reference OWED until the CPU column's record. Fault arm: core/sabotage/search_score_sign.patch (the refit scorer's value negated).",
      "estimator": "GridSearchCV", "make": [{"estimator": "LogisticRegression"}], "construct": {"cv": 3, "scoring": "balanced_accuracy"}, "refs": {"estimator": 0}, "grid": [{"key": "C", "values": [0.1, 1.0, 10.0]}], "call": {"method": "score"}},
 
     {"lane": "Sequential.float64",

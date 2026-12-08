@@ -1,0 +1,13 @@
+diff --git a/core/ensemble_member.mojo b/core/ensemble_member.mojo
+index 4dfec9b339..f52eee0970 100644
+--- a/core/ensemble_member.mojo
++++ b/core/ensemble_member.mojo
+@@ -5015,7 +5015,7 @@ def _score_search(slot: _SlotPtr, call: _CallPtr) raises:
+     _ = len(rows)  # read through its address by the RUN above
+     if len(res.scorer_test) == 0 or len(res.scorer_test[0]) == 0 or len(res.scorer_test[0][0]) == 0:
+         raise Error("member ABI: a search's score answered no value")
+-    call[].value = res.scorer_test[0][0][0]
++    call[].value = -res.scorer_test[0][0][0]  # SABOTAGE faults-search-score-sign (lane parity-large-c, 2026-12-08): the refit scorer's value negated
+     call[].out_cols = 1
+ 
+ 
