@@ -30,12 +30,16 @@ its reason in ml_generated.m's header, and stays reachable through the runtime's
 m.attribute(name), mojolearn.Model(name, ...)).
 
 Never raises on a manifest of fewer keys (every key read with .get), as the other templates.
+
+A RENDERER (lane plans, 2026-12-07): `render` turns the manifest into call plans once (tools/ops/adapter_templates/
+plan.py `build_plans`) and this module reads only the plans; what MATLAB offers differently from the other languages is
+the data of MATLAB_RULES (below), never a reading of its own.
 """
 import json
 import re
 import struct
 
-from adapter_templates import offer
+from adapter_templates import plan
 
 LANG = "matlab"
 ROOT = "matlab/mojolearn/"
@@ -87,15 +91,23 @@ RUNTIME_NAMES = {
 #: Python's protocol methods (the manifest's "protocol") as MATLAB methods of the class: len, items, getitem (from 0,
 #: the core's positions) and invoke (Python's __call__)
 PROTOCOL_NAMES = {"len": "len", "iter": "items", "getitem": "getitem", "call": "invoke"}
-#: the inputs the runtime passes (X, y, sample_weight) and the array-valued keywords (offer.KEYWORD_INPUTS)
-MATLAB_INPUTS = {"X", "y", "sample_weight"} | offer.KEYWORD_INPUTS
+#: the inputs the runtime passes (X, y, sample_weight) and the array-valued keywords (plan.KEYWORD_INPUTS)
+MATLAB_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
+#: MATLAB'S OFFER RULES (plan.method_left_reason / estimator_left_reason; the differences from plan.OFFER_RULES are
+#: MATLAB's): Model.m calls every form through its generic apply (mojolearn_member_fit / _call / _call_named, RESULT
+#: outputs, methods without X, rank-3 X, keywords): only the C path's words, a scalar argument and an input no argument
+#: of the C library carries stay out. MATLAB judges an admit method by its inputs as any method (no output-kind rule),
+#: offers an estimator's `check` as a method (no top-level-function rule) and offers no estimator without a fit beyond
+#: a spec / splitter (no rule for a predict-only class, a named constructor's class or an admit family: those are
+#: "no fit method" here; a named constructor is a static method of its class, matlab_offered)
+MATLAB_RULES = dict(plan.OFFER_RULES, inputs=MATLAB_INPUTS, input_word="no argument of the C library carries it",
+                    x_commas=(1, 2), x_word="the runtime passes a matrix or a rank-3 array", check_is_function=False,
+                    admit_kinds=False, fitless=False)
 #: the value forms of the KEYWORD_INPUTS (the gateway reads a keyword by these words; a cell of texts is TEXTS)
 KEYWORD_INPUT_TYPES = {"exog": "array", "lengths": "integers|array", "classes": "array|list"}
 #: an attribute's "as" (its Python type where the stored dtype differs) as the gateway's dtype word; BOOL -2: read as
 #: stored, a logical in MATLAB
 AS_DTYPES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3, "BOOL": -2}
-#: a function array's manifest "rank" as the gateway's rank code (capi/mojolearn_core.h MOJOLEARN_FUNCTION_RANK_*)
-RANK_ANY, RANK_1_OR_2, RANK_2_OR_3 = 13, 12, 14
 #: the case dtypes MATLAB holds (BF16 has no MATLAB type)
 CASE_DTYPES = {"F32": "single", "F64": "double", "I32": "int32", "I64": "int64", "U8": "uint8", "I8": "int8",
                "U32": "uint32", "C64": "single", "C128": "double", "TEXT": None}
@@ -174,7 +186,7 @@ def m_double(x):
 
 def _as_float(x):
     """A JSON number, or one of the texts "inf" / "-inf" / "nan", as a float (a caller has checked the form)."""
-    v, why = offer.stated_value("float", x)
+    v, why = plan.stated_value("float", x)
     if why:
         raise Refused(why)
     return v
@@ -268,55 +280,29 @@ def m_value(v):
 # ---- what MATLAB offers
 
 
-def matlab_method_reason(m):
-    """Why the MATLAB runtime has no form for a method of the manifest, or None (offered). Model.m calls every form
-    through its generic apply (mojolearn_member_fit / _call / _call_named, RESULT outputs, methods without X, rank-3
-    X, keywords): only the C path's words, a scalar argument and an input no argument of the C library carries stay out."""
-    if m.get("c_pending"):
-        return "C path: %s" % m["c_pending"]
-    inputs = m.get("inputs") or []
-    if any(i.get("scalar") for i in inputs):
-        return "takes a scalar argument (%s): its C encoding is open (spec C23, Q4)" % ", ".join(
-            i.get("name", "?") for i in inputs if i.get("scalar"))
-    other = [i.get("name", "?") for i in inputs if i.get("name") not in MATLAB_INPUTS]
-    if other:
-        return "takes %s: no argument of the C library carries it" % ", ".join(other)
-    x = next((i for i in inputs if i.get("name") == "X"), None)
-    if x is not None and x.get("shape") and x["shape"].count(",") not in (1, 2):
-        return "takes X of shape %s: the runtime passes a matrix or a rank-3 array" % x["shape"]
-    return None
+def matlab_method_reason(mp):
+    """Why the MATLAB runtime has no form for a method plan, or None (offered): plan.method_left_reason by
+    MATLAB_RULES."""
+    return plan.method_left_reason(mp, MATLAB_RULES)
 
 
-def matlab_estimator_reason(e):
-    if e.get("c_pending"):
-        return "C path: %s" % e["c_pending"]
-    # (lane parity29: a PUBLIC alias is judged as its target is, offer.estimator_reason)
-    if (e.get("alias_of") and not e.get("public_alias")) or not e.get("routed", True):
-        return offer.estimator_reason(e)
-    if e.get("role") in ("spec", "splitter"):
-        return None
-    fit = next((m for m in e.get("methods") or [] if m.get("name") == "fit"), None)
-    if fit is None:
-        return "no fit method"
-    why = matlab_method_reason(fit)
-    return "fit %s" % why if why else None
+def matlab_estimator_reason(ep):
+    """Why MATLAB does not offer an estimator plan, or None: plan.estimator_left_reason by MATLAB_RULES (lane parity29:
+    a PUBLIC alias is judged as its target is)."""
+    return plan.estimator_left_reason(ep, MATLAB_RULES)
 
 
-def method_public(m):
-    return offer.public_name(m) if "name" in m else m.get("python_name", "")
-
-
-def matlab_offered(manifest, taken):
-    """(estimators, left): the estimators MATLAB offers, each with `matlab_methods` [(MATLAB name, method)] and
-    `matlab_attributes` (the attributes read as properties); `taken` the lower-case names already in +mojolearn
-    (a case-insensitive file system holds one file per name), extended here."""
+def matlab_offered(estimators, taken):
+    """(estimators, left): of the estimator plans, the ones MATLAB offers, each with `matlab_methods` [(MATLAB name,
+    method plan)] and `matlab_attributes` (the attribute plans read as properties); `taken` the lower-case names already
+    in +mojolearn (a case-insensitive file system holds one file per name), extended here."""
     out, left = [], []
     # lane wire-gen2 (C56): a named constructor ("Embedding.from_pretrained", "DistributedIVFIndex.from_index") is the
     # class's STATIC method, made by the entry's name (Model.construct_named) and adopted as the class
     ctors = {}
-    for e in manifest.get("estimators") or []:
-        made = offer.constructor_of(e)
-        if made is None or e.get("c_pending"):
+    for e in estimators:
+        made = e["constructs"]
+        if made is None or e["c_pending"]:
             continue
         cls, ctor = made
         try:
@@ -325,13 +311,13 @@ def matlab_offered(manifest, taken):
                 raise Refused("its schema file name ml_schema_%s__%s is longer than MATLAB's %d characters" % (
                     cls, ctor, NAME_MAX))
         except Refused as why:
-            left.append((e.get("name", ""), None, "MATLAB: %s; make it with mojolearn.Model.construct_named('%s', "
-                         "...)" % (why, e.get("name", ""))))
+            left.append((e["name"], None, "MATLAB: %s; make it with mojolearn.Model.construct_named('%s', "
+                         "...)" % (why, e["name"])))
             continue
         ctors.setdefault(cls, []).append((ctor, e))
-    for e in manifest.get("estimators") or []:
-        name = e.get("name", "")
-        if offer.constructor_of(e) is not None:
+    for e in estimators:
+        name = e["name"]
+        if e["constructs"] is not None:
             continue  # the class's static method (above), its schema file written beside the class's
         reason = matlab_estimator_reason(e)
         if reason:
@@ -353,24 +339,24 @@ def matlab_offered(manifest, taken):
         taken[name.lower()] = name
         members = {}
         methods = []
-        for m in e.get("methods") or []:
+        for m in e["methods"]:
             why = matlab_method_reason(m)
             if why:
-                left.append((name, m.get("name"), why))
+                left.append((name, m["name"], why))
                 continue
-            if offer.hidden(m):
+            if m["hidden"]:
                 continue  # lane adapt2 (nn2b2 W2): the core's delivery at construction ('new_block'), no public method
-            if m.get("protocol"):
+            if m["protocol"]:
                 mname = PROTOCOL_NAMES.get(m["protocol"])
                 if mname is None:
-                    left.append((name, m.get("name"), "MATLAB: protocol %s has no MATLAB form; reach it with "
-                                                      "m.apply('%s', ...)" % (m["protocol"], m.get("name"))))
+                    left.append((name, m["name"], "MATLAB: protocol %s has no MATLAB form; reach it with "
+                                                  "m.apply('%s', ...)" % (m["protocol"], m["name"])))
                     continue
             else:
-                mname = method_public(m)
-                if mname in RUNTIME_VERBS and mname == m.get("name"):
+                mname = m["public"]
+                if mname in RUNTIME_VERBS and mname == m["name"]:
                     continue  # the runtime's verb (Model.m) serves it
-                if m.get("name") == "fit" and e.get("construct_input") == "data":
+                if m["name"] == "fit" and e["construct_input"] == "data":
                     continue  # the constructor takes the data and fits
             try:
                 identifier(mname, "method")
@@ -379,15 +365,15 @@ def matlab_offered(manifest, taken):
                 if mname.lower() in members:
                     raise Refused("the name %s is also %s's" % (mname, members[mname.lower()]))
             except Refused as why:
-                left.append((name, m.get("name"), "MATLAB: %s; reach it with m.apply('%s', ...)" % (
-                    why, m.get("name"))))
+                left.append((name, m["name"], "MATLAB: %s; reach it with m.apply('%s', ...)" % (
+                    why, m["name"])))
                 continue
-            members[mname.lower()] = "the method " + m.get("name", "")
+            members[mname.lower()] = "the method " + m["name"]
             methods.append((mname, m))
         attrs = []
-        for a in e.get("attributes") or []:
-            aname = a.get("name", "")
-            if a.get("c_pending"):
+        for a in e["attributes"]:
+            aname = a["name"]
+            if a["c_pending"]:
                 left.append((name, aname, "C path: %s" % a["c_pending"]))
                 continue
             try:
@@ -404,7 +390,7 @@ def matlab_offered(manifest, taken):
         named = []
         for ctor, c in ctors.get(name, []):
             if ctor.lower() in members or ctor in RUNTIME_NAMES or ctor in RUNTIME_VERBS:
-                left.append((c.get("name", ""), None, "MATLAB: the name %s is also %s's; make it with "
+                left.append((c["name"], None, "MATLAB: the name %s is also %s's; make it with "
                              "mojolearn.Model.construct_named('%s', ...)" % (ctor, members.get(ctor.lower(), "the "
                                                                                                 "runtime"), c["name"])))
                 continue
@@ -415,7 +401,7 @@ def matlab_offered(manifest, taken):
     for cls, items in sorted(ctors.items()):
         if cls not in offered:
             for ctor, c in items:
-                left.append((c.get("name", ""), None, "MATLAB: its class %s is not offered; make it with "
+                left.append((c["name"], None, "MATLAB: its class %s is not offered; make it with "
                              "mojolearn.Model.construct_named('%s', ...)" % (cls, c["name"])))
     return out, left
 
@@ -434,13 +420,13 @@ def function_dir(parts):
     return PKG + "".join("+%s/" % p for p in parts)
 
 
-def register_modules(manifest, taken):
+def register_modules(plans, taken):
     """Every module folder (+<module>, +<module>/+<sub>) of the functions and constants, registered in its parent
     folder BEFORE any file name: a function or constant file of the same name in that folder (mojolearn.metrics.m
     beside +metrics) would shadow the package, so the FILE is left out, never the module."""
-    for item in list(manifest.get("functions") or []) + list(manifest.get("constants") or []):
+    for item in list(plans["functions"]) + list(plans["constants"]):
         try:
-            parts = module_path(item.get("module", ""))
+            parts = module_path(item["module"])
         except Refused:
             continue
         for k, p in enumerate(parts):
@@ -456,50 +442,50 @@ def place(taken, parts, name, owner):
     names[name.lower()] = owner
 
 
-def matlab_functions(manifest, taken):
-    """(functions, left): each offered function with `matlab_dir` (its package folder) and `matlab_name`; a
-    c_pending one is not offered; the name rules per folder (`taken`: {folder: {lower name: owner}})."""
+def matlab_functions(functions, taken):
+    """(functions, left): of the function plans, each offered one with `matlab_dir` (its package folder) and
+    `matlab_name`; a c_pending one is not offered; the name rules per folder (`taken`: {folder: {lower name: owner}}).
+    MATLAB passes the plan's `public_params` / `public_arrays` (an out= destination and a C-only part are left, listed
+    here)."""
     out, left = [], []
-    for f in manifest.get("functions") or []:
-        path = f.get("path", "")
-        if f.get("c_pending"):
+    for f in functions:
+        path = f["path"]
+        if f["c_pending"]:
             left.append((path, None, "C path: %s" % f["c_pending"]))
             continue
         try:
-            parts = module_path(f.get("module", ""))
-            name = identifier(f.get("name", ""), "function")
+            parts = module_path(f["module"])
+            name = identifier(f["name"], "function")
             folder = function_dir(parts)
             place(taken, parts, name, path)
         except Refused as why:
             left.append((path, None, "MATLAB: %s" % why))
             continue
-        for p in f.get("params") or []:
-            if p.get("dst_of"):
-                left.append((path, p.get("name"), "out= (%s): MATLAB writes no caller's array in place; the output %s "
-                             "is returned" % (p.get("name"), p["dst_of"])))
-        for a in f.get("arrays") or []:
-            if a.get("part_of"):
-                left.append((path, a.get("name"), "a C-only part of %s: MATLAB passes %s whole" % (
+        for p in f["params"]:
+            if p["dst_of"]:
+                left.append((path, p["name"], "out= (%s): MATLAB writes no caller's array in place; the output %s "
+                             "is returned" % (p["name"], p["dst_of"])))
+        for a in f["arrays"]:
+            if a["part_of"]:
+                left.append((path, a["name"], "a C-only part of %s: MATLAB passes %s whole" % (
                     a["part_of"], a["part_of"])))
-            if "BF16" in (a.get("dtypes") or []):
-                left.append((path, a.get("name"), "BF16: MATLAB has no bfloat16 type; the other dtypes of %s are "
-                             "passed" % a.get("name")))
-        out.append(dict(f, matlab_dir=folder, matlab_name=name,
-                        params=[p for p in f.get("params") or [] if not p.get("dst_of")],
-                        arrays=[a for a in f.get("arrays") or [] if not a.get("part_of")]))
+            if "BF16" in a["dtypes"]:
+                left.append((path, a["name"], "BF16: MATLAB has no bfloat16 type; the other dtypes of %s are "
+                             "passed" % a["name"]))
+        out.append(dict(f, matlab_dir=folder, matlab_name=name))
     return out, left
 
 
-def matlab_constants(manifest, taken):
+def matlab_constants(constants, taken):
     out, left = [], []
-    for c in manifest.get("constants") or []:
-        full = "%s.%s" % (c.get("module"), c.get("name")) if c.get("module") else c.get("name", "")
+    for c in constants:
+        full = c["full"]
         try:
-            parts = module_path(c.get("module", ""))
-            name = identifier(c.get("name", ""), "constant")
+            parts = module_path(c["module"])
+            name = identifier(c["name"], "constant")
             folder = function_dir(parts)
-            value = c.get("value")
-            if c.get("form") == "pairs":
+            value = c["value"]
+            if c["form"] == "pairs":
                 text = "{%s}" % "; ".join(", ".join(m_value(x) for x in pair) for pair in value or [])
             else:
                 text = m_value(value)
@@ -514,42 +500,42 @@ def matlab_constants(manifest, taken):
 # ---- the estimators
 
 
-def param_doc(e, p):
-    default = "required" if p.get("required") else (
+def param_doc(devices, modes, p):
+    """A value plan's doc line; `devices` / `modes` the estimator's (a function's: none)."""
+    default = "required" if p["required"] else (
         "default %s" % (SPECIAL.get(str(p["default_number"]).lower(), str(p["default_number"]))
-                        if "default_number" in p else json.dumps(p.get("default"))))
+                        if p["has_default_number"] else json.dumps(p["default"])))
     extra = ""
-    if p.get("name") == "device" and e.get("devices"):
+    if p["name"] == "device" and devices:
         extra = " Kernels exist for: %s; the loaded library runs one column (mojolearn.Model.column())." % ", ".join(
-            e["devices"])
-    if p.get("name") == "numeric_mode" and e.get("modes"):
-        extra = " Kernels exist for: %s." % ", ".join(e["modes"])
-    return "%s (%s, %s).%s" % (doc_line(p.get("doc", "")).rstrip("."), p.get("value", ""), default, extra)
+            devices)
+    if p["name"] == "numeric_mode" and modes:
+        extra = " Kernels exist for: %s." % ", ".join(modes)
+    return "%s (%s, %s).%s" % (doc_line(p["doc"]).rstrip("."), p["value"], default, extra)
 
 
 def method_doc(m):
-    params = m.get("params") or []
-    words = ", ".join(q.get("name", "") for q in params)
-    return "The Python method %s%s." % (m.get("name", ""), (" (keywords: %s)" % words) if words else "")
+    words = ", ".join(q["name"] for q in m["params"])
+    return "The Python method %s%s." % (m["name"], (" (keywords: %s)" % words) if words else "")
 
 
 def estimator_file(e):
     name = e["name"]
     lines = ["classdef %s < mojolearn.Model" % name,
-             "%%%s  %s" % (name.upper(), doc_line(e.get("doc", ""))),
+             "%%%s  %s" % (name.upper(), doc_line(e["doc"])),
              "%",
              "%%   m = mojolearn.%s(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the "
              "core);" % name]
-    if e.get("construct_input") == "data":
+    if e["construct_input"] == "data":
         lines[-1] = ("%%   m = mojolearn.%s(data, Name, Value, ...) makes the model from data (a matrix, or a vector "
                      "for one signal) at once;" % name)
     lines += ["%   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.",
               "%"]
-    params = e.get("params") or []
+    params = e["params"]
     if params:
         lines.append("%   Parameters (name-value; [] is Python's None):")
         for p in params:
-            lines.append("%%     %s: %s" % (p.get("name", ""), param_doc(e, p)))
+            lines.append("%%     %s: %s" % (p["name"], param_doc(e["devices"], e["modes"], p)))
     methods = e["matlab_methods"]
     if methods:
         lines.append("%   Methods: " + ", ".join(mname for mname, _ in methods))
@@ -559,7 +545,7 @@ def estimator_file(e):
     if e["matlab_attributes"]:
         lines.append("    properties (Dependent)")
         for a in e["matlab_attributes"]:
-            lines.append("        %s  %% %s" % (a["name"], doc_line(a.get("doc", ""))))
+            lines.append("        %s  %% %s" % (a["name"], doc_line(a["doc"])))
         lines += ["    end", ""]
     lines += ["    methods",
               "        function obj = %s(varargin)" % name,
@@ -569,7 +555,7 @@ def estimator_file(e):
         lines += ["", "        function v = get.%s(obj)" % a["name"],
                   "            v = obj.attribute('%s');" % a["name"],
                   "        end"]
-    if e.get("matlab_ctors"):
+    if e["matlab_ctors"]:
         # lane wire-gen2 (C56): the named constructors, static: the state made by the entry's name, adopted as this
         # class (its methods and attributes are the class's)
         lines += ["    end", "", "    methods (Static)"]
@@ -577,17 +563,17 @@ def estimator_file(e):
             if k:
                 lines.append("")
             lines += ["        function obj = %s(varargin)" % ctor,
-                      "            %%%s  %s" % (ctor.upper(), doc_line(c.get("doc", ""))),
+                      "            %%%s  %s" % (ctor.upper(), doc_line(c["doc"])),
                       "            obj = mojolearn.%s(mojolearn.Model.construct_named('%s', varargin));" % (
                           name, c["name"]),
                       "        end"]
         lines += ["    end", "", "    methods"]
     for mname, m in methods:
         lines.append("")
-        if m.get("protocol") == "getitem":
-            first = (m.get("params") or [{}])[0].get("name", "ind")
+        if m["protocol"] == "getitem":
+            first = m["params"][0]["name"] if m["params"] else "ind"
             lines += ["        function varargout = getitem(obj, i)",
-                      "            %%GETITEM  Python's __getitem__ (%s): item i, counting from 0." % m.get("name"),
+                      "            %%GETITEM  Python's __getitem__ (%s): item i, counting from 0." % m["name"],
                       "            [varargout{1:max(nargout, 1)}] = obj.apply('%s', '%s', i);" % (m["name"], first),
                       "        end"]
             continue
@@ -603,102 +589,90 @@ def call_form(m):
     """The call form the runtime routes the method by (Model.m apply): "names" (op NAMES), "result" (several,
     data-sized, X-less or keyword-sized outputs, every one read from a RESULT), "" (the core's method answer: a sized rows
     dst, a scalar, a fit). A FIT method keeps the fit path unless it gives several or data-sized outputs (the R
-    template's rule, r_template.r_call)."""
-    try:
-        form = offer.call_form(m)
-    except (KeyError, TypeError, AttributeError):
-        form = (m.get("output") or {}).get("form")
+    template's rule, r_template.r_call). A method plan whose call form is not known (an entry of too few keys) is
+    routed by its output form."""
+    form = m["call_form"] if m["call_form_known"] else m["output_form"]
     if form == "names":
         return "names"
     if form != "result":
         return ""
-    if m.get("op") in ("FIT", "PARTIAL_FIT"):
-        outs = m.get("outputs") or []
-        several = len(outs) > 1 or any(o.get("kind") == "data" for o in outs)
-        return "result" if several or (m.get("output") or {}).get("form") == "result" else ""
+    if m["op"] in ("FIT", "PARTIAL_FIT"):
+        outs = m["outputs"]
+        several = len(outs) > 1 or any(o["kind"] == "data" for o in outs)
+        return "result" if several or m["output_form"] == "result" else ""
     return "result"
 
 
 def method_types(m):
-    """[(keyword, value type)] of a method: its params, then the array-valued inputs (offer.KEYWORD_INPUTS)."""
-    types = [(q.get("name", ""), q.get("value", "")) for q in m.get("params") or []]
-    have = {n for n, _ in types}
-    types += [(i["name"], KEYWORD_INPUT_TYPES[i["name"]]) for i in m.get("inputs") or []
-              if i.get("name") in offer.KEYWORD_INPUTS and i["name"] not in have]
+    """[(keyword, value type)] of a method plan: its params, then its keyword inputs (plan `keyword_inputs`) in
+    MATLAB's value words."""
+    types = [(q["name"], q["value"]) for q in m["params"]]
+    types += [(n, KEYWORD_INPUT_TYPES[n]) for n in m["keyword_inputs"]]
     return types
 
 
 def method_info(m):
     """One method's data for the runtime, a struct() literal (every cell field wrapped in braces: a 1 x 1 struct)."""
     types = method_types(m)
-    outs = [o.get("name", "") for o in m.get("outputs") or []]
-    positional = list(m.get("positional") or []) + [n for n in offer.positional_keywords(m)
-                                                     if n not in (m.get("positional") or [])]
+    outs = [o["name"] for o in m["outputs"]]
+    positional = m["positional_all"]
     # (lane adapters2, ABI 14 row 4: no `y_cols`: y goes as MATLAB holds it and the core routes it by the schema)
-    ro = m.get("result_object")
-    ro_attrs = (ro.get("attributes") or []) if isinstance(ro, dict) else []  # (the manifest's false: none)
+    ro_attrs = m["result_object_attributes"]  # (the manifest's false: none)
     return ("struct('call', %s, 'outputs', {%s}, 'param_names', {%s}, 'param_types', {%s}, 'positional', {%s}, "
             "'result_object', {%s}, 'nested', %s, 'rich', {%s}, 'sparse_out', %s, 'rich_kw', {%s}, "
             "'array_kw', {%s})" % (
                 m_str(call_form(m)), m_cellstr(outs if len(outs) > 1 else []), m_cellstr([n for n, _ in types]),
                 m_cellstr([t for _, t in types]), m_cellstr(positional), m_cellstr(ro_attrs),
-                "true" if m.get("nested_result") == "__" else "false", rich_info(m, positional),
+                "true" if m["nested_result"] == "__" else "false", rich_info(m),
                 # lane wire-gen2 (C60 "output" "same" / "csr"): a sparse X answered sparse (Model.sparse_answer)
-                "true" if (m.get("sparse") or {}).get("output") in ("same", "csr") else "false",
+                "true" if m["sparse_output"] in ("same", "csr") else "false",
                 # lane wire-gen2 (lack-a2 W10): the rich form of a fit given keyword arrays, and their names
-                rich_info(m, positional, True) if any(p.get("array_block") for p in m.get("params") or []) else "[]",
-                m_cellstr([p["name"] for p in m.get("params") or [] if p.get("array_block")])))
+                rich_info(m, True) if m["keyword_arrays"] else "[]",
+                m_cellstr([a["name"] for a in m["keyword_arrays"]])))
 
 
 #: the output kinds that make a method's call the rich form (C55: Model.m call_rich)
 RICH_KINDS = ("tensor", "tensors", "state", "int", "self", "none")
 
 
-def rich_info(m, positional, array_kw=False):
+def rich_info(m, array_kw=False):
     """Lane wire-gen2 (ABI 13; the runtime half is Model.m `call_rich`, lane wire-gen): a method of the rich form (an
     admit method, C54 arrays, C55 outputs, lm1's byte / id inputs) as the struct call_rich reads; '[]' for any other
-    method (the runtime's generic apply). Every field is data from the manifest: order (Python's positional names, the
-    variadic array list taken from the extra positionals), the input aliases (input_names), the array block, the
-    outputs' kinds / classes / text forms, the RESULT fields read as raw bytes (U8)."""
-    outs = m.get("outputs") or []
-    arrays = list(m.get("arrays") or [])
+    method (the runtime's generic apply). Every field is the method plan's: order (`positional_order`: Python's
+    positional names without the variadic array list; an admit method's `admit_order`), the input aliases, the array
+    block, the outputs' kinds / classes / text forms, the RESULT fields read as raw bytes (U8)."""
+    outs = m["outputs"]
+    arrays = list(m["arrays"])
     if array_kw:
         # lane wire-gen2 (lack-a2 W10): a fit's keyword arrays (GradientBoosting's eval_set, group_id, ...) are the
         # call's array block under their keyword (a cell value: its items under the repeated key); this struct is
         # used only when one of them is given (Model.apply: 'rich_kw'), every other fit keeps its path
-        arrays += [{"name": p["name"], "dtypes": [], "optional": True, "variadic": False}
-                   for p in m.get("params") or [] if p.get("array_block")]
+        arrays += m["keyword_arrays"]
         outs = []
-    elif not (m.get("call") == "admit" or arrays or m.get("x_dtype") or m.get("ragged")
-              or any(o.get("kind") in RICH_KINDS for o in outs)):
+    elif not (m["call"] == "admit" or arrays or m["x_dtype"] or m["ragged"]
+              or any(o["kind"] in RICH_KINDS for o in outs)):
         return "[]"
-    variadic = {a["name"] for a in arrays if a.get("variadic")}
-    order = [n for n in positional if n not in variadic]
-    if m.get("call") == "admit" and not array_kw:
+    order = m["positional_order"]
+    if m["call"] == "admit" and not array_kw:
         # (lane adapt2: Python's order, block_signature's: the declared arrays that are not held, a variadic one only
         # when Python takes it as ONE positional list (python_positional: step(grads)), then the values not keyword-only)
-        listed = set(m.get("python_positional") or ())
-        order = ([a["name"] for a in arrays if not offer.held_array(a) and (not a.get("variadic") or a["name"] in listed)]
-                 + [q["name"] for q in m.get("params") or [] if not q.get("keyword_only")])
-    held = [a["name"] for a in arrays if offer.held_array(a)]
-    alias_from, alias_to = [], []
-    for target, names in sorted((m.get("input_names") or {}).items()):
-        for n in (names if isinstance(names, list) else [names]):
-            alias_from.append(n)
-            alias_to.append(target)
+        order = m["admit_order"]
+    held = [a["name"] for a in arrays if a["held"]]
+    alias_from = [n for n, _ in m["input_aliases"]]
+    alias_to = [t for _, t in m["input_aliases"]]
     return ("struct('order', {%s}, 'alias_from', {%s}, 'alias_to', {%s}, 'array_names', {%s}, "
             "'array_variadic', logical(%s), 'array_dtypes', {{%s}}, 'arrays_named', %s, 'ragged', %s, "
             "'x_dtype', %s, 'out_names', {%s}, 'out_kinds', {%s}, 'out_classes', {%s}, 'out_texts', {%s}, "
             "'raw_fields', {%s}, 'held', {%s})" % (
                 m_cellstr(order), m_cellstr(alias_from), m_cellstr(alias_to), m_cellstr([a["name"] for a in arrays]),
-                "[%s]" % ", ".join("1" if a.get("variadic") else "0" for a in arrays) if arrays else "zeros(1, 0)",
-                ", ".join(m_cellstr(list(a.get("dtypes") or ["F32"])) for a in arrays),
-                "true" if m.get("arrays_named") else "false", "true" if m.get("ragged") else "false",
-                m_str(m.get("x_dtype") or ""), m_cellstr([o.get("name", "") for o in outs]),
-                m_cellstr([o.get("kind", "array") for o in outs]),
-                m_cellstr([o.get("kind_name") or "" for o in outs]),
-                m_cellstr([o.get("text") or "" for o in outs]),
-                m_cellstr([o.get("name", "") for o in outs if o.get("dtype") == "U8"]), m_cellstr(held)))
+                "[%s]" % ", ".join("1" if a["variadic"] else "0" for a in arrays) if arrays else "zeros(1, 0)",
+                ", ".join(m_cellstr(a["block_dtypes"]) for a in arrays),
+                "true" if m["arrays_named"] else "false", "true" if m["ragged"] else "false",
+                m_str(m["x_dtype"] or ""), m_cellstr([o["name"] for o in outs]),
+                m_cellstr([o["kind_word"] for o in outs]),
+                m_cellstr([o["kind_name"] or "" for o in outs]),
+                m_cellstr([o["text"] or "" for o in outs]),
+                m_cellstr([o["name"] for o in outs if o["dtype"] == "U8"]), m_cellstr(held)))
 
 
 def schema_file(e, fname=None):
@@ -706,27 +680,27 @@ def schema_file(e, fname=None):
     schema_of maps the entry's "." to "__")."""
     name = e["name"]
     fname = fname or name
-    params = e.get("params") or []
-    attrs = e.get("attributes") or []
-    methods = e.get("methods") or []
-    as_pairs = [(a["name"], AS_DTYPES[a["as"]]) for a in attrs if a.get("as") in AS_DTYPES]
-    composes = [(a["name"], a["compose"]) for a in attrs if isinstance(a.get("compose"), dict)]
+    params = e["params"]
+    attrs = e["attributes"]
+    methods = e["methods"]
+    as_pairs = [(a["name"], AS_DTYPES[a["as"]]) for a in attrs if a["as"] in AS_DTYPES]
+    composes = [(a["name"], a["compose"]) for a in attrs if a["compose"] is not None]
     lines = ["function s = ml_schema_%s()" % fname,
              "%%ML_SCHEMA_%s  The data +mojolearn/Model.m reads about %s (from capi/mojolearn_api.json)." % (
                  fname.upper(), name),
              HEAD, "",
              "s = struct();",
              "s.name = %s;" % m_str(name),
-             "s.role = %s;" % m_str(e.get("role", "")),
-             "s.family = %s;" % m_str(e.get("family", "")),
-             "s.construct_input = %s;" % m_str(e.get("construct_input") or ""),
-             "s.model_file = %s;" % ("[]" if "model_file" not in e else ("true" if e["model_file"] else "false")),
-             "s.param_names = %s;" % m_cellstr([p.get("name", "") for p in params]),
-             "s.param_types = %s;" % m_cellstr([p.get("value", "") for p in params]),
-             "s.readings = %s;" % m_cellstr([p.get("reading") or "" for p in params]),
-             "s.attributes = %s;" % m_cellstr([a.get("name", "") for a in attrs]),
-             "s.lists = %s;" % m_cellstr([a["name"] for a in attrs if a.get("list")]),
-             "s.states = %s;" % m_cellstr([a["name"] for a in attrs if a.get("state") or a.get("result")]),
+             "s.role = %s;" % m_str(e["role"]),
+             "s.family = %s;" % m_str(e["family"]),
+             "s.construct_input = %s;" % m_str(e["construct_input"] or ""),
+             "s.model_file = %s;" % ("[]" if e["model_file"] is None else ("true" if e["model_file"] else "false")),
+             "s.param_names = %s;" % m_cellstr([p["name"] for p in params]),
+             "s.param_types = %s;" % m_cellstr([p["value"] for p in params]),
+             "s.readings = %s;" % m_cellstr([p["reading"] or "" for p in params]),
+             "s.attributes = %s;" % m_cellstr([a["name"] for a in attrs]),
+             "s.lists = %s;" % m_cellstr([a["name"] for a in attrs if a["list"]]),
+             "s.states = %s;" % m_cellstr([a["name"] for a in attrs if a["state"] or a["result"]]),
              "s.as_names = %s;" % m_cellstr([n for n, _ in as_pairs]),
              "s.as_dtypes = %s;" % ("[%s]" % ", ".join("%d" % d for _, d in as_pairs) if as_pairs else "zeros(1, 0)"),
              "s.compose_names = %s;" % m_cellstr([n for n, _ in composes]),
@@ -734,48 +708,47 @@ def schema_file(e, fname=None):
              # ("self"), a byte attribute holding a text (utf8 / json), a list of byte strings (ragged_lengths), a dict
              # over keys (dict_keys). (An always-None attribute and the None items of an int read are the core's
              # presented form, ABI 14 attribute_form: no `nones` / `sentinel_names` here; lane adapters2)
-             "s.selves = %s;" % m_cellstr([a["name"] for a in attrs if a.get("self")]),
-             "s.text_names = %s;" % m_cellstr([a["name"] for a in attrs if a.get("text")]),
-             "s.text_forms = %s;" % m_cellstr([a["text"] for a in attrs if a.get("text")]),
-             "s.raggeds = %s;" % m_cellstr([a["name"] for a in attrs if a.get("ragged_lengths")]),
-             "s.dict_names = %s;" % m_cellstr([a["name"] for a in attrs if "dict_keys" in a]),
-             "s.dict_keys = {%s};" % ", ".join(m_cellstr(a["dict_keys"]) for a in attrs if "dict_keys" in a)]
+             "s.selves = %s;" % m_cellstr([a["name"] for a in attrs if a["self"]]),
+             "s.text_names = %s;" % m_cellstr([a["name"] for a in attrs if a["text"]]),
+             "s.text_forms = %s;" % m_cellstr([a["text"] for a in attrs if a["text"]]),
+             "s.raggeds = %s;" % m_cellstr([a["name"] for a in attrs if a["ragged_lengths"]]),
+             "s.dict_names = %s;" % m_cellstr([a["name"] for a in attrs if a["has_dict_keys"]]),
+             "s.dict_keys = {%s};" % ", ".join(m_cellstr(a["dict_keys"]) for a in attrs if a["has_dict_keys"])]
     specs = []
     for _, c in composes:
-        fields = list((c.get("fields") or {}).items())
-        cparams = list((c.get("params") or {}).items())
+        fields = c["fields"]
+        cparams = c["params"]
         specs.append("{%s, %s}" % (
             ("{%s}" % "; ".join("%s, %s" % (m_str(k), m_str(v)) for k, v in fields)) if fields else "cell(0, 2)",
             ("{%s}" % "; ".join("%s, %s" % (m_str(k), m_str(v)) for k, v in cparams)) if cparams else "cell(0, 2)"))
     lines.append("s.compose_specs = {%s};" % ", ".join(specs))
-    # lane adapt2: the construction's held arrays (offer.held_arrays: param, delivering method, its variadic array), a
-    # value delivered as named arrays (offer.dict_delivered), the attributes answered without a plain read (the class's
-    # constant, the construction value, a hidden method's JSON document)
-    held = offer.held_arrays(e)
-    hp, hm = held[0] if held else ({"name": ""}, {"name": "", "arrays": []})
-    lines += ["s.held_param = %s;" % m_str(hp["name"]),
-              "s.held_method = %s;" % m_str(hm["name"]),
-              "s.held_array = %s;" % m_str(next((a["name"] for a in hm.get("arrays") or [] if a.get("variadic")),
-                                                hp["name"]))]
-    dd = offer.dict_delivered(e)
-    lines += ["s.dict_param = %s;" % m_str(dd[0][0]["name"] if dd else ""),
-              "s.dict_method = %s;" % m_str(dd[0][1]["name"] if dd else "")]
+    # lane adapt2: the construction's held arrays (plan `held`: param, delivering method, its variadic array), a value
+    # delivered as named arrays (plan `dict_delivered`), the attributes answered without a plain read (plan `answer`:
+    # the class's constant, the construction value; a hidden method's JSON document)
+    held = e["held"]
+    hp = held[0] if held else {"param": "", "method": "", "array": ""}
+    lines += ["s.held_param = %s;" % m_str(hp["param"]),
+              "s.held_method = %s;" % m_str(hp["method"]),
+              "s.held_array = %s;" % m_str(hp["array"])]
+    dd = e["dict_delivered"]
+    lines += ["s.dict_param = %s;" % m_str(dd[0]["param"] if dd else ""),
+              "s.dict_method = %s;" % m_str(dd[0]["method"] if dd else "")]
     answers = []
     for a in attrs:
-        form = offer.attribute_answer(a)
+        form = a["answer"]
         if form == "class_value":
             answers.append((a["name"], form, m_str(str(a["class_value"]))))
         elif form == "param":
             answers.append((a["name"], form, "''"))
     for m in methods:
-        outs = m.get("outputs") or []
-        if offer.hidden(m) and len(outs) == 1 and outs[0].get("text") == "json":
-            for attr in m.get("python_attributes_from") or []:
+        outs = m["outputs"]
+        if m["hidden"] and len(outs) == 1 and outs[0]["text"] == "json":
+            for attr in m["python_attributes_from"]:
                 answers.append((attr, "json_of", m_str(m["name"])))
     lines += ["s.answer_names = %s;" % m_cellstr([n for n, _, _ in answers]),
               "s.answer_forms = %s;" % m_cellstr([f for _, f, _ in answers]),
               "s.answer_values = {%s};" % ", ".join(v for _, _, v in answers)]
-    lines.append("s.method_names = %s;" % m_cellstr([m.get("name", "") for m in methods]))
+    lines.append("s.method_names = %s;" % m_cellstr([m["name"] for m in methods]))
     lines.append("s.method_info = cell(1, %d);" % len(methods))
     for k, m in enumerate(methods):
         lines.append("s.method_info{%d} = %s;" % (k + 1, method_info(m)))
@@ -783,28 +756,29 @@ def schema_file(e, fname=None):
     return "\n".join(lines) + "\n"
 
 
-def generated_file(manifest, left):
+def generated_file(words, left):
+    """`words` the plans' core words (plan.build_plans "words")."""
     lines = ["function c = ml_generated()",
              "%ML_GENERATED  The core's words the runtime (+mojolearn/Model.m) reads, from capi/mojolearn_api.json.",
              HEAD, REGEN, "%"]
-    lines += offer.header_lines(left, "%")
+    lines += plan.header_lines(left, "%")
     lines += ["", "c = struct();",
               "% the schema the classes were made from: Model.m refuses a library built from another (a text: a double "
               "cannot hold 60 bits)",
-              "c.schema_hash = %s;" % m_str(str(manifest.get("schema_hash", ""))),
-              "c.abi_version = %d;" % int(manifest.get("abi_version", 0) or 0),
-              "c.package_version = %s;" % m_str(str(manifest.get("package_version", "")))]
+              "c.schema_hash = %s;" % m_str(str(words["schema_hash"])),
+              "c.abi_version = %d;" % int(words["abi_version"] or 0),
+              "c.package_version = %s;" % m_str(str(words["package_version"]))]
 
-    def words(d):
+    def word_struct(d):
         good = [(k, v) for k, v in (d or {}).items() if re.match(r"^[A-Za-z][A-Za-z0-9_]*$", k)
                 and k not in MATLAB_KEYWORDS and isinstance(v, int)]
         return "struct(%s)" % ", ".join("%s, %d" % (m_str(k), v) for k, v in good)
 
-    lines += ["c.inputs = %s;" % words(manifest.get("inputs")),
-              "c.outputs = %s;" % words(manifest.get("outputs")),
-              "c.roles = %s;" % words(manifest.get("roles")),
-              "c.list_words = %s;" % words(manifest.get("estimator_list_words") or {"drop": -1, "passthrough": -2}),
-              "c.classes_labels = %d;" % int(manifest.get("classes_labels", -1)),
+    lines += ["c.inputs = %s;" % word_struct(words["inputs"]),
+              "c.outputs = %s;" % word_struct(words["outputs"]),
+              "c.roles = %s;" % word_struct(words["roles"]),
+              "c.list_words = %s;" % word_struct(words["estimator_list_words"]),
+              "c.classes_labels = %d;" % int(words["classes_labels"]),
               "end"]
     return "\n".join(lines) + "\n"
 
@@ -812,86 +786,72 @@ def generated_file(manifest, left):
 # ---- the functions and constants
 
 
-def array_rank(a):
-    r = a.get("rank")
-    if isinstance(r, int) and not isinstance(r, bool):
-        return r
-    if isinstance(r, list):
-        if sorted(r) == [1, 2]:
-            return RANK_1_OR_2
-        if sorted(r) == [2, 3]:
-            return RANK_2_OR_3
-    return RANK_ANY
-
-
 def function_spec(f):
-    """The spec a function file hands Model.call_function: its positional names (Python's, keyword-only ones out),
-    arrays (names, rank codes, list / named marks), value types and output names."""
-    arrays = f["arrays"]
-    anames = {a.get("name") for a in arrays}
-    pnames = {p.get("name") for p in f["params"]}
-    positional = [s.get("name") for s in f.get("signature") or []
-                  if not s.get("keyword_only") and (s.get("name") in anames or s.get("name") in pnames)]
+    """The spec a function file hands Model.call_function: its positional names (plan `positional`: Python's,
+    keyword-only ones out), arrays (names, rank codes, list / named marks), value types and output names, over the
+    plan's public arrays and values."""
+    arrays = f["public_arrays"]
+    params = f["public_params"]
     return ("struct('positional', {%s}, 'array_names', {%s}, 'array_ranks', %s, 'array_lists', logical(%s), "
             "'array_named', logical(%s), 'param_names', {%s}, 'param_types', {%s}, 'output_names', {%s})" % (
-                m_cellstr(positional), m_cellstr([a.get("name", "") for a in arrays]),
-                "[%s]" % ", ".join("%d" % array_rank(a) for a in arrays) if arrays else "zeros(1, 0)",
-                "[%s]" % ", ".join("1" if a.get("list") else "0" for a in arrays) if arrays else "zeros(1, 0)",
-                "[%s]" % ", ".join("1" if a.get("named") else "0" for a in arrays) if arrays else "zeros(1, 0)",
-                m_cellstr([p.get("name", "") for p in f["params"]]), m_cellstr([p.get("value", "") for p in f["params"]]),
-                m_cellstr([o.get("name", "") for o in f.get("outputs") or []])))
+                m_cellstr(f["positional"]), m_cellstr([a["name"] for a in arrays]),
+                "[%s]" % ", ".join("%d" % a["rank_code"] for a in arrays) if arrays else "zeros(1, 0)",
+                "[%s]" % ", ".join("1" if a["list"] else "0" for a in arrays) if arrays else "zeros(1, 0)",
+                "[%s]" % ", ".join("1" if a["named"] else "0" for a in arrays) if arrays else "zeros(1, 0)",
+                m_cellstr([p["name"] for p in params]), m_cellstr([p["value"] for p in params]),
+                m_cellstr([o["name"] for o in f["outputs"]])))
 
 
 def matlab_qualified(f):
-    parts = [p for p in (f.get("module") or "").split(".") if p]
+    parts = [p for p in (f["module"] or "").split(".") if p]
     return ".".join(["mojolearn"] + parts + [f["matlab_name"]])
 
 
 def function_file(f):
     name = f["matlab_name"]
-    outs = [o.get("name", "") for o in f.get("outputs") or []]
-    sig = [s.get("name") for s in f.get("signature") or [] if not s.get("keyword_only")]
+    outs = [o["name"] for o in f["outputs"]]
+    sig = f["signature_positional"]
     lines = ["function varargout = %s(varargin)" % name,
-             "%%%s  %s" % (name.upper(), doc_line(f.get("doc", ""))),
+             "%%%s  %s" % (name.upper(), doc_line(f["doc"])),
              "%%   [%s] = %s(%s, Name, Value, ...)" % (", ".join(outs), matlab_qualified(f), ", ".join(
                  n for n in sig if n)),
              "%   Arguments that are not text may be given by position, in this order; every one by name."]
-    for a in f["arrays"]:
-        lines.append("%%     %s: an array (%s)%s%s." % (a.get("name", ""), "/".join(a.get("dtypes") or []),
-                                                       ", optional" if a.get("optional") else "",
-                                                       ", or a cell of them" if a.get("list") else ""))
-    for p in f["params"]:
-        lines.append("%%     %s: %s" % (p.get("name", ""), param_doc({}, p)))
+    for a in f["public_arrays"]:
+        lines.append("%%     %s: an array (%s)%s%s." % (a["name"], "/".join(a["dtypes"]),
+                                                       ", optional" if a["optional"] else "",
+                                                       ", or a cell of them" if a["list"] else ""))
+    for p in f["public_params"]:
+        lines.append("%%     %s: %s" % (p["name"], param_doc(None, None, p)))
     lines += ["%   Outputs, in this order: " + ", ".join(outs), "%", "%" + HEAD[1:],
               "persistent spec;",
               "if isempty(spec)",
               "    spec = %s;" % function_spec(f),
               "end"]
-    filled = offer.filled_from(f)
+    filled = f["filled"]
     if filled and len(filled[1]) == 1 and len(filled[2]) == 1:
-        # lane adapt2 (misc-b2 W-DIGEST, offer.filled_from): the one public argument of any MATLAB value, filled by
-        # the one encoder (Model.digest_parts): a numeric array as itself, any other value as its structure text and
-        # the arrays inside it
+        # lane adapt2 (misc-b2 W-DIGEST, plan `filled`): the one public argument of any MATLAB value, filled by the one
+        # encoder (Model.digest_parts): a numeric array as itself, any other value as its structure text and the
+        # arrays inside it
         src, farrays, fparams = filled
         lines[0] = "function varargout = %s(%s, varargin)" % (name, src)
         lines += ["[whole, structure, items] = mojolearn.Model.digest_parts(%s);" % src,
                   "if ~isempty(whole)",
                   "    [varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, spec, %s, whole, "
-                  "varargin{:});" % (m_str(f.get("path", "")), m_str(src)),
+                  "varargin{:});" % (m_str(f["path"]), m_str(src)),
                   "else",
                   "    [varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, spec, %s, items, %s, "
-                  "structure, varargin{:});" % (m_str(f.get("path", "")), m_str(farrays[0]), m_str(fparams[0])),
+                  "structure, varargin{:});" % (m_str(f["path"]), m_str(farrays[0]), m_str(fparams[0])),
                   "end", "end"]
         return "\n".join(lines) + "\n"
     lines += ["[varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, spec, varargin{:});" % m_str(
-                  f.get("path", "")),
+                  f["path"]),
               "end"]
     return "\n".join(lines) + "\n"
 
 
 def constant_file(c):
     return "\n".join(["function v = %s()" % c["matlab_name"],
-                      "%%%s  %s" % (c["matlab_name"].upper(), doc_line(c.get("doc", ""))),
+                      "%%%s  %s" % (c["matlab_name"].upper(), doc_line(c["doc"])),
                       HEAD,
                       "v = %s;" % c["matlab_value"],
                       "end"]) + "\n"
@@ -907,13 +867,13 @@ def m_shaped(literal, shape):
 
 
 def stated_m(kind, value, cols=None):
-    """A stated conformance value (offer.stated_value: read as its kind first) as the MATLAB value the gateway sorts
+    """A stated conformance value (plan.stated_value: read as its kind first) as the MATLAB value the gateway sorts
     into that kind: (literal, None) or (None, reason). An int is an int64 (an exact INT whatever the parameter's type),
     a float a double, a bool true / false, a str a char row, None [], a tuple a row of doubles, texts a cell row,
     integers an int64 row, an array a matrix by rows or a row. MATLAB holds [5] and 5 alike and a 1 x n matrix as a row
     vector: a tuple, integers or array of one element, and a matrix of one row or one column, are written with their
     rank stated (mojolearn.Model.shaped), so the case's value reaches the core in the case's rank."""
-    v, why = offer.stated_value(kind, value)
+    v, why = plan.stated_value(kind, value)
     if why:
         return None, why
     if kind in ("None", "none"):
@@ -994,8 +954,9 @@ def fixture_m(fx):
     return "struct(%s)" % ", ".join(fields)
 
 
-def conformance_m(conformance, manifest, offered_names):
-    reasons = {e.get("name"): offer.estimator_reason(e) for e in manifest.get("estimators") or []}
+def conformance_m(conformance, estimators, offered_names):
+    """`estimators` every estimator plan (its `reason`: offer's reading, the conformance file's skip reason)."""
+    reasons = {e["name"]: e["reason"] for e in estimators}
     fixtures = conformance.get("fixtures") or {"shared": conformance.get("fixture") or {}}
     lines = ["function c = conformance_generated()",
              "%CONFORMANCE_GENERATED  The estimators' conformance cases as MATLAB data (run_tests.m replays them).",
@@ -1085,7 +1046,7 @@ def case_value_m(v):
     if raw is None and kind == "str":
         raw = ""
     if kind == "float":
-        f, why = offer.stated_value("float", raw)
+        f, why = plan.stated_value("float", raw)
         if why:
             return None, "the value %s: %s" % (v.get("key"), why)
         return m_float(f, exact=True), None
@@ -1170,9 +1131,11 @@ def case_skip_reason(c):
     return None
 
 
-def function_conformance_m(function_conformance, manifest, functions):
-    doc = function_conformance or {"schema_hash": manifest.get("schema_hash"), "functions": []}
-    offered = {f.get("path"): f for f in functions}
+def function_conformance_m(function_conformance, words, functions):
+    """`words` the plans' core words (the schema hash when no function conformance is given); `functions` the offered
+    function plans."""
+    doc = function_conformance or {"schema_hash": words["schema_hash_or_none"], "functions": []}
+    offered = {f["path"]: f for f in functions}
     lines = ["function fc = function_conformance_generated()",
              "%FUNCTION_CONFORMANCE_GENERATED  The public functions' conformance cases as MATLAB data (run_tests.m",
              "% replays them): values, arrays of their stated shape, expectations row-major, refusal texts; doubles",
@@ -1206,7 +1169,7 @@ def function_conformance_m(function_conformance, manifest, functions):
                                                                                 m_str(r.get("text", "")))
         body += ["f.unknown_keyword = %s;" % m_str(entry.get("unknown_keyword", "")),
                  "f.refusal = %s;" % refusal,
-                 "f.required_arrays = %d;" % sum(1 for a in f["arrays"] if not a.get("optional")),
+                 "f.required_arrays = %d;" % sum(1 for a in f["public_arrays"] if not a["optional"]),
                  "f.owes_case = %s;" % ("true" if entry.get("owes_case") else "false"),
                  "f.twice = %s;" % ("true" if entry.get("twice", True) else "false"),
                  "f.cases = {};"]
@@ -1254,12 +1217,12 @@ def function_conformance_m(function_conformance, manifest, functions):
 # ---- render
 
 
-def verify_files(manifest, folders):
+def verify_files(verify, folders):
     """ABI 12 (lane CORE-VERIFY): +mojolearn/verify.m and +mojolearn/verify_coverage.m, from the manifest's "verify"
-    tables: one call each (+mojolearn/Model.m `verify_fields`: the MEX's 'verify' command, the RESULT's fields), a
-    MATLAB table of the manifest's columns, the outcome and kind codes as the manifest's words. Nothing is compared or
-    hashed here. {} for a manifest without the tables."""
-    if not manifest.get("verify_report"):
+    tables (the plans' `verify`): one call each (+mojolearn/Model.m `verify_fields`: the MEX's 'verify' command, the
+    RESULT's fields), a MATLAB table of the manifest's columns, the outcome and kind codes as the manifest's words.
+    Nothing is compared or hashed here. {} for a manifest without the tables."""
+    if not verify:
         return {}
     for name in ("verify", "verify_coverage"):
         place(folders, [], name, "the core verify (manifest \"verify\")")
@@ -1276,8 +1239,8 @@ def verify_files(manifest, folders):
             ["function t = %s(varargin)" % func] + doc + ["%", HEAD] + flags_lines +
             ["[names, values] = mojolearn.Model.verify_fields(%s, flags);" % ("true" if coverage else "false"),
              "columns = {%s};" % columns,
-             "outcomes = %s;" % words(manifest["verify_outcomes"]),
-             "kinds = %s;" % words(manifest["verify_kinds"]),
+             "outcomes = %s;" % words(verify["outcomes"]),
+             "kinds = %s;" % words(verify["kinds"]),
              "t = table();",
              "for k = 1:size(columns, 1)",
              "    name = columns{k, 1};",
@@ -1293,10 +1256,10 @@ def verify_files(manifest, folders):
              "end",
              "end"]) + "\n"
 
-    tamper = manifest["verify_flags"]["tamper"]
+    tamper = verify["tamper"]
     return {
         PKG + "verify.m": body(
-            "verify", manifest["verify_report"], False,
+            "verify", verify["report"], False,
             ["p = inputParser;", "addParameter(p, 'tamper', false);", "parse(p, varargin{:});",
              "flags = 0;", "if p.Results.tamper", "    flags = %d;" % tamper, "end"],
             ["%VERIFY  Verify this library's bits: every estimator and function lane of the core's verify runs on its",
@@ -1308,7 +1271,7 @@ def verify_files(manifest, folders):
              "%                                            expected, text",
              "%   t = mojolearn.verify('tamper', true)    each lane's first input word one unit in its last place away"]),
         PKG + "verify_coverage.m": body(
-            "verify_coverage", manifest["verify_coverage"], True, ["flags = 0;"],
+            "verify_coverage", verify["coverage"], True, ["flags = 0;"],
             ["%VERIFY_COVERAGE  Which estimators and functions the verify covers.",
              "%   t = mojolearn.verify_coverage()   one table row per estimator and function: name, kind, whether it has",
              "%                                     a verify lane, a fixture, a digest and a recorded reference, and",
@@ -1316,18 +1279,20 @@ def verify_files(manifest, folders):
 
 
 def render(manifest, conformance, function_conformance=None):
-    """{repo-relative path: text} of every MATLAB file the manifest gives (module note)."""
+    """{repo-relative path: text} of every MATLAB file the manifest gives (module note): the manifest is read once, by
+    plan.build_plans; everything below renders plans."""
+    plans = plan.build_plans(manifest, conformance, function_conformance)
     taken = {"model": "the runtime's Model", INTERNAL_NAME: "the runtime's +%s" % INTERNAL_NAME}
-    estimators, left = matlab_offered(manifest, taken)
+    estimators, left = matlab_offered(plans["estimators"], taken)
     folders = {PKG: {k: v for k, v in taken.items()}}
-    register_modules(manifest, folders)
-    functions, fleft = matlab_functions(manifest, folders)
-    constants, cleft = matlab_constants(manifest, folders)
+    register_modules(plans, folders)
+    functions, fleft = matlab_functions(plans["functions"], folders)
+    constants, cleft = matlab_constants(plans["constants"], folders)
     out = {}
     for e in estimators:
         out[PKG + "%s.m" % e["name"]] = estimator_file(e)
         out[INTERNAL + "ml_schema_%s.m" % e["name"]] = schema_file(e)
-        for ctor, c in e.get("matlab_ctors") or ():
+        for ctor, c in e["matlab_ctors"]:
             # (lane wire-gen2, C56: the named constructor's own params, read by Model.construct_named)
             fname = "%s__%s" % (e["name"], ctor)
             out[INTERNAL + "ml_schema_%s.m" % fname] = schema_file(c, fname)
@@ -1335,10 +1300,10 @@ def render(manifest, conformance, function_conformance=None):
         out[f["matlab_dir"] + "%s.m" % f["matlab_name"]] = function_file(f)
     for c in constants:
         out[c["matlab_dir"] + "%s.m" % c["matlab_name"]] = constant_file(c)
-    out.update(verify_files(manifest, folders))  # ABI 12 (lane CORE-VERIFY)
-    out[INTERNAL + "ml_generated.m"] = generated_file(manifest, left + fleft + cleft)
-    out[ROOT + "tests/conformance_generated.m"] = conformance_m(conformance or {}, manifest,
+    out.update(verify_files(plans["verify"], folders))  # ABI 12 (lane CORE-VERIFY)
+    out[INTERNAL + "ml_generated.m"] = generated_file(plans["words"], left + fleft + cleft)
+    out[ROOT + "tests/conformance_generated.m"] = conformance_m(plans["conformance"] or {}, plans["estimators"],
                                                                 {e["name"] for e in estimators})
-    out[ROOT + "tests/function_conformance_generated.m"] = function_conformance_m(function_conformance, manifest,
-                                                                                  functions)
+    out[ROOT + "tests/function_conformance_generated.m"] = function_conformance_m(plans["function_conformance"],
+                                                                                  plans["words"], functions)
     return out

@@ -1,5 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
-"""WHAT AN ADAPTER OFFERS IN THIS PASS (spec docs/plans/SCHEMA_READER_SPEC.md 3.2 step 5; lane SCHEMA-GEN).
+"""THE CALL PLANS: the one language-neutral step from the manifest to what every adapter lays out (lane plans,
+2026-12-07; docs/plans/ADAPTER_GENERATOR.md).
+
+`build_plans(manifest, conformance, function_conformance)` reads capi/mojolearn_api.json ONCE and answers plain data
+(dicts and lists, no text of any language): per estimator its construction (params in signature order with their kinds,
+defaults, readings, held / dict-delivered values, named constructors), per method its call form, positional order,
+inputs, array block, keywords, outputs and notices, per attribute its presented form; functions, constants, the core's
+words and the verify tables likewise. A converted template is a RENDERER: it reads plans only (never the manifest) and
+writes its language's syntax; its differences from the other languages are DATA in its own small rule tables (the
+`rules` dict handed to `method_left_reason` / `estimator_left_reason`), so a difference between adapters is visible in
+one place. Every key of a plan is always present (a manifest of fewer keys gives the defaults the templates read with).
+
+The rules first in this file (down to `header_lines`) are the ones every template read from offer.py before this lane (offer.py is now a shim
+re-exporting them for the templates not yet converted).
+
+WHAT AN ADAPTER OFFERS IN THIS PASS (spec docs/plans/SCHEMA_READER_SPEC.md 3.2 step 5; lane SCHEMA-GEN).
 
 Shared by every template so the languages offer the same set: an estimator the C path does not serve (estimator
 `c_pending`, or a family with no core route) is not offered; a method is not offered when it is `c_pending`
@@ -443,3 +458,355 @@ def header_lines(left, prefix):
     for est, method, reason in left:
         lines.append("%s   %s%s: %s" % (prefix, est, "." + method if method else "", reason.replace("\n", " ")))
     return lines
+
+
+# ---- lane plans (2026-12-07): THE CALL PLANS ---------------------------------------------------------------------------
+#
+# Every builder reads one manifest entry with .get and the default every template read it with, so a plan has every key
+# and a renderer indexes it (plan["name"]) without a default of its own. Raw facts (names, docs, defaults, choice words)
+# are carried as the manifest states them; DECISIONS (call form, positional order, array block order, keyword arrays,
+# input aliases, held arrays, presented attribute forms, offer reasons, function positional order, rank codes) are made
+# here once.
+
+#: a function array's manifest "rank" as the C library's rank code (capi/mojolearn_core.h MOJOLEARN_FUNCTION_RANK_*):
+#: any rank, rank 1 or 2, rank 2 or 3; a plain int rank is itself
+RANK_ANY, RANK_1_OR_2, RANK_2_OR_3 = 13, 12, 14
+
+#: the list words of an estimator-list parameter when the manifest states none
+DEFAULT_LIST_WORDS = {"drop": -1, "passthrough": -2}
+
+#: THE OFFER RULES of `method_left_reason` / `estimator_left_reason` as offer.method_reason / offer.estimator_reason
+#: apply them (the Go, Rust, C++, R, Mojo, Julia and Python templates' reading). A language whose runtime has more forms
+#: hands its own table (dict(OFFER_RULES, ...)): which inputs it passes, the words of the reason, which X ranks it
+#: passes (as the shape's comma count), whether `check` is the top-level function, whether an admit method is judged by
+#: its output kinds, whether a family with no fit of its own is offered.
+OFFER_RULES = {
+    "inputs": RUNTIME_INPUTS | KEYWORD_INPUTS,
+    "input_word": "the runtime has no form for it in this pass",
+    "x_commas": (1,),
+    "x_word": "the runtime passes a matrix only in this pass",
+    "check_is_function": True,
+    "admit_kinds": True,
+    "fitless": True,
+}
+
+
+def rank_code(a):
+    """The rank code of a function array (RANK_*): its "rank" when an int, a code for [1, 2] / [2, 3], else any."""
+    r = a.get("rank")
+    if isinstance(r, int) and not isinstance(r, bool):
+        return r
+    if isinstance(r, list):
+        if sorted(r) == [1, 2]:
+            return RANK_1_OR_2
+        if sorted(r) == [2, 3]:
+            return RANK_2_OR_3
+    return RANK_ANY
+
+
+def param_plan(p):
+    """One construction / method / function value: its facts as the manifest states them."""
+    return {
+        "name": p.get("name", ""),
+        "doc": p.get("doc", ""),
+        "value": p.get("value", ""),
+        "required": bool(p.get("required")),
+        "has_default_number": "default_number" in p,
+        "default_number": p.get("default_number"),
+        "default": p.get("default"),
+        "reading": p.get("reading"),
+        "array_block": bool(p.get("array_block")),
+        "keyword_only": bool(p.get("keyword_only")),
+        "dst_of": p.get("dst_of"),
+        "lent": bool(p.get("lent")),
+        "delivered_by": p.get("delivered_by"),
+        "adapter_filled": p.get("adapter_filled"),
+    }
+
+
+def array_plan(a):
+    """One C54 array of a method's block (or a function's array): `block_dtypes` the dtypes the block states for it (an
+    array that states none is F32)."""
+    return {
+        "name": a.get("name", ""),
+        "dtypes": list(a.get("dtypes") or []),
+        "block_dtypes": list(a.get("dtypes") or ["F32"]),
+        "variadic": bool(a.get("variadic")),
+        "held": held_array(a),
+        "optional": bool(a.get("optional")),
+        "sparse": sparse_array(a),
+        "list": bool(a.get("list")),
+        "named": bool(a.get("named")),
+        "rank": a.get("rank"),
+        "rank_code": rank_code(a),
+        "part_of": a.get("part_of"),
+        "adapter_filled": a.get("adapter_filled"),
+    }
+
+
+def output_plan(o):
+    """One output: `kind_word` its kind, an output that states none being an "array"."""
+    return {
+        "name": o.get("name", ""),
+        "kind": o.get("kind"),
+        "kind_word": o.get("kind", "array"),
+        "kind_name": o.get("kind_name"),
+        "text": o.get("text"),
+        "dtype": o.get("dtype"),
+    }
+
+
+def method_plan(m):
+    """One method's call plan (module note). Decisions: `call_form` (offer's `call_form`; `call_form_known` False when
+    the entry lacks what it reads), `positional_all` (the method's positional inputs, then Python's positional keywords
+    not among them), `positional_order` (positional_all without the variadic arrays), `admit_order` (an admit method's
+    Python order: the declared arrays that are not held, a variadic one only when Python takes it as one positional
+    list, then the values that are not keyword-only), `keyword_inputs` (the array-valued inputs that travel as keywords
+    and are no param), `keyword_arrays` (the params sent in the array block, as block entries), `input_aliases`
+    ([(alias, input)] sorted by input), `held_names`, `result_object_attributes`, `sparse_output`."""
+    params = [param_plan(q) for q in m.get("params") or []]
+    inputs = [{"name": i.get("name"), "scalar": bool(i.get("scalar")), "shape": i.get("shape")}
+              for i in m.get("inputs") or []]
+    arrays = [array_plan(a) for a in m.get("arrays") or []]
+    outputs = [output_plan(o) for o in m.get("outputs") or []]
+    positional = list(m.get("positional") or [])
+    python_positional = positional_keywords(m)
+    positional_all = positional + [n for n in python_positional if n not in positional]
+    variadic = {a["name"] for a in arrays if a["variadic"]}
+    listed = set(python_positional)
+    have = {q["name"] for q in params}
+    try:
+        form, known = call_form(m), True
+    except (KeyError, TypeError, AttributeError):
+        form, known = None, False
+    ro = m.get("result_object")
+    aliases = []
+    for target, names in sorted((m.get("input_names") or {}).items()):
+        for n in (names if isinstance(names, list) else [names]):
+            aliases.append((n, target))
+    return {
+        "name": m.get("name", ""),
+        "public": m.get("python_name", m.get("name", "")),
+        "op": m.get("op"),
+        "call": m.get("call"),
+        "c_pending": m.get("c_pending"),
+        "protocol": m.get("protocol"),
+        "hidden": hidden(m),
+        "params": params,
+        "inputs": inputs,
+        "arrays": arrays,
+        "outputs": outputs,
+        "output_form": (m.get("output") or {}).get("form"),
+        "call_form": form,
+        "call_form_known": known,
+        "positional": positional,
+        "python_positional": python_positional,
+        "positional_all": positional_all,
+        "positional_order": [n for n in positional_all if n not in variadic],
+        "admit_order": ([a["name"] for a in arrays if not a["held"] and (not a["variadic"] or a["name"] in listed)]
+                        + [q["name"] for q in params if not q["keyword_only"]]),
+        "keyword_inputs": [i["name"] for i in inputs if i["name"] in KEYWORD_INPUTS and i["name"] not in have],
+        "keyword_arrays": [dict(array_plan({"name": q["name"], "dtypes": [], "optional": True}), variadic=False)
+                           for q in params if q["array_block"]],
+        "held_names": [a["name"] for a in arrays if a["held"]],
+        "input_aliases": aliases,
+        "result_object_attributes": (ro.get("attributes") or []) if isinstance(ro, dict) else [],
+        "nested_result": m.get("nested_result"),
+        "sparse_output": (m.get("sparse") or {}).get("output"),
+        "x_dtype": m.get("x_dtype"),
+        "ragged": bool(m.get("ragged")),
+        "arrays_named": bool(m.get("arrays_named")),
+        "python_attributes_from": list(m.get("python_attributes_from") or []),
+    }
+
+
+def attribute_plan(a):
+    """One fitted attribute: `answer` its presented form when it is not a plain read (offer's `attribute_answer`)."""
+    c = a.get("compose")
+    return {
+        "name": a.get("name", ""),
+        "doc": a.get("doc", ""),
+        "c_pending": a.get("c_pending"),
+        "list": bool(a.get("list")),
+        "state": bool(a.get("state")),
+        "result": bool(a.get("result")),
+        "as": a.get("as"),
+        "compose": ({"fields": list((c.get("fields") or {}).items()), "params": list((c.get("params") or {}).items())}
+                    if isinstance(c, dict) else None),
+        "self": bool(a.get("self")),
+        "text": a.get("text"),
+        "ragged_lengths": bool(a.get("ragged_lengths")),
+        "has_dict_keys": "dict_keys" in a,
+        "dict_keys": a.get("dict_keys"),
+        "answer": attribute_answer(a),
+        "class_value": a.get("class_value"),
+    }
+
+
+def estimator_plan(e):
+    """One estimator's plan: its construction and every method and attribute IN MANIFEST ORDER (offered or not: a
+    renderer offers by `method_left_reason` / `estimator_left_reason` with its rules). Decisions: `constructs`
+    ((class, method) of a named constructor), `held` ([{param, method, array}]: offer's `held_arrays`, `array` the
+    delivering method's variadic array, else the param's name), `dict_delivered` ([{param, method}]), `reason` (offer's
+    `estimator_reason`, the reading every template's conformance file states)."""
+    name = e.get("name", "")
+    held = []
+    for p, m in held_arrays(e):
+        held.append({"param": p["name"], "method": m["name"],
+                     "array": next((a["name"] for a in m.get("arrays") or [] if a.get("variadic")), p["name"])})
+    return {
+        "name": name,
+        "doc": e.get("doc", ""),
+        "role": e.get("role", ""),
+        "family": e.get("family", ""),
+        "construct_input": e.get("construct_input"),
+        "model_file": None if "model_file" not in e else bool(e["model_file"]),
+        "devices": list(e.get("devices") or []),
+        "modes": list(e.get("modes") or []),
+        "params": [param_plan(p) for p in e.get("params") or []],
+        "methods": [method_plan(m) for m in e.get("methods") or []],
+        "attributes": [attribute_plan(a) for a in e.get("attributes") or []],
+        "c_pending": e.get("c_pending"),
+        "alias_of": e.get("alias_of"),
+        "public_alias": bool(e.get("public_alias")),
+        "routed": e.get("routed", True),
+        "predict_only": bool(e.get("predict_only")),
+        "constructs": ((e["constructs"], e.get("constructor") or name.split(".")[-1]) if e.get("constructs")
+                       else None),
+        "held": held,
+        "dict_delivered": [{"param": p["name"], "method": m["name"]} for p, m in dict_delivered(e)],
+        "reason": _reason_or_none(e),
+    }
+
+
+def _reason_or_none(e):
+    """offer's `estimator_reason` of an entry; None for an entry of too few keys to judge (never raises: a renderer
+    judges such an entry by its own rules, which read every key with a default)."""
+    try:
+        return estimator_reason(dict(e, methods=e.get("methods") or []))
+    except (KeyError, TypeError, AttributeError):
+        return None
+
+
+def function_plan(f):
+    """One public function's plan. Decisions: `public_params` (the values without an out= destination: the output is
+    returned), `public_arrays` (the arrays without the C-only parts of another: passed whole), `positional` (Python's
+    positional names among those, keyword-only ones out), `signature_positional` (every name of the signature that is
+    not keyword-only), `filled` (offer's `filled_from` over the public arrays and values)."""
+    params = [p for p in f.get("params") or [] if not p.get("dst_of")]
+    arrays = [a for a in f.get("arrays") or [] if not a.get("part_of")]
+    anames = {a.get("name") for a in arrays}
+    pnames = {p.get("name") for p in params}
+    signature = [{"name": s.get("name"), "keyword_only": bool(s.get("keyword_only"))} for s in f.get("signature") or []]
+    return {
+        "path": f.get("path", ""),
+        "module": f.get("module", ""),
+        "name": f.get("name", ""),
+        "doc": f.get("doc", ""),
+        "c_pending": f.get("c_pending"),
+        "params": [param_plan(p) for p in f.get("params") or []],
+        "arrays": [array_plan(a) for a in f.get("arrays") or []],
+        "public_params": [param_plan(p) for p in params],
+        "public_arrays": [array_plan(a) for a in arrays],
+        "signature": signature,
+        "positional": [s["name"] for s in signature
+                       if not s["keyword_only"] and (s["name"] in anames or s["name"] in pnames)],
+        "signature_positional": [s["name"] for s in signature if not s["keyword_only"]],
+        "outputs": [output_plan(o) for o in f.get("outputs") or []],
+        "filled": filled_from({"arrays": arrays, "params": params}),
+    }
+
+
+def constant_plan(c):
+    """One constant: `full` its dotted public name."""
+    return {
+        "module": c.get("module"),
+        "name": c.get("name", ""),
+        "full": "%s.%s" % (c.get("module"), c.get("name")) if c.get("module") else c.get("name", ""),
+        "value": c.get("value"),
+        "form": c.get("form"),
+        "doc": c.get("doc", ""),
+    }
+
+
+def build_plans(manifest, conformance=None, function_conformance=None):
+    """THE PLANS of a manifest (module note): {"estimators", "functions", "constants": [plans in manifest order],
+    "words": the core's words and versions, "verify": the verify tables or None, "conformance",
+    "function_conformance": the replay data as given (test data, not the manifest; a renderer writes it in its
+    language)}."""
+    verify = None
+    if manifest.get("verify_report"):
+        verify = {"report": manifest["verify_report"], "coverage": manifest["verify_coverage"],
+                  "outcomes": manifest["verify_outcomes"], "kinds": manifest["verify_kinds"],
+                  "tamper": manifest["verify_flags"]["tamper"]}
+    return {
+        "estimators": [estimator_plan(e) for e in manifest.get("estimators") or []],
+        "functions": [function_plan(f) for f in manifest.get("functions") or []],
+        "constants": [constant_plan(c) for c in manifest.get("constants") or []],
+        "words": {
+            "schema_hash": manifest.get("schema_hash", ""),
+            "schema_hash_or_none": manifest.get("schema_hash"),
+            "abi_version": manifest.get("abi_version", 0),
+            "package_version": manifest.get("package_version", ""),
+            "inputs": manifest.get("inputs"),
+            "outputs": manifest.get("outputs"),
+            "roles": manifest.get("roles"),
+            "estimator_list_words": manifest.get("estimator_list_words") or DEFAULT_LIST_WORDS,
+            "classes_labels": manifest.get("classes_labels", -1),
+        },
+        "verify": verify,
+        "conformance": conformance,
+        "function_conformance": function_conformance,
+    }
+
+
+def _input_name(i):
+    return i["name"] if i["name"] is not None else "?"
+
+
+def method_left_reason(mp, rules=OFFER_RULES):
+    """Why a language does not offer the method plan `mp`, or None (offered), by the language's `rules` (OFFER_RULES:
+    offer.method_reason's reading)."""
+    if mp["c_pending"]:
+        return "C path: %s" % mp["c_pending"]
+    if rules["check_is_function"] and mp["public"] == "check":
+        return "the top-level check(estimator, X, method=...) function is this method (the core's check driver)"
+    if rules["admit_kinds"] and mp["call"] == "admit":
+        other = [o["kind"] for o in mp["outputs"] if o["kind"] not in ADMIT_KINDS]
+        if other:
+            return "an output of kind %s, which no runtime receives" % ", ".join(sorted(set(map(str, other))))
+        return None
+    if any(i["scalar"] for i in mp["inputs"]):
+        return "takes a scalar argument (%s): its C encoding is open (spec C23, Q4)" % ", ".join(
+            _input_name(i) for i in mp["inputs"] if i["scalar"])
+    other = [_input_name(i) for i in mp["inputs"] if i["name"] not in rules["inputs"]]
+    if other:
+        return "takes %s: %s" % (", ".join(other), rules["input_word"])
+    x = next((i for i in mp["inputs"] if i["name"] == "X"), None)
+    if x is not None and x["shape"] and x["shape"].count(",") not in rules["x_commas"]:
+        return "takes X of shape %s: %s" % (x["shape"], rules["x_word"])
+    return None
+
+
+def estimator_left_reason(ep, rules=OFFER_RULES):
+    """Why a language does not offer the estimator plan `ep`, or None (offered), by the language's `rules`
+    (OFFER_RULES: offer.estimator_reason's reading)."""
+    if ep["c_pending"]:
+        return "C path: %s" % ep["c_pending"]
+    if ep["alias_of"] and not ep["public_alias"]:
+        return "an alias of %s (a private Python twin, spec C9 / Q3): reached by name through the C library only" % (
+            ep["alias_of"])
+    if not ep["routed"]:
+        return "its family has no core route yet"
+    if ep["role"] in ("spec", "splitter"):
+        return None
+    if rules["fitless"]:
+        if ep["predict_only"] or ep["constructs"]:
+            return None
+        if any(m["call"] == "admit" for m in ep["methods"]) and not any(m["name"] == "fit" for m in ep["methods"]):
+            return None
+    fit = next((m for m in ep["methods"] if m["name"] == "fit"), None)
+    if fit is None:
+        return "no fit method"
+    why = method_left_reason(fit, rules)
+    return "fit %s" % why if why else None
