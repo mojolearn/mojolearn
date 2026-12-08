@@ -216,6 +216,15 @@ centers <- function(model, ...) UseMethod("centers")
       handles[[i]] <- v
       next
     }
+    if (.ml_is_fold_pairs(v)) {
+      # ABI 15 (lane wiring-core, as Python's `_fold_pairs_value`): EXPLICIT FOLDS, a list of (train, test) row
+      # positions per fold, laid out as THE FOLDS WORDS (MOJOLEARN_VALUE_FOLD_PAIRS); the core makes its `_IterableCV`
+      # splitter of them (freed with what keeps it)
+      kinds[i] <- .ml_kind("fold_pairs", 17L)
+      tuples[[i]] <- .ml_fold_words(key, v)
+      integers[i] <- length(tuples[[i]])
+      next
+    }
     if (identical(reading, "param_grid")) {
       # ABI 14 (core-params row 22; lane adapters2): a param_grid is ONE TREE value (`.ml_tree`): the core checks every
       # candidate against the nested estimator's parameter in its words (no entry-by-entry grid calls)
@@ -358,6 +367,28 @@ centers <- function(model, ...) UseMethod("centers")
   }
   list(keys = keys, kinds = kinds, numbers = numbers, integers = integers, bits = bits, texts = texts, tuples = tuples,
        handles = handles)
+}
+
+# EXPLICIT FOLDS (ABI 15; capi/mojolearn_core.h MOJOLEARN_VALUE_FOLD_PAIRS; lane wiring-core): a non-empty unnamed
+# list of folds, each a list of two whole-number vectors (train, test), as scikit-learn's cv given as index pairs.
+.ml_is_side <- function(s) (is.integer(s) || (is.double(s) && all(is.finite(s) & s == round(s)))) &&
+  !is.factor(s) && is.null(dim(s))
+.ml_is_fold_pairs <- function(v) is.list(v) && length(v) > 0L && is.null(names(v)) &&
+  all(vapply(v, function(p) is.list(p) && length(p) == 2L && .ml_is_side(p[[1L]]) && .ml_is_side(p[[2L]]),
+             logical(1)))
+
+# THE FOLDS WORDS (layout only): P, the train counts, the test counts, every fold's train rows, every fold's test rows.
+# Rows are POSITIONS: from 1 in R, from 0 in the core (one subtraction per row at the boundary, as `.ml_values` does
+# for every position value). Whole doubles; the glue makes them int64 once.
+.ml_fold_words <- function(key, v) {
+  trains <- lapply(v, function(p) as.double(p[[1L]]))
+  tests <- lapply(v, function(p) as.double(p[[2L]]))
+  rows <- c(unlist(trains, use.names = FALSE), unlist(tests, use.names = FALSE))
+  if (anyNA(rows)) stop(sprintf("%s holds NA: give whole row numbers", key), call. = FALSE)
+  if (length(rows) > 0L && min(rows) < 1) {
+    stop(sprintf("%s: fold rows count from 1, got %s", key, format(min(rows))), call. = FALSE)
+  }
+  c(length(v), vapply(trains, length, numeric(1)), vapply(tests, length, numeric(1)), rows - 1)
 }
 
 # A NESTED VALUE as ONE TREE (ABI 14, capi/mojolearn_core.h MOJOLEARN_VALUE_TREE; lane adapters2): its nodes in

@@ -72,6 +72,13 @@
 #ifndef MOJOLEARN_VALUE_BYTES
 #define MOJOLEARN_VALUE_BYTES 15
 #endif
+/* ABI 15 (lane wiring-core): explicit folds, MOJOLEARN_VALUE_FOLD_PAIRS, by its header number when the header in use
+ * predates it */
+#ifdef MOJOLEARN_VALUE_FOLD_PAIRS
+#define ML_VALUE_FOLD_PAIRS MOJOLEARN_VALUE_FOLD_PAIRS
+#else
+#define ML_VALUE_FOLD_PAIRS 17
+#endif
 
 #define ML_ERROR_CAP 2048
 #define ML_NAME_CAP 128
@@ -596,6 +603,20 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
             out->handles[i] = w;
             out->tuples[i] = REAL(nums);
             out->texts[i] = (const char *)ml_text(txt, out->keys[i], &count);
+            out->integers[i] = (int64_t)m;
+            continue;
+        }
+        if (kind == ML_VALUE_FOLD_PAIRS) {
+            /* ABI 15 (lane wiring-core): EXPLICIT FOLDS (R/model.R `.ml_fold_words`: THE FOLDS WORDS as whole doubles,
+             * rows already from 0): made int64 once into R_alloc'd words for the call (the core copies them once and
+             * makes its `_IterableCV` splitter, freed with what keeps it); integers[i] the word count */
+            SEXP tv = VECTOR_ELT(tuples, i);
+            if (TYPEOF(tv) != REALSXP) Rf_error("mojolearn: %s: explicit folds are a double vector of words", out->keys[i]);
+            R_xlen_t m = XLENGTH(tv);
+            int64_t *w = (int64_t *)ml_alloc(m > 0 ? (int64_t)m : 1, sizeof(int64_t));
+            const double *wd = REAL(tv);
+            for (R_xlen_t k = 0; k < m; k++) w[k] = (int64_t)wd[k];  /* one conversion of the folds' words */
+            out->tuples[i] = (const double *)(const void *)w;
             out->integers[i] = (int64_t)m;
             continue;
         }
