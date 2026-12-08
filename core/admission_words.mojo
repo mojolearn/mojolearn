@@ -81,7 +81,7 @@ def admission_tensor_sibling(e: SchemaEstimator, method: Int) -> Int:
 
 
 # TOMBSTONE (lane wire6, 2026-12-07): `admission_tensor_form(e, method, x_given, keys)` (sibling lookup + choice in one)
-# had no caller left once the C entry asks `admission_tensor_sibling` first (audit-move-a W2); recoverable at 15eb2c4b73.
+# had no caller left once the C entry asks `admission_tensor_sibling` first (audit-move-a W2); recoverable at c4f44afed5^.
 
 
 def admission_tensor_choice(e: SchemaEstimator, method: Int, sibling: Int, keys: List[String]) -> Int:
