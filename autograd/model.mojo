@@ -99,9 +99,9 @@ from autograd.nn_optim import (
 from autograd.nn_optim import NN_SCHED_LAST, NnTrainLane, nn_opt2_kind, nn_opt2_step, nn_train_admit
 # lane mixed-precision (2026-12-07): compile(autocast=, grad_scaler=): the AMP instance of the fit loop
 from autograd.amp import (
-    AmpConfig, AmpRules, AMP_STATE_WORDS, amp_cast, amp_cell_open, amp_cell_read, amp_word_int, amp_scale_loss,
-    amp_unscale, amp_step, amp_update, nn_amp_admit, nn_amp_admit_fit,
+    AmpRules, amp_cast, amp_cell_open, amp_cell_read, amp_word_int, amp_scale_loss, amp_unscale, amp_step, amp_update,
 )
+from autograd.amp_words import AmpConfig, AMP_STATE_WORDS, nn_amp_admit, nn_amp_admit_fit
 from checks.mode_policy import FAST_BUILD
 from autograd.nn_optim import NN_OPT_LAMB
 from autograd.amp_ops import (

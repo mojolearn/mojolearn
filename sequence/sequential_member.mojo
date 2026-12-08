@@ -180,6 +180,8 @@ from autograd.sequential_compile_admit import (
     SEQ_LOSS_MULTI_MARGIN, SEQ_LOSS_TOKEN_CROSS_ENTROPY, SEQ_LOSS_CTC, SEQ_LOSS_DICE, SEQ_LOSS_DICE_CE, SEQ_LM_FORM,
     SEQ_LM_DIMS, SEQ_LM_WORDS, seq_compile_groups_decode,
 )
+from autograd.sequential_compile_admit import seq_compile_amp_at  # lane mixed-precision
+from autograd.amp_words import NN_AMP_MARK, NN_AMP_WORDS
 
 comptime _NAME = "Sequential"
 comptime _CHUNK = 256
@@ -618,6 +620,11 @@ def _fit_scalars_into(slot: _SlotP) raises:
         slot[].fit_scal.append(Float64(NN_LOSS_MARK))
         for k in range(NN_LOSS_WORDS - 1):  # small-loop(3: the loss words)
             slot[].fit_scal.append(c[SEQ_C_LOSS_WORDS + 1 + k])
+    # lane mixed-precision: compile's autocast and GradScaler words (autograd/amp_words.mojo NN_AMP_MARK), when stored
+    var amp_at = seq_compile_amp_at(c)
+    if amp_at >= 0:
+        for k in range(NN_AMP_WORDS):  # small-loop(7: the mixed-precision words)
+            slot[].fit_scal.append(c[amp_at + k])
     for k in range(len(slot[].groups)):  # driver-loop: over a loaded model's group words (model structure)
         slot[].fit_scal.append(slot[].groups[k])
 
@@ -2563,6 +2570,10 @@ def _checkpoint(slot: _SlotP, export: Bool) raises -> Checkpoint:
         fp.append(Float64(NN_LOSS_MARK))
         for k in range(NN_LOSS_WORDS - 1):  # small-loop(3: the loss words)
             fp.append(c[SEQ_C_LOSS_WORDS + 1 + k])
+    var amp_at = seq_compile_amp_at(c)  # lane mixed-precision: saved where the fit reads them
+    if amp_at >= 0:
+        for k in range(NN_AMP_WORDS):  # small-loop(7: the mixed-precision words)
+            fp.append(c[amp_at + k])
     for k in range(len(slot[].groups)):  # driver-loop: over a loaded model's group words
         fp.append(slot[].groups[k])
     var addrs: List[Int] = [Int(slot[].params.unsafe_ptr()), 0, 0, 0, 0]
@@ -2791,6 +2802,11 @@ def _load_checkpoint_into(slot: _SlotP, ck: Checkpoint, name: String) raises:
         for k in range(NN_LOSS_WORDS - 1):  # small-loop(3: the loss words)
             c[SEQ_C_LOSS_WORDS + 1 + k] = fp[at + 1 + k]
         at += NN_LOSS_WORDS
+    # lane mixed-precision: the mixed-precision words follow compile's words (seq_compile_amp_at), as compile stores
+    if len(fp) >= at + NN_AMP_WORDS and fp[at] == Float64(NN_AMP_MARK):
+        for k in range(NN_AMP_WORDS):  # small-loop(7: the mixed-precision words)
+            c.append(fp[at + k])
+        at += NN_AMP_WORDS
     var groups = List[Float64]()
     for k in range(at, len(fp)):  # driver-loop: over the saved group words (once per load)
         groups.append(fp[k])
