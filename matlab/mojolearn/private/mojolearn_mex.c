@@ -230,6 +230,19 @@ static void ml_raise_core(const char *what, int64_t rc) { ml_raise_core_freeing(
         if (ml_rc_ != 0) ml_raise_core((what), ml_rc_);     \
     } while (0)
 
+/* adapters3 (wire6 W6-2, THE PER-CALL NOTICE CHANNEL): a member call made with MOJOLEARN_CALL_NOTICES that answers
+ * MOJOLEARN_NOTICED succeeded (its outputs written) and left warnings on the state: `g_noticed` records it, and the
+ * command raises them at its end (`ml_warn_noticed`, through +mojolearn/Model.m `warn`: MATLAB's warning with the Python
+ * class as its id). Nothing is read when the call left none. */
+static int g_noticed = 0;
+#define ML_CHECK_N(what, call)                              \
+    do {                                                    \
+        int64_t ml_rc_ = (call);                            \
+        if (ml_rc_ == MOJOLEARN_NOTICED) g_noticed = 1;     \
+        else if (ml_rc_ != 0) ml_raise_core((what), ml_rc_); \
+    } while (0)
+static void ml_warn_noticed(int64_t family, int64_t state);
+
 /* ---- 1. load and check ------------------------------------------------------------------------------------------ */
 
 static int ml_file(const char *path) {
@@ -1857,6 +1870,9 @@ static void cmd_fit(ML_ARGS) {
     int64_t classes = yv != NULL ? MOJOLEARN_CLASSES_GIVEN : 0;
     int64_t flags = ml_i64(prhs[6], "flags") | MOJOLEARN_X_STEPS(x.steps);
     int64_t op = ml_i64(prhs[7], "fit_output");
+    /* adapters3 (wire6 W6-2): a partial step asks for its warnings; Model.m fit_method reads a fit's notices after
+       every fit (warn_notices), so MOJOLEARN_NOTICED is success here and nothing more */
+    if ((flags & (int64_t)MOJOLEARN_QUERY_MASK) == MOJOLEARN_OP_PARTIAL_FIT) flags |= MOJOLEARN_CALL_NOTICES;
     ml_named kw;
     ml_named_of(prhs[8], prhs[9], prhs[10], &kw);
     void *dst = NULL;
@@ -1871,11 +1887,12 @@ static void cmd_fit(ML_ARGS) {
                                                                                               : MOJOLEARN_OP_FIT;
             double value = 0.0;
             int64_t result = 0;
-            ML_CHECK("fit", ml_member_call_named(
+            ML_CHECK_N("fit", ml_member_call_named(
                 family, state, fop, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype, kw.n,
                 kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, 0, NULL,
                 NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, (flags & ~(int64_t)MOJOLEARN_QUERY_MASK) | op, &value,
                 &result));
+            g_noticed = 0;  /* (a fit's notices: read by Model.m after every fit) */
             plhs[0] = ml_first_field(result);
             return;
         }
@@ -1886,9 +1903,10 @@ static void cmd_fit(ML_ARGS) {
     } else {
         plhs[0] = mxCreateDoubleMatrix(0, 0, mxREAL);
     }
-    ML_CHECK("fit", ml_member_fit(family, state, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype,
-                                  classes, flags, op, dst, orows, ocols, dst_dtype, kw.n, kw.keys, kw.kinds, kw.numbers,
-                                  kw.integers, kw.texts, kw.tuples));
+    ML_CHECK_N("fit", ml_member_fit(family, state, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype, w, nw,
+                                    w_dtype, classes, flags, op, dst, orows, ocols, dst_dtype, kw.n, kw.keys, kw.kinds,
+                                    kw.numbers, kw.integers, kw.texts, kw.tuples));
+    g_noticed = 0;  /* (a fit's notices: read by Model.m after every fit) */
 }
 
 /* 'call', handle, family, op, query, X, y, w -> the output (in the form the core presents: ABI 14
@@ -1906,11 +1924,13 @@ static void cmd_call(ML_ARGS) {
     const void *yv = ml_y_of(prhs[6], &ny, &ycols, &y_dtype);
     const void *w = ml_w_of(prhs[7], &nw, &w_dtype);
     int64_t flags = (query >= 0 ? query + 1 : 0) | MOJOLEARN_X_STEPS(x.steps);
+    g_noticed = 0;  /* (adapters3, wire6 W6-2: the calls below ask for their warnings, MOJOLEARN_CALL_NOTICES) */
     if (op == MOJOLEARN_OP_SCORE) {
         double value = 0.0;
-        ML_CHECK("score", ml_member_call(family, state, op, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype, w,
-                                         nw, w_dtype, NULL, 0, 0, 0, flags, &value));
+        ML_CHECK_N("score", ml_member_call(family, state, op, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype, w,
+                                           nw, w_dtype, NULL, 0, 0, 0, flags | MOJOLEARN_CALL_NOTICES, &value));
         plhs[0] = ml_scalar(value);
+        ml_warn_noticed(family, state);
         return;
     }
     int64_t form[8] = {0, 0, 0, 0, 0, 0, 0, 0}, dst_dtype = 0;
@@ -1919,16 +1939,20 @@ static void cmd_call(ML_ARGS) {
     if (form[7] == MOJOLEARN_CALL_FORM_RESULT) {
         double value = 0.0;
         int64_t result = 0;
-        ML_CHECK("call", ml_member_call_named(family, state, op, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype,
-                                              NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL,
-                                              NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, flags, &value, &result));
+        ML_CHECK_N("call", ml_member_call_named(family, state, op, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols,
+                                                y_dtype, NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0,
+                                                NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
+                                                flags | MOJOLEARN_CALL_NOTICES, &value, &result));
         plhs[0] = ml_first_field(result);
+        ml_warn_noticed(family, state);
         return;
     }
     int64_t out_rows = form[0], out_cols = form[1];
     plhs[0] = ml_output(out_rows, out_cols, form[2], MOJOLEARN_DTYPE_F32, &dst_dtype);
-    ML_CHECK("call", ml_member_call(family, state, op, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype, NULL, 0,
-                                    0, mxGetData(plhs[0]), out_rows, out_cols, dst_dtype, flags, NULL));
+    ML_CHECK_N("call", ml_member_call(family, state, op, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype, NULL,
+                                      0, 0, mxGetData(plhs[0]), out_rows, out_cols, dst_dtype,
+                                      flags | MOJOLEARN_CALL_NOTICES, NULL));
+    ml_warn_noticed(family, state);
 }
 
 /* 'call_named', handle, family, op, flags, X, y, y_role, w, kw_keys, kw_values, kw_types, n_dst, dst_dtypes,
@@ -1988,11 +2012,13 @@ static void cmd_call_named(ML_ARGS) {
     }
     double value = 0.0;
     int64_t result = 0;
-    ML_CHECK("call_named", ml_member_call_named(
+    g_noticed = 0;  /* (adapters3, wire6 W6-2: the call asks for its warnings, MOJOLEARN_CALL_NOTICES) */
+    ML_CHECK_N("call_named", ml_member_call_named(
         family, state, op, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype, kw.n,
         kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, 0, NULL, NULL,
         NULL, NULL, NULL, n_dst, n_dst > 0 ? (void *const *)dsts : NULL, n_dst > 0 ? dranks : NULL,
-        n_dst > 0 ? dshapes : NULL, n_dst > 0 ? ddtypes : NULL, flags, &value, want ? &result : NULL));
+        n_dst > 0 ? dshapes : NULL, n_dst > 0 ? ddtypes : NULL, flags | MOJOLEARN_CALL_NOTICES, &value,
+        want ? &result : NULL));
     g_held_result = result;  /* freed by any later error of this command (ml_release_held) */
     plhs[1] = ml_scalar(value);
     if (result != 0) {
@@ -2003,6 +2029,7 @@ static void cmd_call_named(ML_ARGS) {
         plhs[4] = mxCreateCellMatrix(1, 0);
         plhs[5] = mxCreateDoubleMatrix(1, 0, mxREAL);
     }
+    ml_warn_noticed(family, state);
 }
 
 /* one array of a method's C54 block as the core takes it (the function arrays' rule, ml_farray_of below, any rank) */
@@ -2110,13 +2137,14 @@ static void cmd_call_rich(ML_ARGS) {
     }
     double value = 0.0;
     int64_t result = 0;
-    ML_CHECK("call_named", ml_member_call_named(
+    g_noticed = 0;  /* (adapters3, wire6 W6-2: the call asks for its warnings, MOJOLEARN_CALL_NOTICES) */
+    ML_CHECK_N("call_named", ml_member_call_named(
         family, state, op, xv, xrows, xcols, x_dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype, kw.n,
         kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, (int64_t)na,
         na > 0 ? akeys : NULL, na > 0 ? (const void *const *)adata : NULL, na > 0 ? aranks : NULL,
         na > 0 ? ashapes : NULL, na > 0 ? adtypes : NULL, any_dst ? (int64_t)nout : 0,
         any_dst ? (void *const *)dsts : NULL, any_dst ? dranks : NULL, any_dst ? dshapes : NULL,
-        any_dst ? ddtypes : NULL, flags, &value, want ? &result : NULL));
+        any_dst ? ddtypes : NULL, flags | MOJOLEARN_CALL_NOTICES, &value, want ? &result : NULL));
     g_held_result = result;  /* freed by any later error of this command (ml_release_held) */
     if (nlhs > 6) {
         /* lane adapt2 (nn2b2 W1, held arrays): the arrays listed in prhs[18] (1-based positions in the block: a model's
@@ -2199,6 +2227,7 @@ static void cmd_call_rich(ML_ARGS) {
         plhs[4] = mxCreateCellMatrix(1, 0);
         plhs[5] = mxCreateDoubleMatrix(1, 0, mxREAL);
     }
+    ml_warn_noticed(family, state);
 }
 
 /* 'new_block', estimator, keys, values, types, array_keys, arrays, X, held_positions -> [handle (int64), family, held
@@ -2265,24 +2294,39 @@ static void cmd_new_block(ML_ARGS) {
 }
 
 /* 'notices', handle, family -> [texts (cell row), categories]: the warnings a fit left, in Python's order. */
-static void cmd_notices(ML_ARGS) {
-    (void)nlhs;
-    ML_NEED(3);
-    int64_t state = ml_i64(prhs[1], "handle"), family = ml_i64(prhs[2], "family");
+/* The warnings the state holds (mojolearn_estimator_notice), as a cell row of texts and a row of categories. */
+static void ml_notices_of(int64_t family, int64_t state, mxArray **texts, mxArray **cats) {
     int64_t count = 0;
     ML_CHECK("estimator_notice", ml_estimator_notice(family, state, -1, NULL, 0, NULL, NULL, &count));
     if (count < 0 || count > 1000000) ml_fail("mojolearn: the state answered %lld warnings", (long long)count);
-    plhs[0] = mxCreateCellMatrix(1, (mwSize)count);
-    plhs[1] = mxCreateDoubleMatrix(1, (mwSize)count, mxREAL);
+    *texts = mxCreateCellMatrix(1, (mwSize)count);
+    *cats = mxCreateDoubleMatrix(1, (mwSize)count, mxREAL);
     for (int64_t i = 0; i < count; i++) {
         int64_t length = 0, category = 0;
         int64_t rc = ml_estimator_notice(family, state, i, NULL, 0, &length, &category, NULL);
         char *text = (char *)mxMalloc((size_t)(length > 0 ? length : 0) + 1);
         if (rc == 0) rc = ml_estimator_notice(family, state, i, text, length + 1, &length, &category, NULL);
         if (rc != 0) ml_raise_core("estimator_notice", rc);
-        mxSetCell(plhs[0], (mwIndex)i, ml_str(text, (size_t)length));
-        mxGetPr(plhs[1])[i] = (double)category;
+        mxSetCell(*texts, (mwIndex)i, ml_str(text, (size_t)length));
+        mxGetPr(*cats)[i] = (double)category;
     }
+}
+
+static void cmd_notices(ML_ARGS) {
+    (void)nlhs;
+    ML_NEED(3);
+    int64_t state = ml_i64(prhs[1], "handle"), family = ml_i64(prhs[2], "family");
+    ml_notices_of(family, state, &plhs[0], &plhs[1]);
+}
+
+/* adapters3 (wire6 W6-2): at the END of a command whose call answered MOJOLEARN_NOTICED (every output already set, any
+ * RESULT already read and released), the state's warnings raised through +mojolearn/Model.m `warn`; nothing otherwise. */
+static void ml_warn_noticed(int64_t family, int64_t state) {
+    if (!g_noticed) return;
+    g_noticed = 0;
+    mxArray *args[2];
+    ml_notices_of(family, state, &args[0], &args[1]);
+    mexCallMATLAB(0, NULL, 2, args, "mojolearn.Model.warn");
 }
 
 /* ---- attributes ------------------------------------------------------------------------------------------------ */
