@@ -485,8 +485,13 @@ def _gene_positions(arr: _Arr, genes: Int) raises -> List[Int]:
 def _value(call: _CallP, at: Int) raises -> SchemaValue:
     if call[].values == 0 or at >= call[].value_count:
         return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    ref values = MutPointer[List[SchemaValue], MutUntrackedOrigin](unsafe_from_address=call[].values)[]
-    return values[at].copy()
+    # lane rt3 (smoke a81d6963ca p3nnscvi exit 139 at "fit_transform returned; latent query", the first query of the
+    # part): `call.values` is the address of the FINALS' first element (core/member_host_door.mojo:2163, 1444, 3339:
+    # `Int(read.finals.unsafe_ptr())`; sequence/sequential_member_args.mojo `seq_value_at` reads it so); this read
+    # took that address as a List[SchemaValue] struct and indexed through its first words as a data pointer
+    ref value = MutPointer[SchemaValue, MutUntrackedOrigin](unsafe_from_address=call[].values + at * size_of[
+        SchemaValue]())[]
+    return value.copy()
 
 
 def _refuse_given(call: _CallP, names: List[String], ats: List[Int], method: String) raises:

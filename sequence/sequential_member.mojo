@@ -922,7 +922,13 @@ def _transform(slot: _SlotP, call: _CallP) raises:
         # (autograd/sequential_compile_admit.mojo SEQ_PG_MARK), decoded once here; resolved against the program's
         # tensors once per program rebuild (`_fit_scalars_into`), never per step
         seq_compile_groups_decode(words, slot[].pg_layers, slot[].pg_names, slot[].pg_no_decay, slot[].pg_words)
-        words.resize(SEQ_COMPILE_WORDS, 0.0)
+        # lane rt3 (smoke a81d6963ca mixed_precision: grad_scaler_state_ "no attribute" after a scaled fit, every
+        # optimizer): the stored words keep compile's mixed-precision words, which follow SEQ_COMPILE_WORDS and come
+        # before the groups' (autograd/sequential_compile_admit.mojo `seq_compile_amp_at`, `seq_compile_groups_decode`
+        # base); the resize to SEQ_COMPILE_WORDS dropped them, so `_fit_scalars_into` gave the fit no AMP words (the
+        # fit ran unscaled) and the attribute and the checkpoint saw no scaler
+        var kept_words = SEQ_COMPILE_WORDS + (NN_AMP_WORDS if seq_compile_amp_at(words) >= 0 else 0)
+        words.resize(kept_words, 0.0)
         slot[].compiled = words^
         slot[].groups = List[Float64]()
         _changed(slot)

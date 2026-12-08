@@ -1341,8 +1341,18 @@ def _hw_raw_import(slot: _SlotP, call: _CallP) raises:
             or len(slot[].b2) != 4 * b or len(slot[].i32) != 2 * b):
         raise Error("member ABI: an imported ExponentialSmoothing state needs its scalars, series, components, "
             + "statistics and flags, of the sizes its scalars give")
+    # lane rt3 (2026-12-08; smoke a81d6963ca: parallel_forecasting.predict_exponential_smoothing exit 139 in verify
+    # serial 838 and function_smoke case 27): the merge of wire-core2 called `_drop_results` HERE, after the blocks
+    # above were copied in, which emptied the series, components (b1), statistics (b2) and flags (i32) just imported;
+    # the series twin's predict then read 3 * (n - period) * b components from an empty list (`_hw_steps`, a null
+    # read in tsa_hw_forecast_run). As `_hw_restore`: the resident copy of an earlier fit goes, the other kinds'
+    # lists go, the imported ones stay.
     _release_resident(slot, call)
-    _drop_results(slot)
+    slot[].b3 = List[Float32]()
+    slot[].b4 = List[Float32]()
+    slot[].b5 = List[Float32]()
+    slot[].b6 = List[Float32]()
+    slot[].i64 = List[Int64]()
     slot[].batch = b
     slot[].n = n
     slot[].width = period

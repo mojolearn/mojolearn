@@ -966,11 +966,13 @@ def _array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arrays: I
     var variadic = len(declared) > 0 and declared[len(declared) - 1].variadic
     var fixed = len(declared) - (1 if variadic else 0)
     # which declared array each given entry is (positional or by name), the entries of each fixed array
+    # (an entry named by block keyword b is recorded as fixed + 1 + b: its slot is the variadic list's, `fixed`)
     var slot_of = List[Int](length=n, fill=-1)
     var given_at = List[Int](length=fixed, fill=-1)
     var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
     for i in range(n):  # small-loop(the arrays of one call)
         var slot = -1
+        var item = -1  # the block keyword naming this entry (-1: a declared array's entry)
         if keys == 0:
             slot = i if i < fixed else (fixed if variadic else -1)
             if slot < 0:
@@ -990,6 +992,7 @@ def _array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arrays: I
                 for b in range(len(method.block_items)):  # small-loop(the method's block keywords: one to three)
                     if method.block_items[b] == name:
                         slot = fixed
+                        item = b
                         break
             if slot < 0:
                 if method.arrays_unknown_text.byte_length() > 0:
@@ -999,19 +1002,26 @@ def _array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arrays: I
                 raise Error("TypeError: " + what + "() got multiple values for array '" + name + "'")
         if slot < fixed:
             given_at[slot] = i
-        slot_of[i] = slot
+        slot_of[i] = slot if item < 0 else fixed + 1 + item
     for j in range(fixed):  # small-loop(the method's declared arrays)
         var at = given_at[j]
         var absent = at < 0 or MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)[at] == 0
         if absent and not declared[j].optional:
             raise Error("TypeError: " + what + "() missing 1 required positional argument: '" + declared[j].name + "'")
-    # the block in the declared order: the fixed arrays, then the variadic ones in the caller's order
+    # the block in the declared order: the fixed arrays, then the variadic ones in the caller's order, then each block
+    # keyword's entries in the method's block-keyword order (lane rt3: the member reads its block in that order,
+    # autograd/session_member.mojo `_program_fit`: "the inputs, then targets when given, then the validation inputs,
+    # then validation_targets"; a caller naming `targets` before its inputs had them read as the inputs)
     var order = List[Int]()
     for j in range(fixed):  # small-loop(the method's declared arrays)
         order.append(given_at[j])
     for i in range(n):  # small-loop(the arrays of one call)
         if slot_of[i] == fixed and variadic:
             order.append(i)
+    for b in range(len(method.block_items)):  # small-loop(the method's block keywords: one to three)
+        for i in range(n):  # small-loop(the arrays of one call)
+            if slot_of[i] == fixed + 1 + b:
+                order.append(i)
     var data_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)
     var shape_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=shapes)
     var same = keys == 0 and len(order) == n
