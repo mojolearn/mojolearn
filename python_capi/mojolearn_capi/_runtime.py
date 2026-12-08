@@ -222,9 +222,164 @@ def _open(path):
         raise _load_error("cannot open %s: %s" % (path, e)) from None
 
 
+# ---- host and ROCm guards (lane old-python-core r2 F3; the old package's bindings/mojolearn/_host_guard.py and
+# _rocm_runtime.py). Both run once, at import, before the core library is opened; loader glue, no computation.
+
+#: x86-64-v3 as /proc/cpuinfo names it (`abm` carries LZCNT, `pni` is SSE3, `bmi1` is BMI)
+_X86_64_V3 = ("avx", "avx2", "bmi1", "bmi2", "f16c", "fma", "abm", "movbe", "xsave", "popcnt", "sse4_1", "sse4_2",
+              "ssse3", "pni", "cx16")
+_MIN_PYTHON = (3, 10)
+
+
+def _host_check():
+    """Refuse, with an ImportError, a host the compiled library cannot run on: a library executing an instruction the
+    CPU lacks dies by SIGILL with no Python traceback. The Linux libraries are built for x86-64-v3, so a CPU without
+    those features is refused here. Reads the first `flags` line of /proc/cpuinfo and nothing else; an unreadable
+    /proc/cpuinfo is not a refusal (containers may hide it)."""
+    if sys.version_info[:2] < _MIN_PYTHON:
+        raise ImportError(f"Mojolearn needs Python {_MIN_PYTHON[0]}.{_MIN_PYTHON[1]} or newer; this is "
+                          f"{sys.version_info[0]}.{sys.version_info[1]}")
+    if not sys.platform.startswith("linux") or os.uname().machine.lower() not in ("x86_64", "amd64"):
+        return
+    try:
+        with open("/proc/cpuinfo", encoding="ascii", errors="replace") as fh:
+            for line in fh:  # driver-loop: over /proc/cpuinfo's lines up to the first flags line
+                if line.startswith("flags"):
+                    flags = set(line.partition(":")[2].split())
+                    break
+            else:
+                return
+    except OSError:
+        return
+    missing = [f for f in _X86_64_V3 if f not in flags]
+    if missing:
+        raise ImportError("Mojolearn's Linux files are built for x86-64-v3 CPUs (AVX2, FMA, BMI2, F16C, MOVBE); "
+                          "this CPU lacks " + ", ".join(missing) + ". Running them would stop the process with an "
+                          "illegal instruction, so the import is refused.")
+
+
+#: The bare names the Mojo / MAX runtime passes to dlopen, in dependency order (HIP needs HSA). Changing these means
+#: the runtime changed what it loads.
+_ROCM_RUNTIME_NAMES = ("libhsa-runtime64.so", "libamdhip64.so")
+#: Set to 0 to skip the ROCm single-runtime step (diagnosis only: the two-copy failure then comes back at the first
+#: device use).
+_ROCM_ENV_SWITCH = "MOJOLEARN_ROCM_SINGLE_RUNTIME"
+
+
+class RocmRuntimeConflict(LibraryError):
+    """torch (or another library) loaded a HIP runtime that the Mojo runtime would not reuse, so the first device use
+    would map a second copy."""
+
+
+def _rocm_stem(name):
+    # "libamdhip64.so" -> "libamdhip64"; also matches hashed wheel copies ("libamdhip64-1a2b3c4d.so.7", auditwheel)
+    return name.split(".so", 1)[0]
+
+
+def _rocm_loaded_copies():
+    """{stem: [real paths]} of the ROCm runtime files mapped into this process (/proc/self/maps)."""
+    stems = [_rocm_stem(n) for n in _ROCM_RUNTIME_NAMES]
+    out = {s: [] for s in stems}
+    try:
+        with open("/proc/self/maps") as fh:
+            lines = fh.read().splitlines()
+    except OSError:
+        return out
+    for line in lines:  # driver-loop: over the files mapped into this process (loader glue)
+        parts = line.split(None, 5)
+        path = parts[5] if len(parts) == 6 else ""
+        if not path.startswith("/"):
+            continue
+        base = os.path.basename(path)
+        for s in stems:  # driver-loop: over the two runtime names
+            if base == s + ".so" or base.startswith(s + ".so.") or base.startswith(s + "-"):
+                real = os.path.realpath(path)
+                if real not in out[s]:
+                    out[s].append(real)
+    return out
+
+
+def _rocm_conf_dirs(path, seen):
+    """Directories listed in an ld.so.conf file, following `include` globs."""
+    import glob
+    dirs = []
+    if path in seen:
+        return dirs
+    seen.add(path)
+    try:
+        with open(path) as fh:
+            lines = fh.read().splitlines()
+    except OSError:
+        return dirs
+    for raw in lines:  # driver-loop: over ld.so.conf's lines
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        if line.startswith("include"):
+            for inc in sorted(glob.glob(line.split(None, 1)[1].strip())):  # driver-loop: over the conf includes
+                dirs += _rocm_conf_dirs(inc, seen)
+        else:
+            dirs.append(line)
+    return dirs
+
+
+def _rocm_locate(name):
+    """The file a bare-name dlopen of `name` would most likely open, or None (glibc's order without the caller's
+    RPATH: LD_LIBRARY_PATH, ld.so.conf, the defaults). Opens nothing; a copy already mapped counts as found."""
+    dirs = [d for d in os.environ.get("LD_LIBRARY_PATH", "").split(":") if d]
+    dirs += _rocm_conf_dirs("/etc/ld.so.conf", set())
+    dirs += ["/lib64", "/usr/lib64", "/lib", "/usr/lib", "/lib/x86_64-linux-gnu", "/usr/lib/x86_64-linux-gnu"]
+    for d in dirs:  # driver-loop: over the search directories
+        p = os.path.join(d, name)
+        if os.path.exists(p):
+            return os.path.realpath(p)
+    mapped = _rocm_loaded_copies().get(_rocm_stem(name))
+    return mapped[0] if mapped else None
+
+
+def _rocm_single_runtime():
+    """Make the Mojo runtime and any other HIP user in this process share one HIP and one HSA runtime (the runtime
+    opens them by bare name at the first device use; two copies cannot share a process: "Failed to initialize HSA
+    runtime", or an abort in hip.cpp at the next fat binary registration). Nothing loaded yet: load, by the same bare
+    names, the copies the runtime would load, so a later `import torch` reuses them. Already loaded (torch imported
+    first): ask glibc with RTLD_NOLOAD whether the bare name reaches that object; if not, refuse at import with the
+    loaded path and the two setups that work. Once, at import, for an AMD column (a gfx library) on Linux."""
+    if os.environ.get(_ROCM_ENV_SWITCH, "1").strip().lower() in ("0", "false", "no", "off"):
+        return
+    copies = _rocm_loaded_copies()
+    conflicts = []
+    for name in _ROCM_RUNTIME_NAMES:  # driver-loop: over the two runtime names
+        have = copies[_rocm_stem(name)]
+        if not have:
+            try:
+                ctypes.CDLL(name)  # a missing file is left to the runtime's own error at the first device use
+            except OSError:
+                pass
+            continue
+        try:
+            ctypes.CDLL(name, mode=os.RTLD_NOLOAD | os.RTLD_LAZY)
+        except OSError:
+            conflicts.append((name, have, _rocm_locate(name)))
+    if not conflicts:
+        return
+    lines = ["mojolearn: this process already has a ROCm runtime loaded (usually by `import torch`) that the Mojo "
+             "runtime would not reuse; its first GPU call would load a second copy, and two HIP or HSA runtimes "
+             "cannot share a process."]
+    for name, have, would in conflicts:  # driver-loop: over at most two runtime names
+        lines.append(f"  {name}: loaded {', '.join(have)}; the Mojo runtime would open {would or 'nothing found'}")
+    lib_dir = os.path.dirname(conflicts[0][1][0])
+    lines += ["Either of these works:",
+              "  1. import mojolearn before torch, so torch reuses the runtime mojolearn loads; or",
+              f"  2. start Python with LD_LIBRARY_PATH={lib_dir}:$LD_LIBRARY_PATH so both use the copy already loaded.",
+              f"{_ROCM_ENV_SWITCH}=0 skips this check (the second copy then fails at the first fit)."]
+    raise RocmRuntimeConflict("\n".join(lines))
+
+
 def _load():
     """The core library of the chosen column, its two Mojo runtime libraries opened FIRST by full path (the core names
-    them as @rpath / DT_NEEDED entries, which then match the images already loaded, as the Julia adapter does)."""
+    them as @rpath / DT_NEEDED entries, which then match the images already loaded, as the Julia adapter does). The
+    host check and, for an AMD column on Linux, the ROCm single-runtime step run first, once."""
+    _host_check()
     here = os.path.dirname(os.path.abspath(__file__))
     libdir = os.environ.get("MOJOLEARN_LIB_DIR") or os.path.join(here, "lib")
     rtdir_given = os.environ.get("MOJOLEARN_RUNTIME_LIB_DIR")
@@ -233,6 +388,8 @@ def _load():
     if not _LIB_NAME.match(name):
         raise _load_error("MOJOLEARN_LIB_NAME %r is not a core library name (mojolearn_core, or "
                           "mojolearn_core_<target>_<identical|fast>)" % name)
+    if "_gfx" in name and sys.platform.startswith("linux"):
+        _rocm_single_runtime()  # before the Mojo runtime libraries and the core library are opened
     runtime = []
     for rt in ("libKGENCompilerRTShared", "libAsyncRTMojoBindings"):
         path = os.path.join(rtdir, rt + _ext())
