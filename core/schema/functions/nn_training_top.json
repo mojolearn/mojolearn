@@ -45,7 +45,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "loss", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Python's float (float64, rank 0) under 'mean' / 'sum'; the (N,) float32 per-row losses under 'none'."},
+        {"name": "loss", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "A float64 scalar under 'mean' / 'sum'; the (N,) float32 per-row losses under 'none'."},
         {"name": "dlogits", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(N, V); only with return_grad."}
       ],
       "conformance": {"refusal": {"param": "reduction", "kind": "str", "value": "avg", "text": "ValueError: cross_entropy reduction must be 'none', 'sum' or 'mean'"}}

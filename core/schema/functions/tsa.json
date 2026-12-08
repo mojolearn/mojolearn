@@ -64,7 +64,7 @@
          "stage": "fit", "value": "int", "doc": "Seasonal differencing applied before the test."},
         {"name": "d_max", "type": "number", "truncate": true, "default": null, "none": -1, "pack": {"int": 5}, "text_read": "int",
          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
-         "stage": "fit", "value": "int|None", "doc": "Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D (checked by the entry, in the door's words)."},
+         "stage": "fit", "value": "int|None", "doc": "Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D."},
         {"name": "s", "type": "number", "truncate": true, "default": 0, "pack": {"int": 4}, "text_read": "int",
          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
          "stage": "fit_data", "value": "int", "doc": "Seasonal period."},

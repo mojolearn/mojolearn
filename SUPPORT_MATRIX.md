@@ -23,6 +23,32 @@ match the packaged code.
 
 CPython 3.10, 3.11, 3.12, 3.13 and 3.14 on both wheels.
 
+## Language packages
+
+The core library, `libmojolearn_core`, serves 433 estimators and 540 functions through a C interface
+(`capi/mojolearn_core.h`). One library file serves one device and one numeric mode:
+
+| Library | Device | Mode |
+|---|---|---|
+| `libmojolearn_core` | CPU (macOS arm64, Linux x86-64) | `identical` |
+| `libmojolearn_core_metal_identical`, `_metal_fast` | Apple GPU | `identical`, `fast` |
+| `libmojolearn_core_sm_80_*`, `_sm_89_*` | NVIDIA GPU | `identical`, `fast` |
+| `libmojolearn_core_gfx942_*` | AMD GPU (MI300X, MI325X) | `identical`, `fast` |
+
+| Language | Package | Minimum version |
+|---|---|---|
+| C | `capi/` | a C compiler |
+| C++ | `cpp/` | C++17 |
+| R | `r/mojolearn` | R 4.0 |
+| Rust | `rust/` | Rust 1.77 |
+| Go | `go/mojolearn` | Go 1.21 |
+| Julia | `julia/Mojolearn.jl` | Julia 1.9 |
+| Mojo | `mojo_api/` | the Mojo toolchain the library is built with |
+| MATLAB and GNU Octave | `matlab/mojolearn` | Octave 7 |
+| Python over the C library | `python_capi/` | Python 3.10 |
+
+Each generated package lists, at the top of its generated files, any name it does not offer and why.
+
 ## Supported devices
 
 The installation requirements above apply to the current wheel.
@@ -51,11 +77,17 @@ The installation requirements above apply to the current wheel.
 |---|---|---|
 | Trees: gradient boosting, random forests, extra trees | `fast` | `fast` |
 | Classical ML: clustering, neighbors, decomposition, linear and kernel models, SVM, Gaussian processes, mixtures, preprocessing, metrics, time series, manifold learning, linear algebra | `fast` | `fast` |
-| Neural blocks: transformer, Mamba, embedding, training primitives | `fast` | `fast` |
-| Byte language model, `CausalLM` | `fast` | `identical` |
+| Neural blocks: transformer, Mamba, embedding, training primitives, MLP inference sessions | `fast` | `fast` |
+| Byte-level language-model training | `fast` | `fast` |
+| Byte-level language-model inference, `CausalLM` | `fast` | `identical` |
 
 `device='cpu'` runs `identical`. On a CPU-only Linux installation, a request
 for `fast` uses the identical kernels.
+
+Options refused only to keep the same-bits guarantee are refused in
+`identical`; `fast` accepts them wherever it has a kernel, including the
+multi-GPU drivers. What `fast` accepts and what it still refuses is listed in
+[Numeric modes](https://docs.mojolearn.org/user_guide/numeric_modes.html#refusals).
 
 Select a process mode with `mojolearn.set_numeric_mode(...)` or the
 `MOJOLEARN_NUMERIC_MODE` environment variable. Estimators that accept

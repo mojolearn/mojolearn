@@ -30,7 +30,7 @@
          "doc": "Compute variance_ and confidence_interval_ (empty arrays when False: Python then has no such attributes)."},
         {"name": "alpha", "type": "number", "default": 0.05, "pack": {"word": 1}, "text_read": "float",
          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
-         "stage": "fit", "value": "float", "doc": "The band covers the cumulative incidence with level 1 - alpha (0 < alpha <= 1, checked after the data, as the door)."},
+         "stage": "fit", "value": "float", "doc": "The band covers the cumulative incidence with level 1 - alpha (0 < alpha <= 1, checked at fit after the data)."},
         {"name": "seed", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Accepted for lifelines compatibility and fixed: nothing is drawn."}
       ],
       "methods": [

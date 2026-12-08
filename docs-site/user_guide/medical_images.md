@@ -2,8 +2,9 @@
 
 `mojolearn.adapters.medimage` reads NIfTI volumes and DICOM series into the arrays that Mojolearn's
 convolution layers and `UNet` take, and writes predicted masks back so that they line up with the scan in a
-viewer. nibabel and pydicom decode the files. Each array keeps its file's orientation, spacing and header
-next to it.
+viewer. In the Python package, nibabel and pydicom decode the files; the other language packages use the core
+library's own readers and writers (see [Formats](#formats)). Each array keeps its file's orientation, spacing
+and header next to it.
 
 In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
@@ -47,6 +48,25 @@ scan = medimage.read_image("CT_series/")
 labels = medimage.predict_labels(model, scan.array)
 medimage.write_mask(labels, scan, "CT_series_seg/")
 ```
+
+## Formats
+
+The core library reads and writes these formats itself. Its `read_image`, `read_mask`, `read_pairs`,
+`write_nifti`, `write_dicom` and `write_mask` have the same names and arguments in every language package (see
+[Language packages](language_packages.md)):
+
+| Format | Read | Written |
+|---|---|---|
+| NIfTI (`.nii`, `.nii.gz`, or a `.hdr` / `.img` pair) | yes | yes |
+| Analyze (`.hdr` / `.img` pair) | yes | yes, for an image read from Analyze |
+| FreeSurfer MGH (`.mgh`, `.mgz`) | yes | yes |
+| Philips PAR/REC (`.par` / `.rec`) | yes | as NIfTI |
+| DICOM, uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) | yes | yes, in the source's transfer syntax |
+| DICOM, RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless, JPEG-LS (lossless and near-lossless) | yes | as Explicit VR Little Endian |
+
+DICOM files compressed with JPEG 2000 are refused with an error that says so. Voxel values are the file's after
+its rescale slope and intercept, as float32. A written label map keeps the image's affine and header, so a
+viewer overlays it on the scan.
 
 ## Arrays and geometry
 

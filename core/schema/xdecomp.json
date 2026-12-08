@@ -859,7 +859,7 @@
          "stage": "fit_xy", "value": "float", "doc": "Ridge shrinkage of the transform."},
         {"name": "callback", "type": "ignored", "default": null,
          "kind_texts": ["", "", "", "", ""],
-         "stage": "fit", "value": "None", "doc": "Accepted; never called (the Python door never reads it)."},
+         "stage": "fit", "value": "None", "doc": "Accepted and not used."},
         {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""],
          "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; the work runs on every core."},
         {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""],
