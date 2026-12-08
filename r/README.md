@@ -103,6 +103,9 @@ integers. Per call:
   core/member_convert.mojo, once, over the host's cores): a predict, a transform, a fit output (KMeans' training
   labels for `fit_predict` / `kmeans_fit`), and `attribute()` (`centers()`, `coef()`). No copy is made in the glue.
 - `mojolearn_save_state()` copies each block's bytes once into a raw vector (`mojolearn_member_export` per block).
+- Complex arrays: R has only complex128, so a complex64 result comes back widened exactly (no rounding is added by
+  the adapter), and a complex input to a parameter that takes complex64 is passed as complex128 and rounded once to
+  complex64 in the core, by the core's rule.
 
 No conversion is done per row or per element in R code or in the glue.
 
