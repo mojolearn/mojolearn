@@ -251,12 +251,16 @@ def _propensity(a: WP, q: WP) raises -> Int:
     the default model's new state)."""
     var who = String("LogisticRegressionPropensityModel")
     var handle = q[_I_MODEL]
+    # the given model's member state, read at its class check and used below (care-trees-stats: the state table was
+    # searched a second time for the same handle after the checks)
+    var state = 0
     if handle != 0:
         # the class check (causal_ipw_door.mojo:166-168): a LogisticRegressionPropensityModel state of this library
         var entry = member_state_find(handle)
         if entry[].family != MEMBER_FAMILY_CAUSAL or entry[].record.kind != CAUSAL_KIND_PROPENSITY:
             raise Error("TypeError: compute_propensity_score: p_model must be None or a mojolearn "
                         + "LogisticRegressionPropensityModel (got " + entry[].record.name + ")")
+        state = entry[].state
     if q[_I_CALIBRATE] != 0:
         raise Error("NotImplementedError: compute_propensity_score: calibrate_p=True (an isotonic calibration of the "
                     + "scores) is not available; pass calibrate_p=False")
@@ -270,7 +274,8 @@ def _propensity(a: WP, q: WP) raises -> Int:
     try:
         # the model's `logit_spec`, `logit_member` and `clip_pair`, in the door's order and words (the admission read
         # them when the model was made: causal/causal_member.mojo `causal_propensity_spec`)
-        var state = member_state_find(handle)[].state
+        if made:
+            state = member_state_find(handle)[].state
         var settings = causal_propensity_spec(state)
         ref spec = settings[0]
         var lo = settings[1]
