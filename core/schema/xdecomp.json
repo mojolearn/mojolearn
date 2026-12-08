@@ -172,7 +172,7 @@
         {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of components."},
         {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of iterations run."},
         {"name": "reconstruction_err_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The beta divergence between X and W @ H."},
-        {"name": "fit_loop_", "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (core/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
+        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (core/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -378,7 +378,7 @@
         {"name": "whitening_", "block": "FAMILY+2", "shape": "[c,d]", "dtype": "F32", "doc": "The whitening matrix (whitening only)."},
         {"name": "mean_", "block": "FAMILY+3", "shape": "[d]", "dtype": "F32", "doc": "Per-feature mean (whitening only)."},
         {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of iterations run."},
-        {"name": "fit_loop_", "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (core/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
+        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (core/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -451,7 +451,7 @@
         {"name": "mean_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "Per-feature mean."},
         {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of EM iterations run."},
         {"name": "loglike_", "block": "SCALARS", "stride": [4, 1], "shape": "[k]", "dtype": "F64", "note": "lane P3-M-XDEC: the EM log-likelihoods the member keeps after its four head scalars (core/xdecomp_member.mojo FactorAnalysis blocks), the list the Python door publishes at fit", "doc": "The log-likelihood at each EM iteration."},
-        {"name": "fit_loop_", "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (core/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
+        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (core/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -1489,7 +1489,7 @@
         {"name": "item_factors", "block": "FAMILY+1", "shape": "[d,f]", "dtype": "F32", "doc": "The item factors."},
         {"name": "item_factors_", "block": "FAMILY+1", "shape": "[d,f]", "dtype": "F32", "doc": "The item factors (scikit-learn style name)."},
         {"name": "training_loss_", "block": "FAMILY+4098", "shape": "[k]", "dtype": "F64", "note": "lane P3-M-XDEC: the losses recorded after the six head scalars (core/xdecomp_member.mojo XDECOMP_BLOCK_ALS_LOSS), refused as Python's missing attribute without calculate_training_loss", "doc": "The training loss after each sweep (with `calculate_training_loss`)."},
-        {"name": "fit_loop_", "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (core/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."}
+        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (core/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."}
       ]
     }
   ],

@@ -387,6 +387,7 @@
         },
         {
           "name": "fit_loop_",
+          "container": "tuple", "item_types": ["int", "float"],
           "block": "FAMILY+6",
           "shape": "[2]",
           "dtype": "F64",

@@ -649,7 +649,7 @@
         {"name": "label_distributions_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "Class distribution of each training row."},
         {"name": "transduction_", "block": "FAMILY+2", "codes_as_labels": true, "shape": "[n]", "dtype": "labels", "doc": "Label assigned to each training row."},
         {"name": "n_iter_", "block": "FAMILY+3", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
-        {"name": "fit_loop_", "block": "FAMILY+4", "shape": "[2]", "dtype": "F64", "note": "lane M-XNB: the member's LP_BLOCK_LOOP (core/xneighbors_member.mojo, by name), the door's FitLoop pair (bindings/xneighbors_public_door.mojo `_lp_pack_views`: `fit_loop_` = (n_iter_, milliseconds)); absent after an import, refused in the member's words.", "doc": "The iterations run and the propagation loop's milliseconds."},
+        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+4", "shape": "[2]", "dtype": "F64", "note": "lane M-XNB: the member's LP_BLOCK_LOOP (core/xneighbors_member.mojo, by name), the door's FitLoop pair (bindings/xneighbors_public_door.mojo `_lp_pack_views`: `fit_loop_` = (n_iter_, milliseconds)); absent after an import, refused in the member's words.", "doc": "The iterations run and the propagation loop's milliseconds."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
@@ -730,7 +730,7 @@
         {"name": "label_distributions_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "Class distribution of each training row."},
         {"name": "transduction_", "block": "FAMILY+2", "codes_as_labels": true, "shape": "[n]", "dtype": "labels", "doc": "Label assigned to each training row."},
         {"name": "n_iter_", "block": "FAMILY+3", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
-        {"name": "fit_loop_", "block": "FAMILY+4", "shape": "[2]", "dtype": "F64", "note": "lane M-XNB: the member's LP_BLOCK_LOOP (core/xneighbors_member.mojo, by name), the door's FitLoop pair (bindings/xneighbors_public_door.mojo `_lp_pack_views`: `fit_loop_` = (n_iter_, milliseconds)); absent after an import, refused in the member's words.", "doc": "The iterations run and the propagation loop's milliseconds."},
+        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+4", "shape": "[2]", "dtype": "F64", "note": "lane M-XNB: the member's LP_BLOCK_LOOP (core/xneighbors_member.mojo, by name), the door's FitLoop pair (bindings/xneighbors_public_door.mojo `_lp_pack_views`: `fit_loop_` = (n_iter_, milliseconds)); absent after an import, refused in the member's words.", "doc": "The iterations run and the propagation loop's milliseconds."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
     },
