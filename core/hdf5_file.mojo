@@ -110,8 +110,7 @@ struct H5File(Movable):
     """One HDF5 file read whole (module note). `so` / `sl` the sizes of offsets and lengths; `base` the base address
     (absolute byte of address 0); `root` the root group's object header (absolute); `root_btree` / `root_heap` the
     symbol table a version 0 / 1 superblock caches for the root group (H5_UNDEF when none); `types` the datatype
-    arena; `gcol_slot` the global heap collections indexed so far (absolute address -> slot of `gcol_objects`, each
-    slot [absolute data offset, size] per object index, -1 for an absent index)."""
+    arena (every datatype message parsed once, its index kept by the object that holds it)."""
     var path: String
     var data: List[UInt8]
     var version: Int
@@ -122,8 +121,6 @@ struct H5File(Movable):
     var root_btree: Int
     var root_heap: Int
     var types: List[H5Type]
-    var gcol_address: List[Int]
-    var gcol_objects: List[List[Int]]
 
     def __init__(out self, var path: String, var data: List[UInt8]):
         self.path = path^
@@ -136,8 +133,6 @@ struct H5File(Movable):
         self.root_btree = H5_UNDEF
         self.root_heap = H5_UNDEF
         self.types = List[H5Type]()
-        self.gcol_address = List[Int]()
-        self.gcol_objects = List[List[Int]]()
 
     def need(self, at: Int, count: Int, what: String) raises:
         """Refused when bytes [at, at + count) are not all in the file (a structure cut short or an address past
