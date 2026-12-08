@@ -85,6 +85,7 @@ from std.python import Python, PythonObject
 from bindings.member_fit_notices_pack import member_fit_notices_raise, member_fit_notices_raise_with
 from bindings.member_xneighbors_boundary_door import xneighbors_kind_reads_marker, xneighbors_marker_index
 from core.xneighbors_member import LP_MARKER_WORD
+from core.seed_u64 import seed_word_of
 from bindings.member_leaf_boundary_door import member_leaf_admit_serving_labeled, member_leaf_admit_labeled
 from bindings.member_leaf_boundary_door import (
     member_leaf_admit_serving, member_leaf_pack, member_leaf_pack_labeled, member_leaf_state,
@@ -2169,7 +2170,7 @@ def _admit_unit(model: PythonObject, fields: PythonObject, kind: Int, context: P
         var count = bag_count
         var seed = bag_seed
         words.append(Float64(count))
-        words.append(Float64(seed))
+        words.append(seed_word_of(seed))  # META_BAG_SEED (exact bits: core/seed_u64.mojo, lane seeds r2)
         _count_words(bag_samples, words)
         _count_words(bag_features, words)
         words.append(1.0 if _truthy(bootstrap, b) else 0.0)
@@ -2829,7 +2830,7 @@ def _admit_ada(fields: PythonObject, kind: Int, context: PythonObject, b: Python
     var share = boost_ada_session_choice(ada_mode, _ada_switches(ada_mode, context, b)) == "share" and member_mode == "fast"
     var words = List[Float64](capacity=11)
     words.append(Float64(count))                 # META_ADA_COUNT
-    words.append(Float64(seed))                  # META_ADA_SEED
+    words.append(seed_word_of(seed))             # META_ADA_SEED (exact bits: core/seed_u64.mojo, lane seeds r2)
     words.append(rate)                           # META_ADA_RATE
     words.append(Float64(loss_code))             # META_ADA_LOSS
     words.append(1.0 if native else 0.0)         # META_ADA_NATIVE

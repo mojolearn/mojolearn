@@ -43,6 +43,7 @@ Cost (AGENTS.md "Care"): once per construction (and once per compute_propensity_
 a handful of value reads, one route and one capability probe per nuisance model. Nothing per call or row.
 Serial by nature.
 """
+from core.seed_u64 import seed_word_of
 from core.member_abi import (
     MemberPlan, MemberCall, member_call, member_kind_capabilities, MEMBER_OP_CAPABILITIES, MEMBER_CAN_FIT,
     MEMBER_CAN_EXPORT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR,
@@ -579,7 +580,7 @@ def _dr(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], who: 
     except error:
         _keep(settings, CAUSAL_R_MINP, error)
     try:
-        words[CAUSAL_W_DR_SEED] = Float64(_seed(_final(e, keys, values, "random_state"), who))
+        words[CAUSAL_W_DR_SEED] = seed_word_of(_seed(_final(e, keys, values, "random_state"), who))  # exact bits
     except error:
         _keep(settings, CAUSAL_R_SEED, error)
     var lg = _Logit()
@@ -622,7 +623,7 @@ def _match(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], wh
         _keep(settings, CAUSAL_R_RATIO, error)
     words[CAUSAL_W_M_SHUFFLE] = 1.0 if _truthy(_final(e, keys, values, "shuffle")) else 0.0
     try:
-        words[CAUSAL_W_M_SEED] = Float64(_seed(_final(e, keys, values, "random_state"), who))
+        words[CAUSAL_W_M_SEED] = seed_word_of(_seed(_final(e, keys, values, "random_state"), who))  # exact bits
     except error:
         _keep(settings, CAUSAL_R_SEED, error)
     try:

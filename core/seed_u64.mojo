@@ -6,6 +6,8 @@ takes an INT in [0, 2**63) or this text: residual_dropout / its backward (traini
 seeded ops, load_control and BatchSource (autograd/session_op_admit.mojo `seed_words` / `seed64`). An adapter sends
 an int of 2**63 or more as its decimal text (WIRING: the template's value encoder). Once per call: at most 20 digits."""
 
+from std.memory import bitcast
+
 comptime SEED_TEXT_OK = 0
 comptime SEED_TEXT_NOT_A_NUMBER = 1
 comptime SEED_TEXT_OUT_OF_RANGE = 2
@@ -32,3 +34,15 @@ def seed_u64_parse(text: String, mut code: Int) -> UInt64:
             return UInt64(0)
         value = value * UInt64(10) + UInt64(d)
     return value
+
+
+def seed_word_of(seed: Int) -> Float64:
+    """An int64 seed carried EXACTLY in one Float64 word: its 64 bits (bitcast), never its value (lane seeds round 2:
+    `Float64(seed)` rounded every seed above 2^53, so two seeds drew one stream). Read back with `seed_of_word` only;
+    the word is a bit pattern, never arithmetic."""
+    return bitcast[DType.float64](Int64(seed))
+
+
+def seed_of_word(word: Float64) -> Int:
+    """The int64 seed `seed_word_of` stored."""
+    return Int(bitcast[DType.int64](word))
