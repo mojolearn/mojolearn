@@ -1169,7 +1169,7 @@ def method_forms_doc(m):
     if m.get("x_table"):
         # lane forms-c (plan.TABLE_FORM, method key x_table): the X of rows may be THE TABLE X (runtime.rs Table: a
         # `View::from(&table)`, MOJOLEARN_X_TABLE), its columns lent for the call
-        out.append("    /// X may be a [`Table`] (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as "
+        out.append("    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as "
                    "`&table`; its columns are lent for the call.")
     if m.get("x_rank4"):
         # MOJOLEARN_INPUT_X4 (capi/mojolearn_core.h): a rank-4 X passed as n x (c*h*w), C order, no steps word

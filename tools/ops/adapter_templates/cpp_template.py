@@ -137,7 +137,9 @@ RUNTIME_NAMES = {
     # lane adapt2: digest(value)'s value of any structure
     "DigestValue",
     # lane forms-a: a container output's item, the CSR record type
-    "Item", "SparseResult"}
+    "Item", "SparseResult",
+    # lane forms-c: THE TABLE X (mojolearn.hpp)
+    "Table", "TableColumn"}
 # The runtime Model's public and protected members: a generated method or accessor of the same name would hide them
 MODEL_MEMBERS = {
     "valid", "handle", "family", "estimator", "reset", "fitted_digest", "warnings", "classes_text", "attribute",
@@ -886,6 +888,11 @@ def method_forms_doc(m):
     """lane forms-a round 2 (lane wiring-core's method keys, read from the method plan): the doc lines of what the
     caller hands over; the runtime adds nothing (an Input of shape {n, c, h, w} already is n rows of c*h*w)."""
     out = []
+    if m.get("x_table"):
+        # lane forms-c (plan.TABLE_FORM, method key x_table): the X of rows may be THE TABLE X (mojolearn.hpp Table:
+        # Input(const Table &), MOJOLEARN_X_TABLE), its columns lent for the call
+        out.append("    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its "
+                   "columns are lent for the call.")
     if m.get("x_rank4"):
         out.append("    /// X may be rank 4 (n x c x h x w, a CNN's images): Input(data, {n, c, h, w}) goes as n rows of "
                    "c*h*w values in C order (MOJOLEARN_INPUT_X4).")
