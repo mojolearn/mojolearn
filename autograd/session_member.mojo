@@ -84,6 +84,7 @@ from autograd.program_entries import (
     program_fit_source,
 )
 from autograd.program_runtime import FitExtras
+from autograd.amp_scaler import AmpScaler, amp_scaler_at  # lane mixed-precision2: Program.fit(grad_scaler=)
 from autograd.autograd_program_run import program_fit_loss_kind
 from autograd.autograd_program_control_run import control_state_view
 from autograd.program_control import control_prepare, control_run
@@ -1927,6 +1928,19 @@ def _json_shapes(mut doc: JsonDoc, shapes: List[ShapeN]) -> Int:
     return out
 
 
+def _fit_grad_scaler(handle: Int) raises -> Int:
+    """lane mixed-precision2: Program.fit's grad_scaler value: the address of an ENABLED nn.GradScaler's state
+    (autograd/amp_scaler.mojo THE REGISTRY), 0 for a disabled one (torch's pass-through); anything else refused."""
+    var address = 0
+    if handle != 0:
+        address = amp_scaler_at(member_state_find(handle)[].state)
+    if address == 0:
+        raise Error("TypeError: Program.fit(grad_scaler=) takes a mojolearn.nn.GradScaler")
+    if not MutPointer[AmpScaler, MutUntrackedOrigin](unsafe_from_address=address)[].enabled:
+        return 0
+    return address
+
+
 def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
     slot: _SlotPtr, s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], sid: Int, query: Int, a: SessionArgs,
     arrays: SessionArrays, mut sink: SessionSink,
@@ -1961,6 +1975,14 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
     var explicit = _fit_parameters(a, o + 1)
     var tol_given = not a.nil(o + 8)
     var streamed = (not if_form) and not a.nil(10)
+    # lane mixed-precision2: grad_scaler (fit's final 17; fit_if takes none): an enabled nn.GradScaler's state, the
+    # loop's SCALED instance (a disabled scaler passes through: the plain fit)
+    var scaler_address = 0
+    if not if_form and not a.nil(17):
+        scaler_address = _fit_grad_scaler(a.handle_of(17))
+        if scaler_address != 0 and (streamed or tol_given or not a.nil(12) or a.integer(13, "validation", 0) > 0):
+            raise Error("NotImplementedError: Program.fit(grad_scaler=) trains arrays without source=, tol=, "
+                        + "schedule= or validation=")
     var curve = List[Float32](length=count, fill=Float32(0))
     if streamed:
         # ops_program_fit_source_py (bindings/autograd_program_pyapi_door.mojo:655)
@@ -2019,7 +2041,7 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
         var params = program_fit_parameters[E, KIND](sid, pid, otherwise, explicit[0], explicit[1])
         var branches = program_fit_native[E, KIND](sid, pid, owners^, target_owners^, kind, a.f32(o + 7,
             "huber_delta"), opt, params, count, batch, a.truthy(o + 5), seed_word,
-            FP(unsafe_from_address=Int(curve.unsafe_ptr())), condition, otherwise, tol, patience)
+            FP(unsafe_from_address=Int(curve.unsafe_ptr())), condition, otherwise, tol, patience, scaler_address)
         _fit_kept(slot, curve, branches[2], if_form, branches[0], branches[1])
         _fit_out(slot, sink)
         return

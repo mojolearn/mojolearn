@@ -115,6 +115,7 @@ from training.optimizer_public import resident_param_copy_to
 from autograd.amp_scaler import (
     AmpScaler, amp_scaler_open, amp_scaler_scale_value, amp_scaler_scale_into, amp_scaler_unscale,
     amp_scaler_step_begin, amp_scaler_step_end, amp_scaler_update, amp_scaler_tracker, amp_scaler_load,
+    amp_scaler_register, amp_scaler_unregister,
 )
 from autograd.amp_words import amp_scaler_admit
 
@@ -821,6 +822,10 @@ def _new(call: _CallPtr) raises:
         amp_scaler_open(slot.scaler, w.word(1, 65536.0), w.word(2, 2.0), w.word(3, 0.5), w.word(4, 2000.0),
                         w.word(5, 1.0) != 0.0)
         call[].state = _mint(slot^)
+        # a session's Program.fit(grad_scaler=) finds the scaler by its state word (autograd/amp_scaler.mojo THE
+        # REGISTRY); the slot never moves while it lives
+        var sp = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        amp_scaler_register(call[].state, Int(MutPointer(to=sp[].scaler)))
         return
     var name = optim_kind_name(kind)
     if _torch(kind):
@@ -2339,6 +2344,8 @@ def _optim_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_FREE:
         var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
         _close(slot)
+        if slot[].kind == OPTIM_GRAD_SCALER:
+            amp_scaler_unregister(call[].state)  # lane mixed-precision2
         _ = _lookup(call[].state, True)
         call[].state = 0
         return 0

@@ -26,6 +26,7 @@ the lists keep their capacity).
 """
 from sequence.ops import FP, Args, ld, st, mul
 from core.host_parallel import host_parallelize
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from autograd.amp_ops import (
     op_amp_unscale, op_amp_update, AMP_CELL_SCALE, AMP_CELL_FOUND, AMP_CELL_TRACKER, AMP_CELL_WORDS,
@@ -211,6 +212,59 @@ def amp_scaler_update(mut s: AmpScaler, has_new: Bool, new_scale: Float64) raise
 def amp_scaler_tracker(s: AmpScaler) -> Int:
     """_growth_tracker (a float32 value of the cell, exact to 2^24)."""
     return Int(s.cell[AMP_CELL_TRACKER])
+
+
+# ---------------------------------------------------------------- the registry (a session program's GradScaler)
+# A GradScaler handed to a session's Program.fit (autograd/session_member.mojo) is found by its member state word:
+# the optimizer member registers its scaler's address at NEW and drops it at FREE (training/optim_member.mojo). The
+# session module cannot import the optimizer member (that member imports the session's tensor table), so the two
+# meet here, in a leaf. One short locked scan a fit, never a step.
+struct AmpScalerRegistry(Defaultable, Movable):
+    var synchronization: List[Int64]
+    var states: List[Int]
+    var addresses: List[Int]
+
+    def __init__(out self):
+        self.synchronization = List[Int64](length=2, fill=0)
+        self.states = List[Int]()
+        self.addresses = List[Int]()
+
+
+comptime _REGISTRY = SharedSlot[AmpScalerRegistry, "MojolearnAmpScalerRegistryV1", 1]
+
+
+def amp_scaler_register(state: Int, address: Int) raises:
+    var r = _REGISTRY.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](r[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    r[].states.append(state)
+    r[].addresses.append(address)
+    shared_slot_unlock(lock)
+
+
+def amp_scaler_unregister(state: Int) raises:
+    var r = _REGISTRY.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](r[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    for k in range(len(r[].states)):  # small-loop(the live GradScalers of the process)
+        if r[].states[k] == state:
+            _ = r[].states.pop(k)
+            _ = r[].addresses.pop(k)
+            break
+    shared_slot_unlock(lock)
+
+
+def amp_scaler_at(state: Int) raises -> Int:
+    """The address of the live GradScaler whose member state word is `state` (0: none)."""
+    var r = _REGISTRY.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](r[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    var found = 0
+    for k in range(len(r[].states)):  # small-loop(the live GradScalers of the process)
+        if r[].states[k] == state:
+            found = r[].addresses[k]
+    shared_slot_unlock(lock)
+    return found
 
 
 def amp_scaler_load(mut s: AmpScaler, scale: Float64, growth_factor: Float64, backoff_factor: Float64,

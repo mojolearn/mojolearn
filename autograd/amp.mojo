@@ -188,43 +188,63 @@ def amp_step[E: Exec](
     """GradScaler.step(optimizer): the step's scalars (one thread, nothing on a skipped step), then op_opt's update
     unless the flag is set: two launches, nothing read back. The buffers as nn_opt_step binds them (centered RMSprop
     keeps its gradient average in s1 and its momentum buffer in s3)."""
+    amp_prepare_opt(ex, cell, cfg.kind, lr, cfg.f1, cfg.f2, cfg.f7)
+    if cfg.kind == OPT_RMSPROP and (cfg.flags & 1) != 0:
+        amp_step_gated(ex, cfg.kind, cfg.flags, lr, cfg.f1, cfg.f2, cfg.eps, cfg.wd, P, Gr, s3, s2, s1, n, cell)
+    else:
+        amp_step_gated(ex, cfg.kind, cfg.flags, lr, cfg.f1, cfg.f2, cfg.eps, cfg.wd, P, Gr, s1, s2, s3, n, cell)
+
+
+def amp_prepare_opt[E: Exec](mut ex: E, cell: FP, kind: Int, lr: Float32, f1: Float32, f2: Float32,
+                             f7: Float32) raises:
+    """GradScaler.step's prepare thread for an op_opt kind, ONCE an optimizer step (lane mixed-precision2 split it
+    from amp_step: a step over several tensors, a session program's, prepares once and gates each tensor)."""
     var p = Args()
     p.p0 = cell
-    p.i0 = cfg.kind
+    p.i0 = kind
     p.f0 = lr
-    p.f1 = cfg.f1
-    p.f2 = cfg.f2
-    p.f7 = cfg.f7
+    p.f1 = f1
+    p.f2 = f2
+    p.f7 = f7
     ex.launch[OP_AMP_PREPARE](p, 1)
+
+
+def amp_step_gated[E: Exec](
+    mut ex: E, kind: Int, flags: Int, lr: Float32, f1: Float32, f2: Float32, eps: Float32, wd: Float32, P: FP, Gr: FP,
+    b2: FP, b3: FP, b4: FP, n: Int, cell: FP,
+) raises:
+    """op_opt's update of one tensor with the cell's counter and scalars, nothing when the flag is set: one launch
+    (b2 .. b4 op_opt's p2 .. p4, as the caller binds its state)."""
     var a = Args()
     a.p0 = P
     a.p1 = Gr
-    if cfg.kind == OPT_RMSPROP and (cfg.flags & 1) != 0:
-        a.p2 = s3
-        a.p3 = s2
-        a.p4 = s1
-    else:
-        a.p2 = s1
-        a.p3 = s2
-        a.p4 = s3
+    a.p2 = b2
+    a.p3 = b3
+    a.p4 = b4
     a.p5 = cell
-    a.i0 = cfg.kind
-    a.i2 = cfg.flags
+    a.i0 = kind
+    a.i2 = flags
     a.f0 = lr
-    a.f1 = cfg.f1
-    a.f2 = cfg.f2
-    a.f3 = cfg.eps
-    a.f4 = cfg.wd
+    a.f1 = f1
+    a.f2 = f2
+    a.f3 = eps
+    a.f4 = wd
     ex.launch[OP_AMP_STEP](a, n)
 
 
 def amp_update[E: Exec](mut ex: E, cell: FP, amp: AmpConfig) raises:
     """GradScaler.update(): the scale's rule (one thread), the flag cleared."""
+    amp_update_with(ex, cell, amp.growth_factor, amp.backoff_factor, amp.growth_interval)
+
+
+def amp_update_with[E: Exec](mut ex: E, cell: FP, growth_factor: Float32, backoff_factor: Float32,
+                             growth_interval: Int) raises:
+    """GradScaler.update() with the factors given (a GradScaler object's, lane mixed-precision2)."""
     var a = Args()
     a.p0 = cell
-    a.f0 = amp.growth_factor
-    a.f1 = amp.backoff_factor
-    a.i0 = amp.growth_interval
+    a.f0 = growth_factor
+    a.f1 = backoff_factor
+    a.i0 = growth_interval
     ex.launch[OP_AMP_UPDATE](a, 1)
 
 
