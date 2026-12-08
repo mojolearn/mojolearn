@@ -523,6 +523,10 @@ def amp_half_plan_key(session: Int, kind: Int, stop: Int, rows: Int):
     if session == 0:
         return
     var s = AmpSessionRef(unsafe_from_address=session)
+    # reread (2026-12-08): the lists the session holds are an earlier key's until amp_half_close gives this step's
+    # back; a step that raises before its close, or whose plan stayed off (no half Linear: close keeps nothing), must
+    # not leave the old lists marked kept under the new key
+    s[].plan_ok = False
     s[].plan_kind = kind
     s[].plan_stop = stop
     s[].plan_rows = rows
