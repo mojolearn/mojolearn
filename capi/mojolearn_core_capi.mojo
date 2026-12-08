@@ -862,6 +862,10 @@ def _method_index(record: MemberSchemaRecord, operation: Int, query: Int) raises
         + " and query " + String(query))
 
 
+#: capi/mojolearn_core.h MOJOLEARN_DTYPE_BOOL (one byte a value, 0 false)
+comptime _DTYPE_BOOL = 16
+
+
 def _array_word(at: Int, i: Int) -> Int64:
     return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[i] if at != 0 else Int64(0)
 
@@ -878,7 +882,11 @@ def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: In
     array float32 row-major. Python's words where the door has them."""
     var sparse = (word & MEMBER_LAYOUT_SPARSE) != 0
     var code = word & 255
-    var bit = SCHEMA_ARRAY_SPARSE_BIT if sparse else (1 << code if code < 16 else 0)
+    # (parity-wiring, parity-main G05 W6: MOJOLEARN_DTYPE_BOOL 16 is one byte a value, the schema's "BOOL" bit: the U8
+    # bit 1 << 4, tools/ops/gen_member_schema.py ARRAY_DTYPE_BITS. Before, 16 mapped to no bit and a bool ANN / IVF
+    # filter was refused here before the member's own dtype check read it.)
+    var bit = SCHEMA_ARRAY_SPARSE_BIT if sparse else (
+        1 << 4 if code == _DTYPE_BOOL else (1 << code if code < 16 else 0))
     if (spec.dtypes & bit) == 0:
         raise Error("TypeError: " + _what(est, method) + ": " + name + " has dtype " + String(code)
             + (" (sparse)" if sparse else "") + ", not one this method takes")
