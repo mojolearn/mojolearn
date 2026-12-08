@@ -608,6 +608,38 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
     return AdmittedArray(dst, rows, cols, target, rank, True)
 
 
+def admission_accept_of_function_dtypes(bits: Int) -> Int:
+    """A function array's MOJOLEARN_FUNCTION_DTYPE_* bits (capi/mojolearn_core.h; core/function_call.mojo) as this
+    module's `accept` mask (bit 1 << MOJOLEARN_DTYPE_*); 0 bits (an array of no stated dtypes) the four core reals,
+    as the adapters read it. Once per array per call."""
+    if bits == 0:
+        return ADMIT_ACCEPT_CORE_REALS
+    var accept = 0
+    if (bits & 1) != 0:
+        accept |= 1 << MEMBER_F32
+    if (bits & 2) != 0:
+        accept |= 1 << MEMBER_F64
+    if (bits & 4) != 0:
+        accept |= 1 << MEMBER_I32
+    if (bits & 8) != 0:
+        accept |= 1 << MEMBER_I64
+    if (bits & 16) != 0:
+        accept |= 1 << MEMBER_U8
+    if (bits & 128) != 0:
+        accept |= 1 << MEMBER_BF16
+    if (bits & 512) != 0:
+        accept |= 1 << MEMBER_U32
+    if (bits & 1024) != 0:
+        accept |= 1 << MEMBER_I8
+    if (bits & 2048) != 0:
+        accept |= 1 << MEMBER_C64
+    if (bits & 4096) != 0:
+        accept |= 1 << MEMBER_C128
+    if (bits & 8192) != 0:
+        accept |= 1 << ADMIT_DTYPE_F16
+    return accept
+
+
 def admission_view_shape(desc: Int, mut extents: List[Int]):
     """The described array's extents (its rank of them) into `extents` (an array block's shape words). Once per
     array."""
