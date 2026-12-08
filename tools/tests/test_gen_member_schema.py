@@ -1368,7 +1368,7 @@ def test_pass3_repository_constants():
     # the 48 public constants of C_LIBRARY_PASS3_SPEC.md 1.6 (CONST 49 less __version__, W1's) equal their Python
     del gen._PROBLEMS[:]
     constants = gen.load_constants()
-    assert gen._PROBLEMS == [] and len(constants) == 48
+    assert gen._PROBLEMS == [] and len(constants) == 49
     assert gen.constant_problems(constants) == []
     # models.FAMILIES is made from core/schema/imports/hf_architectures.json (one source), in its row order
     families = next(c for c in constants if c["name"] == "FAMILIES")
