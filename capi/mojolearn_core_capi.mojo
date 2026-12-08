@@ -889,6 +889,15 @@ def _array_block(method: SchemaMethod, what: String, n: Int, keys: Int, arrays: 
                 if declared[j].name == name:
                     slot = j
                     break
+            if slot < 0 and variadic:
+                # lane audit-move-c (wire5-core doubt 2): a BLOCK KEYWORD's arrays (core/member_call_forms.mojo
+                # `member_call_block_keywords`: Program.fit's targets / validation, vjp_if's seeds) travel named by the
+                # keyword as entries of the variadic list (the generator requires the block to end with one); only a
+                # name no declared array has pays this scan
+                for b in range(len(method.block_items)):  # small-loop(the method's block keywords: one to three)
+                    if method.block_items[b] == name:
+                        slot = fixed
+                        break
             if slot < 0:
                 if method.arrays_unknown_text.byte_length() > 0:
                     raise Error(method.arrays_unknown_text.replace("{name}", name))
