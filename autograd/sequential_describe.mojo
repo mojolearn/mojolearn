@@ -441,6 +441,11 @@ def _v_pair(a: Int, b: Int) -> SchemaValue:
     var v = SchemaValue(SCHEMA_VALUE_NUMBERS, 0.0, String(""))
     v.numbers.append(Float64(a))
     v.numbers.append(Float64(b))
+    # rt-cnn (C smoke cfcc7709c5 p3nn2a :372): a tuple of INTS, as the old builder's Python tuple (a, b): its exact
+    # elements (autograd/sequential_admit.mojo `_items` reads a NUMBERS value without them as floats since lane
+    # NN2a2, so UNet's concat sources were refused "sources must hold -1 or indices of earlier layers")
+    v.exact.append(Int64(a))
+    v.exact.append(Int64(b))
     return v^
 
 

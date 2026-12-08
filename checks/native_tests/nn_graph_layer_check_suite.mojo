@@ -28,12 +28,22 @@ from autograd.ops_api import ops_session_open, ops_session, ops_session_close, O
 from autograd.session_tensor_io import session_at
 from checks.native_tests.ops_higher_common import values
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.cluster_member_words import member_words_append_f32
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 
 def _words(values: List[Float64]) -> _F64P:
     return _F64P(unsafe_from_address=Int(values.unsafe_ptr()))
+
+
+def _emb_words(head: List[Float64], table: List[Float32]) -> List[Float64]:
+    """An Embedding construction's words as the schema reader packs them (rt-cnn): the nine header words, then the
+    table's float32 values two per word (core/member_schema.mojo `_array_pack`, matrix_words)."""
+    var w = head.copy()
+    member_words_append_f32(w, Int(table.unsafe_ptr()), len(table))
+    _ = len(table)  # read through the address above: named again past the copy
+    return w^
 
 
 def _same(got: List[Float32], want: List[Float32], count: Int, what: String) raises:
@@ -82,12 +92,13 @@ def _moe() raises:
 
 def _embedding() raises:
     # [16, V, d, pad given, pad, plan, table given, rows, cols, then the table]
-    var w: List[Float64] = [16.0, 4.0, 3.0, 1.0, -1.0, 2.0, 1.0, 4.0, 3.0,
-                            0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]
+    var head: List[Float64] = [16.0, 4.0, 3.0, 1.0, -1.0, 2.0, 1.0, 4.0, 3.0]
+    var table: List[Float32] = [0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]
+    var w = _emb_words(head, table)
     var slot = nn_embedding_new(_words(w), len(w))
     require(slot.e_pad == 3, "Embedding padding_idx -1 is row V - 1")
     for i in range(12):  # small-loop(the table's words)
-        require(slot.table[i] == Float32(w[9 + i]), "Embedding weight word " + String(i) + " differs")
+        require(slot.table[i] == table[i], "Embedding weight word " + String(i) + " differs")
     _ = w^
 
 
@@ -104,8 +115,9 @@ def embedding_device_tensor_check() raises:
     is r2's -0.75, not 0.5. The CPU column skips it (the CPU library refuses device=True in its words before the
     gather). Serial by nature: one gather of 15 words."""
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        var w: List[Float64] = [16.0, 4.0, 3.0, 0.0, 0.0, 2.0, 1.0, 4.0, 3.0,
-                                0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]
+        var head: List[Float64] = [16.0, 4.0, 3.0, 0.0, 0.0, 2.0, 1.0, 4.0, 3.0]
+        var table: List[Float32] = [0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]
+        var w = _emb_words(head, table)
         var slot = nn_embedding_new(_words(w), len(w))
         var sp = MutPointer[NnGraphSlot, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot)))
         var ids: List[Int32] = [0, 2, 2, 3, 1]

@@ -2205,8 +2205,15 @@ def _missing(e: SchemaEstimator, given: List[Int]) raises:
     """C7: a required parameter that was not given, in Python's words (before any other check)."""
     for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per construction)
         # a param_grid is never given by name (C_LIBRARY_PASS3_SPEC.md 3.3: it is filled by mojolearn_estimator_grid
-        # before the fit, which refuses a search without one): not a missing argument here (lane R1 READER-3)
-        if e.params[j].required and given[j] < 0 and e.params[j].reads != SCHEMA_PARAM_GRID:
+        # before the fit, which refuses a search without one): not a missing argument here (lane R1 READER-3).
+        # rt-cnn (C smoke cfcc7709c5 p3nn2b2): a "named_arrays" / "held_arrays" param (SCHEMA_NAMED_ARRAYS: an
+        # optimizer's params, CausalLM's weights) is never given by name either: its arrays are the construction's
+        # array block, delivered to its `delivered_by` method (mojolearn_estimator_new_with_block, or that method
+        # called after NEW), so its absence among the named values is not a missing argument (SGD(lr=0.5) through
+        # mojolearn_estimator_new_named then bind_params was refused "SGD.__init__() missing ... 'params'"; Python's
+        # own signature refuses SGD() before any C call)
+        if (e.params[j].required and given[j] < 0 and e.params[j].reads != SCHEMA_PARAM_GRID
+                and e.params[j].reads != SCHEMA_NAMED_ARRAYS):
             raise Error("TypeError: " + _callable(e) + "() missing 1 required positional argument: '"
                 + e.params[j].name + "'")
 
