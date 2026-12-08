@@ -1368,9 +1368,10 @@ checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_ignored_one_state_re
 checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_parallel_radius_self_short.patch	# column: cpu
 # coverage-c-graph-hs-isotope-swapped: chem/host_entry.mojo:220 a graph record's num_hs and isotope fields swapped (every column); chem.morgan_fingerprint, chem.path_fingerprint (graph-record molecules)
 checks/native_tests/verify_lane_faults.mojo	chem/sabotage/c_graph_hs_isotope_swapped.patch	# column: cpu
-# Written, registered when its lane lands (WIRING: gen_member_schema VERIFY_MAKE_KEYS "fit_arrays",
-# ~/mojolearn-evidence/briefs-20261208/coverage-wiring-fit_arrays.diff and coverage-wiring-tanimoto-lane.json):
-# core/sabotage/c_fp_fit_rows_short.patch (NearestNeighbors metric='tanimoto', lane NearestNeighbors.tanimoto).
+# coverage-c-fp-fit-rows-short: core/neighbors_member.mojo `_fp_fit_rows` owned fingerprint rows one row short (every
+# column); NearestNeighbors metric='tanimoto' (lane NearestNeighbors.tanimoto: a make's fit_arrays, gen_member_schema
+# VERIFY_MAKE_KEYS "fit_arrays"; registered by lane verify-forms, 2026-12-08)
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_fp_fit_rows_short.patch	# column: cpu
 # Written, caught only by C smoke parts (no Mojo driver can reach them; not .checks rows): transformer/sabotage/
 # c_generate_ids_shift.patch (CausalLM.generate / stream, smoke_p3lm3.h:365), gaussian_process/sabotage/ (GP kernel_,
 # smoke_lacka.h:276), core/sabotage/c_sparse_dst_structure.patch (values-only CSC dst, smoke_sparse.h),

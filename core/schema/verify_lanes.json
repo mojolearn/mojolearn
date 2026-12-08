@@ -1143,6 +1143,12 @@
     {"lane": "ParallelQueries.radius_self",
      "note": "lane coverage (2026-12-08; parity-large-a G02): ParallelQueries' lane (core/schema/parallel.json conformance_verify: NearestNeighbors(n_neighbors=2) fitted on the shared fixture, devices (0,)) with rows_per_shard 5 and query(X=None, method='radius_neighbors', radius=1.0): the fitted rows queried as an explicit X, no row leaving itself out (core/parallel_member.mojo `_query`, origin/main `_parallel_queries` `source = index`), over three row blocks joined into one CSR answer (`_radius_query`). The query call gives no X array (the C call's X absent). No input word to tamper with (a tamper run reports REFUSED). Reference OWED until the CPU column's record. Fault arm: core/sabotage/c_parallel_radius_self_short.patch.",
      "estimator": "ParallelQueries", "make": [{"estimator": "NearestNeighbors", "construct": {"n_neighbors": 2}, "fit": true}], "refs": {"estimator": 0}, "construct": {"devices": [0], "rows_per_shard": 5}, "fit": false,
-     "calls": [{"method": "query", "keywords": {"method": "radius_neighbors", "radius": 1.0}, "digest": true}]}
+     "calls": [{"method": "query", "keywords": {"method": "radius_neighbors", "radius": 1.0}, "digest": true}]},
+
+    {"lane": "NearestNeighbors.tanimoto",
+     "note": "lane coverage (2026-12-08; parity-large-a G07), wired by lane verify-forms: make 0 a NearestNeighbors(metric='tanimoto', n_neighbors=1) fitted on two packed uint8 fingerprint rows of one byte (0b1011, 0b0110: Tanimoto distance 0.75; its own case arrays, fit_arrays, since no conformance fixture holds uint8 rows), then its radius_neighbors(X=None, radius=0.9): the fingerprint fit's owned rows (core/neighbors_member.mojo `_fp_fit_rows`) searched against themselves, each row left out of its own neighbors (`_fp_radius_csr`). The lane's own state is not fitted (fit false); the digest is the make's call. No input word to tamper with (a tamper run reports REFUSED). Reference OWED until the CPU column's record. Fault arm: core/sabotage/c_fp_fit_rows_short.patch.",
+     "estimator": "NearestNeighbors", "fit": false,
+     "make": [{"estimator": "NearestNeighbors", "construct": {"metric": "tanimoto", "n_neighbors": 1}, "fit": true, "fit_arrays": [{"key": "X", "dtype": "U8", "rows": 2, "cols": 1, "data": [11, 6]}]}],
+     "calls": [{"on": 0, "method": "radius_neighbors", "keywords": {"radius": 0.9}, "digest": true}]}
   ]
 }

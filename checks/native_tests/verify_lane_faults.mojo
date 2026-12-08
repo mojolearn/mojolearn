@@ -129,7 +129,9 @@ def test_runtime_fixes() raises:
         "Adafactor", "LAMB", "Adamax", "NAdam", "Mamba1Block", "Mamba2Block", "Mamba3Block", "TransformerBlock",
         "SmallByteLanguageModelTrainer", "LanguageModelInference", "Embedding.forward",
         # parity-large-a's restored behaviours with a lane (G02, G05)
-        "ParallelQueries.radius_self", "chem.morgan_fingerprint"]
+        "ParallelQueries.radius_self", "chem.morgan_fingerprint",
+        # G07 (lane verify-forms): the fingerprint fit's rows, a make fitted on its own uint8 fit_arrays
+        "NearestNeighbors.tanimoto"]
     for i in range(len(names)):  # small-loop(the lanes, one run each)
         _matched(names[i])
 

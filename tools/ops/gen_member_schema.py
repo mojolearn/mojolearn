@@ -7055,7 +7055,11 @@ VERIFY_MAKE_KEYS = {"estimator", "construct", "refs",
                     # `_function_state`: lm_corpus.prepare's TokenizedCorpus), its "construct" the function's values and
                     # its "refs" its estimator values; "state": the schema class of that state (the class whose methods
                     # the lane's calls on the make run; the function's output says only "a handle")
-                    "construct_of", "function", "state"}
+                    "construct_of", "function", "state",
+                    # lane coverage (2026-12-08, parity-large-a G07): a fitted make's own case arrays (the function
+                    # lanes' make form: core VerifyMake.fit_arrays, core/core_verify.mojo `_makes` / `_make_fit_arrays`),
+                    # for a fit the lane fixture cannot give (fingerprint rows: uint8)
+                    "fit_arrays"}
 VERIFY_GRID_KEYS = {"key", "values", "dict"}
 VERIFY_CALL_KEYS = {"method", "keywords", "input",
                     # lane wire-gen (nn3): after the call, the state given to this param is the lane's digest
@@ -7404,6 +7408,17 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 if mk["fit"] is not True or _fit_method_of(t) is None:
                     problem(w, "fit takes true, on a make whose estimator has a FIT method")
                 item["fit"] = True
+            if "fit_arrays" in mk:
+                # lane coverage (2026-12-08): the make is fitted on these case arrays ("X", "y": the data form
+                # {key, dtype, rows, cols, data, shape}) instead of the lane's fixture
+                fa = mk["fit_arrays"]
+                if item.get("fit") is not True or not isinstance(fa, list) or not fa or not all(
+                        isinstance(a, dict) and a.get("key") in ("X", "y") and a.get("dtype") in DTYPE_CODES
+                        and isinstance(a.get("data"), list) and ("shape" in a or "rows" in a) for a in fa):
+                    problem(w, "fit_arrays is a nonempty list of case arrays {key: X | y, dtype, rows, cols, data} of "
+                               "a make with \"fit\": true")
+                else:
+                    item["fit_arrays"] = copy.deepcopy(fa)
             makes.append(item)
             make_classes.append(class_of(t))
         name = cv.get("estimator", e["name"])
