@@ -146,7 +146,8 @@ struct NativeModelRequest(Movable):
     var step_part: Int
     var step_loss: Int
     var step_grads: Int
-    # lane p090n-resident: FIT_SESSION_MARK's words (owner 0: none) and the four buffer addresses the dispatch
+    # lane p090n-resident: FIT_SESSION_MARK's words (owner 0: none) and the four buffer addresses (amp-fix: and the
+    # session's AmpSession, SESSION_WORDS words in all, autograd/model.mojo SESSION_A) the dispatch
     # resolved them to (empty: the call trains on the model's arrays, uploaded and downloaded as before)
     var session_owner: Int
     var session_token: Int

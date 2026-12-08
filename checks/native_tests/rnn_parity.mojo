@@ -47,7 +47,7 @@ DeviceExec and requires the host words):
 The streaming unit (e) and the h_0 unit (d) keep small widths (inputs 3 or 4, hidden 5 or 6); the widths that
 used to separate the orders are unit (h)'s.
 """
-from std.math import tanh, exp, log, sqrt
+from std.math import tanh, exp, log, sqrt, inf
 from std.memory import bitcast
 from std.testing import TestSuite
 from sequence.exec_trait import Exec
@@ -766,6 +766,35 @@ def run_monitor_case() raises -> List[Float32]:
             refused = True
         if not refused:
             _fail("EpochMonitor took a loss that is not finite (" + String(i) + ")")
+    # a float64 model's monitor (lane wide-left): a loss above float32's largest value is finite there and is
+    # monitored (the first one improves on +inf); the float32 monitor refuses it; both refuse NaN and +-inf
+    var big = Float64(1.0e300)
+    var wide = EpochMonitor.float64(1e-4, 2)
+    if not wide.observe(big, 1) or wide.best != big or wide.best_epoch != 1 or wide.stall != 0:
+        _fail("EpochMonitor.float64 did not take the finite binary64 loss 1e300")
+    if wide.observe(big * 2.0, 2) or wide.stall != 1:
+        _fail("EpochMonitor.float64: a larger finite loss did not stall")
+    wide.restart()
+    if wide.best != inf[DType.float64]() or wide.best_epoch != 0 or wide.stall != 0:
+        _fail("EpochMonitor.float64 restart did not put the best back to +inf")
+    var narrow_refused = False
+    var narrow = EpochMonitor(1e-4, 2)
+    try:
+        _ = narrow.observe(big, 1)
+    except error:
+        _ = error
+        narrow_refused = True
+    if not narrow_refused:
+        _fail("EpochMonitor (float32) took 1e300")
+    for i in range(len(bad)):  # small-loop(3 values)
+        var wide_refused = False
+        try:
+            _ = wide.observe(bitcast[DType.float64](bad[i]), 3)
+        except error:
+            _ = error
+            wide_refused = True
+        if not wide_refused:
+            _fail("EpochMonitor.float64 took a loss that is not finite (" + String(i) + ")")
     print("RNN_PARITY (f) EpochMonitor: improvements, stalls, stops and best epochs as scikit-learn's rule")
     return List[Float32]()
 

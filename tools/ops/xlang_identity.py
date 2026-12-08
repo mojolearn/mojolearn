@@ -6,7 +6,7 @@ merge_checks or CI, and changes none of them. What a record is and how to add a 
 verification/records/cross_language_identity/README.md.
 
     python3 tools/ops/xlang_identity.py run --device cpu|metal|sm_80|sm_89|gfx942 [--mode identical]
-            [--langs c,cpp,go,rust,julia,python,r,mojo,matlab] [--require c,python] --out <dir>
+            [--langs c,cpp,go,rust,julia,python,r,mojo,matlab,lean] [--require c,python] --out <dir>
         builds and runs each language's runner (tests/xlang_identity/<lang>/) against the column's core library
         (MOJOLEARN_LIB_DIR, default build/capi; lib<mojolearn_core | mojolearn_core_<device>_identical>, the files
         tools/ops/capi_build.sh writes), hashes every output (SHA-256) and writes <dir>/rows.jsonl (one row per case,
@@ -31,6 +31,9 @@ verification/records/cross_language_identity/README.md.
         recorded skip, or a run's language failed to build or run (box.json), or a run is not identical; rc 0
         otherwise.
 
+An evidence test (verification/EVIDENCE.md; front door `tools/ops/evidence.py run xlang`): the stamp, the host and
+library probes and the one-copy record rule are tools/ops/evidence_record.py's (one implementation).
+
 PARALLEL PLAN (AGENTS.md hard rules): the unit is a LANGUAGE (its build, its run and the hashing of its outputs); the
 languages are independent and run side by side, workers = min(the cores this process may use, the languages asked),
 capped by MOJOLEARN_TEST_WORKERS when it is set (the laptop sets 4). A language's own runner is serial by nature (a
@@ -40,12 +43,8 @@ few small fits sharing one library load). The Mojo runner compiles the core into
 import argparse
 import collections
 import concurrent.futures
-import ctypes
-import datetime
-import hashlib
 import json
 import os
-import platform
 import shutil
 import socket
 import subprocess
@@ -53,18 +52,18 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import evidence_record as er  # noqa: E402  the stamp, the probes, the one-copy record: one implementation
+from evidence_record import DEVICES, LINUX, ROOT, first_line, run_cmd, sha256_file  # noqa: E402
+
 BASE = ROOT / "tests/xlang_identity"
 CASES = BASE / "cases"
 RECORD = ROOT / "verification/records/cross_language_identity/latest"
-LANGS = ("c", "cpp", "go", "rust", "julia", "python", "r", "mojo", "matlab")
-DEVICES = ("cpu", "metal", "sm_80", "sm_89", "gfx942")
+LANGS = ("c", "cpp", "go", "rust", "julia", "python", "r", "mojo", "matlab", "lean")
 # identical only: the contract is the same bits on every column; `fast` promises none, so a fast run would compare
 # nothing (compare refuses a run of another mode too)
 MODES = ("identical",)
 ITEM = {"F32": 4, "I32": 4, "F64": 8, "I64": 8}
-LINUX = sys.platform.startswith("linux")
-EXT = "dylib" if sys.platform == "darwin" else "so"
 
 
 class Skip(Exception):
@@ -95,47 +94,12 @@ def expected_outputs(spec):
 # ---- the run
 
 
-def lib_name(device, mode):
-    if device == "cpu":
-        return "mojolearn_core"
-    return "mojolearn_core_%s_%s" % (device, mode)
-
-
-def run_cmd(cmd, log, env, cwd=ROOT, timeout=None):
-    """Runs cmd with its complete output appended to log; its return code (124 on a timeout)."""
-    with open(log, "a") as f:
-        f.write("$ %s\n" % " ".join(str(c) for c in cmd))
-        f.flush()
-        try:
-            return subprocess.run([str(c) for c in cmd], stdout=f, stderr=subprocess.STDOUT, env=env, cwd=str(cwd),
-                                  timeout=timeout).returncode
-        except subprocess.TimeoutExpired:
-            f.write("\n(timed out after %s s)\n" % timeout)
-            return 124
-        except OSError as e:
-            f.write("\n(could not start: %s)\n" % e)
-            return 127
-
-
-def first_line(cmd, env=None):
-    """The first output line of a version command, or None."""
-    try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=120, env=env)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    text = (p.stdout or p.stderr or "").strip().splitlines()
-    return text[0].strip() if text else None
-
-
 class Run:
     def __init__(self, args):
         self.device, self.mode = args.device, args.mode
         self.out = Path(args.out).resolve()
-        self.libdir = Path(os.environ.get("MOJOLEARN_LIB_DIR") or ROOT / "build/capi").resolve()
-        self.rtdir = Path(os.environ.get("MOJOLEARN_RUNTIME_LIB_DIR") or ROOT / ".pixi/envs/default/lib").resolve()
+        self.libdir, self.rtdir, self.libname, self.library = er.column_library(self.device, self.mode)
         self.capidir = ROOT / "capi"
-        self.libname = lib_name(self.device, self.mode)
-        self.library = self.libdir / ("lib%s.%s" % (self.libname, EXT))
         self.logs, self.bins, self.build, self.raw = (self.out / d for d in ("logs", "bin", "build", "raw"))
         env = dict(os.environ)
         env.update(MOJOLEARN_CAPI_DIR=str(self.capidir), MOJOLEARN_LIB_DIR=str(self.libdir),
@@ -347,16 +311,23 @@ def prep_matlab(r, log):
     return ("matlab", tool, runner.parent), r.env, version
 
 
+def prep_lean(r, log):
+    """lane lean4: the runner is its own Lake package over the adapter's (tests/xlang_identity/lean/lakefile.lean
+    requires lean/); `lake build` builds the adapter, its C shim and the runner on every core (Lake's own job count).
+    The adapter's generated files come from python3 tools/ops/gen_adapters.py --lang lean."""
+    lake = need("lake")
+    pkg = BASE / "lean"
+    if not (ROOT / "lean/Mojolearn/Generated.lean").is_file():
+        raise Failed("lean/Mojolearn/Generated.lean is missing: run python3 tools/ops/gen_adapters.py --lang lean")
+    rc = run_cmd([lake, "build"], log, r.env, cwd=pkg)
+    build_or_fail(rc, "Lean build", log)
+    # lean/c/mojolearn_lean.c dlopens MOJOLEARN_LIB_DIR/lib<MOJOLEARN_LIB_NAME> (both set by Run)
+    r.loads["lean"] = str(r.library.resolve())
+    return [pkg / ".lake/build/bin/xlang_lean"], r.env, first_line([lake, "--version"])
+
+
 PREP = {"c": prep_c, "cpp": prep_cpp, "go": prep_go, "rust": prep_rust, "julia": prep_julia, "python": prep_python,
-        "r": prep_r, "mojo": prep_mojo, "matlab": prep_matlab}
-
-
-def sha256_file(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for block in iter(lambda: f.read(1 << 20), b""):
-            h.update(block)
-    return h.hexdigest()
+        "r": prep_r, "mojo": prep_mojo, "matlab": prep_matlab, "lean": prep_lean}
 
 
 def one_language(r, lang, outputs):
@@ -421,81 +392,6 @@ def one_language(r, lang, outputs):
                 seconds=round(time.time() - t0, 1)), rows
 
 
-def library_info(r):
-    """The library's file, SHA-256 and, asked of the library itself, its ABI version, schema hash, version and
-    column (ctypes; the Mojo runtime libraries opened first, as python_capi does)."""
-    info = dict(file=r.library.name, path=str(r.library), resolved=str(r.library.resolve()),
-                sha256=sha256_file(r.library))
-    try:
-        mode = getattr(os, "RTLD_NOW", 2) | getattr(os, "RTLD_LOCAL", 0)
-        for rt in ("libKGENCompilerRTShared", "libAsyncRTMojoBindings"):
-            p = r.rtdir / ("%s.%s" % (rt, EXT))
-            if p.is_file():
-                ctypes.CDLL(str(p), mode=mode)
-        lib = ctypes.CDLL(str(r.library), mode=mode)
-        for name in ("mojolearn_core_abi_version", "mojolearn_core_schema_hash"):
-            getattr(lib, name).restype = ctypes.c_int64
-        info["abi_version"] = lib.mojolearn_core_abi_version()
-        info["schema_hash"] = lib.mojolearn_core_schema_hash()
-        n = ctypes.c_int64(0)
-        lib.mojolearn_core_version.argtypes = (ctypes.c_void_p, ctypes.c_int64, ctypes.POINTER(ctypes.c_int64))
-        lib.mojolearn_core_version(None, 0, ctypes.byref(n))
-        buf = ctypes.create_string_buffer(n.value + 1)
-        if lib.mojolearn_core_version(buf, n.value + 1, ctypes.byref(n)) == 0:
-            info["version"] = buf.value.decode("utf-8", "replace")
-        d, v, m = ctypes.c_int64(), ctypes.c_int64(), ctypes.c_int64()
-        lib.mojolearn_core_column.argtypes = (ctypes.POINTER(ctypes.c_int64),) * 3
-        if lib.mojolearn_core_column(ctypes.byref(d), ctypes.byref(v), ctypes.byref(m)) == 0:
-            info["column"] = dict(device=d.value, vendor=v.value, mode=m.value)
-    except (OSError, AttributeError) as e:
-        info["load_error"] = str(e)
-    return info
-
-
-def cpu_model():
-    if sys.platform == "darwin":
-        return first_line(["sysctl", "-n", "machdep.cpu.brand_string"])
-    try:
-        for line in Path("/proc/cpuinfo").read_text().splitlines():
-            if line.startswith("model name"):
-                return line.split(":", 1)[1].strip()
-    except OSError:
-        pass
-    return platform.processor() or None
-
-
-def gpu_model(device):
-    if device in ("sm_80", "sm_89") and shutil.which("nvidia-smi"):
-        return first_line(["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"])
-    if device == "gfx942" and shutil.which("rocm-smi"):
-        try:
-            p = subprocess.run(["rocm-smi", "--showproductname", "--showdriverversion"], capture_output=True,
-                               text=True, timeout=60)
-            keep = [ln.strip() for ln in p.stdout.splitlines() if "Card series" in ln or "Driver version" in ln]
-            return "; ".join(keep[:2]) or None
-        except (OSError, subprocess.TimeoutExpired):
-            return None
-    if device == "metal" and sys.platform == "darwin":
-        try:
-            p = subprocess.run(["system_profiler", "SPDisplaysDataType"], capture_output=True, text=True, timeout=60)
-            keep = [ln.strip() for ln in p.stdout.splitlines() if "Chipset Model" in ln or "Metal" in ln]
-            return "; ".join(keep[:2]) or None
-        except (OSError, subprocess.TimeoutExpired):
-            return None
-    return None
-
-
-def usable_cores():
-    try:
-        return len(os.sched_getaffinity(0))
-    except AttributeError:
-        return os.cpu_count() or 1
-
-
-def git(*args):
-    return first_line(["git", "-C", str(ROOT)] + list(args))
-
-
 def cmd_run(args):
     if args.device not in DEVICES or args.mode not in MODES:
         print("xlang_identity: --device is one of %s, --mode one of %s" % (DEVICES, MODES))
@@ -511,17 +407,13 @@ def cmd_run(args):
         return 2
     r = Run(args)
     if not r.library.is_file():
-        print("xlang_identity: %s is missing: tools/ops/capi_build.sh --target %s --mode %s builds it" % (
-            r.library, "host" if args.device == "cpu" else args.device, args.mode))
+        print("xlang_identity: " + er.missing_library(r.library, args.device, args.mode))
         return 2
     for d in (r.logs, r.bins, r.build, r.raw):
         d.mkdir(parents=True, exist_ok=True)
     outputs = expected_outputs(load_cases(CASES / "cases.json"))
-    cores = usable_cores()
-    workers = min(cores, len(langs))
-    if os.environ.get("MOJOLEARN_TEST_WORKERS"):
-        workers = max(1, min(workers, int(os.environ["MOJOLEARN_TEST_WORKERS"])))
-    started = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+    workers, cores = er.workers(len(langs))
+    started = er.now()
     print("xlang_identity: %s %s, %d language(s), %d worker(s) of %d core(s), library %s" % (
         args.device, args.mode, len(langs), workers, cores, r.library.name), flush=True)
     summaries, rows = {}, {}
@@ -548,14 +440,8 @@ def cmd_run(args):
             for row in rows[lang]:
                 f.write(json.dumps(dict(row, host=host), sort_keys=True) + "\n")
     box = dict(
-        tool="tools/ops/xlang_identity.py run", argv=sys.argv, started=started,
-        finished=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-        commit=git("rev-parse", "HEAD"), dirty=bool(subprocess.run(
-            ["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"], capture_output=True,
-            text=True).stdout.strip()),
-        device=args.device, mode=args.mode, langs=langs, host=host, os=platform.platform(), cpu=cpu_model(),
-        gpu=gpu_model(args.device), cores=cores, workers=workers, library=library_info(r),
-        cases_sha256=sha256_file(CASES / "cases.json"),
+        er.stamp("tools/ops/xlang_identity.py run", args.device, args.mode, r.library, r.rtdir, started),
+        langs=langs, workers=workers, cases_sha256=sha256_file(CASES / "cases.json"),
         toolchains={lang: summaries[lang]["version"] for lang in langs},
         languages={lang: dict({k: summaries[lang][k] for k in ("state", "why", "rc", "ok", "cells", "seconds")},
                               loads=r.loads.get(lang))
@@ -597,20 +483,25 @@ def compare(run_dirs, record_dir, cases_path=None, *, expected=None, verdicts=()
         device = box.get("device") or (rows[0].get("device") if rows else "?")
         mode = box.get("mode") or (rows[0].get("mode") if rows else "identical")
         langs = box.get("langs") or sorted({row["language"] for row in rows})
-        runs.append(dict(dir=Path(d), rows=rows, box=box, host=host, device=device, mode=mode, langs=langs))
-    # columns: language x device (x mode when not identical); a host suffix only where two runs share the rest
-    keys = collections.Counter((lang, run["device"], run["mode"]) for run in runs for lang in run["langs"])
+        # the column label: the stamp's `column` (the CPU's carries its architecture: cpu-aarch64, cpu-x86_64; lane
+        # custom-evidence2), else the device (runs written before the stamp had it)
+        col = box.get("column") or device
+        runs.append(dict(dir=Path(d), rows=rows, box=box, host=host, device=device, column=col, mode=mode,
+                         langs=langs))
+    # columns: language x column (x mode when not identical); a host suffix only where two runs share the rest
+    keys = collections.Counter((lang, run["column"], run["mode"]) for run in runs for lang in run["langs"])
     columns, col_of = [], {}
     for i, run in enumerate(runs):
         for lang in run["langs"]:
-            label = ("%s" % run["device"] if by_device else "%s/%s" % (lang, run["device"])) + (
+            label = ("%s" % run["column"] if by_device else "%s/%s" % (lang, run["column"])) + (
                 "" if run["mode"] == "identical" else "/" + run["mode"])
-            if keys[(lang, run["device"], run["mode"])] > 1:
+            if keys[(lang, run["column"], run["mode"])] > 1:
                 label += "@%s" % run["host"]
             while label in col_of.values():
                 label += "+"
             col_of[(i, lang)] = label
-            columns.append(dict(label=label, language=lang, device=run["device"], mode=run["mode"],
+            columns.append(dict(label=label, language=lang, device=run["device"], column=run["column"],
+                                mode=run["mode"],
                                 host=run["host"], run=str(run["dir"]),
                                 library_sha256=(run["box"].get("library") or {}).get("sha256")))
     # the expected (case, output) pairs: the cases file's, then any other a run wrote
@@ -694,16 +585,10 @@ def compare(run_dirs, record_dir, cases_path=None, *, expected=None, verdicts=()
                 out_cells[label] = dict(state="failed", status=status)
         table_rows.append(dict(case=key[0], output=key[1], dtype=dtypes.get(key), hashes=len(counts),
                                differs=differs, cells=out_cells))
-    # ONE COPY (Andrew, 2026-12-07): the record directory holds the last comparison only. What an earlier comparison
-    # wrote there (its table and its runs' directories) is removed first; git history keeps the older ones.
-    record = Path(record_dir)
-    if (record / "table.json").is_file():
-        for old in record.iterdir():
-            if old.name == "README.md":
-                continue
-            shutil.rmtree(old) if old.is_dir() else old.unlink()
-    record.mkdir(parents=True, exist_ok=True)
-    stamp = dict(date=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    # ONE COPY (Andrew, 2026-12-07): the record directory holds the last comparison only (evidence_record's rule: what
+    # an earlier comparison wrote there, its table and its runs' directories, is removed first; README.md stays)
+    record = er.replace_one_copy(record_dir, "table.json")
+    stamp = dict(date=er.now(),
                  commits=sorted({str(run["box"].get("commit")) for run in runs}),
                  library_versions=sorted({str((run["box"].get("library") or {}).get("version")) for run in runs}),
                  identical=not problems, outputs=len(table_rows), columns=len(columns))

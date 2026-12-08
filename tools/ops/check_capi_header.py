@@ -58,7 +58,8 @@ differs or is missing, so the header cannot drift:
 
 and the functions: every `int64_t mojolearn_*(...)` the header declares is an `@export` function of
 capi/mojolearn_core_capi.mojo with the same name and the same argument count, and the library exports no
-`mojolearn_*` function the header does not declare.
+`mojolearn_*` function the header does not declare, except the INTERNAL entries named in INTERNAL_EXPORTS (the
+evidence tests' entries), which the library must export with their count and the header and manifest must NOT carry.
 
 Serial by nature: five small files, read once; there are no independent units worth a process pool.
 
@@ -120,6 +121,16 @@ REQUIRED_ENTRIES = ("mojolearn_core_version", "mojolearn_member_training_digest"
                     "mojolearn_state_save", "mojolearn_state_load", "mojolearn_model_load_as",
                     "mojolearn_estimator_new_with_block", "mojolearn_estimator_param_names",
                     "mojolearn_estimator_new_framework", "mojolearn_estimator_method_for")
+
+#: Evidence tests (verification/EVIDENCE.md; AGENTS.md "Public verify and evidence tests"): the library's INTERNAL
+#: entries, by NAME with their argument count. Each is exported by capi/mojolearn_core_capi.mojo for one internal
+#: evidence tool and is NOT public: the header must NOT declare it and the manifest must NOT carry it (an adapter is
+#: generated from those two), and the library must export it with exactly this argument count. Every other export
+#: still needs its header declaration; adding a name here needs Andrew's word that the entry is internal.
+INTERNAL_EXPORTS = {
+    # lane mgpu-evidence: tools/ops/multi_gpu_evidence.py's entry (out_path, max_devices, processes, parts)
+    "mojolearn_verify_multi_gpu": 4,
+}
 
 #: ABI 14 (lane wire5-gen): the move lanes' words, pinned as their RESULTs state them (the mirror rules tie each to
 #: its Mojo constant). MOJOLEARN_LAYOUT_Y_MATRIX is NOT 2048: core-admission's MOJOLEARN_LAYOUT_STRIDED 2048 is or-ed
@@ -424,8 +435,27 @@ def main():
         elif exports[name] != count:
             problems.append("%s: %s takes %d arguments, %s's export %d" % (HEADER, name, count, LIBRARY,
                                                                           exports[name]))
-    for name in sorted(set(exports) - set(protos)) if texts["library"] is not None else ():
+    for name in sorted(set(exports) - set(protos) - set(INTERNAL_EXPORTS)) if texts["library"] is not None else ():
         problems.append("%s exports %s, which %s does not declare" % (LIBRARY, name, HEADER))
+    # the named internal entries (INTERNAL_EXPORTS): exported with their count, never public
+    manifest_text = ""
+    try:
+        with open(os.path.join(root, MANIFEST), encoding="utf-8") as f:
+            manifest_text = f.read()
+    except OSError:
+        pass  # manifest_problems reports a missing manifest once
+    for name, count in sorted(INTERNAL_EXPORTS.items()):
+        if name in protos:
+            problems.append("%s declares %s, an INTERNAL entry (INTERNAL_EXPORTS): it must stay out of the header" % (
+                HEADER, name))
+        if '"%s"' % name in manifest_text:
+            problems.append("%s carries %s, an INTERNAL entry (INTERNAL_EXPORTS): it must stay out of the manifest" % (
+                MANIFEST, name))
+        if texts["library"] is not None and name not in exports:
+            problems.append("%s does not @export %s (INTERNAL_EXPORTS names it)" % (LIBRARY, name))
+        elif texts["library"] is not None and exports[name] != count:
+            problems.append("%s: the internal entry %s takes %d arguments, INTERNAL_EXPORTS says %d" % (
+                LIBRARY, name, exports[name], count))
     for name in REQUIRED_ENTRIES:
         if name not in protos:
             problems.append("%s does not declare %s (pass 3 wave 1: the adapters call it)" % (HEADER, name))

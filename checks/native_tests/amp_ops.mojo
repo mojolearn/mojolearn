@@ -330,6 +330,87 @@ def test_grad_scaler_protocol() raises:
     _ = h^
 
 
+# ---------------------------------------------------------------- amp-fix (2026-12-08): the scaler over parameter groups
+#   groups       two groups after the cell (autograd/amp_ops.mojo amp_group_at): group 0 adam (0.9, 0.999) lr 0.001,
+#                group 1 sgd lr 0.1, every product 1. The head (AMP_PREP_TAKE) takes step 1; group 0's prepare writes
+#                ITS products 0.9f / 0.999f and f5 = 0.001 / (1 - 0.9) ~ 0.01, f6 = sqrt(1 - 0.999) ~ 0.0316228 into
+#                its block, the cell's own products stay 1; group 1's run steps p = 1 - 0.1 * 0.5 = 0.95 from its
+#                block (Args.i7). With the flag set the head takes nothing and no block moves.
+from autograd.amp_ops import (
+    AMP_PREP_OPT, AMP_PREP_TAKE, AMP_PREP_GROUP, AMP_GROUP_PW1, AMP_GROUP_PW2, AMP_GROUP_F5, AMP_GROUP_WORDS,
+    amp_group_at,
+)
+
+
+def test_groups_prepare_and_step() raises:
+    var c = List[Float32](length=AMP_CELL_WORDS + 2 * AMP_GROUP_WORDS, fill=Float32(0.0))
+    c[AMP_CELL_SCALE] = Float32(1.0)
+    c[AMP_CELL_PW1] = Float32(1.0)
+    c[AMP_CELL_PW2] = Float32(1.0)
+    for g in range(2):  # small-loop(2 groups)
+        c[amp_group_at(g) + AMP_GROUP_PW1] = Float32(1.0)
+        c[amp_group_at(g) + AMP_GROUP_PW2] = Float32(1.0)
+    var head = Args()
+    head.p0 = _fp(c)
+    head.i1 = AMP_PREP_TAKE
+    var g0 = Args()
+    g0.p0 = _fp(c)
+    g0.i0 = OPT_ADAM
+    g0.i1 = AMP_PREP_GROUP
+    g0.i3 = amp_group_at(0)
+    g0.i4 = AMP_PREP_OPT
+    g0.f0 = Float32(0.001)
+    g0.f1 = Float32(0.9)
+    g0.f2 = Float32(0.999)
+    var g1 = Args()
+    g1.p0 = _fp(c)
+    g1.i0 = OPT_SGD
+    g1.i1 = AMP_PREP_GROUP
+    g1.i3 = amp_group_at(1)
+    g1.i4 = AMP_PREP_OPT
+    g1.f0 = Float32(0.1)
+    var p: List[Float32] = [Float32(1.0)]
+    var g: List[Float32] = [Float32(0.5)]
+    var s: List[Float32] = [Float32(0.0)]
+    var step = Args()
+    step.p0 = _fp(p)
+    step.p1 = _fp(g)
+    step.p2 = _fp(s)
+    step.p3 = _fp(s)
+    step.p4 = _fp(s)
+    step.p5 = _fp(c)
+    step.i0 = OPT_SGD
+    step.i7 = amp_group_at(1) + AMP_GROUP_F5
+    step.f0 = Float32(0.1)
+    # a flagged step: nothing taken, no block moves, p stays
+    c[AMP_CELL_FOUND] = Float32(1.0)
+    op_amp_prepare(0, head)
+    op_amp_prepare(0, g0)
+    op_amp_prepare(0, g1)
+    op_amp_step(0, step)
+    require(_int_word(c[AMP_CELL_TAKEN]) == 0 and c[amp_group_at(0) + AMP_GROUP_PW1] == Float32(1.0)
+            and p[0] == Float32(1.0), "a flagged grouped step moves nothing")
+    c[AMP_CELL_FOUND] = Float32(0.0)
+    op_amp_prepare(0, head)
+    require(_int_word(c[AMP_CELL_TAKEN]) == 1, "the head takes the step once for every group")
+    op_amp_prepare(0, g0)
+    op_amp_prepare(0, g1)
+    require(_int_word(c[AMP_CELL_TAKEN]) == 1, "a group's prepare does not move the count")
+    var b0 = amp_group_at(0)
+    require(c[b0 + AMP_GROUP_PW1] == Float32(0.9) and c[b0 + AMP_GROUP_PW2] == Float32(0.999),
+            "group 0's own products")
+    require(c[AMP_CELL_PW1] == Float32(1.0) and c[AMP_CELL_PW2] == Float32(1.0), "the cell's own products stay")
+    require(abs(c[b0 + AMP_GROUP_F5] - Float32(0.01)) < Float32(1e-6), "group 0 f5: " + String(c[b0 + AMP_GROUP_F5]))
+    require(abs(c[b0 + AMP_GROUP_F5 + 1] - Float32(0.0316227766)) < Float32(1e-6),
+            "group 0 f6: " + String(c[b0 + AMP_GROUP_F5 + 1]))
+    op_amp_step(0, step)
+    require(p[0] == Float32(0.95), "group 1's sgd step from its block: " + String(p[0]))
+    _ = p^
+    _ = g^
+    _ = s^
+    _ = c^
+
+
 def main() raises:
     var suite = TestSuite()
     suite.test[test_round_bf16]()
@@ -342,4 +423,5 @@ def main() raises:
     suite.test[test_prepare_lamb_radam_adafactor_nadam]()
     suite.test[test_radam_gated]()
     suite.test[test_grad_scaler_protocol]()
+    suite.test[test_groups_prepare_and_step]()
     suite^.run()

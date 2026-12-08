@@ -56,6 +56,7 @@ from layout import TileTensor
 from layout.tile_layout import row_major
 from linalg.matmul import matmul
 from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer  # amp-fix: a training session's resident AMP buffers (AmpSession)
 
 from sequence.exec_trait import Exec
 from sequence.exec_device import DeviceExec
@@ -255,6 +256,8 @@ struct AmpHalfPlan(Movable):
     var dz_n: Int
     var xt: FP
     var xt_n: Int
+    # amp-fix: the buffers are a device training session's (AmpSession), kept by the session: close frees nothing
+    var borrowed: Bool
 
     def __init__(out self):
         self.on = False
@@ -274,6 +277,7 @@ struct AmpHalfPlan(Movable):
         self.dz_n = 0
         self.xt = dummy_ptr()
         self.xt_n = 0
+        self.borrowed = False
 
     def address(mut self) -> Int:
         """The plan's address for the topology and the tape node (0 when off). The plan is a local of the fit's
@@ -286,15 +290,87 @@ struct AmpHalfPlan(Movable):
 comptime _PlanRef = MutPointer[AmpHalfPlan, MutUntrackedOrigin]
 
 
+struct AmpSession(Movable):
+    """amp-fix (2026-12-08): THE AMP PART OF A DEVICE TRAINING SESSION. Sequential's train_step (loss_and_grads,
+    apply_gradients, evaluate) on a GPU keeps the parameters and the optimizer buffers on the device between calls
+    (sequence/model_train_session_device.mojo); before amp-fix every such call of a model compiled with autocast or
+    the scaler also uploaded the scaler's cell (11 words), allocated the half plan's weight images and three scratch
+    buffers, narrowed the images, then read the cell back and freed it all: once a STEP. Now the session keeps them:
+    the fifth session word (autograd/model.mojo SESSION_A) is the address of one of these, made EMPTY when the store
+    opens the session (no device memory: a session of a model without autocast or the scaler places nothing and its
+    steps never read it), its buffers placed by the first step that needs them (the form the other four session
+    buffers have: placed once, kept, freed with the session after the store's synchronize), the cell filled once from
+    the training state (`live`) and read back lazily, when the session settles (the store's STEP_PART_SETTLE writes
+    the scaler's words into the training state). `fresh`: the weight images are the session's parameters narrowed (no
+    optimizer step since the last narrow), so a step after evaluate or loss_and_grads narrows nothing. A step that
+    needs a bigger buffer (a larger batch than every step before) replaces that buffer, once. Steps of one session run
+    one at a time (the store pins the session), so nothing here locks."""
+
+    var cell: List[DeviceBuffer[DType.float32]]
+    var cell_n: Int
+    var live: Bool
+    var bufs: List[DeviceBuffer[DType.float32]]
+    var sizes: List[Int]
+    var fresh: Bool
+
+    def __init__(out self):
+        self.cell = List[DeviceBuffer[DType.float32]]()
+        self.cell_n = 0
+        self.live = False
+        self.bufs = List[DeviceBuffer[DType.float32]]()
+        self.sizes = List[Int]()
+        self.fresh = False
+
+
+comptime AmpSessionRef = MutPointer[AmpSession, MutUntrackedOrigin]
+
+
+def amp_session_cell[E: Exec](mut ex: E, session: Int, words: Int) raises -> FP:
+    """The session's resident scaler cell of `words` float32 words (autograd/amp.mojo amp_cell_words), placed by the
+    first scaled step (not `live` until the caller fills it). Only a device executor holds a session."""
+    comptime if E.IS_DEVICE:
+        var s = AmpSessionRef(unsafe_from_address=session)
+        if len(s[].cell) == 0 or s[].cell_n < words:
+            # never again in one session: compile (another group count) settles the session first
+            s[].cell.clear()
+            s[].cell.append(rebind[DeviceExec](ex).ctx.enqueue_create_buffer[DType.float32](words))
+            s[].cell_n = words
+            s[].live = False
+        return FP(unsafe_from_address=Int(s[].cell[0].unsafe_ptr()))
+    else:
+        raise Error("model fit: a training session's mixed-precision state lives on a device")
+
+
+def _amp_session_place[E: Exec](mut ex: E, session: Int, words: List[Int]) raises:
+    """The session's four half-plan buffers (images, c32, dz, xt) holding at least `words` float32 words each,
+    placed or grown (a grown image buffer is not `fresh`)."""
+    comptime if E.IS_DEVICE:
+        var s = AmpSessionRef(unsafe_from_address=session)
+        if len(s[].bufs) == 0:
+            for k in range(4):  # small-loop(the plan's four buffers, once a session)
+                s[].bufs.append(rebind[DeviceExec](ex).ctx.enqueue_create_buffer[DType.float32](words[k]))
+                s[].sizes.append(words[k])
+            s[].fresh = False
+            return
+        for k in range(4):  # small-loop(the plan's four buffers): a compare each a step
+            if s[].sizes[k] < words[k]:
+                s[].bufs[k] = rebind[DeviceExec](ex).ctx.enqueue_create_buffer[DType.float32](words[k])
+                s[].sizes[k] = words[k]
+                if k == 0:
+                    s[].fresh = False
+
+
 def amp_half_open[E: Exec](
     mut plan: AmpHalfPlan, mut ex: E, kind: Int, var use: List[Bool], var relu: List[Bool],
     var out_half: List[Bool], var in_half: List[Bool], var param_off: List[Int], var fi: List[Int],
-    var fo: List[Int], out_cells: Int, half_out_cells: Int, in_cells: Int,
+    var fo: List[Int], out_cells: Int, half_out_cells: Int, in_cells: Int, session: Int = 0,
 ) raises:
     """Take the description's plan (autograd/model.mojo `_amp_half_plan_build`) and allocate, once a fit, the weight
     images and the scratch: `out_cells` the largest half Linear output of a batch (dZ), `half_out_cells` the largest
     16-bit-stored one (the float32 product before its epilogue), `in_cells` the largest input (its transpose). A
-    no-op (plan off) without the half kernels, without autocast or without a half Linear."""
+    no-op (plan off) without the half kernels, without autocast or without a half Linear. amp-fix: `session` (a
+    device training session's AmpSession address, 0 for every fit) keeps the four buffers between steps (placed by
+    its first step, borrowed after: amp_half_close frees nothing)."""
     comptime if E.IS_DEVICE and AMP_HALF_KERNELS:
         if kind == AMP_OFF:
             return
@@ -318,24 +394,37 @@ def amp_half_open[E: Exec](
         plan.param_off = param_off^
         plan.fi = fi^
         plan.fo = fo^
-        plan.images = ex.alloc(amp_halves_words(off))
         plan.c32_n = half_out_cells
-        plan.c32 = ex.alloc(max(half_out_cells, 1))
         plan.dz_n = out_cells
-        plan.dz = ex.alloc(amp_halves_words(out_cells))
         plan.xt_n = in_cells
-        plan.xt = ex.alloc(amp_halves_words(in_cells))
+        var words: List[Int] = [amp_halves_words(off), max(half_out_cells, 1), amp_halves_words(out_cells),
+                                amp_halves_words(in_cells)]
+        if session != 0:
+            # amp-fix: the session's buffers (AmpSession), placed once and kept between steps
+            _amp_session_place(ex, session, words)
+            var s = AmpSessionRef(unsafe_from_address=session)
+            plan.images = FP(unsafe_from_address=Int(s[].bufs[0].unsafe_ptr()))
+            plan.c32 = FP(unsafe_from_address=Int(s[].bufs[1].unsafe_ptr()))
+            plan.dz = FP(unsafe_from_address=Int(s[].bufs[2].unsafe_ptr()))
+            plan.xt = FP(unsafe_from_address=Int(s[].bufs[3].unsafe_ptr()))
+            plan.borrowed = True
+        else:
+            plan.images = ex.alloc(words[0])
+            plan.c32 = ex.alloc(words[1])
+            plan.dz = ex.alloc(words[2])
+            plan.xt = ex.alloc(words[3])
         plan.on = True
 
 
 def amp_half_close[E: Exec](mut plan: AmpHalfPlan, mut ex: E) raises:
-    """Return the plan's buffers (after the fit's last sync)."""
+    """Return the plan's buffers (after the fit's last sync); a session's stay with the session (amp-fix)."""
     if not plan.on:
         return
-    ex.free(plan.images)
-    ex.free(plan.c32)
-    ex.free(plan.dz)
-    ex.free(plan.xt)
+    if not plan.borrowed:
+        ex.free(plan.images)
+        ex.free(plan.c32)
+        ex.free(plan.dz)
+        ex.free(plan.xt)
     plan.on = False
 
 

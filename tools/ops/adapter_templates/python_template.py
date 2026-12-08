@@ -47,7 +47,7 @@ import json
 import keyword
 import re
 
-from adapter_templates import offer
+from adapter_templates import plan
 
 LANG = "python"
 #: genfix3 G3-2: a method of manifest "python_property": true is rendered as Python's read-only property of its name
@@ -83,7 +83,7 @@ RUNTIME_NAMES = {"Array", "LibraryError", "MojolearnError", "NotFittedError", "U
 # KEYWORD_INPUTS: partial_fit's / any method's classes, a forecaster's exog, a sequence model's lengths; W2 decision
 # (m)) as named values of their own name. A method argument of another name is not a keyword name
 CALL_INPUTS = ("X", "y", "sample_weight")
-INPUT_NAMES = CALL_INPUTS + tuple(sorted(offer.KEYWORD_INPUTS))
+INPUT_NAMES = CALL_INPUTS + tuple(sorted(plan.KEYWORD_INPUTS))
 # the methods offered as Python's own protocol (the manifest's "protocol": lane W1C-GEN RESULT 3 (5); W2-GEN: "call")
 PROTOCOLS = {"len": "__len__", "iter": "__iter__", "getitem": "__getitem__", "call": "__call__",
              "contains": "__contains__"}  # (genfix 2026-12-07: `key in obj`, gen_member_schema.py PROTOCOLS)
@@ -184,7 +184,7 @@ def out_specs(m):
     and the method's "python_result" ("dict" / "iter_values" / "iter_items", nn2a2) of such an output."""
     # (lane adapt2: "names_dict", lm3c 5: the fields as a dict in the order of this TEXT output's names)
     # (parity-par W-PAR3, lane parity: item 7, the output is written into the caller's `into=` buffer when given)
-    return tuple((o["name"], o.get("kind", "array"), o.get("text"), o.get("kind_name"), bool(o.get("per_output")),
+    return tuple((o["name"], o["kind_word"], o.get("text"), o.get("kind_name"), bool(o.get("per_output")),
                   bool(o.get("named")), m.get("python_result")
                   if o.get("named") or m.get("python_result") == "names_dict" else None, bool(o.get("dst")))
                  for o in m.get("outputs") or ())
@@ -210,7 +210,7 @@ def rank3_output(m):
 
 
 def unused(m):
-    return offer.unused_names(m)
+    return m["unused_names"]
 
 
 def python_ragged(m):
@@ -294,7 +294,7 @@ def default_literal(p):
         except (ValueError, SyntaxError):
             # a default Python writes as an expression of literals (`1 << 31`): its own text, parenthesized
             return "(%s)" % p["default_python"]
-    if "default_number" in p:
+    if p["has_default_number"]:
         return NUMBERS[str(p["default_number"])]
     return py_value(p.get("default"))
 
@@ -344,7 +344,7 @@ def python_call_form(m):
     its rows are y's, which mojolearn_member_outputs sizes) stays on the sized-dst path that maps TEXT labels through
     classes_; a method with an output whose rank is known only after the call ("rank": "call") is read from a
     RESULT."""
-    form = offer.call_form(m)
+    form = m["call_form"]
     if form == "admit":
         return form
     outputs = m.get("outputs") or []
@@ -411,8 +411,8 @@ def method_form(m):
 def positional_order(m):
     """The method's arguments Python takes by position, in order: the manifest's `positional`, then the keywords of
     "python_positional" (offer.positional_keywords) it does not list yet."""
-    order = list(m.get("positional", []))
-    return order + [k for k in offer.positional_keywords(m) if k not in order]
+    order = list(m["positional"])
+    return order + [k for k in m["python_positional"] if k not in order]
 
 
 def input_python_names(m, name):
@@ -426,7 +426,7 @@ def input_python_names(m, name):
 
 def keyword_inputs(m):
     """The method's array-valued inputs passed as named values (offer.KEYWORD_INPUTS), in the manifest's order."""
-    return [i["name"] for i in m["inputs"] if i["name"] in offer.KEYWORD_INPUTS]
+    return [i["name"] for i in m["inputs"] if i["name"] in plan.KEYWORD_INPUTS]
 
 
 def python_method_reason(m):
@@ -500,11 +500,11 @@ def python_method_reason(m):
         # (every dtype the runtime's `_empty` makes a dst of: ABI 11's U32, I8 and C128 too)
         if m["output"]["dtype"] not in ("F32", "F64", "I32", "I64", "U8", "U32", "I8", "C64", "C128", "labels", None):
             return "an output of dtype %s has no array form here" % m["output"]["dtype"]
-    if "positional" not in m:
+    if m["stated_positional"] is None:
         return ("the manifest gives no positional order (it predates lane P3-W1B): run python3 "
                 "tools/ops/gen_member_schema.py")
     keywords = {p["name"]: p for p in m.get("params", [])}
-    for name in offer.positional_keywords(m):
+    for name in m["python_positional"]:
         # (lack-a W1, lane wire-gen: it may name an input or an unused name too: Python's whole positional order)
         if name not in keywords and name not in names and name not in unused(m) and name not in aliases(m) \
                 and name not in fit_keyword_arrays(m) and name not in (m.get("python_tuple_keyword") or {}) \
@@ -524,7 +524,7 @@ def python_method_reason(m):
             # python_positional check above but not this one, so both methods were still refused for LSTM / GRU / RNN
             # x6 although method_lines lays them out: `_tuple_items` / `_dict_given`)
             return "takes the positional argument %s, which the runtime does not pass" % name
-    for name, _method, _returns in offer.flag_methods(m):
+    for name, _method, _returns in m["flags"]:
         try:
             identifier(name, "the flag")
         except Refused as why:
@@ -564,7 +564,7 @@ def block_method_reason(m):
     or None. Its arguments are its declared arrays (a dict for caller-named ones, *args for a variadic one) and its
     params in the manifest's order; its outputs are the C55 kinds."""
     if is_admit(m):
-        other = [o.get("kind") for o in m.get("outputs") or () if o.get("kind") not in offer.ADMIT_KINDS]
+        other = [o.get("kind") for o in m.get("outputs") or () if o.get("kind") not in plan.ADMIT_KINDS]
         if other:
             return "an output of kind %s, which the runtime does not receive" % ", ".join(sorted(map(str, other)))
     elif m["inputs"]:
@@ -600,7 +600,7 @@ def python_estimator_reason(e):
     if e.get("c_pending"):
         return "C path: %s" % e["c_pending"]
     if e.get("alias_of"):
-        return offer.estimator_reason(e)
+        return e["reason"]
     if not e.get("routed", True):
         return "its family has no core route yet"
     if e.get("role") in ("spec", "splitter") or no_fit_class(e):
@@ -636,12 +636,18 @@ def check_signature(params):
             seen_default = True
 
 
-def python_offered(manifest):
+def _plans_of(x):
+    """The plans: `x` itself, or the plans of a manifest (a test hands the helpers a manifest)."""
+    return x if "words" in x else plan.build_plans(x)
+
+
+def python_offered(plans):
     """What the Python runtime offers (the Python method rule: `python_method_reason`), the name rule applied:
     (estimators, left). Each offered estimator carries `offered_methods` and `offered_attributes`."""
+    plans = _plans_of(plans)
     estimators, left = [], []
     ctors = []
-    for e in manifest["estimators"]:
+    for e in plans["estimators"]:
         if e.get("alias_of") and e.get("public_alias"):
             continue  # parity-nn W-NN15: laid out as its target below
         reason = python_estimator_reason(e)
@@ -656,10 +662,10 @@ def python_offered(manifest):
     out = []
     seen = {}
     defs = set()
-    all_names = {e["name"] for e in manifest["estimators"]}
-    modules = {f["module"].split(".")[0] for f in manifest.get("functions", []) if f.get("module")}
-    modules |= {c["module"].split(".")[0] for c in manifest.get("constants", []) if c.get("module")}
-    modules |= set(public_layout(manifest))
+    all_names = {e["name"] for e in plans["estimators"]}
+    modules = {f["module"].split(".")[0] for f in plans["functions"] if f.get("module")}
+    modules |= {c["module"].split(".")[0] for c in plans["constants"] if c.get("module")}
+    modules |= set(public_layout(plans))
     for e in estimators:
         name = e["name"]
         try:
@@ -702,7 +708,7 @@ def python_offered(manifest):
                         # method (each optimizer's bind_params, so no held params were bound; Adafactor.state_items;
                         # Program.describe, whose python_attributes_from are input_shapes / input_kinds /
                         # output_shapes / params))
-                        identifier(offer.public_name(m) if m.get("python_hidden") else public, "the method")
+                        identifier(m["public"] if m.get("python_hidden") else public, "the method")
                     if public in RUNTIME_METHODS and not (public in ("save", "load") and not e.get("model_file")):
                         # (parity-nn W-NN12, lane parity: a class with no model file whose OWN save / load writes its
                         # own format, ops.Program.save, shadows the runtime's model-file methods)
@@ -752,7 +758,7 @@ def python_offered(manifest):
                 # a method's result object carries (STL.fit's DecomposeResult.seasonal / .trend) is that object's, and
                 # on the estimator Python's `seasonal` stays the construction value: left out here, offered there)
                 if a["name"] in method_names or (a["name"] in params and (
-                        "class_value" in a or a.get("self") or a.get("none") or a.get("compose")
+                        a["answer"] == "class_value" or a.get("self") or a.get("none") or a["compose_given"]
                         or a["name"] in in_result)):
                     raise Refused("the attribute %s has the name of a parameter or a method" % a["name"])
                 compose_fields(a, by_attribute)
@@ -782,7 +788,7 @@ def python_offered(manifest):
     by_name = {e["name"]: e for e in out}
     # parity-nn W-NN15 (lane parity): a public alias ("alias_of" + "public_alias") is its offered target under a
     # second public name, laid out as `Alias = Target` (estimators_py) in the package and in its own modules
-    for e in manifest["estimators"]:
+    for e in plans["estimators"]:
         if not (e.get("alias_of") and e.get("public_alias")):
             continue
         target = by_name.get(e["alias_of"])
@@ -797,7 +803,7 @@ def python_offered(manifest):
                         deprecated_text=e.get("deprecated_text"), py_def=None, maker_defs=[]))
     by_name = {e["name"]: e for e in out}
     for c in ctors:
-        cls_name, method = offer.constructor_of(c)
+        cls_name, method = c["constructs"]
         target = by_name.get(cls_name)
         try:
             if target is None:
@@ -841,8 +847,8 @@ def def_name(m):
         return PROTOCOLS.get(m["protocol"], m["name"])
     if m.get("python_hidden"):
         # lane integ2 (nn2b2 W2): a method the adapter calls itself (bind_params, an ImportedProgram's io): private
-        return "_" + offer.public_name(m)
-    return offer.public_name(m)
+        return "_" + m["public"]
+    return m["public"]
 
 
 def construct_reason(e):
@@ -886,19 +892,19 @@ def compose_fields(a, by_attribute):
     """((python name, attribute, rank, dtype wanted), ...), ((python name, parameter), ...) of an attribute made of
     others (the manifest's "compose": hmmlearn's monitor_), or None; Refused when it names an attribute the estimator
     does not serve."""
-    comp = a.get("compose")
-    if not comp:
+    if not a["compose_given"]:
         return None
+    comp = a["compose"]
     fields = []
-    for py, attr in (comp.get("fields") or {}).items():
+    for py, attr in comp["fields"]:
         found = by_attribute.get(attr)
         if found is None or found.get("c_pending"):
-            raise Refused("its %s object reads %s, which the estimator does not serve" % (comp.get("class"), attr))
+            raise Refused("its %s object reads %s, which the estimator does not serve" % (comp["class"], attr))
         identifier(py, "the field")
         rank, want = attribute_entry(found)
         fields.append((py, attr, rank, want))
     params = []
-    for py, param in (comp.get("params") or {}).items():
+    for py, param in comp["params"]:
         identifier(py, "the field")
         params.append((py, param))
     return tuple(fields), tuple(params)
@@ -907,14 +913,14 @@ def compose_fields(a, by_attribute):
 # ---- the public module layout (the manifest's ONLY; lane W2-GEN)
 
 
-def public_layout(manifest):
+def public_layout(plans):
     """{public submodule: the estimator names it holds}: THE MANIFEST'S ONLY (each estimator's "modules": the public
     submodules it is also importable from, e.g. ["linear_model"]; every estimator is top-level too; lane
     AUDIT-A3-PYTHON SHARED NEED 1, written by tools/ops/gen_member_schema.py). The generator never reads the tree it
     replaces (bindings/): a manifest without the key lays every name out top-level only. The existing package's
     layout, which the parity tool compares against, is tools/ops/python_adapter_parity.py `old_layout`."""
     layout = {}
-    for e in manifest.get("estimators", []):
+    for e in _plans_of(plans)["estimators"]:
         for module in e.get("modules") or ():
             layout.setdefault(module, set()).add(e["name"])
     return layout
@@ -938,11 +944,11 @@ def package_version(manifest=None):
     return "0+unknown"
 
 
-def python_functions(manifest, estimator_names):
+def python_functions(plans, estimator_names):
     """(offered functions, left): a c_pending function is not offered; the name rule applied per module."""
     out, left = [], []
     names = {}
-    for f in manifest.get("functions", []):
+    for f in _plans_of(plans)["functions"]:
         if f.get("c_pending"):
             left.append((f["path"], None, "C path: %s" % f["c_pending"]))
             continue
@@ -971,10 +977,10 @@ def python_functions(manifest, estimator_names):
     return out, left
 
 
-def python_constants(manifest, functions, estimator_names):
+def python_constants(plans, functions, estimator_names):
     out, left = [], []
     taken = {(f["module"], f["name"]) for f in functions}
-    for c in manifest.get("constants", []):
+    for c in plans["constants"]:
         label = "%s.%s" % (c["module"], c["name"]) if c["module"] else c["name"]
         try:
             if not c["name"].isidentifier() or keyword.iskeyword(c["name"]):
@@ -999,16 +1005,19 @@ def words(d):
     return "{%s}" % ", ".join("%r: %d" % (k, v) for k, v in d.items())
 
 
-def constants_py(manifest):
-    estimators, _ = python_offered(manifest)
+def constants_py(plans):
+    plans = _plans_of(plans)
+    estimators, _ = python_offered(plans)
     est_names = package_names(estimators)
-    functions, _ = python_functions(manifest, est_names)
-    constants, left = python_constants(manifest, functions, est_names)
+    functions, _ = python_functions(plans, est_names)
+    constants, left = python_constants(plans, functions, est_names)
+    # the manifest's word tables as it states them (plan words "stated")
+    manifest = plans["words"]["stated"]
     out = ["# SPDX-License-Identifier: Apache-2.0", HEAD,
            "# The words of the core's C API the runtime reads (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* /",
            "# _OUTPUT_* / _ROLE_*, as the manifest carries them), the schema hash, the version, and the public",
            "# constants by module.", REGEN, "#"]
-    out += offer.header_lines(left, "#")
+    out += plan.header_lines(left, "#")
     out += ['"""The core\'s words and the public constants (generated)."""', "",
             "#: the version of the release this package was generated with (the manifest's package_version)",
             "__version__ = %r" % package_version(manifest),
@@ -1054,7 +1063,7 @@ def value_doc(p):
 def param_default_doc(p):
     if p.get("required"):
         return ""
-    if "default_number" in p:
+    if p["has_default_number"]:
         return ", default=%s" % {"inf": "inf", "-inf": "-inf", "nan": "nan"}[str(p["default_number"])]
     return ", default=%s" % py_value(p.get("default"))
 
@@ -1084,8 +1093,8 @@ def estimator_doc(e):
                 kind = "None"
             elif a.get("state"):
                 kind = "estimator" + (" list" if a.get("list") else "")
-            elif a.get("compose"):
-                kind = a["compose"].get("class") or "object"
+            elif a["compose_given"]:
+                kind = a["compose"]["class"] or "object"
             else:
                 kind = "list of arrays" if a.get("list") else (
                     "array of shape %s" % a["shape"] if a.get("shape") not in (None, "scalar") else "scalar")
@@ -1151,7 +1160,7 @@ def method_lines(e, m):
     kw = m.get("params", [])
     index = {p["name"]: k for k, p in enumerate(kw)}
     forced = required_names(m)
-    ragged = m.get("ragged") or {}
+    ragged = dict(m["ragged_items"])
     # (lm1 G4: the ragged form's lengths input is laid out from the X items, never Python's argument)
     order = [n for n in positional_order(m) if n not in ragged.values()]
     # lane parity (manifest "python_ragged": {P: {"counts": C, "values": V}}, MultiLabelBinarizer.fit(y)): Python takes
@@ -1196,7 +1205,7 @@ def method_lines(e, m):
             args.append(pn if required else "%s=None" % pn)
     # lack-a W2 (manifest "python_flags"): Python's boolean flags that select another method, positional-or-keyword
     # after the inputs, default False (a flag that is already a keyword of the method is not repeated)
-    flags = [f for f in offer.flag_methods(m) if f[0] not in index]
+    flags = [f for f in m["flags"] if f[0] not in index]
     for name, _method, _returns in flags:
         args.append("%s=False" % name)
     # an array-valued input the manifest does not order by position: keyword-only, None not given
@@ -1726,7 +1735,7 @@ def attribute_entry(a):
     "as", e.g. an iteration count stored as float64 and read as an int), else -1 (as stored)."""
     # ABI 10 (decision (f)): -2 for an attribute whose rank a setting decides (the manifest's "shape_by_state"),
     # read through mojolearn_estimator_attribute_shape
-    rank = -1 if a.get("list") else (-2 if a.get("shape_by_state") else int(a.get("rank", 2)))
+    rank = -1 if a.get("list") else (-2 if a.get("shape_by_state") else int(a["rank"] if a["has_rank"] else 2))
     return rank, ATTR_DTYPES.get(a.get("as", ""), -1)
 
 
@@ -1767,7 +1776,7 @@ def class_lines(e):
         out.append("    _KWARGS = True")
     # ABI 11 (lane W2-GEN): the model file (save / load offered only where the core writes one; a manifest without
     # the key offers them, the core deciding), its format tag
-    if "model_file" in e:
+    if e["model_file"] is not None:
         out.append("    _MODEL_FILE = %r" % bool(e["model_file"]))
         if not e["model_file"]:
             why = "the core writes no model file for %s" % name
@@ -1872,7 +1881,8 @@ def class_lines(e):
         if construct and m["name"] == "fit":
             continue  # its fit is the constructor's (no fit is offered)
         out.append("")
-        out += method_lines(e, dict(m, python_name=renamed[id(m)]) if id(m) in renamed else m)
+        # (a renamed method's private def: its plan's public name is the new one, read by def_name)
+        out += method_lines(e, dict(m, python_name=renamed[id(m)], public=renamed[id(m)]) if id(m) in renamed else m)
     for pname, key in dispatch:
         out += ["", "    def %s(self, *args, **kwargs):" % pname,
                 '        """Python\'s %s: a session tensor (its id) takes the tensor form, any other argument the '
@@ -1889,7 +1899,7 @@ def class_lines(e):
                 "        return tuple(self._read_result(%r))" % pname.encode("utf-8")]
     for pname, private in read_props:
         out += ["", "    %s = property(%s)" % (pname, private)]
-    if e.get("model_file") is False and any(m["name"] == "state_dict" for m in e["offered_methods"]) and any(
+    if e["model_file_stated"] is False and any(m["name"] == "state_dict" for m in e["offered_methods"]) and any(
             m["name"] == "load_state_dict" for m in e["offered_methods"]):
         # lane adapt2 (nn2b2): pickling of a class with no model file, Python's: its get_params(), then its
         # state_dict() loaded back (_rebuild_from_state)
@@ -1934,7 +1944,7 @@ def class_lines(e):
                 # (ABI 14, lane wire5-gen, core-state row 30: the item count is the RESULT's own, "@nesting")
                 out.append("    %s = property(lambda self: _list_of_items(self.%s()), doc=%r)"
                            % (a["name"], def_name(target), doc))
-            elif "class_value" in a:
+            elif a["answer"] == "class_value":
                 # lane integ2 (nn2b2 W2): the class's constant (a schedule's config kind), no C read
                 out.append("    %s = %r" % (a["name"], a["class_value"]))
             elif a.get("param"):
@@ -1956,7 +1966,7 @@ def class_lines(e):
                 # lack-a W5: Python spells it as a zero-argument method (CNNClassifier.weights())
                 rank, want = attribute_entry(a)
                 out.append("    %s = _MethodAttribute(%r, %d, %d, %r)" % (a["name"], a["name"], rank, want, doc))
-            elif "dict_keys" in a:
+            elif a["has_dict_keys"]:
                 # lack-b3 W-DICT (lane wire-gen2): Python's dict over these keys from the float64 values read
                 # (lane wire5-gen, leftovers3 W-LO11: "dict_types_of" {key: param}, that key in the param's own type)
                 out.append("    %s = _DictAttribute(%r, %r, %r, %r)" % (a["name"], a["name"], tuple(a["dict_keys"]),
@@ -1968,12 +1978,12 @@ def class_lines(e):
                 # ABI 11 (audit-p3-e0b SHARED NEED B): a meta-estimator's RESULT attribute (cv_results_, best_params_,
                 # best_score_, named_estimators_, ...) read through mojolearn_estimator_result, every field by name
                 out.append("    %s = _ResultAttribute(%r, %r)" % (a["name"], a["name"], doc))
-            elif a.get("compose"):
+            elif a["compose_given"]:
                 fields, cparams = compose_fields(a, by_attribute)
                 # misc-b W5: the object's own Python class (seqmc.ConvergenceMonitor), laid out in the modules too
                 out.append("    %s = _Compose(%r, %s, %s, %r, %r)" % (a["name"], a["name"], py_value(fields),
                                                                       py_value(cparams), doc,
-                                                                      a["compose"].get("class")))
+                                                                      a["compose"]["class"]))
             else:
                 rank, want = attribute_entry(a)
                 out.append("    %s = _Attribute(%r, %d, %d, %r)" % (a["name"], a["name"], rank, want, doc))
@@ -2073,14 +2083,15 @@ def named_ctor_lines(c, cls_name, indent, classmethod_=False):
     return lines
 
 
-def estimators_py(manifest):
-    estimators, left = python_offered(manifest)
+def estimators_py(plans):
+    plans = _plans_of(plans)
+    estimators, left = python_offered(plans)
     out = ["# SPDX-License-Identifier: Apache-2.0", HEAD,
            "# The estimators of mojolearn_capi: one class per offered estimator (scikit-learn's name and constructor",
            "# signature, defaults from the schema), one method per offered method (the manifest's positional order),",
            "# one descriptor per served fitted attribute, and each method's slot, whose core words are read once at",
            "# import (python_capi/mojolearn_capi/__init__.py).", REGEN, "#"]
-    out += offer.header_lines(left, "#")
+    out += plan.header_lines(left, "#")
     out += ['"""The estimators of mojolearn_capi (generated from the Mojolearn core\'s schema)."""', "",
             "from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _NoneAttribute,  # noqa: F401",
             "                       _ResultAttribute, _StateAttribute, _Unavailable, _columns, _given,",
@@ -2128,7 +2139,7 @@ def estimators_py(manifest):
                 taken.add(rc)
                 functions_of.setdefault(e["name"], []).append(rc)
         for a in e["offered_attributes"]:
-            cname = (a.get("compose") or {}).get("class")
+            cname = (a["compose"] or {}).get("class")
             if not cname or not cname.isidentifier():
                 continue
             if cname in {x["name"] for x in estimators}:
@@ -2167,7 +2178,7 @@ def estimators_py(manifest):
     # also top-level): the manifest's "modules" ONLY
     names = {e["name"] for e in estimators}
     def_of = {e["name"]: e["py_def"] for e in estimators if e.get("py_def")}
-    layout = public_layout(manifest)
+    layout = public_layout(plans)
     out += ["#: {public submodule: the estimators it holds} (the import paths of the package this one replaces:",
             "#: mojolearn_capi.linear_model.Ridge as mojolearn.linear_model.Ridge)", "MODULES = {"]
     for module in sorted(layout):
@@ -2439,13 +2450,14 @@ def function_lines(f, def_name=None):
     return lines
 
 
-def functions_py(manifest):
-    estimators, _ = python_offered(manifest)
-    functions, left = python_functions(manifest, package_names(estimators))
+def functions_py(plans):
+    plans = _plans_of(plans)
+    estimators, _ = python_offered(plans)
+    functions, left = python_functions(plans, package_names(estimators))
     out = ["# SPDX-License-Identifier: Apache-2.0", HEAD,
            "# The public functions of the core; each function's slot holds its id, found once at import. Each one is",
            "# placed in its Python module by python_capi/mojolearn_capi/__init__.py (FUNCTIONS).", REGEN, "#"]
-    out += offer.header_lines(left, "#")
+    out += plan.header_lines(left, "#")
     out += ['"""The public functions of mojolearn_capi (generated from the Mojolearn core\'s function schema)."""', "",
             "from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item, _item_or  # noqa: F401",
             "from ._runtime import _digest_parts  # noqa: F401", "",
@@ -2486,7 +2498,7 @@ def functions_py(manifest):
             if f not in modules.setdefault(module, []):
                 modules[module].append(f)
     # (every def name of this file, so no function's def meets the generated verify's)
-    verify = verify_lines(manifest, [{"name": n} for n in def_names.values()])
+    verify = verify_lines(plans["verify"], [{"name": n} for n in def_names.values()])
     out += verify
     out += ["", "#: the public functions: {module ('' the package itself): {name: function}}", "FUNCTIONS = {"]
     if verify and "" not in modules:
@@ -2516,27 +2528,27 @@ def functions_py(manifest):
     return "\n".join(out) + "\n"
 
 
-def verify_lines(manifest, top_level):
+def verify_lines(verify, top_level):
     """ABI 12 (lane CORE-VERIFY): `verify()` and `verify_coverage()` of the package, from the manifest's "verify"
     tables: one call each (python_capi/mojolearn_capi/_runtime.py `_verify_columns`: the C call under the process
     lock and the RESULT's fields read by name), the rows as dicts, the outcome and kind codes as the manifest's words.
     Nothing is compared or hashed here: the core does both. [] for a manifest without the tables."""
-    if not manifest.get("verify_report"):
+    if not verify:
         return []
     clash = [f["name"] for f in top_level if f["name"] in ("verify", "verify_coverage", "_verify_rows")]
     if clash:
         raise ValueError("a function def named %s collides with the generated verify()" % clash)
-    outcomes = {code: word for word, code in manifest["verify_outcomes"].items()}
-    kinds = {code: word for word, code in manifest["verify_kinds"].items()}
-    report = tuple((name, kind) for name, kind in manifest["verify_report"])
-    coverage = tuple((name, kind) for name, kind in manifest["verify_coverage"])
+    outcomes = {code: word for word, code in verify["outcomes"].items()}
+    kinds = {code: word for word, code in verify["kinds"].items()}
+    report = tuple((name, kind) for name, kind in verify["report"])
+    coverage = tuple((name, kind) for name, kind in verify["coverage"])
     return ["", "# ---- THE CORE VERIFY (ABI 12; the manifest's \"verify\" tables)", "",
             "from ._runtime import _verify_columns  # noqa: E402", "",
             "_VERIFY_REPORT = %r" % (report,),
             "_VERIFY_COVERAGE = %r" % (coverage,),
             "_VERIFY_OUTCOMES = %r" % (outcomes,),
             "_VERIFY_KINDS = %r" % (kinds,),
-            "_VERIFY_TAMPER = %d" % manifest["verify_flags"]["tamper"], "", "",
+            "_VERIFY_TAMPER = %d" % verify["tamper"], "", "",
             "def _verify_rows(columns, fields, flags):",
             "    n = len(columns[fields[0][0]]) if fields else 0",
             "    rows = []",
@@ -2611,7 +2623,7 @@ def case_value(kind, value):
     it an array), None None. Lane FIX-TEMPLATES: the value is read as its kind first (offer.py `stated_value`: kind
     int, value "3", the int 3; kind bool, value "False", False); a value that does not read as its kind raises
     Refused, which conformance_py turns into a skip or a LEFT line."""
-    value, why = offer.stated_value(kind, value)
+    value, why = plan.stated_value(kind, value)
     if why:
         raise Refused(why)
     if kind in ("None", "none"):
@@ -2687,10 +2699,11 @@ def fixture_line(k, fx):
     return left + ["    %r: {%s}," % (k, ", ".join(parts))]
 
 
-def conformance_py(conformance, manifest, function_conformance):
-    estimators, _ = python_offered(manifest)
+def conformance_py(conformance, plans, function_conformance):
+    plans = _plans_of(plans)
+    estimators, _ = python_offered(plans)
     served = {e["name"]: e for e in estimators}
-    reasons = {e["name"]: python_estimator_reason(e) for e in manifest["estimators"]}
+    reasons = {e["name"]: python_estimator_reason(e) for e in plans["estimators"]}
     fixtures = conformance.get("fixtures", {"shared": conformance.get("fixture", {})})
     skipped = []
     unreplayed = []
@@ -2822,12 +2835,12 @@ CLI_SELECTORS = (("--tamper-test", "verify_tamper_test", 0), ("--cross-check", "
 CLI_FLAGS = {"as_json": "--json", "challenge_from_a": "--challenge-from"}
 
 
-def main_py(manifest):
+def main_py(plans):
     """core-verify-commands W-VC4 (lane adapters2): `python -m mojolearn_capi`, the old command-line form of the core's
     verify functions. Each command's options are its function's params (a bool a switch, an int a number, anything else
     a text; the positional params in their order); the answer's `lines` are printed and its `exit` is the process's.
     Nothing is decided here: the core runs and judges everything."""
-    by_path = {f["path"]: f for f in manifest.get("functions", [])}
+    by_path = {f["path"]: f for f in _plans_of(plans)["functions"]}
     specs = {}
     for _cmd, path in CLI_COMMANDS + tuple((s[1], s[1]) for s in CLI_SELECTORS) + (("verify", "verify_lanes"),):
         f = by_path.get(path)
@@ -2914,8 +2927,10 @@ def main_py(manifest):
 
 
 def render(manifest, conformance, function_conformance=None):
-    return {MOD + "/_generated_constants.py": constants_py(manifest),
-            MOD + "/_generated_estimators.py": estimators_py(manifest),
-            MOD + "/_generated_functions.py": functions_py(manifest),
-            MOD + "/__main__.py": main_py(manifest),
-            PKG + "/tests/conformance_generated.py": conformance_py(conformance, manifest, function_conformance)}
+    """The five files. The manifest is read once (plan.build_plans); everything below renders plans."""
+    plans = plan.build_plans(manifest, conformance, function_conformance)
+    return {MOD + "/_generated_constants.py": constants_py(plans),
+            MOD + "/_generated_estimators.py": estimators_py(plans),
+            MOD + "/_generated_functions.py": functions_py(plans),
+            MOD + "/__main__.py": main_py(plans),
+            PKG + "/tests/conformance_generated.py": conformance_py(conformance, plans, function_conformance)}
