@@ -689,8 +689,9 @@ IMPORT_PROBE = ("import json, mojolearn; "
                 "'column': mojolearn.column(), 'library': mojolearn._runtime.LIBRARY_NAME}, default=str))")
 
 
-def smoke_column(py, column, out, quick=True):
-    """One column of the installed package: import, then the core verify through `python -m mojolearn verify`."""
+def smoke_column(py, column, out, quick=True, verify=True):
+    """One column of the installed package: import, then (verify) the core verify through `python -m mojolearn verify`.
+    A `fast` column is imported only: `fast` is never compared against references (AGENTS.md part 4)."""
     env = clean_env()
     if column != "mojolearn_core":
         env["MOJOLEARN_LIB_NAME"] = column
@@ -704,7 +705,7 @@ def smoke_column(py, column, out, quick=True):
         if not str(row["imported"].get("file", "")).startswith(str(py.parent.parent)):
             row["import_rc"] = 99
             row["why"] = "imported %s, not the venv's package" % row["imported"].get("file")
-    if row["import_rc"] != 0:
+    if row["import_rc"] != 0 or not verify:
         return row
     report = out / ("verify-%s.json" % column)
     cmd = [str(py), "-m", "mojolearn", "verify", "--json-out", str(report)] + (["--quick"] if quick else [])
@@ -720,19 +721,22 @@ def smoke(args):
     out.mkdir(parents=True, exist_ok=True)
     wheels = Path(args.wheels).resolve()
     py = venv(args.python, out / "venv", wheels, "mojolearn")
-    columns = args.column or ["mojolearn_core"]
+    columns = args.column or ([] if args.import_column else ["mojolearn_core"])
+    imports = list(args.import_column)
     cpu = [c for c in columns if c == "mojolearn_core"]
-    gpu = [c for c in columns if c != "mojolearn_core"]
+    gpu = [(c, True) for c in columns if c != "mojolearn_core"] + [(c, False) for c in imports]
 
     def serial(cols):
-        return [smoke_column(py, c, out, quick=not args.full) for c in cols]
+        return [smoke_column(py, c, out, quick=not args.full, verify=v) for c, v in cols]
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers(len(cpu) + (1 if gpu else 0))) as pool:
         futures = [pool.submit(smoke_column, py, c, out, not args.full) for c in cpu]
         gpu_future = pool.submit(serial, gpu) if gpu else None
         rows = [f.result() for f in futures] + (gpu_future.result() if gpu_future else [])
+    verified = set(columns)
     failed = [r for r in rows if r.get("import_rc") != 0
-              or (args.verify_must_pass and r.get("verify_rc") != 0) or r.get("verify_report") is None]
+              or (r["column"] in verified and ((args.verify_must_pass and r.get("verify_rc") != 0)
+                                               or r.get("verify_report") is None))]
     doc = {"schema": "mojolearn.capi-wheel-smoke.v1", "wheels": sorted(p.name for p in wheels.glob("*.whl")),
            "sha256": {p.name: sha256_file(p) for p in sorted(wheels.glob("*.whl"))}, "columns": rows,
            "verify_must_pass": bool(args.verify_must_pass), "passed": not failed}
@@ -808,7 +812,10 @@ def main(argv=None):
     s.add_argument("--wheels", required=True)
     s.add_argument("--out", required=True)
     s.add_argument("--column", action="append", default=[],
-                   help="a core library name (mojolearn_core, mojolearn_core_<target>_<mode>); repeatable")
+                   help="a core library name (mojolearn_core, mojolearn_core_<target>_<mode>) to import and verify; "
+                        "repeatable")
+    s.add_argument("--import-column", action="append", default=[],
+                   help="a core library to import only (a fast column: never compared against references)")
     s.add_argument("--python", default=sys.executable)
     s.add_argument("--full", action="store_true", help="verify every lane (default --quick)")
     s.add_argument("--verify-must-pass", action="store_true",

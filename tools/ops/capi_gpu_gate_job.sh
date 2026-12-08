@@ -42,7 +42,8 @@ wait
 [ -f "$RES/download-failed" ] && { say "a download failed or did not match SHA256SUMS ($RES/downloads.txt)"; fail=1; }
 cols=()
 IFS=, read -ra CS <<< "$COLUMNS"
-for c in "${CS[@]}"; do cols+=(--column "$c"); done
+# an identical column is verified; a fast column is imported only (fast is never compared against references)
+for c in "${CS[@]}"; do case "$c" in *_fast) cols+=(--import-column "$c") ;; *) cols+=(--column "$c") ;; esac; done
 PY=$(command -v python3)
 [ -x "$TREE/.pixi/envs/default/bin/python3" ] && PY="$TREE/.pixi/envs/default/bin/python3"
 if [ "$fail" = 0 ]; then
