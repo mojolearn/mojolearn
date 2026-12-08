@@ -346,6 +346,10 @@ def _nul_ended(mut bytes: List[UInt8], text: String):
 def _nm_keep(slot: _SlotPtr, var rp: NmFitReport):
     """The NONMEM-order outputs of this fit into the state (replacing the previous fit's); a fit whose model no
     longer matches the stream keeps only the message, as the door sets nm_bounds_message_ alone."""
+    # care-trees-stats: the last save walk's packed blocks describe the previous fit; dropped here so an export of
+    # FAMILY + 40 by name after this fit packs again instead of answering the stale words (`_export`'s length test)
+    slot[].nm_walk_bytes = List[UInt8]()
+    slot[].nm_walk_words = List[Float64]()
     slot[].nm_message = List[UInt8]()
     _nul_ended(slot[].nm_message, rp.message)
     slot[].nm_set = rp.matched
