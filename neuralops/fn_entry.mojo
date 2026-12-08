@@ -214,15 +214,17 @@ def _node_input(a: FnIntPtr, q: FnIntPtr, slot: Int, name: String, fname: String
 
 def _weight(a: FnIntPtr, q: FnIntPtr, slot: Int, name: String, fname: String, rows: Int, cols: Int) raises -> FnArray:
     var w = _arr(a, q, slot, name, fname, -1)
-    _need(_shape_is(w, rows, cols), fname, name + " must have shape (" + String(rows) + ", " + String(cols)
-          + "), got " + fn_shape_text(w.dims))
+    if not (_shape_is(w, rows, cols)):  # the refusal words built only when it refuses
+        _need(False, fname, name + " must have shape (" + String(rows) + ", " + String(cols)
+              + "), got " + fn_shape_text(w.dims))
     return w^
 
 
 def _vector(a: FnIntPtr, q: FnIntPtr, slot: Int, name: String, fname: String, length: Int) raises -> FnArray:
     var v = _arr(a, q, slot, name, fname, -1)
-    _need(v.count() == length, fname, name + " must have " + String(length) + " entries, got "
-          + fn_shape_text(v.dims))
+    if not (v.count() == length):  # the refusal words built only when it refuses
+        _need(False, fname, name + " must have " + String(length) + " entries, got "
+              + fn_shape_text(v.dims))
     return v^
 
 
@@ -393,7 +395,8 @@ def _graph(a: FnIntPtr, q: FnIntPtr, n: Int, fname: String, loops: Int, weight_s
     """`_graph`: edge_index (2, E) int32, each index checked against the node count; edge_weight (E,) float32 at
     address `weight_slot` (-1: the function has none) or None."""
     var view = _arr(a, q, _A_EDGES, "edge_index", fname, 2)
-    _need(view.dims[0] == 2, fname, "edge_index must have shape (2, E), got " + fn_shape_text(view.dims))
+    if not (view.dims[0] == 2):  # the refusal words built only when it refuses
+        _need(False, fname, "edge_index must have shape (2, E), got " + fn_shape_text(view.dims))
     var e = view.dims[1]
     var addr = view.address if e > 0 else Int(c.pad.unsafe_ptr())
     var k = _first_refused(addr, 2 * e, _CHECK_RANGE, 0, n)
@@ -405,8 +408,9 @@ def _graph(a: FnIntPtr, q: FnIntPtr, n: Int, fname: String, loops: Int, weight_s
     var w_in = NO_NONE
     if weight_slot >= 0 and a[weight_slot] != 0:
         var wb = _arr(a, q, weight_slot, "edge_weight", fname, 1)
-        _need(wb.dims[0] == e, fname, "edge_weight has " + String(wb.dims[0]) + " entries; edge_index has "
-              + String(e) + " edges")
+        if not (wb.dims[0] == e):  # the refusal words built only when it refuses
+            _need(False, fname, "edge_weight has " + String(wb.dims[0]) + " entries; edge_index has "
+                  + String(e) + " edges")
         w_in = c.p.input(e, wb.address if e > 0 else Int(c.pad.unsafe_ptr()))
     return no_graph_steps(c.p, n, e, ei, loops, w_in, fill)
 
@@ -444,8 +448,9 @@ def _gcn(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
         no_build_gcn(c.p, g, n, xi, wi, bi, y, fin, fout, normalize)
     else:
         var go = _node_input(a, q, _A_GRAD, "grad_out", fname)
-        _need(_shape_is(go, n, fout), fname, "grad_out must have shape (" + String(n) + ", " + String(fout)
-              + "), got " + fn_shape_text(go.dims))
+        if not (_shape_is(go, n, fout)):  # the refusal words built only when it refuses
+            _need(False, fname, "grad_out must have shape (" + String(n) + ", " + String(fout)
+                  + "), got " + fn_shape_text(go.dims))
         var gi = c.p.input(n * fout, go.address)
         var dx = _output(a, c, 0, [n, fin])
         var dw = _output(a, c, 1, [fout, fin])
@@ -482,8 +487,9 @@ def _sage(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
         no_build_sage(c.p, g, n, xi, wli, bi, wri, y, fin, fout)
     else:
         var go = _node_input(a, q, _A_GRAD, "grad_out", fname)
-        _need(_shape_is(go, n, fout), fname, "grad_out must have shape (" + String(n) + ", " + String(fout)
-              + "), got " + fn_shape_text(go.dims))
+        if not (_shape_is(go, n, fout)):  # the refusal words built only when it refuses
+            _need(False, fname, "grad_out must have shape (" + String(n) + ", " + String(fout)
+                  + "), got " + fn_shape_text(go.dims))
         var gi = c.p.input(n * fout, go.address)
         var dx = _output(a, c, 0, [n, fin])
         var dwl = _output(a, c, 1, [fout, fin])
@@ -507,7 +513,8 @@ def _gat(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, back: Bool) raises:
         raise Error("ValueError: " + _where(fname) + "heads must be >= 1, got " + String(heads))
     var concat = q[_Q_CONCAT] != 0
     var slope = _float_ok(f[_F_SLOPE], "negative_slope", fname)
-    _need(slope >= 0.0, fname, "negative_slope must be >= 0, got " + String(slope))
+    if not (slope >= 0.0):  # the refusal words built only when it refuses
+        _need(False, fname, "negative_slope must be >= 0, got " + String(slope))
     var loops = no_gat_loops(q[_Q_LOOPS] != 0)
     var w0 = _arr(a, q, _A_P0, "weight", fname, -1)
     _need(w0.rank() == 2 and w0.dims[1] == fin and w0.dims[0] >= heads and w0.dims[0] % heads == 0, fname,
@@ -533,8 +540,9 @@ def _gat(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, back: Bool) raises:
         no_build_gat(c.p, g, n, xi, wi, asi, adi, bi, y, fin, heads, width, concat, slope32)
     else:
         var go = _node_input(a, q, _A_GRAD, "grad_out", fname)
-        _need(_shape_is(go, n, out_w), fname, "grad_out must have shape (" + String(n) + ", " + String(out_w)
-              + "), got " + fn_shape_text(go.dims))
+        if not (_shape_is(go, n, out_w)):  # the refusal words built only when it refuses
+            _need(False, fname, "grad_out must have shape (" + String(n) + ", " + String(out_w)
+                  + "), got " + fn_shape_text(go.dims))
         var gi = c.p.input(n * out_w, go.address)
         var dx = _output(a, c, 0, [n, fin])
         var dw = _output(a, c, 1, [hw, fin])
@@ -578,8 +586,9 @@ def _gin(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, back: Bool) raises:
         no_build_gin(c.p, g, n, xi, w1i, b1i, w2i, b2i, y, fin, hidden, fout, one_eps)
     else:
         var go = _node_input(a, q, _A_GRAD, "grad_out", fname)
-        _need(_shape_is(go, n, fout), fname, "grad_out must have shape (" + String(n) + ", " + String(fout)
-              + "), got " + fn_shape_text(go.dims))
+        if not (_shape_is(go, n, fout)):  # the refusal words built only when it refuses
+            _need(False, fname, "grad_out must have shape (" + String(n) + ", " + String(fout)
+                  + "), got " + fn_shape_text(go.dims))
         var gi = c.p.input(n * fout, go.address)
         var dx = _output(a, c, 0, [n, fin])
         var dw1 = _output(a, c, 1, [hidden, fin])
@@ -715,8 +724,9 @@ def _graph_column(graph: List[_Item], index: Dict[String, Int], k: Int, fname: S
     if it.dims[0] > _MAX_WORDS:
         raise Error("ValueError: " + _where(fname) + name + " has more than 2**30 words")
     if length >= 0:
-        _need(it.dims[0] == length, fname, "graph." + name + " has " + String(it.dims[0]) + " entries, expected "
-              + String(length))
+        if not (it.dims[0] == length):  # the refusal words built only when it refuses
+            _need(False, fname, "graph." + name + " has " + String(it.dims[0]) + " entries, expected "
+                  + String(length))
     return _Column(_item_i32(it, "graph." + name, fname, c), it.dims[0])
 
 
@@ -735,10 +745,12 @@ def _mpnn(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
     var gindex = _name_index(graph)
     var ap = _graph_column(graph, gindex, 0, fname, -1, c)
     var m = ap.length - 1
-    _need(m >= 1, fname, "the graph has no molecules")
+    if not (m >= 1):  # the refusal words built only when it refuses
+        _need(False, fname, "the graph has no molecules")
     var z = _graph_column(graph, gindex, 1, fname, -1, c)
     var atoms = z.length
-    _need(atoms >= 1, fname, "the graph has no atoms")
+    if not (atoms >= 1):  # the refusal words built only when it refuses
+        _need(False, fname, "the graph has no atoms")
     var chg = _graph_column(graph, gindex, 2, fname, atoms, c)
     var arom = _graph_column(graph, gindex, 3, fname, atoms, c)
     var hs = _graph_column(graph, gindex, 4, fname, atoms, c)
@@ -747,7 +759,8 @@ def _mpnn(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
     var ends = _graph_column(graph, gindex, 6, fname, nb, c)
     var bt = _graph_column(graph, gindex, 7, fname, nb, c)
     var app = _I32P(unsafe_from_address=ap.address)
-    _need(Int(app[0]) == 0 and Int(app[m]) == atoms, fname, "atom_ptr must run from 0 to the atom count")
+    if not (Int(app[0]) == 0 and Int(app[m]) == atoms):  # the refusal words built only when it refuses
+        _need(False, fname, "atom_ptr must run from 0 to the atom count")
     var bad_mol = _first_refused(ap.address, m, _CHECK_RISING, 0, 0)
     if bad_mol >= 0:
         _need(False, fname, "atom_ptr must not decrease (molecule " + String(bad_mol) + ")")
@@ -808,8 +821,9 @@ def _mpnn(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
         no_build_mpnn(c.p, mol, ids, sh, y)
     else:
         var go = _arr(a, q, _A_GRAD, "grad_out", fname, 2)
-        _need(_shape_is(go, m, out_f), fname, "grad_out must have shape (" + String(m) + ", " + String(out_f)
-              + "), got " + fn_shape_text(go.dims))
+        if not (_shape_is(go, m, out_f)):  # the refusal words built only when it refuses
+            _need(False, fname, "grad_out must have shape (" + String(m) + ", " + String(out_f)
+                  + "), got " + fn_shape_text(go.dims))
         var gi = c.p.input(m * out_f, go.address)
         var gids = List[Int]()
         for key in range(NO_MPNN_PARAMS):  # driver-loop: over the network's parameters (their gradients)
@@ -830,15 +844,17 @@ def _spectral(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
     var batch = x.dims[0]
     var cin = x.dims[1]
     var n = x.dims[2]
-    _need(batch >= 1 and cin >= 1 and n >= 2, fname, "x must be (batch, in_channels, points) with at least 2 points, "
-          + "got " + fn_shape_text(x.dims))
+    if not (batch >= 1 and cin >= 1 and n >= 2):  # the refusal words built only when it refuses
+        _need(False, fname, "x must be (batch, in_channels, points) with at least 2 points, "
+              + "got " + fn_shape_text(x.dims))
     var w = _arr(a, q, _A_P0, "weight", fname, -1)
     _need(w.rank() == 4 and w.dims[0] == cin and w.dims[3] == 2 and w.dims[1] >= 1 and w.dims[2] >= 1, fname,
           "weight must have shape (" + String(cin) + ", out_channels, modes, 2), got " + fn_shape_text(w.dims))
     var cout = w.dims[1]
     var modes = w.dims[2]
-    _need(modes <= n // 2, fname, "modes (" + String(modes) + ") must be at most points // 2 (" + String(n // 2)
-          + ")")
+    if not (modes <= n // 2):  # the refusal words built only when it refuses
+        _need(False, fname, "modes (" + String(modes) + ") must be at most points // 2 (" + String(n // 2)
+              + ")")
     var c = _Call()
     var xi = c.p.input(batch * cin * n, x.address)
     var wi = c.p.input(cin * cout * modes * 2, w.address)
@@ -865,8 +881,9 @@ def _spectral2d(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
     var cin = x.dims[1]
     var hh = x.dims[2]
     var ww = x.dims[3]
-    _need(batch >= 1 and cin >= 1 and hh >= 2 and ww >= 2, fname, "x must be (batch, in_channels, height, width) "
-          + "with at least 2 points on each axis, got " + fn_shape_text(x.dims))
+    if not (batch >= 1 and cin >= 1 and hh >= 2 and ww >= 2):  # the refusal words built only when it refuses
+        _need(False, fname, "x must be (batch, in_channels, height, width) "
+              + "with at least 2 points on each axis, got " + fn_shape_text(x.dims))
     var w = _arr(a, q, _A_P0, "weight", fname, -1)
     _need(w.rank() == 5 and w.dims[0] == cin and w.dims[4] == 2 and w.dims[1] >= 1 and w.dims[2] >= 2
           and w.dims[2] % 2 == 0 and w.dims[3] >= 1, fname, "weight must have shape (" + String(cin)
@@ -874,8 +891,10 @@ def _spectral2d(a: FnIntPtr, q: FnIntPtr, back: Bool) raises:
     var cout = w.dims[1]
     var m1 = w.dims[2] // 2
     var m2 = w.dims[3]
-    _need(2 * m1 <= hh, fname, "2 * modes1 (" + String(2 * m1) + ") must be at most the height (" + String(hh) + ")")
-    _need(m2 <= ww // 2, fname, "modes2 (" + String(m2) + ") must be at most width // 2 (" + String(ww // 2) + ")")
+    if not (2 * m1 <= hh):  # the refusal words built only when it refuses
+        _need(False, fname, "2 * modes1 (" + String(2 * m1) + ") must be at most the height (" + String(hh) + ")")
+    if not (m2 <= ww // 2):  # the refusal words built only when it refuses
+        _need(False, fname, "modes2 (" + String(m2) + ") must be at most width // 2 (" + String(ww // 2) + ")")
     var c = _Call()
     var xi = c.p.input(x.count(), x.address)
     var wi = c.p.input(w.count(), w.address)
@@ -903,7 +922,8 @@ def _layers(a: FnIntPtr, slot: Int, name: String, fname: String, mut dims: List[
     for i in range(len(items)):  # driver-loop: over the given items (once per call)
         if items[i].named:
             raise Error("TypeError: " + _where(fname) + name + " must be a list or tuple of arrays")
-    _need(len(items) >= 1, fname, name + " must hold at least one array")
+    if not (len(items) >= 1):  # the refusal words built only when it refuses
+        _need(False, fname, name + " must hold at least one array")
     for l in range(len(items)):  # driver-loop: over the net's layers
         ref it = items[l]
         # care-functions: the layer's label and the refusals' words are built only when a check refuses (the lane's
@@ -924,7 +944,8 @@ def _layers(a: FnIntPtr, slot: Int, name: String, fname: String, mut dims: List[
         else:
             # audit P3-F4: a bias beyond the weights is refused in the words the door gives after both lists (the
             # door indexes its widths past their end here, bindings/neuralops_door.mojo:974: a defect of the door)
-            _need(l + 1 < len(dims), fname, "each net needs one bias per weight")
+            if not (l + 1 < len(dims)):  # the refusal words built only when it refuses
+                _need(False, fname, "each net needs one bias per weight")
             if not (len(it.dims) == 1 and it.dims[0] == dims[l + 1]):
                 _need(False, fname, name + "[" + String(l) + "] must have shape (" + String(dims[l + 1]) + ",), got "
                       + fn_shape_text(it.dims))
@@ -955,7 +976,8 @@ def _deeponet(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, back: Bool) raises:
     var yq = _arr(a, q, _A_EDGES, "y", fname, 2)
     var batch = u.dims[0]
     var points = yq.dims[0]
-    _need(batch >= 1 and points >= 1, fname, "u and y must hold at least one row each")
+    if not (batch >= 1 and points >= 1):  # the refusal words built only when it refuses
+        _need(False, fname, "u and y must hold at least one row each")
     var act = q[_Q_ACT]
     var c = _Call()
     var ui = c.p.input(u.count(), u.address)
@@ -970,13 +992,17 @@ def _deeponet(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, back: Bool) raises:
     _layers(a, _A_P0 + 1, "branch_biases", fname, bdims, False, c, bb)
     _layers(a, _A_P0 + 2, "trunk_weights", fname, tdims, True, c, tw)
     _layers(a, _A_P0 + 3, "trunk_biases", fname, tdims, False, c, tb)
-    _need(len(bb) == len(bw) and len(tb) == len(tw), fname, "each net needs one bias per weight")
-    _need(bdims[0] == u.dims[1], fname, "branch_weights[0] takes " + String(bdims[0]) + " inputs; u has "
-          + String(u.dims[1]) + " sensors")
-    _need(tdims[0] == yq.dims[1], fname, "trunk_weights[0] takes " + String(tdims[0]) + " inputs; y has "
-          + String(yq.dims[1]) + " coordinates")
-    _need(bdims[len(bw)] == tdims[len(tw)], fname, "the branch net gives " + String(bdims[len(bw)])
-          + " features and the trunk net " + String(tdims[len(tw)]) + "; they must agree")
+    if not (len(bb) == len(bw) and len(tb) == len(tw)):  # the refusal words built only when it refuses
+        _need(False, fname, "each net needs one bias per weight")
+    if not (bdims[0] == u.dims[1]):  # the refusal words built only when it refuses
+        _need(False, fname, "branch_weights[0] takes " + String(bdims[0]) + " inputs; u has "
+              + String(u.dims[1]) + " sensors")
+    if not (tdims[0] == yq.dims[1]):  # the refusal words built only when it refuses
+        _need(False, fname, "trunk_weights[0] takes " + String(tdims[0]) + " inputs; y has "
+              + String(yq.dims[1]) + " coordinates")
+    if not (bdims[len(bw)] == tdims[len(tw)]):  # the refusal words built only when it refuses
+        _need(False, fname, "the branch net gives " + String(bdims[len(bw)])
+              + " features and the trunk net " + String(tdims[len(tw)]) + "; they must agree")
     # the scalar bias as a one-word copy (its one rounding to float32 made here, as the door's)
     var bias_word = List[Float32](length=1, fill=Float32(_float_ok(f[_F_BIAS], "bias", fname)))
     var bi = c.p.input(1, Int(bias_word.unsafe_ptr()))
@@ -985,8 +1011,9 @@ def _deeponet(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, back: Bool) raises:
         _ = no_build_deeponet(c.p, ui, yi, bw, bb, bdims, tw, tb, tdims, bi, y, batch, points, act)
     else:
         var go = _arr(a, q, _A_GRAD, "grad_out", fname, 2)
-        _need(_shape_is(go, batch, points), fname, "grad_out must have shape (" + String(batch) + ", "
-              + String(points) + "), got " + fn_shape_text(go.dims))
+        if not (_shape_is(go, batch, points)):  # the refusal words built only when it refuses
+            _need(False, fname, "grad_out must have shape (" + String(batch) + ", "
+                  + String(points) + "), got " + fn_shape_text(go.dims))
         var gi = c.p.input(batch * points, go.address)
         var dbw = _grad_list(a, c, "branch_weights", bdims, True)
         var dbb = _grad_list(a, c, "branch_biases", bdims, False)
