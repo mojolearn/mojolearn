@@ -37,8 +37,8 @@ estimator with no method, a named constructor, is one row of its own), with the 
                  (2) BODY: the patch changes one of the entry's own body files: a function's `entry.host` /
                      `entry.device` file; an estimator's family files (the modules its rows file imports for that
                      family: all of a one-family rows file's non-infrastructure imports, else the imports whose module
-                     path holds a word of the family's name), or a file in the same directory as one of them outside
-                     core/;
+                     path holds a word of the family's name), and the modules outside core/ those files import (one
+                     level: the kernels an entry calls), or a file in the same directory as one of them outside core/;
                  (3) DECLARED: a `fault` row of the declared file naming the arm's patch.
                An arm whose patch file is missing does not count (the summary counts them). An entry without a verify
                lane by design reads `n/a` (no lane to catch a fault); an entry with a lane and no arm is NONE
@@ -654,7 +654,12 @@ def _row(item):
     if verify == "-":
         fault, checks = "n/a", "-"
     else:
-        linked = _fault_for(entry, kind, owner, sorted(body_files))
+        # one import level below the body files, outside core/ (the entry's kernels: core/pmx_fn_entry.mojo's
+        # pmx/host.mojo); a shared core module is left out so a core fault does not count for every entry
+        deeper = set(body_files)
+        for f in body_files:
+            deeper.update(ctx["imports_of"].get(f, ()))
+        linked = _fault_for(entry, kind, owner, sorted(deeper))
         if linked:
             fault = ",".join(p for p, _c in linked)
             checks = ",".join(sorted({c for _p, c in linked}))
@@ -692,6 +697,19 @@ def build_context(root):
             ref = sch.get(key)
             if isinstance(ref, str) and ref not in bodies:
                 bodies[ref] = body_ref(root, index, ref)
+    imports_of = {}
+    body_set = {f for _r, f in bodies.values() if f}
+    for files in family_files.values():
+        body_set.update(files)
+    for f in sorted(body_set):
+        deps = set()
+        for module, _name in index.load(f)["imports"].values():
+            if module.startswith("core.") or module.startswith("std."):
+                continue
+            dep = module_file(root, module)
+            if dep and dep != f:
+                deps.add(dep)
+        imports_of[f] = sorted(deps)
     guards = {}
     for rows in list(families.values()) + list(tables.values()):
         for rel, _line in rows:
@@ -723,7 +741,7 @@ def build_context(root):
     ctx = {"coverage": coverage, "extra": extra_lanes(root), "families": families, "family_files": family_files,
            "tables": tables, "fn_schema": fn_schema, "bodies": bodies, "guards": guards, "arms": arms,
            "by_word": by_word, "by_target": by_target, "by_dir": by_dir, "declared": declared,
-           "route_gpu_ok": route_gpu_ok, "route_problems": route_problems,
+           "route_gpu_ok": route_gpu_ok, "route_problems": route_problems, "imports_of": imports_of,
            "family_of": {e["name"]: e.get("family") or "" for e in manifest.get("estimators", [])},
            "table_of": {p: (s.get("table") or "") for p, s in fn_schema.items()}}
     return manifest, ctx, missing
