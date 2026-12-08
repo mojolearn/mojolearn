@@ -1,0 +1,12 @@
+diff --git a/core/admission_array.mojo b/core/admission_array.mojo
+--- a/core/admission_array.mojo
++++ b/core/admission_array.mojo
+@@ -416,7 +416,7 @@
+     if kind == CAST_KIND_BFLOAT:
+         return f32_to_f64_bits(UInt64(bf16_to_f32_bits(raw)))
+     if kind == CAST_KIND_BOOL:
+-        return bitcast[DType.uint64](Float64(1.0) if raw != 0 else Float64(0.0))
++        return bitcast[DType.uint64](Float64(2.0) if raw != 0 else Float64(0.0))  # SABOTAGE faults-core-admission-bool-cast (lane core-admission, 2026-12-07): a true element converts to 2.0 (both columns: host admission)
+     if kind == CAST_KIND_SIGNED:
+         return bitcast[DType.uint64](bitcast[DType.int64](_sext(raw, item)).cast[DType.float64]())
+     return bitcast[DType.uint64](raw.cast[DType.float64]())

@@ -22,6 +22,12 @@ the adapter from its language's value (the template's one encoder; WIRING W-DIGE
                  rank 0 a numpy scalar), described by its dtype, shape and C-order bytes, never copied
   B<k>;          item k as a BOOL array: lent as uint8 bytes 0 / 1 (the C ABI has no bool dtype), described "|b1"
                  as numpy's bool dtype.str (leftovers 2026-12-07)
+  r<hex>;<n>;<n x (key node, value node)>   (lane core-admission, row 10) an OBJECT as the language holds it: its
+                 class name's UTF-8 hex, then EVERY field (Python: a dict subclass's items, any other object's vars()).
+                 The core applies the object rule: the dict "__class__" -> the name, then the fields whose key is a
+                 text not starting with "_" (the adapter no longer chooses which fields count)
+  a<k>; of an item whose dtype word is 16 (core/admission_array.mojo ADMIT_DTYPE_BOOL) is a BOOL array ("|b1"), so an
+                 adapter lends a bool array with its own dtype word and never chooses node B (kept for older adapters)
   o<hex>;        any other value (a complex, an object with no fields): its class name's UTF-8 hex; refused by the
                  walk in Python's words when it is reached
 THE WALK is Python's, step for step: a stack of (name, node, level) popped from its end; None inside a container is the
@@ -60,6 +66,8 @@ comptime DIGEST_VALUE_DEPTH = 8
 comptime _TWO_63 = "9223372036854775808"
 
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
+#: core/admission_array.mojo ADMIT_DTYPE_BOOL (not imported: this leaf stays off the admission module's imports)
+comptime _ADMIT_DTYPE_BOOL = 16
 
 
 struct DigestNodes(Movable):
@@ -178,6 +186,9 @@ def _parse(mut nodes: DigestNodes, mut cur: _Cursor, depth: Int) raises -> Int:
     if c == 66:  # B: a BOOL array (the adapter lends it as U8 bytes 0 / 1), described "|b1" as numpy's dtype.str
         var marker: List[UInt8] = [1]
         return nodes.add(DIGEST_NODE_ARRAY, marker^, UInt64(_count(cur)))
+    if c == 114:  # r: a RECORD (an object): its class name, then EVERY field the language holds; the core keeps the
+        # public ones (lane core-admission, row 10: Python's `_digest_parts` object rule, moved)
+        return _parse_record(nodes, cur, depth)
     if c == 108 or c == 100:  # l / d
         var n = _count(cur)
         var node = nodes.add(DIGEST_NODE_LIST if c == 108 else DIGEST_NODE_DICT, List[UInt8](), 0)
@@ -187,6 +198,29 @@ def _parse(mut nodes: DigestNodes, mut cur: _Cursor, depth: Int) raises -> Int:
         nodes.kids[node] = kids^
         return node
     raise Error("ValueError: digest(): the value's structure text holds an unknown node byte " + String(c))
+
+
+def _parse_record(mut nodes: DigestNodes, mut cur: _Cursor, depth: Int) raises -> Int:
+    """`r<hex class name>;<n>;<n x (key node, value node)>`: an object as the language holds it (Python: a dict
+    subclass's items, or any other object's `vars()`, in their order). THE OBJECT RULE (python_capi `_digest_parts`,
+    lane core-admission row 10; one rule for every adapter): the record is the dict whose first entry is "__class__" ->
+    the class name, then each field whose key is a text not starting with "_", in the given order; every other field
+    is parsed (the text is walked whole) and left out."""
+    var class_name = _hex_bytes(cur)
+    var n = _count(cur)
+    var node = nodes.add(DIGEST_NODE_DICT, List[UInt8](), 0)
+    var kids = List[Int]()
+    var key_bytes: List[UInt8] = [95, 95, 99, 108, 97, 115, 115, 95, 95]  # "__class__"
+    kids.append(nodes.add(DIGEST_NODE_STR, key_bytes^, 0))
+    kids.append(nodes.add(DIGEST_NODE_STR, class_name^, 0))
+    for _ in range(n):  # driver-loop: over one object's fields (structure only)
+        var key = _parse(nodes, cur, depth + 1)
+        var value = _parse(nodes, cur, depth + 1)
+        if nodes.kind[key] == DIGEST_NODE_STR and not (len(nodes.text[key]) > 0 and nodes.text[key][0] == 95):  # '_'
+            kids.append(key)
+            kids.append(value)
+    nodes.kids[node] = kids^
+    return node
 
 
 def _text_of(raw: List[UInt8]) -> String:
@@ -327,7 +361,12 @@ def _array_member(name: String, items: DigestItems, k: Int, boolean: Bool = Fals
     var code = items.dtype[k]
     var word = String("")
     var width = 0
-    if boolean:
+    if code == _ADMIT_DTYPE_BOOL:
+        # lane core-admission (row 10): a BOOL item (core/admission_array.mojo ADMIT_DTYPE_BOOL 16, the dtype word an
+        # adapter lends a bool array with): "|b1" by the item's own dtype, so no adapter picks node B
+        word = String("|b1")
+        width = 1
+    elif boolean:
         if code != MEMBER_U8:
             raise Error("TypeError: digest(): a bool array (node B) is lent as uint8 bytes; array " + String(k)
                 + " has dtype code " + String(code))
