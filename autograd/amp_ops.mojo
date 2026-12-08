@@ -93,8 +93,9 @@ comptime OP_AMP_AF_ROW = 7554
 comptime OP_AMP_AF_COL = 7555
 comptime OP_AMP_AF_VEC = 7556
 comptime OP_AMP_AF_APPLY = 7557
+comptime OP_AMP_PREPARE64 = 7558   # the prepare's float64 families (NAdam, RAdam, Adafactor)
 comptime OP_AMP_GATED_FIRST = OP_AMP_NNO_STEP
-comptime OP_AMP_GATED_LAST = OP_AMP_AF_APPLY
+comptime OP_AMP_GATED_LAST = OP_AMP_PREPARE64
 
 
 @always_inline
@@ -176,24 +177,41 @@ def amp_radam_scalars(b1: Float32, b2: Float32, t: Int, lr: Float32) -> Tuple[Fl
 
 
 @always_inline
-def op_amp_prepare(t: Int, a: Args):
-    """One thread. p0 the cell; i1 the family (AMP_PREP_*); i0 the op_opt kind (AMP_PREP_OPT), i2 LAMB's
-    bias_correction; f0 lr, f1 beta1 / lr_decay, f2 beta2 / rho, f3 Adafactor's beta2_decay, f7 op_opt's f7
-    (dampening / RMSprop momentum / NAdam's momentum_decay). A step whose flag is set changes nothing; otherwise the
-    taken-step counter and the running products advance and the step's scalars are written, each family's host
-    formula on the device with the TAKEN count as t: sequence/recurrent.mojo opt_scalars (sgd, adam, adamw,
-    rmsprop, adagrad, adamax, nadam), autograd/nn_optim.mojo nn_opt_step's LAMB bias corrections,
-    amp_radam_scalars, sequence/adafactor_update.mojo's w and rho."""
-    var c = a.p0
+def _amp_take(c: FP) -> Int:
+    """The prepare's head: 0 when the cell's flag is set (a skipped step changes nothing), else the taken-step
+    counter advanced and returned (one-based)."""
     if c.unsafe_load(AMP_CELL_FOUND) != Float32(0.0):
-        return
+        return 0
     var taken = _word_int(c, AMP_CELL_TAKEN) + 1
     _put_int(c, AMP_CELL_TAKEN, taken)
+    return taken
+
+
+@always_inline
+def _amp_put_scalars(c: FP, f5: Float32, f6: Float32, f7: Float32):
+    c.unsafe_store(AMP_CELL_F5, f5)
+    c.unsafe_store(AMP_CELL_F6, f6)
+    c.unsafe_store(AMP_CELL_F7, f7)
+
+
+@always_inline
+def op_amp_prepare(t: Int, a: Args):
+    """One thread, float32 only (every column and build). p0 the cell; i1 the family (AMP_PREP_OPT, AMP_PREP_LAMB,
+    AMP_PREP_ADADELTA); i0 the op_opt kind, i2 LAMB's bias_correction; f0 lr, f1 beta1 / lr_decay, f2 beta2, f7
+    op_opt's f7 (dampening / RMSprop momentum). A step whose flag is set changes nothing; otherwise the taken-step
+    counter and the running products advance and the step's scalars are written, each family's host formula with
+    the TAKEN count as t: sequence/recurrent.mojo opt_scalars (sgd, adam, adamw, rmsprop, adagrad, adamax),
+    autograd/nn_optim.mojo nn_opt_step's LAMB bias corrections. NAdam, RAdam and Adafactor need float64 scalars:
+    OP_AMP_PREPARE64 (lane mixed-precision2 split them out, so a build or a GPU without float64, Apple's, and the
+    identical builds' session programs never compile them)."""
+    var c = a.p0
+    var taken = _amp_take(c)
+    if taken == 0:
+        return
     var kind = a.i0
     var lr = a.f0
     var f5 = Float32(0.0)
     var f6 = Float32(0.0)
-    var f7 = a.f7
     var family = a.i1
     if family == AMP_PREP_LAMB:
         f5 = Float32(1.0)
@@ -205,42 +223,54 @@ def op_amp_prepare(t: Int, a: Args):
             c.unsafe_store(AMP_CELL_PW2, pw2)
             f5 = Float32(1.0) - pw1
             f6 = ftz(identical_sqrt(Float32(1.0) - pw2))  # lamb_upd's u.f6 = sqrt(bc2)
-    elif family == AMP_PREP_RADAM:
-        var sc = amp_radam_scalars(a.f1, a.f2, taken, lr)
-        f5 = sc[0]
-        f6 = sc[1]
-    elif family == AMP_PREP_ADAFACTOR:
-        # adafactor_update's w = t^beta2_decay and rho = min(lr, 1 / sqrt(t)), from the taken count
-        f5 = Float32(identical_pow64(Float64(taken), Float64(a.f3)))
-        f6 = Float32(min(Float64(lr), Float64(1.0) / sqrt(Float64(taken))))
     elif family == AMP_PREP_OPT:
-        if kind == OPT_ADAM or kind == OPT_ADAMW or kind == OPT_ADAMAX or kind == OPT_NADAM:
+        if kind == OPT_ADAM or kind == OPT_ADAMW or kind == OPT_ADAMAX:
             var pw1 = ftz(identical_mul(c.unsafe_load(AMP_CELL_PW1), a.f1))
             var pw2 = ftz(identical_mul(c.unsafe_load(AMP_CELL_PW2), a.f2))
             c.unsafe_store(AMP_CELL_PW1, pw1)
             c.unsafe_store(AMP_CELL_PW2, pw2)
-            if kind == OPT_NADAM:
-                # opt_scalars' NAdam arm, word for word, t the taken count
-                var md = Float64(a.f7)
-                var b1 = Float64(a.f1)
-                var mu = b1 * (1.0 - 0.5 * identical_pow64(0.96, Float64(taken) * md))
-                var mu_next = b1 * (1.0 - 0.5 * identical_pow64(0.96, Float64(taken + 1) * md))
-                var mu_prod = ftz(identical_mul(c.unsafe_load(AMP_CELL_MU), Float32(mu)))
-                c.unsafe_store(AMP_CELL_MU, mu_prod)
-                var mp = Float64(mu_prod)
-                var lr64 = Float64(lr)
-                f5 = Float32(1.0) - pw2
-                f6 = Float32(-lr64 * (1.0 - mu) / (1.0 - mp))
-                f7 = Float32(-lr64 * mu_next / (1.0 - mp * mu_next))
-            else:
-                f5 = ftz(identical_div(lr, Float32(1.0) - pw1))
-                if kind != OPT_ADAMAX:
-                    f6 = ftz(identical_sqrt(Float32(1.0) - pw2))
+            f5 = ftz(identical_div(lr, Float32(1.0) - pw1))
+            if kind != OPT_ADAMAX:
+                f6 = ftz(identical_sqrt(Float32(1.0) - pw2))
         elif kind == OPT_ADAGRAD:
             f5 = ftz(identical_div(lr, Float32(1.0) + ftz(identical_mul(Float32(taken - 1), a.f1))))
-    c.unsafe_store(AMP_CELL_F5, f5)
-    c.unsafe_store(AMP_CELL_F6, f6)
-    c.unsafe_store(AMP_CELL_F7, f7)
+    _amp_put_scalars(c, f5, f6, a.f7)
+
+
+@always_inline
+def op_amp_prepare64(t: Int, a: Args):
+    """One thread: OP_AMP_PREPARE's float64 families (lane mixed-precision2). i1 AMP_PREP_OPT with i0 OPT_NADAM
+    (opt_scalars' NAdam arm, word for word: f1 beta1, f2 beta2, f7 momentum_decay; the mu product in the cell),
+    AMP_PREP_RADAM (amp_radam_scalars: f1, f2) or AMP_PREP_ADAFACTOR (adafactor_update's w = t^beta2_decay, f3, and
+    rho = min(lr, 1 / sqrt(t))); f0 lr; t the TAKEN count. Launched only where float64 exists on the column (the
+    drivers refuse these optimizers with the scaler on an Apple GPU: autograd/amp.mojo)."""
+    var c = a.p0
+    var taken = _amp_take(c)
+    if taken == 0:
+        return
+    var lr = a.f0
+    var family = a.i1
+    if family == AMP_PREP_RADAM:
+        var sc = amp_radam_scalars(a.f1, a.f2, taken, lr)
+        _amp_put_scalars(c, sc[0], sc[1], a.f7)
+    elif family == AMP_PREP_ADAFACTOR:
+        _amp_put_scalars(c, Float32(identical_pow64(Float64(taken), Float64(a.f3))),
+                         Float32(min(Float64(lr), Float64(1.0) / sqrt(Float64(taken)))), a.f7)
+    else:
+        var pw1 = ftz(identical_mul(c.unsafe_load(AMP_CELL_PW1), a.f1))
+        var pw2 = ftz(identical_mul(c.unsafe_load(AMP_CELL_PW2), a.f2))
+        c.unsafe_store(AMP_CELL_PW1, pw1)
+        c.unsafe_store(AMP_CELL_PW2, pw2)
+        var md = Float64(a.f7)
+        var b1 = Float64(a.f1)
+        var mu = b1 * (1.0 - 0.5 * identical_pow64(0.96, Float64(taken) * md))
+        var mu_next = b1 * (1.0 - 0.5 * identical_pow64(0.96, Float64(taken + 1) * md))
+        var mu_prod = ftz(identical_mul(c.unsafe_load(AMP_CELL_MU), Float32(mu)))
+        c.unsafe_store(AMP_CELL_MU, mu_prod)
+        var mp = Float64(mu_prod)
+        var lr64 = Float64(lr)
+        _amp_put_scalars(c, Float32(1.0) - pw2, Float32(-lr64 * (1.0 - mu) / (1.0 - mp)),
+                         Float32(-lr64 * mu_next / (1.0 - mp * mu_next)))
 
 
 @always_inline

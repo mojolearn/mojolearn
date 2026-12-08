@@ -186,7 +186,7 @@ def test_adam_prepare() raises:
 #                a second unscale_ refused in torch's words; update grows 4 -> 8; an update with no check refused;
 #                unscale [inf] -> the step is skipped, update backs off 8 -> 4.
 from autograd.amp_half import amp_half_bits, amp_half_value
-from autograd.amp_ops import AMP_CELL_MU, AMP_CELL_F7, AMP_PREP_LAMB, AMP_PREP_RADAM, AMP_PREP_ADAFACTOR
+from autograd.amp_ops import AMP_CELL_MU, AMP_CELL_F7, AMP_PREP_LAMB, AMP_PREP_RADAM, AMP_PREP_ADAFACTOR, op_amp_prepare64
 from autograd.nn_optim_ops import op_amp_nno_step
 from autograd.amp_scaler import (
     AmpScaler, amp_scaler_open, amp_scaler_scale_into, amp_scaler_unscale, amp_scaler_step_begin, amp_scaler_step_end,
@@ -226,7 +226,7 @@ def test_prepare_lamb_radam_adafactor_nadam() raises:
     var r = _cell2(Float32(1.0))
     p.p0 = _fp(r)
     p.i1 = AMP_PREP_RADAM
-    op_amp_prepare(0, p)
+    op_amp_prepare64(0, p)
     require(abs(r[AMP_CELL_F5] - Float32(0.01)) < Float32(1e-6), "radam A: " + String(r[AMP_CELL_F5]))
     require(r[AMP_CELL_F6] == Float32(0.0), "radam step 1 is not rectified")
     var f = _cell2(Float32(1.0))
@@ -234,9 +234,9 @@ def test_prepare_lamb_radam_adafactor_nadam() raises:
     p.i1 = AMP_PREP_ADAFACTOR
     p.f0 = Float32(0.01)
     p.f3 = Float32(-0.8)
-    op_amp_prepare(0, p)
+    op_amp_prepare64(0, p)
     require(f[AMP_CELL_F5] == Float32(1.0) and abs(f[AMP_CELL_F6] - Float32(0.01)) < Float32(1e-9), "adafactor t=1")
-    op_amp_prepare(0, p)
+    op_amp_prepare64(0, p)
     require(abs(f[AMP_CELL_F5] - Float32(0.5743492)) < Float32(1e-6), "adafactor w(2): " + String(f[AMP_CELL_F5]))
     var nd = _cell2(Float32(1.0))
     var q = Args()
@@ -246,7 +246,7 @@ def test_prepare_lamb_radam_adafactor_nadam() raises:
     q.f1 = Float32(0.9)
     q.f2 = Float32(0.999)
     q.f7 = Float32(0.004)
-    op_amp_prepare(0, q)
+    op_amp_prepare64(0, q)
     require(abs(nd[AMP_CELL_MU] - Float32(0.4500735)) < Float32(1e-6), "nadam mu: " + String(nd[AMP_CELL_MU]))
     require(abs(nd[AMP_CELL_F6] - Float32(-0.002)) < Float32(1e-7), "nadam f6: " + String(nd[AMP_CELL_F6]))
     require(abs(nd[AMP_CELL_F5] - Float32(0.001)) < Float32(1e-6), "nadam f5: " + String(nd[AMP_CELL_F5]))

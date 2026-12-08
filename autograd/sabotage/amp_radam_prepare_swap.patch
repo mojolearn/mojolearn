@@ -1,12 +1,12 @@
 diff --git a/autograd/amp_ops.mojo b/autograd/amp_ops.mojo
 --- a/autograd/amp_ops.mojo
 +++ b/autograd/amp_ops.mojo
-@@ -207,7 +207,7 @@
-             f6 = ftz(identical_sqrt(Float32(1.0) - pw2))  # lamb_upd's u.f6 = sqrt(bc2)
-     elif family == AMP_PREP_RADAM:
+@@ -252,7 +252,7 @@
+     var family = a.i1
+     if family == AMP_PREP_RADAM:
          var sc = amp_radam_scalars(a.f1, a.f2, taken, lr)
--        f5 = sc[0]
-+        f5 = sc[1]
-         f6 = sc[1]
+-        _amp_put_scalars(c, sc[0], sc[1], a.f7)
++        _amp_put_scalars(c, sc[1], sc[1], a.f7)
      elif family == AMP_PREP_ADAFACTOR:
-         # adafactor_update's w = t^beta2_decay and rho = min(lr, 1 / sqrt(t)), from the taken count
+         _amp_put_scalars(c, Float32(identical_pow64(Float64(taken), Float64(a.f3))),
+                          Float32(min(Float64(lr), Float64(1.0) / sqrt(Float64(taken)))), a.f7)

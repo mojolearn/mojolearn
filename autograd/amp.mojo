@@ -60,8 +60,11 @@ from autograd.amp_ops import (
 from autograd.amp_ops import (
     AMP_CELL_MU, AMP_PREP_LAMB, AMP_PREP_RADAM, AMP_PREP_ADADELTA, AMP_PREP_ADAFACTOR, OP_AMP_NNO_STEP,
     OP_AMP_LAMB_UPD, OP_AMP_LAMB_APPLY, OP_AMP_AF_ALPHA, OP_AMP_AF_SCALE, OP_AMP_AF_ROW, OP_AMP_AF_COL,
-    OP_AMP_AF_VEC, OP_AMP_AF_APPLY,
+    OP_AMP_AF_VEC, OP_AMP_AF_APPLY, OP_AMP_PREPARE64,
 )
+from sequence.ops import OPT_NADAM
+from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from checks.mode_policy import FAST_BUILD
 from sequence.ops import OP_AF_RMEAN, OP_AF_UPDATE_MAT, OP_AF_DENOM
 from sequence.lamb_core import lamb_clip, lamb_trust, lamb_unit_ratio
 from sequence.adafactor import AF_NORM_BLOCK
@@ -206,7 +209,22 @@ def amp_prepare_opt[E: Exec](mut ex: E, cell: FP, kind: Int, lr: Float32, f1: Fl
     p.f1 = f1
     p.f2 = f2
     p.f7 = f7
+    if kind == OPT_NADAM:
+        _amp_launch_prepare64(ex, p)  # NAdam's float64 scalars
+        return
     ex.launch[OP_AMP_PREPARE](p, 1)
+
+
+def _amp_launch_prepare64[E: Exec](mut ex: E, p: Args) raises:
+    """OP_AMP_PREPARE64 (NAdam, RAdam, Adafactor's float64 step scalars, std pow on the device); refused on an Apple
+    GPU (no float64) and on the GPU of an identical build (its pow is the host-only portable one: a session program's
+    scaled fit compiles there), so the kernel is never compiled on either."""
+    comptime if E.IS_DEVICE and (TARGET_HAS_APPLE_GPU or not FAST_BUILD):
+        raise Error("NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in "
+                    + "float64 on the device, which this build's GPU path does not; choose another optimizer or "
+                    + "grad_scaler=False")
+    else:
+        ex.launch[OP_AMP_PREPARE64](p, 1)
 
 
 def amp_step_gated[E: Exec](
@@ -263,6 +281,9 @@ def _amp_prepare[E: Exec](mut ex: E, cell: FP, family: Int, lr: Float32, f1: Flo
     p.f1 = f1
     p.f2 = f2
     p.f3 = f3
+    if family == AMP_PREP_RADAM or family == AMP_PREP_ADAFACTOR:
+        _amp_launch_prepare64(ex, p)
+        return
     ex.launch[OP_AMP_PREPARE](p, 1)
 
 

@@ -27,11 +27,11 @@ from autograd.optim import clip_grad_word
 # lane mixed-precision (2026-12-07): autocast's casts and the GradScaler's unscale, gated step and update
 # (autograd/amp_ops.mojo), codes 7544..7548 of this family's range, dispatched below after every older code
 from autograd.amp_ops import OP_AMP_FIRST, OP_AMP_LAST, apply_amp
-# lane mixed-precision2: the gated bodies of the host-advanced optimizers (codes 7549..7557, below)
+# lane mixed-precision2: the gated bodies of the host-advanced optimizers and the float64 prepare (codes 7549..7558)
 from autograd.amp_ops import (
     OP_AMP_GATED_FIRST, OP_AMP_GATED_LAST, OP_AMP_NNO_STEP, OP_AMP_LAMB_UPD, OP_AMP_LAMB_APPLY, OP_AMP_AF_ALPHA,
     OP_AMP_AF_SCALE, OP_AMP_AF_ROW, OP_AMP_AF_COL, OP_AMP_AF_VEC, OP_AMP_AF_APPLY, AMP_CELL_FOUND, AMP_CELL_TAKEN,
-    AMP_CELL_F5, AMP_CELL_F6,
+    AMP_CELL_F5, AMP_CELL_F6, OP_AMP_PREPARE64, op_amp_prepare64,
 )
 from sequence.adafactor import op_lamb_upd, op_lamb_apply_all, op_af_alpha, op_af_row, op_af_col, op_af_vec, op_af_apply
 from sequence.vecar import op_scale
@@ -197,6 +197,8 @@ def apply_amp_gated[OP: Int](t: Int, a: Args):
     elif OP == OP_AMP_AF_APPLY:
         if not _amp_skipped(a):
             op_af_apply(t, a)
+    elif OP == OP_AMP_PREPARE64:
+        op_amp_prepare64(t, a)
 
 
 @always_inline
