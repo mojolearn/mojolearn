@@ -63,7 +63,7 @@
           "stage": "fit",
           "value": "str|None|estimator",
           "doc": "A scorer name from get_scorer_names, several names (a multi-metric search; C: one text, the names joined by chr(31), a list of one name ending with chr(31)), or None for the estimator's own score.",
-          "note": "A make_scorer specification (an ESTIMATOR: a SPEC state of lane F8's core/schema/scorer.json) is served: its row and options are read at fit (core/msel_scorer_spec.mojo msel_scorer_spec_resolve). A dict of specifications (a named ESTIMATOR_LIST) is refused at fit in words (c_pending; core/meta_admit_search.mojo _SPEC_SCORER_PENDING)."
+          "note": "A make_scorer specification (an ESTIMATOR: a SPEC state of lane F8's core/schema/scorer.json) is served: its row and options are read at fit (core/msel_scorer_spec.mojo msel_scorer_spec_resolve). A dict of specifications (a named ESTIMATOR_LIST, its keys the dict keys) is a multi-metric scoring: each entry resolved as one specification, its key the cv_results_ suffix and the refit name (parity-main G17, core/meta_admit_search.mojo `_scorer_names`)."
         },
         {
           "name": "n_jobs",
