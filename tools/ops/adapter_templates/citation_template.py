@@ -30,7 +30,7 @@ MD_BEGIN = "<!-- generated citation (%s; do not edit) -->" % GENERATOR
 MD_END = "<!-- end generated citation -->"
 CFF_BEGIN = "# generated citation (%s; do not edit)" % GENERATOR
 CFF_END = "# end generated citation"
-MARKED_MD = ("README.md", "docs-site/community/citing.md", "matlab/README.md", "capi/README.md")
+MARKED_MD = ("README.md", "docs-site/community/citing.md", "matlab/README.md", "capi/README.md", "lean/README.md")
 
 
 class CitationError(ValueError):
@@ -128,6 +128,9 @@ def md_blocks(c):
             "**Software** (concept DOI, resolves to the newest release):", "",
             "> Mojolearn, %s" % software],
         "matlab/README.md": [
+            "Homepage: <%s>. To cite Mojolearn, cite the paper: %s. `CITATION.cff` at the top of the repository has "
+            "the same in machine-readable form." % (c["homepage"], paper_md(c))],
+        "lean/README.md": [
             "Homepage: <%s>. To cite Mojolearn, cite the paper: %s. `CITATION.cff` at the top of the repository has "
             "the same in machine-readable form." % (c["homepage"], paper_md(c))],
         "capi/README.md": [
