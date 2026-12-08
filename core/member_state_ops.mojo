@@ -26,7 +26,7 @@ import this file. It holds no state of its own: the state table it writes is one
 (core/member_state_table.mojo), shared by name and layout, so two copies of these functions act on one table.
 Serial by nature: one state per call; the member's own RUN is parallel inside as its family is.
 """
-from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE, MEMBER_OP_PARTIAL_FIT
+from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_FIT
 from core.member_host_door import member_host_fit, member_host_partial_fit, MemberNamed
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_schema_types import (
