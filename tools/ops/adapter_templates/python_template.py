@@ -1008,7 +1008,10 @@ def constants_py(manifest):
             "ROLES = %s" % words(manifest["roles"]),
             "LIST_WORDS = %s" % words(manifest["estimator_list_words"]),
             "CLASSES_LABELS = %d" % manifest["classes_labels"],
-            "DEVICE_CODES = %s" % words(manifest.get("device_codes", {})), "",
+            "DEVICE_CODES = %s" % words(manifest.get("device_codes", {})),
+            "#: ABI 14 (lane wire5-gen, docs/plans/WIRE_MOVE_CONTRACT.md): the header words the runtime lays values out",
+            "#: with after the move lanes (strided arrays, y as given, presented forms, the TREE value, ...)",
+            "CORE_WORDS = %s" % words(manifest.get("core_words", {})), "",
             "#: the public constants: {module ('' the package itself): {name: value}}",
             "CONSTANTS = {"]
     modules = {}

@@ -82,9 +82,27 @@ DTYPE_ESTIMATOR, DTYPE_NONE, DTYPE_DATETIME_NS = 13, 14, 15
 #: the core verify's entries (mojolearn_verify_run / _coverage, read by the generated `verify()`)
 #: ABI 13 (lane wire-core, wave 1): the array block, the dst block and new-state outputs of
 #: mojolearn_member_call_named (signature unchanged), MOJOLEARN_VALUE_TENSORS 10 taken, MOJOLEARN_VALUE_BYTES 15
-RUNTIME_ABI = 13
+#: ABI 14 (lane wire5-gen, docs/plans/WIRE_MOVE_CONTRACT.md): the move lanes' entries (state blob, one-call
+#: construction, presented forms, device word, param names, method for flags) and words (strided arrays, y as given,
+#: the TREE value); this runtime lays values out and calls them, and decides nothing they decide
+RUNTIME_ABI = 14
 #: ABI 13 (wire-core contract A3.1): or-ed into an array's dtype word: the core writes it in place
 ARRAY_INOUT = 512
+# ABI 14: the move lanes' header words, as the manifest carries them (capi/mojolearn_api.json "core_words")
+_W = dict({"CLASSES_GIVEN": -2, "LAYOUT_Y_MATRIX": 4096, "LAYOUT_STRIDED": 2048, "DTYPE_F16": 6, "DTYPE_BOOL": 16,
+           "DTYPE_I16": 17, "DTYPE_U16": 18, "DTYPE_U64": 19, "DTYPE_DATETIME": 20, "STRIDED_SWAP": 1,
+           "VALUE_STRIDED": 64, "VALUE_TREE": 16, "TREE_LIST": 20, "TREE_TUPLE": 21, "TREE_DICT": 22, "TREE_ARRAY": 23,
+           "CALL_FORM_DST": 0, "CALL_FORM_RESULT": 1, "PRESENT_ARRAY": 0, "PRESENT_SCALAR": 1, "PRESENT_TEXTS": 2,
+           "PRESENT_BOOL": 3, "PRESENT_LIST": 4, "PRESENT_NONE": 5, "PRESENT_STATE": 6, "PRESENT_STATES": 7,
+           "PRESENT_OPTIONAL": 8, "RESULT_FORM_VALUE": 0, "RESULT_FORM_FIELDS": 1, "RESULT_FORM_STATE": 2,
+           "RESULT_FORM_STATES": 3, "RESULT_FORM_NAMED_STATES": 4, "NESTING_LIST": 1, "NESTING_TUPLE": 2,
+           "NONE_NAN_BITS": 0x7FF800004E4F4E45}, **getattr(_K, "CORE_WORDS", {}))
+CLASSES_GIVEN = _W["CLASSES_GIVEN"]
+LAYOUT_Y_MATRIX = _W["LAYOUT_Y_MATRIX"]
+LAYOUT_STRIDED = _W["LAYOUT_STRIDED"]
+VALUE_STRIDED = _W["VALUE_STRIDED"]
+#: leftovers3 W-LO9: a None inside NUMBERS / a DICT number is this NaN (a caller's own NaN stays a plain NaN)
+_NONE_NAN = _struct.unpack("<d", _struct.pack("<Q", _W["NONE_NAN_BITS"]))[0]
 LAYOUT_COLUMN_MAJOR = 256
 LAYOUT_SPARSE = 1024
 SPARSE_CSR, SPARSE_CSC, SPARSE_COO = 1, 2, 3
@@ -293,6 +311,18 @@ _SIGNATURES = {
     # ABI 12 (lane CORE-VERIFY): the verify inside the core (its report and coverage are RESULT handles)
     "mojolearn_verify_run": (_I, _I, _PI),
     "mojolearn_verify_coverage": (_PI,),
+    # ABI 14 (lane wire5-gen, WIRE_MOVE_CONTRACT.md A1): the move lanes' entries
+    "mojolearn_estimator_new_with_block": (_S, _I, _PS, _PI, _PD, _PI, _PS, _V, _V, _I, _PS, _V, _PI, _V, _PI,
+                                           _V, _I, _I, _I, _PI, _PI),
+    "mojolearn_state_save": (_I, _I, _V, _I, _PI),
+    "mojolearn_state_load": (_V, _I, _I, _S, _PI, _PI),
+    "mojolearn_model_load_as": (_V, _I, _I, _S, _PI, _PI),
+    "mojolearn_device_word": (_S, _I, _PI),
+    "mojolearn_member_output_form": (_I, _I, _I, _I, _I, _I, _I, _I, _PI),
+    "mojolearn_estimator_attribute_form": (_S, _I, _S, _PI),
+    "mojolearn_estimator_param_names": (_I, _I, _V, _I, _PI, _PI),
+    "mojolearn_estimator_new_framework": (_S, _S, _S, _I, _PS, _PI, _PD, _PI, _PS, _V, _V, _PI, _PI),
+    "mojolearn_estimator_method_for": (_I, _I, _I, _PS, _PI, _PD, _PI, _PS, _V, _V, _PI),
 }
 
 
@@ -394,6 +424,16 @@ _result_notice = _C["mojolearn_result_notice"]
 _estimator_model_format = _C["mojolearn_estimator_model_format"]
 _verify_run = _C["mojolearn_verify_run"]
 _verify_coverage = _C["mojolearn_verify_coverage"]
+_new_with_block = _C["mojolearn_estimator_new_with_block"]
+_state_save = _C["mojolearn_state_save"]
+_state_load = _C["mojolearn_state_load"]
+_model_load_as = _C["mojolearn_model_load_as"]
+_device_word_c = _C["mojolearn_device_word"]
+_output_form = _C["mojolearn_member_output_form"]
+_attribute_form = _C["mojolearn_estimator_attribute_form"]
+_param_names = _C["mojolearn_estimator_param_names"]
+_new_framework = _C["mojolearn_estimator_new_framework"]
+_method_for = _C["mojolearn_estimator_method_for"]
 
 
 def _check_library():
@@ -594,11 +634,11 @@ def _lock_for(mask):
 # array, a mojolearn_capi.Array, any array library that publishes it) or the buffer protocol, with a dtype the core
 # reads (float32, float64, int32, int64, native byte order) and dense memory: C order as it is, Fortran order with
 # MOJOLEARN_LAYOUT_COLUMN_MAJOR (the core casts both once into the float32 rows its members read: capi/mojolearn_core.h
-# "FLOAT64, INTEGER AND COLUMN-MAJOR X"). ANY OTHER X goes through numpy.asarray when numpy is importable: by pointer
-# when that is already dense in such a dtype and layout (a DataFrame of one float dtype is a Fortran-order view of its
-# block), else copied ONCE: a list, another dtype (bool, float16, uint8, ...: into float64), a strided view with gaps
-# or negative strides (into C order). Without
-# numpy such an X is refused in words. A vector (y, weights, numeric labels) follows the same rule.
+# "FLOAT64, INTEGER AND COLUMN-MAJOR X"). ANY OTHER array (ABI 14, lane wire5-gen: core-admission rows 1-3) is
+# DESCRIBED, never copied or converted here: a mojolearn_strided of its address, dtype, rank, extents and byte strides
+# (`_strided_in`), passed with MOJOLEARN_LAYOUT_STRIDED; the core refuses a rank in its words and converts once (bool,
+# float16, int16, uint16, uint64, datetime64 of any unit, a strided view, the other byte order). A Python list is laid
+# out by numpy.asarray (a list has no memory: that is its layout). A vector (y, weights, labels) follows the same rule.
 
 
 class _BufferHold:
@@ -671,7 +711,7 @@ def _interface_in(obj, ai, accept, ndims, arg):
     """An object with __array_interface__ by pointer, or None when it must be copied."""
     shape = tuple(ai["shape"])
     if len(shape) not in ndims:
-        return None if _np is not None else _shape_refusal(arg, len(shape), ndims)
+        return None  # ABI 14: described (strided); the core refuses the rank in its words
     code = _ANY_TYPECODE.get(ai["typestr"])
     data = ai.get("data")
     if code is None or code not in accept or not isinstance(data, tuple) or ai.get("mask") is not None:
@@ -707,15 +747,13 @@ def _dst_in(buf, arg):
 
 
 def _buffer_in(obj, accept, ndims, arg):
-    """An object with the buffer protocol by pointer (no numpy), or a refusal in words."""
+    """An object with the buffer protocol by its dense pointer, or None (ABI 14: then described, `_strided_in`)."""
     try:
         mv = memoryview(obj)
     except TypeError:
-        raise TypeError("%s must be an array: an object with __array_interface__ or the buffer protocol (a numpy "
-                        "array, array.array, memoryview); install numpy to pass a list or another sequence" % arg) \
-            from None
+        return None
     if mv.ndim not in ndims:
-        _shape_refusal(arg, mv.ndim, ndims)
+        return None
     fmt = mv.format
     if fmt[:1] in ("@", "=") or fmt[:1] == ("<" if sys.byteorder == "little" else ">"):
         fmt = fmt[1:]
@@ -723,25 +761,15 @@ def _buffer_in(obj, accept, ndims, arg):
     if fmt == "l":
         code = DTYPE_I64 if mv.itemsize == 8 else DTYPE_I32
     if code is None or code < 0 or code not in accept or mv.itemsize != _ITEM[code]:
-        raise TypeError("%s holds elements of format %r: without numpy the core takes float32, float64, int32 or "
-                        "int64 buffers%s" % (arg, mv.format, "" if DTYPE_I32 in accept else " of floats"))
+        return None
     order = "C" if mv.c_contiguous else ("F" if mv.f_contiguous else None)
     if order is None:
-        raise ValueError("%s is a strided buffer with gaps: without numpy it is not copied; pass a contiguous one"
-                         % arg)
+        return None
     hold = _BufferHold(mv)
     rows = mv.shape[0] if mv.ndim else 1
     cols = mv.shape[1] if mv.ndim == 2 else 1
     word = code | (LAYOUT_COLUMN_MAJOR if order == "F" and mv.ndim == 2 and not mv.c_contiguous else 0)
     return _In(hold.address, rows, cols, word, (mv, hold), False, mv.ndim)
-
-
-def _shape_refusal(arg, got, ndims):
-    if 2 in ndims and got == 1:
-        raise ValueError("Expected a 2D array for %s, got a 1D array instead: reshape it with "
-                         "array.reshape(-1, 1) for one feature, or array.reshape(1, -1) for one sample" % arg)
-    raise ValueError("%s must have %s dimension%s, got %d" % (arg, " or ".join(str(n) for n in sorted(ndims)),
-                                                              "" if ndims == (1,) else "s", got))
 
 
 _CORE_REALS = (DTYPE_F32, DTYPE_F64, DTYPE_I32, DTYPE_I64)
@@ -752,80 +780,119 @@ _DTYPE_NAMES = {"F32": DTYPE_F32, "F64": DTYPE_F64, "I32": DTYPE_I32, "I64": DTY
                 "BF16": DTYPE_BF16, "U32": DTYPE_U32, "I8": DTYPE_I8, "C64": DTYPE_C64, "C128": DTYPE_C128}
 
 
-def _target_dtype(kind, accept, integer_to):
-    """The ONE dtype an array of numpy kind `kind` is converted into when the core does not take its own: complex
-    data (or a complex-only argument) complex128 / complex64; integer data int64 where taken (`integer_to`), else the
-    argument's only integer dtype when it takes no float (U8 / U32 / I8 / I32); else float64, float32 when only that
-    is taken."""
-    complex_ok = DTYPE_C64 in accept or DTYPE_C128 in accept
-    if kind == "c" or (complex_ok and not any(c in accept for c in _CORE_REALS)):
-        return _np.complex128 if DTYPE_C128 in accept else _np.complex64
-    if kind in "biu" and integer_to and DTYPE_I64 in accept:
-        return _np.int64
-    if kind in "biu" and DTYPE_F64 not in accept and DTYPE_F32 not in accept:
-        for code in (DTYPE_I64, DTYPE_I32, DTYPE_U32, DTYPE_U8, DTYPE_I8):
-            if code in accept:
-                return _np.dtype(_TYPESTR[code])
-    if DTYPE_F64 not in accept and DTYPE_F32 in accept:
-        return _np.float32
-    return _np.float64
+# ---- ABI 14 (lane wire5-gen; core-admission rows 1-3, WIRE_MOVE_CONTRACT.md A2): THE STRIDED DESCRIPTOR. An array the
+# core does not take by its dense pointer (another dtype: bool, float16, int16, uint16, uint64, datetime64 of any unit;
+# a strided view, negative strides, the other byte order, a rank the argument does not take) is DESCRIBED, never
+# converted or copied here: its address, dtype word, rank, extents and byte strides in one mojolearn_strided, passed
+# where the dense pointer goes with MOJOLEARN_LAYOUT_STRIDED in its dtype word. The core refuses a rank in its words and
+# converts once. (Deleted with it: _target_dtype, _to_numpy, _shape_refusal and the datetime / column-major copies.)
 
 
-def _to_numpy(obj, accept, ndims, arg, integer_to):
-    """The one copy (numpy): of the object's own dtype when the core reads it (native order, C order), else float64
-    (int64 for integer data where `integer_to` says so)."""
+class _Strided(ctypes.Structure):
+    _fields_ = [("data", c_void_p), ("dtype", c_int64), ("rank", c_int64), ("unit", c_int64), ("flags", c_int64),
+                ("count", c_int64), ("extents", c_int64 * 8), ("strides", c_int64 * 8)]
+
+
+#: (numpy kind, item size) of an __array_interface__ typestr -> the core's dtype word
+_STRIDED_CODES = {("f", 4): DTYPE_F32, ("f", 8): DTYPE_F64, ("i", 4): DTYPE_I32, ("i", 8): DTYPE_I64,
+                  ("u", 1): DTYPE_U8, ("u", 4): DTYPE_U32, ("i", 1): DTYPE_I8, ("c", 8): DTYPE_C64,
+                  ("c", 16): DTYPE_C128, ("f", 2): _W["DTYPE_F16"], ("b", 1): _W["DTYPE_BOOL"],
+                  ("i", 2): _W["DTYPE_I16"], ("u", 2): _W["DTYPE_U16"], ("u", 8): _W["DTYPE_U64"],
+                  ("M", 8): _W["DTYPE_DATETIME"]}
+#: a buffer-protocol format -> the same (kind, size) key
+_BUFFER_KINDS = {"f": ("f", 4), "d": ("f", 8), "e": ("f", 2), "?": ("b", 1), "b": ("i", 1), "B": ("u", 1),
+                 "h": ("i", 2), "H": ("u", 2), "i": ("i", 4), "I": ("u", 4), "q": ("i", 8), "Q": ("u", 8),
+                 "Zf": ("c", 8), "Zd": ("c", 16)}
+#: numpy's datetime64 unit texts -> NPY_DATETIMEUNIT numbers (the descriptor's `unit`)
+_DATETIME_UNITS = {"Y": 0, "M": 1, "W": 2, "D": 4, "h": 5, "m": 6, "s": 7, "ms": 8, "us": 9, "ns": 10, "ps": 11,
+                   "fs": 12, "as": 13}
+_NATIVE_ORDER = "<" if sys.byteorder == "little" else ">"
+_DATETIME_RE = re.compile(r"^(\d+)\[(\d*)([A-Za-z]+)\]$")
+
+
+def _describe(holder, addr, typestr, shape, strides, arg):
+    """One mojolearn_strided of an array: `typestr` numpy's ('<f8', '|b1', '<M8[ns]'), `strides` in bytes (None: C
+    order). An element type the core has no word for (an object array) is refused here: the core sees only bytes."""
+    order, kind, rest = typestr[0], typestr[1], typestr[2:]
+    unit, count = -1, 0
+    found = _DATETIME_RE.match(rest) if kind == "M" else None
+    if found is not None:
+        rest = found.group(1)
+        count = int(found.group(2) or 1)
+        unit = _DATETIME_UNITS.get(found.group(3), -1)
+    code = _STRIDED_CODES.get((kind, int(rest) if rest.isdigit() else 0))
+    if code is None or (kind == "M" and unit < 0):
+        raise TypeError("%s holds elements of type %s, which the core does not read (numbers, bools or datetimes)"
+                        % (arg, typestr))
+    rank = len(shape)
+    if rank > 8:
+        raise ValueError("%s has %d dimensions; an array has at most 8" % (arg, rank))
+    item = int(rest)
+    if strides is None:
+        strides, step = [], item
+        for e in reversed(shape):
+            strides.insert(0, step)
+            step *= max(int(e), 1)
+    d = _Strided(addr, code, rank, unit, _W["STRIDED_SWAP"] if order in "<>" and order != _NATIVE_ORDER else 0,
+                 count, (c_int64 * 8)(*[int(e) for e in shape]), (c_int64 * 8)(*[int(s) for s in strides]))
+    rows = int(shape[0]) if rank else 1
+    cols = int(shape[1]) if rank >= 2 else 1
+    steps = 0
+    if rank == 3:
+        cols, steps = int(shape[1]) * int(shape[2]), int(shape[1])  # (rank 3: the X_STEPS form's rows / steps)
+    return _In(ctypes.addressof(d), rows, cols, LAYOUT_STRIDED, (d, holder), False, rank, steps)
+
+
+def _strided_in(obj, arg):
+    """Any array as the core's strided descriptor (no copy): an object with __array_interface__ or the buffer
+    protocol; a Python sequence laid out once by numpy.asarray (a list has no memory of its own: that is its layout,
+    not a conversion; a list of datetime / date objects as datetime64 of numpy's own unit)."""
+    ai = getattr(obj, "__array_interface__", None)
+    if ai is not None:
+        data = ai.get("data")
+        if not isinstance(data, tuple) or ai.get("mask") is not None:
+            raise TypeError("%s publishes no data pointer (a masked or object-backed array)" % arg)
+        return _describe(obj, data[0] + ai.get("offset", 0), ai["typestr"], tuple(ai["shape"]), ai.get("strides"),
+                         arg)
+    if _has_buffer(obj):
+        mv = memoryview(obj)
+        fmt = mv.format.lstrip("@=<>!")
+        key = _BUFFER_KINDS.get(fmt)
+        if fmt in ("l", "L"):
+            key = ("i" if fmt == "l" else "u", mv.itemsize)
+        if key is None or key[1] != mv.itemsize:
+            raise TypeError("%s holds elements of format %r, which the core does not read" % (arg, mv.format))
+        hold = _BufferHold(mv)
+        order = ">" if mv.format[:1] in (">", "!") else ("<" if mv.format[:1] == "<" else _NATIVE_ORDER)
+        return _describe((mv, hold), hold.address, order + key[0] + str(key[1]), tuple(mv.shape),
+                         tuple(mv.strides) if mv.ndim else (), arg)
+    if _np is None:
+        raise TypeError("%s must be an array: an object with __array_interface__ or the buffer protocol (a numpy "
+                        "array, array.array, memoryview); install numpy to pass a list or another sequence" % arg)
     arr = _np.asarray(obj)
-    if arr.ndim not in ndims:
-        _shape_refusal(arg, arr.ndim, ndims)
-    if arr is not obj:
-        # np.asarray of an object without __array_interface__ (a pandas DataFrame of one float dtype is a Fortran-order
-        # VIEW of its block) may already be dense in an accepted dtype and layout: by pointer then, no copy
-        found = _interface_in(arr, arr.__array_interface__, accept, ndims, arg)
-        if found is not None:
-            found.copied = arr.base is None  # an array asarray made (from a list) owns its data: that was the copy
-            return found
-    kind = arr.dtype.kind
-    complex_ok = DTYPE_C64 in accept or DTYPE_C128 in accept
-    if kind not in "biuf" and not (kind == "c" and complex_ok):
-        raise TypeError("%s holds %s values: the core takes %s numbers" % (arg, arr.dtype,
-                                                                       "real or complex" if complex_ok else "real"))
-    native = arr.dtype.newbyteorder("=")
-    code = _ANY_TYPECODE.get(native.str)
-    if code is None or code not in accept:
-        target = _target_dtype(kind, accept, integer_to)
-    else:
-        target = native
-    out = _np.ascontiguousarray(arr, dtype=target)
-    ai = out.__array_interface__
-    found = _interface_in(out, ai, accept, ndims, arg)
-    if found is None:
-        # (lane W2-GEN) a value no conversion makes acceptable (float data where only int64 is taken): words, never
-        # an AttributeError on None
-        raise TypeError("%s holds %s values: the core takes %s here" % (
-            arg, arr.dtype, " / ".join(_TYPESTR.get(c, str(c)) for c in accept)))
-    found.copied = out is not obj
+    if arr.dtype.kind == "O" and arr.size and isinstance(arr.flat[0], _datetime.date):
+        arr = _np.asarray(obj, dtype="datetime64")  # Python's datetime / date objects laid out as numpy's datetime64
+    found = _strided_in(arr, arg)
+    found.keep = (found.keep, arr, obj)
+    found.copied = arr is not obj
     return found
 
 
 def _array_in(obj, accept, ndims, arg, integer_to=False):
+    """An array argument: by its dense pointer when the core reads it as it is (`_interface_in` / `_buffer_in`: an
+    accepted dtype, native order, C or Fortran order, a rank of `ndims`), else its strided descriptor (ABI 14: the
+    core converts once, refuses a rank in its words). `integer_to` is kept for the callers' signature: the core
+    decides every conversion now."""
     ai = getattr(obj, "__array_interface__", None)
     if ai is not None:
         found = _interface_in(obj, ai, accept, ndims, arg)
         if found is not None:
             return found
-    elif _np is None:
-        return _buffer_in(obj, accept, ndims, arg)
-    elif isinstance(obj, (bytes, bytearray, memoryview)) or _has_buffer(obj):
-        # a buffer-protocol object (array.array, memoryview): by pointer when the core reads it as it is
-        try:
-            return _buffer_in(obj, accept, ndims, arg)
-        except (TypeError, ValueError):
-            pass
-    if _np is None:
-        raise TypeError("%s is not dense data of a dtype the core reads (%s, native byte order, C or Fortran order): "
-                        "without numpy it is not converted; install numpy, or pass such an array"
-                        % (arg, " / ".join(_TYPESTR[c] for c in accept)))
-    return _to_numpy(obj, accept, ndims, arg, integer_to)
+    elif _has_buffer(obj):
+        found = _buffer_in(obj, accept, ndims, arg)
+        if found is not None:
+            return found
+    return _strided_in(obj, arg)
 
 
 def _has_buffer(obj):
@@ -892,21 +959,9 @@ _GIVEN_CODES = (DTYPE_F32, DTYPE_F64, DTYPE_I32, DTYPE_I64, DTYPE_U8, DTYPE_U32,
 
 def _x_given_in(X, arg="X"):
     """X of a method whose X dtype is "given" (ABI 11, audit-p3-n-prophet X4): the caller's array in ITS dtype, by
-    pointer, as a vector or a matrix; a datetime array (numpy datetime64 of any unit, a pandas datetime column, a list
-    of datetime / date) as MOJOLEARN_DTYPE_DATETIME_NS after ONE conversion to nanoseconds (none when it already is
-    nanoseconds in C order). An int64 array is NEVER read as nanoseconds: it is int64."""
-    if _np is not None:
-        arr = X if hasattr(X, "dtype") and hasattr(X, "__array_interface__") else _np.asarray(X)
-        kind = arr.dtype.kind
-        if kind == "O" and arr.size and isinstance(arr.flat[0], _datetime.date):
-            arr = arr.astype("datetime64[ns]")  # the one conversion of a list of datetime / date
-            kind = "M"
-        if kind == "M":
-            ns = _np.ascontiguousarray(arr, dtype="datetime64[ns]")
-            found = _array_in(ns.view(_np.int64), (DTYPE_I64,), (1, 2), arg)
-            found.dtype = DTYPE_DATETIME_NS
-            found.keep, found.copied = (found.keep, ns, X), ns is not X
-            return found
+    pointer, as a vector or a matrix. ABI 14 (core-admission row 3): a datetime array of any unit (numpy datetime64, a
+    pandas datetime column, a list of datetime / date) is DESCRIBED with its unit (`_strided_in`); the core converts it
+    to nanoseconds once. An int64 array is NEVER read as nanoseconds: it is int64."""
     return _array_in(X, _GIVEN_CODES, (1, 2), arg)
 
 
@@ -922,8 +977,10 @@ def _x_in(X, arg="X", x3=False, xdtype=None):
         if x3 and _np is not None and getattr(_np.asarray(X), "ndim", 0) == 3:
             # parity-nn W-NN17 (lane parity): a "given" X of rank 3 (train_steps' ids (n_steps, batch, length + 1))
             # in ITS dtype, as the F32 rank-3 path passes it: n rows of t * f columns, t its MOJOLEARN_X_STEPS (a view
-            # when already C order; one copy otherwise)
-            arr = _np.ascontiguousarray(_np.asarray(X))
+            # of C-order memory; ABI 14: any other layout described, never copied here)
+            arr = _np.asarray(X)
+            if not arr.flags.c_contiguous:
+                return _strided_in(arr, arg)
             found = _array_in(arr.reshape(arr.shape[0], -1), _GIVEN_CODES, (2,), arg)
             found.steps = arr.shape[1]
             found.keep = (found.keep, arr, X)
@@ -943,23 +1000,23 @@ X_STEPS_SHIFT = 16
 
 def _x3_in(X, arg="X"):
     """X of rank 3 (samples x steps x features) by pointer as the core takes it (capi/mojolearn_core.h
-    MOJOLEARN_X_STEPS: n rows of t * f columns, row-major), with t in `steps`; copied once when it is not dense C order
-    of a dtype the core reads. None when X is not of rank 3."""
+    MOJOLEARN_X_STEPS: n rows of t * f columns, row-major), with t in `steps`; ABI 14: described (strided, rank 3) when
+    it is not dense C order of a dtype the core reads (the core converts once). None when X is not of rank 3."""
     if _np is not None:
         arr = _np.asarray(X)
         if arr.ndim != 3:
             if arr is X or not hasattr(X, "__len__") or hasattr(X, "__array_interface__"):
                 return None
-            # a list (or another sequence) numpy has converted once already: that conversion is the copy, never a
-            # second one by the matrix rule (audit of lane A3-PYTHON's doubt)
+            # a list (or another sequence) numpy has laid out once already: never a second time by the matrix rule
             found = _matrix_in(arr, arg)
             found.copied = found.copied or arr.base is None  # a DataFrame's block is a view: not a copy
             return found
         code = _TYPECODE.get(arr.dtype.str)
         copied = arr is not X and arr.base is None
         if code is None or not arr.flags.c_contiguous:
-            arr = _np.ascontiguousarray(arr, dtype=arr.dtype if code is not None else _np.float64)
-            copied = True
+            found = _strided_in(arr, arg)
+            found.keep = (found.keep, X)
+            return found
         n, t, f = arr.shape
         flat = arr.reshape(n, t * f)  # a view of the C-ordered rows
         found = _interface_in(flat, flat.__array_interface__, _CORE_REALS, (2,), arg)
@@ -972,10 +1029,12 @@ def _x3_in(X, arg="X"):
     if mv.ndim != 3:
         return None
     if not mv.c_contiguous:
-        raise ValueError("%s is a strided rank-3 buffer: without numpy it is not copied; pass a contiguous one" % arg)
+        return _strided_in(mv, arg)  # ABI 14: described; the core converts once
     n, t, f = mv.shape
     fmt = mv.format[1:] if mv.format[:1] in ("@", "=") else mv.format
     found = _buffer_in(mv.cast("B").cast(fmt, (n, t * f)), _CORE_REALS, (2,), arg)
+    if found is None:
+        return _strided_in(mv, arg)
     found.steps = t
     return found
 
@@ -1325,27 +1384,29 @@ def _texts_value(named, key, items):
 def _integers_value(named, key, a):
     """An INTEGERS value (ABI 10): exact int64 elements by pointer (a vector, or a matrix row-major: its column
     count in `number`), from an integer array (copied once when it is not int64 C order)."""
-    found = _array_in(a, (DTYPE_I64,), (1, 2), key.decode(), integer_to=True)
-    if found.dtype & LAYOUT_COLUMN_MAJOR:
-        if _np is None:
-            raise ValueError("%s: a column-major integer array is not converted without numpy" % key.decode())
-        found = _array_in(_np.ascontiguousarray(a, dtype=_np.int64), (DTYPE_I64,), (1, 2), key.decode())
+    _push_array_value(named, key, _VALUE["integers"], _array_in(a, (DTYPE_I64,), (1, 2), key.decode()))
+
+
+def _push_array_value(named, key, kind, found):
+    """One INTEGERS / DATETIMES / ARRAY value of an `_In`: dense row-major int64 / float64 by pointer, or (ABI 14,
+    core-admission W-ADM3) any other array as its strided descriptor with MOJOLEARN_VALUE_STRIDED or-ed into the kind
+    (a column-major, strided or other-dtype array: the core converts once; nothing is copied here)."""
     named.keep.append(found.keep)
+    if found.dtype & (LAYOUT_COLUMN_MAJOR | LAYOUT_STRIDED):
+        if found.dtype & LAYOUT_COLUMN_MAJOR:
+            src = found.keep[0] if isinstance(found.keep, tuple) else found.keep
+            found = _strided_in(src, key.decode())  # a Fortran-order array: described (no copy)
+            named.keep.append(found.keep)
+        kind |= VALUE_STRIDED
     vector = found.ndim == 1
-    named.push(key, _VALUE["integers"], number=0.0 if vector else float(found.cols),
-               integer=found.rows * (1 if vector else found.cols), tuple_addr=found.addr)
+    named.push(key, kind, number=0.0 if vector else float(found.cols), integer=found.rows * (1 if vector else found.cols),
+               tuple_addr=found.addr)
 
 
 def _datetimes_value(named, key, x):
-    """A DATETIMES value (ABI 11, MOJOLEARN_VALUE_DATETIMES 13): int64 nanoseconds laid out as INTEGERS (a vector, or
-    a matrix row-major with its column count in `number`), from a datetime array converted ONCE to datetime64[ns]
-    (no copy when it already is, in C order)."""
-    ns = _np.ascontiguousarray(x, dtype="datetime64[ns]")
-    found = _array_in(ns.view(_np.int64), (DTYPE_I64,), (1, 2), key.decode())
-    named.keep.append((found.keep, ns))
-    vector = found.ndim == 1
-    named.push(key, _DATETIMES_KIND, number=0.0 if vector else float(found.cols),
-               integer=found.rows * (1 if vector else found.cols), tuple_addr=found.addr)
+    """A DATETIMES value (ABI 11, MOJOLEARN_VALUE_DATETIMES 13). ABI 14 (core-admission row 3): a datetime array of
+    any unit DESCRIBED with its unit (MOJOLEARN_VALUE_STRIDED); the core converts it to nanoseconds once."""
+    _push_array_value(named, key, _DATETIMES_KIND, _strided_in(x, key.decode()))
 
 
 def _is_integer_array(x):
@@ -1448,17 +1509,15 @@ def _pack_array(named, key, x, vtype):
     list of numbers when the parameter takes a list and not an array. One float64 copy at most, once per call. An
     array of rank 3 or more travels in the X_STEPS form (rows its leading axis, cols the rest flattened: a per-filter
     (n_filters, n, n) state-space model array; audit-p3-n-seqss SN5)."""
-    nd = getattr(x, "ndim", None)
-    if nd is not None and nd >= 3 and _np is not None:
-        x = _np.ascontiguousarray(x, dtype=_np.float64).reshape(x.shape[0], -1)  # a view when already float64 C
     a = _array_in(x, (DTYPE_F64,), (1, 2), key.decode())
-    if a.dtype & LAYOUT_COLUMN_MAJOR:
-        if _np is None:
-            raise ValueError("%s: a column-major array value is not converted without numpy" % key.decode())
-        a = _array_in(_np.ascontiguousarray(x, dtype=_np.float64), (DTYPE_F64,), (1, 2), key.decode())
-    named.keep.append(a.keep)
     vector = a.ndim == 1
     parts = vtype.split("|") if vtype else ()
+    if a.dtype & (LAYOUT_COLUMN_MAJOR | LAYOUT_STRIDED) or a.ndim >= 3:
+        # ABI 14 (core-admission W-ADM3): another dtype, a Fortran-order or strided array, a rank of 3 or more (the
+        # X_STEPS form's per-filter arrays): its descriptor, MOJOLEARN_VALUE_STRIDED; the core converts once
+        _push_array_value(named, key, _VALUE["array"], a)
+        return
+    named.keep.append(a.keep)
     kind = _VALUE["array"] if (not vector or "array" in parts or not parts) else _VALUE["tuple"]
     named.push(key, kind, number=0.0 if vector else float(a.cols), integer=a.rows * (1 if vector else a.cols),
                tuple_addr=a.addr)
@@ -2716,9 +2775,13 @@ class _Estimator:
         (mojolearn_estimator_folds), as int64 row numbers by pointer (copied once when they are another dtype)."""
         with self._lock:
             h = self._live()
-            for i, (train, test) in enumerate(folds):
-                tr = _vector_in(train, "cv train rows", (DTYPE_I64,), integer_to=True)
-                te = _vector_in(test, "cv test rows", (DTYPE_I64,), integer_to=True)
+            for i, (train, test) in enumerate(folds):  # driver-loop: over the folds (a few, once per construction)
+                tr = _vector_in(train, "cv train rows", (DTYPE_I64,))
+                te = _vector_in(test, "cv test rows", (DTYPE_I64,))
+                if (tr.dtype | te.dtype) & LAYOUT_STRIDED:
+                    # (mojolearn_estimator_folds takes int64 row numbers by pointer and no strided descriptor: nothing
+                    # is converted here; WIRE_MOVE_CONTRACT.md B lists the descriptor form as owed)
+                    raise TypeError("cv folds are int64 row numbers: a list of ints or a contiguous int64 array")
                 rc = _folds(h, i, ctypes.cast(tr.addr, _PI) if tr.addr else None, tr.rows,
                             ctypes.cast(te.addr, _PI) if te.addr else None, te.rows)
                 if rc:
@@ -4601,20 +4664,20 @@ def _function_array(a, key, accept=_CORE_REALS):
         # ABI 11: the array's own dtypes by pointer (U8, U32, I8, C64, C128 where the manifest names them)
         found = _array_in(a, accept, (1, 2), key, integer_to=True)
         return found, found.ndim, (found.rows,) if found.ndim == 1 else (found.rows, found.cols)
-    if ndim > RANK_MAX:
-        raise ValueError("%s: an array has at most %d dimensions" % (key, RANK_MAX))
     if _np is None:
         mv = memoryview(a)
-        if not mv.c_contiguous:
-            raise ValueError("%s: an array of rank %d is passed in C order without numpy" % (key, ndim))
-        found = _buffer_in(mv.cast("B").cast(mv.format, (mv.nbytes // mv.itemsize,)), accept, (1,), key)
+        found = _buffer_in(mv.cast("B").cast(mv.format, (mv.nbytes // mv.itemsize,)), accept, (1,), key) \
+            if mv.c_contiguous else None
+        if found is None:
+            found = _strided_in(mv, key)  # ABI 14: described; the core converts once
         return found, ndim, tuple(mv.shape)
     arr = _np.asarray(a)
     code = _ANY_TYPECODE.get(arr.dtype.str)
-    if code is None or not arr.flags.c_contiguous:
-        arr = _np.ascontiguousarray(arr, dtype=arr.dtype if code is not None else (
-            _np.int64 if arr.dtype.kind in "biu" else (_np.complex128 if arr.dtype.kind == "c" else _np.float64)))
-        code = _ANY_TYPECODE[arr.dtype.str]
+    if code is None or code not in accept or not arr.flags.c_contiguous:
+        # ABI 14 (core-admission W-ADM3): another dtype or layout is described, never converted here
+        found = _strided_in(arr, key)
+        found.keep = (found.keep, a)
+        return found, ndim, tuple(arr.shape)
     addr = arr.__array_interface__["data"][0]
     return _In(addr, arr.shape[0], 1, code, arr, arr is not a, ndim), ndim, tuple(arr.shape)
 
