@@ -301,19 +301,16 @@ func listItemsOf[T int64 | float64](m *Model, name string) ([][]T, error) {
 // read from the named attributes, "rows" the row count indptr gives; PAGA's connectivities_, PhenoGraph's graph_).
 // None: nil.
 func csrAttribute(m *Model, name string, shape [2]string) (*CSR, error) {
-	ints, err := listItemsOf[int64](m, name)
-	if err != nil || ints == nil {
-		return nil, err
-	}
+	// one read of the three items as float64 (the row pointers and columns are counts, exact in float64)
 	reals, err := listItemsOf[float64](m, name)
-	if err != nil {
+	if err != nil || reals == nil {
 		return nil, err
 	}
-	if len(ints) != 3 || len(reals) != 3 {
+	if len(reals) != 3 {
 		return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: %s's %s is a list of %d items, not (indptr, "+
-			"indices, data)", m.EstimatorName(), name, len(ints)))
+			"indices, data)", m.EstimatorName(), name, len(reals)))
 	}
-	s := &CSR{Indptr: ints[0], Indices: ints[1], Data: reals[2]}
+	s := &CSR{Indptr: convertAll[int64](reals[0]), Indices: convertAll[int64](reals[1]), Data: reals[2]}
 	dims := [2]int{}
 	for k, src := range shape {
 		if src == "rows" || src == "" {
