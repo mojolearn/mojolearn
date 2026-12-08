@@ -327,7 +327,7 @@
       "takes_estimator": true,
       "result_object": true,
       "entry_result": true,
-      "result_class": {"name": "LogitInferenceResults", "doc": "statsmodels' Logit result names, readable as attributes and as keys.", "methods": {"cov_params": "_cov_params", "conf_int": "_conf_int"}, "note": "lane parity-main G08: origin/main python/mojolearn/_prep_scorecard.py:508 class LogitInferenceResults (its name and attribute access; its conf_int(alpha) / cov_params() methods are WIRING of parity-main-G08.md)."},
+      "result_class": {"name": "LogitInferenceResults", "doc": "statsmodels' Logit result names, readable as attributes and as keys.", "methods": {"cov_params": "_cov_params", "conf_int": {"field": "_conf_int", "function": "logistic_conf_int", "arrays": ["params", "bse"], "param": "alpha", "kept": "_alpha", "field_of_call": "conf_int"}}, "note": "lane parity-main G08: origin/main python/mojolearn/_prep_scorecard.py:508 class LogitInferenceResults (its name and attribute access; its conf_int(alpha) / cov_params() methods are WIRING of parity-main-G08.md)."},
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 1}, "shape_text": "ValueError: logistic_inference: X must be 1-D or 2-D", "finite_text": "ValueError: logistic_inference: X must be finite"},
         {"name": "y", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 3}, "shape": "[ny]", "pack": {"address": 2}, "shape_text": "ValueError: logistic_inference: y must be one-dimensional"}
@@ -362,6 +362,29 @@
         {"name": "penalized", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "1 for an L2-penalized fit, else 0."}
       ],
       "conformance": {"refusal": {"param": "cov_type", "kind": "str", "value": "HC3", "text": "NotImplementedError: logistic_inference: cov_type 'HC3' is not supported"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, make 0 a LogisticRegression fitted on eight overlapping binary samples of one feature, then its statsmodels-style inference on the same data (nothing refitted)", "makes": [{"estimator": "LogisticRegression", "construct": {}, "fit": true, "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 0, 1, 0, 1, 0, 1, 1]}]}], "values": [{"key": "estimator", "ref": "make:0"}], "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}, {"key": "y", "dtype": "I64", "rows": 8, "cols": 0, "data": [0, 0, 1, 0, 1, 0, 1, 1]}]}}
+    },
+    {
+      "name": "logistic_conf_int",
+      "python": "bindings/mojolearn/_prep_scorecard.py",
+      "doc": "The confidence intervals of a logistic_inference result at another level: params -/+ z(1 - alpha / 2) bse.",
+      "note": "lane wiring-rows (parity-main G08 W2 edge): origin/main's LogitInferenceResults.conf_int(alpha) at a level other than the result's (bindings/prep_scorecard_native_door.mojo:1148-1177 `prep_logit_conf_int`), one call of the fit's own interval body (x_prep/scorecard.mojo `sc_logit_conf_int`); the Python result class's conf_int calls it (python_capi `_field_method`), the stored intervals for None or the result's alpha. Host, O(k).",
+      "signature": ["params", "bse", "alpha", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 10, "host": "core/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 28, "floats": 8},
+      "dims": {"k": {"int": 0}, "kb": {"int": 1}},
+      "entry_result": true,
+      "arrays": [
+        {"name": "params", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[k]", "pack": {"address": 1}, "shape_text": "ValueError: conf_int: params must be one-dimensional"},
+        {"name": "bse", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[kb]", "pack": {"address": 2}, "shape_text": "ValueError: conf_int: bse must be one-dimensional"}
+      ],
+      "params": [
+        {"name": "alpha", "type": "number", "default": 0.05, "pack": {"float": 0}, "min": {"value": 0, "inclusive": false, "text": "ValueError: conf_int: alpha must be in (0, 1)"}, "max": {"value": 1, "inclusive": false, "text": "ValueError: conf_int: alpha must be in (0, 1)"}, "nan_refused": true, "kind_texts": ["", "", "TypeError: conf_int: alpha must be a real number, got {repr}", "TypeError: conf_int: alpha must be a real number, got {repr}", "TypeError: conf_int: alpha must be a real number, got {repr}"], "stage": "fit_data", "value": "int|float", "doc": "The intervals' level is 1 - alpha, in (0, 1)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "conf_int", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The intervals, (n_params, 2)."}
+      ],
+      "conformance": {"refusal": {"param": "alpha", "kind": "float", "value": 1.5, "text": "ValueError: conf_int: alpha must be in (0, 1)"}, "verify": {"note": "lane wiring-rows: the intervals of two parameters at alpha 0.1", "values": [{"key": "alpha", "kind": "float", "number": 0.1}], "arrays": [{"key": "params", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.5, -1.0]}, {"key": "bse", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.1, 0.25]}]}}
     }
   ]
 }

@@ -248,3 +248,19 @@ def test_g17_w5_dict_scoring_is_one_nested_value():
     assert "if value.kind == _VALUE_TREE and p.scorer_multi:" in reader
     admit = (ROOT / "core" / "meta_admit_search.mojo").read_text()
     assert "if scoring.kind == _SCORING_TREE:" in admit and "elif scoring.kind == _SCORING_TREE:" in admit
+
+
+# ---- edge G08 W2: conf_int at another alpha is one call of the fit's own interval body
+
+
+def test_g08_w2_edge_conf_int_at_another_alpha():
+    doc = _schema("functions/scorecard.json")
+    fns = {f["name"]: f for f in doc["functions"]}
+    ci = fns["logistic_conf_int"]
+    assert ci["entry"]["operation"] == 10 and ci["outputs"][0]["name"] == "conf_int"
+    assert ci["conformance"]["verify"]["arrays"][0]["key"] == "params"
+    method = fns["logistic_inference"]["result_class"]["methods"]["conf_int"]
+    assert method["function"] == "logistic_conf_int" and method["arrays"] == ["params", "bse"]
+    entry = (ROOT / "core" / "scorecard_fn_entry.mojo").read_text()
+    assert "comptime SC_FN_LOGISTIC_CONF_INT = 10" in entry and "sc_logit_conf_int(k, Float32(alpha)" in entry
+    assert ";10 logistic_conf_int -" in entry

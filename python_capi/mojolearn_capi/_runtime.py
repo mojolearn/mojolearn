@@ -2549,15 +2549,36 @@ def _record_class(name, doc=""):
     return cls
 
 
+def _function_named(name):
+    """The generated public function `name` (any module's), for a result method that is another call of the core."""
+    from ._generated_functions import FUNCTIONS  # the generated functions (imported once, here)
+    for table in FUNCTIONS.values():
+        if name in table:
+            return table[name]
+    raise AttributeError("mojolearn_capi: no function %r in this library" % (name,))
+
+
 def _field_method(field):
-    """A record method answering its field (lane wiring-core, G08 W2); `alpha` (conf_int's) other than the call's is
-    refused in words: its interval is a new call of the function with that alpha."""
+    """A record method answering its field (lane wiring-core, G08 W2). Lane wiring-rows (the G08 W2 edge): `field` may
+    be {"field", "function", "arrays", "param", "kept"}: a value of `param` other than the result's (`kept` field;
+    None is the result's) is ONE call of that core function over the result's named arrays (conf_int at another alpha:
+    logistic_conf_int(params, bse, alpha), the fit's own interval body), as origin/main answered it."""
+    spec = field if isinstance(field, dict) else {"field": field}
+
     def method(self, alpha=None):
-        kept = self.get("_alpha") if hasattr(self, "get") else None
-        if alpha is not None and kept is not None and float(alpha) != float(kept):
+        def get(name):
+            return self[name] if hasattr(self, "__getitem__") else getattr(self, name)
+        kept = self.get(spec.get("kept", "_alpha")) if hasattr(self, "get") else None
+        same = (kept is not None and _is_real(alpha) and not _is_bool(alpha) and float(alpha) == float(kept))
+        if alpha is not None and not same and spec.get("function"):
+            # (the core checks the value, in origin/main's words: its kind, then (0, 1))
+            arrays = [get(a) for a in spec.get("arrays", ())]
+            answer = _function_named(spec["function"])(*arrays, **{spec.get("param", "alpha"): alpha})
+            return _field(answer, spec["field_of_call"]) if spec.get("field_of_call") else answer
+        if alpha is not None and not same:
             raise ValueError("conf_int: this result holds the interval at alpha=%r; call the function again with "
                              "alpha=%r" % (kept, alpha))
-        return self[field] if hasattr(self, "__getitem__") else getattr(self, field)
+        return get(spec["field"])
     return method
 
 

@@ -87,6 +87,8 @@ from x_prep.scorecard import (
     SC_TREND_VALLEY, SC_TREND_AUTO, SC_TREND_AUTO_ASC_DESC, SC_PSI_GIVEN, sc_rows, sc_oi_stride, sc_of_stride,
     sc_psi_oi_stride, sc_psi_of_stride,
 )
+# lane wiring-rows (parity-main G08 W2 edge): LogitInferenceResults.conf_int at another level, the fit's own body
+from x_prep.scorecard import ScF, sc_logit_conf_int
 
 comptime SC_FN_ABI = "mojolearn.preprocessing.scorecard.functions.v1"
 comptime SC_FN_WOE_BINNING = 0
@@ -99,12 +101,15 @@ comptime SC_FN_CSI = 6
 comptime SC_FN_KS_2SAMP = 7
 comptime SC_FN_SCORECARD_KS = 8
 comptime SC_FN_LOGISTIC_INFERENCE = 9
-comptime SC_FN_OPERATION_COUNT = 10
+#: lane wiring-rows (parity-main G08 W2 edge): conf_int of a logistic_inference RESULT at another alpha (origin/main
+#: bindings/prep_scorecard_native_door.mojo:1148-1177 `prep_logit_conf_int`)
+comptime SC_FN_LOGISTIC_CONF_INT = 10
+comptime SC_FN_OPERATION_COUNT = 11
 comptime SC_FN_ADDRESSES = 28
 comptime SC_FN_INTS = 28
 comptime SC_FN_FLOATS = 8
 #: The operation list a later tool reads (code, public name, the float words' parameter).
-comptime SC_FN_OPERATIONS = "0 woe_binning -;1 woe_transform -;2 select_features_by_iv -;3 scorecard_points -;4 scorecard_score -;5 population_stability_index -;6 characteristic_stability_index -;7 ks_2samp -;8 scorecard_ks -;9 logistic_inference -"
+comptime SC_FN_OPERATIONS = "0 woe_binning -;1 woe_transform -;2 select_features_by_iv -;3 scorecard_points -;4 scorecard_score -;5 population_stability_index -;6 characteristic_stability_index -;7 ks_2samp -;8 scorecard_ks -;9 logistic_inference -;10 logistic_conf_int -"
 #: The address slot of the column's scorecard table entry (the route row's companion).
 comptime SC_FN_TABLE_SLOT = 0
 #: The first word of a binning / points matrix (module note): a matrix of another origin is refused.
@@ -1339,6 +1344,32 @@ def _logistic_inference(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) rai
     return fields_mint(fields^)
 
 
+# ---- logistic_conf_int (lane wiring-rows, parity-main G08 W2 edge)
+#
+# a  1 params (f32 k), 2 bse (f32 kb); ints 0 k, 1 kb; floats 0 alpha
+# RESULT (minted): conf_int (float32 (k, 2)): params -/+ z(1 - alpha / 2) bse by x_prep/scorecard.mojo
+#    `sc_logit_conf_int`, the quantile and bounds logistic_inference's own interval uses (one body), so a level gives
+#    the bits the fit gives at it. Host, O(k) over the parameters (origin/main's door ran it on the host too).
+
+
+def _logistic_conf_int(a: _IP, q: _IP, f: _FP) raises -> Int:
+    """`LogitInferenceResults.conf_int(alpha)` at a level other than the RESULT's (origin/main
+    bindings/prep_scorecard_native_door.mojo:1162-1177, in its order and words): the level, then the lengths."""
+    var alpha = f[0]
+    if not (alpha > 0.0 and alpha < 1.0):
+        raise Error("ValueError: conf_int: alpha must be in (0, 1)")
+    var k = q[0]
+    if q[1] != k:
+        raise Error("ValueError: conf_int: params and bse differ in length")
+    var f_ci = field_bytes(2 * k, MEMBER_F32)
+    if k > 0:
+        sc_logit_conf_int(k, Float32(alpha), ScF(unsafe_from_address=a[1]), ScF(unsafe_from_address=a[2]),
+                          ScF(unsafe_from_address=_at(f_ci)))
+    var fields = List[ResultArray]()
+    fields.append(field_matrix("conf_int", MEMBER_F32, k, 2, f_ci^))
+    return fields_mint(fields^)
+
+
 # ---- THE ENTRY
 
 
@@ -1374,6 +1405,8 @@ def scorecard_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             minted = _ks_2samp(a, q, table)
         elif operation == SC_FN_SCORECARD_KS:
             _scorecard_ks(a, q, table)
+        elif operation == SC_FN_LOGISTIC_CONF_INT:
+            minted = _logistic_conf_int(a, q, f)
         else:
             minted = _logistic_inference(a, q, f, table)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = minted
