@@ -196,6 +196,10 @@ def run_case(index: Int) raises:
             _ = causal_stream_resume(m, _views(fields), 0, String(""))
         except error:
             got = String(error)
+        # lane native-fix (2026-12-08): `_views` hands the core Int addresses into `fields`; named again here so the
+        # fields outlive the resume that reads them (freed at their last named use, the refusal read freed bytes:
+        # 'unsupported checkpoint schema' at de88929710)
+        _ = len(fields)
         require(got == "generation: checkpoint checksum differs", label + ": a moved maximum gave '" + got + "'")
     elif index == 6:
         # CausalLMState(batch_size, max_tokens, layers, owner) from named arrays: a state built from another state's
