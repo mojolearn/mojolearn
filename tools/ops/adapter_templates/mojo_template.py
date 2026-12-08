@@ -270,10 +270,8 @@ def init_text(e):
              "        self.member = wrapped^"])
 
 
-def keyword_offered(q):
-    """A keyword parameter a Mojo method offers: one plain scalar type (`Optional[T] = None`: not given)."""
-    mojo_type, _ = param_type(q)
-    return mojo_type in ("Bool", "Int", "Float64", "String")
+# (adapters4: `keyword_offered`, the plain-scalar test, is deleted: `fit_keyword_form` is the one keyword form of fit,
+# admit and named methods)
 
 
 #: MOJO'S OFFER RULES: the shared ones, but a rank-3 X stays out (adapters4, difference 6: the generated methods take X
@@ -846,12 +844,13 @@ def named_method_text(m):
                 body += ["        if %s:" % arg, "            keys.append(String(%s))" % json.dumps(q["name"]),
                          "            values.append(named_texts(%s.value()))" % arg]
                 continue
-            if not keyword_offered(q):
+            form = fit_keyword_form(q)   # (adapters4: the one keyword form of fit, admit and named methods)
+            if form is None:
                 continue   # the core's default holds (a header line: mojo_offered)
-            mojo_type, helper = param_type(q)
+            mojo_type, expr = form
             kw.append("%s: Optional[%s] = None" % (arg, mojo_type))
             body += ["        if %s:" % arg, "            keys.append(String(%s))" % json.dumps(q["name"]),
-                     "            values.append(%s(%s.value()))" % (helper, arg)]
+                     "            values.append(%s)" % (expr % arg)]
         if kw:
             args += ["*"] + kw
     x_view = 'f32_matrix(x, rows, cols, "X")' if takes_x else "MemberMatrix()"
@@ -932,11 +931,17 @@ def admit_method_text(m):
             # lane adapt2 (nn1b W4): a list of tuples, each its fields' texts (named_tuple_texts)
             ty, helper = "List[List[String]]", "named_tuple_texts"
         else:
-            if not keyword_offered(q):
+            # (adapters4, genfix4 G4-3 / driver-gaps W-DG1: an admit method's values in the fit keywords' one form,
+            # `fit_keyword_form`: a plain scalar, an optional scalar of default None, a union of scalars or numbers as a
+            # Value; train_step(s)' devices / logical_shards with them. Before, an optional or union value was dropped)
+            form = fit_keyword_form(q)
+            if form is None:
                 continue   # the core's default holds (a header line: mojo_offered)
-            ty, helper = param_type(q)
-            if ty is None or helper is None or ty in (ARRAY, DICT, LIST) or ty.startswith("Optional["):
-                continue
+            ty, expr = form
+            kw.append("%s: Optional[%s] = None" % (arg, ty))
+            body += ["        if %s:" % arg, "            keys.append(String(%s))" % key,
+                     "            values.append(%s)" % (expr % arg)]
+            continue
         kw.append("%s: Optional[%s] = None" % (arg, ty))
         body += ["        if %s:" % arg, "            keys.append(String(%s))" % key,
                  "            values.append(%s(%s.value()))" % (helper, arg)]
@@ -1016,7 +1021,7 @@ def mojo_offered(plans):
             still_left.append((est, method, reason))   # lane wire-gen: offer.py's reason for an admit method stands
         elif m is not None and named_reason(m) is None:
             e.setdefault("named_methods", []).append(m)
-            skipped = [q["name"] for q in m.get("params", []) if not keyword_offered(q) and not names_input(m, q)]
+            skipped = [q["name"] for q in m.get("params", []) if fit_keyword_form(q) is None and not names_input(m, q)]
             if skipped and m.get("protocol") != "getitem":
                 still_left.append((est, method, "its keywords %s have no Mojo form here (the core's defaults hold)"
                                    % ", ".join(skipped)))
@@ -1049,7 +1054,8 @@ def mojo_offered(plans):
             if named:
                 # served by Member.call_named (a RESULT of form "result", get_feature_names_out, an X-less number)
                 e.setdefault("named_methods", []).append(m)
-                skipped = [q["name"] for q in m.get("params", []) if not keyword_offered(q) and not names_input(m, q)]
+                skipped = [q["name"] for q in m.get("params", []) if fit_keyword_form(q) is None
+                           and not names_input(m, q)]
                 if skipped and m.get("protocol") != "getitem":
                     left.append((e["name"], m["name"], "its keywords %s have no Mojo form here (the core's defaults "
                                  "hold)" % ", ".join(skipped)))
