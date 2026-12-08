@@ -614,11 +614,10 @@ def python_estimator_reason(e):
 
 
 def no_fit_class(e):
-    """A class offered without a fit (offer.estimator_reason's rule): predict_only (misc-a W-PREDICT-ONLY: HostForest,
-    HostGBDT, ImportedTreeModel), a named constructor (C56), a family of typed core admissions (C59) with no fit."""
-    if e.get("predict_only") or e.get("constructs"):
-        return True
-    return any(is_admit(m) for m in e["methods"]) and not any(m["name"] == "fit" for m in e["methods"])
+    """A class offered without a fit: predict_only (misc-a W-PREDICT-ONLY: HostForest, HostGBDT, ImportedTreeModel), a
+    named constructor (C56), a family with no fit whose methods include one of the rich form (C59 typed admissions and
+    array-block methods: plan.offered_without_fit, the one rule of every language since adapters4 difference 1)."""
+    return plan.offered_without_fit(e)
 
 
 def check_signature(params):

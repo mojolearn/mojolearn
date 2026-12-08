@@ -734,7 +734,7 @@ def is_persistent(e):
 
 
 #: the persistent-state reading (plan.offered_without_fit): a family with no fit whose methods include a rich one
-R_PERSISTENT_RULES = dict(plan.OFFER_RULES, fitless="rich")
+R_PERSISTENT_RULES = dict(plan.OFFER_RULES)  # (adapters4: "fitless" "rich" is the shared rule now)
 
 
 def attribute_forms(e):

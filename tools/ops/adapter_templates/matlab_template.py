@@ -96,13 +96,12 @@ MATLAB_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
 #: MATLAB'S OFFER RULES (plan.method_left_reason / estimator_left_reason; the differences from plan.OFFER_RULES are
 #: MATLAB's): Model.m calls every form through its generic apply (mojolearn_member_fit / _call / _call_named, RESULT
 #: outputs, methods without X, rank-3 X, keywords): only the C path's words, a scalar argument and an input no argument
-#: of the C library carries stay out. MATLAB judges an admit method by its inputs as any method (no output-kind rule),
-#: offers an estimator's `check` as a method (no top-level-function rule) and offers no estimator without a fit beyond
-#: a spec / splitter (no rule for a predict-only class, a named constructor's class or an admit family: those are
-#: "no fit method" here; a named constructor is a static method of its class, matlab_offered)
+#: of the C library carries stay out. MATLAB judges an admit method by its inputs as any method (no output-kind rule)
+#: and offers an estimator's `check` as a method (no top-level-function rule). A class without a fit follows the one
+#: shared rule (adapters4, difference 1 closed: plan.OFFER_RULES "fitless" "rich"; before, MATLAB offered none)
 MATLAB_RULES = dict(plan.OFFER_RULES, inputs=MATLAB_INPUTS, input_word="no argument of the C library carries it",
                     x_commas=(1, 2), x_word="the runtime passes a matrix or a rank-3 array", check_is_function=False,
-                    admit_kinds=False, fitless=None)
+                    admit_kinds=False)
 #: the value forms of the KEYWORD_INPUTS (the gateway reads a keyword by these words; a cell of texts is TEXTS)
 KEYWORD_INPUT_TYPES = {"exog": "array", "lengths": "integers|array", "classes": "array|list"}
 #: an attribute's "as" (its Python type where the stored dtype differs) as the gateway's dtype word; BOOL -2: read as

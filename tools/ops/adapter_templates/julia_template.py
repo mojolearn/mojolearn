@@ -157,7 +157,7 @@ JULIA_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
 #: JULIA'S OFFER RULES (plan.estimator_left_reason): a class is offered without a fit when it is predict-only, a named
 #: constructor's class, or a family with no fit whose methods include one of the rich form (plan "rich"; the shared
 #: rule asks for an admit method); its fit by `julia_method_reason`
-JULIA_RULES = dict(plan.OFFER_RULES, fitless="rich")
+JULIA_RULES = dict(plan.OFFER_RULES)  # (adapters4: "fitless" "rich" is the shared rule now)
 #: the buffer runtime's rule (plan.buffer_method_reason) as Julia's: the inputs it passes, its name in the words
 JULIA_BUFFER_RULES = {"inputs": JULIA_INPUTS, "language": "Julia"}
 #: the dtypes of a fit's keyword arrays in the rich block (every core real taken as given: ids and labels never

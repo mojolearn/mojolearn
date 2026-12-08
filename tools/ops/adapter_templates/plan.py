@@ -498,7 +498,10 @@ OFFER_RULES = {
     "x_word": "the runtime passes a matrix only in this pass",
     "check_is_function": True,
     "admit_kinds": True,
-    "fitless": "admit",
+    # adapters4 (difference 1, closed): one rule for every language: a class with no fit is offered when it is
+    # predict-only, a named constructor's, or a family with a method of the rich form (an admit method is one); before,
+    # offer.py's reading took admit families only, Julia / R / Lean the rich ones, MATLAB none
+    "fitless": "rich",
 }
 
 
