@@ -1097,3 +1097,14 @@ checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_bf16_tie_up.patch
 # (both columns); grad_scaler=True. Caught by amp_ops test_update (1024 -> 512). C smoke: smoke_mixed_precision.h's
 # float16 overflow case (grad_scaler_state_ scale 2^121 after five skipped steps) catches it in a fast library
 checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_backoff_grows.patch
+# ---- lane mixed-precision2 (2026-12-07): the half kernels, the scaler over every optimizer, nn.GradScaler
+# faults-amp-half-bf16-shift: autograd/amp_half.mojo:96 amp_half_bits stores bfloat16 one bit off (the 16-bit image every
+# half Linear reads on a fast GPU). Caught by amp_ops test_half_encodings (1.0 -> 0x3F80).
+checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_half_bf16_shift.patch
+# faults-amp-radam-prepare-swap: autograd/amp_ops.mojo:210 OP_AMP_PREPARE writes RAdam's rectified word as its step scale
+# (both columns); grad_scaler with radam. Caught by amp_ops test_prepare_lamb_radam_adafactor_nadam (A 0.01).
+checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_radam_prepare_swap.patch
+# faults-amp-scaler-no-scale: autograd/amp_scaler.mojo:108 GradScaler.scale copies its outputs unscaled (the standalone
+# scaler, host words). Caught by amp_ops test_grad_scaler_protocol ([0.5, -1] -> [2, -4]); the schema's conformance
+# case (core/schema/nn_optim.json GradScaler) too.
+checks/native_tests/amp_ops.mojo	autograd/sabotage/amp_scaler_no_scale.patch
