@@ -99,7 +99,7 @@ from core.ivf_entry_table import (
 from ivf.index_arrays_impl import ivf_shard_plan_host, ivf_merge_shards_host, ivf_finalize_distances_host
 from neighbors.neighbors_knn_run import knn_vote_classify_run, knn_vote_regress_run
 from core.parallel_drive import (
-    ParIntP, ParStrP, par_state, par_class_admit, par_fitted_admit, par_identical_admit, par_width, par_route_admit,
+    ParIntP, ParStrP, par_state, par_class_admit, par_fitted_admit, par_width, par_route_admit,
     par_coop_enter, par_coop_exit, par_twin_fitted, par_twin_free, par_rows_call, par_dispatch, par_unit_enter,
     par_unit_exit, par_errors_raise, par_epoch, par_twin_sweep, par_twin_take, par_twin_put, par_twin_give,
     par_twin_heap, par_csr_starts, PAR_TWIN_BLOCK,
@@ -349,7 +349,8 @@ def parallel_member_attach(state: Int, mut record: MemberSchemaRecord, keys: Lis
         var ivf: List[String] = [String("IVFIndex")]
         par_class_admit(entry, ivf, String(_IVF_CLASS_TEXT))
         par_fitted_admit(entry, "ValueError: from_index requires a fitted index")
-        par_identical_admit("parallel neighbors require IDENTICAL numeric mode")
+        # fast-kernels (2026-12-07): no mode refusal; each part is prepared and searched by the index's own route in
+        # this library's mode, and the parts' candidates merge exactly by (distance, id) (`_ivf_merge`).
         plan_indices_admit(holder[].devices)
         par_route_admit(holder[].devices, "DistributedIVFIndex", False)
         _ivf_shard(holder, entry)
@@ -363,7 +364,8 @@ def parallel_member_attach(state: Int, mut record: MemberSchemaRecord, keys: Lis
                                      String("ExtraTreesClassifier"), String("ExtraTreesRegressor")]
         par_class_admit(entry, forests, String(_FOREST_CLASS_TEXT))
         par_fitted_admit(entry, "RuntimeError: ParallelForestPredictor requires a fitted estimator")
-        par_identical_admit("ParallelForestPredictor requires IDENTICAL numeric mode")
+        # fast-kernels (2026-12-07): no mode refusal; the snapshot's own predict under the plan, whose groves pool
+        # (ensemble/forest_inference_pool.mojo) runs in a fast library since fast-refusals.
         if _text_value(entry, "inference_engine", "sequential") != "parallel_groves":
             raise Error("ValueError: ParallelForestPredictor requires inference_engine='parallel_groves'")
         plan_indices_admit(holder[].devices)
@@ -384,7 +386,7 @@ def parallel_member_attach(state: Int, mut record: MemberSchemaRecord, keys: Lis
         par_class_admit(entry, queried, String(_QUERY_CLASS_TEXT))
         # fast-refusals (2026-12-07): no mode refusal; ParallelQueries answers each block of query rows with the
         # source estimator's own query in this library's mode, and a row's answer is its own (was par_identical_admit
-        # "parallel neighbors require IDENTICAL numeric mode", fast only). The IVF, forest and reference holders keep it.
+        # "parallel neighbors require IDENTICAL numeric mode", fast only). fast-kernels: the IVF, forest and reference holders too.
         _ = par_width(holder[].width, "rows_per_shard")
         plan_indices_admit(holder[].devices)
         par_route_admit(holder[].devices, "ParallelQueries", False)
@@ -397,7 +399,8 @@ def parallel_member_attach(state: Int, mut record: MemberSchemaRecord, keys: Lis
     par_class_admit(entry, knn, String(_REFERENCE_CLASS_TEXT))
     var algorithm = _text_value(entry, "algorithm", "auto")
     reference_algorithm_admit(True, algorithm)
-    par_identical_admit("parallel neighbors require IDENTICAL numeric mode")
+    # fast-kernels (2026-12-07): no mode refusal; each reference block answers with the estimator's own kneighbors in
+    # this library's mode and `_topk_merge` merges by (distance bits, global row), exactly as in identical.
     if holder[].ref_width != 0:
         _ = par_width(holder[].ref_width, "reference_rows_per_shard")
     _ = par_width(holder[].width, "query_rows_per_shard")

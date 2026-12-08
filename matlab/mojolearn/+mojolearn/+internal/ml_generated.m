@@ -39,6 +39,26 @@ function c = ml_generated()
 %   Conv2d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
 %   Conv1d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
 %   Conv1d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
+%   MaxPool2d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
+%   MaxPool2d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
+%   AvgPool2d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
+%   AvgPool2d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
+%   MaxPool1d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
+%   MaxPool1d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
+%   AvgPool1d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
+%   AvgPool1d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
+%   BatchNorm2d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
+%   BatchNorm2d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
+%   BatchNorm1d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
+%   BatchNorm1d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
+%   Dropout2d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
+%   Dropout2d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
+%   AdaptiveAvgPool2d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
+%   AdaptiveAvgPool2d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
+%   AdaptiveMaxPool2d.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
+%   AdaptiveMaxPool2d.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
+%   BasicBlock.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
+%   BasicBlock.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
 %   BasicBlock.conv1.weight_: MATLAB: the attribute 'conv1.weight_' is not a MATLAB name; read it with m.attribute('conv1.weight_')
 %   BasicBlock.bn1.weight_: MATLAB: the attribute 'bn1.weight_' is not a MATLAB name; read it with m.attribute('bn1.weight_')
 %   BasicBlock.bn1.bias_: MATLAB: the attribute 'bn1.bias_' is not a MATLAB name; read it with m.attribute('bn1.bias_')
@@ -140,8 +160,8 @@ function c = ml_generated()
 
 c = struct();
 % the schema the classes were made from: Model.m refuses a library built from another (a text: a double cannot hold 60 bits)
-c.schema_hash = '771482051692638260';
-c.abi_version = 13;
+c.schema_hash = '807385705447266470';
+c.abi_version = 14;
 c.package_version = '0.9.1';
 c.inputs = struct('X', 1, 'y', 2, 'y_codes', 4, 'sample_weight', 8, 'y_labels', 16, 'classes', 32, 'exog', 64, 'lengths', 128, 'no_x', 256, 'x3', 512, 'scalars', 1024, 'y_optional', 2048, 'sparse', 4096, 'y_raw', 8192);
 c.outputs = struct('self', 0, 'rows', 1, 'scalar', 2, 'result', 3);

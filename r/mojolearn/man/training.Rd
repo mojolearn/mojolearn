@@ -17,7 +17,7 @@
 \item accumulate_grads(microbatch_grads, tokens, numeric_mode = NULL, ..., device = NULL): Combine microbatch gradients into one by a balanced tree in ascending microbatch order.
 \item chunked_lm_head_loss(hidden, weight, targets, return_grad = FALSE, numeric_mode = NULL, ..., device = NULL): Mean cross-entropy of a language-model head without materializing the logits, and optionally its gradients.
 \item mlp_inference_sessions(inputs, weight1, bias1, weight2, bias2, numeric_mode = "identical", ..., device = NULL): Run several independent batches of rows through one Linear-ReLU-Linear model; the logits of all sessions concatenated in order.
-\item residual_dropout(values, residual, ..., p = 0.5, seed = 0, stream = 0, offset = 0, device = NULL): residual + dropout(values) as one explicit identical-mode layer.
+\item residual_dropout(values, residual, ..., p = 0.5, seed = 0, stream = 0, offset = 0, device = NULL): residual + dropout(values) as one explicit layer.
 \item residual_dropout_backward(gradient, ..., p = 0.5, seed = 0, stream = 0, offset = 0, device = NULL): (d_values, d_residual) for the explicit residual layer: pass the forward's p, seed, stream and offset.
 \item numeric_mode_used(numeric_mode = NULL, ...): The numeric mode the training functions of this library run in ('identical' or 'fast').
 \item vendor_used(numeric_mode = NULL, ...): The accelerator API of the training functions of this library: 'metal', 'cuda', 'hip', or 'cpu' for the CPU column.

@@ -87,7 +87,7 @@ from xtrees.import_schema import import_source_hook
 
 comptime SCHEMA_ESTIMATOR_COUNT = 433
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 771482051692638260
+comptime SCHEMA_HASH = 807385705447266470
 # The package version (bindings/mojolearn/_version.py __version__; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -9518,8 +9518,8 @@ comptime SCHEMA_TEXT_SMALLBYTELANGUAGEMODELTRAINER_PARAMETERS_KIND0: StaticStrin
 comptime SCHEMA_TEXT_SMALLBYTELANGUAGEMODELTRAINER_PARAMETERS_KIND1: StaticString = "TypeError: Byte-LM parameters must be a float32 buffer"
 comptime SCHEMA_TEXT_SMALLBYTELANGUAGEMODELTRAINER_PARAMETERS_KIND2: StaticString = "TypeError: Byte-LM parameters must be a float32 buffer"
 comptime SCHEMA_TEXT_SMALLBYTELANGUAGEMODELTRAINER_PARAMETERS_KIND3: StaticString = "TypeError: Byte-LM parameters must be a float32 buffer"
+comptime SCHEMA_TEXT_SMALLBYTELANGUAGEMODELTRAINER_PARAMETERS_KIND4: StaticString = "TypeError: Byte-LM parameters must be a float32 buffer"
 comptime SCHEMA_TEXT_SMALLBYTELANGUAGEMODELTRAINER_PARAMETERS_KIND5: StaticString = "TypeError: Byte-LM parameters must be a float32 buffer"
-comptime SCHEMA_TEXT_SMALLBYTELANGUAGEMODELTRAINER_PARAMETERS_KIND7: StaticString = "TypeError: mojolearn core C API: Byte-LM named parameters (a dict of tensors) are the array block of load_parameters: construct with parameters=None, then call load_parameters with the tensors by name"
 comptime SCHEMA_TEXT_SMALLBYTELANGUAGEMODELTRAINER_DATA_SCHEDULE_KIND0: StaticString = "ValueError: Byte-LM data_schedule must be a nonempty JSON object"
 comptime SCHEMA_TEXT_SMALLBYTELANGUAGEMODELTRAINER_DATA_SCHEDULE_KIND1: StaticString = "ValueError: Byte-LM data_schedule must be a nonempty JSON object"
 comptime SCHEMA_TEXT_SMALLBYTELANGUAGEMODELTRAINER_DATA_SCHEDULE_KIND2: StaticString = "ValueError: Byte-LM data_schedule must be a nonempty JSON object"
@@ -9625,8 +9625,8 @@ comptime SCHEMA_TEXT_LANGUAGEMODELTRAINER_PARAMETERS_KIND0: StaticString = "Type
 comptime SCHEMA_TEXT_LANGUAGEMODELTRAINER_PARAMETERS_KIND1: StaticString = "TypeError: Byte-LM parameters must be a float32 buffer"
 comptime SCHEMA_TEXT_LANGUAGEMODELTRAINER_PARAMETERS_KIND2: StaticString = "TypeError: Byte-LM parameters must be a float32 buffer"
 comptime SCHEMA_TEXT_LANGUAGEMODELTRAINER_PARAMETERS_KIND3: StaticString = "TypeError: Byte-LM parameters must be a float32 buffer"
+comptime SCHEMA_TEXT_LANGUAGEMODELTRAINER_PARAMETERS_KIND4: StaticString = "TypeError: Byte-LM parameters must be a float32 buffer"
 comptime SCHEMA_TEXT_LANGUAGEMODELTRAINER_PARAMETERS_KIND5: StaticString = "TypeError: Byte-LM parameters must be a float32 buffer"
-comptime SCHEMA_TEXT_LANGUAGEMODELTRAINER_PARAMETERS_KIND7: StaticString = "TypeError: mojolearn core C API: Byte-LM named parameters (a dict of tensors) are the array block of load_parameters: construct with parameters=None, then call load_parameters with the tensors by name"
 comptime SCHEMA_TEXT_LANGUAGEMODELTRAINER_DATA_SCHEDULE_KIND0: StaticString = "ValueError: Byte-LM data_schedule must be a nonempty JSON object"
 comptime SCHEMA_TEXT_LANGUAGEMODELTRAINER_DATA_SCHEDULE_KIND1: StaticString = "ValueError: Byte-LM data_schedule must be a nonempty JSON object"
 comptime SCHEMA_TEXT_LANGUAGEMODELTRAINER_DATA_SCHEDULE_KIND2: StaticString = "ValueError: Byte-LM data_schedule must be a nonempty JSON object"
@@ -9774,8 +9774,8 @@ comptime SCHEMA_TEXT_LANGUAGEMODELINFERENCE_PARAMETERS_KIND0: StaticString = "Ty
 comptime SCHEMA_TEXT_LANGUAGEMODELINFERENCE_PARAMETERS_KIND1: StaticString = "TypeError: parameters must be a float array"
 comptime SCHEMA_TEXT_LANGUAGEMODELINFERENCE_PARAMETERS_KIND2: StaticString = "TypeError: parameters must be a float array"
 comptime SCHEMA_TEXT_LANGUAGEMODELINFERENCE_PARAMETERS_KIND3: StaticString = "TypeError: parameters must be a float array"
+comptime SCHEMA_TEXT_LANGUAGEMODELINFERENCE_PARAMETERS_KIND4: StaticString = "TypeError: parameters must be a float array"
 comptime SCHEMA_TEXT_LANGUAGEMODELINFERENCE_PARAMETERS_KIND5: StaticString = "TypeError: parameters must be a float array"
-comptime SCHEMA_TEXT_LANGUAGEMODELINFERENCE_PARAMETERS_KIND7: StaticString = "TypeError: mojolearn core C API: LanguageModelInference named parameters (a dict of tensors, packed low-bit ones included) are the array block of load_parameters: construct with parameters=None, then call load_parameters with the tensors by name"
 comptime SCHEMA_TEXT_LANGUAGEMODELINFERENCE_SHAPE_KIND0: StaticString = "TypeError: shape must be a ByteLanguageModelConfig"
 comptime SCHEMA_TEXT_LANGUAGEMODELINFERENCE_SHAPE_KIND1: StaticString = "TypeError: shape must be a ByteLanguageModelConfig"
 comptime SCHEMA_TEXT_LANGUAGEMODELINFERENCE_SHAPE_KIND2: StaticString = "TypeError: shape must be a ByteLanguageModelConfig"
@@ -13765,6 +13765,34 @@ comptime SCHEMA_TEXT_MAXPOOL2D_NUMERIC_MODE_KIND5: StaticString = "TypeError: {e
 comptime SCHEMA_TEXT_MAXPOOL2D_NUMERIC_MODE_KIND6: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not an array"
 comptime SCHEMA_TEXT_MAXPOOL2D_NUMERIC_MODE_KIND7: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not a dict"
 comptime SCHEMA_TEXT_MAXPOOL2D_NUMERIC_MODE_ENUM: StaticString = "ValueError: numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_X_KIND1: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_X_KIND2: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_X_KIND3: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_X_KIND4: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_X_KIND5: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_X_KIND6: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_X_KIND7: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
+comptime SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND1: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND2: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND3: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND4: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND5: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND6: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND7: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
 comptime SCHEMA_TEXT_AVGPOOL2D_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_AVGPOOL2D_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_AVGPOOL2D_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -13779,6 +13807,34 @@ comptime SCHEMA_TEXT_AVGPOOL2D_NUMERIC_MODE_KIND5: StaticString = "TypeError: {e
 comptime SCHEMA_TEXT_AVGPOOL2D_NUMERIC_MODE_KIND6: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not an array"
 comptime SCHEMA_TEXT_AVGPOOL2D_NUMERIC_MODE_KIND7: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not a dict"
 comptime SCHEMA_TEXT_AVGPOOL2D_NUMERIC_MODE_ENUM: StaticString = "ValueError: numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_X_KIND1: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_X_KIND2: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_X_KIND3: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_X_KIND4: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_X_KIND5: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_X_KIND6: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_X_KIND7: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
+comptime SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND1: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND2: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND3: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND4: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND5: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND6: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND7: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
 comptime SCHEMA_TEXT_MAXPOOL1D_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_MAXPOOL1D_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_MAXPOOL1D_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -13793,6 +13849,34 @@ comptime SCHEMA_TEXT_MAXPOOL1D_NUMERIC_MODE_KIND5: StaticString = "TypeError: {e
 comptime SCHEMA_TEXT_MAXPOOL1D_NUMERIC_MODE_KIND6: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not an array"
 comptime SCHEMA_TEXT_MAXPOOL1D_NUMERIC_MODE_KIND7: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not a dict"
 comptime SCHEMA_TEXT_MAXPOOL1D_NUMERIC_MODE_ENUM: StaticString = "ValueError: numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_X_KIND1: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_X_KIND2: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_X_KIND3: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_X_KIND4: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_X_KIND5: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_X_KIND6: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_X_KIND7: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
+comptime SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND1: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND2: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND3: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND4: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND5: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND6: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND7: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
 comptime SCHEMA_TEXT_AVGPOOL1D_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_AVGPOOL1D_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_AVGPOOL1D_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -13807,6 +13891,34 @@ comptime SCHEMA_TEXT_AVGPOOL1D_NUMERIC_MODE_KIND5: StaticString = "TypeError: {e
 comptime SCHEMA_TEXT_AVGPOOL1D_NUMERIC_MODE_KIND6: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not an array"
 comptime SCHEMA_TEXT_AVGPOOL1D_NUMERIC_MODE_KIND7: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not a dict"
 comptime SCHEMA_TEXT_AVGPOOL1D_NUMERIC_MODE_ENUM: StaticString = "ValueError: numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_X_KIND1: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_X_KIND2: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_X_KIND3: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_X_KIND4: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_X_KIND5: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_X_KIND6: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_X_KIND7: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
+comptime SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND1: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND2: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND3: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND4: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND5: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND6: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND7: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
 comptime SCHEMA_TEXT_BATCHNORM2D_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_BATCHNORM2D_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_BATCHNORM2D_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -13824,6 +13936,34 @@ comptime SCHEMA_TEXT_BATCHNORM2D_NUMERIC_MODE_ENUM: StaticString = "ValueError: 
 comptime SCHEMA_TEXT_BATCHNORM2D_TRAIN_MODE_KIND5: StaticString = "TypeError: {estimator}: mode takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_BATCHNORM2D_TRAIN_MODE_KIND6: StaticString = "TypeError: {estimator}: mode takes bool, not an array"
 comptime SCHEMA_TEXT_BATCHNORM2D_TRAIN_MODE_KIND7: StaticString = "TypeError: {estimator}: mode takes bool, not a dict"
+comptime SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_X_KIND1: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_X_KIND2: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_X_KIND3: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_X_KIND4: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_X_KIND5: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_X_KIND6: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_X_KIND7: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
+comptime SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_GRAD_OUT_KIND1: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_GRAD_OUT_KIND2: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_GRAD_OUT_KIND3: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_GRAD_OUT_KIND4: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_GRAD_OUT_KIND5: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_GRAD_OUT_KIND6: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_GRAD_OUT_KIND7: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
 comptime SCHEMA_TEXT_BATCHNORM1D_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_BATCHNORM1D_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_BATCHNORM1D_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -13841,6 +13981,34 @@ comptime SCHEMA_TEXT_BATCHNORM1D_NUMERIC_MODE_ENUM: StaticString = "ValueError: 
 comptime SCHEMA_TEXT_BATCHNORM1D_TRAIN_MODE_KIND5: StaticString = "TypeError: {estimator}: mode takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_BATCHNORM1D_TRAIN_MODE_KIND6: StaticString = "TypeError: {estimator}: mode takes bool, not an array"
 comptime SCHEMA_TEXT_BATCHNORM1D_TRAIN_MODE_KIND7: StaticString = "TypeError: {estimator}: mode takes bool, not a dict"
+comptime SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_X_KIND1: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_X_KIND2: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_X_KIND3: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_X_KIND4: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_X_KIND5: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_X_KIND6: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_X_KIND7: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
+comptime SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_GRAD_OUT_KIND1: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_GRAD_OUT_KIND2: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_GRAD_OUT_KIND3: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_GRAD_OUT_KIND4: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_GRAD_OUT_KIND5: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_GRAD_OUT_KIND6: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_GRAD_OUT_KIND7: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
 comptime SCHEMA_TEXT_DROPOUT2D_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_DROPOUT2D_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_DROPOUT2D_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -13858,6 +14026,34 @@ comptime SCHEMA_TEXT_DROPOUT2D_NUMERIC_MODE_ENUM: StaticString = "ValueError: nu
 comptime SCHEMA_TEXT_DROPOUT2D_TRAIN_MODE_KIND5: StaticString = "TypeError: {estimator}: mode takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_DROPOUT2D_TRAIN_MODE_KIND6: StaticString = "TypeError: {estimator}: mode takes bool, not an array"
 comptime SCHEMA_TEXT_DROPOUT2D_TRAIN_MODE_KIND7: StaticString = "TypeError: {estimator}: mode takes bool, not a dict"
+comptime SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_X_KIND1: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_X_KIND2: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_X_KIND3: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_X_KIND4: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_X_KIND5: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_X_KIND6: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_X_KIND7: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
+comptime SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_GRAD_OUT_KIND1: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_GRAD_OUT_KIND2: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_GRAD_OUT_KIND3: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_GRAD_OUT_KIND4: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_GRAD_OUT_KIND5: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_GRAD_OUT_KIND6: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_GRAD_OUT_KIND7: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
 comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -13872,6 +14068,34 @@ comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_NUMERIC_MODE_KIND5: StaticString = "TypeE
 comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_NUMERIC_MODE_KIND6: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not an array"
 comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_NUMERIC_MODE_KIND7: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not a dict"
 comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_NUMERIC_MODE_ENUM: StaticString = "ValueError: numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_X_KIND1: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_X_KIND2: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_X_KIND3: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_X_KIND4: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_X_KIND5: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_X_KIND6: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_X_KIND7: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND1: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND2: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND3: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND4: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND5: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND6: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND7: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
 comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -13886,6 +14110,34 @@ comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_NUMERIC_MODE_KIND5: StaticString = "TypeE
 comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_NUMERIC_MODE_KIND6: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not an array"
 comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_NUMERIC_MODE_KIND7: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not a dict"
 comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_NUMERIC_MODE_ENUM: StaticString = "ValueError: numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_X_KIND1: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_X_KIND2: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_X_KIND3: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_X_KIND4: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_X_KIND5: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_X_KIND6: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_X_KIND7: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND1: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND2: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND3: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND4: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND5: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND6: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND7: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
 comptime SCHEMA_TEXT_BASICBLOCK_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_BASICBLOCK_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_BASICBLOCK_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -13903,6 +14155,34 @@ comptime SCHEMA_TEXT_BASICBLOCK_NUMERIC_MODE_ENUM: StaticString = "ValueError: n
 comptime SCHEMA_TEXT_BASICBLOCK_TRAIN_MODE_KIND5: StaticString = "TypeError: {estimator}: mode takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_BASICBLOCK_TRAIN_MODE_KIND6: StaticString = "TypeError: {estimator}: mode takes bool, not an array"
 comptime SCHEMA_TEXT_BASICBLOCK_TRAIN_MODE_KIND7: StaticString = "TypeError: {estimator}: mode takes bool, not a dict"
+comptime SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_X_KIND1: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_X_KIND2: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_X_KIND3: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_X_KIND4: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_X_KIND5: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_X_KIND6: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_X_KIND7: StaticString = "TypeError: x must be an integer"
+comptime SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
+comptime SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_GRAD_OUT_KIND1: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_GRAD_OUT_KIND2: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_GRAD_OUT_KIND3: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_GRAD_OUT_KIND4: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_GRAD_OUT_KIND5: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_GRAD_OUT_KIND6: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_GRAD_OUT_KIND7: StaticString = "TypeError: grad_out must be an integer"
+comptime SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_SESSION_KIND1: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_SESSION_KIND2: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_SESSION_KIND3: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
+comptime SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
+comptime SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
 comptime SCHEMA_TEXT_GENERATOR_SEED_KIND1: StaticString = "TypeError: Generator: seed must be an integer"
 comptime SCHEMA_TEXT_GENERATOR_SEED_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GENERATOR_SEED_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
@@ -15603,6 +15883,30 @@ comptime SCHEMA_TEXT_WARMUPCOSINELRFROMCONFIG_CFG_KIND3: StaticString = "TypeErr
 comptime SCHEMA_TEXT_WARMUPCOSINELRFROMCONFIG_CFG_KIND4: StaticString = "TypeError: schedule configuration requires a native dictionary"
 comptime SCHEMA_TEXT_WARMUPCOSINELRFROMCONFIG_CFG_KIND5: StaticString = "TypeError: schedule configuration requires a native dictionary"
 comptime SCHEMA_TEXT_WARMUPCOSINELRFROMCONFIG_CFG_KIND6: StaticString = "TypeError: {estimator}: cfg takes dict, not an array"
+comptime SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND1: StaticString = "TypeError: SCVI: random_state must be an integer"
+comptime SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND2: StaticString = "TypeError: SCVI: random_state must be an integer"
+comptime SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND3: StaticString = "TypeError: SCVI: random_state must be an integer"
+comptime SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND4: StaticString = "TypeError: SCVI: random_state must be an integer"
+comptime SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND5: StaticString = "TypeError: SCVI: random_state must be an integer"
+comptime SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND6: StaticString = "TypeError: SCVI: random_state must be an integer"
+comptime SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND7: StaticString = "TypeError: SCVI: random_state must be an integer"
+comptime SCHEMA_TEXT_SCVI_RANDOM_STATE_LOW: StaticString = "ValueError: SCVI: random_state must be >= 0"
+comptime SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND0: StaticString = "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'"
+comptime SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND1: StaticString = "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'"
+comptime SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND2: StaticString = "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'"
+comptime SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND4: StaticString = "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'"
+comptime SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND5: StaticString = "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'"
+comptime SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND6: StaticString = "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'"
+comptime SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND7: StaticString = "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'"
+comptime SCHEMA_TEXT_SCVI_USE_BATCH_NORM_ENUM: StaticString = "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'"
+comptime SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND0: StaticString = "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'"
+comptime SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND1: StaticString = "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'"
+comptime SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND2: StaticString = "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'"
+comptime SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND4: StaticString = "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'"
+comptime SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND5: StaticString = "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'"
+comptime SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND6: StaticString = "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'"
+comptime SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND7: StaticString = "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'"
+comptime SCHEMA_TEXT_SCVI_USE_LAYER_NORM_ENUM: StaticString = "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'"
 comptime SCHEMA_TEXT_SCVI_N_HIDDEN_KIND1: StaticString = "TypeError: SCVI: n_hidden must be an integer"
 comptime SCHEMA_TEXT_SCVI_N_HIDDEN_KIND2: StaticString = "TypeError: SCVI: n_hidden must be an integer"
 comptime SCHEMA_TEXT_SCVI_N_HIDDEN_KIND3: StaticString = "TypeError: SCVI: n_hidden must be an integer"
@@ -15627,12 +15931,6 @@ comptime SCHEMA_TEXT_SCVI_N_LAYERS_KIND5: StaticString = "TypeError: SCVI: n_lay
 comptime SCHEMA_TEXT_SCVI_N_LAYERS_KIND6: StaticString = "TypeError: SCVI: n_layers must be an integer"
 comptime SCHEMA_TEXT_SCVI_N_LAYERS_KIND7: StaticString = "TypeError: SCVI: n_layers must be an integer"
 comptime SCHEMA_TEXT_SCVI_N_LAYERS_LOW: StaticString = "ValueError: SCVI: n_layers must be >= 1"
-comptime SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND2: StaticString = "TypeError: SCVI: dropout_rate must be a number"
-comptime SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND3: StaticString = "TypeError: SCVI: dropout_rate must be a number"
-comptime SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND4: StaticString = "TypeError: SCVI: dropout_rate must be a number"
-comptime SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND5: StaticString = "TypeError: SCVI: dropout_rate must be a number"
-comptime SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND6: StaticString = "TypeError: SCVI: dropout_rate must be a number"
-comptime SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND7: StaticString = "TypeError: SCVI: dropout_rate must be a number"
 comptime SCHEMA_TEXT_SCVI_DISPERSION_KIND0: StaticString = "ValueError: SCVI: dispersion must be one of 'gene', 'gene-batch', 'gene-label', 'gene-cell'"
 comptime SCHEMA_TEXT_SCVI_DISPERSION_KIND1: StaticString = "ValueError: SCVI: dispersion must be one of 'gene', 'gene-batch', 'gene-label', 'gene-cell'"
 comptime SCHEMA_TEXT_SCVI_DISPERSION_KIND2: StaticString = "ValueError: SCVI: dispersion must be one of 'gene', 'gene-batch', 'gene-label', 'gene-cell'"
@@ -15658,22 +15956,12 @@ comptime SCHEMA_TEXT_SCVI_LATENT_DISTRIBUTION_KIND5: StaticString = "ValueError:
 comptime SCHEMA_TEXT_SCVI_LATENT_DISTRIBUTION_KIND6: StaticString = "ValueError: SCVI: latent_distribution must be one of 'normal', 'ln'"
 comptime SCHEMA_TEXT_SCVI_LATENT_DISTRIBUTION_KIND7: StaticString = "ValueError: SCVI: latent_distribution must be one of 'normal', 'ln'"
 comptime SCHEMA_TEXT_SCVI_LATENT_DISTRIBUTION_ENUM: StaticString = "ValueError: SCVI: latent_distribution must be one of 'normal', 'ln'"
-comptime SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND0: StaticString = "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'"
-comptime SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND1: StaticString = "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'"
-comptime SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND2: StaticString = "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'"
-comptime SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND4: StaticString = "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'"
-comptime SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND5: StaticString = "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'"
-comptime SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND6: StaticString = "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'"
-comptime SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND7: StaticString = "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'"
-comptime SCHEMA_TEXT_SCVI_USE_BATCH_NORM_ENUM: StaticString = "ValueError: SCVI: use_batch_norm must be one of 'none', 'encoder', 'decoder', 'both'"
-comptime SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND0: StaticString = "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'"
-comptime SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND1: StaticString = "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'"
-comptime SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND2: StaticString = "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'"
-comptime SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND4: StaticString = "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'"
-comptime SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND5: StaticString = "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'"
-comptime SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND6: StaticString = "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'"
-comptime SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND7: StaticString = "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'"
-comptime SCHEMA_TEXT_SCVI_USE_LAYER_NORM_ENUM: StaticString = "ValueError: SCVI: use_layer_norm must be one of 'none', 'encoder', 'decoder', 'both'"
+comptime SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND2: StaticString = "TypeError: SCVI: dropout_rate must be a number"
+comptime SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND3: StaticString = "TypeError: SCVI: dropout_rate must be a number"
+comptime SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND4: StaticString = "TypeError: SCVI: dropout_rate must be a number"
+comptime SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND5: StaticString = "TypeError: SCVI: dropout_rate must be a number"
+comptime SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND6: StaticString = "TypeError: SCVI: dropout_rate must be a number"
+comptime SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND7: StaticString = "TypeError: SCVI: dropout_rate must be a number"
 comptime SCHEMA_TEXT_SCVI_MAX_EPOCHS_KIND1: StaticString = "TypeError: SCVI: max_epochs must be an integer"
 comptime SCHEMA_TEXT_SCVI_MAX_EPOCHS_KIND2: StaticString = "TypeError: SCVI: max_epochs must be an integer"
 comptime SCHEMA_TEXT_SCVI_MAX_EPOCHS_KIND3: StaticString = "TypeError: SCVI: max_epochs must be an integer"
@@ -15689,16 +15977,20 @@ comptime SCHEMA_TEXT_SCVI_BATCH_SIZE_KIND5: StaticString = "TypeError: SCVI: bat
 comptime SCHEMA_TEXT_SCVI_BATCH_SIZE_KIND6: StaticString = "TypeError: SCVI: batch_size must be an integer"
 comptime SCHEMA_TEXT_SCVI_BATCH_SIZE_KIND7: StaticString = "TypeError: SCVI: batch_size must be an integer"
 comptime SCHEMA_TEXT_SCVI_BATCH_SIZE_LOW: StaticString = "ValueError: SCVI: batch_size must be >= 1"
-comptime SCHEMA_TEXT_SCVI_TRAIN_SIZE_KIND2: StaticString = "TypeError: SCVI: train_size must be a number"
-comptime SCHEMA_TEXT_SCVI_TRAIN_SIZE_KIND3: StaticString = "TypeError: SCVI: train_size must be a number"
-comptime SCHEMA_TEXT_SCVI_TRAIN_SIZE_KIND5: StaticString = "TypeError: SCVI: train_size must be a number"
-comptime SCHEMA_TEXT_SCVI_TRAIN_SIZE_KIND6: StaticString = "TypeError: SCVI: train_size must be a number"
-comptime SCHEMA_TEXT_SCVI_TRAIN_SIZE_KIND7: StaticString = "TypeError: SCVI: train_size must be a number"
-comptime SCHEMA_TEXT_SCVI_VALIDATION_SIZE_KIND2: StaticString = "TypeError: SCVI: validation_size must be a number"
-comptime SCHEMA_TEXT_SCVI_VALIDATION_SIZE_KIND3: StaticString = "TypeError: SCVI: validation_size must be a number"
-comptime SCHEMA_TEXT_SCVI_VALIDATION_SIZE_KIND5: StaticString = "TypeError: SCVI: validation_size must be a number"
-comptime SCHEMA_TEXT_SCVI_VALIDATION_SIZE_KIND6: StaticString = "TypeError: SCVI: validation_size must be a number"
-comptime SCHEMA_TEXT_SCVI_VALIDATION_SIZE_KIND7: StaticString = "TypeError: SCVI: validation_size must be a number"
+comptime SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND1: StaticString = "TypeError: SCVI: n_epochs_kl_warmup must be an integer"
+comptime SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND2: StaticString = "TypeError: SCVI: n_epochs_kl_warmup must be an integer"
+comptime SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND3: StaticString = "TypeError: SCVI: n_epochs_kl_warmup must be an integer"
+comptime SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND5: StaticString = "TypeError: SCVI: n_epochs_kl_warmup must be an integer"
+comptime SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND6: StaticString = "TypeError: SCVI: n_epochs_kl_warmup must be an integer"
+comptime SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND7: StaticString = "TypeError: SCVI: n_epochs_kl_warmup must be an integer"
+comptime SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_LOW: StaticString = "ValueError: SCVI: n_epochs_kl_warmup must be >= 0"
+comptime SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND1: StaticString = "TypeError: SCVI: n_steps_kl_warmup must be an integer"
+comptime SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND2: StaticString = "TypeError: SCVI: n_steps_kl_warmup must be an integer"
+comptime SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND3: StaticString = "TypeError: SCVI: n_steps_kl_warmup must be an integer"
+comptime SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND5: StaticString = "TypeError: SCVI: n_steps_kl_warmup must be an integer"
+comptime SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND6: StaticString = "TypeError: SCVI: n_steps_kl_warmup must be an integer"
+comptime SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND7: StaticString = "TypeError: SCVI: n_steps_kl_warmup must be an integer"
+comptime SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_LOW: StaticString = "ValueError: SCVI: n_steps_kl_warmup must be >= 0"
 comptime SCHEMA_TEXT_SCVI_EARLY_STOPPING_PATIENCE_KIND1: StaticString = "TypeError: SCVI: early_stopping_patience must be an integer"
 comptime SCHEMA_TEXT_SCVI_EARLY_STOPPING_PATIENCE_KIND2: StaticString = "TypeError: SCVI: early_stopping_patience must be an integer"
 comptime SCHEMA_TEXT_SCVI_EARLY_STOPPING_PATIENCE_KIND3: StaticString = "TypeError: SCVI: early_stopping_patience must be an integer"
@@ -15707,12 +15999,6 @@ comptime SCHEMA_TEXT_SCVI_EARLY_STOPPING_PATIENCE_KIND5: StaticString = "TypeErr
 comptime SCHEMA_TEXT_SCVI_EARLY_STOPPING_PATIENCE_KIND6: StaticString = "TypeError: SCVI: early_stopping_patience must be an integer"
 comptime SCHEMA_TEXT_SCVI_EARLY_STOPPING_PATIENCE_KIND7: StaticString = "TypeError: SCVI: early_stopping_patience must be an integer"
 comptime SCHEMA_TEXT_SCVI_EARLY_STOPPING_PATIENCE_LOW: StaticString = "ValueError: SCVI: early_stopping_patience must be >= 1"
-comptime SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND2: StaticString = "TypeError: SCVI: early_stopping_min_delta must be a number"
-comptime SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND3: StaticString = "TypeError: SCVI: early_stopping_min_delta must be a number"
-comptime SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND4: StaticString = "TypeError: SCVI: early_stopping_min_delta must be a number"
-comptime SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND5: StaticString = "TypeError: SCVI: early_stopping_min_delta must be a number"
-comptime SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND6: StaticString = "TypeError: SCVI: early_stopping_min_delta must be a number"
-comptime SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND7: StaticString = "TypeError: SCVI: early_stopping_min_delta must be a number"
 comptime SCHEMA_TEXT_SCVI_CHECK_VAL_EVERY_N_EPOCH_KIND1: StaticString = "TypeError: SCVI: check_val_every_n_epoch must be an integer"
 comptime SCHEMA_TEXT_SCVI_CHECK_VAL_EVERY_N_EPOCH_KIND2: StaticString = "TypeError: SCVI: check_val_every_n_epoch must be an integer"
 comptime SCHEMA_TEXT_SCVI_CHECK_VAL_EVERY_N_EPOCH_KIND3: StaticString = "TypeError: SCVI: check_val_every_n_epoch must be an integer"
@@ -15738,40 +16024,34 @@ comptime SCHEMA_TEXT_SCVI_EPS_KIND4: StaticString = "TypeError: SCVI: eps must b
 comptime SCHEMA_TEXT_SCVI_EPS_KIND5: StaticString = "TypeError: SCVI: eps must be a number"
 comptime SCHEMA_TEXT_SCVI_EPS_KIND6: StaticString = "TypeError: SCVI: eps must be a number"
 comptime SCHEMA_TEXT_SCVI_EPS_KIND7: StaticString = "TypeError: SCVI: eps must be a number"
-comptime SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND1: StaticString = "TypeError: SCVI: n_epochs_kl_warmup must be an integer"
-comptime SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND2: StaticString = "TypeError: SCVI: n_epochs_kl_warmup must be an integer"
-comptime SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND3: StaticString = "TypeError: SCVI: n_epochs_kl_warmup must be an integer"
-comptime SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND5: StaticString = "TypeError: SCVI: n_epochs_kl_warmup must be an integer"
-comptime SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND6: StaticString = "TypeError: SCVI: n_epochs_kl_warmup must be an integer"
-comptime SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND7: StaticString = "TypeError: SCVI: n_epochs_kl_warmup must be an integer"
-comptime SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_LOW: StaticString = "ValueError: SCVI: n_epochs_kl_warmup must be >= 0"
-comptime SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND1: StaticString = "TypeError: SCVI: n_steps_kl_warmup must be an integer"
-comptime SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND2: StaticString = "TypeError: SCVI: n_steps_kl_warmup must be an integer"
-comptime SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND3: StaticString = "TypeError: SCVI: n_steps_kl_warmup must be an integer"
-comptime SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND5: StaticString = "TypeError: SCVI: n_steps_kl_warmup must be an integer"
-comptime SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND6: StaticString = "TypeError: SCVI: n_steps_kl_warmup must be an integer"
-comptime SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND7: StaticString = "TypeError: SCVI: n_steps_kl_warmup must be an integer"
-comptime SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_LOW: StaticString = "ValueError: SCVI: n_steps_kl_warmup must be >= 0"
-comptime SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND2: StaticString = "TypeError: SCVI: max_kl_weight must be a number"
-comptime SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND3: StaticString = "TypeError: SCVI: max_kl_weight must be a number"
-comptime SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND4: StaticString = "TypeError: SCVI: max_kl_weight must be a number"
-comptime SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND5: StaticString = "TypeError: SCVI: max_kl_weight must be a number"
-comptime SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND6: StaticString = "TypeError: SCVI: max_kl_weight must be a number"
-comptime SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND7: StaticString = "TypeError: SCVI: max_kl_weight must be a number"
 comptime SCHEMA_TEXT_SCVI_MIN_KL_WEIGHT_KIND2: StaticString = "TypeError: SCVI: min_kl_weight must be a number"
 comptime SCHEMA_TEXT_SCVI_MIN_KL_WEIGHT_KIND3: StaticString = "TypeError: SCVI: min_kl_weight must be a number"
 comptime SCHEMA_TEXT_SCVI_MIN_KL_WEIGHT_KIND4: StaticString = "TypeError: SCVI: min_kl_weight must be a number"
 comptime SCHEMA_TEXT_SCVI_MIN_KL_WEIGHT_KIND5: StaticString = "TypeError: SCVI: min_kl_weight must be a number"
 comptime SCHEMA_TEXT_SCVI_MIN_KL_WEIGHT_KIND6: StaticString = "TypeError: SCVI: min_kl_weight must be a number"
 comptime SCHEMA_TEXT_SCVI_MIN_KL_WEIGHT_KIND7: StaticString = "TypeError: SCVI: min_kl_weight must be a number"
-comptime SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND1: StaticString = "TypeError: SCVI: random_state must be an integer"
-comptime SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND2: StaticString = "TypeError: SCVI: random_state must be an integer"
-comptime SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND3: StaticString = "TypeError: SCVI: random_state must be an integer"
-comptime SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND4: StaticString = "TypeError: SCVI: random_state must be an integer"
-comptime SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND5: StaticString = "TypeError: SCVI: random_state must be an integer"
-comptime SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND6: StaticString = "TypeError: SCVI: random_state must be an integer"
-comptime SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND7: StaticString = "TypeError: SCVI: random_state must be an integer"
-comptime SCHEMA_TEXT_SCVI_RANDOM_STATE_LOW: StaticString = "ValueError: SCVI: random_state must be >= 0"
+comptime SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND2: StaticString = "TypeError: SCVI: max_kl_weight must be a number"
+comptime SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND3: StaticString = "TypeError: SCVI: max_kl_weight must be a number"
+comptime SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND4: StaticString = "TypeError: SCVI: max_kl_weight must be a number"
+comptime SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND5: StaticString = "TypeError: SCVI: max_kl_weight must be a number"
+comptime SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND6: StaticString = "TypeError: SCVI: max_kl_weight must be a number"
+comptime SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND7: StaticString = "TypeError: SCVI: max_kl_weight must be a number"
+comptime SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND2: StaticString = "TypeError: SCVI: early_stopping_min_delta must be a number"
+comptime SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND3: StaticString = "TypeError: SCVI: early_stopping_min_delta must be a number"
+comptime SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND4: StaticString = "TypeError: SCVI: early_stopping_min_delta must be a number"
+comptime SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND5: StaticString = "TypeError: SCVI: early_stopping_min_delta must be a number"
+comptime SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND6: StaticString = "TypeError: SCVI: early_stopping_min_delta must be a number"
+comptime SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND7: StaticString = "TypeError: SCVI: early_stopping_min_delta must be a number"
+comptime SCHEMA_TEXT_SCVI_TRAIN_SIZE_KIND2: StaticString = "TypeError: SCVI: train_size must be a number"
+comptime SCHEMA_TEXT_SCVI_TRAIN_SIZE_KIND3: StaticString = "TypeError: SCVI: train_size must be a number"
+comptime SCHEMA_TEXT_SCVI_TRAIN_SIZE_KIND5: StaticString = "TypeError: SCVI: train_size must be a number"
+comptime SCHEMA_TEXT_SCVI_TRAIN_SIZE_KIND6: StaticString = "TypeError: SCVI: train_size must be a number"
+comptime SCHEMA_TEXT_SCVI_TRAIN_SIZE_KIND7: StaticString = "TypeError: SCVI: train_size must be a number"
+comptime SCHEMA_TEXT_SCVI_VALIDATION_SIZE_KIND2: StaticString = "TypeError: SCVI: validation_size must be a number"
+comptime SCHEMA_TEXT_SCVI_VALIDATION_SIZE_KIND3: StaticString = "TypeError: SCVI: validation_size must be a number"
+comptime SCHEMA_TEXT_SCVI_VALIDATION_SIZE_KIND5: StaticString = "TypeError: SCVI: validation_size must be a number"
+comptime SCHEMA_TEXT_SCVI_VALIDATION_SIZE_KIND6: StaticString = "TypeError: SCVI: validation_size must be a number"
+comptime SCHEMA_TEXT_SCVI_VALIDATION_SIZE_KIND7: StaticString = "TypeError: SCVI: validation_size must be a number"
 comptime SCHEMA_TEXT_SCVI_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_SCVI_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_SCVI_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -15944,6 +16224,12 @@ comptime SCHEMA_TEXT_SEQUENTIAL_FIT_STEPS_KIND3: StaticString = "ValueError: Seq
 comptime SCHEMA_TEXT_SEQUENTIAL_FIT_STEPS_KIND5: StaticString = "ValueError: Sequential.fit steps must be a positive integer or None"
 comptime SCHEMA_TEXT_SEQUENTIAL_FIT_STEPS_KIND6: StaticString = "TypeError: {estimator}: steps takes int or None, not an array"
 comptime SCHEMA_TEXT_SEQUENTIAL_FIT_STEPS_KIND7: StaticString = "TypeError: {estimator}: steps takes int or None, not a dict"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_Y_NDIM_KIND1: StaticString = "TypeError: Sequential.fit y_ndim must be 1 or 2"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_Y_NDIM_KIND2: StaticString = "TypeError: Sequential.fit y_ndim must be 1 or 2"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_Y_NDIM_KIND3: StaticString = "TypeError: Sequential.fit y_ndim must be 1 or 2"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_Y_NDIM_KIND5: StaticString = "TypeError: Sequential.fit y_ndim must be 1 or 2"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_Y_NDIM_KIND6: StaticString = "TypeError: {estimator}: y_ndim takes int or None, not an array"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_Y_NDIM_KIND7: StaticString = "TypeError: {estimator}: y_ndim takes int or None, not a dict"
 comptime SCHEMA_TEXT_SEQUENTIAL_PREDICT_DTYPE_KIND0: StaticString = "ValueError: dtype must be 'float32' or 'float16'; got {repr}"
 comptime SCHEMA_TEXT_SEQUENTIAL_PREDICT_DTYPE_KIND1: StaticString = "ValueError: dtype must be 'float32' or 'float16'; got {repr}"
 comptime SCHEMA_TEXT_SEQUENTIAL_PREDICT_DTYPE_KIND2: StaticString = "ValueError: dtype must be 'float32' or 'float16'; got {repr}"
@@ -16082,7 +16368,12 @@ comptime SCHEMA_TEXT_UNET_DEVICE_KIND5: StaticString = "TypeError: {estimator}: 
 comptime SCHEMA_TEXT_UNET_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_UNET_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_UNET_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-comptime SCHEMA_TEXT_LANGUAGEMODEL_PARAMETERS_CREFUSE: StaticString = "NotImplementedError: mojolearn core C API: LanguageModel(parameters=) is not supported yet (initial weights given to a constructor)"
+comptime SCHEMA_TEXT_LANGUAGEMODEL_PARAMETERS_KIND0: StaticString = "TypeError: LanguageModel: parameters must be a flat registry vector or a dict of the registry's tensors"
+comptime SCHEMA_TEXT_LANGUAGEMODEL_PARAMETERS_KIND1: StaticString = "TypeError: LanguageModel: parameters must be a flat registry vector or a dict of the registry's tensors"
+comptime SCHEMA_TEXT_LANGUAGEMODEL_PARAMETERS_KIND2: StaticString = "TypeError: LanguageModel: parameters must be a flat registry vector or a dict of the registry's tensors"
+comptime SCHEMA_TEXT_LANGUAGEMODEL_PARAMETERS_KIND3: StaticString = "TypeError: LanguageModel: parameters must be a flat registry vector or a dict of the registry's tensors"
+comptime SCHEMA_TEXT_LANGUAGEMODEL_PARAMETERS_KIND5: StaticString = "TypeError: LanguageModel: parameters must be a flat registry vector or a dict of the registry's tensors"
+comptime SCHEMA_TEXT_LANGUAGEMODEL_PARAMETERS_KIND6: StaticString = "NotImplementedError: mojolearn core C API: LanguageModel(parameters=) travels by load_registry (the construction's second call): construct with parameters given as a DICT of the tensors' names, then call load_registry with the flat vector keyed 'parameters' or the registry's tensors by name"
 comptime SCHEMA_TEXT_LANGUAGEMODEL_BETAS_KIND0: StaticString = "ValueError: betas must be a pair of floats"
 comptime SCHEMA_TEXT_LANGUAGEMODEL_BETAS_KIND1: StaticString = "ValueError: betas must be a pair of floats"
 comptime SCHEMA_TEXT_LANGUAGEMODEL_BETAS_KIND2: StaticString = "ValueError: betas must be a pair of floats"
@@ -31900,6 +32191,8 @@ def _estimator_0() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(7.0)
+    e.drops_values = False
+    e.tree_params = False
     # n_lists
     var p0 = SchemaParam("n_lists", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -32058,6 +32351,8 @@ def _estimator_0() -> SchemaEstimator:
     m1.out_dtypes.append(2)
     m1.out_ranks.append(2)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -32101,6 +32396,8 @@ def _estimator_1() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(8.0)
+    e.drops_values = False
+    e.tree_params = False
     # n_lists
     var p0 = SchemaParam("n_lists", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -32229,6 +32526,8 @@ def _estimator_1() -> SchemaEstimator:
     m1.out_dtypes.append(2)
     m1.out_ranks.append(2)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -32265,6 +32564,8 @@ def _estimator_2() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(9.0)
+    e.drops_values = False
+    e.tree_params = False
     # n_lists
     var p0 = SchemaParam("n_lists", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -32378,6 +32679,8 @@ def _estimator_2() -> SchemaEstimator:
     m1.out_dtypes.append(2)
     m1.out_ranks.append(2)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -32417,6 +32720,8 @@ def _estimator_3() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(10.0)
+    e.drops_values = False
+    e.tree_params = False
     # intermediate_graph_degree
     var p0 = SchemaParam("intermediate_graph_degree", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 64.0, String(""))
@@ -32574,6 +32879,8 @@ def _estimator_3() -> SchemaEstimator:
     m1.out_dtypes.append(2)
     m1.out_ranks.append(2)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -32600,6 +32907,8 @@ def _estimator_4() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -32865,6 +33174,18 @@ def _estimator_4() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-2)
     m1.out_blocks.append(75)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.size_rule = -1
     e.methods.append(m1^)
     var m2 = SchemaMethod("get_extra_fields", 4, 0, 256, 3, 0, 0)
@@ -32898,6 +33219,11 @@ def _estimator_4() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(-2)
     m2.out_blocks.append(80)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
     var m3 = SchemaMethod("summary", 4, 0, 256, 3, 1, 0)
@@ -33251,6 +33577,90 @@ def _estimator_4() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(-2)
     m3.out_blocks.append(222)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.size_rule = -1
     e.methods.append(m3^)
     var a0 = SchemaAttribute("last_state", 15, 84, 0, 2, 0)
@@ -33272,6 +33682,8 @@ def _estimator_5() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # loc
     var p0 = SchemaParam("loc", SCHEMA_NUMBER_LIST)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -33313,6 +33725,8 @@ def _estimator_6() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # X
     var p0 = SchemaParam("X", SCHEMA_NUMBER_LIST)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -33425,6 +33839,8 @@ def _estimator_7() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     # X
     var p0 = SchemaParam("X", SCHEMA_NUMBER_LIST)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -33517,6 +33933,8 @@ def _estimator_8() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
+    e.drops_values = False
+    e.tree_params = False
     # y
     var p0 = SchemaParam("y", SCHEMA_NUMBER_LIST)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -33598,6 +34016,8 @@ def _estimator_9() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
+    e.drops_values = False
+    e.tree_params = False
     # program
     var p0 = SchemaParam("program", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -33629,6 +34049,8 @@ def _estimator_10() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(6.0)
+    e.drops_values = False
+    e.tree_params = False
     # model
     var p0 = SchemaParam("model", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -33679,6 +34101,8 @@ def _estimator_11() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(7.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_NONE, 6)
     e.conds.append(c0^)
     # model
@@ -33829,6 +34253,8 @@ def _estimator_12() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(8.0)
+    e.drops_values = False
+    e.tree_params = False
     # model
     var p0 = SchemaParam("model", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -33963,6 +34389,8 @@ def _estimator_13() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(8)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # alpha
     var p0 = SchemaParam("alpha", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String(""))
@@ -34343,10 +34771,12 @@ def _estimator_13() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict_partial_hazard", 4, 0, 1, 1, 1, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_log_partial_hazard", 4, 0, 1, 1, 1, 0)
     m2.query = 1
+    m2.shape_form = 1
     m2.sparse_rule = 0
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -34430,6 +34860,8 @@ def _estimator_14() -> SchemaEstimator:
     e.fixture = 12
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # batch_col
     var p0 = SchemaParam("batch_col", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -34566,9 +34998,11 @@ def _estimator_14() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var a0 = SchemaAttribute("n_features_", 2, 4, 0, 0, 1)
@@ -34629,6 +35063,8 @@ def _estimator_15() -> SchemaEstimator:
     e.fixture = 6
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -34688,6 +35124,7 @@ def _estimator_15() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(1)
     m1.out_blocks.append(96)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_predict", 3, 4, 3, 3, 1, 0)
@@ -34695,6 +35132,7 @@ def _estimator_15() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(1)
     m2.out_blocks.append(96)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var a0 = SchemaAttribute("coef_", 0, 64, 0, 1, 0)
@@ -34718,6 +35156,8 @@ def _estimator_16() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -34859,6 +35299,9 @@ def _estimator_16() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(1)
     m1.out_blocks.append(98)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("conf_int", 4, 0, 256, 3, 1, 0)
@@ -34886,6 +35329,8 @@ def _estimator_16() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(1)
     m2.out_blocks.append(97)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
     var a0 = SchemaAttribute("effect_", 2, 4, 0, 0, 1)
@@ -34925,6 +35370,8 @@ def _estimator_17() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -35093,6 +35540,7 @@ def _estimator_17() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(1)
     m1.out_blocks.append(96)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("ate", 4, 0, 257, 3, 1, 0)
@@ -35130,6 +35578,7 @@ def _estimator_17() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(1)
     m2.out_blocks.append(96)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -35186,6 +35635,8 @@ def _estimator_17() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(1)
     m3.out_blocks.append(97)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -35214,6 +35665,8 @@ def _estimator_17() -> SchemaEstimator:
     m4.out_dtypes.append(1)
     m4.out_ranks.append(1)
     m4.out_blocks.append(97)
+    m4.out_roles.append(0)
+    m4.out_roles.append(0)
     m4.size_rule = -1
     e.methods.append(m4^)
     var a0 = SchemaAttribute("ate_", 2, 4, 0, 0, 1)
@@ -35256,6 +35709,8 @@ def _estimator_18() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -35334,6 +35789,8 @@ def _estimator_18() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(97)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     m0.size_rule = -1
     e.methods.append(m0^)
@@ -35366,6 +35823,8 @@ def _estimator_18() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(1)
     m1.out_blocks.append(97)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -35394,6 +35853,8 @@ def _estimator_18() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(1)
     m2.out_blocks.append(97)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
     var a0 = SchemaAttribute("n_matched_", 2, 4, 0, 0, 1)
@@ -35422,6 +35883,8 @@ def _estimator_19() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -35523,6 +35986,7 @@ def _estimator_19() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(1)
     m1.out_blocks.append(96)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.defined_in = String("_MetaLearner")
     e.methods.append(m1^)
@@ -35561,6 +36025,7 @@ def _estimator_19() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(1)
     m2.out_blocks.append(96)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     m2.size_rule = -1
     m2.defined_in = String("_MetaLearner")
@@ -35571,6 +36036,7 @@ def _estimator_19() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(1)
     m3.out_blocks.append(96)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
     m3.defined_in = String("_MetaLearner")
@@ -35591,6 +36057,8 @@ def _estimator_20() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -35692,6 +36160,7 @@ def _estimator_20() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(1)
     m1.out_blocks.append(96)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.defined_in = String("_MetaLearner")
     e.methods.append(m1^)
@@ -35730,6 +36199,7 @@ def _estimator_20() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(1)
     m2.out_blocks.append(96)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     m2.size_rule = -1
     m2.defined_in = String("_MetaLearner")
@@ -35740,6 +36210,7 @@ def _estimator_20() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(1)
     m3.out_blocks.append(96)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
     m3.defined_in = String("_MetaLearner")
@@ -35760,6 +36231,8 @@ def _estimator_21() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(6.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -35879,6 +36352,7 @@ def _estimator_21() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(1)
     m1.out_blocks.append(96)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.defined_in = String("_MetaLearner")
     e.methods.append(m1^)
@@ -35917,6 +36391,7 @@ def _estimator_21() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(1)
     m2.out_blocks.append(96)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     m2.size_rule = -1
     m2.defined_in = String("_MetaLearner")
@@ -35927,6 +36402,7 @@ def _estimator_21() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(1)
     m3.out_blocks.append(96)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
     m3.defined_in = String("_MetaLearner")
@@ -35947,6 +36423,8 @@ def _estimator_22() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -36144,6 +36622,7 @@ def _estimator_22() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 3, 2, 1, 0)
@@ -36174,6 +36653,8 @@ def _estimator_23() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.fixed_index.append(4)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -36351,6 +36832,7 @@ def _estimator_23() -> SchemaEstimator:
     m0.missing_y = String(SCHEMA_TEXT_LASSO_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 3, 2, 1, 0)
@@ -36383,6 +36865,8 @@ def _estimator_24() -> SchemaEstimator:
     e.route_words.append(1)
     e.route_words.append(2)
     e.route_words.append(3)
+    e.drops_values = False
+    e.tree_params = False
     # jitter
     var p0 = SchemaParam("jitter", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -36428,6 +36912,7 @@ def _estimator_24() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("solve", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("profile_jitter", 4, 0, 256, 2, 1, 0)
@@ -36460,6 +36945,8 @@ def _estimator_25() -> SchemaEstimator:
     e.fit_flags = SCHEMA_FIT_FLAG_MEMBER_FIT_CHECKPOINT
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_TRUTHY, 14)
     e.conds.append(c0^)
     var c1 = SchemaCond(SCHEMA_COND_LE, 8)
@@ -36772,9 +37259,11 @@ def _estimator_25() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var a0 = SchemaAttribute("classes_", 5, 0, 0, 1, -1)
@@ -36803,6 +37292,8 @@ def _estimator_26() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # estimator
     var p0 = SchemaParam("estimator", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -36923,9 +37414,12 @@ def _estimator_26() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("X_train", 0, 15, 2, 2, False, False))
     m0.arrays.append(SchemaArray("y_train", 0, 15, 1, 2, False, False))
+    m0.arrays.append(SchemaArray("fit_params_arrays", 0, 15, 1, 2, True, True))
+    m0.arrays_named = True
     m0.out_kinds.append(7)
     m0.out_state_index.append(-1)
     m0.out_state_family.append(-1)
@@ -36947,9 +37441,12 @@ def _estimator_26() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("X_conformalize", 0, 15, 2, 2, False, False))
     m1.arrays.append(SchemaArray("y_conformalize", 0, 15, 1, 2, False, False))
+    m1.arrays.append(SchemaArray("predict_params_arrays", 0, 15, 1, 2, True, True))
+    m1.arrays_named = True
     m1.out_kinds.append(7)
     m1.out_state_index.append(-1)
     m1.out_state_family.append(-1)
@@ -36981,6 +37478,8 @@ def _estimator_26() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(3)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("X", 0, 15, 2, 2, False, False))
     m2.out_kinds.append(4)
@@ -37003,6 +37502,7 @@ def _estimator_26() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("X", 0, 15, 2, 2, False, False))
     m3.out_kinds.append(4)
@@ -37029,6 +37529,8 @@ def _estimator_27() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # estimator
     var p0 = SchemaParam("estimator", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -37190,9 +37692,12 @@ def _estimator_27() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("X_train", 0, 15, 2, 2, False, False))
     m0.arrays.append(SchemaArray("y_train", 0, 15, 1, 2, False, False))
+    m0.arrays.append(SchemaArray("fit_params_arrays", 0, 15, 1, 2, True, True))
+    m0.arrays_named = True
     m0.out_kinds.append(7)
     m0.out_state_index.append(-1)
     m0.out_state_family.append(-1)
@@ -37214,9 +37719,12 @@ def _estimator_27() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("X_conformalize", 0, 15, 2, 2, False, False))
     m1.arrays.append(SchemaArray("y_conformalize", 0, 15, 1, 2, False, False))
+    m1.arrays.append(SchemaArray("predict_params_arrays", 0, 15, 1, 2, True, True))
+    m1.arrays_named = True
     m1.out_kinds.append(7)
     m1.out_state_index.append(-1)
     m1.out_state_family.append(-1)
@@ -37242,6 +37750,8 @@ def _estimator_27() -> SchemaEstimator:
     m2.out_dtypes.append(4)
     m2.out_ranks.append(3)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("X", 0, 15, 2, 2, False, False))
     m2.out_kinds.append(4)
@@ -37264,6 +37774,7 @@ def _estimator_27() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("X", 0, 15, 2, 2, False, False))
     m3.out_kinds.append(4)
@@ -37293,6 +37804,8 @@ def _estimator_28() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # estimator
     var p0 = SchemaParam("estimator", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -37448,9 +37961,12 @@ def _estimator_28() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("X", 0, 15, 2, 2, False, False))
     m0.arrays.append(SchemaArray("y", 0, 15, 1, 2, False, False))
+    m0.arrays.append(SchemaArray("params_arrays", 0, 15, 1, 2, True, True))
+    m0.arrays_named = True
     m0.out_kinds.append(7)
     m0.out_state_index.append(-1)
     m0.out_state_family.append(-1)
@@ -37488,6 +38004,8 @@ def _estimator_28() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(3)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("X", 0, 15, 2, 2, False, False))
     m1.out_kinds.append(4)
@@ -37517,6 +38035,7 @@ def _estimator_28() -> SchemaEstimator:
     m2.out_dtypes.append(-1)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("X", 0, 15, 2, 2, False, False))
     m2.out_kinds.append(4)
@@ -37548,6 +38067,8 @@ def _estimator_29() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     # estimator
     var p0 = SchemaParam("estimator", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -37611,9 +38132,12 @@ def _estimator_29() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("X_train", 0, 15, 2, 2, False, False))
     m0.arrays.append(SchemaArray("y_train", 0, 15, 1, 2, False, False))
+    m0.arrays.append(SchemaArray("fit_params_arrays", 0, 15, 1, 2, True, True))
+    m0.arrays_named = True
     m0.out_kinds.append(7)
     m0.out_state_index.append(-1)
     m0.out_state_family.append(-1)
@@ -37635,9 +38159,12 @@ def _estimator_29() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("X_conformalize", 0, 15, 2, 2, False, False))
     m1.arrays.append(SchemaArray("y_conformalize", 0, 15, 1, 2, False, False))
+    m1.arrays.append(SchemaArray("predict_params_arrays", 0, 15, 1, 2, True, True))
+    m1.arrays_named = True
     m1.out_kinds.append(7)
     m1.out_state_index.append(-1)
     m1.out_state_family.append(-1)
@@ -37675,6 +38202,8 @@ def _estimator_29() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(3)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("X", 0, 15, 2, 2, False, False))
     m2.out_kinds.append(4)
@@ -37697,6 +38226,7 @@ def _estimator_29() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("X", 0, 15, 2, 2, False, False))
     m3.out_kinds.append(4)
@@ -37723,6 +38253,8 @@ def _estimator_30() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # k_dim
     var p0 = SchemaParam("k_dim", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 2.0, String(""))
@@ -37861,6 +38393,7 @@ def _estimator_30() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(2)
     m0.out_blocks.append(64)
+    m0.out_roles.append(0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("logpdf", 13, 0, 1, 1, 0, 0)
     m1.options = 1
@@ -37879,6 +38412,7 @@ def _estimator_30() -> SchemaEstimator:
     m1_p0.stage = SCHEMA_STAGE_CALL
     m1_p0.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p0^)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("pdf", 4, 0, 1, 1, 0, 0)
@@ -37898,6 +38432,7 @@ def _estimator_30() -> SchemaEstimator:
     m2_p0.stage = SCHEMA_STAGE_CALL
     m2_p0.value_stage = SCHEMA_STAGE_CALL
     m2.params.append(m2_p0^)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("fit_corr_param", 9, 0, 1, 3, 1, 0)
@@ -37906,6 +38441,7 @@ def _estimator_30() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(2)
     m3.out_blocks.append(65)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -37924,6 +38460,8 @@ def _estimator_31() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # k_dim
     var p0 = SchemaParam("k_dim", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 2.0, String(""))
@@ -38076,6 +38614,7 @@ def _estimator_31() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(2)
     m0.out_blocks.append(64)
+    m0.out_roles.append(0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("logpdf", 13, 0, 1, 1, 0, 0)
     m1.options = 1
@@ -38094,6 +38633,7 @@ def _estimator_31() -> SchemaEstimator:
     m1_p0.stage = SCHEMA_STAGE_CALL
     m1_p0.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p0^)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("pdf", 4, 0, 1, 1, 0, 0)
@@ -38113,6 +38653,7 @@ def _estimator_31() -> SchemaEstimator:
     m2_p0.stage = SCHEMA_STAGE_CALL
     m2_p0.value_stage = SCHEMA_STAGE_CALL
     m2.params.append(m2_p0^)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("fit_corr_param", 9, 0, 1, 3, 1, 0)
@@ -38121,6 +38662,7 @@ def _estimator_31() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(2)
     m3.out_blocks.append(65)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -38137,6 +38679,8 @@ def _estimator_32() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # k_dim
     var p0 = SchemaParam("k_dim", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 2.0, String(""))
@@ -38252,6 +38796,7 @@ def _estimator_32() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(2)
     m0.out_blocks.append(64)
+    m0.out_roles.append(0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("logpdf", 13, 0, 1, 1, 0, 0)
     m1.options = 1
@@ -38270,6 +38815,7 @@ def _estimator_32() -> SchemaEstimator:
     m1_p0.stage = SCHEMA_STAGE_CALL
     m1_p0.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p0^)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("pdf", 4, 0, 1, 1, 0, 0)
@@ -38289,6 +38835,7 @@ def _estimator_32() -> SchemaEstimator:
     m2_p0.stage = SCHEMA_STAGE_CALL
     m2_p0.value_stage = SCHEMA_STAGE_CALL
     m2.params.append(m2_p0^)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("cdf", 6, 0, 1, 1, 0, 0)
@@ -38308,6 +38855,7 @@ def _estimator_32() -> SchemaEstimator:
     m3_p0.stage = SCHEMA_STAGE_CALL
     m3_p0.value_stage = SCHEMA_STAGE_CALL
     m3.params.append(m3_p0^)
+    m3.shape_form = 1
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("fit_corr_param", 9, 0, 1, 3, 1, 0)
@@ -38316,6 +38864,7 @@ def _estimator_32() -> SchemaEstimator:
     m4.out_dtypes.append(1)
     m4.out_ranks.append(2)
     m4.out_blocks.append(65)
+    m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -38334,6 +38883,8 @@ def _estimator_33() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     # k_dim
     var p0 = SchemaParam("k_dim", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 2.0, String(""))
@@ -38449,6 +39000,7 @@ def _estimator_33() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(2)
     m0.out_blocks.append(64)
+    m0.out_roles.append(0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("logpdf", 13, 0, 1, 1, 0, 0)
     m1.options = 1
@@ -38467,6 +39019,7 @@ def _estimator_33() -> SchemaEstimator:
     m1_p0.stage = SCHEMA_STAGE_CALL
     m1_p0.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p0^)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("pdf", 4, 0, 1, 1, 0, 0)
@@ -38486,6 +39039,7 @@ def _estimator_33() -> SchemaEstimator:
     m2_p0.stage = SCHEMA_STAGE_CALL
     m2_p0.value_stage = SCHEMA_STAGE_CALL
     m2.params.append(m2_p0^)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("cdf", 6, 0, 1, 1, 0, 0)
@@ -38505,6 +39059,7 @@ def _estimator_33() -> SchemaEstimator:
     m3_p0.stage = SCHEMA_STAGE_CALL
     m3_p0.value_stage = SCHEMA_STAGE_CALL
     m3.params.append(m3_p0^)
+    m3.shape_form = 1
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("fit_corr_param", 9, 0, 1, 3, 1, 0)
@@ -38513,6 +39068,7 @@ def _estimator_33() -> SchemaEstimator:
     m4.out_dtypes.append(1)
     m4.out_ranks.append(2)
     m4.out_blocks.append(65)
+    m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -38531,6 +39087,8 @@ def _estimator_34() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
+    e.drops_values = False
+    e.tree_params = False
     # k_dim
     var p0 = SchemaParam("k_dim", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 2.0, String(""))
@@ -38646,6 +39204,7 @@ def _estimator_34() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(2)
     m0.out_blocks.append(64)
+    m0.out_roles.append(0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("logpdf", 13, 0, 1, 1, 0, 0)
     m1.options = 1
@@ -38664,6 +39223,7 @@ def _estimator_34() -> SchemaEstimator:
     m1_p0.stage = SCHEMA_STAGE_CALL
     m1_p0.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p0^)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("pdf", 4, 0, 1, 1, 0, 0)
@@ -38683,6 +39243,7 @@ def _estimator_34() -> SchemaEstimator:
     m2_p0.stage = SCHEMA_STAGE_CALL
     m2_p0.value_stage = SCHEMA_STAGE_CALL
     m2.params.append(m2_p0^)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("cdf", 6, 0, 1, 1, 0, 0)
@@ -38702,6 +39263,7 @@ def _estimator_34() -> SchemaEstimator:
     m3_p0.stage = SCHEMA_STAGE_CALL
     m3_p0.value_stage = SCHEMA_STAGE_CALL
     m3.params.append(m3_p0^)
+    m3.shape_form = 1
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("fit_corr_param", 9, 0, 1, 3, 1, 0)
@@ -38710,6 +39272,7 @@ def _estimator_34() -> SchemaEstimator:
     m4.out_dtypes.append(1)
     m4.out_ranks.append(2)
     m4.out_blocks.append(65)
+    m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -38728,6 +39291,8 @@ def _estimator_35() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # store_precision
     var p0 = SchemaParam("store_precision", SCHEMA_TRUTHY)
     p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
@@ -38792,6 +39357,7 @@ def _estimator_35() -> SchemaEstimator:
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("mahalanobis", 13, 0, 1, 1, 0, 0)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("error_norm", 7, 0, 1, 2, 1, 0)
@@ -38844,6 +39410,7 @@ def _estimator_35() -> SchemaEstimator:
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_precision", 4, 0, 256, 1, 0, 0)
     m4.query = 2
+    m4.shape_form = 2
     m4.size_rule = 2
     e.methods.append(m4^)
     var a0 = SchemaAttribute("location_", 0, 64, 0, 1, 0)
@@ -38865,6 +39432,8 @@ def _estimator_36() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # store_precision
     var p0 = SchemaParam("store_precision", SCHEMA_TRUTHY)
     p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
@@ -38952,6 +39521,7 @@ def _estimator_36() -> SchemaEstimator:
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("mahalanobis", 13, 0, 1, 1, 0, 0)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("error_norm", 7, 0, 1, 2, 1, 0)
@@ -39004,6 +39574,7 @@ def _estimator_36() -> SchemaEstimator:
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_precision", 4, 0, 256, 1, 0, 0)
     m4.query = 2
+    m4.shape_form = 2
     m4.size_rule = 2
     e.methods.append(m4^)
     var a0 = SchemaAttribute("location_", 0, 64, 0, 1, 0)
@@ -39025,6 +39596,8 @@ def _estimator_37() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # store_precision
     var p0 = SchemaParam("store_precision", SCHEMA_TRUTHY)
     p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
@@ -39109,6 +39682,7 @@ def _estimator_37() -> SchemaEstimator:
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("mahalanobis", 13, 0, 1, 1, 0, 0)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("error_norm", 7, 0, 1, 2, 1, 0)
@@ -39161,6 +39735,7 @@ def _estimator_37() -> SchemaEstimator:
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_precision", 4, 0, 256, 1, 0, 0)
     m4.query = 2
+    m4.shape_form = 2
     m4.size_rule = 2
     e.methods.append(m4^)
     var a0 = SchemaAttribute("location_", 0, 64, 0, 1, 0)
@@ -39184,6 +39759,8 @@ def _estimator_38() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     # store_precision
     var p0 = SchemaParam("store_precision", SCHEMA_TRUTHY)
     p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
@@ -39248,6 +39825,7 @@ def _estimator_38() -> SchemaEstimator:
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("mahalanobis", 13, 0, 1, 1, 0, 0)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("error_norm", 7, 0, 1, 2, 1, 0)
@@ -39300,6 +39878,7 @@ def _estimator_38() -> SchemaEstimator:
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_precision", 4, 0, 256, 1, 0, 0)
     m4.query = 2
+    m4.shape_form = 2
     m4.size_rule = 2
     e.methods.append(m4^)
     var a0 = SchemaAttribute("location_", 0, 64, 0, 1, 0)
@@ -39323,6 +39902,9 @@ def _estimator_39() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.construct_fit = 0
+    e.drops_values = False
+    e.tree_params = False
     # start_step
     var p0 = SchemaParam("start_step", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
@@ -39388,6 +39970,7 @@ def _estimator_39() -> SchemaEstimator:
     m1.out_dtypes.append(2)
     m1.out_ranks.append(1)
     m1.out_blocks.append(64)
+    m1.out_roles.append(0)
     m1.size_rule = -1
     e.methods.append(m1^)
     return e^
@@ -39401,6 +39984,8 @@ def _estimator_40() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # rates
     var p0 = SchemaParam("rates", SCHEMA_NUMBER_LIST)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -39455,6 +40040,7 @@ def _estimator_40() -> SchemaEstimator:
     m0.out_dtypes.append(1)
     m0.out_ranks.append(1)
     m0.out_blocks.append(65)
+    m0.out_roles.append(0)
     m0.size_rule = -1
     e.methods.append(m0^)
     return e^
@@ -39468,6 +40054,8 @@ def _estimator_41() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # on_step
     var p0 = SchemaParam("on_step", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -39673,6 +40261,16 @@ def _estimator_41() -> SchemaEstimator:
     m0.out_dtypes.append(1)
     m0.out_ranks.append(1)
     m0.out_blocks.append(75)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("drain_events", 9, 0, 256, 3, 3, 0)
@@ -39717,6 +40315,16 @@ def _estimator_41() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(1)
     m1.out_blocks.append(85)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.size_rule = -1
     e.methods.append(m1^)
     var a0 = SchemaAttribute("bound_port", 2, 4, 0, 0, 1)
@@ -39738,6 +40346,8 @@ def _estimator_42() -> SchemaEstimator:
     e.fixed_index.append(11)
     e.fixed_value.append(-1.0)
     e.admit = String("core/cross_vendor_member.mojo cross_vendor_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # state
     var p0 = SchemaParam("state", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -39844,6 +40454,10 @@ def _estimator_42() -> SchemaEstimator:
     m0.out_dtypes.append(5)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("shards", 0, 4, 3, 3, False, False))
     m0.out_kinds.append(4)
@@ -39924,6 +40538,10 @@ def _estimator_42() -> SchemaEstimator:
     m1.out_dtypes.append(5)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.out_kinds.append(4)
     m1.out_state_index.append(-1)
@@ -39987,6 +40605,11 @@ def _estimator_42() -> SchemaEstimator:
     m2.out_dtypes.append(2)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(4)
     m2.out_state_index.append(-1)
@@ -40061,6 +40684,10 @@ def _estimator_42() -> SchemaEstimator:
     m3.out_dtypes.append(2)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(4)
     m3.out_state_index.append(-1)
@@ -40108,6 +40735,7 @@ def _estimator_42() -> SchemaEstimator:
     m4.out_dtypes.append(1)
     m4.out_ranks.append(-3)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(4)
     m4.out_state_index.append(-1)
@@ -40146,6 +40774,7 @@ def _estimator_42() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(-3)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(4)
     m5.out_state_index.append(-1)
@@ -40165,6 +40794,8 @@ def _estimator_42() -> SchemaEstimator:
     m6.out_dtypes.append(0)
     m6.out_ranks.append(-3)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
     m6.admit = True
     m6.arrays.append(SchemaArray("ids", 0, 4, 2, 2, False, False))
     m6.out_kinds.append(4)
@@ -40187,6 +40818,7 @@ def _estimator_42() -> SchemaEstimator:
     m7.out_dtypes.append(3)
     m7.out_ranks.append(-3)
     m7.out_blocks.append(-1)
+    m7.out_roles.append(0)
     m7.admit = True
     m7.arrays.append(SchemaArray("total", 0, 1, 1, 1, False, False))
     m7.out_kinds.append(4)
@@ -40203,6 +40835,7 @@ def _estimator_42() -> SchemaEstimator:
     m8.out_dtypes.append(-1)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.out_roles.append(0)
     m8.admit = True
     m8.arrays.append(SchemaArray("prefix", 0, 1, 1, 1, True, False))
     m8.out_kinds.append(8)
@@ -40219,6 +40852,7 @@ def _estimator_42() -> SchemaEstimator:
     m9.out_dtypes.append(1)
     m9.out_ranks.append(-3)
     m9.out_blocks.append(-1)
+    m9.out_roles.append(0)
     m9.admit = True
     m9.arrays.append(SchemaArray("ids", 0, 4, 2, 2, False, False))
     m9.out_kinds.append(4)
@@ -40235,6 +40869,7 @@ def _estimator_42() -> SchemaEstimator:
     m10.out_dtypes.append(-1)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.out_roles.append(0)
     m10.admit = True
     m10.arrays.append(SchemaArray("gradient", 0, 1, 1, 1, False, False))
     m10.out_kinds.append(8)
@@ -40261,6 +40896,7 @@ def _estimator_42() -> SchemaEstimator:
     m11.out_dtypes.append(0)
     m11.out_ranks.append(-3)
     m11.out_blocks.append(-1)
+    m11.out_roles.append(0)
     m11.admit = True
     m11.out_kinds.append(4)
     m11.out_state_index.append(-1)
@@ -40280,6 +40916,8 @@ def _estimator_42() -> SchemaEstimator:
     m12.out_dtypes.append(5)
     m12.out_ranks.append(-3)
     m12.out_blocks.append(-1)
+    m12.out_roles.append(0)
+    m12.out_roles.append(0)
     m12.admit = True
     m12.out_kinds.append(4)
     m12.out_state_index.append(-1)
@@ -40305,6 +40943,8 @@ def _estimator_42() -> SchemaEstimator:
     m13.out_dtypes.append(5)
     m13.out_ranks.append(-3)
     m13.out_blocks.append(-1)
+    m13.out_roles.append(0)
+    m13.out_roles.append(0)
     m13.admit = True
     m13.out_kinds.append(4)
     m13.out_state_index.append(-1)
@@ -40340,6 +40980,7 @@ def _estimator_42() -> SchemaEstimator:
     m14.out_dtypes.append(5)
     m14.out_ranks.append(-3)
     m14.out_blocks.append(-1)
+    m14.out_roles.append(0)
     m14.admit = True
     m14.out_kinds.append(4)
     m14.out_state_index.append(-1)
@@ -40355,6 +40996,7 @@ def _estimator_42() -> SchemaEstimator:
     m15.out_dtypes.append(-1)
     m15.out_ranks.append(0)
     m15.out_blocks.append(-1)
+    m15.out_roles.append(0)
     m15.admit = True
     m15.out_kinds.append(8)
     m15.out_state_index.append(-1)
@@ -40392,6 +41034,7 @@ def _estimator_43() -> SchemaEstimator:
     e.fixed_index.append(1)
     e.fixed_value.append(1.0)
     e.constructs = 42
+    e.drops_values = False
     # checkpoint
     var p0 = SchemaParam("checkpoint", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -40404,6 +41047,7 @@ def _estimator_43() -> SchemaEstimator:
     p0.kind_texts[7] = String(SCHEMA_TEXT_PARALLELBYTELANGUAGEMODELTRAINERFROMCHECKPOINT_CHECKPOINT_KIND7)
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 11
+    p0.json_text = True
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -40476,6 +41120,7 @@ def _estimator_44() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
     e.admit = String("core/cross_vendor_member.mojo cross_vendor_member_v2")
+    e.drops_values = False
     # state
     var p0 = SchemaParam("state", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -40541,6 +41186,7 @@ def _estimator_44() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_WORKER_ADDRESS_KIND7)
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 28
+    p3.json_text = True
     p3.required = True
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -40721,6 +41367,7 @@ def _estimator_44() -> SchemaEstimator:
     p15.kind_texts[7] = String(SCHEMA_TEXT_WORKER_EXPECTED_COMMITS_KIND7)
     p15.pack = SCHEMA_PACK_WORD
     p15.index = 33
+    p15.json_text = True
     p15.stage = SCHEMA_STAGE_CONSTRUCT
     p15.value_stage = SCHEMA_STAGE_CONSTRUCT
     p15.hook = 19
@@ -40766,6 +41413,7 @@ def _estimator_44() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(4)
     m0.out_state_index.append(-1)
@@ -40841,6 +41489,22 @@ def _estimator_44() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.out_kinds.append(4)
     m1.out_state_index.append(-1)
@@ -40961,6 +41625,8 @@ def _estimator_45() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 2)
     c0.texts.append("csp_space")
     e.conds.append(c0^)
@@ -41239,12 +41905,15 @@ def _estimator_45() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 513, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 535, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 1, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var a0 = SchemaAttribute("filters_", 0, 64, 0, 2, 0)
@@ -41279,6 +41948,8 @@ def _estimator_46() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(9)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 1)
     c0.texts.append("csp_space")
     e.conds.append(c0^)
@@ -41502,12 +42173,15 @@ def _estimator_46() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 513, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 515, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 1, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var a0 = SchemaAttribute("filters_", 0, 64, 0, 2, 0)
@@ -41545,6 +42219,8 @@ def _estimator_47() -> SchemaEstimator:
     e.fixed_value.append(-2.0)
     e.fixed_index.append(9)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # nfilter
     var p0 = SchemaParam("nfilter", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 4.0, String(""))
@@ -41648,9 +42324,11 @@ def _estimator_47() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 513, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 535, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var a0 = SchemaAttribute("filters_", 0, 64, 0, 2, 0)
@@ -41673,6 +42351,8 @@ def _estimator_48() -> SchemaEstimator:
     e.finish = 7
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_NOT_EQUALS, 14)
     c0.numbers.append(-1.0)
     e.conds.append(c0^)
@@ -42090,6 +42770,7 @@ def _estimator_48() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 1, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
@@ -42114,6 +42795,8 @@ def _estimator_49() -> SchemaEstimator:
     e.finish = 7
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_NOT_EQUALS, 14)
     c0.numbers.append(-1.0)
     e.conds.append(c0^)
@@ -42531,12 +43214,15 @@ def _estimator_49() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 1, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("decision_function", 6, 0, 1, 1, 1, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
@@ -42565,6 +43251,8 @@ def _estimator_50() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 1)
     c0.texts.append("randomized")
     e.conds.append(c0^)
@@ -42766,17 +43454,20 @@ def _estimator_50() -> SchemaEstimator:
     m0.sparse_sorted = True
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 2
     m1.sparse_form = 1
     m1.sparse_hook = 2
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 2
     m2.sparse_form = 1
     m2.sparse_hook = 1
     m2.sparse_sorted = True
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 4097, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 3
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -42826,6 +43517,8 @@ def _estimator_51() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(5)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 1)
     c0.texts.append("randomized")
     e.conds.append(c0^)
@@ -43016,17 +43709,20 @@ def _estimator_51() -> SchemaEstimator:
     m0.sparse_sorted = True
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 2
     m1.sparse_form = 1
     m1.sparse_hook = 2
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 2
     m2.sparse_form = 1
     m2.sparse_hook = 1
     m2.sparse_sorted = True
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 4097, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 3
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -43066,6 +43762,8 @@ def _estimator_52() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # bandwidth
     var p0 = SchemaParam("bandwidth", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
@@ -43246,6 +43944,7 @@ def _estimator_52() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("score_samples", 13, 0, 4097, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 4097, 2, 1, 0)
@@ -43272,6 +43971,7 @@ def _estimator_52() -> SchemaEstimator:
     m3_p1.stage = SCHEMA_STAGE_CALL
     m3_p1.value_stage = SCHEMA_STAGE_CALL
     m3.params.append(m3_p1^)
+    m3.shape_form = 2
     m3.size_rule = -1
     e.methods.append(m3^)
     var a0 = SchemaAttribute("n_samples_fit_", 3, 0, 3, 0, 3)
@@ -43289,6 +43989,8 @@ def _estimator_53() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 2)
     c0.texts.append("rbc")
     e.conds.append(c0^)
@@ -43489,9 +44191,11 @@ def _estimator_53() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_predict", 3, 4, 9, 1, 2, 2)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 2)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var a0 = SchemaAttribute("labels_", 0, 64, 0, 1, 2)
@@ -43521,6 +44225,8 @@ def _estimator_54() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(10)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 1)
     c0.texts.append("svd")
     e.conds.append(c0^)
@@ -43738,30 +44444,37 @@ def _estimator_54() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_log_proba", 4, 0, 1, 1, 0, 0)
     m3.query = 1
+    m3.shape_form = 2
     m3.sparse_rule = 0
     m3.size_rule = 0
     m3.size_op = 5
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_joint_log_proba", 4, 0, 1, 1, 0, 0)
     m4.query = 2
+    m4.shape_form = 2
     m4.sparse_rule = 0
     m4.size_rule = 0
     m4.size_op = 5
     e.methods.append(m4^)
     var m5 = SchemaMethod("decision_function", 6, 0, 1, 1, 0, 0)
+    m5.shape_form = 2
     m5.sparse_rule = 0
     e.methods.append(m5^)
     var m6 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m6.shape_form = 2
     m6.sparse_rule = 0
     e.methods.append(m6^)
     var m7 = SchemaMethod("fit_transform", 3, 9, 23, 1, 0, 0)
+    m7.shape_form = 2
     m7.sparse_rule = 0
     e.methods.append(m7^)
     var m8 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
@@ -43820,6 +44533,8 @@ def _estimator_55() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.fixed_index.append(10)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 2)
     c0.texts.append("svd")
     e.conds.append(c0^)
@@ -43998,24 +44713,29 @@ def _estimator_55() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_log_proba", 4, 0, 1, 1, 0, 0)
     m3.query = 1
+    m3.shape_form = 2
     m3.sparse_rule = 0
     m3.size_rule = 0
     m3.size_op = 5
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_joint_log_proba", 4, 0, 1, 1, 0, 0)
     m4.query = 2
+    m4.shape_form = 2
     m4.sparse_rule = 0
     m4.size_rule = 0
     m4.size_op = 5
     e.methods.append(m4^)
     var m5 = SchemaMethod("decision_function", 6, 0, 1, 1, 0, 0)
+    m5.shape_form = 2
     m5.sparse_rule = 0
     e.methods.append(m5^)
     var m6 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
@@ -44047,6 +44767,8 @@ def _estimator_56() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
+    e.drops_values = False
+    e.tree_params = False
     # estimator
     var p0 = SchemaParam("estimator", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -44183,9 +44905,11 @@ def _estimator_56() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 1, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 7, 0, 31, 2, 1, 0)
@@ -44221,6 +44945,8 @@ def _estimator_57() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
+    e.drops_values = False
+    e.tree_params = False
     # estimator
     var p0 = SchemaParam("estimator", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -44357,6 +45083,7 @@ def _estimator_57() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 1, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
@@ -44388,6 +45115,8 @@ def _estimator_58() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
+    e.drops_values = False
+    e.tree_params = False
     # estimator
     var p0 = SchemaParam("estimator", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -44472,12 +45201,15 @@ def _estimator_58() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("decision_function", 6, 0, 1, 1, 1, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 1, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m3.shape_form = 1
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("score", 7, 0, 31, 2, 1, 0)
@@ -44508,6 +45240,8 @@ def _estimator_59() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
+    e.drops_values = False
+    e.tree_params = False
     # estimator
     var p0 = SchemaParam("estimator", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -44592,6 +45326,7 @@ def _estimator_59() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
@@ -44618,6 +45353,7 @@ def _estimator_60() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
+    e.drops_values = False
     var c0 = SchemaCond(SCHEMA_COND_NONE, 2)
     e.conds.append(c0^)
     # estimator
@@ -44753,15 +45489,19 @@ def _estimator_60() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 1, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("decision_function", 6, 0, 1, 1, 1, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m4.shape_form = 2
     m4.sparse_rule = 0
     e.methods.append(m4^)
     var m5 = SchemaMethod("score", 7, 0, 2071, 2, 1, 0)
@@ -44804,6 +45544,7 @@ def _estimator_61() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
+    e.drops_values = False
     var c0 = SchemaCond(SCHEMA_COND_NONE, 3)
     e.conds.append(c0^)
     # estimator
@@ -44958,15 +45699,19 @@ def _estimator_61() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 1, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("decision_function", 6, 0, 1, 1, 1, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m4.shape_form = 2
     m4.sparse_rule = 0
     e.methods.append(m4^)
     var m5 = SchemaMethod("score", 7, 0, 2071, 2, 1, 0)
@@ -45011,6 +45756,8 @@ def _estimator_62() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(14.0)
+    e.drops_values = False
+    e.tree_params = False
     # estimator
     var p0 = SchemaParam("estimator", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -45095,21 +45842,26 @@ def _estimator_62() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("decision_function", 6, 0, 1, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("score", 7, 0, 3, 2, 1, 0)
     m4.sparse_rule = 0
     e.methods.append(m4^)
     var m5 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m5.shape_form = 2
     m5.sparse_rule = 0
     e.methods.append(m5^)
     var m6 = SchemaMethod("fit_transform", 3, 9, 11, 1, 0, 0)
+    m6.shape_form = 2
     m6.sparse_rule = 0
     e.methods.append(m6^)
     var m7 = SchemaMethod("get_support", 4, 0, 256, 3, 4, 0)
@@ -45118,6 +45870,9 @@ def _estimator_62() -> SchemaEstimator:
     m7.out_dtypes.append(4)
     m7.out_ranks.append(1)
     m7.out_blocks.append(85)
+    m7.out_roles.append(0)
+    m7.flag_names.append("indices")
+    m7.flag_methods.append(8)
     m7.size_rule = -1
     e.methods.append(m7^)
     var m8 = SchemaMethod("get_support_indices", 4, 0, 256, 3, 3, 0)
@@ -45126,6 +45881,7 @@ def _estimator_62() -> SchemaEstimator:
     m8.out_dtypes.append(3)
     m8.out_ranks.append(1)
     m8.out_blocks.append(86)
+    m8.out_roles.append(0)
     m8.size_rule = -1
     e.methods.append(m8^)
     var m9 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -45169,6 +45925,8 @@ def _estimator_63() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(16.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 6)
     c0.texts.append("constant")
     e.conds.append(c0^)
@@ -45407,6 +46165,7 @@ def _estimator_63() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -45422,6 +46181,7 @@ def _estimator_63() -> SchemaEstimator:
     m2.names_kind = 7
     e.methods.append(m2^)
     var m3 = SchemaMethod("fit_transform", 3, 9, 2051, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var a0 = SchemaAttribute("n_features_in_", 2, 4, 0, 0, 1)
@@ -45451,6 +46211,8 @@ def _estimator_64() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_NOT_IN, 1)
     c0.texts.append("hard")
     e.conds.append(c0^)
@@ -45563,11 +46325,13 @@ def _estimator_64() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 1, 0)
     m2.available_when = 0
     m2.available_text = String(SCHEMA_TEXT_VOTINGCLASSIFIER_METHOD_PREDICT_PROBA_UNAVAILABLE)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 7, 0, 31, 2, 1, 0)
@@ -45575,9 +46339,11 @@ def _estimator_64() -> SchemaEstimator:
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("transform", 9, 0, 1, 1, 1, 0)
+    m4.shape_form = 2
     m4.sparse_rule = 0
     e.methods.append(m4^)
     var m5 = SchemaMethod("fit_transform", 3, 9, 31, 1, 1, 0)
+    m5.shape_form = 2
     m5.sparse_rule = 0
     e.methods.append(m5^)
     var m6 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -45614,6 +46380,8 @@ def _estimator_65() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -45696,6 +46464,7 @@ def _estimator_65() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 1, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
@@ -45703,9 +46472,11 @@ def _estimator_65() -> SchemaEstimator:
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("transform", 9, 0, 1, 1, 1, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("fit_transform", 3, 9, 11, 1, 1, 0)
+    m4.shape_form = 2
     m4.sparse_rule = 0
     e.methods.append(m4^)
     var m5 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -45738,6 +46509,8 @@ def _estimator_66() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -45875,9 +46648,11 @@ def _estimator_66() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 3, 1)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 1, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 7, 0, 31, 2, 1, 0)
@@ -45885,6 +46660,7 @@ def _estimator_66() -> SchemaEstimator:
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("transform", 9, 0, 1, 1, 1, 0)
+    m4.shape_form = 2
     m4.sparse_rule = 0
     e.methods.append(m4^)
     var m5 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -45900,6 +46676,7 @@ def _estimator_66() -> SchemaEstimator:
     m5.names_kind = 10
     e.methods.append(m5^)
     var m6 = SchemaMethod("fit_transform", 3, 9, 31, 1, 1, 0)
+    m6.shape_form = 2
     m6.sparse_rule = 0
     e.methods.append(m6^)
     var a0 = SchemaAttribute("classes_", 5, 0, 0, 1, -1)
@@ -45929,6 +46706,8 @@ def _estimator_67() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -46044,6 +46823,7 @@ def _estimator_67() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 1, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
@@ -46051,6 +46831,7 @@ def _estimator_67() -> SchemaEstimator:
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("transform", 9, 0, 1, 1, 1, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -46066,6 +46847,7 @@ def _estimator_67() -> SchemaEstimator:
     m4.names_kind = 10
     e.methods.append(m4^)
     var m5 = SchemaMethod("fit_transform", 3, 9, 11, 1, 1, 0)
+    m5.shape_form = 2
     m5.sparse_rule = 0
     e.methods.append(m5^)
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
@@ -46093,6 +46875,8 @@ def _estimator_68() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -46164,9 +46948,11 @@ def _estimator_68() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 1, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 7, 0, 31, 2, 1, 0)
@@ -46189,6 +46975,8 @@ def _estimator_69() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -46305,9 +47093,11 @@ def _estimator_69() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 1, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 7, 0, 31, 2, 1, 0)
@@ -46330,6 +47120,8 @@ def _estimator_70() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -46390,6 +47182,7 @@ def _estimator_70() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 1, 0)
+    m1.shape_form = 3
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
@@ -46410,6 +47203,8 @@ def _estimator_71() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
     e.devices = 3
     e.modes = 3
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -46470,9 +47265,11 @@ def _estimator_71() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 3, 0)
+    m1.shape_form = 3
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 1, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 7, 0, 31, 2, 1, 0)
@@ -46497,6 +47294,8 @@ def _estimator_72() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # model
     var p0 = SchemaParam("model", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -46699,6 +47498,7 @@ def _estimator_72() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("X", 0, 15, 2, 2, False, False))
     m0.out_kinds.append(4)
@@ -46728,6 +47528,7 @@ def _estimator_72() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("X", 0, 15, 2, 2, False, False))
     m1.out_kinds.append(4)
@@ -46744,6 +47545,7 @@ def _estimator_72() -> SchemaEstimator:
     m2.out_dtypes.append(-1)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(8)
     m2.out_state_index.append(-1)
@@ -46772,6 +47574,8 @@ def _estimator_73() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # model
     var p0 = SchemaParam("model", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -46896,6 +47700,7 @@ def _estimator_73() -> SchemaEstimator:
     m0.out_dtypes.append(1)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("X", 0, 15, 2, 2, False, False))
     m0.out_kinds.append(4)
@@ -46925,6 +47730,8 @@ def _estimator_74() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # model
     var p0 = SchemaParam("model", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -47023,6 +47830,7 @@ def _estimator_74() -> SchemaEstimator:
     m0.out_dtypes.append(1)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("X", 0, 15, 2, 2, False, False))
     m0.out_kinds.append(4)
@@ -47052,6 +47860,8 @@ def _estimator_75() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     # model_file
     var p0 = SchemaParam("model_file", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -47280,6 +48090,7 @@ def _estimator_75() -> SchemaEstimator:
     m0_p13.stage = SCHEMA_STAGE_CALL
     m0_p13.value_stage = SCHEMA_STAGE_CALL
     m0.params.append(m0_p13^)
+    m0.shape_form = 2
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var a0 = SchemaAttribute("n_features_in_", 2, 4, 0, 0, 1)
@@ -47352,6 +48163,8 @@ def _estimator_76() -> SchemaEstimator:
     e.fixed_slot_index.append(20)
     e.fixed_slot_value.append(1)
     e.fit_options = 2
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -47694,9 +48507,11 @@ def _estimator_76() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 7, 0, 31, 2, 1, 0)
@@ -47705,6 +48520,7 @@ def _estimator_76() -> SchemaEstimator:
     e.methods.append(m3^)
     var m4 = SchemaMethod("apply", 4, 0, 1, 1, 2, 0)
     m4.query = 76
+    m4.shape_form = 3
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -47714,6 +48530,7 @@ def _estimator_76() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(2)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -47727,6 +48544,8 @@ def _estimator_76() -> SchemaEstimator:
     m6.out_dtypes.append(2)
     m6.out_ranks.append(2)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
     m6.sparse_rule = 0
     m6.size_rule = -1
     e.methods.append(m6^)
@@ -47790,6 +48609,8 @@ def _estimator_77() -> SchemaEstimator:
     e.fixed_slot_value.append(0)
     e.fixed_slot_index.append(20)
     e.fixed_slot_value.append(1)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -48118,6 +48939,7 @@ def _estimator_77() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
@@ -48126,6 +48948,7 @@ def _estimator_77() -> SchemaEstimator:
     e.methods.append(m2^)
     var m3 = SchemaMethod("apply", 4, 0, 1, 1, 2, 0)
     m3.query = 76
+    m3.shape_form = 3
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -48135,6 +48958,7 @@ def _estimator_77() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(2)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -48148,6 +48972,8 @@ def _estimator_77() -> SchemaEstimator:
     m5.out_dtypes.append(2)
     m5.out_ranks.append(2)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -48170,6 +48996,8 @@ def _estimator_78() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # nlat
     var p0 = SchemaParam("nlat", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -48330,6 +49158,7 @@ def _estimator_78() -> SchemaEstimator:
     m0_p0.stage = SCHEMA_STAGE_CALL
     m0_p0.value_stage = SCHEMA_STAGE_CALL
     m0.params.append(m0_p0^)
+    m0.shape_form = 2
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var a0 = SchemaAttribute("nlat", 2, 4, 0, 0, 1)
@@ -48368,6 +49197,8 @@ def _estimator_79() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # nlat
     var p0 = SchemaParam("nlat", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -48528,6 +49359,7 @@ def _estimator_79() -> SchemaEstimator:
     m0_p0.stage = SCHEMA_STAGE_CALL
     m0_p0.value_stage = SCHEMA_STAGE_CALL
     m0.params.append(m0_p0^)
+    m0.shape_form = 2
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var a0 = SchemaAttribute("nlat", 2, 4, 0, 0, 1)
@@ -48566,6 +49398,8 @@ def _estimator_80() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # nlat
     var p0 = SchemaParam("nlat", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -48726,6 +49560,7 @@ def _estimator_80() -> SchemaEstimator:
     m0_p0.stage = SCHEMA_STAGE_CALL
     m0_p0.value_stage = SCHEMA_STAGE_CALL
     m0.params.append(m0_p0^)
+    m0.shape_form = 2
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var a0 = SchemaAttribute("nlat", 2, 4, 0, 0, 1)
@@ -48764,6 +49599,8 @@ def _estimator_81() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     # nlat
     var p0 = SchemaParam("nlat", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -48924,6 +49761,7 @@ def _estimator_81() -> SchemaEstimator:
     m0_p0.stage = SCHEMA_STAGE_CALL
     m0_p0.value_stage = SCHEMA_STAGE_CALL
     m0.params.append(m0_p0^)
+    m0.shape_form = 2
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var a0 = SchemaAttribute("nlat", 2, 4, 0, 0, 1)
@@ -48964,6 +49802,8 @@ def _estimator_82() -> SchemaEstimator:
     e.fixture = 5
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -49142,6 +49982,7 @@ def _estimator_82() -> SchemaEstimator:
     m1_p0.value_stage = SCHEMA_STAGE_CALL
     m1_p0.text_read = 1
     m1.params.append(m1_p0^)
+    m1.shape_form = 2
     m1.size_rule = -1
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 320, 1, 0, 0)
@@ -49177,6 +50018,7 @@ def _estimator_82() -> SchemaEstimator:
     m2_p1.value_stage = SCHEMA_STAGE_CALL
     m2_p1.text_read = 1
     m2.params.append(m2_p1^)
+    m2.shape_form = 2
     e.methods.append(m2^)
     var a0 = SchemaAttribute("params_", 0, 66, 0, 2, 0)
     e.attributes.append(a0^)
@@ -49247,6 +50089,8 @@ def _estimator_83() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(2)
     e.fixed_value.append(-1.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -49418,6 +50262,7 @@ def _estimator_83() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_CALL
     m1_p1.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p1^)
+    m1.shape_form = 2
     m1.defined_in = String("AutoTheta")
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
@@ -49463,6 +50308,7 @@ def _estimator_83() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_FIT
     m2_p2.value_stage = SCHEMA_STAGE_FIT
     m2.params.append(m2_p2^)
+    m2.shape_form = 2
     m2.defined_in = String("AutoTheta")
     e.methods.append(m2^)
     var a0 = SchemaAttribute("info_", 0, 65, 0, 2, 0)
@@ -49488,6 +50334,8 @@ def _estimator_84() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(2)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -49658,6 +50506,7 @@ def _estimator_84() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_CALL
     m1_p1.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p1^)
+    m1.shape_form = 2
     m1.defined_in = String("AutoTheta")
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
@@ -49703,6 +50552,7 @@ def _estimator_84() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_FIT
     m2_p2.value_stage = SCHEMA_STAGE_FIT
     m2.params.append(m2_p2^)
+    m2.shape_form = 2
     m2.defined_in = String("AutoTheta")
     m2.missing_y = String(SCHEMA_TEXT_THETA_FORECAST_MISSING_Y)
     e.methods.append(m2^)
@@ -49729,6 +50579,8 @@ def _estimator_85() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(2)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -49899,6 +50751,7 @@ def _estimator_85() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_CALL
     m1_p1.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p1^)
+    m1.shape_form = 2
     m1.defined_in = String("AutoTheta")
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
@@ -49944,6 +50797,7 @@ def _estimator_85() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_FIT
     m2_p2.value_stage = SCHEMA_STAGE_FIT
     m2.params.append(m2_p2^)
+    m2.shape_form = 2
     m2.defined_in = String("AutoTheta")
     m2.missing_y = String(SCHEMA_TEXT_OPTIMIZEDTHETA_FORECAST_MISSING_Y)
     e.methods.append(m2^)
@@ -49970,6 +50824,8 @@ def _estimator_86() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(2)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -50140,6 +50996,7 @@ def _estimator_86() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_CALL
     m1_p1.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p1^)
+    m1.shape_form = 2
     m1.defined_in = String("AutoTheta")
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
@@ -50185,6 +51042,7 @@ def _estimator_86() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_FIT
     m2_p2.value_stage = SCHEMA_STAGE_FIT
     m2.params.append(m2_p2^)
+    m2.shape_form = 2
     m2.defined_in = String("AutoTheta")
     m2.missing_y = String(SCHEMA_TEXT_DYNAMICTHETA_FORECAST_MISSING_Y)
     e.methods.append(m2^)
@@ -50211,6 +51069,8 @@ def _estimator_87() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(2)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -50381,6 +51241,7 @@ def _estimator_87() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_CALL
     m1_p1.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p1^)
+    m1.shape_form = 2
     m1.defined_in = String("AutoTheta")
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
@@ -50426,6 +51287,7 @@ def _estimator_87() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_FIT
     m2_p2.value_stage = SCHEMA_STAGE_FIT
     m2.params.append(m2_p2^)
+    m2.shape_form = 2
     m2.defined_in = String("AutoTheta")
     m2.missing_y = String(SCHEMA_TEXT_DYNAMICOPTIMIZEDTHETA_FORECAST_MISSING_Y)
     e.methods.append(m2^)
@@ -50450,6 +51312,8 @@ def _estimator_88() -> SchemaEstimator:
     e.fixture = 5
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -50617,6 +51481,7 @@ def _estimator_88() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_CALL
     m1_p1.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p1^)
+    m1.shape_form = 2
     m1.defined_in = String("ETS")
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
@@ -50662,6 +51527,7 @@ def _estimator_88() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_FIT
     m2_p2.value_stage = SCHEMA_STAGE_FIT
     m2.params.append(m2_p2^)
+    m2.shape_form = 2
     m2.defined_in = String("ETS")
     e.methods.append(m2^)
     var a0 = SchemaAttribute("info_", 0, 65, 0, 2, 0)
@@ -50687,6 +51553,8 @@ def _estimator_89() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(5)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -50832,6 +51700,7 @@ def _estimator_89() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_CALL
     m1_p1.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p1^)
+    m1.shape_form = 2
     m1.defined_in = String("ETS")
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
@@ -50877,6 +51746,7 @@ def _estimator_89() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_FIT
     m2_p2.value_stage = SCHEMA_STAGE_FIT
     m2.params.append(m2_p2^)
+    m2.shape_form = 2
     m2.defined_in = String("ETS")
     m2.missing_y = String(SCHEMA_TEXT_DAMPEDETS_FORECAST_MISSING_Y)
     e.methods.append(m2^)
@@ -50896,6 +51766,8 @@ def _estimator_90() -> SchemaEstimator:
     e.fixture = 5
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # alias
     var p0 = SchemaParam("alias", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -50951,6 +51823,7 @@ def _estimator_90() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_CALL
     m1_p1.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p1^)
+    m1.shape_form = 2
     m1.defined_in = String("_Croston")
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
@@ -50992,6 +51865,7 @@ def _estimator_90() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_FIT
     m2_p2.value_stage = SCHEMA_STAGE_FIT
     m2.params.append(m2_p2^)
+    m2.shape_form = 2
     m2.defined_in = String("_Croston")
     m2.missing_y = String(SCHEMA_TEXT_CROSTONCLASSIC_FORECAST_MISSING_Y)
     e.methods.append(m2^)
@@ -51009,6 +51883,8 @@ def _estimator_91() -> SchemaEstimator:
     e.fixture = 5
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # alias
     var p0 = SchemaParam("alias", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -51064,6 +51940,7 @@ def _estimator_91() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_CALL
     m1_p1.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p1^)
+    m1.shape_form = 2
     m1.defined_in = String("_Croston")
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
@@ -51105,6 +51982,7 @@ def _estimator_91() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_FIT
     m2_p2.value_stage = SCHEMA_STAGE_FIT
     m2.params.append(m2_p2^)
+    m2.shape_form = 2
     m2.defined_in = String("_Croston")
     m2.missing_y = String(SCHEMA_TEXT_CROSTONOPTIMIZED_FORECAST_MISSING_Y)
     e.methods.append(m2^)
@@ -51122,6 +52000,8 @@ def _estimator_92() -> SchemaEstimator:
     e.fixture = 5
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # alias
     var p0 = SchemaParam("alias", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -51177,6 +52057,7 @@ def _estimator_92() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_CALL
     m1_p1.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p1^)
+    m1.shape_form = 2
     m1.defined_in = String("_Croston")
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
@@ -51218,6 +52099,7 @@ def _estimator_92() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_FIT
     m2_p2.value_stage = SCHEMA_STAGE_FIT
     m2.params.append(m2_p2^)
+    m2.shape_form = 2
     m2.defined_in = String("_Croston")
     m2.missing_y = String(SCHEMA_TEXT_CROSTONSBA_FORECAST_MISSING_Y)
     e.methods.append(m2^)
@@ -51235,6 +52117,8 @@ def _estimator_93() -> SchemaEstimator:
     e.fixture = 5
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -51472,6 +52356,7 @@ def _estimator_93() -> SchemaEstimator:
     m1_p3.value_stage = SCHEMA_STAGE_CALL
     m1_p3.text_read = 1
     m1.params.append(m1_p3^)
+    m1.shape_form = 2
     e.methods.append(m1^)
     var m2 = SchemaMethod("simulate", 4, 0, 256, 1, 0, 0)
     m2.query = 1
@@ -51545,6 +52430,8 @@ def _estimator_93() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(2)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
     var a0 = SchemaAttribute("params_", 0, 65, 0, 2, 0)
@@ -51568,6 +52455,8 @@ def _estimator_94() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
     e.aux_lent = True
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -51704,6 +52593,7 @@ def _estimator_94() -> SchemaEstimator:
     m1_p0.value_stage = SCHEMA_STAGE_CALL
     m1_p0.text_read = 1
     m1.params.append(m1_p0^)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     m1.defined_in = String("VARResults")
     e.methods.append(m1^)
@@ -51746,6 +52636,8 @@ def _estimator_95() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
     e.aux_lent = True
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -52005,6 +52897,8 @@ def _estimator_96() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(6.0)
     e.aux_lent = True
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -52190,6 +53084,7 @@ def _estimator_96() -> SchemaEstimator:
     m1_p2.stage = SCHEMA_STAGE_CALL
     m1_p2.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p2^)
+    m1.shape_form = 2
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 4, 0, 256, 1, 0, 0)
     m2.query = 1
@@ -52225,6 +53120,7 @@ def _estimator_96() -> SchemaEstimator:
     m2_p1.stage = SCHEMA_STAGE_CALL
     m2_p1.value_stage = SCHEMA_STAGE_CALL
     m2.params.append(m2_p1^)
+    m2.shape_form = 2
     m2.size_rule = -1
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 4, 0, 256, 1, 0, 0)
@@ -52245,6 +53141,7 @@ def _estimator_96() -> SchemaEstimator:
     m3_p0.stage = SCHEMA_STAGE_CALL
     m3_p0.value_stage = SCHEMA_STAGE_CALL
     m3.params.append(m3_p0^)
+    m3.shape_form = 1
     m3.size_rule = -1
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_level", 4, 0, 256, 1, 0, 0)
@@ -52265,6 +53162,7 @@ def _estimator_96() -> SchemaEstimator:
     m4_p0.stage = SCHEMA_STAGE_CALL
     m4_p0.value_stage = SCHEMA_STAGE_CALL
     m4.params.append(m4_p0^)
+    m4.shape_form = 2
     m4.size_rule = -1
     e.methods.append(m4^)
     var m5 = SchemaMethod("get_trend", 4, 0, 256, 1, 0, 0)
@@ -52285,6 +53183,7 @@ def _estimator_96() -> SchemaEstimator:
     m5_p0.stage = SCHEMA_STAGE_CALL
     m5_p0.value_stage = SCHEMA_STAGE_CALL
     m5.params.append(m5_p0^)
+    m5.shape_form = 2
     m5.size_rule = -1
     e.methods.append(m5^)
     var m6 = SchemaMethod("get_season", 4, 0, 256, 1, 0, 0)
@@ -52305,6 +53204,7 @@ def _estimator_96() -> SchemaEstimator:
     m6_p0.stage = SCHEMA_STAGE_CALL
     m6_p0.value_stage = SCHEMA_STAGE_CALL
     m6.params.append(m6_p0^)
+    m6.shape_form = 2
     m6.size_rule = -1
     e.methods.append(m6^)
     var a0 = SchemaAttribute("level_", 0, 65, 0, 2, 0)
@@ -52338,6 +53238,8 @@ def _estimator_97() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(7.0)
     e.aux_lent = True
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -52896,6 +53798,7 @@ def _estimator_97() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_CALL
     m2_p2.value_stage = SCHEMA_STAGE_CALL
     m2.params.append(m2_p2^)
+    m2.shape_form = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("forecast", 4, 0, 256, 1, 0, 0)
     m3.query = 1
@@ -52923,6 +53826,7 @@ def _estimator_97() -> SchemaEstimator:
     m3_p1.stage = SCHEMA_STAGE_CALL
     m3_p1.value_stage = SCHEMA_STAGE_CALL
     m3.params.append(m3_p1^)
+    m3.shape_form = 2
     m3.size_rule = -1
     e.methods.append(m3^)
     var a0 = SchemaAttribute("d_", 0, 65, 0, 1, 3)
@@ -52945,6 +53849,8 @@ def _estimator_98() -> SchemaEstimator:
     e.fixture = 9
     e.fixed_index.append(0)
     e.fixed_value.append(8.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -53283,6 +54189,7 @@ def _estimator_98() -> SchemaEstimator:
     m1_p0.text_read = 2
     m1_p0.scalar_as_list = 1
     m1.params.append(m1_p0^)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("add_seasonality", 4, 0, 256, 0, -1, 0)
@@ -53421,6 +54328,8 @@ def _estimator_99() -> SchemaEstimator:
     e.fixed_slot_index.append(6)
     e.fixed_slot_value.append(0)
     e.fit_options = 2
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -53828,9 +54737,11 @@ def _estimator_99() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 7, 0, 31, 2, 1, 0)
@@ -53839,6 +54750,7 @@ def _estimator_99() -> SchemaEstimator:
     e.methods.append(m3^)
     var m4 = SchemaMethod("apply", 4, 0, 1, 1, 2, 0)
     m4.query = 76
+    m4.shape_form = 3
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -53848,6 +54760,7 @@ def _estimator_99() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(2)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -53861,6 +54774,8 @@ def _estimator_99() -> SchemaEstimator:
     m6.out_dtypes.append(2)
     m6.out_ranks.append(2)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
     m6.sparse_rule = 0
     m6.size_rule = -1
     e.methods.append(m6^)
@@ -53922,6 +54837,8 @@ def _estimator_100() -> SchemaEstimator:
     e.fixed_slot_value.append(0)
     e.fixed_slot_index.append(6)
     e.fixed_slot_value.append(0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -54317,6 +55234,7 @@ def _estimator_100() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
@@ -54325,6 +55243,7 @@ def _estimator_100() -> SchemaEstimator:
     e.methods.append(m2^)
     var m3 = SchemaMethod("apply", 4, 0, 1, 1, 2, 0)
     m3.query = 76
+    m3.shape_form = 3
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -54334,6 +55253,7 @@ def _estimator_100() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(2)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -54347,6 +55267,8 @@ def _estimator_100() -> SchemaEstimator:
     m5.out_dtypes.append(2)
     m5.out_ranks.append(2)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -54375,6 +55297,8 @@ def _estimator_101() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -55265,13 +56189,16 @@ def _estimator_101() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 1, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_classes", 4, 0, 1, 1, 3, 0)
     m3.query = 0
+    m3.shape_form = 1
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -55281,6 +56208,7 @@ def _estimator_101() -> SchemaEstimator:
     m4.out_dtypes.append(3)
     m4.out_ranks.append(1)
     m4.out_blocks.append(68)
+    m4.out_roles.append(0)
     m4.size_rule = -1
     e.methods.append(m4^)
     var m5 = SchemaMethod("get_leaf_values", 4, 0, 256, 3, 1, 0)
@@ -55289,6 +56217,7 @@ def _estimator_101() -> SchemaEstimator:
     m5.out_dtypes.append(1)
     m5.out_ranks.append(1)
     m5.out_blocks.append(69)
+    m5.out_roles.append(0)
     m5.size_rule = -1
     e.methods.append(m5^)
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
@@ -55327,6 +56256,8 @@ def _estimator_102() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -55991,12 +56922,15 @@ def _estimator_102() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("decision_function", 6, 0, 1, 1, 0, 0)
+    m3.shape_form = 1
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("score", 7, 0, 31, 2, 1, 0)
@@ -56039,6 +56973,8 @@ def _estimator_103() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -56704,6 +57640,7 @@ def _estimator_103() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
@@ -56742,6 +57679,8 @@ def _estimator_104() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
+    e.drops_values = False
+    e.tree_params = False
     # n_estimators
     var p0 = SchemaParam("n_estimators", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 100.0, String(""))
@@ -56896,13 +57835,16 @@ def _estimator_104() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 1, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_classes", 4, 0, 1, 1, 3, 0)
     m3.query = 0
+    m3.shape_form = 1
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -56912,6 +57854,7 @@ def _estimator_104() -> SchemaEstimator:
     m4.out_dtypes.append(3)
     m4.out_ranks.append(1)
     m4.out_blocks.append(68)
+    m4.out_roles.append(0)
     m4.size_rule = -1
     e.methods.append(m4^)
     var m5 = SchemaMethod("get_leaf_values", 4, 0, 256, 3, 1, 0)
@@ -56920,6 +57863,7 @@ def _estimator_104() -> SchemaEstimator:
     m5.out_dtypes.append(1)
     m5.out_ranks.append(1)
     m5.out_blocks.append(69)
+    m5.out_roles.append(0)
     m5.size_rule = -1
     e.methods.append(m5^)
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
@@ -56956,6 +57900,8 @@ def _estimator_105() -> SchemaEstimator:
     e.fixture = 1
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -57037,13 +57983,16 @@ def _estimator_105() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 1, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_classes", 4, 0, 1, 1, 3, 0)
     m3.query = 0
+    m3.shape_form = 1
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -57053,6 +58002,7 @@ def _estimator_105() -> SchemaEstimator:
     m4.out_dtypes.append(3)
     m4.out_ranks.append(1)
     m4.out_blocks.append(68)
+    m4.out_roles.append(0)
     m4.size_rule = -1
     e.methods.append(m4^)
     var m5 = SchemaMethod("get_leaf_values", 4, 0, 256, 3, 1, 0)
@@ -57061,6 +58011,7 @@ def _estimator_105() -> SchemaEstimator:
     m5.out_dtypes.append(1)
     m5.out_ranks.append(1)
     m5.out_blocks.append(69)
+    m5.out_roles.append(0)
     m5.size_rule = -1
     e.methods.append(m5^)
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
@@ -57096,6 +58047,8 @@ def _estimator_106() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(6.0)
+    e.drops_values = False
+    e.tree_params = False
     # estimator
     var p0 = SchemaParam("estimator", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("GradientBoosting"))
@@ -57185,9 +58138,11 @@ def _estimator_106() -> SchemaEstimator:
     p8.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p8^)
     var m0 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m0.shape_form = 2
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict_proba", 5, 0, 1, 1, 1, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
@@ -57222,6 +58177,8 @@ def _estimator_107() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(6.0)
     e.constructs = 106
+    e.drops_values = False
+    e.tree_params = False
     # path
     var p0 = SchemaParam("path", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -57248,6 +58205,8 @@ def _estimator_108() -> SchemaEstimator:
     e.fixture = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # model
     var p0 = SchemaParam("model", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("spherical"))
@@ -57370,9 +58329,11 @@ def _estimator_108() -> SchemaEstimator:
     m0.missing_y = String(SCHEMA_TEXT_VARIOGRAMMODEL_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("variogram", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("covariance", 9, 0, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var a0 = SchemaAttribute("psill_", 2, 4, 0, 0, 1)
@@ -57403,6 +58364,8 @@ def _estimator_109() -> SchemaEstimator:
     e.fixture = 7
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # variogram_function
     var p0 = SchemaParam("variogram_function", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -57759,6 +58722,8 @@ def _estimator_109() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-2)
     m1.out_blocks.append(70)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     e.methods.append(m1^)
     var a0 = SchemaAttribute("lags", 0, 65, 0, 1, 0)
     e.attributes.append(a0^)
@@ -57799,6 +58764,8 @@ def _estimator_110() -> SchemaEstimator:
     e.fixture = 7
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # variogram_function
     var p0 = SchemaParam("variogram_function", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -58141,6 +59108,8 @@ def _estimator_110() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-2)
     m1.out_blocks.append(70)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     e.methods.append(m1^)
     var a0 = SchemaAttribute("lags", 0, 65, 0, 1, 0)
     e.attributes.append(a0^)
@@ -58181,6 +59150,8 @@ def _estimator_111() -> SchemaEstimator:
     e.fixture = 7
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     # variogram_function
     var p0 = SchemaParam("variogram_function", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -58565,6 +59536,8 @@ def _estimator_111() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-2)
     m1.out_blocks.append(70)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     e.methods.append(m1^)
     var a0 = SchemaAttribute("lags", 0, 65, 0, 1, 0)
     e.attributes.append(a0^)
@@ -58604,6 +59577,8 @@ def _estimator_112() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
+    e.drops_values = False
+    e.tree_params = False
     # variogram_function
     var p0 = SchemaParam("variogram_function", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -59031,6 +60006,8 @@ def _estimator_112() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-2)
     m1.out_blocks.append(70)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     e.methods.append(m1^)
     var a0 = SchemaAttribute("lags", 0, 65, 0, 1, 0)
     e.attributes.append(a0^)
@@ -59074,6 +60051,8 @@ def _estimator_113() -> SchemaEstimator:
     e.finish = 2
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_NONE, 8)
     e.conds.append(c0^)
     var c1 = SchemaCond(SCHEMA_COND_CODES, 3)
@@ -59294,6 +60273,12 @@ def _estimator_113() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
+    m1.flag_names.append("return_std")
+    m1.flag_methods.append(2)
+    m1.flag_names.append("return_cov")
+    m1.flag_methods.append(3)
+    m1.flag_exclusive = String("RuntimeError: mojolearn GaussianProcessRegressor: at most one of return_std or return_cov can be requested (scikit-learn's rule)")
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_std", 12, 0, 1, 1, 0, 0)
@@ -59305,6 +60290,8 @@ def _estimator_113() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(1)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_cov", 4, 0, 1, 1, 0, 0)
@@ -59317,6 +60304,8 @@ def _estimator_113() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(1)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -59357,6 +60346,7 @@ def _estimator_113() -> SchemaEstimator:
     m4_p1.stage = SCHEMA_STAGE_CALL
     m4_p1.value_stage = SCHEMA_STAGE_CALL
     m4.params.append(m4_p1^)
+    m4.shape_form = 2
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -59407,6 +60397,8 @@ def _estimator_113() -> SchemaEstimator:
     m5.out_dtypes.append(1)
     m5.out_ranks.append(1)
     m5.out_blocks.append(77)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
     m5.size_rule = -1
     e.methods.append(m5^)
     var m6 = SchemaMethod("score", 7, 0, 3, 2, 1, 0)
@@ -59454,6 +60446,8 @@ def _estimator_114() -> SchemaEstimator:
     e.finish = 2
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -59654,9 +60648,11 @@ def _estimator_114() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 1, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("latent_mean_and_variance", 4, 0, 1, 1, 0, 0)
@@ -59669,6 +60665,8 @@ def _estimator_114() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(1)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -59708,6 +60706,7 @@ def _estimator_114() -> SchemaEstimator:
     m4.out_dtypes.append(1)
     m4.out_ranks.append(1)
     m4.out_blocks.append(76)
+    m4.out_roles.append(0)
     m4.size_rule = -1
     e.methods.append(m4^)
     var m5 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
@@ -59769,6 +60768,8 @@ def _estimator_115() -> SchemaEstimator:
     e.finish = 1
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # constant_value
     var p0 = SchemaParam("constant_value", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
@@ -59812,6 +60813,8 @@ def _estimator_116() -> SchemaEstimator:
     e.finish = 1
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     # noise_level
     var p0 = SchemaParam("noise_level", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
@@ -59855,6 +60858,8 @@ def _estimator_117() -> SchemaEstimator:
     e.finish = 1
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
+    e.drops_values = False
+    e.tree_params = False
     # length_scale
     var p0 = SchemaParam("length_scale", SCHEMA_NUMBER_LIST)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
@@ -59900,6 +60905,8 @@ def _estimator_118() -> SchemaEstimator:
     e.finish = 1
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
+    e.drops_values = False
+    e.tree_params = False
     # length_scale
     var p0 = SchemaParam("length_scale", SCHEMA_NUMBER_LIST)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
@@ -59959,6 +60966,8 @@ def _estimator_119() -> SchemaEstimator:
     e.finish = 1
     e.fixed_index.append(0)
     e.fixed_value.append(6.0)
+    e.drops_values = False
+    e.tree_params = False
     # variance
     var p0 = SchemaParam("variance", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
@@ -60002,6 +61011,8 @@ def _estimator_120() -> SchemaEstimator:
     e.finish = 1
     e.fixed_index.append(0)
     e.fixed_value.append(7.0)
+    e.drops_values = False
+    e.tree_params = False
     # variance
     var p0 = SchemaParam("variance", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
@@ -60045,6 +61056,8 @@ def _estimator_121() -> SchemaEstimator:
     e.finish = 1
     e.fixed_index.append(0)
     e.fixed_value.append(8.0)
+    e.drops_values = False
+    e.tree_params = False
     # k1
     var p0 = SchemaParam("k1", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -60100,6 +61113,8 @@ def _estimator_122() -> SchemaEstimator:
     e.finish = 1
     e.fixed_index.append(0)
     e.fixed_value.append(9.0)
+    e.drops_values = False
+    e.tree_params = False
     # k1
     var p0 = SchemaParam("k1", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -60155,6 +61170,8 @@ def _estimator_123() -> SchemaEstimator:
     e.fixture = 4
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # weight
     var p0 = SchemaParam("weight", SCHEMA_UNION)
     p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
@@ -60318,6 +61335,8 @@ def _estimator_124() -> SchemaEstimator:
     e.fixture = 4
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # max_level
     var p0 = SchemaParam("max_level", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -60425,6 +61444,7 @@ def _estimator_124() -> SchemaEstimator:
     m0.sparse_rule = 1
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_predict", 3, 4, 6147, 1, 2, 2)
+    m1.shape_form = 1
     m1.sparse_rule = 1
     e.methods.append(m1^)
     var a0 = SchemaAttribute("labels_", 0, 64, 0, 1, 2)
@@ -60449,6 +61469,8 @@ def _estimator_125() -> SchemaEstimator:
     e.fixture = 4
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # n_iterations
     var p0 = SchemaParam("n_iterations", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, -1.0, String(""))
@@ -60611,6 +61633,7 @@ def _estimator_125() -> SchemaEstimator:
     m0.sparse_rule = 1
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_predict", 3, 4, 6147, 1, 2, 2)
+    m1.shape_form = 1
     m1.sparse_rule = 1
     e.methods.append(m1^)
     var a0 = SchemaAttribute("labels_", 0, 64, 0, 1, 2)
@@ -60635,6 +61658,8 @@ def _estimator_126() -> SchemaEstimator:
     e.fixture = 4
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     # model
     var p0 = SchemaParam("model", SCHEMA_ENUM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("v1.2"))
@@ -60715,6 +61740,8 @@ def _estimator_127() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 3)
     c0.texts.append("manhattan")
     c0.texts.append("cosine")
@@ -61039,6 +62066,7 @@ def _estimator_127() -> SchemaEstimator:
     m0.sparse_rule = 1
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_predict", 3, 4, 6147, 1, 2, 2)
+    m1.shape_form = 1
     m1.sparse_rule = 1
     e.methods.append(m1^)
     var a0 = SchemaAttribute("labels_", 0, 64, 0, 1, 2)
@@ -61070,6 +62098,8 @@ def _estimator_128() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_NOT_NONE, 10)
     e.conds.append(c0^)
     var c1 = SchemaCond(SCHEMA_COND_ANY, -1)
@@ -61250,6 +62280,7 @@ def _estimator_128() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_predict", 3, 4, 2051, 1, 2, 2)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("approximate_predict", 4, 0, 1, 1, 2, 2)
@@ -61281,6 +62312,8 @@ def _estimator_128() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(1)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(2)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("membership_vector", 9, 0, 1, 1, 0, 0)
@@ -61320,6 +62353,7 @@ def _estimator_128() -> SchemaEstimator:
     m3_p1.stage = SCHEMA_STAGE_CALL
     m3_p1.value_stage = SCHEMA_STAGE_CALL
     m3.params.append(m3_p1^)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -61360,6 +62394,7 @@ def _estimator_128() -> SchemaEstimator:
     m4_p1.stage = SCHEMA_STAGE_CALL
     m4_p1.value_stage = SCHEMA_STAGE_CALL
     m4.params.append(m4_p1^)
+    m4.shape_form = 2
     m4.size_rule = -1
     e.methods.append(m4^)
     var a0 = SchemaAttribute("labels_", 0, 70, 0, 1, 2)
@@ -61393,6 +62428,8 @@ def _estimator_129() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 0)
     c0.texts.append("ward")
     e.conds.append(c0^)
@@ -61667,10 +62704,12 @@ def _estimator_129() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_predict", 3, 4, 1, 1, 2, 2)
+    m1.shape_form = 1
     m1.arrays.append(SchemaArray("connectivity", 0, 65536, 2, 2, True, False))
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 2)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var a0 = SchemaAttribute("labels_", 0, 64, 0, 1, 2)
@@ -61704,6 +62743,8 @@ def _estimator_130() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -62013,15 +63054,19 @@ def _estimator_130() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("score_samples", 13, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("decision_function", 6, 0, 1, 1, 0, 0)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict", 4, 0, 1, 1, 2, 0)
+    m3.shape_form = 1
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("fit_predict", 3, 4, 1, 1, 2, 0)
+    m4.shape_form = 1
     m4.sparse_rule = 0
     e.methods.append(m4^)
     var a0 = SchemaAttribute("offset_", 2, 4, 0, 0, 1)
@@ -62043,6 +63088,8 @@ def _estimator_131() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # kernel
     var p0 = SchemaParam("kernel", SCHEMA_ENUM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rbf"))
@@ -62193,9 +63240,11 @@ def _estimator_131() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -62238,6 +63287,8 @@ def _estimator_132() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.fixed_index.append(1)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # gamma
     var p0 = SchemaParam("gamma", SCHEMA_UNION)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
@@ -62317,9 +63368,11 @@ def _estimator_132() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -62353,6 +63406,8 @@ def _estimator_133() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
     e.devices = 3
     e.modes = 3
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -62474,6 +63529,7 @@ def _estimator_133() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 4097, 1, 0, 0)
+    m1.shape_form = 3
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 4107, 2, 1, 0)
@@ -62502,6 +63558,8 @@ def _estimator_134() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 1)
     c0.texts.append("poly")
     e.conds.append(c0^)
@@ -62911,20 +63969,24 @@ def _estimator_134() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("decision_function", 6, 0, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 4097, 1, 2, 1)
+    m2.shape_form = 1
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_proba", 5, 0, 4097, 1, 1, 0)
     m3.available_when = 9
     m3.available_text = String(SCHEMA_TEXT_SVC_METHOD_PREDICT_PROBA_UNAVAILABLE)
+    m3.shape_form = 2
     m3.sparse_rule = 3
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_log_proba", 5, 0, 4097, 1, 1, 0)
     m4.query = 4
     m4.available_when = 10
     m4.available_text = String(SCHEMA_TEXT_SVC_METHOD_PREDICT_LOG_PROBA_UNAVAILABLE)
+    m4.shape_form = 2
     m4.sparse_rule = 3
     m4.size_rule = 0
     m4.size_op = 5
@@ -62968,6 +64030,8 @@ def _estimator_135() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 1)
     c0.texts.append("poly")
     e.conds.append(c0^)
@@ -63258,6 +64322,7 @@ def _estimator_135() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 4097, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 4099, 2, 1, 0)
@@ -63289,6 +64354,8 @@ def _estimator_136() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
     e.devices = 3
     e.modes = 3
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 1)
     c0.texts.append("array")
     e.conds.append(c0^)
@@ -63499,15 +64566,19 @@ def _estimator_136() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 2, 2)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_predict", 3, 4, 9, 1, 2, 2)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("fit_transform", 3, 9, 9, 1, 0, 0)
+    m4.shape_form = 2
     m4.sparse_rule = 0
     e.methods.append(m4^)
     var m5 = SchemaMethod("score", 7, 0, 9, 2, 1, 0)
@@ -63555,6 +64626,8 @@ def _estimator_137() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(2)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # fit_intercept
     var p0 = SchemaParam("fit_intercept", SCHEMA_TRUTHY)
     p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
@@ -63597,6 +64670,7 @@ def _estimator_137() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 3, 2, 1, 0)
@@ -63621,6 +64695,8 @@ def _estimator_138() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # alpha
     var p0 = SchemaParam("alpha", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
@@ -63713,6 +64789,7 @@ def _estimator_138() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 3
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 3, 2, 1, 0)
@@ -63745,6 +64822,8 @@ def _estimator_139() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.fixed_index.append(12)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # multi_class
     var p0 = SchemaParam("multi_class", SCHEMA_ENUM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("ovr"))
@@ -63975,9 +65054,11 @@ def _estimator_139() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("decision_function", 6, 0, 1, 1, 0, 0)
+    m1.shape_form = 3
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
@@ -64015,6 +65096,8 @@ def _estimator_140() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.fixed_index.append(12)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # epsilon
     var p0 = SchemaParam("epsilon", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
@@ -64222,6 +65305,7 @@ def _estimator_140() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 3, 2, 1, 0)
@@ -64253,6 +65337,8 @@ def _estimator_141() -> SchemaEstimator:
     e.finish = 9
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # batch
     var p0 = SchemaParam("batch", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 2.0, String(""))
@@ -64517,6 +65603,16 @@ def _estimator_141() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(103)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("parameter_registry", 9, 0, 256, 3, 5, 0)
@@ -64541,6 +65637,11 @@ def _estimator_141() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(90)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.size_rule = -1
     e.methods.append(m1^)
     var a0 = SchemaAttribute("n_tensors", 2, 4, 0, 0, 1)
@@ -64571,6 +65672,8 @@ def _estimator_142() -> SchemaEstimator:
     e.finish = 9
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # batch
     var p0 = SchemaParam("batch", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 2.0, String(""))
@@ -64835,6 +65938,16 @@ def _estimator_142() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(103)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("parameter_registry", 9, 0, 256, 3, 5, 0)
@@ -64859,6 +65972,11 @@ def _estimator_142() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(90)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.size_rule = -1
     e.methods.append(m1^)
     var a0 = SchemaAttribute("n_tensors", 2, 4, 0, 0, 1)
@@ -64888,6 +66006,7 @@ def _estimator_143() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.tree_params = False
     # parameters
     var p0 = SchemaParam("parameters", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -64895,8 +66014,8 @@ def _estimator_143() -> SchemaEstimator:
     p0.kind_texts[1] = String(SCHEMA_TEXT_SMALLBYTELANGUAGEMODELTRAINER_PARAMETERS_KIND1)
     p0.kind_texts[2] = String(SCHEMA_TEXT_SMALLBYTELANGUAGEMODELTRAINER_PARAMETERS_KIND2)
     p0.kind_texts[3] = String(SCHEMA_TEXT_SMALLBYTELANGUAGEMODELTRAINER_PARAMETERS_KIND3)
+    p0.kind_texts[4] = String(SCHEMA_TEXT_SMALLBYTELANGUAGEMODELTRAINER_PARAMETERS_KIND4)
     p0.kind_texts[5] = String(SCHEMA_TEXT_SMALLBYTELANGUAGEMODELTRAINER_PARAMETERS_KIND5)
-    p0.kind_texts[7] = String(SCHEMA_TEXT_SMALLBYTELANGUAGEMODELTRAINER_PARAMETERS_KIND7)
     p0.keep_value = False
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
@@ -65064,6 +66183,12 @@ def _estimator_143() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(1)
     m0.out_blocks.append(69)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     m0.size_rule = -1
     e.methods.append(m0^)
@@ -65097,6 +66222,13 @@ def _estimator_143() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(1)
     m1.out_blocks.append(69)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -65127,6 +66259,7 @@ def _estimator_143() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(-2)
     m3.out_blocks.append(71)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -65152,6 +66285,7 @@ def _estimator_143() -> SchemaEstimator:
     m4.out_dtypes.append(3)
     m4.out_ranks.append(1)
     m4.out_blocks.append(72)
+    m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -65173,6 +66307,7 @@ def _estimator_143() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(1)
     m5.out_blocks.append(69)
+    m5.out_roles.append(0)
     m5.size_rule = -1
     e.methods.append(m5^)
     var m6 = SchemaMethod("export_state", 9, 0, 256, 3, 4, 0)
@@ -65197,6 +66332,11 @@ def _estimator_143() -> SchemaEstimator:
     m6.out_dtypes.append(2)
     m6.out_ranks.append(1)
     m6.out_blocks.append(77)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
     m6.size_rule = -1
     e.methods.append(m6^)
     var m7 = SchemaMethod("state_dict", 9, 0, 256, 3, 4, 0)
@@ -65221,6 +66361,11 @@ def _estimator_143() -> SchemaEstimator:
     m7.out_dtypes.append(2)
     m7.out_ranks.append(1)
     m7.out_blocks.append(77)
+    m7.out_roles.append(0)
+    m7.out_roles.append(0)
+    m7.out_roles.append(0)
+    m7.out_roles.append(0)
+    m7.out_roles.append(0)
     m7.size_rule = -1
     e.methods.append(m7^)
     var m8 = SchemaMethod("close", 9, 0, 256, 0, -1, 0)
@@ -65233,6 +66378,7 @@ def _estimator_143() -> SchemaEstimator:
     m9.out_dtypes.append(4)
     m9.out_ranks.append(1)
     m9.out_blocks.append(78)
+    m9.out_roles.append(0)
     m9.size_rule = -1
     e.methods.append(m9^)
     var m10 = SchemaMethod("run_metadata", 9, 0, 256, 3, 4, 0)
@@ -65241,6 +66387,7 @@ def _estimator_143() -> SchemaEstimator:
     m10.out_dtypes.append(4)
     m10.out_ranks.append(1)
     m10.out_blocks.append(79)
+    m10.out_roles.append(0)
     m10.size_rule = -1
     e.methods.append(m10^)
     var m11 = SchemaMethod("load_parameters", 4, 0, 256, 3, 0, 0)
@@ -65249,6 +66396,7 @@ def _estimator_143() -> SchemaEstimator:
     m11.out_dtypes.append(-1)
     m11.out_ranks.append(0)
     m11.out_blocks.append(-1)
+    m11.out_roles.append(0)
     m11.admit = True
     m11.arrays_named = True
     m11.out_kinds.append(7)
@@ -65280,6 +66428,7 @@ def _estimator_143() -> SchemaEstimator:
     m12.out_dtypes.append(-1)
     m12.out_ranks.append(0)
     m12.out_blocks.append(-1)
+    m12.out_roles.append(0)
     m12.admit = True
     m12.arrays.append(SchemaArray("parameters", 0, 1, 1, 1, False, False))
     m12.arrays.append(SchemaArray("m", 0, 1, 1, 1, False, False))
@@ -65315,6 +66464,7 @@ def _estimator_143() -> SchemaEstimator:
     m13.out_dtypes.append(-1)
     m13.out_ranks.append(0)
     m13.out_blocks.append(-1)
+    m13.out_roles.append(0)
     m13.admit = True
     m13.out_kinds.append(8)
     m13.out_state_index.append(-1)
@@ -65346,6 +66496,7 @@ def _estimator_143() -> SchemaEstimator:
     m14.out_dtypes.append(-1)
     m14.out_ranks.append(0)
     m14.out_blocks.append(-1)
+    m14.out_roles.append(0)
     m14.admit = True
     m14.out_kinds.append(8)
     m14.out_state_index.append(-1)
@@ -65377,6 +66528,7 @@ def _estimator_143() -> SchemaEstimator:
     m15.out_dtypes.append(4)
     m15.out_ranks.append(-3)
     m15.out_blocks.append(-1)
+    m15.out_roles.append(0)
     m15.admit = True
     m15.out_kinds.append(4)
     m15.out_state_index.append(-1)
@@ -65404,6 +66556,7 @@ def _estimator_144() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.tree_params = False
     # parameters
     var p0 = SchemaParam("parameters", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -65411,8 +66564,8 @@ def _estimator_144() -> SchemaEstimator:
     p0.kind_texts[1] = String(SCHEMA_TEXT_LANGUAGEMODELTRAINER_PARAMETERS_KIND1)
     p0.kind_texts[2] = String(SCHEMA_TEXT_LANGUAGEMODELTRAINER_PARAMETERS_KIND2)
     p0.kind_texts[3] = String(SCHEMA_TEXT_LANGUAGEMODELTRAINER_PARAMETERS_KIND3)
+    p0.kind_texts[4] = String(SCHEMA_TEXT_LANGUAGEMODELTRAINER_PARAMETERS_KIND4)
     p0.kind_texts[5] = String(SCHEMA_TEXT_LANGUAGEMODELTRAINER_PARAMETERS_KIND5)
-    p0.kind_texts[7] = String(SCHEMA_TEXT_LANGUAGEMODELTRAINER_PARAMETERS_KIND7)
     p0.keep_value = False
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
@@ -65580,6 +66733,12 @@ def _estimator_144() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(1)
     m0.out_blocks.append(69)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     m0.size_rule = -1
     e.methods.append(m0^)
@@ -65613,6 +66772,13 @@ def _estimator_144() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(1)
     m1.out_blocks.append(69)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -65643,6 +66809,7 @@ def _estimator_144() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(-2)
     m3.out_blocks.append(71)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -65668,6 +66835,7 @@ def _estimator_144() -> SchemaEstimator:
     m4.out_dtypes.append(3)
     m4.out_ranks.append(1)
     m4.out_blocks.append(72)
+    m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -65689,6 +66857,7 @@ def _estimator_144() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(1)
     m5.out_blocks.append(69)
+    m5.out_roles.append(0)
     m5.size_rule = -1
     e.methods.append(m5^)
     var m6 = SchemaMethod("export_state", 9, 0, 256, 3, 4, 0)
@@ -65713,6 +66882,11 @@ def _estimator_144() -> SchemaEstimator:
     m6.out_dtypes.append(2)
     m6.out_ranks.append(1)
     m6.out_blocks.append(77)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
     m6.size_rule = -1
     e.methods.append(m6^)
     var m7 = SchemaMethod("state_dict", 9, 0, 256, 3, 4, 0)
@@ -65737,6 +66911,11 @@ def _estimator_144() -> SchemaEstimator:
     m7.out_dtypes.append(2)
     m7.out_ranks.append(1)
     m7.out_blocks.append(77)
+    m7.out_roles.append(0)
+    m7.out_roles.append(0)
+    m7.out_roles.append(0)
+    m7.out_roles.append(0)
+    m7.out_roles.append(0)
     m7.size_rule = -1
     e.methods.append(m7^)
     var m8 = SchemaMethod("close", 9, 0, 256, 0, -1, 0)
@@ -65749,6 +66928,7 @@ def _estimator_144() -> SchemaEstimator:
     m9.out_dtypes.append(4)
     m9.out_ranks.append(1)
     m9.out_blocks.append(78)
+    m9.out_roles.append(0)
     m9.size_rule = -1
     e.methods.append(m9^)
     var m10 = SchemaMethod("run_metadata", 9, 0, 256, 3, 4, 0)
@@ -65757,6 +66937,7 @@ def _estimator_144() -> SchemaEstimator:
     m10.out_dtypes.append(4)
     m10.out_ranks.append(1)
     m10.out_blocks.append(79)
+    m10.out_roles.append(0)
     m10.size_rule = -1
     e.methods.append(m10^)
     var m11 = SchemaMethod("load_parameters", 4, 0, 256, 3, 0, 0)
@@ -65765,6 +66946,7 @@ def _estimator_144() -> SchemaEstimator:
     m11.out_dtypes.append(-1)
     m11.out_ranks.append(0)
     m11.out_blocks.append(-1)
+    m11.out_roles.append(0)
     m11.admit = True
     m11.arrays_named = True
     m11.out_kinds.append(7)
@@ -65796,6 +66978,7 @@ def _estimator_144() -> SchemaEstimator:
     m12.out_dtypes.append(-1)
     m12.out_ranks.append(0)
     m12.out_blocks.append(-1)
+    m12.out_roles.append(0)
     m12.admit = True
     m12.arrays.append(SchemaArray("parameters", 0, 1, 1, 1, False, False))
     m12.arrays.append(SchemaArray("m", 0, 1, 1, 1, False, False))
@@ -65831,6 +67014,7 @@ def _estimator_144() -> SchemaEstimator:
     m13.out_dtypes.append(-1)
     m13.out_ranks.append(0)
     m13.out_blocks.append(-1)
+    m13.out_roles.append(0)
     m13.admit = True
     m13.out_kinds.append(8)
     m13.out_state_index.append(-1)
@@ -65862,6 +67046,7 @@ def _estimator_144() -> SchemaEstimator:
     m14.out_dtypes.append(-1)
     m14.out_ranks.append(0)
     m14.out_blocks.append(-1)
+    m14.out_roles.append(0)
     m14.admit = True
     m14.out_kinds.append(8)
     m14.out_state_index.append(-1)
@@ -65893,6 +67078,7 @@ def _estimator_144() -> SchemaEstimator:
     m15.out_dtypes.append(4)
     m15.out_ranks.append(-3)
     m15.out_blocks.append(-1)
+    m15.out_roles.append(0)
     m15.admit = True
     m15.out_kinds.append(4)
     m15.out_state_index.append(-1)
@@ -65925,6 +67111,8 @@ def _estimator_145() -> SchemaEstimator:
     e.fixed_index.append(9)
     e.fixed_value.append(1.0)
     e.constructs = 143
+    e.drops_values = False
+    e.tree_params = False
     # path
     var p0 = SchemaParam("path", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -65977,6 +67165,8 @@ def _estimator_146() -> SchemaEstimator:
     e.fixed_index.append(9)
     e.fixed_value.append(2.0)
     e.constructs = 143
+    e.drops_values = False
+    e.tree_params = False
     # path
     var p0 = SchemaParam("path", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -66029,6 +67219,8 @@ def _estimator_147() -> SchemaEstimator:
     e.fixed_index.append(9)
     e.fixed_value.append(3.0)
     e.constructs = 143
+    e.drops_values = False
+    e.tree_params = False
     # encoded
     var p0 = SchemaParam("encoded", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -66076,6 +67268,7 @@ def _estimator_148() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.tree_params = False
     # parameters
     var p0 = SchemaParam("parameters", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -66083,8 +67276,8 @@ def _estimator_148() -> SchemaEstimator:
     p0.kind_texts[1] = String(SCHEMA_TEXT_LANGUAGEMODELINFERENCE_PARAMETERS_KIND1)
     p0.kind_texts[2] = String(SCHEMA_TEXT_LANGUAGEMODELINFERENCE_PARAMETERS_KIND2)
     p0.kind_texts[3] = String(SCHEMA_TEXT_LANGUAGEMODELINFERENCE_PARAMETERS_KIND3)
+    p0.kind_texts[4] = String(SCHEMA_TEXT_LANGUAGEMODELINFERENCE_PARAMETERS_KIND4)
     p0.kind_texts[5] = String(SCHEMA_TEXT_LANGUAGEMODELINFERENCE_PARAMETERS_KIND5)
-    p0.kind_texts[7] = String(SCHEMA_TEXT_LANGUAGEMODELINFERENCE_PARAMETERS_KIND7)
     p0.keep_value = False
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
@@ -66203,6 +67396,7 @@ def _estimator_148() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-2)
     m0.out_blocks.append(71)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     m0.size_rule = -1
     e.methods.append(m0^)
@@ -66251,6 +67445,7 @@ def _estimator_148() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(81)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -66358,6 +67553,7 @@ def _estimator_148() -> SchemaEstimator:
     m3.out_dtypes.append(3)
     m3.out_ranks.append(1)
     m3.out_blocks.append(72)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -66367,6 +67563,7 @@ def _estimator_148() -> SchemaEstimator:
     m4.out_dtypes.append(4)
     m4.out_ranks.append(1)
     m4.out_blocks.append(82)
+    m4.out_roles.append(0)
     m4.size_rule = -1
     e.methods.append(m4^)
     var m5 = SchemaMethod("load_parameters", 4, 0, 256, 3, 0, 0)
@@ -66375,6 +67572,7 @@ def _estimator_148() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
     m5.arrays_named = True
     m5.out_kinds.append(7)
@@ -66408,6 +67606,8 @@ def _estimator_149() -> SchemaEstimator:
     e.fixed_index.append(3)
     e.fixed_value.append(-1.0)
     e.constructs = 148
+    e.drops_values = False
+    e.tree_params = False
     # path
     var p0 = SchemaParam("path", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -66451,6 +67651,8 @@ def _estimator_150() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(1)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # plan
     var p0 = SchemaParam("plan", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -66550,6 +67752,7 @@ def _estimator_150() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(3)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("ids", 0, 1564, 2, 2, False, False))
     m0.out_kinds.append(4)
@@ -66586,6 +67789,7 @@ def _estimator_150() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(2)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("ids", 0, 1564, 1, 2, False, False))
     m1.out_kinds.append(4)
@@ -66629,6 +67833,7 @@ def _estimator_150() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(1)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(3)
     m2.out_state_index.append(154)
@@ -66664,6 +67869,7 @@ def _estimator_150() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(8)
     m3.out_state_index.append(-1)
@@ -66788,6 +67994,7 @@ def _estimator_150() -> SchemaEstimator:
     m4.out_dtypes.append(2)
     m4.out_ranks.append(2)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.arrays.append(SchemaArray("ids", 0, 1564, 2, 2, False, False))
     m4.out_kinds.append(4)
@@ -66900,6 +68107,7 @@ def _estimator_150() -> SchemaEstimator:
     m5.out_dtypes.append(3)
     m5.out_ranks.append(1)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
     m5.arrays.append(SchemaArray("ids", 0, 1564, 2, 2, False, False))
     m5.out_kinds.append(3)
@@ -67045,6 +68253,7 @@ def _estimator_150() -> SchemaEstimator:
     m6.out_dtypes.append(4)
     m6.out_ranks.append(1)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(4)
     m6.out_state_index.append(-1)
@@ -67189,6 +68398,7 @@ def _estimator_150() -> SchemaEstimator:
     m7.out_dtypes.append(3)
     m7.out_ranks.append(1)
     m7.out_blocks.append(-1)
+    m7.out_roles.append(0)
     m7.admit = True
     m7.out_kinds.append(3)
     m7.out_state_index.append(155)
@@ -67222,6 +68432,7 @@ def _estimator_150() -> SchemaEstimator:
     m8.out_dtypes.append(3)
     m8.out_ranks.append(1)
     m8.out_blocks.append(-1)
+    m8.out_roles.append(0)
     m8.admit = True
     m8.arrays.append(SchemaArray("checkpoint", 0, 29, 0, 4, False, True))
     m8.arrays_named = True
@@ -67239,6 +68450,7 @@ def _estimator_150() -> SchemaEstimator:
     m9.out_dtypes.append(5)
     m9.out_ranks.append(1)
     m9.out_blocks.append(-1)
+    m9.out_roles.append(0)
     m9.admit = True
     m9.out_kinds.append(4)
     m9.out_state_index.append(-1)
@@ -67254,6 +68466,7 @@ def _estimator_150() -> SchemaEstimator:
     m10.out_dtypes.append(5)
     m10.out_ranks.append(1)
     m10.out_blocks.append(-1)
+    m10.out_roles.append(0)
     m10.admit = True
     m10.out_kinds.append(4)
     m10.out_state_index.append(-1)
@@ -67269,6 +68482,7 @@ def _estimator_150() -> SchemaEstimator:
     m11.out_dtypes.append(5)
     m11.out_ranks.append(1)
     m11.out_blocks.append(-1)
+    m11.out_roles.append(0)
     m11.admit = True
     m11.out_kinds.append(4)
     m11.out_state_index.append(-1)
@@ -67284,6 +68498,7 @@ def _estimator_150() -> SchemaEstimator:
     m12.out_dtypes.append(-1)
     m12.out_ranks.append(0)
     m12.out_blocks.append(-1)
+    m12.out_roles.append(0)
     m12.admit = True
     m12.arrays_named = True
     m12.out_kinds.append(8)
@@ -67300,6 +68515,7 @@ def _estimator_150() -> SchemaEstimator:
     m13.out_dtypes.append(4)
     m13.out_ranks.append(1)
     m13.out_blocks.append(-1)
+    m13.out_roles.append(0)
     m13.admit = True
     m13.out_kinds.append(4)
     m13.out_state_index.append(-1)
@@ -67315,6 +68531,7 @@ def _estimator_150() -> SchemaEstimator:
     m14.out_dtypes.append(4)
     m14.out_ranks.append(1)
     m14.out_blocks.append(-1)
+    m14.out_roles.append(0)
     m14.admit = True
     m14.out_kinds.append(4)
     m14.out_state_index.append(-1)
@@ -67337,6 +68554,7 @@ def _estimator_150() -> SchemaEstimator:
     m15.out_dtypes.append(-1)
     m15.out_ranks.append(0)
     m15.out_blocks.append(-1)
+    m15.out_roles.append(0)
     m15.admit = True
     m15.arrays.append(SchemaArray("ids", 0, 12, 2, 2, False, False))
     m15.out_kinds.append(8)
@@ -67368,6 +68586,7 @@ def _estimator_150() -> SchemaEstimator:
     m16.out_dtypes.append(3)
     m16.out_ranks.append(1)
     m16.out_blocks.append(-1)
+    m16.out_roles.append(0)
     m16.admit = True
     m16.out_kinds.append(3)
     m16.out_state_index.append(-1)
@@ -67419,6 +68638,8 @@ def _estimator_151() -> SchemaEstimator:
     e.fixed_index.append(1)
     e.fixed_value.append(1.0)
     e.constructs = 150
+    e.drops_values = False
+    e.tree_params = False
     # path
     var p0 = SchemaParam("path", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -67495,6 +68716,8 @@ def _estimator_152() -> SchemaEstimator:
     e.fixed_value.append(9.0)
     e.fixed_index.append(1)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # plan
     var p0 = SchemaParam("plan", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -67596,6 +68819,7 @@ def _estimator_152() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(3)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("ids", 0, 1564, 2, 2, False, False))
     m0.out_kinds.append(4)
@@ -67632,6 +68856,7 @@ def _estimator_152() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(2)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("ids", 0, 1564, 1, 2, False, False))
     m1.out_kinds.append(4)
@@ -67675,6 +68900,7 @@ def _estimator_152() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(1)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(3)
     m2.out_state_index.append(154)
@@ -67710,6 +68936,7 @@ def _estimator_152() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(8)
     m3.out_state_index.append(-1)
@@ -67834,6 +69061,7 @@ def _estimator_152() -> SchemaEstimator:
     m4.out_dtypes.append(2)
     m4.out_ranks.append(2)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.arrays.append(SchemaArray("ids", 0, 1564, 2, 2, False, False))
     m4.out_kinds.append(4)
@@ -67946,6 +69174,7 @@ def _estimator_152() -> SchemaEstimator:
     m5.out_dtypes.append(3)
     m5.out_ranks.append(1)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
     m5.arrays.append(SchemaArray("ids", 0, 1564, 2, 2, False, False))
     m5.out_kinds.append(3)
@@ -68091,6 +69320,7 @@ def _estimator_152() -> SchemaEstimator:
     m6.out_dtypes.append(4)
     m6.out_ranks.append(1)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(4)
     m6.out_state_index.append(-1)
@@ -68235,6 +69465,7 @@ def _estimator_152() -> SchemaEstimator:
     m7.out_dtypes.append(3)
     m7.out_ranks.append(1)
     m7.out_blocks.append(-1)
+    m7.out_roles.append(0)
     m7.admit = True
     m7.out_kinds.append(3)
     m7.out_state_index.append(155)
@@ -68268,6 +69499,7 @@ def _estimator_152() -> SchemaEstimator:
     m8.out_dtypes.append(3)
     m8.out_ranks.append(1)
     m8.out_blocks.append(-1)
+    m8.out_roles.append(0)
     m8.admit = True
     m8.arrays.append(SchemaArray("checkpoint", 0, 29, 0, 4, False, True))
     m8.arrays_named = True
@@ -68285,6 +69517,7 @@ def _estimator_152() -> SchemaEstimator:
     m9.out_dtypes.append(5)
     m9.out_ranks.append(1)
     m9.out_blocks.append(-1)
+    m9.out_roles.append(0)
     m9.admit = True
     m9.out_kinds.append(4)
     m9.out_state_index.append(-1)
@@ -68300,6 +69533,7 @@ def _estimator_152() -> SchemaEstimator:
     m10.out_dtypes.append(5)
     m10.out_ranks.append(1)
     m10.out_blocks.append(-1)
+    m10.out_roles.append(0)
     m10.admit = True
     m10.out_kinds.append(4)
     m10.out_state_index.append(-1)
@@ -68315,6 +69549,7 @@ def _estimator_152() -> SchemaEstimator:
     m11.out_dtypes.append(5)
     m11.out_ranks.append(1)
     m11.out_blocks.append(-1)
+    m11.out_roles.append(0)
     m11.admit = True
     m11.out_kinds.append(4)
     m11.out_state_index.append(-1)
@@ -68330,6 +69565,7 @@ def _estimator_152() -> SchemaEstimator:
     m12.out_dtypes.append(-1)
     m12.out_ranks.append(0)
     m12.out_blocks.append(-1)
+    m12.out_roles.append(0)
     m12.admit = True
     m12.arrays_named = True
     m12.out_kinds.append(8)
@@ -68346,6 +69582,7 @@ def _estimator_152() -> SchemaEstimator:
     m13.out_dtypes.append(4)
     m13.out_ranks.append(1)
     m13.out_blocks.append(-1)
+    m13.out_roles.append(0)
     m13.admit = True
     m13.out_kinds.append(4)
     m13.out_state_index.append(-1)
@@ -68361,6 +69598,7 @@ def _estimator_152() -> SchemaEstimator:
     m14.out_dtypes.append(4)
     m14.out_ranks.append(1)
     m14.out_blocks.append(-1)
+    m14.out_roles.append(0)
     m14.admit = True
     m14.out_kinds.append(4)
     m14.out_state_index.append(-1)
@@ -68383,6 +69621,7 @@ def _estimator_152() -> SchemaEstimator:
     m15.out_dtypes.append(-1)
     m15.out_ranks.append(0)
     m15.out_blocks.append(-1)
+    m15.out_roles.append(0)
     m15.admit = True
     m15.arrays.append(SchemaArray("ids", 0, 12, 2, 2, False, False))
     m15.out_kinds.append(8)
@@ -68414,6 +69653,7 @@ def _estimator_152() -> SchemaEstimator:
     m16.out_dtypes.append(3)
     m16.out_ranks.append(1)
     m16.out_blocks.append(-1)
+    m16.out_roles.append(0)
     m16.admit = True
     m16.out_kinds.append(3)
     m16.out_state_index.append(-1)
@@ -68465,6 +69705,8 @@ def _estimator_153() -> SchemaEstimator:
     e.fixed_index.append(1)
     e.fixed_value.append(1.0)
     e.constructs = 152
+    e.drops_values = False
+    e.tree_params = False
     # path
     var p0 = SchemaParam("path", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -68541,6 +69783,8 @@ def _estimator_154() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # batch_size
     var p0 = SchemaParam("batch_size", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -68600,6 +69844,7 @@ def _estimator_154() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("layers", 0, 13, 0, 4, False, True))
     m0.arrays_named = True
@@ -68630,6 +69875,8 @@ def _estimator_155() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     var m0 = SchemaMethod("read", 4, 0, 256, 3, 0, 0)
     m0.query = 0
     m0.options = 0
@@ -68649,6 +69896,7 @@ def _estimator_155() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(4)
     m0.out_state_index.append(-1)
@@ -68664,6 +69912,7 @@ def _estimator_155() -> SchemaEstimator:
     m1.out_dtypes.append(4)
     m1.out_ranks.append(1)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.out_kinds.append(4)
     m1.out_state_index.append(-1)
@@ -68679,6 +69928,7 @@ def _estimator_155() -> SchemaEstimator:
     m2.out_dtypes.append(-1)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(4)
     m2.out_state_index.append(-1)
@@ -68701,6 +69951,7 @@ def _estimator_156() -> SchemaEstimator:
     e.fixed_value.append(3.0)
     e.fixed_index.append(1)
     e.fixed_value.append(2.0)
+    e.drops_values = False
     # files
     var p0 = SchemaParam("files", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -68711,6 +69962,7 @@ def _estimator_156() -> SchemaEstimator:
     p0.kind_texts[5] = String(SCHEMA_TEXT_CHECKPOINT_FILES_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_CHECKPOINT_FILES_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_CHECKPOINT_FILES_KIND7)
+    p0.json_text = True
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -68725,6 +69977,7 @@ def _estimator_156() -> SchemaEstimator:
     p1.kind_texts[5] = String(SCHEMA_TEXT_CHECKPOINT_WEIGHT_MAP_KIND5)
     p1.kind_texts[6] = String(SCHEMA_TEXT_CHECKPOINT_WEIGHT_MAP_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_CHECKPOINT_WEIGHT_MAP_KIND7)
+    p1.json_text = True
     p1.required = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -68749,6 +70002,7 @@ def _estimator_156() -> SchemaEstimator:
     m0.out_dtypes.append(5)
     m0.out_ranks.append(1)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(4)
     m0.out_state_index.append(-1)
@@ -68779,6 +70033,7 @@ def _estimator_156() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.out_kinds.append(3)
     m1.out_state_index.append(164)
@@ -68802,6 +70057,7 @@ def _estimator_156() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(6)
     m2.out_state_index.append(-1)
@@ -68845,6 +70101,7 @@ def _estimator_156() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(4)
     m3.out_state_index.append(-1)
@@ -68860,6 +70117,7 @@ def _estimator_156() -> SchemaEstimator:
     m4.out_dtypes.append(-1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(8)
     m4.out_state_index.append(-1)
@@ -68883,6 +70141,8 @@ def _estimator_157() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
     e.constructs = 156
+    e.drops_values = False
+    e.tree_params = False
     # path
     var p0 = SchemaParam("path", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -68909,6 +70169,8 @@ def _estimator_158() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
+    e.drops_values = False
+    e.tree_params = False
     # path
     var p0 = SchemaParam("path", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -68930,6 +70192,7 @@ def _estimator_158() -> SchemaEstimator:
     m0.out_dtypes.append(5)
     m0.out_ranks.append(1)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(4)
     m0.out_state_index.append(-1)
@@ -68960,6 +70223,7 @@ def _estimator_158() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.out_kinds.append(3)
     m1.out_state_index.append(164)
@@ -68983,6 +70247,7 @@ def _estimator_158() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(6)
     m2.out_state_index.append(-1)
@@ -69026,6 +70291,7 @@ def _estimator_158() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(4)
     m3.out_state_index.append(-1)
@@ -69041,6 +70307,7 @@ def _estimator_158() -> SchemaEstimator:
     m4.out_dtypes.append(-1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(8)
     m4.out_state_index.append(-1)
@@ -69065,6 +70332,8 @@ def _estimator_159() -> SchemaEstimator:
     e.fixed_value.append(5.0)
     e.fixed_index.append(1)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # tokens
     var p0 = SchemaParam("tokens", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -69205,6 +70474,7 @@ def _estimator_159() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("data", 0, 16, 1, 1, True, False))
     m0.out_kinds.append(4)
@@ -69247,6 +70517,7 @@ def _estimator_159() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("data", 0, 16, 1, 1, True, False))
     m1.out_kinds.append(4)
@@ -69277,6 +70548,7 @@ def _estimator_159() -> SchemaEstimator:
     m2.out_dtypes.append(4)
     m2.out_ranks.append(1)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("ids", 0, 12, 1, 1, False, False))
     m2.out_kinds.append(4)
@@ -69293,6 +70565,7 @@ def _estimator_159() -> SchemaEstimator:
     m3.out_dtypes.append(4)
     m3.out_ranks.append(1)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("ids", 0, 12, 1, 1, False, False))
     m3.out_kinds.append(4)
@@ -69322,6 +70595,7 @@ def _estimator_159() -> SchemaEstimator:
     m4.out_dtypes.append(4)
     m4.out_ranks.append(1)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.arrays.append(SchemaArray("data", 0, 16, 1, 1, True, False))
     m4.out_kinds.append(4)
@@ -69370,6 +70644,8 @@ def _estimator_160() -> SchemaEstimator:
     e.fixed_index.append(1)
     e.fixed_value.append(1.0)
     e.constructs = 159
+    e.drops_values = False
+    e.tree_params = False
     # path
     var p0 = SchemaParam("path", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -69411,6 +70687,8 @@ def _estimator_161() -> SchemaEstimator:
     e.fixed_value.append(6.0)
     e.fixed_index.append(1)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # data
     var p0 = SchemaParam("data", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -69464,6 +70742,7 @@ def _estimator_161() -> SchemaEstimator:
     m0.out_dtypes.append(4)
     m0.out_ranks.append(1)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(4)
     m0.out_state_index.append(-1)
@@ -69494,6 +70773,7 @@ def _estimator_161() -> SchemaEstimator:
     m1.out_dtypes.append(4)
     m1.out_ranks.append(1)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.out_kinds.append(4)
     m1.out_state_index.append(-1)
@@ -69524,6 +70804,7 @@ def _estimator_161() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(6)
     m2.out_state_index.append(-1)
@@ -69539,6 +70820,7 @@ def _estimator_161() -> SchemaEstimator:
     m3.out_dtypes.append(5)
     m3.out_ranks.append(1)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(4)
     m3.out_state_index.append(-1)
@@ -69554,6 +70836,7 @@ def _estimator_161() -> SchemaEstimator:
     m4.out_dtypes.append(4)
     m4.out_ranks.append(1)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(4)
     m4.out_state_index.append(-1)
@@ -69581,6 +70864,8 @@ def _estimator_162() -> SchemaEstimator:
     e.fixed_index.append(1)
     e.fixed_value.append(1.0)
     e.constructs = 161
+    e.drops_values = False
+    e.tree_params = False
     # path
     var p0 = SchemaParam("path", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -69607,6 +70892,8 @@ def _estimator_163() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(7.0)
+    e.drops_values = False
+    e.tree_params = False
     # kind
     var p0 = SchemaParam("kind", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -69748,6 +71035,7 @@ def _estimator_163() -> SchemaEstimator:
     m0.out_dtypes.append(4)
     m0.out_ranks.append(1)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(4)
     m0.out_state_index.append(-1)
@@ -69763,6 +71051,7 @@ def _estimator_163() -> SchemaEstimator:
     m1.out_dtypes.append(5)
     m1.out_ranks.append(1)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.out_kinds.append(4)
     m1.out_state_index.append(-1)
@@ -69824,6 +71113,8 @@ def _estimator_164() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(8.0)
+    e.drops_values = False
+    e.tree_params = False
     # name
     var p0 = SchemaParam("name", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -69935,6 +71226,8 @@ def _estimator_165() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(1)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # ranks_file
     var p0 = SchemaParam("ranks_file", SCHEMA_UNION)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -69991,6 +71284,7 @@ def _estimator_165() -> SchemaEstimator:
     m0.out_dtypes.append(2)
     m0.out_ranks.append(1)
     m0.out_blocks.append(64)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     m0.size_rule = -1
     e.methods.append(m0^)
@@ -70016,6 +71310,7 @@ def _estimator_165() -> SchemaEstimator:
     m1.out_dtypes.append(2)
     m1.out_ranks.append(1)
     m1.out_blocks.append(64)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -70045,6 +71340,8 @@ def _estimator_165() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(1)
     m2.out_blocks.append(65)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -70054,6 +71351,7 @@ def _estimator_165() -> SchemaEstimator:
     m3.out_dtypes.append(4)
     m3.out_ranks.append(1)
     m3.out_blocks.append(66)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -70080,6 +71378,7 @@ def _estimator_165() -> SchemaEstimator:
     m4.out_dtypes.append(4)
     m4.out_ranks.append(1)
     m4.out_blocks.append(66)
+    m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -70093,6 +71392,8 @@ def _estimator_165() -> SchemaEstimator:
     m5.out_dtypes.append(3)
     m5.out_ranks.append(1)
     m5.out_blocks.append(67)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -70123,6 +71424,8 @@ def _estimator_165() -> SchemaEstimator:
     m6.out_dtypes.append(3)
     m6.out_ranks.append(1)
     m6.out_blocks.append(67)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
     m6.sparse_rule = 0
     m6.size_rule = -1
     e.methods.append(m6^)
@@ -70152,6 +71455,8 @@ def _estimator_166() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(1)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # ranks_file
     var p0 = SchemaParam("ranks_file", SCHEMA_UNION)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -70208,6 +71513,7 @@ def _estimator_166() -> SchemaEstimator:
     m0.out_dtypes.append(2)
     m0.out_ranks.append(1)
     m0.out_blocks.append(64)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     m0.size_rule = -1
     e.methods.append(m0^)
@@ -70233,6 +71539,7 @@ def _estimator_166() -> SchemaEstimator:
     m1.out_dtypes.append(2)
     m1.out_ranks.append(1)
     m1.out_blocks.append(64)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -70262,6 +71569,8 @@ def _estimator_166() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(1)
     m2.out_blocks.append(65)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -70271,6 +71580,7 @@ def _estimator_166() -> SchemaEstimator:
     m3.out_dtypes.append(4)
     m3.out_ranks.append(1)
     m3.out_blocks.append(66)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -70297,6 +71607,7 @@ def _estimator_166() -> SchemaEstimator:
     m4.out_dtypes.append(4)
     m4.out_ranks.append(1)
     m4.out_blocks.append(66)
+    m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -70310,6 +71621,8 @@ def _estimator_166() -> SchemaEstimator:
     m5.out_dtypes.append(3)
     m5.out_ranks.append(1)
     m5.out_blocks.append(67)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -70340,6 +71653,8 @@ def _estimator_166() -> SchemaEstimator:
     m6.out_dtypes.append(3)
     m6.out_ranks.append(1)
     m6.out_blocks.append(67)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
     m6.sparse_rule = 0
     m6.size_rule = -1
     e.methods.append(m6^)
@@ -70370,6 +71685,8 @@ def _estimator_167() -> SchemaEstimator:
     e.fixed_index.append(1)
     e.fixed_value.append(0.0)
     e.constructs = 165
+    e.drops_values = False
+    e.tree_params = False
     # path
     var p0 = SchemaParam("path", SCHEMA_UNION)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -70415,6 +71732,8 @@ def _estimator_168() -> SchemaEstimator:
     e.fixed_index.append(1)
     e.fixed_value.append(2.0)
     e.constructs = 165
+    e.drops_values = False
+    e.tree_params = False
     # encoder_json
     var p0 = SchemaParam("encoder_json", SCHEMA_UNION)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -70478,6 +71797,8 @@ def _estimator_169() -> SchemaEstimator:
     e.fixed_index.append(1)
     e.fixed_value.append(1.0)
     e.constructs = 165
+    e.drops_values = False
+    e.tree_params = False
     # tokens
     var p0 = SchemaParam("tokens", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -70517,6 +71838,8 @@ def _estimator_170() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # vocab_size
     var p0 = SchemaParam("vocab_size", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 32000.0, String(""))
@@ -70596,6 +71919,7 @@ def _estimator_170() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(68)
+    m0.out_roles.append(0)
     m0.out_kinds.append(3)
     m0.out_state_index.append(171)
     m0.out_state_family.append(-1)
@@ -70622,6 +71946,8 @@ def _estimator_171() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # tokens
     var p0 = SchemaParam("tokens", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -70670,6 +71996,7 @@ def _estimator_171() -> SchemaEstimator:
     m0.out_dtypes.append(4)
     m0.out_ranks.append(1)
     m0.out_blocks.append(66)
+    m0.out_roles.append(0)
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("render_tokenizer_json", 9, 0, 256, 3, 4, 0)
@@ -70678,6 +72005,7 @@ def _estimator_171() -> SchemaEstimator:
     m1.out_dtypes.append(4)
     m1.out_ranks.append(1)
     m1.out_blocks.append(66)
+    m1.out_roles.append(0)
     m1.size_rule = -1
     e.methods.append(m1^)
     var m2 = SchemaMethod("write_ranks", 9, 0, 256, 3, 4, 0)
@@ -70705,6 +72033,7 @@ def _estimator_171() -> SchemaEstimator:
     m2.out_dtypes.append(4)
     m2.out_ranks.append(1)
     m2.out_blocks.append(66)
+    m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
     var m3 = SchemaMethod("write_tokenizer_json", 9, 0, 256, 3, 4, 0)
@@ -70732,6 +72061,7 @@ def _estimator_171() -> SchemaEstimator:
     m3.out_dtypes.append(4)
     m3.out_ranks.append(1)
     m3.out_blocks.append(66)
+    m3.out_roles.append(0)
     m3.size_rule = -1
     e.methods.append(m3^)
     var m4 = SchemaMethod("tokenizer", 9, 0, 256, 3, 3, 0)
@@ -70754,6 +72084,7 @@ def _estimator_171() -> SchemaEstimator:
     m4.out_dtypes.append(3)
     m4.out_ranks.append(1)
     m4.out_blocks.append(68)
+    m4.out_roles.append(0)
     m4.out_kinds.append(3)
     m4.out_state_index.append(165)
     m4.out_state_family.append(-1)
@@ -70789,6 +72120,8 @@ def _estimator_172() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     # tokens_dir
     var p0 = SchemaParam("tokens_dir", SCHEMA_UNION)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -70831,6 +72164,7 @@ def _estimator_172() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(68)
+    m0.out_roles.append(0)
     m0.out_kinds.append(3)
     m0.out_state_index.append(165)
     m0.out_state_family.append(-1)
@@ -70878,6 +72212,7 @@ def _estimator_172() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(68)
+    m1.out_roles.append(0)
     m1.out_kinds.append(3)
     m1.out_state_index.append(173)
     m1.out_state_family.append(-1)
@@ -70908,6 +72243,8 @@ def _estimator_173() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
+    e.drops_values = False
+    e.tree_params = False
     # tokens_dir
     var p0 = SchemaParam("tokens_dir", SCHEMA_UNION)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -71003,6 +72340,7 @@ def _estimator_173() -> SchemaEstimator:
     m0.out_dtypes.append(2)
     m0.out_ranks.append(1)
     m0.out_blocks.append(79)
+    m0.out_roles.append(0)
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("prefetch", 9, 0, 256, 3, 3, 0)
@@ -71063,6 +72401,8 @@ def _estimator_173() -> SchemaEstimator:
     m1.out_dtypes.append(2)
     m1.out_ranks.append(1)
     m1.out_blocks.append(79)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.size_rule = -1
     e.methods.append(m1^)
     var m2 = SchemaMethod("describe", 9, 0, 256, 3, 4, 0)
@@ -71071,6 +72411,7 @@ def _estimator_173() -> SchemaEstimator:
     m2.out_dtypes.append(4)
     m2.out_ranks.append(1)
     m2.out_blocks.append(81)
+    m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
     var m3 = SchemaMethod("data_schedule", 9, 0, 256, 3, 4, 0)
@@ -71095,6 +72436,7 @@ def _estimator_173() -> SchemaEstimator:
     m3.out_dtypes.append(4)
     m3.out_ranks.append(1)
     m3.out_blocks.append(81)
+    m3.out_roles.append(0)
     m3.size_rule = -1
     e.methods.append(m3^)
     var a0 = SchemaAttribute("vocabulary", 0, 70, 0, 0, 5)
@@ -71140,6 +72482,8 @@ def _estimator_174() -> SchemaEstimator:
     e.fixed_value.append(5.0)
     e.fixed_index.append(7)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 1)
     c0.texts.append("elasticnet")
     e.conds.append(c0^)
@@ -71336,16 +72680,20 @@ def _estimator_174() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("decision_function", 6, 0, 1, 1, 0, 0)
+    m1.shape_form = 3
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 3, 1)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_proba", 5, 0, 1, 1, 1, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_log_proba", 5, 0, 1, 1, 1, 0)
     m4.query = 1
+    m4.shape_form = 2
     m4.sparse_rule = 0
     m4.size_rule = 0
     m4.size_op = 5
@@ -71381,6 +72729,8 @@ def _estimator_175() -> SchemaEstimator:
     e.finish = 4
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # loss
     var p0 = SchemaParam("loss", SCHEMA_ENUM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("squared_error"))
@@ -71594,6 +72944,7 @@ def _estimator_175() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 3, 2, 1, 0)
@@ -71645,6 +72996,8 @@ def _estimator_176() -> SchemaEstimator:
     e.unlabeled = True
     e.aux_lent = True
     e.aux_eval_x = True
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_GT_PARAM, 5)
     c0.other = 6
     e.conds.append(c0^)
@@ -72212,10 +73565,12 @@ def _estimator_176() -> SchemaEstimator:
     m0.sparse_rule = 1
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 6403, 1, 0, 0)
+    m1.shape_form = 2
     m1.arrays.append(SchemaArray("graph", 0, 65536, 2, 2, True, False))
     m1.sparse_rule = 1
     e.methods.append(m1^)
     var m2 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 1
     e.methods.append(m2^)
     var m3 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -72263,6 +73618,8 @@ def _estimator_177() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -72631,6 +73988,7 @@ def _estimator_177() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(2)
     m1.out_blocks.append(77)
+    m1.out_roles.append(0)
     m1.size_rule = -1
     m1.defined_in = String("_Results")
     e.methods.append(m1^)
@@ -72640,6 +73998,7 @@ def _estimator_177() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(2)
     m2.out_blocks.append(68)
+    m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict", 4, 0, 256, 3, 1, 0)
@@ -72697,6 +74056,7 @@ def _estimator_177() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(1)
     m3.out_blocks.append(78)
+    m3.out_roles.append(0)
     m3.size_rule = -1
     m3.defined_in = String("_Results")
     e.methods.append(m3^)
@@ -72759,6 +74119,8 @@ def _estimator_178() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -73054,6 +74416,7 @@ def _estimator_178() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(2)
     m1.out_blocks.append(77)
+    m1.out_roles.append(0)
     m1.size_rule = -1
     m1.defined_in = String("_Results")
     e.methods.append(m1^)
@@ -73063,6 +74426,7 @@ def _estimator_178() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(2)
     m2.out_blocks.append(68)
+    m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict", 4, 0, 256, 3, 1, 0)
@@ -73120,6 +74484,7 @@ def _estimator_178() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(1)
     m3.out_blocks.append(78)
+    m3.out_roles.append(0)
     m3.size_rule = -1
     m3.defined_in = String("_Results")
     e.methods.append(m3^)
@@ -73202,6 +74567,8 @@ def _estimator_179() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -73414,6 +74781,7 @@ def _estimator_179() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(2)
     m1.out_blocks.append(77)
+    m1.out_roles.append(0)
     m1.size_rule = -1
     m1.defined_in = String("_Results")
     e.methods.append(m1^)
@@ -73423,6 +74791,7 @@ def _estimator_179() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(2)
     m2.out_blocks.append(68)
+    m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict", 4, 0, 256, 3, 1, 0)
@@ -73480,6 +74849,7 @@ def _estimator_179() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(1)
     m3.out_blocks.append(78)
+    m3.out_roles.append(0)
     m3.size_rule = -1
     m3.defined_in = String("_Results")
     e.methods.append(m3^)
@@ -73558,6 +74928,8 @@ def _estimator_180() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     # link
     var p0 = SchemaParam("link", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -73578,6 +74950,8 @@ def _estimator_181() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
+    e.drops_values = False
+    e.tree_params = False
     # link
     var p0 = SchemaParam("link", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -73598,6 +74972,8 @@ def _estimator_182() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
+    e.drops_values = False
+    e.tree_params = False
     # link
     var p0 = SchemaParam("link", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -73618,6 +74994,8 @@ def _estimator_183() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(6.0)
+    e.drops_values = False
+    e.tree_params = False
     return e^
 
 
@@ -73629,6 +75007,8 @@ def _estimator_184() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(7.0)
+    e.drops_values = False
+    e.tree_params = False
     return e^
 
 
@@ -73640,6 +75020,8 @@ def _estimator_185() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(8.0)
+    e.drops_values = False
+    e.tree_params = False
     # grid
     var p0 = SchemaParam("grid", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
@@ -73658,6 +75040,8 @@ def _estimator_186() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
     e.devices = 3
     e.modes = 3
+    e.drops_values = False
+    e.tree_params = False
     # n_init
     var p0 = SchemaParam("n_init", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
@@ -73874,15 +75258,19 @@ def _estimator_186() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_predict", 3, 4, 1, 1, 2, 2)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 2)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("score_samples", 13, 0, 1, 1, 0, 0)
+    m4.shape_form = 1
     m4.sparse_rule = 0
     e.methods.append(m4^)
     var m5 = SchemaMethod("score", 7, 0, 1, 2, 1, 0)
@@ -73924,6 +75312,8 @@ def _estimator_186() -> SchemaEstimator:
     m8.out_dtypes.append(2)
     m8.out_ranks.append(1)
     m8.out_blocks.append(-1)
+    m8.out_roles.append(0)
+    m8.out_roles.append(0)
     m8.size_rule = -1
     e.methods.append(m8^)
     var a0 = SchemaAttribute("weights_", 0, 64, 0, 1, 0)
@@ -73968,6 +75358,8 @@ def _estimator_187() -> SchemaEstimator:
     e.fit_flags = SCHEMA_FIT_FLAG_MEMBER_FIT_CHECKPOINT
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -74363,6 +75755,7 @@ def _estimator_187() -> SchemaEstimator:
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m2.shape_form = 3
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
@@ -74416,6 +75809,8 @@ def _estimator_188() -> SchemaEstimator:
     e.fit_flags = SCHEMA_FIT_FLAG_MEMBER_FIT_CHECKPOINT
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -74811,9 +76206,11 @@ def _estimator_188() -> SchemaEstimator:
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("score", 7, 0, 31, 2, 1, 0)
@@ -74873,6 +76270,8 @@ def _estimator_189() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.fixed_index.append(3)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -74943,19 +76342,23 @@ def _estimator_189() -> SchemaEstimator:
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_log_proba", 4, 0, 1, 1, 0, 0)
     m4.query = 1
+    m4.shape_form = 2
     m4.sparse_rule = 0
     m4.size_rule = 0
     m4.size_op = 5
     e.methods.append(m4^)
     var m5 = SchemaMethod("predict_joint_log_proba", 4, 0, 1, 1, 0, 0)
     m5.query = 2
+    m5.shape_form = 2
     m5.sparse_rule = 0
     m5.size_rule = 0
     m5.size_op = 5
@@ -74996,6 +76399,8 @@ def _estimator_190() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.fixed_index.append(3)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_FALSY, 2)
     e.conds.append(c0^)
     # device
@@ -75080,17 +76485,20 @@ def _estimator_190() -> SchemaEstimator:
     m1.sparse_hook = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 4097, 1, 2, 1)
+    m2.shape_form = 1
     m2.sparse_rule = 2
     m2.sparse_form = 2
     m2.sparse_hook = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_proba", 5, 0, 4097, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 2
     m3.sparse_form = 2
     m3.sparse_hook = 3
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_log_proba", 4, 0, 4097, 1, 0, 0)
     m4.query = 1
+    m4.shape_form = 2
     m4.sparse_rule = 2
     m4.sparse_form = 2
     m4.sparse_hook = 3
@@ -75099,6 +76507,7 @@ def _estimator_190() -> SchemaEstimator:
     e.methods.append(m4^)
     var m5 = SchemaMethod("predict_joint_log_proba", 4, 0, 4097, 1, 0, 0)
     m5.query = 2
+    m5.shape_form = 2
     m5.sparse_rule = 2
     m5.sparse_form = 2
     m5.sparse_hook = 3
@@ -75140,6 +76549,8 @@ def _estimator_191() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.fixed_index.append(3)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_FALSY, 2)
     e.conds.append(c0^)
     # device
@@ -75252,19 +76663,23 @@ def _estimator_191() -> SchemaEstimator:
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_log_proba", 4, 0, 1, 1, 0, 0)
     m4.query = 1
+    m4.shape_form = 2
     m4.sparse_rule = 0
     m4.size_rule = 0
     m4.size_op = 5
     e.methods.append(m4^)
     var m5 = SchemaMethod("predict_joint_log_proba", 4, 0, 1, 1, 0, 0)
     m5.query = 2
+    m5.shape_form = 2
     m5.sparse_rule = 0
     m5.size_rule = 0
     m5.size_op = 5
@@ -75303,6 +76718,8 @@ def _estimator_192() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.fixed_index.append(3)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_FALSY, 2)
     e.conds.append(c0^)
     # device
@@ -75398,17 +76815,20 @@ def _estimator_192() -> SchemaEstimator:
     m1.sparse_hook = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 4097, 1, 2, 1)
+    m2.shape_form = 1
     m2.sparse_rule = 2
     m2.sparse_form = 2
     m2.sparse_hook = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_proba", 5, 0, 4097, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 2
     m3.sparse_form = 2
     m3.sparse_hook = 3
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_log_proba", 4, 0, 4097, 1, 0, 0)
     m4.query = 1
+    m4.shape_form = 2
     m4.sparse_rule = 2
     m4.sparse_form = 2
     m4.sparse_hook = 3
@@ -75417,6 +76837,7 @@ def _estimator_192() -> SchemaEstimator:
     e.methods.append(m4^)
     var m5 = SchemaMethod("predict_joint_log_proba", 4, 0, 4097, 1, 0, 0)
     m5.query = 2
+    m5.shape_form = 2
     m5.sparse_rule = 2
     m5.sparse_form = 2
     m5.sparse_hook = 3
@@ -75459,6 +76880,8 @@ def _estimator_193() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.fixed_index.append(3)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_FALSY, 2)
     e.conds.append(c0^)
     # device
@@ -75575,19 +76998,23 @@ def _estimator_193() -> SchemaEstimator:
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_log_proba", 4, 0, 1, 1, 0, 0)
     m4.query = 1
+    m4.shape_form = 2
     m4.sparse_rule = 0
     m4.size_rule = 0
     m4.size_op = 5
     e.methods.append(m4^)
     var m5 = SchemaMethod("predict_joint_log_proba", 4, 0, 1, 1, 0, 0)
     m5.query = 2
+    m5.shape_form = 2
     m5.sparse_rule = 0
     m5.size_rule = 0
     m5.size_op = 5
@@ -75630,6 +77057,8 @@ def _estimator_194() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_CODES, 1)
     c0.numbers.append(9.0)
     e.conds.append(c0^)
@@ -75871,6 +77300,8 @@ def _estimator_194() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(2)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.sparse_rule = 3
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -75934,6 +77365,9 @@ def _estimator_194() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(1)
     m2.out_blocks.append(72)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.sparse_rule = 3
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -76006,6 +77440,9 @@ def _estimator_194() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(1)
     m3.out_blocks.append(72)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.sparse_rule = 3
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -76032,6 +77469,8 @@ def _estimator_195() -> SchemaEstimator:
     e.fixed_value.append(-1.0)
     e.fixed_index.append(7)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 0)
     c0.texts.append("rbc")
     e.conds.append(c0^)
@@ -76265,9 +77704,11 @@ def _estimator_195() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 4097, 1, 2, 1)
+    m1.shape_form = 1
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 7, 0, 4127, 2, 1, 0)
@@ -76314,6 +77755,8 @@ def _estimator_195() -> SchemaEstimator:
     m4.out_dtypes.append(3)
     m4.out_ranks.append(2)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
+    m4.out_roles.append(0)
     m4.sparse_rule = 3
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -76377,6 +77820,9 @@ def _estimator_195() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(1)
     m5.out_blocks.append(72)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
     m5.sparse_rule = 3
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -76449,6 +77895,9 @@ def _estimator_195() -> SchemaEstimator:
     m6.out_dtypes.append(0)
     m6.out_ranks.append(1)
     m6.out_blocks.append(72)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
     m6.sparse_rule = 3
     m6.size_rule = -1
     e.methods.append(m6^)
@@ -76480,6 +77929,8 @@ def _estimator_196() -> SchemaEstimator:
     e.fixed_value.append(-1.0)
     e.fixed_index.append(7)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 0)
     c0.texts.append("rbc")
     e.conds.append(c0^)
@@ -76709,6 +78160,7 @@ def _estimator_196() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 4097, 1, 0, 0)
+    m1.shape_form = 3
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 4107, 2, 1, 0)
@@ -76755,6 +78207,8 @@ def _estimator_196() -> SchemaEstimator:
     m3.out_dtypes.append(3)
     m3.out_ranks.append(2)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.sparse_rule = 3
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -76818,6 +78272,9 @@ def _estimator_196() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(1)
     m4.out_blocks.append(72)
+    m4.out_roles.append(0)
+    m4.out_roles.append(0)
+    m4.out_roles.append(0)
     m4.sparse_rule = 3
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -76890,6 +78347,9 @@ def _estimator_196() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(1)
     m5.out_blocks.append(72)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
     m5.sparse_rule = 3
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -76917,6 +78377,8 @@ def _estimator_197() -> SchemaEstimator:
     e.fixed_value.append(3.0)
     e.fixed_index.append(6)
     e.fixed_value.append(-1.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_CODES, 0)
     c0.numbers.append(9.0)
     e.conds.append(c0^)
@@ -77127,6 +78589,9 @@ def _estimator_197() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(1)
     m1.out_blocks.append(72)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -77147,6 +78612,8 @@ def _estimator_198() -> SchemaEstimator:
     e.fixed_value.append(4.0)
     e.fixed_index.append(6)
     e.fixed_value.append(-1.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_CODES, 3)
     c0.numbers.append(9.0)
     c0.numbers.append(25.0)
@@ -77393,9 +78860,11 @@ def _estimator_198() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 7, 0, 31, 2, 1, 0)
@@ -77462,6 +78931,9 @@ def _estimator_198() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(1)
     m4.out_blocks.append(72)
+    m4.out_roles.append(0)
+    m4.out_roles.append(0)
+    m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -77534,6 +79006,9 @@ def _estimator_198() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(1)
     m5.out_blocks.append(72)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -77574,6 +79049,8 @@ def _estimator_199() -> SchemaEstimator:
     e.fixed_value.append(5.0)
     e.fixed_index.append(6)
     e.fixed_value.append(-1.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_CODES, 3)
     c0.numbers.append(9.0)
     c0.numbers.append(25.0)
@@ -77784,6 +79261,7 @@ def _estimator_199() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 3
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
@@ -77850,6 +79328,9 @@ def _estimator_199() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(1)
     m3.out_blocks.append(72)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -77922,6 +79403,9 @@ def _estimator_199() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(1)
     m4.out_blocks.append(72)
+    m4.out_roles.append(0)
+    m4.out_roles.append(0)
+    m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -77960,6 +79444,8 @@ def _estimator_200() -> SchemaEstimator:
     e.fixed_value.append(-1.0)
     e.fit_options = 6
     e.call_options = 2
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_NOT_CODES, 3)
     c0.numbers.append(0.0)
     c0.numbers.append(1.0)
@@ -78113,6 +79599,8 @@ def _estimator_200() -> SchemaEstimator:
     m1.out_dtypes.append(2)
     m1.out_ranks.append(2)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -78154,6 +79642,8 @@ def _estimator_201() -> SchemaEstimator:
     e.devices = 3
     e.modes = 3
     e.fixture = 8
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -78678,6 +80168,7 @@ def _estimator_201() -> SchemaEstimator:
     m1_p9.value_stage = SCHEMA_STAGE_CALL
     m1_p9.fold = 1
     m1.params.append(m1_p9^)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("simulate", 4, 0, 1, 1, 0, 0)
@@ -78837,6 +80328,7 @@ def _estimator_201() -> SchemaEstimator:
     m2_p10.stage = SCHEMA_STAGE_CALL
     m2_p10.value_stage = SCHEMA_STAGE_CALL
     m2.params.append(m2_p10^)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -78846,6 +80338,7 @@ def _estimator_201() -> SchemaEstimator:
     m3.out_dtypes.append(4)
     m3.out_ranks.append(1)
     m3.out_blocks.append(101)
+    m3.out_roles.append(0)
     m3.size_rule = -1
     e.methods.append(m3^)
     var a0 = SchemaAttribute("theta_", 0, 64, 0, 1, 1)
@@ -78996,6 +80489,8 @@ def _estimator_202() -> SchemaEstimator:
     e.devices = 3
     e.modes = 3
     e.constructs = 201
+    e.drops_values = False
+    e.tree_params = False
     # control_stream
     var p0 = SchemaParam("control_stream", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -79292,6 +80787,8 @@ def _estimator_203() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # weights
     var p0 = SchemaParam("weights", SCHEMA_NAMED_ARRAYS)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -79361,6 +80858,7 @@ def _estimator_203() -> SchemaEstimator:
     m0_p1.value_stage = SCHEMA_STAGE_CALL
     m0_p1.element_text = String(SCHEMA_TEXT_MAMBA1BLOCK_FORWARD_LENGTHS_ELEMENT)
     m0.params.append(m0_p1^)
+    m0.shape_form = 4
     m0.sparse_rule = 0
     m0.size_rule = -1
     e.methods.append(m0^)
@@ -79385,6 +80883,7 @@ def _estimator_203() -> SchemaEstimator:
     m1_p0.est_roles.append(SCHEMA_ESTIMATOR_SPEC)
     m1_p0.est_fitted = 2
     m1.params.append(m1_p0^)
+    m1.shape_form = 4
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -79434,6 +80933,17 @@ def _estimator_203() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(1)
     m2.out_blocks.append(106)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -79479,6 +80989,16 @@ def _estimator_203() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(1)
     m3.out_blocks.append(73)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.size_rule = -1
     e.methods.append(m3^)
     var m4 = SchemaMethod("parameters", 9, 0, 256, 3, 0, 0)
@@ -79487,6 +81007,7 @@ def _estimator_203() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(1)
     m4.out_blocks.append(64)
+    m4.out_roles.append(0)
     m4.size_rule = -1
     e.methods.append(m4^)
     var m5 = SchemaMethod("named_parameters", 9, 0, 256, 3, 0, 0)
@@ -79495,6 +81016,7 @@ def _estimator_203() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(1)
     m5.out_blocks.append(64)
+    m5.out_roles.append(0)
     m5.size_rule = -1
     e.methods.append(m5^)
     var m6 = SchemaMethod("load_state_dict", 9, 0, 256, 0, -1, 0)
@@ -79561,6 +81083,7 @@ def _estimator_203() -> SchemaEstimator:
     m7.out_dtypes.append(3)
     m7.out_ranks.append(1)
     m7.out_blocks.append(144)
+    m7.out_roles.append(0)
     m7.out_kinds.append(3)
     m7.out_state_index.append(211)
     m7.out_state_family.append(-1)
@@ -79594,6 +81117,7 @@ def _estimator_203() -> SchemaEstimator:
     m8.out_dtypes.append(3)
     m8.out_ranks.append(1)
     m8.out_blocks.append(144)
+    m8.out_roles.append(0)
     m8.out_kinds.append(3)
     m8.out_state_index.append(207)
     m8.out_state_family.append(-1)
@@ -79665,6 +81189,8 @@ def _estimator_204() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # weights
     var p0 = SchemaParam("weights", SCHEMA_NAMED_ARRAYS)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -79751,6 +81277,7 @@ def _estimator_204() -> SchemaEstimator:
     m0_p1.value_stage = SCHEMA_STAGE_CALL
     m0_p1.element_text = String(SCHEMA_TEXT_MAMBA2BLOCK_FORWARD_LENGTHS_ELEMENT)
     m0.params.append(m0_p1^)
+    m0.shape_form = 4
     m0.sparse_rule = 0
     m0.size_rule = -1
     e.methods.append(m0^)
@@ -79775,6 +81302,7 @@ def _estimator_204() -> SchemaEstimator:
     m1_p0.est_roles.append(SCHEMA_ESTIMATOR_SPEC)
     m1_p0.est_fitted = 2
     m1.params.append(m1_p0^)
+    m1.shape_form = 4
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -79820,6 +81348,16 @@ def _estimator_204() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(1)
     m2.out_blocks.append(105)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -79861,6 +81399,15 @@ def _estimator_204() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(1)
     m3.out_blocks.append(72)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.size_rule = -1
     e.methods.append(m3^)
     var m4 = SchemaMethod("parameters", 9, 0, 256, 3, 0, 0)
@@ -79869,6 +81416,7 @@ def _estimator_204() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(1)
     m4.out_blocks.append(64)
+    m4.out_roles.append(0)
     m4.size_rule = -1
     e.methods.append(m4^)
     var m5 = SchemaMethod("named_parameters", 9, 0, 256, 3, 0, 0)
@@ -79877,6 +81425,7 @@ def _estimator_204() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(1)
     m5.out_blocks.append(64)
+    m5.out_roles.append(0)
     m5.size_rule = -1
     e.methods.append(m5^)
     var m6 = SchemaMethod("load_state_dict", 9, 0, 256, 0, -1, 0)
@@ -79938,6 +81487,7 @@ def _estimator_204() -> SchemaEstimator:
     m7.out_dtypes.append(3)
     m7.out_ranks.append(1)
     m7.out_blocks.append(144)
+    m7.out_roles.append(0)
     m7.out_kinds.append(3)
     m7.out_state_index.append(212)
     m7.out_state_family.append(-1)
@@ -79971,6 +81521,7 @@ def _estimator_204() -> SchemaEstimator:
     m8.out_dtypes.append(3)
     m8.out_ranks.append(1)
     m8.out_blocks.append(144)
+    m8.out_roles.append(0)
     m8.out_kinds.append(3)
     m8.out_state_index.append(208)
     m8.out_state_family.append(-1)
@@ -80038,6 +81589,8 @@ def _estimator_205() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # weights
     var p0 = SchemaParam("weights", SCHEMA_NAMED_ARRAYS)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -80107,6 +81660,7 @@ def _estimator_205() -> SchemaEstimator:
     m0_p1.value_stage = SCHEMA_STAGE_CALL
     m0_p1.element_text = String(SCHEMA_TEXT_MAMBA3BLOCK_FORWARD_LENGTHS_ELEMENT)
     m0.params.append(m0_p1^)
+    m0.shape_form = 4
     m0.sparse_rule = 0
     m0.size_rule = -1
     e.methods.append(m0^)
@@ -80131,6 +81685,7 @@ def _estimator_205() -> SchemaEstimator:
     m1_p0.est_roles.append(SCHEMA_ESTIMATOR_SPEC)
     m1_p0.est_fitted = 2
     m1.params.append(m1_p0^)
+    m1.shape_form = 4
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -80176,6 +81731,16 @@ def _estimator_205() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(1)
     m2.out_blocks.append(105)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -80217,6 +81782,15 @@ def _estimator_205() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(1)
     m3.out_blocks.append(72)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.size_rule = -1
     e.methods.append(m3^)
     var m4 = SchemaMethod("parameters", 9, 0, 256, 3, 0, 0)
@@ -80225,6 +81799,7 @@ def _estimator_205() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(1)
     m4.out_blocks.append(64)
+    m4.out_roles.append(0)
     m4.size_rule = -1
     e.methods.append(m4^)
     var m5 = SchemaMethod("named_parameters", 9, 0, 256, 3, 0, 0)
@@ -80233,6 +81808,7 @@ def _estimator_205() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(1)
     m5.out_blocks.append(64)
+    m5.out_roles.append(0)
     m5.size_rule = -1
     e.methods.append(m5^)
     var m6 = SchemaMethod("load_state_dict", 9, 0, 256, 0, -1, 0)
@@ -80295,6 +81871,7 @@ def _estimator_205() -> SchemaEstimator:
     m7.out_dtypes.append(3)
     m7.out_ranks.append(1)
     m7.out_blocks.append(144)
+    m7.out_roles.append(0)
     m7.out_kinds.append(3)
     m7.out_state_index.append(213)
     m7.out_state_family.append(-1)
@@ -80328,6 +81905,7 @@ def _estimator_205() -> SchemaEstimator:
     m8.out_dtypes.append(3)
     m8.out_ranks.append(1)
     m8.out_blocks.append(144)
+    m8.out_roles.append(0)
     m8.out_kinds.append(3)
     m8.out_state_index.append(209)
     m8.out_state_family.append(-1)
@@ -80403,6 +81981,12 @@ def _estimator_205() -> SchemaEstimator:
     m10.out_ranks.append(1)
     m10.out_blocks.append(137)
     m10.out_absent_when_empty = 63
+    m10.out_roles.append(0)
+    m10.out_roles.append(0)
+    m10.out_roles.append(0)
+    m10.out_roles.append(0)
+    m10.out_roles.append(0)
+    m10.out_roles.append(0)
     m10.size_rule = -1
     e.methods.append(m10^)
     var a0 = SchemaAttribute("d_model", 2, 4, 0, 0, 1)
@@ -80430,6 +82014,8 @@ def _estimator_206() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     # weights
     var p0 = SchemaParam("weights", SCHEMA_NAMED_ARRAYS)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -80743,6 +82329,7 @@ def _estimator_206() -> SchemaEstimator:
     m0_p1.value_stage = SCHEMA_STAGE_CALL
     m0_p1.element_text = String(SCHEMA_TEXT_TRANSFORMERBLOCK_FORWARD_LENGTHS_ELEMENT)
     m0.params.append(m0_p1^)
+    m0.shape_form = 4
     m0.sparse_rule = 0
     m0.size_rule = -1
     e.methods.append(m0^)
@@ -80767,6 +82354,7 @@ def _estimator_206() -> SchemaEstimator:
     m1_p0.est_roles.append(SCHEMA_ESTIMATOR_SPEC)
     m1_p0.est_fitted = 2
     m1.params.append(m1_p0^)
+    m1.shape_form = 4
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -80812,6 +82400,16 @@ def _estimator_206() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(1)
     m2.out_blocks.append(105)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -80898,6 +82496,26 @@ def _estimator_206() -> SchemaEstimator:
     m3.out_ranks.append(1)
     m3.out_blocks.append(83)
     m3.out_absent_when_empty = 1048128
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.size_rule = -1
     e.methods.append(m3^)
     var m4 = SchemaMethod("parameters", 9, 0, 256, 3, 0, 0)
@@ -80906,6 +82524,7 @@ def _estimator_206() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(1)
     m4.out_blocks.append(64)
+    m4.out_roles.append(0)
     m4.size_rule = -1
     e.methods.append(m4^)
     var m5 = SchemaMethod("named_parameters", 9, 0, 256, 3, 0, 0)
@@ -80914,6 +82533,7 @@ def _estimator_206() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(1)
     m5.out_blocks.append(64)
+    m5.out_roles.append(0)
     m5.size_rule = -1
     e.methods.append(m5^)
     var m6 = SchemaMethod("load_state_dict", 9, 0, 256, 0, -1, 0)
@@ -81017,6 +82637,7 @@ def _estimator_206() -> SchemaEstimator:
     m7.out_dtypes.append(3)
     m7.out_ranks.append(1)
     m7.out_blocks.append(144)
+    m7.out_roles.append(0)
     m7.out_kinds.append(3)
     m7.out_state_index.append(214)
     m7.out_state_family.append(-1)
@@ -81050,6 +82671,7 @@ def _estimator_206() -> SchemaEstimator:
     m8.out_dtypes.append(3)
     m8.out_ranks.append(1)
     m8.out_blocks.append(144)
+    m8.out_roles.append(0)
     m8.out_kinds.append(3)
     m8.out_state_index.append(210)
     m8.out_state_family.append(-1)
@@ -81121,6 +82743,8 @@ def _estimator_207() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
+    e.drops_values = False
+    e.tree_params = False
     # block
     var p0 = SchemaParam("block", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -81159,11 +82783,13 @@ def _estimator_207() -> SchemaEstimator:
     e.params.append(p1^)
     var m0 = SchemaMethod("step", 9, 0, 513, 1, 0, 0)
     m0.query = 0
+    m0.shape_form = 4
     m0.sparse_rule = 0
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("decode", 9, 0, 513, 1, 0, 0)
     m1.query = 1
+    m1.shape_form = 4
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -81195,6 +82821,8 @@ def _estimator_208() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
+    e.drops_values = False
+    e.tree_params = False
     # block
     var p0 = SchemaParam("block", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -81233,11 +82861,13 @@ def _estimator_208() -> SchemaEstimator:
     e.params.append(p1^)
     var m0 = SchemaMethod("step", 9, 0, 513, 1, 0, 0)
     m0.query = 0
+    m0.shape_form = 4
     m0.sparse_rule = 0
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("decode", 9, 0, 513, 1, 0, 0)
     m1.query = 1
+    m1.shape_form = 4
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -81269,6 +82899,8 @@ def _estimator_209() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(6.0)
+    e.drops_values = False
+    e.tree_params = False
     # block
     var p0 = SchemaParam("block", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -81307,11 +82939,13 @@ def _estimator_209() -> SchemaEstimator:
     e.params.append(p1^)
     var m0 = SchemaMethod("step", 9, 0, 513, 1, 0, 0)
     m0.query = 0
+    m0.shape_form = 4
     m0.sparse_rule = 0
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("decode", 9, 0, 513, 1, 0, 0)
     m1.query = 1
+    m1.shape_form = 4
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -81343,6 +82977,8 @@ def _estimator_210() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(7.0)
+    e.drops_values = False
+    e.tree_params = False
     # block
     var p0 = SchemaParam("block", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -81381,16 +83017,19 @@ def _estimator_210() -> SchemaEstimator:
     e.params.append(p1^)
     var m0 = SchemaMethod("step", 9, 0, 513, 1, 0, 0)
     m0.query = 0
+    m0.shape_form = 4
     m0.sparse_rule = 0
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("decode", 9, 0, 513, 1, 0, 0)
     m1.query = 1
+    m1.shape_form = 4
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
     var m2 = SchemaMethod("forward", 9, 0, 513, 1, 0, 0)
     m2.query = 2
+    m2.shape_form = 4
     m2.sparse_rule = 0
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -81426,6 +83065,8 @@ def _estimator_211() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(8.0)
+    e.drops_values = False
+    e.tree_params = False
     # conv_window
     var p0 = SchemaParam("conv_window", SCHEMA_ARRAY)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -81528,6 +83169,8 @@ def _estimator_212() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(9.0)
+    e.drops_values = False
+    e.tree_params = False
     # conv_window
     var p0 = SchemaParam("conv_window", SCHEMA_ARRAY)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -81625,6 +83268,8 @@ def _estimator_213() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(10.0)
+    e.drops_values = False
+    e.tree_params = False
     # theta
     var p0 = SchemaParam("theta", SCHEMA_ARRAY)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -81847,6 +83492,8 @@ def _estimator_214() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(11.0)
+    e.drops_values = False
+    e.tree_params = False
     # batch_size
     var p0 = SchemaParam("batch_size", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -81977,6 +83624,7 @@ def _estimator_214() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(1)
     m0.out_blocks.append(80)
+    m0.out_roles.append(0)
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("values", 9, 0, 256, 3, 0, 0)
@@ -81985,6 +83633,7 @@ def _estimator_214() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(1)
     m1.out_blocks.append(81)
+    m1.out_roles.append(0)
     m1.size_rule = -1
     e.methods.append(m1^)
     var a0 = SchemaAttribute("k_cache", 0, 64, 0, 1, 0)
@@ -82024,6 +83673,8 @@ def _estimator_215() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.admit = String("x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -82117,8 +83768,8 @@ def _estimator_215() -> SchemaEstimator:
     p12.kind_texts[6] = String(SCHEMA_TEXT_CONV2D_NUMERIC_MODE_KIND6)
     p12.kind_texts[7] = String(SCHEMA_TEXT_CONV2D_NUMERIC_MODE_KIND7)
     p12.enum_text = String(SCHEMA_TEXT_CONV2D_NUMERIC_MODE_ENUM)
-    p12.stage = SCHEMA_STAGE_CONSTRUCT
-    p12.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p12.stage = SCHEMA_STAGE_CALL
+    p12.value_stage = SCHEMA_STAGE_CALL
     p12.fold = 2
     e.params.append(p12^)
     var m0 = SchemaMethod("forward", 4, 0, 256, 3, 0, 0)
@@ -82127,6 +83778,7 @@ def _estimator_215() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("x", 0, 1, 4, 4, False, False))
     m0.out_kinds.append(4)
@@ -82143,6 +83795,7 @@ def _estimator_215() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("grad_out", 0, 1, 4, 4, False, False))
     m1.arrays.append(SchemaArray("x", 0, 1, 4, 4, True, False))
@@ -82160,6 +83813,7 @@ def _estimator_215() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(2)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("X", 0, 1, 2, 4, False, False))
     m2.out_kinds.append(4)
@@ -82176,6 +83830,7 @@ def _estimator_215() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("X", 0, 1, 2, 4, False, False))
     m3.arrays.append(SchemaArray("y", 0, 15, 0, 8, True, False))
@@ -82193,6 +83848,7 @@ def _estimator_215() -> SchemaEstimator:
     m4.out_dtypes.append(-1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.arrays.append(SchemaArray("weight", 0, 1, 0, 8, False, False))
     m4.arrays.append(SchemaArray("bias", 0, 1, 0, 8, True, False))
@@ -82210,6 +83866,7 @@ def _estimator_215() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(-3)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(4)
     m5.out_state_index.append(-1)
@@ -82225,6 +83882,7 @@ def _estimator_215() -> SchemaEstimator:
     m6.out_dtypes.append(0)
     m6.out_ranks.append(-3)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(4)
     m6.out_state_index.append(-1)
@@ -82240,6 +83898,7 @@ def _estimator_215() -> SchemaEstimator:
     m7.out_dtypes.append(0)
     m7.out_ranks.append(-3)
     m7.out_blocks.append(-1)
+    m7.out_roles.append(0)
     m7.admit = True
     m7.out_kinds.append(4)
     m7.out_state_index.append(-1)
@@ -82255,6 +83914,7 @@ def _estimator_215() -> SchemaEstimator:
     m8.out_dtypes.append(-1)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.out_roles.append(0)
     m8.admit = True
     m8.arrays_named = True
     m8.out_kinds.append(7)
@@ -82271,6 +83931,7 @@ def _estimator_215() -> SchemaEstimator:
     m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.out_roles.append(0)
     m9.admit = True
     m9.out_kinds.append(7)
     m9.out_state_index.append(-1)
@@ -82286,6 +83947,7 @@ def _estimator_215() -> SchemaEstimator:
     m10.out_dtypes.append(-1)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.out_roles.append(0)
     m10.admit = True
     m10.out_kinds.append(7)
     m10.out_state_index.append(-1)
@@ -82332,6 +83994,7 @@ def _estimator_215() -> SchemaEstimator:
     m11.out_dtypes.append(3)
     m11.out_ranks.append(0)
     m11.out_blocks.append(-1)
+    m11.out_roles.append(0)
     m11.admit = True
     m11.out_kinds.append(1)
     m11.out_state_index.append(-1)
@@ -82391,6 +84054,7 @@ def _estimator_215() -> SchemaEstimator:
     m12.out_dtypes.append(3)
     m12.out_ranks.append(0)
     m12.out_blocks.append(-1)
+    m12.out_roles.append(0)
     m12.admit = True
     m12.out_kinds.append(1)
     m12.out_state_index.append(-1)
@@ -82414,7 +84078,7 @@ def _estimator_215() -> SchemaEstimator:
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("groups", 2, 4, 12, 0, 1)
     e.attributes.append(a6^)
-    var a7 = SchemaAttribute("n_features_in_", 2, 4, 15, 0, 1)
+    var a7 = SchemaAttribute("n_features_in_", 0, 104, 0, 0, 1)
     e.attributes.append(a7^)
     return e^
 
@@ -82428,6 +84092,8 @@ def _estimator_216() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     e.admit = String("x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -82521,8 +84187,8 @@ def _estimator_216() -> SchemaEstimator:
     p12.kind_texts[6] = String(SCHEMA_TEXT_CONV1D_NUMERIC_MODE_KIND6)
     p12.kind_texts[7] = String(SCHEMA_TEXT_CONV1D_NUMERIC_MODE_KIND7)
     p12.enum_text = String(SCHEMA_TEXT_CONV1D_NUMERIC_MODE_ENUM)
-    p12.stage = SCHEMA_STAGE_CONSTRUCT
-    p12.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p12.stage = SCHEMA_STAGE_CALL
+    p12.value_stage = SCHEMA_STAGE_CALL
     p12.fold = 2
     e.params.append(p12^)
     var m0 = SchemaMethod("forward", 4, 0, 256, 3, 0, 0)
@@ -82531,6 +84197,7 @@ def _estimator_216() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("x", 0, 1, 3, 3, False, False))
     m0.out_kinds.append(4)
@@ -82547,6 +84214,7 @@ def _estimator_216() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("grad_out", 0, 1, 3, 3, False, False))
     m1.arrays.append(SchemaArray("x", 0, 1, 3, 3, True, False))
@@ -82564,6 +84232,7 @@ def _estimator_216() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(2)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("X", 0, 1, 2, 3, False, False))
     m2.out_kinds.append(4)
@@ -82580,6 +84249,7 @@ def _estimator_216() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("X", 0, 1, 2, 3, False, False))
     m3.arrays.append(SchemaArray("y", 0, 15, 0, 8, True, False))
@@ -82597,6 +84267,7 @@ def _estimator_216() -> SchemaEstimator:
     m4.out_dtypes.append(-1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.arrays.append(SchemaArray("weight", 0, 1, 0, 8, False, False))
     m4.arrays.append(SchemaArray("bias", 0, 1, 0, 8, True, False))
@@ -82614,6 +84285,7 @@ def _estimator_216() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(-3)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(4)
     m5.out_state_index.append(-1)
@@ -82629,6 +84301,7 @@ def _estimator_216() -> SchemaEstimator:
     m6.out_dtypes.append(0)
     m6.out_ranks.append(-3)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(4)
     m6.out_state_index.append(-1)
@@ -82644,6 +84317,7 @@ def _estimator_216() -> SchemaEstimator:
     m7.out_dtypes.append(0)
     m7.out_ranks.append(-3)
     m7.out_blocks.append(-1)
+    m7.out_roles.append(0)
     m7.admit = True
     m7.out_kinds.append(4)
     m7.out_state_index.append(-1)
@@ -82659,6 +84333,7 @@ def _estimator_216() -> SchemaEstimator:
     m8.out_dtypes.append(-1)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.out_roles.append(0)
     m8.admit = True
     m8.arrays_named = True
     m8.out_kinds.append(7)
@@ -82675,6 +84350,7 @@ def _estimator_216() -> SchemaEstimator:
     m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.out_roles.append(0)
     m9.admit = True
     m9.out_kinds.append(7)
     m9.out_state_index.append(-1)
@@ -82690,6 +84366,7 @@ def _estimator_216() -> SchemaEstimator:
     m10.out_dtypes.append(-1)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.out_roles.append(0)
     m10.admit = True
     m10.out_kinds.append(7)
     m10.out_state_index.append(-1)
@@ -82736,6 +84413,7 @@ def _estimator_216() -> SchemaEstimator:
     m11.out_dtypes.append(3)
     m11.out_ranks.append(0)
     m11.out_blocks.append(-1)
+    m11.out_roles.append(0)
     m11.admit = True
     m11.out_kinds.append(1)
     m11.out_state_index.append(-1)
@@ -82795,6 +84473,7 @@ def _estimator_216() -> SchemaEstimator:
     m12.out_dtypes.append(3)
     m12.out_ranks.append(0)
     m12.out_blocks.append(-1)
+    m12.out_roles.append(0)
     m12.admit = True
     m12.out_kinds.append(1)
     m12.out_state_index.append(-1)
@@ -82820,7 +84499,7 @@ def _estimator_216() -> SchemaEstimator:
     e.attributes.append(a6^)
     var a7 = SchemaAttribute("groups", 2, 4, 12, 0, 1)
     e.attributes.append(a7^)
-    var a8 = SchemaAttribute("n_features_in_", 2, 4, 15, 0, 1)
+    var a8 = SchemaAttribute("n_features_in_", 0, 104, 0, 0, 1)
     e.attributes.append(a8^)
     return e^
 
@@ -82834,6 +84513,8 @@ def _estimator_217() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
     e.admit = String("x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -82901,8 +84582,8 @@ def _estimator_217() -> SchemaEstimator:
     p8.kind_texts[6] = String(SCHEMA_TEXT_MAXPOOL2D_NUMERIC_MODE_KIND6)
     p8.kind_texts[7] = String(SCHEMA_TEXT_MAXPOOL2D_NUMERIC_MODE_KIND7)
     p8.enum_text = String(SCHEMA_TEXT_MAXPOOL2D_NUMERIC_MODE_ENUM)
-    p8.stage = SCHEMA_STAGE_CONSTRUCT
-    p8.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p8.stage = SCHEMA_STAGE_CALL
+    p8.value_stage = SCHEMA_STAGE_CALL
     p8.fold = 2
     e.params.append(p8^)
     var m0 = SchemaMethod("forward", 4, 0, 256, 3, 0, 0)
@@ -82911,6 +84592,7 @@ def _estimator_217() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("x", 0, 1, 4, 4, False, False))
     m0.out_kinds.append(4)
@@ -82927,6 +84609,7 @@ def _estimator_217() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("grad_out", 0, 1, 4, 4, False, False))
     m1.out_kinds.append(4)
@@ -82937,15 +84620,46 @@ def _estimator_217() -> SchemaEstimator:
     m1.out_when.append(-1)
     m1.size_rule = -1
     e.methods.append(m1^)
-    var m2 = SchemaMethod("transform", 4, 0, 256, 3, 0, 0)
-    m2.query = 2
-    m2.out_names.append("result")
-    m2.out_dtypes.append(0)
-    m2.out_ranks.append(2)
+    var m2 = SchemaMethod("forward_tensor", 4, 0, 256, 3, 0, 0)
+    m2.query = 13
+    m2.options = 0
+    # forward_tensor.x
+    var m2_p0 = SchemaParam("x", SCHEMA_TENSOR)
+    m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m2_p0.kind_texts[1] = String(SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_X_KIND1)
+    m2_p0.kind_texts[2] = String(SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_X_KIND2)
+    m2_p0.kind_texts[3] = String(SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_X_KIND3)
+    m2_p0.kind_texts[4] = String(SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_X_KIND4)
+    m2_p0.kind_texts[5] = String(SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_X_KIND5)
+    m2_p0.kind_texts[6] = String(SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_X_KIND6)
+    m2_p0.kind_texts[7] = String(SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_X_KIND7)
+    m2_p0.required = True
+    m2_p0.stage = SCHEMA_STAGE_CALL
+    m2_p0.value_stage = SCHEMA_STAGE_CALL
+    m2.params.append(m2_p0^)
+    # forward_tensor.session
+    var m2_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m2_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m2_p1.kind_texts[0] = String(SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_SESSION_KIND0)
+    m2_p1.kind_texts[1] = String(SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_SESSION_KIND1)
+    m2_p1.kind_texts[2] = String(SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_SESSION_KIND2)
+    m2_p1.kind_texts[3] = String(SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_SESSION_KIND3)
+    m2_p1.kind_texts[5] = String(SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_SESSION_KIND5)
+    m2_p1.kind_texts[6] = String(SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_SESSION_KIND6)
+    m2_p1.kind_texts[7] = String(SCHEMA_TEXT_MAXPOOL2D_FORWARD_TENSOR_SESSION_KIND7)
+    m2_p1.stage = SCHEMA_STAGE_CALL
+    m2_p1.value_stage = SCHEMA_STAGE_CALL
+    m2_p1.est_fitted = 2
+    m2_p1.est_family = 62
+    m2_p1.est_kinds.append("Session")
+    m2.params.append(m2_p1^)
+    m2.out_names.append("y")
+    m2.out_dtypes.append(3)
+    m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
-    m2.arrays.append(SchemaArray("X", 0, 1, 2, 4, False, False))
-    m2.out_kinds.append(4)
+    m2.out_kinds.append(1)
     m2.out_state_index.append(-1)
     m2.out_state_family.append(-1)
     m2.out_holds.append(0)
@@ -82953,16 +84667,46 @@ def _estimator_217() -> SchemaEstimator:
     m2.out_when.append(-1)
     m2.size_rule = -1
     e.methods.append(m2^)
-    var m3 = SchemaMethod("fit", 4, 0, 256, 3, 0, 0)
-    m3.query = 3
-    m3.out_names.append("self")
-    m3.out_dtypes.append(-1)
+    var m3 = SchemaMethod("backward_tensor", 4, 0, 256, 3, 0, 0)
+    m3.query = 14
+    m3.options = 0
+    # backward_tensor.grad_out
+    var m3_p0 = SchemaParam("grad_out", SCHEMA_TENSOR)
+    m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m3_p0.kind_texts[1] = String(SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND1)
+    m3_p0.kind_texts[2] = String(SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND2)
+    m3_p0.kind_texts[3] = String(SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND3)
+    m3_p0.kind_texts[4] = String(SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND4)
+    m3_p0.kind_texts[5] = String(SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND5)
+    m3_p0.kind_texts[6] = String(SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND6)
+    m3_p0.kind_texts[7] = String(SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND7)
+    m3_p0.required = True
+    m3_p0.stage = SCHEMA_STAGE_CALL
+    m3_p0.value_stage = SCHEMA_STAGE_CALL
+    m3.params.append(m3_p0^)
+    # backward_tensor.session
+    var m3_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m3_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m3_p1.kind_texts[0] = String(SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND0)
+    m3_p1.kind_texts[1] = String(SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND1)
+    m3_p1.kind_texts[2] = String(SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND2)
+    m3_p1.kind_texts[3] = String(SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND3)
+    m3_p1.kind_texts[5] = String(SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND5)
+    m3_p1.kind_texts[6] = String(SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND6)
+    m3_p1.kind_texts[7] = String(SCHEMA_TEXT_MAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND7)
+    m3_p1.stage = SCHEMA_STAGE_CALL
+    m3_p1.value_stage = SCHEMA_STAGE_CALL
+    m3_p1.est_fitted = 2
+    m3_p1.est_family = 62
+    m3_p1.est_kinds.append("Session")
+    m3.params.append(m3_p1^)
+    m3.out_names.append("dx")
+    m3.out_dtypes.append(3)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
-    m3.arrays.append(SchemaArray("X", 0, 1, 0, 8, False, False))
-    m3.arrays.append(SchemaArray("y", 0, 15, 0, 8, True, False))
-    m3.out_kinds.append(7)
+    m3.out_kinds.append(1)
     m3.out_state_index.append(-1)
     m3.out_state_family.append(-1)
     m3.out_holds.append(0)
@@ -82970,6 +84714,41 @@ def _estimator_217() -> SchemaEstimator:
     m3.out_when.append(-1)
     m3.size_rule = -1
     e.methods.append(m3^)
+    var m4 = SchemaMethod("transform", 4, 0, 256, 3, 0, 0)
+    m4.query = 2
+    m4.out_names.append("result")
+    m4.out_dtypes.append(0)
+    m4.out_ranks.append(2)
+    m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
+    m4.admit = True
+    m4.arrays.append(SchemaArray("X", 0, 1, 2, 4, False, False))
+    m4.out_kinds.append(4)
+    m4.out_state_index.append(-1)
+    m4.out_state_family.append(-1)
+    m4.out_holds.append(0)
+    m4.out_hold_params.append("")
+    m4.out_when.append(-1)
+    m4.size_rule = -1
+    e.methods.append(m4^)
+    var m5 = SchemaMethod("fit", 4, 0, 256, 3, 0, 0)
+    m5.query = 3
+    m5.out_names.append("self")
+    m5.out_dtypes.append(-1)
+    m5.out_ranks.append(0)
+    m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
+    m5.admit = True
+    m5.arrays.append(SchemaArray("X", 0, 1, 0, 8, False, False))
+    m5.arrays.append(SchemaArray("y", 0, 15, 0, 8, True, False))
+    m5.out_kinds.append(7)
+    m5.out_state_index.append(-1)
+    m5.out_state_family.append(-1)
+    m5.out_holds.append(0)
+    m5.out_hold_params.append("")
+    m5.out_when.append(-1)
+    m5.size_rule = -1
+    e.methods.append(m5^)
     var a0 = SchemaAttribute("indices_", 0, 64, 0, 2, 2)
     e.attributes.append(a0^)
     return e^
@@ -82984,6 +84763,8 @@ def _estimator_218() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
     e.admit = String("x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -83051,8 +84832,8 @@ def _estimator_218() -> SchemaEstimator:
     p8.kind_texts[6] = String(SCHEMA_TEXT_AVGPOOL2D_NUMERIC_MODE_KIND6)
     p8.kind_texts[7] = String(SCHEMA_TEXT_AVGPOOL2D_NUMERIC_MODE_KIND7)
     p8.enum_text = String(SCHEMA_TEXT_AVGPOOL2D_NUMERIC_MODE_ENUM)
-    p8.stage = SCHEMA_STAGE_CONSTRUCT
-    p8.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p8.stage = SCHEMA_STAGE_CALL
+    p8.value_stage = SCHEMA_STAGE_CALL
     p8.fold = 2
     e.params.append(p8^)
     var m0 = SchemaMethod("forward", 4, 0, 256, 3, 0, 0)
@@ -83061,6 +84842,7 @@ def _estimator_218() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("x", 0, 1, 4, 4, False, False))
     m0.out_kinds.append(4)
@@ -83077,6 +84859,7 @@ def _estimator_218() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("grad_out", 0, 1, 4, 4, False, False))
     m1.out_kinds.append(4)
@@ -83087,15 +84870,46 @@ def _estimator_218() -> SchemaEstimator:
     m1.out_when.append(-1)
     m1.size_rule = -1
     e.methods.append(m1^)
-    var m2 = SchemaMethod("transform", 4, 0, 256, 3, 0, 0)
-    m2.query = 2
-    m2.out_names.append("result")
-    m2.out_dtypes.append(0)
-    m2.out_ranks.append(2)
+    var m2 = SchemaMethod("forward_tensor", 4, 0, 256, 3, 0, 0)
+    m2.query = 13
+    m2.options = 0
+    # forward_tensor.x
+    var m2_p0 = SchemaParam("x", SCHEMA_TENSOR)
+    m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m2_p0.kind_texts[1] = String(SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_X_KIND1)
+    m2_p0.kind_texts[2] = String(SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_X_KIND2)
+    m2_p0.kind_texts[3] = String(SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_X_KIND3)
+    m2_p0.kind_texts[4] = String(SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_X_KIND4)
+    m2_p0.kind_texts[5] = String(SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_X_KIND5)
+    m2_p0.kind_texts[6] = String(SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_X_KIND6)
+    m2_p0.kind_texts[7] = String(SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_X_KIND7)
+    m2_p0.required = True
+    m2_p0.stage = SCHEMA_STAGE_CALL
+    m2_p0.value_stage = SCHEMA_STAGE_CALL
+    m2.params.append(m2_p0^)
+    # forward_tensor.session
+    var m2_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m2_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m2_p1.kind_texts[0] = String(SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_SESSION_KIND0)
+    m2_p1.kind_texts[1] = String(SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_SESSION_KIND1)
+    m2_p1.kind_texts[2] = String(SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_SESSION_KIND2)
+    m2_p1.kind_texts[3] = String(SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_SESSION_KIND3)
+    m2_p1.kind_texts[5] = String(SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_SESSION_KIND5)
+    m2_p1.kind_texts[6] = String(SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_SESSION_KIND6)
+    m2_p1.kind_texts[7] = String(SCHEMA_TEXT_AVGPOOL2D_FORWARD_TENSOR_SESSION_KIND7)
+    m2_p1.stage = SCHEMA_STAGE_CALL
+    m2_p1.value_stage = SCHEMA_STAGE_CALL
+    m2_p1.est_fitted = 2
+    m2_p1.est_family = 62
+    m2_p1.est_kinds.append("Session")
+    m2.params.append(m2_p1^)
+    m2.out_names.append("y")
+    m2.out_dtypes.append(3)
+    m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
-    m2.arrays.append(SchemaArray("X", 0, 1, 2, 4, False, False))
-    m2.out_kinds.append(4)
+    m2.out_kinds.append(1)
     m2.out_state_index.append(-1)
     m2.out_state_family.append(-1)
     m2.out_holds.append(0)
@@ -83103,16 +84917,46 @@ def _estimator_218() -> SchemaEstimator:
     m2.out_when.append(-1)
     m2.size_rule = -1
     e.methods.append(m2^)
-    var m3 = SchemaMethod("fit", 4, 0, 256, 3, 0, 0)
-    m3.query = 3
-    m3.out_names.append("self")
-    m3.out_dtypes.append(-1)
+    var m3 = SchemaMethod("backward_tensor", 4, 0, 256, 3, 0, 0)
+    m3.query = 14
+    m3.options = 0
+    # backward_tensor.grad_out
+    var m3_p0 = SchemaParam("grad_out", SCHEMA_TENSOR)
+    m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m3_p0.kind_texts[1] = String(SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND1)
+    m3_p0.kind_texts[2] = String(SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND2)
+    m3_p0.kind_texts[3] = String(SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND3)
+    m3_p0.kind_texts[4] = String(SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND4)
+    m3_p0.kind_texts[5] = String(SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND5)
+    m3_p0.kind_texts[6] = String(SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND6)
+    m3_p0.kind_texts[7] = String(SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND7)
+    m3_p0.required = True
+    m3_p0.stage = SCHEMA_STAGE_CALL
+    m3_p0.value_stage = SCHEMA_STAGE_CALL
+    m3.params.append(m3_p0^)
+    # backward_tensor.session
+    var m3_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m3_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m3_p1.kind_texts[0] = String(SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND0)
+    m3_p1.kind_texts[1] = String(SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND1)
+    m3_p1.kind_texts[2] = String(SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND2)
+    m3_p1.kind_texts[3] = String(SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND3)
+    m3_p1.kind_texts[5] = String(SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND5)
+    m3_p1.kind_texts[6] = String(SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND6)
+    m3_p1.kind_texts[7] = String(SCHEMA_TEXT_AVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND7)
+    m3_p1.stage = SCHEMA_STAGE_CALL
+    m3_p1.value_stage = SCHEMA_STAGE_CALL
+    m3_p1.est_fitted = 2
+    m3_p1.est_family = 62
+    m3_p1.est_kinds.append("Session")
+    m3.params.append(m3_p1^)
+    m3.out_names.append("dx")
+    m3.out_dtypes.append(3)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
-    m3.arrays.append(SchemaArray("X", 0, 1, 0, 8, False, False))
-    m3.arrays.append(SchemaArray("y", 0, 15, 0, 8, True, False))
-    m3.out_kinds.append(7)
+    m3.out_kinds.append(1)
     m3.out_state_index.append(-1)
     m3.out_state_family.append(-1)
     m3.out_holds.append(0)
@@ -83120,6 +84964,41 @@ def _estimator_218() -> SchemaEstimator:
     m3.out_when.append(-1)
     m3.size_rule = -1
     e.methods.append(m3^)
+    var m4 = SchemaMethod("transform", 4, 0, 256, 3, 0, 0)
+    m4.query = 2
+    m4.out_names.append("result")
+    m4.out_dtypes.append(0)
+    m4.out_ranks.append(2)
+    m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
+    m4.admit = True
+    m4.arrays.append(SchemaArray("X", 0, 1, 2, 4, False, False))
+    m4.out_kinds.append(4)
+    m4.out_state_index.append(-1)
+    m4.out_state_family.append(-1)
+    m4.out_holds.append(0)
+    m4.out_hold_params.append("")
+    m4.out_when.append(-1)
+    m4.size_rule = -1
+    e.methods.append(m4^)
+    var m5 = SchemaMethod("fit", 4, 0, 256, 3, 0, 0)
+    m5.query = 3
+    m5.out_names.append("self")
+    m5.out_dtypes.append(-1)
+    m5.out_ranks.append(0)
+    m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
+    m5.admit = True
+    m5.arrays.append(SchemaArray("X", 0, 1, 0, 8, False, False))
+    m5.arrays.append(SchemaArray("y", 0, 15, 0, 8, True, False))
+    m5.out_kinds.append(7)
+    m5.out_state_index.append(-1)
+    m5.out_state_family.append(-1)
+    m5.out_holds.append(0)
+    m5.out_hold_params.append("")
+    m5.out_when.append(-1)
+    m5.size_rule = -1
+    e.methods.append(m5^)
     return e^
 
 
@@ -83132,6 +85011,8 @@ def _estimator_219() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
     e.admit = String("x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -83193,8 +85074,8 @@ def _estimator_219() -> SchemaEstimator:
     p7.kind_texts[6] = String(SCHEMA_TEXT_MAXPOOL1D_NUMERIC_MODE_KIND6)
     p7.kind_texts[7] = String(SCHEMA_TEXT_MAXPOOL1D_NUMERIC_MODE_KIND7)
     p7.enum_text = String(SCHEMA_TEXT_MAXPOOL1D_NUMERIC_MODE_ENUM)
-    p7.stage = SCHEMA_STAGE_CONSTRUCT
-    p7.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p7.stage = SCHEMA_STAGE_CALL
+    p7.value_stage = SCHEMA_STAGE_CALL
     p7.fold = 2
     e.params.append(p7^)
     var m0 = SchemaMethod("forward", 4, 0, 256, 3, 0, 0)
@@ -83203,6 +85084,7 @@ def _estimator_219() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("x", 0, 1, 3, 3, False, False))
     m0.out_kinds.append(4)
@@ -83219,6 +85101,7 @@ def _estimator_219() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("grad_out", 0, 1, 3, 3, False, False))
     m1.out_kinds.append(4)
@@ -83229,15 +85112,46 @@ def _estimator_219() -> SchemaEstimator:
     m1.out_when.append(-1)
     m1.size_rule = -1
     e.methods.append(m1^)
-    var m2 = SchemaMethod("transform", 4, 0, 256, 3, 0, 0)
-    m2.query = 2
-    m2.out_names.append("result")
-    m2.out_dtypes.append(0)
-    m2.out_ranks.append(2)
+    var m2 = SchemaMethod("forward_tensor", 4, 0, 256, 3, 0, 0)
+    m2.query = 13
+    m2.options = 0
+    # forward_tensor.x
+    var m2_p0 = SchemaParam("x", SCHEMA_TENSOR)
+    m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m2_p0.kind_texts[1] = String(SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_X_KIND1)
+    m2_p0.kind_texts[2] = String(SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_X_KIND2)
+    m2_p0.kind_texts[3] = String(SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_X_KIND3)
+    m2_p0.kind_texts[4] = String(SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_X_KIND4)
+    m2_p0.kind_texts[5] = String(SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_X_KIND5)
+    m2_p0.kind_texts[6] = String(SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_X_KIND6)
+    m2_p0.kind_texts[7] = String(SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_X_KIND7)
+    m2_p0.required = True
+    m2_p0.stage = SCHEMA_STAGE_CALL
+    m2_p0.value_stage = SCHEMA_STAGE_CALL
+    m2.params.append(m2_p0^)
+    # forward_tensor.session
+    var m2_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m2_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m2_p1.kind_texts[0] = String(SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_SESSION_KIND0)
+    m2_p1.kind_texts[1] = String(SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_SESSION_KIND1)
+    m2_p1.kind_texts[2] = String(SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_SESSION_KIND2)
+    m2_p1.kind_texts[3] = String(SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_SESSION_KIND3)
+    m2_p1.kind_texts[5] = String(SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_SESSION_KIND5)
+    m2_p1.kind_texts[6] = String(SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_SESSION_KIND6)
+    m2_p1.kind_texts[7] = String(SCHEMA_TEXT_MAXPOOL1D_FORWARD_TENSOR_SESSION_KIND7)
+    m2_p1.stage = SCHEMA_STAGE_CALL
+    m2_p1.value_stage = SCHEMA_STAGE_CALL
+    m2_p1.est_fitted = 2
+    m2_p1.est_family = 62
+    m2_p1.est_kinds.append("Session")
+    m2.params.append(m2_p1^)
+    m2.out_names.append("y")
+    m2.out_dtypes.append(3)
+    m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
-    m2.arrays.append(SchemaArray("X", 0, 1, 2, 3, False, False))
-    m2.out_kinds.append(4)
+    m2.out_kinds.append(1)
     m2.out_state_index.append(-1)
     m2.out_state_family.append(-1)
     m2.out_holds.append(0)
@@ -83245,16 +85159,46 @@ def _estimator_219() -> SchemaEstimator:
     m2.out_when.append(-1)
     m2.size_rule = -1
     e.methods.append(m2^)
-    var m3 = SchemaMethod("fit", 4, 0, 256, 3, 0, 0)
-    m3.query = 3
-    m3.out_names.append("self")
-    m3.out_dtypes.append(-1)
+    var m3 = SchemaMethod("backward_tensor", 4, 0, 256, 3, 0, 0)
+    m3.query = 14
+    m3.options = 0
+    # backward_tensor.grad_out
+    var m3_p0 = SchemaParam("grad_out", SCHEMA_TENSOR)
+    m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m3_p0.kind_texts[1] = String(SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND1)
+    m3_p0.kind_texts[2] = String(SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND2)
+    m3_p0.kind_texts[3] = String(SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND3)
+    m3_p0.kind_texts[4] = String(SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND4)
+    m3_p0.kind_texts[5] = String(SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND5)
+    m3_p0.kind_texts[6] = String(SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND6)
+    m3_p0.kind_texts[7] = String(SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND7)
+    m3_p0.required = True
+    m3_p0.stage = SCHEMA_STAGE_CALL
+    m3_p0.value_stage = SCHEMA_STAGE_CALL
+    m3.params.append(m3_p0^)
+    # backward_tensor.session
+    var m3_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m3_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m3_p1.kind_texts[0] = String(SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_SESSION_KIND0)
+    m3_p1.kind_texts[1] = String(SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_SESSION_KIND1)
+    m3_p1.kind_texts[2] = String(SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_SESSION_KIND2)
+    m3_p1.kind_texts[3] = String(SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_SESSION_KIND3)
+    m3_p1.kind_texts[5] = String(SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_SESSION_KIND5)
+    m3_p1.kind_texts[6] = String(SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_SESSION_KIND6)
+    m3_p1.kind_texts[7] = String(SCHEMA_TEXT_MAXPOOL1D_BACKWARD_TENSOR_SESSION_KIND7)
+    m3_p1.stage = SCHEMA_STAGE_CALL
+    m3_p1.value_stage = SCHEMA_STAGE_CALL
+    m3_p1.est_fitted = 2
+    m3_p1.est_family = 62
+    m3_p1.est_kinds.append("Session")
+    m3.params.append(m3_p1^)
+    m3.out_names.append("dx")
+    m3.out_dtypes.append(3)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
-    m3.arrays.append(SchemaArray("X", 0, 1, 0, 8, False, False))
-    m3.arrays.append(SchemaArray("y", 0, 15, 0, 8, True, False))
-    m3.out_kinds.append(7)
+    m3.out_kinds.append(1)
     m3.out_state_index.append(-1)
     m3.out_state_family.append(-1)
     m3.out_holds.append(0)
@@ -83262,6 +85206,41 @@ def _estimator_219() -> SchemaEstimator:
     m3.out_when.append(-1)
     m3.size_rule = -1
     e.methods.append(m3^)
+    var m4 = SchemaMethod("transform", 4, 0, 256, 3, 0, 0)
+    m4.query = 2
+    m4.out_names.append("result")
+    m4.out_dtypes.append(0)
+    m4.out_ranks.append(2)
+    m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
+    m4.admit = True
+    m4.arrays.append(SchemaArray("X", 0, 1, 2, 3, False, False))
+    m4.out_kinds.append(4)
+    m4.out_state_index.append(-1)
+    m4.out_state_family.append(-1)
+    m4.out_holds.append(0)
+    m4.out_hold_params.append("")
+    m4.out_when.append(-1)
+    m4.size_rule = -1
+    e.methods.append(m4^)
+    var m5 = SchemaMethod("fit", 4, 0, 256, 3, 0, 0)
+    m5.query = 3
+    m5.out_names.append("self")
+    m5.out_dtypes.append(-1)
+    m5.out_ranks.append(0)
+    m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
+    m5.admit = True
+    m5.arrays.append(SchemaArray("X", 0, 1, 0, 8, False, False))
+    m5.arrays.append(SchemaArray("y", 0, 15, 0, 8, True, False))
+    m5.out_kinds.append(7)
+    m5.out_state_index.append(-1)
+    m5.out_state_family.append(-1)
+    m5.out_holds.append(0)
+    m5.out_hold_params.append("")
+    m5.out_when.append(-1)
+    m5.size_rule = -1
+    e.methods.append(m5^)
     var a0 = SchemaAttribute("indices_", 0, 64, 0, 2, 2)
     e.attributes.append(a0^)
     return e^
@@ -83276,6 +85255,8 @@ def _estimator_220() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
     e.admit = String("x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -83337,8 +85318,8 @@ def _estimator_220() -> SchemaEstimator:
     p7.kind_texts[6] = String(SCHEMA_TEXT_AVGPOOL1D_NUMERIC_MODE_KIND6)
     p7.kind_texts[7] = String(SCHEMA_TEXT_AVGPOOL1D_NUMERIC_MODE_KIND7)
     p7.enum_text = String(SCHEMA_TEXT_AVGPOOL1D_NUMERIC_MODE_ENUM)
-    p7.stage = SCHEMA_STAGE_CONSTRUCT
-    p7.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p7.stage = SCHEMA_STAGE_CALL
+    p7.value_stage = SCHEMA_STAGE_CALL
     p7.fold = 2
     e.params.append(p7^)
     var m0 = SchemaMethod("forward", 4, 0, 256, 3, 0, 0)
@@ -83347,6 +85328,7 @@ def _estimator_220() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("x", 0, 1, 3, 3, False, False))
     m0.out_kinds.append(4)
@@ -83363,6 +85345,7 @@ def _estimator_220() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("grad_out", 0, 1, 3, 3, False, False))
     m1.out_kinds.append(4)
@@ -83373,15 +85356,46 @@ def _estimator_220() -> SchemaEstimator:
     m1.out_when.append(-1)
     m1.size_rule = -1
     e.methods.append(m1^)
-    var m2 = SchemaMethod("transform", 4, 0, 256, 3, 0, 0)
-    m2.query = 2
-    m2.out_names.append("result")
-    m2.out_dtypes.append(0)
-    m2.out_ranks.append(2)
+    var m2 = SchemaMethod("forward_tensor", 4, 0, 256, 3, 0, 0)
+    m2.query = 13
+    m2.options = 0
+    # forward_tensor.x
+    var m2_p0 = SchemaParam("x", SCHEMA_TENSOR)
+    m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m2_p0.kind_texts[1] = String(SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_X_KIND1)
+    m2_p0.kind_texts[2] = String(SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_X_KIND2)
+    m2_p0.kind_texts[3] = String(SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_X_KIND3)
+    m2_p0.kind_texts[4] = String(SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_X_KIND4)
+    m2_p0.kind_texts[5] = String(SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_X_KIND5)
+    m2_p0.kind_texts[6] = String(SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_X_KIND6)
+    m2_p0.kind_texts[7] = String(SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_X_KIND7)
+    m2_p0.required = True
+    m2_p0.stage = SCHEMA_STAGE_CALL
+    m2_p0.value_stage = SCHEMA_STAGE_CALL
+    m2.params.append(m2_p0^)
+    # forward_tensor.session
+    var m2_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m2_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m2_p1.kind_texts[0] = String(SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_SESSION_KIND0)
+    m2_p1.kind_texts[1] = String(SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_SESSION_KIND1)
+    m2_p1.kind_texts[2] = String(SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_SESSION_KIND2)
+    m2_p1.kind_texts[3] = String(SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_SESSION_KIND3)
+    m2_p1.kind_texts[5] = String(SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_SESSION_KIND5)
+    m2_p1.kind_texts[6] = String(SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_SESSION_KIND6)
+    m2_p1.kind_texts[7] = String(SCHEMA_TEXT_AVGPOOL1D_FORWARD_TENSOR_SESSION_KIND7)
+    m2_p1.stage = SCHEMA_STAGE_CALL
+    m2_p1.value_stage = SCHEMA_STAGE_CALL
+    m2_p1.est_fitted = 2
+    m2_p1.est_family = 62
+    m2_p1.est_kinds.append("Session")
+    m2.params.append(m2_p1^)
+    m2.out_names.append("y")
+    m2.out_dtypes.append(3)
+    m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
-    m2.arrays.append(SchemaArray("X", 0, 1, 2, 3, False, False))
-    m2.out_kinds.append(4)
+    m2.out_kinds.append(1)
     m2.out_state_index.append(-1)
     m2.out_state_family.append(-1)
     m2.out_holds.append(0)
@@ -83389,16 +85403,46 @@ def _estimator_220() -> SchemaEstimator:
     m2.out_when.append(-1)
     m2.size_rule = -1
     e.methods.append(m2^)
-    var m3 = SchemaMethod("fit", 4, 0, 256, 3, 0, 0)
-    m3.query = 3
-    m3.out_names.append("self")
-    m3.out_dtypes.append(-1)
+    var m3 = SchemaMethod("backward_tensor", 4, 0, 256, 3, 0, 0)
+    m3.query = 14
+    m3.options = 0
+    # backward_tensor.grad_out
+    var m3_p0 = SchemaParam("grad_out", SCHEMA_TENSOR)
+    m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m3_p0.kind_texts[1] = String(SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND1)
+    m3_p0.kind_texts[2] = String(SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND2)
+    m3_p0.kind_texts[3] = String(SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND3)
+    m3_p0.kind_texts[4] = String(SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND4)
+    m3_p0.kind_texts[5] = String(SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND5)
+    m3_p0.kind_texts[6] = String(SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND6)
+    m3_p0.kind_texts[7] = String(SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_GRAD_OUT_KIND7)
+    m3_p0.required = True
+    m3_p0.stage = SCHEMA_STAGE_CALL
+    m3_p0.value_stage = SCHEMA_STAGE_CALL
+    m3.params.append(m3_p0^)
+    # backward_tensor.session
+    var m3_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m3_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m3_p1.kind_texts[0] = String(SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_SESSION_KIND0)
+    m3_p1.kind_texts[1] = String(SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_SESSION_KIND1)
+    m3_p1.kind_texts[2] = String(SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_SESSION_KIND2)
+    m3_p1.kind_texts[3] = String(SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_SESSION_KIND3)
+    m3_p1.kind_texts[5] = String(SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_SESSION_KIND5)
+    m3_p1.kind_texts[6] = String(SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_SESSION_KIND6)
+    m3_p1.kind_texts[7] = String(SCHEMA_TEXT_AVGPOOL1D_BACKWARD_TENSOR_SESSION_KIND7)
+    m3_p1.stage = SCHEMA_STAGE_CALL
+    m3_p1.value_stage = SCHEMA_STAGE_CALL
+    m3_p1.est_fitted = 2
+    m3_p1.est_family = 62
+    m3_p1.est_kinds.append("Session")
+    m3.params.append(m3_p1^)
+    m3.out_names.append("dx")
+    m3.out_dtypes.append(3)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
-    m3.arrays.append(SchemaArray("X", 0, 1, 0, 8, False, False))
-    m3.arrays.append(SchemaArray("y", 0, 15, 0, 8, True, False))
-    m3.out_kinds.append(7)
+    m3.out_kinds.append(1)
     m3.out_state_index.append(-1)
     m3.out_state_family.append(-1)
     m3.out_holds.append(0)
@@ -83406,6 +85450,41 @@ def _estimator_220() -> SchemaEstimator:
     m3.out_when.append(-1)
     m3.size_rule = -1
     e.methods.append(m3^)
+    var m4 = SchemaMethod("transform", 4, 0, 256, 3, 0, 0)
+    m4.query = 2
+    m4.out_names.append("result")
+    m4.out_dtypes.append(0)
+    m4.out_ranks.append(2)
+    m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
+    m4.admit = True
+    m4.arrays.append(SchemaArray("X", 0, 1, 2, 3, False, False))
+    m4.out_kinds.append(4)
+    m4.out_state_index.append(-1)
+    m4.out_state_family.append(-1)
+    m4.out_holds.append(0)
+    m4.out_hold_params.append("")
+    m4.out_when.append(-1)
+    m4.size_rule = -1
+    e.methods.append(m4^)
+    var m5 = SchemaMethod("fit", 4, 0, 256, 3, 0, 0)
+    m5.query = 3
+    m5.out_names.append("self")
+    m5.out_dtypes.append(-1)
+    m5.out_ranks.append(0)
+    m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
+    m5.admit = True
+    m5.arrays.append(SchemaArray("X", 0, 1, 0, 8, False, False))
+    m5.arrays.append(SchemaArray("y", 0, 15, 0, 8, True, False))
+    m5.out_kinds.append(7)
+    m5.out_state_index.append(-1)
+    m5.out_state_family.append(-1)
+    m5.out_holds.append(0)
+    m5.out_hold_params.append("")
+    m5.out_when.append(-1)
+    m5.size_rule = -1
+    e.methods.append(m5^)
     return e^
 
 
@@ -83418,6 +85497,8 @@ def _estimator_221() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(6.0)
     e.admit = String("x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -83479,8 +85560,8 @@ def _estimator_221() -> SchemaEstimator:
     p7.kind_texts[6] = String(SCHEMA_TEXT_BATCHNORM2D_NUMERIC_MODE_KIND6)
     p7.kind_texts[7] = String(SCHEMA_TEXT_BATCHNORM2D_NUMERIC_MODE_KIND7)
     p7.enum_text = String(SCHEMA_TEXT_BATCHNORM2D_NUMERIC_MODE_ENUM)
-    p7.stage = SCHEMA_STAGE_CONSTRUCT
-    p7.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p7.stage = SCHEMA_STAGE_CALL
+    p7.value_stage = SCHEMA_STAGE_CALL
     p7.fold = 2
     e.params.append(p7^)
     var m0 = SchemaMethod("train", 4, 0, 256, 3, 0, 0)
@@ -83499,6 +85580,7 @@ def _estimator_221() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(7)
     m0.out_state_index.append(-1)
@@ -83514,6 +85596,7 @@ def _estimator_221() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.out_kinds.append(7)
     m1.out_state_index.append(-1)
@@ -83529,6 +85612,7 @@ def _estimator_221() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("x", 0, 1, 2, 8, False, False))
     m2.out_kinds.append(4)
@@ -83545,6 +85629,7 @@ def _estimator_221() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("grad_out", 0, 1, 1, 8, False, False))
     m3.out_kinds.append(4)
@@ -83555,15 +85640,46 @@ def _estimator_221() -> SchemaEstimator:
     m3.out_when.append(-1)
     m3.size_rule = -1
     e.methods.append(m3^)
-    var m4 = SchemaMethod("transform", 4, 0, 256, 3, 0, 0)
-    m4.query = 2
-    m4.out_names.append("result")
-    m4.out_dtypes.append(0)
-    m4.out_ranks.append(2)
+    var m4 = SchemaMethod("forward_tensor", 4, 0, 256, 3, 0, 0)
+    m4.query = 13
+    m4.options = 0
+    # forward_tensor.x
+    var m4_p0 = SchemaParam("x", SCHEMA_TENSOR)
+    m4_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m4_p0.kind_texts[1] = String(SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_X_KIND1)
+    m4_p0.kind_texts[2] = String(SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_X_KIND2)
+    m4_p0.kind_texts[3] = String(SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_X_KIND3)
+    m4_p0.kind_texts[4] = String(SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_X_KIND4)
+    m4_p0.kind_texts[5] = String(SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_X_KIND5)
+    m4_p0.kind_texts[6] = String(SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_X_KIND6)
+    m4_p0.kind_texts[7] = String(SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_X_KIND7)
+    m4_p0.required = True
+    m4_p0.stage = SCHEMA_STAGE_CALL
+    m4_p0.value_stage = SCHEMA_STAGE_CALL
+    m4.params.append(m4_p0^)
+    # forward_tensor.session
+    var m4_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m4_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m4_p1.kind_texts[0] = String(SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_SESSION_KIND0)
+    m4_p1.kind_texts[1] = String(SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_SESSION_KIND1)
+    m4_p1.kind_texts[2] = String(SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_SESSION_KIND2)
+    m4_p1.kind_texts[3] = String(SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_SESSION_KIND3)
+    m4_p1.kind_texts[5] = String(SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_SESSION_KIND5)
+    m4_p1.kind_texts[6] = String(SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_SESSION_KIND6)
+    m4_p1.kind_texts[7] = String(SCHEMA_TEXT_BATCHNORM2D_FORWARD_TENSOR_SESSION_KIND7)
+    m4_p1.stage = SCHEMA_STAGE_CALL
+    m4_p1.value_stage = SCHEMA_STAGE_CALL
+    m4_p1.est_fitted = 2
+    m4_p1.est_family = 62
+    m4_p1.est_kinds.append("Session")
+    m4.params.append(m4_p1^)
+    m4.out_names.append("y")
+    m4.out_dtypes.append(3)
+    m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
-    m4.arrays.append(SchemaArray("X", 0, 1, 2, 8, False, False))
-    m4.out_kinds.append(4)
+    m4.out_kinds.append(1)
     m4.out_state_index.append(-1)
     m4.out_state_family.append(-1)
     m4.out_holds.append(0)
@@ -83571,16 +85687,46 @@ def _estimator_221() -> SchemaEstimator:
     m4.out_when.append(-1)
     m4.size_rule = -1
     e.methods.append(m4^)
-    var m5 = SchemaMethod("fit", 4, 0, 256, 3, 0, 0)
-    m5.query = 3
-    m5.out_names.append("self")
-    m5.out_dtypes.append(-1)
+    var m5 = SchemaMethod("backward_tensor", 4, 0, 256, 3, 0, 0)
+    m5.query = 14
+    m5.options = 0
+    # backward_tensor.grad_out
+    var m5_p0 = SchemaParam("grad_out", SCHEMA_TENSOR)
+    m5_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m5_p0.kind_texts[1] = String(SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_GRAD_OUT_KIND1)
+    m5_p0.kind_texts[2] = String(SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_GRAD_OUT_KIND2)
+    m5_p0.kind_texts[3] = String(SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_GRAD_OUT_KIND3)
+    m5_p0.kind_texts[4] = String(SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_GRAD_OUT_KIND4)
+    m5_p0.kind_texts[5] = String(SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_GRAD_OUT_KIND5)
+    m5_p0.kind_texts[6] = String(SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_GRAD_OUT_KIND6)
+    m5_p0.kind_texts[7] = String(SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_GRAD_OUT_KIND7)
+    m5_p0.required = True
+    m5_p0.stage = SCHEMA_STAGE_CALL
+    m5_p0.value_stage = SCHEMA_STAGE_CALL
+    m5.params.append(m5_p0^)
+    # backward_tensor.session
+    var m5_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m5_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m5_p1.kind_texts[0] = String(SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_SESSION_KIND0)
+    m5_p1.kind_texts[1] = String(SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_SESSION_KIND1)
+    m5_p1.kind_texts[2] = String(SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_SESSION_KIND2)
+    m5_p1.kind_texts[3] = String(SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_SESSION_KIND3)
+    m5_p1.kind_texts[5] = String(SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_SESSION_KIND5)
+    m5_p1.kind_texts[6] = String(SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_SESSION_KIND6)
+    m5_p1.kind_texts[7] = String(SCHEMA_TEXT_BATCHNORM2D_BACKWARD_TENSOR_SESSION_KIND7)
+    m5_p1.stage = SCHEMA_STAGE_CALL
+    m5_p1.value_stage = SCHEMA_STAGE_CALL
+    m5_p1.est_fitted = 2
+    m5_p1.est_family = 62
+    m5_p1.est_kinds.append("Session")
+    m5.params.append(m5_p1^)
+    m5.out_names.append("dx")
+    m5.out_dtypes.append(3)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
-    m5.arrays.append(SchemaArray("X", 0, 1, 2, 8, False, False))
-    m5.arrays.append(SchemaArray("y", 0, 15, 0, 8, True, False))
-    m5.out_kinds.append(7)
+    m5.out_kinds.append(1)
     m5.out_state_index.append(-1)
     m5.out_state_family.append(-1)
     m5.out_holds.append(0)
@@ -83588,13 +85734,15 @@ def _estimator_221() -> SchemaEstimator:
     m5.out_when.append(-1)
     m5.size_rule = -1
     e.methods.append(m5^)
-    var m6 = SchemaMethod("state_dict", 4, 0, 256, 3, 0, 0)
-    m6.query = 5
-    m6.out_names.append("state")
+    var m6 = SchemaMethod("transform", 4, 0, 256, 3, 0, 0)
+    m6.query = 2
+    m6.out_names.append("result")
     m6.out_dtypes.append(0)
-    m6.out_ranks.append(-3)
+    m6.out_ranks.append(2)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
     m6.admit = True
+    m6.arrays.append(SchemaArray("X", 0, 1, 2, 8, False, False))
     m6.out_kinds.append(4)
     m6.out_state_index.append(-1)
     m6.out_state_family.append(-1)
@@ -83603,14 +85751,17 @@ def _estimator_221() -> SchemaEstimator:
     m6.out_when.append(-1)
     m6.size_rule = -1
     e.methods.append(m6^)
-    var m7 = SchemaMethod("parameters", 4, 0, 256, 3, 0, 0)
-    m7.query = 6
-    m7.out_names.append("parameters")
-    m7.out_dtypes.append(0)
-    m7.out_ranks.append(-3)
+    var m7 = SchemaMethod("fit", 4, 0, 256, 3, 0, 0)
+    m7.query = 3
+    m7.out_names.append("self")
+    m7.out_dtypes.append(-1)
+    m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.out_roles.append(0)
     m7.admit = True
-    m7.out_kinds.append(4)
+    m7.arrays.append(SchemaArray("X", 0, 1, 2, 8, False, False))
+    m7.arrays.append(SchemaArray("y", 0, 15, 0, 8, True, False))
+    m7.out_kinds.append(7)
     m7.out_state_index.append(-1)
     m7.out_state_family.append(-1)
     m7.out_holds.append(0)
@@ -83618,12 +85769,13 @@ def _estimator_221() -> SchemaEstimator:
     m7.out_when.append(-1)
     m7.size_rule = -1
     e.methods.append(m7^)
-    var m8 = SchemaMethod("named_parameters", 4, 0, 256, 3, 0, 0)
-    m8.query = 7
-    m8.out_names.append("parameters")
+    var m8 = SchemaMethod("state_dict", 4, 0, 256, 3, 0, 0)
+    m8.query = 5
+    m8.out_names.append("state")
     m8.out_dtypes.append(0)
     m8.out_ranks.append(-3)
     m8.out_blocks.append(-1)
+    m8.out_roles.append(0)
     m8.admit = True
     m8.out_kinds.append(4)
     m8.out_state_index.append(-1)
@@ -83633,15 +85785,15 @@ def _estimator_221() -> SchemaEstimator:
     m8.out_when.append(-1)
     m8.size_rule = -1
     e.methods.append(m8^)
-    var m9 = SchemaMethod("load_state_dict", 4, 0, 256, 3, 0, 0)
-    m9.query = 8
-    m9.out_names.append("self")
-    m9.out_dtypes.append(-1)
-    m9.out_ranks.append(0)
+    var m9 = SchemaMethod("parameters", 4, 0, 256, 3, 0, 0)
+    m9.query = 6
+    m9.out_names.append("parameters")
+    m9.out_dtypes.append(0)
+    m9.out_ranks.append(-3)
     m9.out_blocks.append(-1)
+    m9.out_roles.append(0)
     m9.admit = True
-    m9.arrays_named = True
-    m9.out_kinds.append(7)
+    m9.out_kinds.append(4)
     m9.out_state_index.append(-1)
     m9.out_state_family.append(-1)
     m9.out_holds.append(0)
@@ -83649,6 +85801,39 @@ def _estimator_221() -> SchemaEstimator:
     m9.out_when.append(-1)
     m9.size_rule = -1
     e.methods.append(m9^)
+    var m10 = SchemaMethod("named_parameters", 4, 0, 256, 3, 0, 0)
+    m10.query = 7
+    m10.out_names.append("parameters")
+    m10.out_dtypes.append(0)
+    m10.out_ranks.append(-3)
+    m10.out_blocks.append(-1)
+    m10.out_roles.append(0)
+    m10.admit = True
+    m10.out_kinds.append(4)
+    m10.out_state_index.append(-1)
+    m10.out_state_family.append(-1)
+    m10.out_holds.append(0)
+    m10.out_hold_params.append("")
+    m10.out_when.append(-1)
+    m10.size_rule = -1
+    e.methods.append(m10^)
+    var m11 = SchemaMethod("load_state_dict", 4, 0, 256, 3, 0, 0)
+    m11.query = 8
+    m11.out_names.append("self")
+    m11.out_dtypes.append(-1)
+    m11.out_ranks.append(0)
+    m11.out_blocks.append(-1)
+    m11.out_roles.append(0)
+    m11.admit = True
+    m11.arrays_named = True
+    m11.out_kinds.append(7)
+    m11.out_state_index.append(-1)
+    m11.out_state_family.append(-1)
+    m11.out_holds.append(0)
+    m11.out_hold_params.append("")
+    m11.out_when.append(-1)
+    m11.size_rule = -1
+    e.methods.append(m11^)
     var a0 = SchemaAttribute("weight_", 0, 64, 0, 1, 0)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("bias_", 0, 65, 0, 1, 0)
@@ -83679,6 +85864,8 @@ def _estimator_222() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(7.0)
     e.admit = String("x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -83740,8 +85927,8 @@ def _estimator_222() -> SchemaEstimator:
     p7.kind_texts[6] = String(SCHEMA_TEXT_BATCHNORM1D_NUMERIC_MODE_KIND6)
     p7.kind_texts[7] = String(SCHEMA_TEXT_BATCHNORM1D_NUMERIC_MODE_KIND7)
     p7.enum_text = String(SCHEMA_TEXT_BATCHNORM1D_NUMERIC_MODE_ENUM)
-    p7.stage = SCHEMA_STAGE_CONSTRUCT
-    p7.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p7.stage = SCHEMA_STAGE_CALL
+    p7.value_stage = SCHEMA_STAGE_CALL
     p7.fold = 2
     e.params.append(p7^)
     var m0 = SchemaMethod("train", 4, 0, 256, 3, 0, 0)
@@ -83760,6 +85947,7 @@ def _estimator_222() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(7)
     m0.out_state_index.append(-1)
@@ -83775,6 +85963,7 @@ def _estimator_222() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.out_kinds.append(7)
     m1.out_state_index.append(-1)
@@ -83790,6 +85979,7 @@ def _estimator_222() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("x", 0, 1, 2, 8, False, False))
     m2.out_kinds.append(4)
@@ -83806,6 +85996,7 @@ def _estimator_222() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("grad_out", 0, 1, 1, 8, False, False))
     m3.out_kinds.append(4)
@@ -83816,15 +86007,46 @@ def _estimator_222() -> SchemaEstimator:
     m3.out_when.append(-1)
     m3.size_rule = -1
     e.methods.append(m3^)
-    var m4 = SchemaMethod("transform", 4, 0, 256, 3, 0, 0)
-    m4.query = 2
-    m4.out_names.append("result")
-    m4.out_dtypes.append(0)
-    m4.out_ranks.append(2)
+    var m4 = SchemaMethod("forward_tensor", 4, 0, 256, 3, 0, 0)
+    m4.query = 13
+    m4.options = 0
+    # forward_tensor.x
+    var m4_p0 = SchemaParam("x", SCHEMA_TENSOR)
+    m4_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m4_p0.kind_texts[1] = String(SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_X_KIND1)
+    m4_p0.kind_texts[2] = String(SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_X_KIND2)
+    m4_p0.kind_texts[3] = String(SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_X_KIND3)
+    m4_p0.kind_texts[4] = String(SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_X_KIND4)
+    m4_p0.kind_texts[5] = String(SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_X_KIND5)
+    m4_p0.kind_texts[6] = String(SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_X_KIND6)
+    m4_p0.kind_texts[7] = String(SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_X_KIND7)
+    m4_p0.required = True
+    m4_p0.stage = SCHEMA_STAGE_CALL
+    m4_p0.value_stage = SCHEMA_STAGE_CALL
+    m4.params.append(m4_p0^)
+    # forward_tensor.session
+    var m4_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m4_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m4_p1.kind_texts[0] = String(SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_SESSION_KIND0)
+    m4_p1.kind_texts[1] = String(SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_SESSION_KIND1)
+    m4_p1.kind_texts[2] = String(SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_SESSION_KIND2)
+    m4_p1.kind_texts[3] = String(SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_SESSION_KIND3)
+    m4_p1.kind_texts[5] = String(SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_SESSION_KIND5)
+    m4_p1.kind_texts[6] = String(SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_SESSION_KIND6)
+    m4_p1.kind_texts[7] = String(SCHEMA_TEXT_BATCHNORM1D_FORWARD_TENSOR_SESSION_KIND7)
+    m4_p1.stage = SCHEMA_STAGE_CALL
+    m4_p1.value_stage = SCHEMA_STAGE_CALL
+    m4_p1.est_fitted = 2
+    m4_p1.est_family = 62
+    m4_p1.est_kinds.append("Session")
+    m4.params.append(m4_p1^)
+    m4.out_names.append("y")
+    m4.out_dtypes.append(3)
+    m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
-    m4.arrays.append(SchemaArray("X", 0, 1, 2, 8, False, False))
-    m4.out_kinds.append(4)
+    m4.out_kinds.append(1)
     m4.out_state_index.append(-1)
     m4.out_state_family.append(-1)
     m4.out_holds.append(0)
@@ -83832,16 +86054,46 @@ def _estimator_222() -> SchemaEstimator:
     m4.out_when.append(-1)
     m4.size_rule = -1
     e.methods.append(m4^)
-    var m5 = SchemaMethod("fit", 4, 0, 256, 3, 0, 0)
-    m5.query = 3
-    m5.out_names.append("self")
-    m5.out_dtypes.append(-1)
+    var m5 = SchemaMethod("backward_tensor", 4, 0, 256, 3, 0, 0)
+    m5.query = 14
+    m5.options = 0
+    # backward_tensor.grad_out
+    var m5_p0 = SchemaParam("grad_out", SCHEMA_TENSOR)
+    m5_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m5_p0.kind_texts[1] = String(SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_GRAD_OUT_KIND1)
+    m5_p0.kind_texts[2] = String(SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_GRAD_OUT_KIND2)
+    m5_p0.kind_texts[3] = String(SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_GRAD_OUT_KIND3)
+    m5_p0.kind_texts[4] = String(SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_GRAD_OUT_KIND4)
+    m5_p0.kind_texts[5] = String(SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_GRAD_OUT_KIND5)
+    m5_p0.kind_texts[6] = String(SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_GRAD_OUT_KIND6)
+    m5_p0.kind_texts[7] = String(SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_GRAD_OUT_KIND7)
+    m5_p0.required = True
+    m5_p0.stage = SCHEMA_STAGE_CALL
+    m5_p0.value_stage = SCHEMA_STAGE_CALL
+    m5.params.append(m5_p0^)
+    # backward_tensor.session
+    var m5_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m5_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m5_p1.kind_texts[0] = String(SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_SESSION_KIND0)
+    m5_p1.kind_texts[1] = String(SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_SESSION_KIND1)
+    m5_p1.kind_texts[2] = String(SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_SESSION_KIND2)
+    m5_p1.kind_texts[3] = String(SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_SESSION_KIND3)
+    m5_p1.kind_texts[5] = String(SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_SESSION_KIND5)
+    m5_p1.kind_texts[6] = String(SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_SESSION_KIND6)
+    m5_p1.kind_texts[7] = String(SCHEMA_TEXT_BATCHNORM1D_BACKWARD_TENSOR_SESSION_KIND7)
+    m5_p1.stage = SCHEMA_STAGE_CALL
+    m5_p1.value_stage = SCHEMA_STAGE_CALL
+    m5_p1.est_fitted = 2
+    m5_p1.est_family = 62
+    m5_p1.est_kinds.append("Session")
+    m5.params.append(m5_p1^)
+    m5.out_names.append("dx")
+    m5.out_dtypes.append(3)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
-    m5.arrays.append(SchemaArray("X", 0, 1, 2, 8, False, False))
-    m5.arrays.append(SchemaArray("y", 0, 15, 0, 8, True, False))
-    m5.out_kinds.append(7)
+    m5.out_kinds.append(1)
     m5.out_state_index.append(-1)
     m5.out_state_family.append(-1)
     m5.out_holds.append(0)
@@ -83849,13 +86101,15 @@ def _estimator_222() -> SchemaEstimator:
     m5.out_when.append(-1)
     m5.size_rule = -1
     e.methods.append(m5^)
-    var m6 = SchemaMethod("state_dict", 4, 0, 256, 3, 0, 0)
-    m6.query = 5
-    m6.out_names.append("state")
+    var m6 = SchemaMethod("transform", 4, 0, 256, 3, 0, 0)
+    m6.query = 2
+    m6.out_names.append("result")
     m6.out_dtypes.append(0)
-    m6.out_ranks.append(-3)
+    m6.out_ranks.append(2)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
     m6.admit = True
+    m6.arrays.append(SchemaArray("X", 0, 1, 2, 8, False, False))
     m6.out_kinds.append(4)
     m6.out_state_index.append(-1)
     m6.out_state_family.append(-1)
@@ -83864,14 +86118,17 @@ def _estimator_222() -> SchemaEstimator:
     m6.out_when.append(-1)
     m6.size_rule = -1
     e.methods.append(m6^)
-    var m7 = SchemaMethod("parameters", 4, 0, 256, 3, 0, 0)
-    m7.query = 6
-    m7.out_names.append("parameters")
-    m7.out_dtypes.append(0)
-    m7.out_ranks.append(-3)
+    var m7 = SchemaMethod("fit", 4, 0, 256, 3, 0, 0)
+    m7.query = 3
+    m7.out_names.append("self")
+    m7.out_dtypes.append(-1)
+    m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.out_roles.append(0)
     m7.admit = True
-    m7.out_kinds.append(4)
+    m7.arrays.append(SchemaArray("X", 0, 1, 2, 8, False, False))
+    m7.arrays.append(SchemaArray("y", 0, 15, 0, 8, True, False))
+    m7.out_kinds.append(7)
     m7.out_state_index.append(-1)
     m7.out_state_family.append(-1)
     m7.out_holds.append(0)
@@ -83879,12 +86136,13 @@ def _estimator_222() -> SchemaEstimator:
     m7.out_when.append(-1)
     m7.size_rule = -1
     e.methods.append(m7^)
-    var m8 = SchemaMethod("named_parameters", 4, 0, 256, 3, 0, 0)
-    m8.query = 7
-    m8.out_names.append("parameters")
+    var m8 = SchemaMethod("state_dict", 4, 0, 256, 3, 0, 0)
+    m8.query = 5
+    m8.out_names.append("state")
     m8.out_dtypes.append(0)
     m8.out_ranks.append(-3)
     m8.out_blocks.append(-1)
+    m8.out_roles.append(0)
     m8.admit = True
     m8.out_kinds.append(4)
     m8.out_state_index.append(-1)
@@ -83894,15 +86152,15 @@ def _estimator_222() -> SchemaEstimator:
     m8.out_when.append(-1)
     m8.size_rule = -1
     e.methods.append(m8^)
-    var m9 = SchemaMethod("load_state_dict", 4, 0, 256, 3, 0, 0)
-    m9.query = 8
-    m9.out_names.append("self")
-    m9.out_dtypes.append(-1)
-    m9.out_ranks.append(0)
+    var m9 = SchemaMethod("parameters", 4, 0, 256, 3, 0, 0)
+    m9.query = 6
+    m9.out_names.append("parameters")
+    m9.out_dtypes.append(0)
+    m9.out_ranks.append(-3)
     m9.out_blocks.append(-1)
+    m9.out_roles.append(0)
     m9.admit = True
-    m9.arrays_named = True
-    m9.out_kinds.append(7)
+    m9.out_kinds.append(4)
     m9.out_state_index.append(-1)
     m9.out_state_family.append(-1)
     m9.out_holds.append(0)
@@ -83910,6 +86168,39 @@ def _estimator_222() -> SchemaEstimator:
     m9.out_when.append(-1)
     m9.size_rule = -1
     e.methods.append(m9^)
+    var m10 = SchemaMethod("named_parameters", 4, 0, 256, 3, 0, 0)
+    m10.query = 7
+    m10.out_names.append("parameters")
+    m10.out_dtypes.append(0)
+    m10.out_ranks.append(-3)
+    m10.out_blocks.append(-1)
+    m10.out_roles.append(0)
+    m10.admit = True
+    m10.out_kinds.append(4)
+    m10.out_state_index.append(-1)
+    m10.out_state_family.append(-1)
+    m10.out_holds.append(0)
+    m10.out_hold_params.append("")
+    m10.out_when.append(-1)
+    m10.size_rule = -1
+    e.methods.append(m10^)
+    var m11 = SchemaMethod("load_state_dict", 4, 0, 256, 3, 0, 0)
+    m11.query = 8
+    m11.out_names.append("self")
+    m11.out_dtypes.append(-1)
+    m11.out_ranks.append(0)
+    m11.out_blocks.append(-1)
+    m11.out_roles.append(0)
+    m11.admit = True
+    m11.arrays_named = True
+    m11.out_kinds.append(7)
+    m11.out_state_index.append(-1)
+    m11.out_state_family.append(-1)
+    m11.out_holds.append(0)
+    m11.out_hold_params.append("")
+    m11.out_when.append(-1)
+    m11.size_rule = -1
+    e.methods.append(m11^)
     var a0 = SchemaAttribute("weight_", 0, 64, 0, 1, 0)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("bias_", 0, 65, 0, 1, 0)
@@ -83940,6 +86231,8 @@ def _estimator_223() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(8.0)
     e.admit = String("x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -83982,8 +86275,8 @@ def _estimator_223() -> SchemaEstimator:
     p4.kind_texts[6] = String(SCHEMA_TEXT_DROPOUT2D_NUMERIC_MODE_KIND6)
     p4.kind_texts[7] = String(SCHEMA_TEXT_DROPOUT2D_NUMERIC_MODE_KIND7)
     p4.enum_text = String(SCHEMA_TEXT_DROPOUT2D_NUMERIC_MODE_ENUM)
-    p4.stage = SCHEMA_STAGE_CONSTRUCT
-    p4.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p4.stage = SCHEMA_STAGE_CALL
+    p4.value_stage = SCHEMA_STAGE_CALL
     p4.fold = 2
     e.params.append(p4^)
     var m0 = SchemaMethod("train", 4, 0, 256, 3, 0, 0)
@@ -84002,6 +86295,7 @@ def _estimator_223() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(7)
     m0.out_state_index.append(-1)
@@ -84017,6 +86311,7 @@ def _estimator_223() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.out_kinds.append(7)
     m1.out_state_index.append(-1)
@@ -84032,6 +86327,7 @@ def _estimator_223() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("x", 0, 1, 3, 4, False, False))
     m2.out_kinds.append(4)
@@ -84048,6 +86344,7 @@ def _estimator_223() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("grad_out", 0, 1, 0, 8, False, False))
     m3.out_kinds.append(4)
@@ -84058,15 +86355,46 @@ def _estimator_223() -> SchemaEstimator:
     m3.out_when.append(-1)
     m3.size_rule = -1
     e.methods.append(m3^)
-    var m4 = SchemaMethod("transform", 4, 0, 256, 3, 0, 0)
-    m4.query = 2
-    m4.out_names.append("result")
-    m4.out_dtypes.append(0)
-    m4.out_ranks.append(2)
+    var m4 = SchemaMethod("forward_tensor", 4, 0, 256, 3, 0, 0)
+    m4.query = 13
+    m4.options = 0
+    # forward_tensor.x
+    var m4_p0 = SchemaParam("x", SCHEMA_TENSOR)
+    m4_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m4_p0.kind_texts[1] = String(SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_X_KIND1)
+    m4_p0.kind_texts[2] = String(SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_X_KIND2)
+    m4_p0.kind_texts[3] = String(SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_X_KIND3)
+    m4_p0.kind_texts[4] = String(SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_X_KIND4)
+    m4_p0.kind_texts[5] = String(SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_X_KIND5)
+    m4_p0.kind_texts[6] = String(SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_X_KIND6)
+    m4_p0.kind_texts[7] = String(SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_X_KIND7)
+    m4_p0.required = True
+    m4_p0.stage = SCHEMA_STAGE_CALL
+    m4_p0.value_stage = SCHEMA_STAGE_CALL
+    m4.params.append(m4_p0^)
+    # forward_tensor.session
+    var m4_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m4_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m4_p1.kind_texts[0] = String(SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_SESSION_KIND0)
+    m4_p1.kind_texts[1] = String(SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_SESSION_KIND1)
+    m4_p1.kind_texts[2] = String(SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_SESSION_KIND2)
+    m4_p1.kind_texts[3] = String(SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_SESSION_KIND3)
+    m4_p1.kind_texts[5] = String(SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_SESSION_KIND5)
+    m4_p1.kind_texts[6] = String(SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_SESSION_KIND6)
+    m4_p1.kind_texts[7] = String(SCHEMA_TEXT_DROPOUT2D_FORWARD_TENSOR_SESSION_KIND7)
+    m4_p1.stage = SCHEMA_STAGE_CALL
+    m4_p1.value_stage = SCHEMA_STAGE_CALL
+    m4_p1.est_fitted = 2
+    m4_p1.est_family = 62
+    m4_p1.est_kinds.append("Session")
+    m4.params.append(m4_p1^)
+    m4.out_names.append("y")
+    m4.out_dtypes.append(3)
+    m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
-    m4.arrays.append(SchemaArray("X", 0, 1, 2, 4, False, False))
-    m4.out_kinds.append(4)
+    m4.out_kinds.append(1)
     m4.out_state_index.append(-1)
     m4.out_state_family.append(-1)
     m4.out_holds.append(0)
@@ -84074,16 +86402,46 @@ def _estimator_223() -> SchemaEstimator:
     m4.out_when.append(-1)
     m4.size_rule = -1
     e.methods.append(m4^)
-    var m5 = SchemaMethod("fit", 4, 0, 256, 3, 0, 0)
-    m5.query = 3
-    m5.out_names.append("self")
-    m5.out_dtypes.append(-1)
+    var m5 = SchemaMethod("backward_tensor", 4, 0, 256, 3, 0, 0)
+    m5.query = 14
+    m5.options = 0
+    # backward_tensor.grad_out
+    var m5_p0 = SchemaParam("grad_out", SCHEMA_TENSOR)
+    m5_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m5_p0.kind_texts[1] = String(SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_GRAD_OUT_KIND1)
+    m5_p0.kind_texts[2] = String(SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_GRAD_OUT_KIND2)
+    m5_p0.kind_texts[3] = String(SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_GRAD_OUT_KIND3)
+    m5_p0.kind_texts[4] = String(SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_GRAD_OUT_KIND4)
+    m5_p0.kind_texts[5] = String(SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_GRAD_OUT_KIND5)
+    m5_p0.kind_texts[6] = String(SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_GRAD_OUT_KIND6)
+    m5_p0.kind_texts[7] = String(SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_GRAD_OUT_KIND7)
+    m5_p0.required = True
+    m5_p0.stage = SCHEMA_STAGE_CALL
+    m5_p0.value_stage = SCHEMA_STAGE_CALL
+    m5.params.append(m5_p0^)
+    # backward_tensor.session
+    var m5_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m5_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m5_p1.kind_texts[0] = String(SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_SESSION_KIND0)
+    m5_p1.kind_texts[1] = String(SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_SESSION_KIND1)
+    m5_p1.kind_texts[2] = String(SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_SESSION_KIND2)
+    m5_p1.kind_texts[3] = String(SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_SESSION_KIND3)
+    m5_p1.kind_texts[5] = String(SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_SESSION_KIND5)
+    m5_p1.kind_texts[6] = String(SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_SESSION_KIND6)
+    m5_p1.kind_texts[7] = String(SCHEMA_TEXT_DROPOUT2D_BACKWARD_TENSOR_SESSION_KIND7)
+    m5_p1.stage = SCHEMA_STAGE_CALL
+    m5_p1.value_stage = SCHEMA_STAGE_CALL
+    m5_p1.est_fitted = 2
+    m5_p1.est_family = 62
+    m5_p1.est_kinds.append("Session")
+    m5.params.append(m5_p1^)
+    m5.out_names.append("dx")
+    m5.out_dtypes.append(3)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
-    m5.arrays.append(SchemaArray("X", 0, 1, 0, 8, False, False))
-    m5.arrays.append(SchemaArray("y", 0, 15, 0, 8, True, False))
-    m5.out_kinds.append(7)
+    m5.out_kinds.append(1)
     m5.out_state_index.append(-1)
     m5.out_state_family.append(-1)
     m5.out_holds.append(0)
@@ -84091,6 +86449,41 @@ def _estimator_223() -> SchemaEstimator:
     m5.out_when.append(-1)
     m5.size_rule = -1
     e.methods.append(m5^)
+    var m6 = SchemaMethod("transform", 4, 0, 256, 3, 0, 0)
+    m6.query = 2
+    m6.out_names.append("result")
+    m6.out_dtypes.append(0)
+    m6.out_ranks.append(2)
+    m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
+    m6.admit = True
+    m6.arrays.append(SchemaArray("X", 0, 1, 2, 4, False, False))
+    m6.out_kinds.append(4)
+    m6.out_state_index.append(-1)
+    m6.out_state_family.append(-1)
+    m6.out_holds.append(0)
+    m6.out_hold_params.append("")
+    m6.out_when.append(-1)
+    m6.size_rule = -1
+    e.methods.append(m6^)
+    var m7 = SchemaMethod("fit", 4, 0, 256, 3, 0, 0)
+    m7.query = 3
+    m7.out_names.append("self")
+    m7.out_dtypes.append(-1)
+    m7.out_ranks.append(0)
+    m7.out_blocks.append(-1)
+    m7.out_roles.append(0)
+    m7.admit = True
+    m7.arrays.append(SchemaArray("X", 0, 1, 0, 8, False, False))
+    m7.arrays.append(SchemaArray("y", 0, 15, 0, 8, True, False))
+    m7.out_kinds.append(7)
+    m7.out_state_index.append(-1)
+    m7.out_state_family.append(-1)
+    m7.out_holds.append(0)
+    m7.out_hold_params.append("")
+    m7.out_when.append(-1)
+    m7.size_rule = -1
+    e.methods.append(m7^)
     var a0 = SchemaAttribute("mask_", 0, 64, 0, 2, 0)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("p", 2, 4, 0, 0, 1)
@@ -84111,6 +86504,8 @@ def _estimator_224() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(9.0)
     e.admit = String("x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -84147,8 +86542,8 @@ def _estimator_224() -> SchemaEstimator:
     p3.kind_texts[6] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_NUMERIC_MODE_KIND6)
     p3.kind_texts[7] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_NUMERIC_MODE_KIND7)
     p3.enum_text = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_NUMERIC_MODE_ENUM)
-    p3.stage = SCHEMA_STAGE_CONSTRUCT
-    p3.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p3.stage = SCHEMA_STAGE_CALL
+    p3.value_stage = SCHEMA_STAGE_CALL
     p3.fold = 2
     e.params.append(p3^)
     var m0 = SchemaMethod("forward", 4, 0, 256, 3, 0, 0)
@@ -84157,6 +86552,7 @@ def _estimator_224() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("x", 0, 1, 4, 4, False, False))
     m0.out_kinds.append(4)
@@ -84173,6 +86569,7 @@ def _estimator_224() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("grad_out", 0, 1, 4, 4, False, False))
     m1.out_kinds.append(4)
@@ -84183,15 +86580,46 @@ def _estimator_224() -> SchemaEstimator:
     m1.out_when.append(-1)
     m1.size_rule = -1
     e.methods.append(m1^)
-    var m2 = SchemaMethod("transform", 4, 0, 256, 3, 0, 0)
-    m2.query = 2
-    m2.out_names.append("result")
-    m2.out_dtypes.append(0)
-    m2.out_ranks.append(2)
+    var m2 = SchemaMethod("forward_tensor", 4, 0, 256, 3, 0, 0)
+    m2.query = 13
+    m2.options = 0
+    # forward_tensor.x
+    var m2_p0 = SchemaParam("x", SCHEMA_TENSOR)
+    m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m2_p0.kind_texts[1] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_X_KIND1)
+    m2_p0.kind_texts[2] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_X_KIND2)
+    m2_p0.kind_texts[3] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_X_KIND3)
+    m2_p0.kind_texts[4] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_X_KIND4)
+    m2_p0.kind_texts[5] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_X_KIND5)
+    m2_p0.kind_texts[6] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_X_KIND6)
+    m2_p0.kind_texts[7] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_X_KIND7)
+    m2_p0.required = True
+    m2_p0.stage = SCHEMA_STAGE_CALL
+    m2_p0.value_stage = SCHEMA_STAGE_CALL
+    m2.params.append(m2_p0^)
+    # forward_tensor.session
+    var m2_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m2_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m2_p1.kind_texts[0] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_SESSION_KIND0)
+    m2_p1.kind_texts[1] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_SESSION_KIND1)
+    m2_p1.kind_texts[2] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_SESSION_KIND2)
+    m2_p1.kind_texts[3] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_SESSION_KIND3)
+    m2_p1.kind_texts[5] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_SESSION_KIND5)
+    m2_p1.kind_texts[6] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_SESSION_KIND6)
+    m2_p1.kind_texts[7] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_FORWARD_TENSOR_SESSION_KIND7)
+    m2_p1.stage = SCHEMA_STAGE_CALL
+    m2_p1.value_stage = SCHEMA_STAGE_CALL
+    m2_p1.est_fitted = 2
+    m2_p1.est_family = 62
+    m2_p1.est_kinds.append("Session")
+    m2.params.append(m2_p1^)
+    m2.out_names.append("y")
+    m2.out_dtypes.append(3)
+    m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
-    m2.arrays.append(SchemaArray("X", 0, 1, 2, 4, False, False))
-    m2.out_kinds.append(4)
+    m2.out_kinds.append(1)
     m2.out_state_index.append(-1)
     m2.out_state_family.append(-1)
     m2.out_holds.append(0)
@@ -84199,16 +86627,46 @@ def _estimator_224() -> SchemaEstimator:
     m2.out_when.append(-1)
     m2.size_rule = -1
     e.methods.append(m2^)
-    var m3 = SchemaMethod("fit", 4, 0, 256, 3, 0, 0)
-    m3.query = 3
-    m3.out_names.append("self")
-    m3.out_dtypes.append(-1)
+    var m3 = SchemaMethod("backward_tensor", 4, 0, 256, 3, 0, 0)
+    m3.query = 14
+    m3.options = 0
+    # backward_tensor.grad_out
+    var m3_p0 = SchemaParam("grad_out", SCHEMA_TENSOR)
+    m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m3_p0.kind_texts[1] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND1)
+    m3_p0.kind_texts[2] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND2)
+    m3_p0.kind_texts[3] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND3)
+    m3_p0.kind_texts[4] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND4)
+    m3_p0.kind_texts[5] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND5)
+    m3_p0.kind_texts[6] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND6)
+    m3_p0.kind_texts[7] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND7)
+    m3_p0.required = True
+    m3_p0.stage = SCHEMA_STAGE_CALL
+    m3_p0.value_stage = SCHEMA_STAGE_CALL
+    m3.params.append(m3_p0^)
+    # backward_tensor.session
+    var m3_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m3_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m3_p1.kind_texts[0] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND0)
+    m3_p1.kind_texts[1] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND1)
+    m3_p1.kind_texts[2] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND2)
+    m3_p1.kind_texts[3] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND3)
+    m3_p1.kind_texts[5] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND5)
+    m3_p1.kind_texts[6] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND6)
+    m3_p1.kind_texts[7] = String(SCHEMA_TEXT_ADAPTIVEAVGPOOL2D_BACKWARD_TENSOR_SESSION_KIND7)
+    m3_p1.stage = SCHEMA_STAGE_CALL
+    m3_p1.value_stage = SCHEMA_STAGE_CALL
+    m3_p1.est_fitted = 2
+    m3_p1.est_family = 62
+    m3_p1.est_kinds.append("Session")
+    m3.params.append(m3_p1^)
+    m3.out_names.append("dx")
+    m3.out_dtypes.append(3)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
-    m3.arrays.append(SchemaArray("X", 0, 1, 0, 8, False, False))
-    m3.arrays.append(SchemaArray("y", 0, 15, 0, 8, True, False))
-    m3.out_kinds.append(7)
+    m3.out_kinds.append(1)
     m3.out_state_index.append(-1)
     m3.out_state_family.append(-1)
     m3.out_holds.append(0)
@@ -84216,6 +86674,41 @@ def _estimator_224() -> SchemaEstimator:
     m3.out_when.append(-1)
     m3.size_rule = -1
     e.methods.append(m3^)
+    var m4 = SchemaMethod("transform", 4, 0, 256, 3, 0, 0)
+    m4.query = 2
+    m4.out_names.append("result")
+    m4.out_dtypes.append(0)
+    m4.out_ranks.append(2)
+    m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
+    m4.admit = True
+    m4.arrays.append(SchemaArray("X", 0, 1, 2, 4, False, False))
+    m4.out_kinds.append(4)
+    m4.out_state_index.append(-1)
+    m4.out_state_family.append(-1)
+    m4.out_holds.append(0)
+    m4.out_hold_params.append("")
+    m4.out_when.append(-1)
+    m4.size_rule = -1
+    e.methods.append(m4^)
+    var m5 = SchemaMethod("fit", 4, 0, 256, 3, 0, 0)
+    m5.query = 3
+    m5.out_names.append("self")
+    m5.out_dtypes.append(-1)
+    m5.out_ranks.append(0)
+    m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
+    m5.admit = True
+    m5.arrays.append(SchemaArray("X", 0, 1, 0, 8, False, False))
+    m5.arrays.append(SchemaArray("y", 0, 15, 0, 8, True, False))
+    m5.out_kinds.append(7)
+    m5.out_state_index.append(-1)
+    m5.out_state_family.append(-1)
+    m5.out_holds.append(0)
+    m5.out_hold_params.append("")
+    m5.out_when.append(-1)
+    m5.size_rule = -1
+    e.methods.append(m5^)
     var a0 = SchemaAttribute("indices_", 22, 0, 0, 0, 2)
     e.attributes.append(a0^)
     return e^
@@ -84230,6 +86723,8 @@ def _estimator_225() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(10.0)
     e.admit = String("x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -84266,8 +86761,8 @@ def _estimator_225() -> SchemaEstimator:
     p3.kind_texts[6] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_NUMERIC_MODE_KIND6)
     p3.kind_texts[7] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_NUMERIC_MODE_KIND7)
     p3.enum_text = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_NUMERIC_MODE_ENUM)
-    p3.stage = SCHEMA_STAGE_CONSTRUCT
-    p3.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p3.stage = SCHEMA_STAGE_CALL
+    p3.value_stage = SCHEMA_STAGE_CALL
     p3.fold = 2
     e.params.append(p3^)
     var m0 = SchemaMethod("forward", 4, 0, 256, 3, 0, 0)
@@ -84276,6 +86771,7 @@ def _estimator_225() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("x", 0, 1, 4, 4, False, False))
     m0.out_kinds.append(4)
@@ -84292,6 +86788,7 @@ def _estimator_225() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("grad_out", 0, 1, 4, 4, False, False))
     m1.out_kinds.append(4)
@@ -84302,15 +86799,46 @@ def _estimator_225() -> SchemaEstimator:
     m1.out_when.append(-1)
     m1.size_rule = -1
     e.methods.append(m1^)
-    var m2 = SchemaMethod("transform", 4, 0, 256, 3, 0, 0)
-    m2.query = 2
-    m2.out_names.append("result")
-    m2.out_dtypes.append(0)
-    m2.out_ranks.append(2)
+    var m2 = SchemaMethod("forward_tensor", 4, 0, 256, 3, 0, 0)
+    m2.query = 13
+    m2.options = 0
+    # forward_tensor.x
+    var m2_p0 = SchemaParam("x", SCHEMA_TENSOR)
+    m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m2_p0.kind_texts[1] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_X_KIND1)
+    m2_p0.kind_texts[2] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_X_KIND2)
+    m2_p0.kind_texts[3] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_X_KIND3)
+    m2_p0.kind_texts[4] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_X_KIND4)
+    m2_p0.kind_texts[5] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_X_KIND5)
+    m2_p0.kind_texts[6] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_X_KIND6)
+    m2_p0.kind_texts[7] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_X_KIND7)
+    m2_p0.required = True
+    m2_p0.stage = SCHEMA_STAGE_CALL
+    m2_p0.value_stage = SCHEMA_STAGE_CALL
+    m2.params.append(m2_p0^)
+    # forward_tensor.session
+    var m2_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m2_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m2_p1.kind_texts[0] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_SESSION_KIND0)
+    m2_p1.kind_texts[1] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_SESSION_KIND1)
+    m2_p1.kind_texts[2] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_SESSION_KIND2)
+    m2_p1.kind_texts[3] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_SESSION_KIND3)
+    m2_p1.kind_texts[5] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_SESSION_KIND5)
+    m2_p1.kind_texts[6] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_SESSION_KIND6)
+    m2_p1.kind_texts[7] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_FORWARD_TENSOR_SESSION_KIND7)
+    m2_p1.stage = SCHEMA_STAGE_CALL
+    m2_p1.value_stage = SCHEMA_STAGE_CALL
+    m2_p1.est_fitted = 2
+    m2_p1.est_family = 62
+    m2_p1.est_kinds.append("Session")
+    m2.params.append(m2_p1^)
+    m2.out_names.append("y")
+    m2.out_dtypes.append(3)
+    m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
-    m2.arrays.append(SchemaArray("X", 0, 1, 2, 4, False, False))
-    m2.out_kinds.append(4)
+    m2.out_kinds.append(1)
     m2.out_state_index.append(-1)
     m2.out_state_family.append(-1)
     m2.out_holds.append(0)
@@ -84318,16 +86846,46 @@ def _estimator_225() -> SchemaEstimator:
     m2.out_when.append(-1)
     m2.size_rule = -1
     e.methods.append(m2^)
-    var m3 = SchemaMethod("fit", 4, 0, 256, 3, 0, 0)
-    m3.query = 3
-    m3.out_names.append("self")
-    m3.out_dtypes.append(-1)
+    var m3 = SchemaMethod("backward_tensor", 4, 0, 256, 3, 0, 0)
+    m3.query = 14
+    m3.options = 0
+    # backward_tensor.grad_out
+    var m3_p0 = SchemaParam("grad_out", SCHEMA_TENSOR)
+    m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m3_p0.kind_texts[1] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND1)
+    m3_p0.kind_texts[2] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND2)
+    m3_p0.kind_texts[3] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND3)
+    m3_p0.kind_texts[4] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND4)
+    m3_p0.kind_texts[5] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND5)
+    m3_p0.kind_texts[6] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND6)
+    m3_p0.kind_texts[7] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_GRAD_OUT_KIND7)
+    m3_p0.required = True
+    m3_p0.stage = SCHEMA_STAGE_CALL
+    m3_p0.value_stage = SCHEMA_STAGE_CALL
+    m3.params.append(m3_p0^)
+    # backward_tensor.session
+    var m3_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m3_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m3_p1.kind_texts[0] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND0)
+    m3_p1.kind_texts[1] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND1)
+    m3_p1.kind_texts[2] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND2)
+    m3_p1.kind_texts[3] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND3)
+    m3_p1.kind_texts[5] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND5)
+    m3_p1.kind_texts[6] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND6)
+    m3_p1.kind_texts[7] = String(SCHEMA_TEXT_ADAPTIVEMAXPOOL2D_BACKWARD_TENSOR_SESSION_KIND7)
+    m3_p1.stage = SCHEMA_STAGE_CALL
+    m3_p1.value_stage = SCHEMA_STAGE_CALL
+    m3_p1.est_fitted = 2
+    m3_p1.est_family = 62
+    m3_p1.est_kinds.append("Session")
+    m3.params.append(m3_p1^)
+    m3.out_names.append("dx")
+    m3.out_dtypes.append(3)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
-    m3.arrays.append(SchemaArray("X", 0, 1, 0, 8, False, False))
-    m3.arrays.append(SchemaArray("y", 0, 15, 0, 8, True, False))
-    m3.out_kinds.append(7)
+    m3.out_kinds.append(1)
     m3.out_state_index.append(-1)
     m3.out_state_family.append(-1)
     m3.out_holds.append(0)
@@ -84335,6 +86893,41 @@ def _estimator_225() -> SchemaEstimator:
     m3.out_when.append(-1)
     m3.size_rule = -1
     e.methods.append(m3^)
+    var m4 = SchemaMethod("transform", 4, 0, 256, 3, 0, 0)
+    m4.query = 2
+    m4.out_names.append("result")
+    m4.out_dtypes.append(0)
+    m4.out_ranks.append(2)
+    m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
+    m4.admit = True
+    m4.arrays.append(SchemaArray("X", 0, 1, 2, 4, False, False))
+    m4.out_kinds.append(4)
+    m4.out_state_index.append(-1)
+    m4.out_state_family.append(-1)
+    m4.out_holds.append(0)
+    m4.out_hold_params.append("")
+    m4.out_when.append(-1)
+    m4.size_rule = -1
+    e.methods.append(m4^)
+    var m5 = SchemaMethod("fit", 4, 0, 256, 3, 0, 0)
+    m5.query = 3
+    m5.out_names.append("self")
+    m5.out_dtypes.append(-1)
+    m5.out_ranks.append(0)
+    m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
+    m5.admit = True
+    m5.arrays.append(SchemaArray("X", 0, 1, 0, 8, False, False))
+    m5.arrays.append(SchemaArray("y", 0, 15, 0, 8, True, False))
+    m5.out_kinds.append(7)
+    m5.out_state_index.append(-1)
+    m5.out_state_family.append(-1)
+    m5.out_holds.append(0)
+    m5.out_hold_params.append("")
+    m5.out_when.append(-1)
+    m5.size_rule = -1
+    e.methods.append(m5^)
     var a0 = SchemaAttribute("indices_", 0, 64, 0, 2, 2)
     e.attributes.append(a0^)
     return e^
@@ -84349,6 +86942,8 @@ def _estimator_226() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(11.0)
     e.admit = String("x_cnn/nn_cnn_layer_member.mojo nn_layer_family_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -84411,8 +87006,8 @@ def _estimator_226() -> SchemaEstimator:
     p7.kind_texts[6] = String(SCHEMA_TEXT_BASICBLOCK_NUMERIC_MODE_KIND6)
     p7.kind_texts[7] = String(SCHEMA_TEXT_BASICBLOCK_NUMERIC_MODE_KIND7)
     p7.enum_text = String(SCHEMA_TEXT_BASICBLOCK_NUMERIC_MODE_ENUM)
-    p7.stage = SCHEMA_STAGE_CONSTRUCT
-    p7.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p7.stage = SCHEMA_STAGE_CALL
+    p7.value_stage = SCHEMA_STAGE_CALL
     p7.fold = 2
     e.params.append(p7^)
     var m0 = SchemaMethod("train", 4, 0, 256, 3, 0, 0)
@@ -84431,6 +87026,7 @@ def _estimator_226() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(7)
     m0.out_state_index.append(-1)
@@ -84446,6 +87042,7 @@ def _estimator_226() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.out_kinds.append(7)
     m1.out_state_index.append(-1)
@@ -84461,6 +87058,7 @@ def _estimator_226() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("x", 0, 1, 4, 4, False, False))
     m2.out_kinds.append(4)
@@ -84477,6 +87075,7 @@ def _estimator_226() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("grad_out", 0, 1, 4, 4, False, False))
     m3.out_kinds.append(4)
@@ -84487,14 +87086,46 @@ def _estimator_226() -> SchemaEstimator:
     m3.out_when.append(-1)
     m3.size_rule = -1
     e.methods.append(m3^)
-    var m4 = SchemaMethod("parameters", 4, 0, 256, 3, 0, 0)
-    m4.query = 6
-    m4.out_names.append("parameters")
-    m4.out_dtypes.append(0)
-    m4.out_ranks.append(-3)
+    var m4 = SchemaMethod("forward_tensor", 4, 0, 256, 3, 0, 0)
+    m4.query = 13
+    m4.options = 0
+    # forward_tensor.x
+    var m4_p0 = SchemaParam("x", SCHEMA_TENSOR)
+    m4_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m4_p0.kind_texts[1] = String(SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_X_KIND1)
+    m4_p0.kind_texts[2] = String(SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_X_KIND2)
+    m4_p0.kind_texts[3] = String(SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_X_KIND3)
+    m4_p0.kind_texts[4] = String(SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_X_KIND4)
+    m4_p0.kind_texts[5] = String(SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_X_KIND5)
+    m4_p0.kind_texts[6] = String(SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_X_KIND6)
+    m4_p0.kind_texts[7] = String(SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_X_KIND7)
+    m4_p0.required = True
+    m4_p0.stage = SCHEMA_STAGE_CALL
+    m4_p0.value_stage = SCHEMA_STAGE_CALL
+    m4.params.append(m4_p0^)
+    # forward_tensor.session
+    var m4_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m4_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m4_p1.kind_texts[0] = String(SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_SESSION_KIND0)
+    m4_p1.kind_texts[1] = String(SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_SESSION_KIND1)
+    m4_p1.kind_texts[2] = String(SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_SESSION_KIND2)
+    m4_p1.kind_texts[3] = String(SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_SESSION_KIND3)
+    m4_p1.kind_texts[5] = String(SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_SESSION_KIND5)
+    m4_p1.kind_texts[6] = String(SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_SESSION_KIND6)
+    m4_p1.kind_texts[7] = String(SCHEMA_TEXT_BASICBLOCK_FORWARD_TENSOR_SESSION_KIND7)
+    m4_p1.stage = SCHEMA_STAGE_CALL
+    m4_p1.value_stage = SCHEMA_STAGE_CALL
+    m4_p1.est_fitted = 2
+    m4_p1.est_family = 62
+    m4_p1.est_kinds.append("Session")
+    m4.params.append(m4_p1^)
+    m4.out_names.append("y")
+    m4.out_dtypes.append(3)
+    m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
-    m4.out_kinds.append(4)
+    m4.out_kinds.append(1)
     m4.out_state_index.append(-1)
     m4.out_state_family.append(-1)
     m4.out_holds.append(0)
@@ -84502,14 +87133,46 @@ def _estimator_226() -> SchemaEstimator:
     m4.out_when.append(-1)
     m4.size_rule = -1
     e.methods.append(m4^)
-    var m5 = SchemaMethod("named_parameters", 4, 0, 256, 3, 0, 0)
-    m5.query = 7
-    m5.out_names.append("parameters")
-    m5.out_dtypes.append(0)
-    m5.out_ranks.append(-3)
+    var m5 = SchemaMethod("backward_tensor", 4, 0, 256, 3, 0, 0)
+    m5.query = 14
+    m5.options = 0
+    # backward_tensor.grad_out
+    var m5_p0 = SchemaParam("grad_out", SCHEMA_TENSOR)
+    m5_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m5_p0.kind_texts[1] = String(SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_GRAD_OUT_KIND1)
+    m5_p0.kind_texts[2] = String(SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_GRAD_OUT_KIND2)
+    m5_p0.kind_texts[3] = String(SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_GRAD_OUT_KIND3)
+    m5_p0.kind_texts[4] = String(SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_GRAD_OUT_KIND4)
+    m5_p0.kind_texts[5] = String(SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_GRAD_OUT_KIND5)
+    m5_p0.kind_texts[6] = String(SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_GRAD_OUT_KIND6)
+    m5_p0.kind_texts[7] = String(SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_GRAD_OUT_KIND7)
+    m5_p0.required = True
+    m5_p0.stage = SCHEMA_STAGE_CALL
+    m5_p0.value_stage = SCHEMA_STAGE_CALL
+    m5.params.append(m5_p0^)
+    # backward_tensor.session
+    var m5_p1 = SchemaParam("session", SCHEMA_ESTIMATOR)
+    m5_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m5_p1.kind_texts[0] = String(SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_SESSION_KIND0)
+    m5_p1.kind_texts[1] = String(SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_SESSION_KIND1)
+    m5_p1.kind_texts[2] = String(SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_SESSION_KIND2)
+    m5_p1.kind_texts[3] = String(SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_SESSION_KIND3)
+    m5_p1.kind_texts[5] = String(SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_SESSION_KIND5)
+    m5_p1.kind_texts[6] = String(SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_SESSION_KIND6)
+    m5_p1.kind_texts[7] = String(SCHEMA_TEXT_BASICBLOCK_BACKWARD_TENSOR_SESSION_KIND7)
+    m5_p1.stage = SCHEMA_STAGE_CALL
+    m5_p1.value_stage = SCHEMA_STAGE_CALL
+    m5_p1.est_fitted = 2
+    m5_p1.est_family = 62
+    m5_p1.est_kinds.append("Session")
+    m5.params.append(m5_p1^)
+    m5.out_names.append("dx")
+    m5.out_dtypes.append(3)
+    m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
-    m5.out_kinds.append(4)
+    m5.out_kinds.append(1)
     m5.out_state_index.append(-1)
     m5.out_state_family.append(-1)
     m5.out_holds.append(0)
@@ -84517,12 +87180,13 @@ def _estimator_226() -> SchemaEstimator:
     m5.out_when.append(-1)
     m5.size_rule = -1
     e.methods.append(m5^)
-    var m6 = SchemaMethod("state_dict", 4, 0, 256, 3, 0, 0)
-    m6.query = 5
-    m6.out_names.append("state")
+    var m6 = SchemaMethod("parameters", 4, 0, 256, 3, 0, 0)
+    m6.query = 6
+    m6.out_names.append("parameters")
     m6.out_dtypes.append(0)
     m6.out_ranks.append(-3)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(4)
     m6.out_state_index.append(-1)
@@ -84532,15 +87196,15 @@ def _estimator_226() -> SchemaEstimator:
     m6.out_when.append(-1)
     m6.size_rule = -1
     e.methods.append(m6^)
-    var m7 = SchemaMethod("load_state_dict", 4, 0, 256, 3, 0, 0)
-    m7.query = 8
-    m7.out_names.append("self")
-    m7.out_dtypes.append(-1)
-    m7.out_ranks.append(0)
+    var m7 = SchemaMethod("named_parameters", 4, 0, 256, 3, 0, 0)
+    m7.query = 7
+    m7.out_names.append("parameters")
+    m7.out_dtypes.append(0)
+    m7.out_ranks.append(-3)
     m7.out_blocks.append(-1)
+    m7.out_roles.append(0)
     m7.admit = True
-    m7.arrays_named = True
-    m7.out_kinds.append(7)
+    m7.out_kinds.append(4)
     m7.out_state_index.append(-1)
     m7.out_state_family.append(-1)
     m7.out_holds.append(0)
@@ -84548,14 +87212,14 @@ def _estimator_226() -> SchemaEstimator:
     m7.out_when.append(-1)
     m7.size_rule = -1
     e.methods.append(m7^)
-    var m8 = SchemaMethod("transform", 4, 0, 256, 3, 0, 0)
-    m8.query = 2
-    m8.out_names.append("result")
+    var m8 = SchemaMethod("state_dict", 4, 0, 256, 3, 0, 0)
+    m8.query = 5
+    m8.out_names.append("state")
     m8.out_dtypes.append(0)
-    m8.out_ranks.append(2)
+    m8.out_ranks.append(-3)
     m8.out_blocks.append(-1)
+    m8.out_roles.append(0)
     m8.admit = True
-    m8.arrays.append(SchemaArray("X", 0, 1, 2, 4, False, False))
     m8.out_kinds.append(4)
     m8.out_state_index.append(-1)
     m8.out_state_family.append(-1)
@@ -84564,15 +87228,15 @@ def _estimator_226() -> SchemaEstimator:
     m8.out_when.append(-1)
     m8.size_rule = -1
     e.methods.append(m8^)
-    var m9 = SchemaMethod("fit", 4, 0, 256, 3, 0, 0)
-    m9.query = 3
+    var m9 = SchemaMethod("load_state_dict", 4, 0, 256, 3, 0, 0)
+    m9.query = 8
     m9.out_names.append("self")
     m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.out_roles.append(0)
     m9.admit = True
-    m9.arrays.append(SchemaArray("X", 0, 1, 0, 8, False, False))
-    m9.arrays.append(SchemaArray("y", 0, 15, 0, 8, True, False))
+    m9.arrays_named = True
     m9.out_kinds.append(7)
     m9.out_state_index.append(-1)
     m9.out_state_family.append(-1)
@@ -84581,6 +87245,41 @@ def _estimator_226() -> SchemaEstimator:
     m9.out_when.append(-1)
     m9.size_rule = -1
     e.methods.append(m9^)
+    var m10 = SchemaMethod("transform", 4, 0, 256, 3, 0, 0)
+    m10.query = 2
+    m10.out_names.append("result")
+    m10.out_dtypes.append(0)
+    m10.out_ranks.append(2)
+    m10.out_blocks.append(-1)
+    m10.out_roles.append(0)
+    m10.admit = True
+    m10.arrays.append(SchemaArray("X", 0, 1, 2, 4, False, False))
+    m10.out_kinds.append(4)
+    m10.out_state_index.append(-1)
+    m10.out_state_family.append(-1)
+    m10.out_holds.append(0)
+    m10.out_hold_params.append("")
+    m10.out_when.append(-1)
+    m10.size_rule = -1
+    e.methods.append(m10^)
+    var m11 = SchemaMethod("fit", 4, 0, 256, 3, 0, 0)
+    m11.query = 3
+    m11.out_names.append("self")
+    m11.out_dtypes.append(-1)
+    m11.out_ranks.append(0)
+    m11.out_blocks.append(-1)
+    m11.out_roles.append(0)
+    m11.admit = True
+    m11.arrays.append(SchemaArray("X", 0, 1, 0, 8, False, False))
+    m11.arrays.append(SchemaArray("y", 0, 15, 0, 8, True, False))
+    m11.out_kinds.append(7)
+    m11.out_state_index.append(-1)
+    m11.out_state_family.append(-1)
+    m11.out_holds.append(0)
+    m11.out_hold_params.append("")
+    m11.out_when.append(-1)
+    m11.size_rule = -1
+    e.methods.append(m11^)
     var a0 = SchemaAttribute("inplanes", 2, 4, 0, 0, 1)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("planes", 2, 4, 1, 0, 1)
@@ -84638,6 +87337,8 @@ def _estimator_227() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # seed
     var p0 = SchemaParam("seed", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -84745,6 +87446,8 @@ def _estimator_227() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(65)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("normal", 9, 0, 256, 3, 0, 0)
@@ -84803,6 +87506,8 @@ def _estimator_227() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(65)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.size_rule = -1
     e.methods.append(m1^)
     var m2 = SchemaMethod("kaiming_uniform", 9, 0, 256, 3, 0, 0)
@@ -84863,6 +87568,8 @@ def _estimator_227() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(1)
     m2.out_blocks.append(65)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
     var m3 = SchemaMethod("xavier_uniform", 9, 0, 256, 3, 0, 0)
@@ -84939,6 +87646,8 @@ def _estimator_227() -> SchemaEstimator:
     m3.out_dtypes.append(3)
     m3.out_ranks.append(1)
     m3.out_blocks.append(65)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.size_rule = -1
     e.methods.append(m3^)
     var m4 = SchemaMethod("kaiming_normal", 9, 0, 256, 3, 0, 0)
@@ -84999,6 +87708,8 @@ def _estimator_227() -> SchemaEstimator:
     m4.out_dtypes.append(3)
     m4.out_ranks.append(1)
     m4.out_blocks.append(65)
+    m4.out_roles.append(0)
+    m4.out_roles.append(0)
     m4.size_rule = -1
     e.methods.append(m4^)
     var m5 = SchemaMethod("xavier_normal", 9, 0, 256, 3, 0, 0)
@@ -85075,6 +87786,8 @@ def _estimator_227() -> SchemaEstimator:
     m5.out_dtypes.append(3)
     m5.out_ranks.append(1)
     m5.out_blocks.append(65)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
     m5.size_rule = -1
     e.methods.append(m5^)
     var m6 = SchemaMethod("dropout", 9, 0, 1, 3, 0, 0)
@@ -85153,6 +87866,13 @@ def _estimator_227() -> SchemaEstimator:
     m6.out_dtypes.append(1)
     m6.out_ranks.append(1)
     m6.out_blocks.append(70)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
     m6.sparse_rule = 0
     m6.size_rule = -1
     e.methods.append(m6^)
@@ -85183,6 +87903,8 @@ def _estimator_227() -> SchemaEstimator:
     m7.out_dtypes.append(3)
     m7.out_ranks.append(1)
     m7.out_blocks.append(65)
+    m7.out_roles.append(0)
+    m7.out_roles.append(0)
     m7.sparse_rule = 0
     m7.size_rule = -1
     e.methods.append(m7^)
@@ -85196,6 +87918,8 @@ def _estimator_227() -> SchemaEstimator:
     m8.out_dtypes.append(3)
     m8.out_ranks.append(1)
     m8.out_blocks.append(71)
+    m8.out_roles.append(0)
+    m8.out_roles.append(0)
     m8.size_rule = -1
     e.methods.append(m8^)
     var m9 = SchemaMethod("load_state_dict", 9, 0, 256, 3, 3, 0)
@@ -85221,6 +87945,7 @@ def _estimator_227() -> SchemaEstimator:
     m9.out_dtypes.append(3)
     m9.out_ranks.append(1)
     m9.out_blocks.append(71)
+    m9.out_roles.append(0)
     m9.size_rule = -1
     e.methods.append(m9^)
     var m10 = SchemaMethod("next_stream", 9, 0, 256, 3, 3, 0)
@@ -85229,6 +87954,7 @@ def _estimator_227() -> SchemaEstimator:
     m10.out_dtypes.append(3)
     m10.out_ranks.append(1)
     m10.out_blocks.append(67)
+    m10.out_roles.append(0)
     m10.size_rule = -1
     e.methods.append(m10^)
     return e^
@@ -85242,6 +87968,8 @@ def _estimator_228() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(12.0)
+    e.drops_values = False
+    e.tree_params = False
     # in_channels
     var p0 = SchemaParam("in_channels", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -85378,6 +88106,7 @@ def _estimator_228() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(2)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("x", 0, 1, 2, 2, False, False))
     m0.arrays.append(SchemaArray("edge_index", 0, 1567, 2, 2, False, False))
@@ -85396,6 +88125,7 @@ def _estimator_228() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(2)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("grad_out", 0, 1, 2, 2, False, False))
     m1.out_kinds.append(4)
@@ -85412,6 +88142,7 @@ def _estimator_228() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(4)
     m2.out_state_index.append(-1)
@@ -85427,6 +88158,7 @@ def _estimator_228() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(4)
     m3.out_state_index.append(-1)
@@ -85442,6 +88174,7 @@ def _estimator_228() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(-3)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(4)
     m4.out_state_index.append(-1)
@@ -85457,6 +88190,7 @@ def _estimator_228() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
     m5.arrays_named = True
     m5.out_kinds.append(7)
@@ -85484,6 +88218,7 @@ def _estimator_228() -> SchemaEstimator:
     m6.out_dtypes.append(-1)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(8)
     m6.out_state_index.append(-1)
@@ -85518,6 +88253,8 @@ def _estimator_229() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(13.0)
+    e.drops_values = False
+    e.tree_params = False
     # in_channels
     var p0 = SchemaParam("in_channels", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -85678,6 +88415,7 @@ def _estimator_229() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(2)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("x", 0, 1, 2, 2, False, False))
     m0.arrays.append(SchemaArray("edge_index", 0, 1567, 2, 2, False, False))
@@ -85695,6 +88433,7 @@ def _estimator_229() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(2)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("grad_out", 0, 1, 2, 2, False, False))
     m1.out_kinds.append(4)
@@ -85711,6 +88450,7 @@ def _estimator_229() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(4)
     m2.out_state_index.append(-1)
@@ -85726,6 +88466,7 @@ def _estimator_229() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(4)
     m3.out_state_index.append(-1)
@@ -85741,6 +88482,7 @@ def _estimator_229() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(-3)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(4)
     m4.out_state_index.append(-1)
@@ -85756,6 +88498,7 @@ def _estimator_229() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
     m5.arrays_named = True
     m5.out_kinds.append(7)
@@ -85783,6 +88526,7 @@ def _estimator_229() -> SchemaEstimator:
     m6.out_dtypes.append(-1)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(8)
     m6.out_state_index.append(-1)
@@ -85829,6 +88573,8 @@ def _estimator_230() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(15.0)
+    e.drops_values = False
+    e.tree_params = False
     # hidden_size
     var p0 = SchemaParam("hidden_size", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -85965,6 +88711,7 @@ def _estimator_230() -> SchemaEstimator:
     e.params.append(p8^)
     var m0 = SchemaMethod("forward", 9, 0, 1, 1, 0, 0)
     m0.query = 0
+    m0.shape_form = 2
     m0.sparse_rule = 0
     m0.size_rule = -1
     e.methods.append(m0^)
@@ -85974,6 +88721,7 @@ def _estimator_230() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("x", 0, 1629, 1, 8, False, False))
     m1.arrays.append(SchemaArray("dy", 0, 1629, 1, 8, False, False))
@@ -85991,6 +88739,7 @@ def _estimator_230() -> SchemaEstimator:
     m2.out_dtypes.append(-1)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.arrays_named = True
     m2.out_kinds.append(7)
@@ -86007,6 +88756,7 @@ def _estimator_230() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("router", 0, 1759, 0, 8, True, False))
     m3.arrays.append(SchemaArray("gate_up_proj", 0, 1759, 0, 8, True, False))
@@ -86043,6 +88793,7 @@ def _estimator_230() -> SchemaEstimator:
     m4.out_dtypes.append(3)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.arrays.append(SchemaArray("a", 0, 1567, 0, 8, False, False))
     m4.out_kinds.append(1)
@@ -86090,6 +88841,7 @@ def _estimator_230() -> SchemaEstimator:
     m5.out_dtypes.append(3)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(1)
     m5.out_state_index.append(-1)
@@ -86148,6 +88900,7 @@ def _estimator_230() -> SchemaEstimator:
     m6.out_dtypes.append(3)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
     m6.admit = True
     m6.arrays.append(SchemaArray("dy", 0, 1629, 1, 8, True, False))
     m6.out_kinds.append(1)
@@ -86195,6 +88948,8 @@ def _estimator_231() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(16.0)
+    e.drops_values = False
+    e.tree_params = False
     # num_embeddings
     var p0 = SchemaParam("num_embeddings", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -86381,6 +89136,8 @@ def _estimator_231() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("ids", 0, 1567, 1, 8, False, False))
     m0.out_kinds.append(4)
@@ -86448,6 +89205,8 @@ def _estimator_231() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("ids", 0, 1567, 1, 8, False, False))
     m1.arrays.append(SchemaArray("dy", 0, 1567, 2, 8, True, False))
@@ -86472,6 +89231,7 @@ def _estimator_231() -> SchemaEstimator:
     m2.out_dtypes.append(-1)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("weight", 0, 1567, 2, 2, False, False))
     m2.out_kinds.append(7)
@@ -86505,6 +89265,7 @@ def _estimator_231() -> SchemaEstimator:
     m3.out_dtypes.append(3)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("a", 0, 1567, 0, 8, False, False))
     m3.out_kinds.append(1)
@@ -86539,6 +89300,8 @@ def _estimator_232() -> SchemaEstimator:
     e.fixed_index.append(2)
     e.fixed_value.append(-1.0)
     e.constructs = 231
+    e.drops_values = False
+    e.tree_params = False
     # embeddings
     var p0 = SchemaParam("embeddings", SCHEMA_ARRAY)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -86669,6 +89432,8 @@ def _estimator_233() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(17.0)
+    e.drops_values = False
+    e.tree_params = False
     # in_channels
     var p0 = SchemaParam("in_channels", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -86738,6 +89503,8 @@ def _estimator_234() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(18.0)
+    e.drops_values = False
+    e.tree_params = False
     # in_channels
     var p0 = SchemaParam("in_channels", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -86813,6 +89580,8 @@ def _estimator_235() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(19.0)
+    e.drops_values = False
+    e.tree_params = False
     # in_channels
     var p0 = SchemaParam("in_channels", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -86888,6 +89657,8 @@ def _estimator_236() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(20.0)
+    e.drops_values = False
+    e.tree_params = False
     # size
     var p0 = SchemaParam("size", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -86930,6 +89701,8 @@ def _estimator_237() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(21.0)
+    e.drops_values = False
+    e.tree_params = False
     # hidden_size
     var p0 = SchemaParam("hidden_size", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -86973,6 +89746,8 @@ def _estimator_238() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(14.0)
+    e.drops_values = False
+    e.tree_params = False
     # normalized_shape
     var p0 = SchemaParam("normalized_shape", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -87046,11 +89821,13 @@ def _estimator_238() -> SchemaEstimator:
     e.params.append(p5^)
     var m0 = SchemaMethod("forward", 9, 0, 1, 1, 0, 0)
     m0.query = 0
+    m0.shape_form = 2
     m0.sparse_rule = 0
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("backward", 9, 0, 1, 1, 0, 0)
     m1.query = 1
+    m1.shape_form = 2
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -87077,6 +89854,7 @@ def _estimator_238() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("a", 0, 1567, 0, 8, False, False))
     m2.out_kinds.append(1)
@@ -87124,6 +89902,7 @@ def _estimator_238() -> SchemaEstimator:
     m3.out_dtypes.append(3)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(1)
     m3.out_state_index.append(-1)
@@ -87168,6 +89947,7 @@ def _estimator_238() -> SchemaEstimator:
     m4.out_dtypes.append(3)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.arrays.append(SchemaArray("dy", 0, 1567, 1, 8, True, False))
     m4.out_kinds.append(1)
@@ -87200,6 +89980,8 @@ def _estimator_239() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.admit = String("training/optim_member.mojo optim_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # params
     var p0 = SchemaParam("params", SCHEMA_NAMED_ARRAYS)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -87423,6 +90205,7 @@ def _estimator_239() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("params", 2, 223, 0, 8, False, True))
     m0.out_kinds.append(8)
@@ -87449,6 +90232,7 @@ def _estimator_239() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m1.arrays.append(SchemaArray("grads", 2, 223, 0, 8, False, True))
@@ -87487,6 +90271,7 @@ def _estimator_239() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m2.arrays.append(SchemaArray("microbatch_grads", 2, 1, 0, 8, False, True))
@@ -87504,6 +90289,7 @@ def _estimator_239() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("grads", 2, 1, 0, 8, False, True))
     m3.out_kinds.append(8)
@@ -87520,6 +90306,7 @@ def _estimator_239() -> SchemaEstimator:
     m4.out_dtypes.append(1)
     m4.out_ranks.append(-3)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(4)
     m4.out_state_index.append(-1)
@@ -87545,6 +90332,7 @@ def _estimator_239() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
     m5.arrays_named = True
     m5.out_kinds.append(8)
@@ -87561,6 +90349,7 @@ def _estimator_239() -> SchemaEstimator:
     m6.out_dtypes.append(4)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(4)
     m6.out_state_index.append(-1)
@@ -87576,6 +90365,7 @@ def _estimator_239() -> SchemaEstimator:
     m7.out_dtypes.append(-1)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.out_roles.append(0)
     m7.admit = True
     m7.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m7.out_kinds.append(7)
@@ -87592,6 +90382,7 @@ def _estimator_239() -> SchemaEstimator:
     m8.out_dtypes.append(-1)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.out_roles.append(0)
     m8.admit = True
     m8.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m8.out_kinds.append(8)
@@ -87608,6 +90399,7 @@ def _estimator_239() -> SchemaEstimator:
     m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.out_roles.append(0)
     m9.admit = True
     m9.arrays.append(SchemaArray("grads", 0, 1, 0, 8, False, True))
     m9.out_kinds.append(7)
@@ -87624,6 +90416,7 @@ def _estimator_239() -> SchemaEstimator:
     m10.out_dtypes.append(-1)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.out_roles.append(0)
     m10.admit = True
     m10.arrays.append(SchemaArray("grads", 2, 1, 0, 8, False, True))
     m10.out_kinds.append(8)
@@ -87650,6 +90443,7 @@ def _estimator_239() -> SchemaEstimator:
     m11.out_dtypes.append(1)
     m11.out_ranks.append(0)
     m11.out_blocks.append(-1)
+    m11.out_roles.append(0)
     m11.admit = True
     m11.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m11.arrays.append(SchemaArray("grads", 2, 1, 0, 8, True, True))
@@ -87678,6 +90472,7 @@ def _estimator_239() -> SchemaEstimator:
     m12.out_dtypes.append(-1)
     m12.out_ranks.append(0)
     m12.out_blocks.append(-1)
+    m12.out_roles.append(0)
     m12.admit = True
     m12.out_kinds.append(8)
     m12.out_state_index.append(-1)
@@ -87709,6 +90504,7 @@ def _estimator_239() -> SchemaEstimator:
     m13.out_dtypes.append(-1)
     m13.out_ranks.append(0)
     m13.out_blocks.append(-1)
+    m13.out_roles.append(0)
     m13.admit = True
     m13.out_kinds.append(8)
     m13.out_state_index.append(-1)
@@ -87735,6 +90531,7 @@ def _estimator_239() -> SchemaEstimator:
     m14.out_dtypes.append(-1)
     m14.out_ranks.append(0)
     m14.out_blocks.append(-1)
+    m14.out_roles.append(0)
     m14.admit = True
     m14.out_kinds.append(8)
     m14.out_state_index.append(-1)
@@ -87760,6 +90557,7 @@ def _estimator_239() -> SchemaEstimator:
     m15.out_dtypes.append(-1)
     m15.out_ranks.append(0)
     m15.out_blocks.append(-1)
+    m15.out_roles.append(0)
     m15.admit = True
     m15.arrays.append(SchemaArray("value", 0, 1, 1, 1, False, False))
     m15.out_kinds.append(8)
@@ -87786,6 +90584,7 @@ def _estimator_239() -> SchemaEstimator:
     m16.out_dtypes.append(-1)
     m16.out_ranks.append(0)
     m16.out_blocks.append(-1)
+    m16.out_roles.append(0)
     m16.admit = True
     m16.arrays.append(SchemaArray("value", 0, 1, 1, 1, False, False))
     m16.out_kinds.append(8)
@@ -87829,6 +90628,7 @@ def _estimator_239() -> SchemaEstimator:
     m17.out_dtypes.append(3)
     m17.out_ranks.append(0)
     m17.out_blocks.append(-1)
+    m17.out_roles.append(0)
     m17.admit = True
     m17.out_kinds.append(1)
     m17.out_state_index.append(-1)
@@ -87904,6 +90704,8 @@ def _estimator_240() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     e.admit = String("training/optim_member.mojo optim_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # params
     var p0 = SchemaParam("params", SCHEMA_NAMED_ARRAYS)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -88107,6 +90909,7 @@ def _estimator_240() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("params", 2, 223, 0, 8, False, True))
     m0.out_kinds.append(8)
@@ -88133,6 +90936,7 @@ def _estimator_240() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m1.arrays.append(SchemaArray("grads", 2, 223, 0, 8, False, True))
@@ -88171,6 +90975,7 @@ def _estimator_240() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m2.arrays.append(SchemaArray("microbatch_grads", 2, 1, 0, 8, False, True))
@@ -88188,6 +90993,7 @@ def _estimator_240() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("grads", 2, 1, 0, 8, False, True))
     m3.out_kinds.append(8)
@@ -88204,6 +91010,7 @@ def _estimator_240() -> SchemaEstimator:
     m4.out_dtypes.append(1)
     m4.out_ranks.append(-3)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(4)
     m4.out_state_index.append(-1)
@@ -88229,6 +91036,7 @@ def _estimator_240() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
     m5.arrays_named = True
     m5.out_kinds.append(8)
@@ -88245,6 +91053,7 @@ def _estimator_240() -> SchemaEstimator:
     m6.out_dtypes.append(4)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(4)
     m6.out_state_index.append(-1)
@@ -88260,6 +91069,7 @@ def _estimator_240() -> SchemaEstimator:
     m7.out_dtypes.append(-1)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.out_roles.append(0)
     m7.admit = True
     m7.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m7.out_kinds.append(7)
@@ -88276,6 +91086,7 @@ def _estimator_240() -> SchemaEstimator:
     m8.out_dtypes.append(-1)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.out_roles.append(0)
     m8.admit = True
     m8.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m8.out_kinds.append(8)
@@ -88292,6 +91103,7 @@ def _estimator_240() -> SchemaEstimator:
     m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.out_roles.append(0)
     m9.admit = True
     m9.arrays.append(SchemaArray("grads", 0, 1, 0, 8, False, True))
     m9.out_kinds.append(7)
@@ -88308,6 +91120,7 @@ def _estimator_240() -> SchemaEstimator:
     m10.out_dtypes.append(-1)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.out_roles.append(0)
     m10.admit = True
     m10.arrays.append(SchemaArray("grads", 2, 1, 0, 8, False, True))
     m10.out_kinds.append(8)
@@ -88334,6 +91147,7 @@ def _estimator_240() -> SchemaEstimator:
     m11.out_dtypes.append(1)
     m11.out_ranks.append(0)
     m11.out_blocks.append(-1)
+    m11.out_roles.append(0)
     m11.admit = True
     m11.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m11.arrays.append(SchemaArray("grads", 2, 1, 0, 8, True, True))
@@ -88362,6 +91176,7 @@ def _estimator_240() -> SchemaEstimator:
     m12.out_dtypes.append(-1)
     m12.out_ranks.append(0)
     m12.out_blocks.append(-1)
+    m12.out_roles.append(0)
     m12.admit = True
     m12.out_kinds.append(8)
     m12.out_state_index.append(-1)
@@ -88393,6 +91208,7 @@ def _estimator_240() -> SchemaEstimator:
     m13.out_dtypes.append(-1)
     m13.out_ranks.append(0)
     m13.out_blocks.append(-1)
+    m13.out_roles.append(0)
     m13.admit = True
     m13.out_kinds.append(8)
     m13.out_state_index.append(-1)
@@ -88419,6 +91235,7 @@ def _estimator_240() -> SchemaEstimator:
     m14.out_dtypes.append(-1)
     m14.out_ranks.append(0)
     m14.out_blocks.append(-1)
+    m14.out_roles.append(0)
     m14.admit = True
     m14.out_kinds.append(8)
     m14.out_state_index.append(-1)
@@ -88444,6 +91261,7 @@ def _estimator_240() -> SchemaEstimator:
     m15.out_dtypes.append(-1)
     m15.out_ranks.append(0)
     m15.out_blocks.append(-1)
+    m15.out_roles.append(0)
     m15.admit = True
     m15.arrays.append(SchemaArray("value", 0, 1, 1, 1, False, False))
     m15.out_kinds.append(8)
@@ -88470,6 +91288,7 @@ def _estimator_240() -> SchemaEstimator:
     m16.out_dtypes.append(-1)
     m16.out_ranks.append(0)
     m16.out_blocks.append(-1)
+    m16.out_roles.append(0)
     m16.admit = True
     m16.arrays.append(SchemaArray("value", 0, 1, 1, 1, False, False))
     m16.out_kinds.append(8)
@@ -88513,6 +91332,7 @@ def _estimator_240() -> SchemaEstimator:
     m17.out_dtypes.append(3)
     m17.out_ranks.append(0)
     m17.out_blocks.append(-1)
+    m17.out_roles.append(0)
     m17.admit = True
     m17.out_kinds.append(1)
     m17.out_state_index.append(-1)
@@ -88585,6 +91405,8 @@ def _estimator_241() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
     e.admit = String("training/optim_member.mojo optim_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # params
     var p0 = SchemaParam("params", SCHEMA_NAMED_ARRAYS)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -88788,6 +91610,7 @@ def _estimator_241() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("params", 2, 223, 0, 8, False, True))
     m0.out_kinds.append(8)
@@ -88814,6 +91637,7 @@ def _estimator_241() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m1.arrays.append(SchemaArray("grads", 2, 223, 0, 8, False, True))
@@ -88852,6 +91676,7 @@ def _estimator_241() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m2.arrays.append(SchemaArray("microbatch_grads", 2, 1, 0, 8, False, True))
@@ -88869,6 +91694,7 @@ def _estimator_241() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("grads", 2, 1, 0, 8, False, True))
     m3.out_kinds.append(8)
@@ -88885,6 +91711,7 @@ def _estimator_241() -> SchemaEstimator:
     m4.out_dtypes.append(1)
     m4.out_ranks.append(-3)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(4)
     m4.out_state_index.append(-1)
@@ -88910,6 +91737,7 @@ def _estimator_241() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
     m5.arrays_named = True
     m5.out_kinds.append(8)
@@ -88926,6 +91754,7 @@ def _estimator_241() -> SchemaEstimator:
     m6.out_dtypes.append(4)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(4)
     m6.out_state_index.append(-1)
@@ -88941,6 +91770,7 @@ def _estimator_241() -> SchemaEstimator:
     m7.out_dtypes.append(-1)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.out_roles.append(0)
     m7.admit = True
     m7.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m7.out_kinds.append(7)
@@ -88957,6 +91787,7 @@ def _estimator_241() -> SchemaEstimator:
     m8.out_dtypes.append(-1)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.out_roles.append(0)
     m8.admit = True
     m8.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m8.out_kinds.append(8)
@@ -88973,6 +91804,7 @@ def _estimator_241() -> SchemaEstimator:
     m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.out_roles.append(0)
     m9.admit = True
     m9.arrays.append(SchemaArray("grads", 0, 1, 0, 8, False, True))
     m9.out_kinds.append(7)
@@ -88989,6 +91821,7 @@ def _estimator_241() -> SchemaEstimator:
     m10.out_dtypes.append(-1)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.out_roles.append(0)
     m10.admit = True
     m10.arrays.append(SchemaArray("grads", 2, 1, 0, 8, False, True))
     m10.out_kinds.append(8)
@@ -89015,6 +91848,7 @@ def _estimator_241() -> SchemaEstimator:
     m11.out_dtypes.append(1)
     m11.out_ranks.append(0)
     m11.out_blocks.append(-1)
+    m11.out_roles.append(0)
     m11.admit = True
     m11.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m11.arrays.append(SchemaArray("grads", 2, 1, 0, 8, True, True))
@@ -89043,6 +91877,7 @@ def _estimator_241() -> SchemaEstimator:
     m12.out_dtypes.append(-1)
     m12.out_ranks.append(0)
     m12.out_blocks.append(-1)
+    m12.out_roles.append(0)
     m12.admit = True
     m12.out_kinds.append(8)
     m12.out_state_index.append(-1)
@@ -89074,6 +91909,7 @@ def _estimator_241() -> SchemaEstimator:
     m13.out_dtypes.append(-1)
     m13.out_ranks.append(0)
     m13.out_blocks.append(-1)
+    m13.out_roles.append(0)
     m13.admit = True
     m13.out_kinds.append(8)
     m13.out_state_index.append(-1)
@@ -89100,6 +91936,7 @@ def _estimator_241() -> SchemaEstimator:
     m14.out_dtypes.append(-1)
     m14.out_ranks.append(0)
     m14.out_blocks.append(-1)
+    m14.out_roles.append(0)
     m14.admit = True
     m14.out_kinds.append(8)
     m14.out_state_index.append(-1)
@@ -89125,6 +91962,7 @@ def _estimator_241() -> SchemaEstimator:
     m15.out_dtypes.append(-1)
     m15.out_ranks.append(0)
     m15.out_blocks.append(-1)
+    m15.out_roles.append(0)
     m15.admit = True
     m15.arrays.append(SchemaArray("value", 0, 1, 1, 1, False, False))
     m15.out_kinds.append(8)
@@ -89151,6 +91989,7 @@ def _estimator_241() -> SchemaEstimator:
     m16.out_dtypes.append(-1)
     m16.out_ranks.append(0)
     m16.out_blocks.append(-1)
+    m16.out_roles.append(0)
     m16.admit = True
     m16.arrays.append(SchemaArray("value", 0, 1, 1, 1, False, False))
     m16.out_kinds.append(8)
@@ -89194,6 +92033,7 @@ def _estimator_241() -> SchemaEstimator:
     m17.out_dtypes.append(3)
     m17.out_ranks.append(0)
     m17.out_blocks.append(-1)
+    m17.out_roles.append(0)
     m17.admit = True
     m17.out_kinds.append(1)
     m17.out_state_index.append(-1)
@@ -89266,6 +92106,8 @@ def _estimator_242() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
     e.admit = String("training/optim_member.mojo optim_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # params
     var p0 = SchemaParam("params", SCHEMA_NAMED_ARRAYS)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -89383,6 +92225,7 @@ def _estimator_242() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m0.out_kinds.append(8)
@@ -89399,6 +92242,7 @@ def _estimator_242() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m1.arrays.append(SchemaArray("grads", 0, 31, 0, 8, False, True))
@@ -89417,6 +92261,7 @@ def _estimator_242() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(4)
     m2.out_state_index.append(-1)
@@ -89442,6 +92287,7 @@ def _estimator_242() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.arrays_named = True
     m3.out_kinds.append(7)
@@ -89469,6 +92315,7 @@ def _estimator_242() -> SchemaEstimator:
     m4.out_dtypes.append(-1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(8)
     m4.out_state_index.append(-1)
@@ -89501,6 +92348,7 @@ def _estimator_242() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(8)
     m5.out_state_index.append(-1)
@@ -89527,6 +92375,7 @@ def _estimator_242() -> SchemaEstimator:
     m6.out_dtypes.append(-1)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(8)
     m6.out_state_index.append(-1)
@@ -89552,6 +92401,7 @@ def _estimator_242() -> SchemaEstimator:
     m7.out_dtypes.append(-1)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.out_roles.append(0)
     m7.admit = True
     m7.arrays_named = True
     m7.out_kinds.append(8)
@@ -89592,6 +92442,8 @@ def _estimator_243() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
     e.admit = String("training/optim_member.mojo optim_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # params
     var p0 = SchemaParam("params", SCHEMA_NAMED_ARRAYS)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -89698,6 +92550,7 @@ def _estimator_243() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m0.out_kinds.append(8)
@@ -89714,6 +92567,7 @@ def _estimator_243() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m1.arrays.append(SchemaArray("grads", 0, 31, 0, 8, False, True))
@@ -89732,6 +92586,7 @@ def _estimator_243() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(4)
     m2.out_state_index.append(-1)
@@ -89757,6 +92612,7 @@ def _estimator_243() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.arrays_named = True
     m3.out_kinds.append(7)
@@ -89784,6 +92640,7 @@ def _estimator_243() -> SchemaEstimator:
     m4.out_dtypes.append(-1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(8)
     m4.out_state_index.append(-1)
@@ -89816,6 +92673,7 @@ def _estimator_243() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(8)
     m5.out_state_index.append(-1)
@@ -89842,6 +92700,7 @@ def _estimator_243() -> SchemaEstimator:
     m6.out_dtypes.append(-1)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(8)
     m6.out_state_index.append(-1)
@@ -89867,6 +92726,7 @@ def _estimator_243() -> SchemaEstimator:
     m7.out_dtypes.append(-1)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.out_roles.append(0)
     m7.admit = True
     m7.arrays_named = True
     m7.out_kinds.append(8)
@@ -89905,6 +92765,8 @@ def _estimator_244() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
     e.admit = String("training/optim_member.mojo optim_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # params
     var p0 = SchemaParam("params", SCHEMA_NAMED_ARRAYS)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -89990,6 +92852,7 @@ def _estimator_244() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m0.out_kinds.append(8)
@@ -90006,6 +92869,7 @@ def _estimator_244() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m1.arrays.append(SchemaArray("grads", 0, 31, 0, 8, False, True))
@@ -90024,6 +92888,7 @@ def _estimator_244() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(4)
     m2.out_state_index.append(-1)
@@ -90049,6 +92914,7 @@ def _estimator_244() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.arrays_named = True
     m3.out_kinds.append(7)
@@ -90076,6 +92942,7 @@ def _estimator_244() -> SchemaEstimator:
     m4.out_dtypes.append(-1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(8)
     m4.out_state_index.append(-1)
@@ -90108,6 +92975,7 @@ def _estimator_244() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(8)
     m5.out_state_index.append(-1)
@@ -90134,6 +93002,7 @@ def _estimator_244() -> SchemaEstimator:
     m6.out_dtypes.append(-1)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(8)
     m6.out_state_index.append(-1)
@@ -90159,6 +93028,7 @@ def _estimator_244() -> SchemaEstimator:
     m7.out_dtypes.append(-1)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.out_roles.append(0)
     m7.admit = True
     m7.arrays_named = True
     m7.out_kinds.append(8)
@@ -90197,6 +93067,8 @@ def _estimator_245() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(6.0)
     e.admit = String("training/optim_member.mojo optim_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # params
     var p0 = SchemaParam("params", SCHEMA_NAMED_ARRAYS)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -90320,6 +93192,7 @@ def _estimator_245() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("params", 2, 1, 1, 2, False, True))
     m0.out_kinds.append(8)
@@ -90336,6 +93209,7 @@ def _estimator_245() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("params", 2, 1, 1, 2, False, True))
     m1.arrays.append(SchemaArray("grads", 0, 31, 1, 2, False, True))
@@ -90365,6 +93239,7 @@ def _estimator_245() -> SchemaEstimator:
     m2.out_dtypes.append(-1)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(8)
     m2.out_state_index.append(-1)
@@ -90397,6 +93272,7 @@ def _estimator_245() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(8)
     m3.out_state_index.append(-1)
@@ -90423,6 +93299,7 @@ def _estimator_245() -> SchemaEstimator:
     m4.out_dtypes.append(-1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(8)
     m4.out_state_index.append(-1)
@@ -90443,6 +93320,7 @@ def _estimator_245() -> SchemaEstimator:
     m6.out_dtypes.append(0)
     m6.out_ranks.append(-3)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(4)
     m6.out_state_index.append(-1)
@@ -90476,6 +93354,8 @@ def _estimator_246() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(7.0)
     e.admit = String("training/optim_member.mojo optim_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # params
     var p0 = SchemaParam("params", SCHEMA_NAMED_ARRAYS)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -90631,6 +93511,7 @@ def _estimator_246() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m0.out_kinds.append(8)
@@ -90647,6 +93528,7 @@ def _estimator_246() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m1.arrays.append(SchemaArray("grads", 0, 31, 0, 8, False, True))
@@ -90665,6 +93547,7 @@ def _estimator_246() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(4)
     m2.out_state_index.append(-1)
@@ -90690,6 +93573,7 @@ def _estimator_246() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.arrays_named = True
     m3.out_kinds.append(7)
@@ -90717,6 +93601,7 @@ def _estimator_246() -> SchemaEstimator:
     m4.out_dtypes.append(-1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(8)
     m4.out_state_index.append(-1)
@@ -90749,6 +93634,7 @@ def _estimator_246() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(8)
     m5.out_state_index.append(-1)
@@ -90775,6 +93661,7 @@ def _estimator_246() -> SchemaEstimator:
     m6.out_dtypes.append(-1)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(8)
     m6.out_state_index.append(-1)
@@ -90801,6 +93688,7 @@ def _estimator_246() -> SchemaEstimator:
     m7.out_dtypes.append(-1)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.out_roles.append(0)
     m7.admit = True
     m7.out_kinds.append(8)
     m7.out_state_index.append(-1)
@@ -90826,6 +93714,7 @@ def _estimator_246() -> SchemaEstimator:
     m8.out_dtypes.append(-1)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.out_roles.append(0)
     m8.admit = True
     m8.arrays_named = True
     m8.out_kinds.append(8)
@@ -90864,6 +93753,8 @@ def _estimator_247() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(8.0)
     e.admit = String("training/optim_member.mojo optim_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # params
     var p0 = SchemaParam("params", SCHEMA_NAMED_ARRAYS)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -90962,6 +93853,7 @@ def _estimator_247() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m0.out_kinds.append(8)
@@ -90978,6 +93870,7 @@ def _estimator_247() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m1.arrays.append(SchemaArray("grads", 0, 31, 0, 8, False, True))
@@ -90996,6 +93889,7 @@ def _estimator_247() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(4)
     m2.out_state_index.append(-1)
@@ -91021,6 +93915,7 @@ def _estimator_247() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.arrays_named = True
     m3.out_kinds.append(7)
@@ -91048,6 +93943,7 @@ def _estimator_247() -> SchemaEstimator:
     m4.out_dtypes.append(-1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(8)
     m4.out_state_index.append(-1)
@@ -91080,6 +93976,7 @@ def _estimator_247() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(8)
     m5.out_state_index.append(-1)
@@ -91106,6 +94003,7 @@ def _estimator_247() -> SchemaEstimator:
     m6.out_dtypes.append(-1)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(8)
     m6.out_state_index.append(-1)
@@ -91131,6 +94029,7 @@ def _estimator_247() -> SchemaEstimator:
     m7.out_dtypes.append(-1)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.out_roles.append(0)
     m7.admit = True
     m7.arrays_named = True
     m7.out_kinds.append(8)
@@ -91167,6 +94066,8 @@ def _estimator_248() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(9.0)
     e.admit = String("training/optim_member.mojo optim_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # params
     var p0 = SchemaParam("params", SCHEMA_NAMED_ARRAYS)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -91289,6 +94190,7 @@ def _estimator_248() -> SchemaEstimator:
     m0.out_dtypes.append(-1)
     m0.out_ranks.append(0)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m0.out_kinds.append(8)
@@ -91305,6 +94207,7 @@ def _estimator_248() -> SchemaEstimator:
     m1.out_dtypes.append(-1)
     m1.out_ranks.append(0)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
     m1.arrays.append(SchemaArray("grads", 0, 31, 0, 8, False, True))
@@ -91323,6 +94226,7 @@ def _estimator_248() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(4)
     m2.out_state_index.append(-1)
@@ -91348,6 +94252,7 @@ def _estimator_248() -> SchemaEstimator:
     m3.out_dtypes.append(-1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.arrays_named = True
     m3.out_kinds.append(7)
@@ -91375,6 +94280,7 @@ def _estimator_248() -> SchemaEstimator:
     m4.out_dtypes.append(-1)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(8)
     m4.out_state_index.append(-1)
@@ -91407,6 +94313,7 @@ def _estimator_248() -> SchemaEstimator:
     m5.out_dtypes.append(-1)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(8)
     m5.out_state_index.append(-1)
@@ -91433,6 +94340,7 @@ def _estimator_248() -> SchemaEstimator:
     m6.out_dtypes.append(-1)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(8)
     m6.out_state_index.append(-1)
@@ -91458,6 +94366,7 @@ def _estimator_248() -> SchemaEstimator:
     m7.out_dtypes.append(-1)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.out_roles.append(0)
     m7.admit = True
     m7.arrays_named = True
     m7.out_kinds.append(8)
@@ -91493,6 +94402,8 @@ def _estimator_249() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(10.0)
+    e.drops_values = False
+    e.tree_params = False
     # params
     var p0 = SchemaParam("params", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -91644,6 +94555,8 @@ def _estimator_250() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # base_lr
     var p0 = SchemaParam("base_lr", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -91722,6 +94635,7 @@ def _estimator_250() -> SchemaEstimator:
     m0.out_dtypes.append(1)
     m0.out_ranks.append(1)
     m0.out_blocks.append(64)
+    m0.out_roles.append(0)
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("lr_values", 9, 0, 256, 3, 0, 0)
@@ -91746,6 +94660,7 @@ def _estimator_250() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(1)
     m1.out_blocks.append(65)
+    m1.out_roles.append(0)
     m1.size_rule = -1
     e.methods.append(m1^)
     var m2 = SchemaMethod("bits_at", 9, 0, 256, 3, 3, 0)
@@ -91770,6 +94685,7 @@ def _estimator_250() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(1)
     m2.out_blocks.append(66)
+    m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
     var m3 = SchemaMethod("lrs", 9, 0, 256, 3, 1, 0)
@@ -91794,6 +94710,7 @@ def _estimator_250() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(1)
     m3.out_blocks.append(67)
+    m3.out_roles.append(0)
     m3.size_rule = -1
     e.methods.append(m3^)
     var a0 = SchemaAttribute("base_lr", 2, 4, 4, 0, 1)
@@ -91817,6 +94734,8 @@ def _estimator_251() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # base_lr
     var p0 = SchemaParam("base_lr", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -91880,6 +94799,7 @@ def _estimator_251() -> SchemaEstimator:
     m0.out_dtypes.append(1)
     m0.out_ranks.append(1)
     m0.out_blocks.append(64)
+    m0.out_roles.append(0)
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("lr_values", 9, 0, 256, 3, 0, 0)
@@ -91904,6 +94824,7 @@ def _estimator_251() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(1)
     m1.out_blocks.append(65)
+    m1.out_roles.append(0)
     m1.size_rule = -1
     e.methods.append(m1^)
     var m2 = SchemaMethod("bits_at", 9, 0, 256, 3, 3, 0)
@@ -91928,6 +94849,7 @@ def _estimator_251() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(1)
     m2.out_blocks.append(66)
+    m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
     var m3 = SchemaMethod("lrs", 9, 0, 256, 3, 1, 0)
@@ -91952,6 +94874,7 @@ def _estimator_251() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(1)
     m3.out_blocks.append(67)
+    m3.out_roles.append(0)
     m3.size_rule = -1
     e.methods.append(m3^)
     var a0 = SchemaAttribute("base_lr", 2, 4, 4, 0, 1)
@@ -91972,6 +94895,8 @@ def _estimator_252() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # max_lr
     var p0 = SchemaParam("max_lr", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -92107,6 +95032,7 @@ def _estimator_252() -> SchemaEstimator:
     m0.out_dtypes.append(1)
     m0.out_ranks.append(1)
     m0.out_blocks.append(64)
+    m0.out_roles.append(0)
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("lr_values", 9, 0, 256, 3, 0, 0)
@@ -92131,6 +95057,7 @@ def _estimator_252() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(1)
     m1.out_blocks.append(65)
+    m1.out_roles.append(0)
     m1.size_rule = -1
     e.methods.append(m1^)
     var m2 = SchemaMethod("bits_at", 9, 0, 256, 3, 3, 0)
@@ -92155,6 +95082,7 @@ def _estimator_252() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(1)
     m2.out_blocks.append(66)
+    m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
     var m3 = SchemaMethod("lrs", 9, 0, 256, 3, 1, 0)
@@ -92179,6 +95107,7 @@ def _estimator_252() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(1)
     m3.out_blocks.append(67)
+    m3.out_roles.append(0)
     m3.size_rule = -1
     e.methods.append(m3^)
     var a0 = SchemaAttribute("max_lr", 2, 4, 4, 0, 1)
@@ -92211,6 +95140,8 @@ def _estimator_253() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     # peak_lr
     var p0 = SchemaParam("peak_lr", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -92298,6 +95229,7 @@ def _estimator_253() -> SchemaEstimator:
     m0.out_dtypes.append(1)
     m0.out_ranks.append(1)
     m0.out_blocks.append(64)
+    m0.out_roles.append(0)
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("lr_values", 9, 0, 256, 3, 0, 0)
@@ -92322,6 +95254,7 @@ def _estimator_253() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(1)
     m1.out_blocks.append(65)
+    m1.out_roles.append(0)
     m1.size_rule = -1
     e.methods.append(m1^)
     var m2 = SchemaMethod("bits_at", 9, 0, 256, 3, 3, 0)
@@ -92346,6 +95279,7 @@ def _estimator_253() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(1)
     m2.out_blocks.append(66)
+    m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
     var m3 = SchemaMethod("config", 9, 0, 256, 3, 1, 0)
@@ -92366,6 +95300,10 @@ def _estimator_253() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(1)
     m3.out_blocks.append(71)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.size_rule = -1
     e.methods.append(m3^)
     var a0 = SchemaAttribute("peak_lr", 2, 4, 4, 0, 1)
@@ -92396,6 +95334,8 @@ def _estimator_254() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
+    e.drops_values = False
+    e.tree_params = False
     # peak_lr
     var p0 = SchemaParam("peak_lr", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -92488,6 +95428,7 @@ def _estimator_254() -> SchemaEstimator:
     m0.out_dtypes.append(1)
     m0.out_ranks.append(1)
     m0.out_blocks.append(64)
+    m0.out_roles.append(0)
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("lr_values", 9, 0, 256, 3, 0, 0)
@@ -92512,6 +95453,7 @@ def _estimator_254() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(1)
     m1.out_blocks.append(65)
+    m1.out_roles.append(0)
     m1.size_rule = -1
     e.methods.append(m1^)
     var m2 = SchemaMethod("bits_at", 9, 0, 256, 3, 3, 0)
@@ -92536,6 +95478,7 @@ def _estimator_254() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(1)
     m2.out_blocks.append(66)
+    m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
     var m3 = SchemaMethod("config", 9, 0, 256, 3, 1, 0)
@@ -92556,6 +95499,10 @@ def _estimator_254() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(1)
     m3.out_blocks.append(71)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.size_rule = -1
     e.methods.append(m3^)
     var a0 = SchemaAttribute("peak_lr", 2, 4, 4, 0, 1)
@@ -92586,6 +95533,8 @@ def _estimator_255() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
+    e.drops_values = False
+    e.tree_params = False
     # peak_lr
     var p0 = SchemaParam("peak_lr", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -92678,6 +95627,7 @@ def _estimator_255() -> SchemaEstimator:
     m0.out_dtypes.append(1)
     m0.out_ranks.append(1)
     m0.out_blocks.append(64)
+    m0.out_roles.append(0)
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("lr_values", 9, 0, 256, 3, 0, 0)
@@ -92702,6 +95652,7 @@ def _estimator_255() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(1)
     m1.out_blocks.append(65)
+    m1.out_roles.append(0)
     m1.size_rule = -1
     e.methods.append(m1^)
     var m2 = SchemaMethod("bits_at", 9, 0, 256, 3, 3, 0)
@@ -92726,6 +95677,7 @@ def _estimator_255() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(1)
     m2.out_blocks.append(66)
+    m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
     var m3 = SchemaMethod("config", 9, 0, 256, 3, 1, 0)
@@ -92746,6 +95698,10 @@ def _estimator_255() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(1)
     m3.out_blocks.append(71)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.size_rule = -1
     e.methods.append(m3^)
     var a0 = SchemaAttribute("peak_lr", 2, 4, 4, 0, 1)
@@ -92775,6 +95731,8 @@ def _estimator_256() -> SchemaEstimator:
     e.devices = 3
     e.modes = 3
     e.constructs = 253
+    e.drops_values = False
+    e.tree_params = False
     # cfg
     var p0 = SchemaParam("cfg", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -92803,6 +95761,8 @@ def _estimator_257() -> SchemaEstimator:
     e.devices = 3
     e.modes = 3
     e.constructs = 254
+    e.drops_values = False
+    e.tree_params = False
     # cfg
     var p0 = SchemaParam("cfg", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -92831,6 +95791,8 @@ def _estimator_258() -> SchemaEstimator:
     e.devices = 3
     e.modes = 3
     e.constructs = 255
+    e.drops_values = False
+    e.tree_params = False
     # cfg
     var p0 = SchemaParam("cfg", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -92863,329 +95825,346 @@ def _estimator_259() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(32)
     e.fixed_value.append(0.0)
-    # n_hidden
-    var p0 = SchemaParam("n_hidden", SCHEMA_NUMBER)
-    p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 128.0, String(""))
-    p0.kind_texts[1] = String(SCHEMA_TEXT_SCVI_N_HIDDEN_KIND1)
-    p0.kind_texts[2] = String(SCHEMA_TEXT_SCVI_N_HIDDEN_KIND2)
-    p0.kind_texts[3] = String(SCHEMA_TEXT_SCVI_N_HIDDEN_KIND3)
-    p0.kind_texts[4] = String(SCHEMA_TEXT_SCVI_N_HIDDEN_KIND4)
-    p0.kind_texts[5] = String(SCHEMA_TEXT_SCVI_N_HIDDEN_KIND5)
-    p0.kind_texts[6] = String(SCHEMA_TEXT_SCVI_N_HIDDEN_KIND6)
-    p0.kind_texts[7] = String(SCHEMA_TEXT_SCVI_N_HIDDEN_KIND7)
-    p0.pack = SCHEMA_PACK_WORD
-    p0.index = 1
+    e.drops_values = False
+    e.tree_params = False
+    # random_state
+    var p0 = SchemaParam("random_state", SCHEMA_NUMBER)
+    p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
+    p0.kind_texts[1] = String(SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND1)
+    p0.kind_texts[2] = String(SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND2)
+    p0.kind_texts[3] = String(SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND3)
+    p0.kind_texts[4] = String(SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND4)
+    p0.kind_texts[5] = String(SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND5)
+    p0.kind_texts[6] = String(SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND6)
+    p0.kind_texts[7] = String(SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND7)
+    p0.pack = SCHEMA_PACK_SPLIT32
+    p0.index = 30
     p0.has_low = True
-    p0.low = 1.0
+    p0.low = 0.0
     p0.low_inclusive = True
-    p0.low_text = String(SCHEMA_TEXT_SCVI_N_HIDDEN_LOW)
+    p0.low_text = String(SCHEMA_TEXT_SCVI_RANDOM_STATE_LOW)
     p0.stage = SCHEMA_STAGE_FIT
     p0.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p0^)
-    # n_latent
-    var p1 = SchemaParam("n_latent", SCHEMA_NUMBER)
-    p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
-    p1.kind_texts[1] = String(SCHEMA_TEXT_SCVI_N_LATENT_KIND1)
-    p1.kind_texts[2] = String(SCHEMA_TEXT_SCVI_N_LATENT_KIND2)
-    p1.kind_texts[3] = String(SCHEMA_TEXT_SCVI_N_LATENT_KIND3)
-    p1.kind_texts[4] = String(SCHEMA_TEXT_SCVI_N_LATENT_KIND4)
-    p1.kind_texts[5] = String(SCHEMA_TEXT_SCVI_N_LATENT_KIND5)
-    p1.kind_texts[6] = String(SCHEMA_TEXT_SCVI_N_LATENT_KIND6)
-    p1.kind_texts[7] = String(SCHEMA_TEXT_SCVI_N_LATENT_KIND7)
+    # use_batch_norm
+    var p1 = SchemaParam("use_batch_norm", SCHEMA_ENUM)
+    p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("both"))
+    p1.kind_texts[0] = String(SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND0)
+    p1.kind_texts[1] = String(SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND1)
+    p1.kind_texts[2] = String(SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND2)
+    p1.kind_texts[4] = String(SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND4)
+    p1.kind_texts[5] = String(SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND5)
+    p1.kind_texts[6] = String(SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND6)
+    p1.kind_texts[7] = String(SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND7)
     p1.pack = SCHEMA_PACK_WORD
-    p1.index = 2
-    p1.has_low = True
-    p1.low = 1.0
-    p1.low_inclusive = True
-    p1.low_text = String(SCHEMA_TEXT_SCVI_N_LATENT_LOW)
+    p1.index = 11
+    p1.spellings.append("none")
+    p1.codes.append(0.0)
+    p1.spellings.append("encoder")
+    p1.codes.append(1.0)
+    p1.spellings.append("decoder")
+    p1.codes.append(2.0)
+    p1.spellings.append("both")
+    p1.codes.append(3.0)
+    p1.enum_text = String(SCHEMA_TEXT_SCVI_USE_BATCH_NORM_ENUM)
     p1.stage = SCHEMA_STAGE_FIT
     p1.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p1^)
-    # n_layers
-    var p2 = SchemaParam("n_layers", SCHEMA_NUMBER)
-    p2.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
-    p2.kind_texts[1] = String(SCHEMA_TEXT_SCVI_N_LAYERS_KIND1)
-    p2.kind_texts[2] = String(SCHEMA_TEXT_SCVI_N_LAYERS_KIND2)
-    p2.kind_texts[3] = String(SCHEMA_TEXT_SCVI_N_LAYERS_KIND3)
-    p2.kind_texts[4] = String(SCHEMA_TEXT_SCVI_N_LAYERS_KIND4)
-    p2.kind_texts[5] = String(SCHEMA_TEXT_SCVI_N_LAYERS_KIND5)
-    p2.kind_texts[6] = String(SCHEMA_TEXT_SCVI_N_LAYERS_KIND6)
-    p2.kind_texts[7] = String(SCHEMA_TEXT_SCVI_N_LAYERS_KIND7)
+    # use_layer_norm
+    var p2 = SchemaParam("use_layer_norm", SCHEMA_ENUM)
+    p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("none"))
+    p2.kind_texts[0] = String(SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND0)
+    p2.kind_texts[1] = String(SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND1)
+    p2.kind_texts[2] = String(SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND2)
+    p2.kind_texts[4] = String(SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND4)
+    p2.kind_texts[5] = String(SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND5)
+    p2.kind_texts[6] = String(SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND6)
+    p2.kind_texts[7] = String(SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND7)
     p2.pack = SCHEMA_PACK_WORD
-    p2.index = 3
-    p2.has_low = True
-    p2.low = 1.0
-    p2.low_inclusive = True
-    p2.low_text = String(SCHEMA_TEXT_SCVI_N_LAYERS_LOW)
+    p2.index = 12
+    p2.spellings.append("none")
+    p2.codes.append(0.0)
+    p2.spellings.append("encoder")
+    p2.codes.append(1.0)
+    p2.spellings.append("decoder")
+    p2.codes.append(2.0)
+    p2.spellings.append("both")
+    p2.codes.append(3.0)
+    p2.enum_text = String(SCHEMA_TEXT_SCVI_USE_LAYER_NORM_ENUM)
     p2.stage = SCHEMA_STAGE_FIT
     p2.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p2^)
-    # dropout_rate
-    var p3 = SchemaParam("dropout_rate", SCHEMA_NUMBER)
-    p3.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String(""))
-    p3.kind_texts[2] = String(SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND2)
-    p3.kind_texts[3] = String(SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND3)
-    p3.kind_texts[4] = String(SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND4)
-    p3.kind_texts[5] = String(SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND5)
-    p3.kind_texts[6] = String(SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND6)
-    p3.kind_texts[7] = String(SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND7)
+    # n_hidden
+    var p3 = SchemaParam("n_hidden", SCHEMA_NUMBER)
+    p3.default_value = SchemaValue(SCHEMA_VALUE_INT, 128.0, String(""))
+    p3.kind_texts[1] = String(SCHEMA_TEXT_SCVI_N_HIDDEN_KIND1)
+    p3.kind_texts[2] = String(SCHEMA_TEXT_SCVI_N_HIDDEN_KIND2)
+    p3.kind_texts[3] = String(SCHEMA_TEXT_SCVI_N_HIDDEN_KIND3)
+    p3.kind_texts[4] = String(SCHEMA_TEXT_SCVI_N_HIDDEN_KIND4)
+    p3.kind_texts[5] = String(SCHEMA_TEXT_SCVI_N_HIDDEN_KIND5)
+    p3.kind_texts[6] = String(SCHEMA_TEXT_SCVI_N_HIDDEN_KIND6)
+    p3.kind_texts[7] = String(SCHEMA_TEXT_SCVI_N_HIDDEN_KIND7)
     p3.pack = SCHEMA_PACK_WORD
-    p3.index = 4
+    p3.index = 1
+    p3.has_low = True
+    p3.low = 1.0
+    p3.low_inclusive = True
+    p3.low_text = String(SCHEMA_TEXT_SCVI_N_HIDDEN_LOW)
     p3.stage = SCHEMA_STAGE_FIT
     p3.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p3^)
-    # dispersion
-    var p4 = SchemaParam("dispersion", SCHEMA_ENUM)
-    p4.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("gene"))
-    p4.kind_texts[0] = String(SCHEMA_TEXT_SCVI_DISPERSION_KIND0)
-    p4.kind_texts[1] = String(SCHEMA_TEXT_SCVI_DISPERSION_KIND1)
-    p4.kind_texts[2] = String(SCHEMA_TEXT_SCVI_DISPERSION_KIND2)
-    p4.kind_texts[4] = String(SCHEMA_TEXT_SCVI_DISPERSION_KIND4)
-    p4.kind_texts[5] = String(SCHEMA_TEXT_SCVI_DISPERSION_KIND5)
-    p4.kind_texts[6] = String(SCHEMA_TEXT_SCVI_DISPERSION_KIND6)
-    p4.kind_texts[7] = String(SCHEMA_TEXT_SCVI_DISPERSION_KIND7)
+    # n_latent
+    var p4 = SchemaParam("n_latent", SCHEMA_NUMBER)
+    p4.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
+    p4.kind_texts[1] = String(SCHEMA_TEXT_SCVI_N_LATENT_KIND1)
+    p4.kind_texts[2] = String(SCHEMA_TEXT_SCVI_N_LATENT_KIND2)
+    p4.kind_texts[3] = String(SCHEMA_TEXT_SCVI_N_LATENT_KIND3)
+    p4.kind_texts[4] = String(SCHEMA_TEXT_SCVI_N_LATENT_KIND4)
+    p4.kind_texts[5] = String(SCHEMA_TEXT_SCVI_N_LATENT_KIND5)
+    p4.kind_texts[6] = String(SCHEMA_TEXT_SCVI_N_LATENT_KIND6)
+    p4.kind_texts[7] = String(SCHEMA_TEXT_SCVI_N_LATENT_KIND7)
     p4.pack = SCHEMA_PACK_WORD
-    p4.index = 5
-    p4.spellings.append("gene")
-    p4.codes.append(0.0)
-    p4.spellings.append("gene-batch")
-    p4.codes.append(1.0)
-    p4.spellings.append("gene-label")
-    p4.codes.append(2.0)
-    p4.spellings.append("gene-cell")
-    p4.codes.append(3.0)
-    p4.enum_text = String(SCHEMA_TEXT_SCVI_DISPERSION_ENUM)
+    p4.index = 2
+    p4.has_low = True
+    p4.low = 1.0
+    p4.low_inclusive = True
+    p4.low_text = String(SCHEMA_TEXT_SCVI_N_LATENT_LOW)
     p4.stage = SCHEMA_STAGE_FIT
     p4.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p4^)
-    # gene_likelihood
-    var p5 = SchemaParam("gene_likelihood", SCHEMA_ENUM)
-    p5.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("zinb"))
-    p5.kind_texts[0] = String(SCHEMA_TEXT_SCVI_GENE_LIKELIHOOD_KIND0)
-    p5.kind_texts[1] = String(SCHEMA_TEXT_SCVI_GENE_LIKELIHOOD_KIND1)
-    p5.kind_texts[2] = String(SCHEMA_TEXT_SCVI_GENE_LIKELIHOOD_KIND2)
-    p5.kind_texts[4] = String(SCHEMA_TEXT_SCVI_GENE_LIKELIHOOD_KIND4)
-    p5.kind_texts[5] = String(SCHEMA_TEXT_SCVI_GENE_LIKELIHOOD_KIND5)
-    p5.kind_texts[6] = String(SCHEMA_TEXT_SCVI_GENE_LIKELIHOOD_KIND6)
-    p5.kind_texts[7] = String(SCHEMA_TEXT_SCVI_GENE_LIKELIHOOD_KIND7)
+    # n_layers
+    var p5 = SchemaParam("n_layers", SCHEMA_NUMBER)
+    p5.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
+    p5.kind_texts[1] = String(SCHEMA_TEXT_SCVI_N_LAYERS_KIND1)
+    p5.kind_texts[2] = String(SCHEMA_TEXT_SCVI_N_LAYERS_KIND2)
+    p5.kind_texts[3] = String(SCHEMA_TEXT_SCVI_N_LAYERS_KIND3)
+    p5.kind_texts[4] = String(SCHEMA_TEXT_SCVI_N_LAYERS_KIND4)
+    p5.kind_texts[5] = String(SCHEMA_TEXT_SCVI_N_LAYERS_KIND5)
+    p5.kind_texts[6] = String(SCHEMA_TEXT_SCVI_N_LAYERS_KIND6)
+    p5.kind_texts[7] = String(SCHEMA_TEXT_SCVI_N_LAYERS_KIND7)
     p5.pack = SCHEMA_PACK_WORD
-    p5.index = 6
-    p5.spellings.append("zinb")
-    p5.codes.append(0.0)
-    p5.spellings.append("nb")
-    p5.codes.append(1.0)
-    p5.spellings.append("poisson")
-    p5.codes.append(2.0)
-    p5.refused.append("normal")
-    p5.refused_texts.append(String(SCHEMA_TEXT_SCVI_GENE_LIKELIHOOD_REFUSED_NORMAL))
-    p5.enum_text = String(SCHEMA_TEXT_SCVI_GENE_LIKELIHOOD_ENUM)
+    p5.index = 3
+    p5.has_low = True
+    p5.low = 1.0
+    p5.low_inclusive = True
+    p5.low_text = String(SCHEMA_TEXT_SCVI_N_LAYERS_LOW)
     p5.stage = SCHEMA_STAGE_FIT
     p5.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p5^)
-    # latent_distribution
-    var p6 = SchemaParam("latent_distribution", SCHEMA_ENUM)
-    p6.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("normal"))
-    p6.kind_texts[0] = String(SCHEMA_TEXT_SCVI_LATENT_DISTRIBUTION_KIND0)
-    p6.kind_texts[1] = String(SCHEMA_TEXT_SCVI_LATENT_DISTRIBUTION_KIND1)
-    p6.kind_texts[2] = String(SCHEMA_TEXT_SCVI_LATENT_DISTRIBUTION_KIND2)
-    p6.kind_texts[4] = String(SCHEMA_TEXT_SCVI_LATENT_DISTRIBUTION_KIND4)
-    p6.kind_texts[5] = String(SCHEMA_TEXT_SCVI_LATENT_DISTRIBUTION_KIND5)
-    p6.kind_texts[6] = String(SCHEMA_TEXT_SCVI_LATENT_DISTRIBUTION_KIND6)
-    p6.kind_texts[7] = String(SCHEMA_TEXT_SCVI_LATENT_DISTRIBUTION_KIND7)
+    # dispersion
+    var p6 = SchemaParam("dispersion", SCHEMA_ENUM)
+    p6.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("gene"))
+    p6.kind_texts[0] = String(SCHEMA_TEXT_SCVI_DISPERSION_KIND0)
+    p6.kind_texts[1] = String(SCHEMA_TEXT_SCVI_DISPERSION_KIND1)
+    p6.kind_texts[2] = String(SCHEMA_TEXT_SCVI_DISPERSION_KIND2)
+    p6.kind_texts[4] = String(SCHEMA_TEXT_SCVI_DISPERSION_KIND4)
+    p6.kind_texts[5] = String(SCHEMA_TEXT_SCVI_DISPERSION_KIND5)
+    p6.kind_texts[6] = String(SCHEMA_TEXT_SCVI_DISPERSION_KIND6)
+    p6.kind_texts[7] = String(SCHEMA_TEXT_SCVI_DISPERSION_KIND7)
     p6.pack = SCHEMA_PACK_WORD
-    p6.index = 7
-    p6.spellings.append("normal")
+    p6.index = 5
+    p6.spellings.append("gene")
     p6.codes.append(0.0)
-    p6.spellings.append("ln")
+    p6.spellings.append("gene-batch")
     p6.codes.append(1.0)
-    p6.enum_text = String(SCHEMA_TEXT_SCVI_LATENT_DISTRIBUTION_ENUM)
+    p6.spellings.append("gene-label")
+    p6.codes.append(2.0)
+    p6.spellings.append("gene-cell")
+    p6.codes.append(3.0)
+    p6.enum_text = String(SCHEMA_TEXT_SCVI_DISPERSION_ENUM)
     p6.stage = SCHEMA_STAGE_FIT
     p6.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p6^)
-    # use_observed_lib_size
-    var p7 = SchemaParam("use_observed_lib_size", SCHEMA_TRUTHY)
-    p7.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
+    # gene_likelihood
+    var p7 = SchemaParam("gene_likelihood", SCHEMA_ENUM)
+    p7.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("zinb"))
+    p7.kind_texts[0] = String(SCHEMA_TEXT_SCVI_GENE_LIKELIHOOD_KIND0)
+    p7.kind_texts[1] = String(SCHEMA_TEXT_SCVI_GENE_LIKELIHOOD_KIND1)
+    p7.kind_texts[2] = String(SCHEMA_TEXT_SCVI_GENE_LIKELIHOOD_KIND2)
+    p7.kind_texts[4] = String(SCHEMA_TEXT_SCVI_GENE_LIKELIHOOD_KIND4)
+    p7.kind_texts[5] = String(SCHEMA_TEXT_SCVI_GENE_LIKELIHOOD_KIND5)
+    p7.kind_texts[6] = String(SCHEMA_TEXT_SCVI_GENE_LIKELIHOOD_KIND6)
+    p7.kind_texts[7] = String(SCHEMA_TEXT_SCVI_GENE_LIKELIHOOD_KIND7)
     p7.pack = SCHEMA_PACK_WORD
-    p7.index = 8
+    p7.index = 6
+    p7.spellings.append("zinb")
+    p7.codes.append(0.0)
+    p7.spellings.append("nb")
+    p7.codes.append(1.0)
+    p7.spellings.append("poisson")
+    p7.codes.append(2.0)
+    p7.refused.append("normal")
+    p7.refused_texts.append(String(SCHEMA_TEXT_SCVI_GENE_LIKELIHOOD_REFUSED_NORMAL))
+    p7.enum_text = String(SCHEMA_TEXT_SCVI_GENE_LIKELIHOOD_ENUM)
     p7.stage = SCHEMA_STAGE_FIT
     p7.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p7^)
-    # encode_covariates
-    var p8 = SchemaParam("encode_covariates", SCHEMA_TRUTHY)
-    p8.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    # latent_distribution
+    var p8 = SchemaParam("latent_distribution", SCHEMA_ENUM)
+    p8.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("normal"))
+    p8.kind_texts[0] = String(SCHEMA_TEXT_SCVI_LATENT_DISTRIBUTION_KIND0)
+    p8.kind_texts[1] = String(SCHEMA_TEXT_SCVI_LATENT_DISTRIBUTION_KIND1)
+    p8.kind_texts[2] = String(SCHEMA_TEXT_SCVI_LATENT_DISTRIBUTION_KIND2)
+    p8.kind_texts[4] = String(SCHEMA_TEXT_SCVI_LATENT_DISTRIBUTION_KIND4)
+    p8.kind_texts[5] = String(SCHEMA_TEXT_SCVI_LATENT_DISTRIBUTION_KIND5)
+    p8.kind_texts[6] = String(SCHEMA_TEXT_SCVI_LATENT_DISTRIBUTION_KIND6)
+    p8.kind_texts[7] = String(SCHEMA_TEXT_SCVI_LATENT_DISTRIBUTION_KIND7)
     p8.pack = SCHEMA_PACK_WORD
-    p8.index = 9
+    p8.index = 7
+    p8.spellings.append("normal")
+    p8.codes.append(0.0)
+    p8.spellings.append("ln")
+    p8.codes.append(1.0)
+    p8.enum_text = String(SCHEMA_TEXT_SCVI_LATENT_DISTRIBUTION_ENUM)
     p8.stage = SCHEMA_STAGE_FIT
     p8.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p8^)
-    # deeply_inject_covariates
-    var p9 = SchemaParam("deeply_inject_covariates", SCHEMA_TRUTHY)
+    # use_observed_lib_size
+    var p9 = SchemaParam("use_observed_lib_size", SCHEMA_TRUTHY)
     p9.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
     p9.pack = SCHEMA_PACK_WORD
-    p9.index = 10
+    p9.index = 8
     p9.stage = SCHEMA_STAGE_FIT
     p9.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p9^)
-    # use_batch_norm
-    var p10 = SchemaParam("use_batch_norm", SCHEMA_ENUM)
-    p10.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("both"))
-    p10.kind_texts[0] = String(SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND0)
-    p10.kind_texts[1] = String(SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND1)
-    p10.kind_texts[2] = String(SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND2)
-    p10.kind_texts[4] = String(SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND4)
-    p10.kind_texts[5] = String(SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND5)
-    p10.kind_texts[6] = String(SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND6)
-    p10.kind_texts[7] = String(SCHEMA_TEXT_SCVI_USE_BATCH_NORM_KIND7)
+    # encode_covariates
+    var p10 = SchemaParam("encode_covariates", SCHEMA_TRUTHY)
+    p10.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     p10.pack = SCHEMA_PACK_WORD
-    p10.index = 11
-    p10.spellings.append("none")
-    p10.codes.append(0.0)
-    p10.spellings.append("encoder")
-    p10.codes.append(1.0)
-    p10.spellings.append("decoder")
-    p10.codes.append(2.0)
-    p10.spellings.append("both")
-    p10.codes.append(3.0)
-    p10.enum_text = String(SCHEMA_TEXT_SCVI_USE_BATCH_NORM_ENUM)
+    p10.index = 9
     p10.stage = SCHEMA_STAGE_FIT
     p10.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p10^)
-    # use_layer_norm
-    var p11 = SchemaParam("use_layer_norm", SCHEMA_ENUM)
-    p11.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("none"))
-    p11.kind_texts[0] = String(SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND0)
-    p11.kind_texts[1] = String(SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND1)
-    p11.kind_texts[2] = String(SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND2)
-    p11.kind_texts[4] = String(SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND4)
-    p11.kind_texts[5] = String(SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND5)
-    p11.kind_texts[6] = String(SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND6)
-    p11.kind_texts[7] = String(SCHEMA_TEXT_SCVI_USE_LAYER_NORM_KIND7)
+    # deeply_inject_covariates
+    var p11 = SchemaParam("deeply_inject_covariates", SCHEMA_TRUTHY)
+    p11.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
     p11.pack = SCHEMA_PACK_WORD
-    p11.index = 12
-    p11.spellings.append("none")
-    p11.codes.append(0.0)
-    p11.spellings.append("encoder")
-    p11.codes.append(1.0)
-    p11.spellings.append("decoder")
-    p11.codes.append(2.0)
-    p11.spellings.append("both")
-    p11.codes.append(3.0)
-    p11.enum_text = String(SCHEMA_TEXT_SCVI_USE_LAYER_NORM_ENUM)
+    p11.index = 10
     p11.stage = SCHEMA_STAGE_FIT
     p11.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p11^)
-    # max_epochs
-    var p12 = SchemaParam("max_epochs", SCHEMA_NUMBER)
-    p12.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p12.kind_texts[1] = String(SCHEMA_TEXT_SCVI_MAX_EPOCHS_KIND1)
-    p12.kind_texts[2] = String(SCHEMA_TEXT_SCVI_MAX_EPOCHS_KIND2)
-    p12.kind_texts[3] = String(SCHEMA_TEXT_SCVI_MAX_EPOCHS_KIND3)
-    p12.kind_texts[5] = String(SCHEMA_TEXT_SCVI_MAX_EPOCHS_KIND5)
-    p12.kind_texts[6] = String(SCHEMA_TEXT_SCVI_MAX_EPOCHS_KIND6)
-    p12.kind_texts[7] = String(SCHEMA_TEXT_SCVI_MAX_EPOCHS_KIND7)
+    # dropout_rate
+    var p12 = SchemaParam("dropout_rate", SCHEMA_NUMBER)
+    p12.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String(""))
+    p12.kind_texts[2] = String(SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND2)
+    p12.kind_texts[3] = String(SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND3)
+    p12.kind_texts[4] = String(SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND4)
+    p12.kind_texts[5] = String(SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND5)
+    p12.kind_texts[6] = String(SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND6)
+    p12.kind_texts[7] = String(SCHEMA_TEXT_SCVI_DROPOUT_RATE_KIND7)
     p12.pack = SCHEMA_PACK_WORD
-    p12.index = 13
-    p12.none_number = 0.0
-    p12.has_low = True
-    p12.low = 1.0
-    p12.low_inclusive = True
-    p12.low_text = String(SCHEMA_TEXT_SCVI_MAX_EPOCHS_LOW)
+    p12.index = 4
     p12.stage = SCHEMA_STAGE_FIT
     p12.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p12^)
-    # batch_size
-    var p13 = SchemaParam("batch_size", SCHEMA_NUMBER)
-    p13.default_value = SchemaValue(SCHEMA_VALUE_INT, 128.0, String(""))
-    p13.kind_texts[1] = String(SCHEMA_TEXT_SCVI_BATCH_SIZE_KIND1)
-    p13.kind_texts[2] = String(SCHEMA_TEXT_SCVI_BATCH_SIZE_KIND2)
-    p13.kind_texts[3] = String(SCHEMA_TEXT_SCVI_BATCH_SIZE_KIND3)
-    p13.kind_texts[4] = String(SCHEMA_TEXT_SCVI_BATCH_SIZE_KIND4)
-    p13.kind_texts[5] = String(SCHEMA_TEXT_SCVI_BATCH_SIZE_KIND5)
-    p13.kind_texts[6] = String(SCHEMA_TEXT_SCVI_BATCH_SIZE_KIND6)
-    p13.kind_texts[7] = String(SCHEMA_TEXT_SCVI_BATCH_SIZE_KIND7)
+    # max_epochs
+    var p13 = SchemaParam("max_epochs", SCHEMA_NUMBER)
+    p13.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p13.kind_texts[1] = String(SCHEMA_TEXT_SCVI_MAX_EPOCHS_KIND1)
+    p13.kind_texts[2] = String(SCHEMA_TEXT_SCVI_MAX_EPOCHS_KIND2)
+    p13.kind_texts[3] = String(SCHEMA_TEXT_SCVI_MAX_EPOCHS_KIND3)
+    p13.kind_texts[5] = String(SCHEMA_TEXT_SCVI_MAX_EPOCHS_KIND5)
+    p13.kind_texts[6] = String(SCHEMA_TEXT_SCVI_MAX_EPOCHS_KIND6)
+    p13.kind_texts[7] = String(SCHEMA_TEXT_SCVI_MAX_EPOCHS_KIND7)
     p13.pack = SCHEMA_PACK_WORD
-    p13.index = 14
+    p13.index = 13
+    p13.none_number = 0.0
     p13.has_low = True
     p13.low = 1.0
     p13.low_inclusive = True
-    p13.low_text = String(SCHEMA_TEXT_SCVI_BATCH_SIZE_LOW)
+    p13.low_text = String(SCHEMA_TEXT_SCVI_MAX_EPOCHS_LOW)
     p13.stage = SCHEMA_STAGE_FIT
     p13.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p13^)
-    # train_size
-    var p14 = SchemaParam("train_size", SCHEMA_NUMBER)
-    p14.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p14.kind_texts[2] = String(SCHEMA_TEXT_SCVI_TRAIN_SIZE_KIND2)
-    p14.kind_texts[3] = String(SCHEMA_TEXT_SCVI_TRAIN_SIZE_KIND3)
-    p14.kind_texts[5] = String(SCHEMA_TEXT_SCVI_TRAIN_SIZE_KIND5)
-    p14.kind_texts[6] = String(SCHEMA_TEXT_SCVI_TRAIN_SIZE_KIND6)
-    p14.kind_texts[7] = String(SCHEMA_TEXT_SCVI_TRAIN_SIZE_KIND7)
+    # batch_size
+    var p14 = SchemaParam("batch_size", SCHEMA_NUMBER)
+    p14.default_value = SchemaValue(SCHEMA_VALUE_INT, 128.0, String(""))
+    p14.kind_texts[1] = String(SCHEMA_TEXT_SCVI_BATCH_SIZE_KIND1)
+    p14.kind_texts[2] = String(SCHEMA_TEXT_SCVI_BATCH_SIZE_KIND2)
+    p14.kind_texts[3] = String(SCHEMA_TEXT_SCVI_BATCH_SIZE_KIND3)
+    p14.kind_texts[4] = String(SCHEMA_TEXT_SCVI_BATCH_SIZE_KIND4)
+    p14.kind_texts[5] = String(SCHEMA_TEXT_SCVI_BATCH_SIZE_KIND5)
+    p14.kind_texts[6] = String(SCHEMA_TEXT_SCVI_BATCH_SIZE_KIND6)
+    p14.kind_texts[7] = String(SCHEMA_TEXT_SCVI_BATCH_SIZE_KIND7)
     p14.pack = SCHEMA_PACK_WORD
-    p14.index = 15
-    p14.none_number = -1.0
+    p14.index = 14
+    p14.has_low = True
+    p14.low = 1.0
+    p14.low_inclusive = True
+    p14.low_text = String(SCHEMA_TEXT_SCVI_BATCH_SIZE_LOW)
     p14.stage = SCHEMA_STAGE_FIT
     p14.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p14^)
-    # validation_size
-    var p15 = SchemaParam("validation_size", SCHEMA_NUMBER)
-    p15.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p15.kind_texts[2] = String(SCHEMA_TEXT_SCVI_VALIDATION_SIZE_KIND2)
-    p15.kind_texts[3] = String(SCHEMA_TEXT_SCVI_VALIDATION_SIZE_KIND3)
-    p15.kind_texts[5] = String(SCHEMA_TEXT_SCVI_VALIDATION_SIZE_KIND5)
-    p15.kind_texts[6] = String(SCHEMA_TEXT_SCVI_VALIDATION_SIZE_KIND6)
-    p15.kind_texts[7] = String(SCHEMA_TEXT_SCVI_VALIDATION_SIZE_KIND7)
+    # shuffle_set_split
+    var p15 = SchemaParam("shuffle_set_split", SCHEMA_TRUTHY)
+    p15.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
     p15.pack = SCHEMA_PACK_WORD
-    p15.index = 16
-    p15.none_number = -1.0
+    p15.index = 17
     p15.stage = SCHEMA_STAGE_FIT
     p15.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p15^)
-    # shuffle_set_split
-    var p16 = SchemaParam("shuffle_set_split", SCHEMA_TRUTHY)
-    p16.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
+    # n_epochs_kl_warmup
+    var p16 = SchemaParam("n_epochs_kl_warmup", SCHEMA_NUMBER)
+    p16.default_value = SchemaValue(SCHEMA_VALUE_INT, 400.0, String(""))
+    p16.kind_texts[1] = String(SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND1)
+    p16.kind_texts[2] = String(SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND2)
+    p16.kind_texts[3] = String(SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND3)
+    p16.kind_texts[5] = String(SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND5)
+    p16.kind_texts[6] = String(SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND6)
+    p16.kind_texts[7] = String(SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND7)
     p16.pack = SCHEMA_PACK_WORD
-    p16.index = 17
+    p16.index = 25
+    p16.none_number = -1.0
+    p16.has_low = True
+    p16.low = 0.0
+    p16.low_inclusive = True
+    p16.low_text = String(SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_LOW)
     p16.stage = SCHEMA_STAGE_FIT
     p16.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p16^)
-    # early_stopping
-    var p17 = SchemaParam("early_stopping", SCHEMA_TRUTHY)
-    p17.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    # n_steps_kl_warmup
+    var p17 = SchemaParam("n_steps_kl_warmup", SCHEMA_NUMBER)
+    p17.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p17.kind_texts[1] = String(SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND1)
+    p17.kind_texts[2] = String(SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND2)
+    p17.kind_texts[3] = String(SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND3)
+    p17.kind_texts[5] = String(SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND5)
+    p17.kind_texts[6] = String(SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND6)
+    p17.kind_texts[7] = String(SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND7)
     p17.pack = SCHEMA_PACK_WORD
-    p17.index = 18
+    p17.index = 26
+    p17.none_number = -1.0
+    p17.has_low = True
+    p17.low = 0.0
+    p17.low_inclusive = True
+    p17.low_text = String(SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_LOW)
     p17.stage = SCHEMA_STAGE_FIT
     p17.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p17^)
-    # early_stopping_patience
-    var p18 = SchemaParam("early_stopping_patience", SCHEMA_NUMBER)
-    p18.default_value = SchemaValue(SCHEMA_VALUE_INT, 45.0, String(""))
-    p18.kind_texts[1] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_PATIENCE_KIND1)
-    p18.kind_texts[2] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_PATIENCE_KIND2)
-    p18.kind_texts[3] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_PATIENCE_KIND3)
-    p18.kind_texts[4] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_PATIENCE_KIND4)
-    p18.kind_texts[5] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_PATIENCE_KIND5)
-    p18.kind_texts[6] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_PATIENCE_KIND6)
-    p18.kind_texts[7] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_PATIENCE_KIND7)
+    # early_stopping
+    var p18 = SchemaParam("early_stopping", SCHEMA_TRUTHY)
+    p18.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     p18.pack = SCHEMA_PACK_WORD
-    p18.index = 19
-    p18.has_low = True
-    p18.low = 1.0
-    p18.low_inclusive = True
-    p18.low_text = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_PATIENCE_LOW)
+    p18.index = 18
     p18.stage = SCHEMA_STAGE_FIT
     p18.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p18^)
-    # early_stopping_min_delta
-    var p19 = SchemaParam("early_stopping_min_delta", SCHEMA_NUMBER)
-    p19.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
-    p19.kind_texts[2] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND2)
-    p19.kind_texts[3] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND3)
-    p19.kind_texts[4] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND4)
-    p19.kind_texts[5] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND5)
-    p19.kind_texts[6] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND6)
-    p19.kind_texts[7] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND7)
+    # early_stopping_patience
+    var p19 = SchemaParam("early_stopping_patience", SCHEMA_NUMBER)
+    p19.default_value = SchemaValue(SCHEMA_VALUE_INT, 45.0, String(""))
+    p19.kind_texts[1] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_PATIENCE_KIND1)
+    p19.kind_texts[2] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_PATIENCE_KIND2)
+    p19.kind_texts[3] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_PATIENCE_KIND3)
+    p19.kind_texts[4] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_PATIENCE_KIND4)
+    p19.kind_texts[5] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_PATIENCE_KIND5)
+    p19.kind_texts[6] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_PATIENCE_KIND6)
+    p19.kind_texts[7] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_PATIENCE_KIND7)
     p19.pack = SCHEMA_PACK_WORD
-    p19.index = 20
+    p19.index = 19
+    p19.has_low = True
+    p19.low = 1.0
+    p19.low_inclusive = True
+    p19.low_text = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_PATIENCE_LOW)
     p19.stage = SCHEMA_STAGE_FIT
     p19.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p19^)
@@ -93250,96 +96229,81 @@ def _estimator_259() -> SchemaEstimator:
     p23.stage = SCHEMA_STAGE_FIT
     p23.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p23^)
-    # n_epochs_kl_warmup
-    var p24 = SchemaParam("n_epochs_kl_warmup", SCHEMA_NUMBER)
-    p24.default_value = SchemaValue(SCHEMA_VALUE_INT, 400.0, String(""))
-    p24.kind_texts[1] = String(SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND1)
-    p24.kind_texts[2] = String(SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND2)
-    p24.kind_texts[3] = String(SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND3)
-    p24.kind_texts[5] = String(SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND5)
-    p24.kind_texts[6] = String(SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND6)
-    p24.kind_texts[7] = String(SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_KIND7)
+    # min_kl_weight
+    var p24 = SchemaParam("min_kl_weight", SCHEMA_NUMBER)
+    p24.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
+    p24.kind_texts[2] = String(SCHEMA_TEXT_SCVI_MIN_KL_WEIGHT_KIND2)
+    p24.kind_texts[3] = String(SCHEMA_TEXT_SCVI_MIN_KL_WEIGHT_KIND3)
+    p24.kind_texts[4] = String(SCHEMA_TEXT_SCVI_MIN_KL_WEIGHT_KIND4)
+    p24.kind_texts[5] = String(SCHEMA_TEXT_SCVI_MIN_KL_WEIGHT_KIND5)
+    p24.kind_texts[6] = String(SCHEMA_TEXT_SCVI_MIN_KL_WEIGHT_KIND6)
+    p24.kind_texts[7] = String(SCHEMA_TEXT_SCVI_MIN_KL_WEIGHT_KIND7)
     p24.pack = SCHEMA_PACK_WORD
-    p24.index = 25
-    p24.none_number = -1.0
-    p24.has_low = True
-    p24.low = 0.0
-    p24.low_inclusive = True
-    p24.low_text = String(SCHEMA_TEXT_SCVI_N_EPOCHS_KL_WARMUP_LOW)
+    p24.index = 28
     p24.stage = SCHEMA_STAGE_FIT
     p24.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p24^)
-    # n_steps_kl_warmup
-    var p25 = SchemaParam("n_steps_kl_warmup", SCHEMA_NUMBER)
-    p25.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p25.kind_texts[1] = String(SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND1)
-    p25.kind_texts[2] = String(SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND2)
-    p25.kind_texts[3] = String(SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND3)
-    p25.kind_texts[5] = String(SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND5)
-    p25.kind_texts[6] = String(SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND6)
-    p25.kind_texts[7] = String(SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_KIND7)
+    # max_kl_weight
+    var p25 = SchemaParam("max_kl_weight", SCHEMA_NUMBER)
+    p25.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
+    p25.kind_texts[2] = String(SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND2)
+    p25.kind_texts[3] = String(SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND3)
+    p25.kind_texts[4] = String(SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND4)
+    p25.kind_texts[5] = String(SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND5)
+    p25.kind_texts[6] = String(SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND6)
+    p25.kind_texts[7] = String(SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND7)
     p25.pack = SCHEMA_PACK_WORD
-    p25.index = 26
-    p25.none_number = -1.0
-    p25.has_low = True
-    p25.low = 0.0
-    p25.low_inclusive = True
-    p25.low_text = String(SCHEMA_TEXT_SCVI_N_STEPS_KL_WARMUP_LOW)
+    p25.index = 27
     p25.stage = SCHEMA_STAGE_FIT
     p25.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p25^)
-    # max_kl_weight
-    var p26 = SchemaParam("max_kl_weight", SCHEMA_NUMBER)
-    p26.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
-    p26.kind_texts[2] = String(SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND2)
-    p26.kind_texts[3] = String(SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND3)
-    p26.kind_texts[4] = String(SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND4)
-    p26.kind_texts[5] = String(SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND5)
-    p26.kind_texts[6] = String(SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND6)
-    p26.kind_texts[7] = String(SCHEMA_TEXT_SCVI_MAX_KL_WEIGHT_KIND7)
+    # early_stopping_min_delta
+    var p26 = SchemaParam("early_stopping_min_delta", SCHEMA_NUMBER)
+    p26.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
+    p26.kind_texts[2] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND2)
+    p26.kind_texts[3] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND3)
+    p26.kind_texts[4] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND4)
+    p26.kind_texts[5] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND5)
+    p26.kind_texts[6] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND6)
+    p26.kind_texts[7] = String(SCHEMA_TEXT_SCVI_EARLY_STOPPING_MIN_DELTA_KIND7)
     p26.pack = SCHEMA_PACK_WORD
-    p26.index = 27
+    p26.index = 20
     p26.stage = SCHEMA_STAGE_FIT
     p26.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p26^)
-    # min_kl_weight
-    var p27 = SchemaParam("min_kl_weight", SCHEMA_NUMBER)
-    p27.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
-    p27.kind_texts[2] = String(SCHEMA_TEXT_SCVI_MIN_KL_WEIGHT_KIND2)
-    p27.kind_texts[3] = String(SCHEMA_TEXT_SCVI_MIN_KL_WEIGHT_KIND3)
-    p27.kind_texts[4] = String(SCHEMA_TEXT_SCVI_MIN_KL_WEIGHT_KIND4)
-    p27.kind_texts[5] = String(SCHEMA_TEXT_SCVI_MIN_KL_WEIGHT_KIND5)
-    p27.kind_texts[6] = String(SCHEMA_TEXT_SCVI_MIN_KL_WEIGHT_KIND6)
-    p27.kind_texts[7] = String(SCHEMA_TEXT_SCVI_MIN_KL_WEIGHT_KIND7)
+    # train_size
+    var p27 = SchemaParam("train_size", SCHEMA_NUMBER)
+    p27.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p27.kind_texts[2] = String(SCHEMA_TEXT_SCVI_TRAIN_SIZE_KIND2)
+    p27.kind_texts[3] = String(SCHEMA_TEXT_SCVI_TRAIN_SIZE_KIND3)
+    p27.kind_texts[5] = String(SCHEMA_TEXT_SCVI_TRAIN_SIZE_KIND5)
+    p27.kind_texts[6] = String(SCHEMA_TEXT_SCVI_TRAIN_SIZE_KIND6)
+    p27.kind_texts[7] = String(SCHEMA_TEXT_SCVI_TRAIN_SIZE_KIND7)
     p27.pack = SCHEMA_PACK_WORD
-    p27.index = 28
+    p27.index = 15
+    p27.none_number = -1.0
     p27.stage = SCHEMA_STAGE_FIT
     p27.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p27^)
-    # warm_start
-    var p28 = SchemaParam("warm_start", SCHEMA_TRUTHY)
-    p28.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    # validation_size
+    var p28 = SchemaParam("validation_size", SCHEMA_NUMBER)
+    p28.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p28.kind_texts[2] = String(SCHEMA_TEXT_SCVI_VALIDATION_SIZE_KIND2)
+    p28.kind_texts[3] = String(SCHEMA_TEXT_SCVI_VALIDATION_SIZE_KIND3)
+    p28.kind_texts[5] = String(SCHEMA_TEXT_SCVI_VALIDATION_SIZE_KIND5)
+    p28.kind_texts[6] = String(SCHEMA_TEXT_SCVI_VALIDATION_SIZE_KIND6)
+    p28.kind_texts[7] = String(SCHEMA_TEXT_SCVI_VALIDATION_SIZE_KIND7)
     p28.pack = SCHEMA_PACK_WORD
-    p28.index = 29
+    p28.index = 16
+    p28.none_number = -1.0
     p28.stage = SCHEMA_STAGE_FIT
     p28.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p28^)
-    # random_state
-    var p29 = SchemaParam("random_state", SCHEMA_NUMBER)
-    p29.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
-    p29.kind_texts[1] = String(SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND1)
-    p29.kind_texts[2] = String(SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND2)
-    p29.kind_texts[3] = String(SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND3)
-    p29.kind_texts[4] = String(SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND4)
-    p29.kind_texts[5] = String(SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND5)
-    p29.kind_texts[6] = String(SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND6)
-    p29.kind_texts[7] = String(SCHEMA_TEXT_SCVI_RANDOM_STATE_KIND7)
-    p29.pack = SCHEMA_PACK_SPLIT32
-    p29.index = 30
-    p29.has_low = True
-    p29.low = 0.0
-    p29.low_inclusive = True
-    p29.low_text = String(SCHEMA_TEXT_SCVI_RANDOM_STATE_LOW)
+    # warm_start
+    var p29 = SchemaParam("warm_start", SCHEMA_TRUTHY)
+    p29.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    p29.pack = SCHEMA_PACK_WORD
+    p29.index = 29
     p29.stage = SCHEMA_STAGE_FIT
     p29.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p29^)
@@ -93366,6 +96330,7 @@ def _estimator_259() -> SchemaEstimator:
     m0.sparse_rule = 1
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.arrays.append(SchemaArray("batch", 0, 1567, 1, 2, True, False))
     m1.arrays[0].shape_rule = 1
     m1.arrays[0].shape_of = -2
@@ -93425,6 +96390,9 @@ def _estimator_259() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(2)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("X", 0, 67167, 2, 2, False, False))
     m2.arrays.append(SchemaArray("batch", 0, 1567, 1, 2, True, False))
@@ -93523,6 +96491,7 @@ def _estimator_259() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("X", 0, 67167, 2, 2, False, False))
     m3.arrays.append(SchemaArray("batch", 0, 1567, 1, 2, True, False))
@@ -93571,6 +96540,7 @@ def _estimator_259() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(-3)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.arrays.append(SchemaArray("X", 0, 67167, 2, 2, False, False))
     m4.arrays.append(SchemaArray("batch", 0, 1567, 1, 2, True, False))
@@ -93623,6 +96593,8 @@ def _estimator_259() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(1)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
     m5.admit = True
     m5.arrays.append(SchemaArray("X", 0, 67167, 2, 2, False, False))
     m5.arrays.append(SchemaArray("batch", 0, 1567, 1, 2, True, False))
@@ -93676,6 +96648,7 @@ def _estimator_259() -> SchemaEstimator:
     m6.out_dtypes.append(1)
     m6.out_ranks.append(-3)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
     m6.admit = True
     m6.arrays.append(SchemaArray("X", 0, 67167, 2, 2, False, False))
     m6.arrays.append(SchemaArray("batch", 0, 1567, 1, 2, True, False))
@@ -93739,6 +96712,8 @@ def _estimator_259() -> SchemaEstimator:
     m7.out_dtypes.append(0)
     m7.out_ranks.append(1)
     m7.out_blocks.append(-1)
+    m7.out_roles.append(0)
+    m7.out_roles.append(0)
     m7.admit = True
     m7.arrays.append(SchemaArray("X", 0, 67167, 2, 2, False, False))
     m7.arrays.append(SchemaArray("batch", 0, 1567, 1, 2, True, False))
@@ -93791,6 +96766,13 @@ def _estimator_259() -> SchemaEstimator:
     m8.out_dtypes.append(0)
     m8.out_ranks.append(1)
     m8.out_blocks.append(-1)
+    m8.out_roles.append(0)
+    m8.out_roles.append(0)
+    m8.out_roles.append(0)
+    m8.out_roles.append(0)
+    m8.out_roles.append(0)
+    m8.out_roles.append(0)
+    m8.out_roles.append(0)
     m8.admit = True
     m8.out_kinds.append(4)
     m8.out_state_index.append(-1)
@@ -93867,10 +96849,18 @@ def _estimator_259() -> SchemaEstimator:
     m9_p3.stage = SCHEMA_STAGE_CALL
     m9_p3.value_stage = SCHEMA_STAGE_CALL
     m9.params.append(m9_p3^)
+    # set_state.init_params
+    var m9_p4 = SchemaParam("init_params", SCHEMA_IGNORED)
+    m9_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p4.stage = SCHEMA_STAGE_CALL
+    m9_p4.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p4^)
     m9.out_names.append("self")
     m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.out_roles.append(0)
+    m9.settings_param = 4
     m9.admit = True
     m9.arrays.append(SchemaArray("params", 0, 3, 1, 1, False, False))
     m9.arrays.append(SchemaArray("loss_curve", 0, 3, 1, 1, False, False))
@@ -93923,6 +96913,7 @@ def _estimator_259() -> SchemaEstimator:
     m10.out_dtypes.append(-1)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.out_roles.append(0)
     m10.admit = True
     m10.out_kinds.append(8)
     m10.out_state_index.append(-1)
@@ -93965,6 +96956,8 @@ def _estimator_260() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.constructs = 259
+    e.drops_values = False
+    e.tree_params = False
     # dir_path
     var p0 = SchemaParam("dir_path", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -94024,6 +97017,7 @@ def _estimator_261() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -94739,6 +97733,7 @@ def _estimator_261() -> SchemaEstimator:
     m29.out_dtypes.append(-1)
     m29.out_ranks.append(0)
     m29.out_blocks.append(-1)
+    m29.out_roles.append(0)
     m29.admit = True
     m29.out_kinds.append(7)
     m29.out_state_index.append(-1)
@@ -94770,6 +97765,7 @@ def _estimator_261() -> SchemaEstimator:
     m30.out_dtypes.append(-1)
     m30.out_ranks.append(0)
     m30.out_blocks.append(-1)
+    m30.out_roles.append(0)
     m30.admit = True
     m30.out_kinds.append(7)
     m30.out_state_index.append(-1)
@@ -95866,6 +98862,7 @@ def _estimator_261() -> SchemaEstimator:
     m83.out_dtypes.append(-1)
     m83.out_ranks.append(0)
     m83.out_blocks.append(-1)
+    m83.out_roles.append(0)
     m83.admit = True
     m83.out_kinds.append(7)
     m83.out_state_index.append(-1)
@@ -96192,6 +99189,7 @@ def _estimator_261() -> SchemaEstimator:
     m88.out_dtypes.append(-1)
     m88.out_ranks.append(0)
     m88.out_blocks.append(-1)
+    m88.out_roles.append(0)
     m88.admit = True
     m88.out_kinds.append(7)
     m88.out_state_index.append(-1)
@@ -96254,6 +99252,7 @@ def _estimator_261() -> SchemaEstimator:
     m89.out_dtypes.append(-1)
     m89.out_ranks.append(0)
     m89.out_blocks.append(-1)
+    m89.out_roles.append(0)
     m89.admit = True
     m89.out_kinds.append(7)
     m89.out_state_index.append(-1)
@@ -96598,6 +99597,7 @@ def _estimator_261() -> SchemaEstimator:
     m107.out_dtypes.append(1)
     m107.out_ranks.append(1)
     m107.out_blocks.append(71)
+    m107.out_roles.append(0)
     m107.size_rule = -1
     e.methods.append(m107^)
     var m108 = SchemaMethod("compile", 9, 0, 256, 0, -1, 0)
@@ -96884,6 +99884,7 @@ def _estimator_261() -> SchemaEstimator:
     m108_p45.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_COMPILE_PARAM_GROUPS_KIND5)
     m108_p45.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_COMPILE_PARAM_GROUPS_KIND6)
     m108_p45.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_COMPILE_PARAM_GROUPS_KIND7)
+    m108_p45.dict_lift = String("ParamGroup")
     m108_p45.stage = SCHEMA_STAGE_CALL
     m108_p45.value_stage = SCHEMA_STAGE_CALL
     m108.params.append(m108_p45^)
@@ -97028,7 +100029,7 @@ def _estimator_261() -> SchemaEstimator:
     m108.size_rule = 1
     e.methods.append(m108^)
     var m109 = SchemaMethod("fit", 3, 0, 2307, 0, -1, 0)
-    m109.options = 16
+    m109.options = 17
     # fit.epochs
     var m109_p0 = SchemaParam("epochs", SCHEMA_NUMBER)
     m109_p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
@@ -97154,6 +100155,21 @@ def _estimator_261() -> SchemaEstimator:
     m109_p7.stage = SCHEMA_STAGE_FIT
     m109_p7.value_stage = SCHEMA_STAGE_FIT
     m109.params.append(m109_p7^)
+    # fit.y_ndim
+    var m109_p8 = SchemaParam("y_ndim", SCHEMA_NUMBER)
+    m109_p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m109_p8.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_Y_NDIM_KIND1)
+    m109_p8.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_Y_NDIM_KIND2)
+    m109_p8.kind_texts[3] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_Y_NDIM_KIND3)
+    m109_p8.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_Y_NDIM_KIND5)
+    m109_p8.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_Y_NDIM_KIND6)
+    m109_p8.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_Y_NDIM_KIND7)
+    m109_p8.pack = SCHEMA_PACK_WORD
+    m109_p8.index = 16
+    m109_p8.none_number = 0.0
+    m109_p8.stage = SCHEMA_STAGE_FIT
+    m109_p8.value_stage = SCHEMA_STAGE_FIT
+    m109.params.append(m109_p8^)
     m109.arrays.append(SchemaArray("lengths", 0, 1631, 1, 1, True, False))
     m109.arrays.append(SchemaArray("target_lengths", 0, 1631, 1, 1, True, False))
     m109.arrays.append(SchemaArray("graph", 0, 1564, 2, 2, True, False))
@@ -97185,6 +100201,7 @@ def _estimator_261() -> SchemaEstimator:
     m110_p0.stage = SCHEMA_STAGE_CALL
     m110_p0.value_stage = SCHEMA_STAGE_CALL
     m110.params.append(m110_p0^)
+    m110.shape_form = 2
     m110.arrays.append(SchemaArray("lengths", 0, 1631, 1, 1, True, False))
     m110.arrays.append(SchemaArray("graph", 0, 1564, 2, 2, True, False))
     m110.arrays.append(SchemaArray("graph_weight", 0, 67, 1, 1, True, False))
@@ -97214,6 +100231,7 @@ def _estimator_261() -> SchemaEstimator:
     m111_p0.stage = SCHEMA_STAGE_CALL
     m111_p0.value_stage = SCHEMA_STAGE_CALL
     m111.params.append(m111_p0^)
+    m111.shape_form = 2
     m111.arrays.append(SchemaArray("lengths", 0, 1631, 1, 1, True, False))
     m111.arrays.append(SchemaArray("graph", 0, 1564, 2, 2, True, False))
     m111.arrays.append(SchemaArray("graph_weight", 0, 67, 1, 1, True, False))
@@ -97253,6 +100271,7 @@ def _estimator_261() -> SchemaEstimator:
     m113.out_dtypes.append(1)
     m113.out_ranks.append(0)
     m113.out_blocks.append(-1)
+    m113.out_roles.append(0)
     m113.admit = True
     m113.arrays.append(SchemaArray("X", 0, 1631, 2, 8, False, False))
     m113.arrays.append(SchemaArray("y", 0, 1631, 1, 8, False, False))
@@ -97286,6 +100305,7 @@ def _estimator_261() -> SchemaEstimator:
     m114.out_dtypes.append(0)
     m114.out_ranks.append(1)
     m114.out_blocks.append(-1)
+    m114.out_roles.append(0)
     m114.admit = True
     m114.arrays.append(SchemaArray("X", 0, 1631, 3, 8, False, False))
     m114.arrays.append(SchemaArray("y", 0, 1631, 2, 8, False, False))
@@ -97323,6 +100343,8 @@ def _estimator_261() -> SchemaEstimator:
     m115.out_dtypes.append(0)
     m115.out_ranks.append(1)
     m115.out_blocks.append(-1)
+    m115.out_roles.append(0)
+    m115.out_roles.append(0)
     m115.admit = True
     m115.arrays.append(SchemaArray("X", 0, 1631, 2, 8, False, False))
     m115.arrays.append(SchemaArray("y", 0, 1631, 1, 8, False, False))
@@ -97348,6 +100370,7 @@ def _estimator_261() -> SchemaEstimator:
     m116.out_dtypes.append(-1)
     m116.out_ranks.append(0)
     m116.out_blocks.append(-1)
+    m116.out_roles.append(0)
     m116.admit = True
     m116.arrays.append(SchemaArray("grads", 0, 67, 1, 1, False, False))
     m116.out_kinds.append(7)
@@ -97364,6 +100387,7 @@ def _estimator_261() -> SchemaEstimator:
     m117.out_dtypes.append(0)
     m117.out_ranks.append(2)
     m117.out_blocks.append(-1)
+    m117.out_roles.append(0)
     m117.admit = True
     m117.arrays.append(SchemaArray("X", 0, 1631, 2, 8, False, False))
     m117.arrays.append(SchemaArray("lengths", 0, 1631, 1, 1, True, False))
@@ -97381,6 +100405,7 @@ def _estimator_261() -> SchemaEstimator:
     m118.out_dtypes.append(1)
     m118.out_ranks.append(0)
     m118.out_blocks.append(-1)
+    m118.out_roles.append(0)
     m118.admit = True
     m118.arrays.append(SchemaArray("X", 0, 1631, 2, 8, False, False))
     m118.arrays.append(SchemaArray("y", 0, 1631, 1, 8, False, False))
@@ -97400,6 +100425,7 @@ def _estimator_261() -> SchemaEstimator:
     m119.out_dtypes.append(2)
     m119.out_ranks.append(1)
     m119.out_blocks.append(-1)
+    m119.out_roles.append(0)
     m119.admit = True
     m119.arrays.append(SchemaArray("X", 0, 1631, 2, 2, False, False))
     m119.arrays.append(SchemaArray("lengths", 0, 1631, 1, 1, True, False))
@@ -97411,13 +100437,22 @@ def _estimator_261() -> SchemaEstimator:
     m119.out_when.append(-1)
     m119.size_rule = -1
     e.methods.append(m119^)
-    var m120 = SchemaMethod("state_dict", 9, 0, 256, 3, 0, 0)
-    m120.query = 114
-    m120.out_names.append("state")
-    m120.out_dtypes.append(0)
+    var m120 = SchemaMethod("predict_labels", 9, 0, 256, 3, 0, 0)
+    m120.query = 126
+    m120.options = 0
+    # predict_labels.dtype
+    var m120_p0 = SchemaParam("dtype", SCHEMA_IGNORED)
+    m120_p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("float32"))
+    m120_p0.stage = SCHEMA_STAGE_CALL
+    m120_p0.value_stage = SCHEMA_STAGE_CALL
+    m120.params.append(m120_p0^)
+    m120.out_names.append("labels")
+    m120.out_dtypes.append(2)
     m120.out_ranks.append(-3)
     m120.out_blocks.append(-1)
+    m120.out_roles.append(0)
     m120.admit = True
+    m120.arrays.append(SchemaArray("X", 0, 1631, 2, 8, False, False))
     m120.out_kinds.append(4)
     m120.out_state_index.append(-1)
     m120.out_state_family.append(-1)
@@ -97426,73 +100461,15 @@ def _estimator_261() -> SchemaEstimator:
     m120.out_when.append(-1)
     m120.size_rule = -1
     e.methods.append(m120^)
-    var m121 = SchemaMethod("load_state_dict", 9, 0, 256, 3, 0, 0)
-    m121.query = 115
-    m121.options = 0
-    # load_state_dict.state
-    var m121_p0 = SchemaParam("state", SCHEMA_IGNORED)
-    m121_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m121_p0.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND0)
-    m121_p0.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND1)
-    m121_p0.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND2)
-    m121_p0.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND5)
-    m121_p0.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND6)
-    m121_p0.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND7)
-    m121_p0.stage = SCHEMA_STAGE_CALL
-    m121_p0.value_stage = SCHEMA_STAGE_CALL
-    m121_p0.path = 1
-    m121.params.append(m121_p0^)
-    # load_state_dict.source
-    var m121_p1 = SchemaParam("source", SCHEMA_IGNORED)
-    m121_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m121_p1.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND0)
-    m121_p1.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND1)
-    m121_p1.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND2)
-    m121_p1.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND5)
-    m121_p1.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND6)
-    m121_p1.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND7)
-    m121_p1.stage = SCHEMA_STAGE_CALL
-    m121_p1.value_stage = SCHEMA_STAGE_CALL
-    m121.params.append(m121_p1^)
-    # load_state_dict.names
-    var m121_p2 = SchemaParam("names", SCHEMA_IGNORED)
-    m121_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m121_p2.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND0)
-    m121_p2.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND1)
-    m121_p2.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND2)
-    m121_p2.kind_texts[3] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND3)
-    m121_p2.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND5)
-    m121_p2.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND6)
-    m121_p2.stage = SCHEMA_STAGE_CALL
-    m121_p2.value_stage = SCHEMA_STAGE_CALL
-    m121.params.append(m121_p2^)
-    # load_state_dict.prefix
-    var m121_p3 = SchemaParam("prefix", SCHEMA_IGNORED)
-    m121_p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(""))
-    m121_p3.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND0)
-    m121_p3.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND1)
-    m121_p3.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND2)
-    m121_p3.kind_texts[4] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND4)
-    m121_p3.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND5)
-    m121_p3.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND6)
-    m121_p3.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND7)
-    m121_p3.stage = SCHEMA_STAGE_CALL
-    m121_p3.value_stage = SCHEMA_STAGE_CALL
-    m121.params.append(m121_p3^)
-    # load_state_dict.strict
-    var m121_p4 = SchemaParam("strict", SCHEMA_IGNORED)
-    m121_p4.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
-    m121_p4.stage = SCHEMA_STAGE_CALL
-    m121_p4.value_stage = SCHEMA_STAGE_CALL
-    m121.params.append(m121_p4^)
-    m121.out_names.append("self")
-    m121.out_dtypes.append(-1)
-    m121.out_ranks.append(0)
+    var m121 = SchemaMethod("state_dict", 9, 0, 256, 3, 0, 0)
+    m121.query = 114
+    m121.out_names.append("state")
+    m121.out_dtypes.append(0)
+    m121.out_ranks.append(-3)
     m121.out_blocks.append(-1)
+    m121.out_roles.append(0)
     m121.admit = True
-    m121.arrays.append(SchemaArray("state", 0, 195, 1, 8, True, True))
-    m121.arrays_named = True
-    m121.out_kinds.append(7)
+    m121.out_kinds.append(4)
     m121.out_state_index.append(-1)
     m121.out_state_family.append(-1)
     m121.out_holds.append(0)
@@ -97500,14 +100477,74 @@ def _estimator_261() -> SchemaEstimator:
     m121.out_when.append(-1)
     m121.size_rule = -1
     e.methods.append(m121^)
-    var m122 = SchemaMethod("parameters", 9, 0, 256, 3, 0, 0)
-    m122.query = 116
-    m122.out_names.append("state")
-    m122.out_dtypes.append(0)
-    m122.out_ranks.append(-3)
+    var m122 = SchemaMethod("load_state_dict", 9, 0, 256, 3, 0, 0)
+    m122.query = 115
+    m122.options = 0
+    # load_state_dict.state
+    var m122_p0 = SchemaParam("state", SCHEMA_IGNORED)
+    m122_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m122_p0.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND0)
+    m122_p0.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND1)
+    m122_p0.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND2)
+    m122_p0.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND5)
+    m122_p0.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND6)
+    m122_p0.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND7)
+    m122_p0.stage = SCHEMA_STAGE_CALL
+    m122_p0.value_stage = SCHEMA_STAGE_CALL
+    m122_p0.path = 1
+    m122.params.append(m122_p0^)
+    # load_state_dict.source
+    var m122_p1 = SchemaParam("source", SCHEMA_IGNORED)
+    m122_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m122_p1.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND0)
+    m122_p1.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND1)
+    m122_p1.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND2)
+    m122_p1.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND5)
+    m122_p1.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND6)
+    m122_p1.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND7)
+    m122_p1.stage = SCHEMA_STAGE_CALL
+    m122_p1.value_stage = SCHEMA_STAGE_CALL
+    m122.params.append(m122_p1^)
+    # load_state_dict.names
+    var m122_p2 = SchemaParam("names", SCHEMA_IGNORED)
+    m122_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m122_p2.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND0)
+    m122_p2.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND1)
+    m122_p2.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND2)
+    m122_p2.kind_texts[3] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND3)
+    m122_p2.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND5)
+    m122_p2.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND6)
+    m122_p2.stage = SCHEMA_STAGE_CALL
+    m122_p2.value_stage = SCHEMA_STAGE_CALL
+    m122.params.append(m122_p2^)
+    # load_state_dict.prefix
+    var m122_p3 = SchemaParam("prefix", SCHEMA_IGNORED)
+    m122_p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(""))
+    m122_p3.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND0)
+    m122_p3.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND1)
+    m122_p3.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND2)
+    m122_p3.kind_texts[4] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND4)
+    m122_p3.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND5)
+    m122_p3.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND6)
+    m122_p3.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND7)
+    m122_p3.stage = SCHEMA_STAGE_CALL
+    m122_p3.value_stage = SCHEMA_STAGE_CALL
+    m122.params.append(m122_p3^)
+    # load_state_dict.strict
+    var m122_p4 = SchemaParam("strict", SCHEMA_IGNORED)
+    m122_p4.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
+    m122_p4.stage = SCHEMA_STAGE_CALL
+    m122_p4.value_stage = SCHEMA_STAGE_CALL
+    m122.params.append(m122_p4^)
+    m122.out_names.append("self")
+    m122.out_dtypes.append(-1)
+    m122.out_ranks.append(0)
     m122.out_blocks.append(-1)
+    m122.out_roles.append(0)
     m122.admit = True
-    m122.out_kinds.append(4)
+    m122.arrays.append(SchemaArray("state", 0, 195, 1, 8, True, True))
+    m122.arrays_named = True
+    m122.out_kinds.append(7)
     m122.out_state_index.append(-1)
     m122.out_state_family.append(-1)
     m122.out_holds.append(0)
@@ -97515,14 +100552,17 @@ def _estimator_261() -> SchemaEstimator:
     m122.out_when.append(-1)
     m122.size_rule = -1
     e.methods.append(m122^)
-    var m123 = SchemaMethod("named_parameters", 9, 0, 256, 3, 0, 0)
-    m123.query = 117
-    m123.out_names.append("state")
-    m123.out_dtypes.append(0)
-    m123.out_ranks.append(-3)
+    var m123 = SchemaMethod("load_registry", 9, 0, 256, 3, 0, 0)
+    m123.query = 125
+    m123.out_names.append("self")
+    m123.out_dtypes.append(-1)
+    m123.out_ranks.append(0)
     m123.out_blocks.append(-1)
+    m123.out_roles.append(0)
     m123.admit = True
-    m123.out_kinds.append(4)
+    m123.arrays.append(SchemaArray("parameters", 0, 195, 1, 2, False, True))
+    m123.arrays_named = True
+    m123.out_kinds.append(7)
     m123.out_state_index.append(-1)
     m123.out_state_family.append(-1)
     m123.out_holds.append(0)
@@ -97530,33 +100570,15 @@ def _estimator_261() -> SchemaEstimator:
     m123.out_when.append(-1)
     m123.size_rule = -1
     e.methods.append(m123^)
-    var m124 = SchemaMethod("to", 9, 0, 256, 3, 0, 0)
-    m124.query = 118
-    m124.options = 0
-    # to.device
-    var m124_p0 = SchemaParam("device", SCHEMA_IGNORED)
-    m124_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m124_p0.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND0)
-    m124_p0.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND1)
-    m124_p0.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND2)
-    m124_p0.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND5)
-    m124_p0.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND6)
-    m124_p0.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND7)
-    m124_p0.stage = SCHEMA_STAGE_CALL
-    m124_p0.value_stage = SCHEMA_STAGE_CALL
-    m124.params.append(m124_p0^)
-    # to.dtype
-    var m124_p1 = SchemaParam("dtype", SCHEMA_IGNORED)
-    m124_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m124_p1.stage = SCHEMA_STAGE_CALL
-    m124_p1.value_stage = SCHEMA_STAGE_CALL
-    m124.params.append(m124_p1^)
-    m124.out_names.append("self")
-    m124.out_dtypes.append(-1)
-    m124.out_ranks.append(0)
+    var m124 = SchemaMethod("parameters", 9, 0, 256, 3, 0, 0)
+    m124.query = 116
+    m124.out_names.append("state")
+    m124.out_dtypes.append(0)
+    m124.out_ranks.append(-3)
     m124.out_blocks.append(-1)
+    m124.out_roles.append(0)
     m124.admit = True
-    m124.out_kinds.append(7)
+    m124.out_kinds.append(4)
     m124.out_state_index.append(-1)
     m124.out_state_family.append(-1)
     m124.out_holds.append(0)
@@ -97564,30 +100586,15 @@ def _estimator_261() -> SchemaEstimator:
     m124.out_when.append(-1)
     m124.size_rule = -1
     e.methods.append(m124^)
-    var m125 = SchemaMethod("save_checkpoint", 9, 0, 256, 3, 0, 0)
-    m125.query = 119
-    m125.options = 0
-    # save_checkpoint.path
-    var m125_p0 = SchemaParam("path", SCHEMA_IGNORED)
-    m125_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m125_p0.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND0)
-    m125_p0.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND1)
-    m125_p0.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND2)
-    m125_p0.kind_texts[4] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND4)
-    m125_p0.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND5)
-    m125_p0.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND6)
-    m125_p0.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND7)
-    m125_p0.required = True
-    m125_p0.stage = SCHEMA_STAGE_CALL
-    m125_p0.value_stage = SCHEMA_STAGE_CALL
-    m125_p0.path = 2
-    m125.params.append(m125_p0^)
-    m125.out_names.append("result")
-    m125.out_dtypes.append(-1)
-    m125.out_ranks.append(0)
+    var m125 = SchemaMethod("named_parameters", 9, 0, 256, 3, 0, 0)
+    m125.query = 117
+    m125.out_names.append("state")
+    m125.out_dtypes.append(0)
+    m125.out_ranks.append(-3)
     m125.out_blocks.append(-1)
+    m125.out_roles.append(0)
     m125.admit = True
-    m125.out_kinds.append(8)
+    m125.out_kinds.append(4)
     m125.out_state_index.append(-1)
     m125.out_state_family.append(-1)
     m125.out_holds.append(0)
@@ -97595,30 +100602,34 @@ def _estimator_261() -> SchemaEstimator:
     m125.out_when.append(-1)
     m125.size_rule = -1
     e.methods.append(m125^)
-    var m126 = SchemaMethod("export", 9, 0, 256, 3, 0, 0)
-    m126.query = 120
+    var m126 = SchemaMethod("to", 9, 0, 256, 3, 0, 0)
+    m126.query = 118
     m126.options = 0
-    # export.path
-    var m126_p0 = SchemaParam("path", SCHEMA_IGNORED)
+    # to.device
+    var m126_p0 = SchemaParam("device", SCHEMA_IGNORED)
     m126_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m126_p0.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND0)
-    m126_p0.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND1)
-    m126_p0.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND2)
-    m126_p0.kind_texts[4] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND4)
-    m126_p0.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND5)
-    m126_p0.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND6)
-    m126_p0.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND7)
-    m126_p0.required = True
+    m126_p0.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND0)
+    m126_p0.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND1)
+    m126_p0.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND2)
+    m126_p0.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND5)
+    m126_p0.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND6)
+    m126_p0.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND7)
     m126_p0.stage = SCHEMA_STAGE_CALL
     m126_p0.value_stage = SCHEMA_STAGE_CALL
-    m126_p0.path = 2
     m126.params.append(m126_p0^)
-    m126.out_names.append("result")
+    # to.dtype
+    var m126_p1 = SchemaParam("dtype", SCHEMA_IGNORED)
+    m126_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m126_p1.stage = SCHEMA_STAGE_CALL
+    m126_p1.value_stage = SCHEMA_STAGE_CALL
+    m126.params.append(m126_p1^)
+    m126.out_names.append("self")
     m126.out_dtypes.append(-1)
     m126.out_ranks.append(0)
     m126.out_blocks.append(-1)
+    m126.out_roles.append(0)
     m126.admit = True
-    m126.out_kinds.append(8)
+    m126.out_kinds.append(7)
     m126.out_state_index.append(-1)
     m126.out_state_family.append(-1)
     m126.out_holds.append(0)
@@ -97626,113 +100637,31 @@ def _estimator_261() -> SchemaEstimator:
     m126.out_when.append(-1)
     m126.size_rule = -1
     e.methods.append(m126^)
-    var m127 = SchemaMethod("sliding_window_inference", 9, 0, 256, 3, 0, 0)
-    m127.query = 121
+    var m127 = SchemaMethod("save_checkpoint", 9, 0, 256, 3, 0, 0)
+    m127.query = 119
     m127.options = 0
-    # sliding_window_inference.roi_size
-    var m127_p0 = SchemaParam("roi_size", SCHEMA_IGNORED)
+    # save_checkpoint.path
+    var m127_p0 = SchemaParam("path", SCHEMA_IGNORED)
     m127_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m127_p0.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND0)
+    m127_p0.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND1)
+    m127_p0.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND2)
+    m127_p0.kind_texts[4] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND4)
+    m127_p0.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND5)
+    m127_p0.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND6)
+    m127_p0.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND7)
+    m127_p0.required = True
     m127_p0.stage = SCHEMA_STAGE_CALL
     m127_p0.value_stage = SCHEMA_STAGE_CALL
+    m127_p0.path = 2
     m127.params.append(m127_p0^)
-    # sliding_window_inference.sw_batch_size
-    var m127_p1 = SchemaParam("sw_batch_size", SCHEMA_IGNORED)
-    m127_p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 4.0, String(""))
-    m127_p1.stage = SCHEMA_STAGE_CALL
-    m127_p1.value_stage = SCHEMA_STAGE_CALL
-    m127.params.append(m127_p1^)
-    # sliding_window_inference.overlap
-    var m127_p2 = SchemaParam("overlap", SCHEMA_IGNORED)
-    m127_p2.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.25, String(""))
-    m127_p2.stage = SCHEMA_STAGE_CALL
-    m127_p2.value_stage = SCHEMA_STAGE_CALL
-    m127.params.append(m127_p2^)
-    # sliding_window_inference.mode
-    var m127_p3 = SchemaParam("mode", SCHEMA_IGNORED)
-    m127_p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("constant"))
-    m127_p3.stage = SCHEMA_STAGE_CALL
-    m127_p3.value_stage = SCHEMA_STAGE_CALL
-    m127.params.append(m127_p3^)
-    # sliding_window_inference.sigma_scale
-    var m127_p4 = SchemaParam("sigma_scale", SCHEMA_IGNORED)
-    m127_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.125, String(""))
-    m127_p4.stage = SCHEMA_STAGE_CALL
-    m127_p4.value_stage = SCHEMA_STAGE_CALL
-    m127.params.append(m127_p4^)
-    # sliding_window_inference.padding_mode
-    var m127_p5 = SchemaParam("padding_mode", SCHEMA_IGNORED)
-    m127_p5.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("constant"))
-    m127_p5.stage = SCHEMA_STAGE_CALL
-    m127_p5.value_stage = SCHEMA_STAGE_CALL
-    m127.params.append(m127_p5^)
-    # sliding_window_inference.cval
-    var m127_p6 = SchemaParam("cval", SCHEMA_IGNORED)
-    m127_p6.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
-    m127_p6.stage = SCHEMA_STAGE_CALL
-    m127_p6.value_stage = SCHEMA_STAGE_CALL
-    m127.params.append(m127_p6^)
-    # sliding_window_inference.mirror_axes
-    var m127_p7 = SchemaParam("mirror_axes", SCHEMA_IGNORED)
-    m127_p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m127_p7.stage = SCHEMA_STAGE_CALL
-    m127_p7.value_stage = SCHEMA_STAGE_CALL
-    m127.params.append(m127_p7^)
-    # sliding_window_inference.dtype
-    var m127_p8 = SchemaParam("dtype", SCHEMA_IGNORED)
-    m127_p8.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("float32"))
-    m127_p8.stage = SCHEMA_STAGE_CALL
-    m127_p8.value_stage = SCHEMA_STAGE_CALL
-    m127.params.append(m127_p8^)
-    # sliding_window_inference.progress
-    var m127_p9 = SchemaParam("progress", SCHEMA_IGNORED)
-    m127_p9.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    m127_p9.stage = SCHEMA_STAGE_CALL
-    m127_p9.value_stage = SCHEMA_STAGE_CALL
-    m127.params.append(m127_p9^)
-    # sliding_window_inference.process_fn
-    var m127_p10 = SchemaParam("process_fn", SCHEMA_IGNORED)
-    m127_p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m127_p10.stage = SCHEMA_STAGE_CALL
-    m127_p10.value_stage = SCHEMA_STAGE_CALL
-    m127.params.append(m127_p10^)
-    # sliding_window_inference.buffer_steps
-    var m127_p11 = SchemaParam("buffer_steps", SCHEMA_IGNORED)
-    m127_p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m127_p11.stage = SCHEMA_STAGE_CALL
-    m127_p11.value_stage = SCHEMA_STAGE_CALL
-    m127.params.append(m127_p11^)
-    # sliding_window_inference.with_coord
-    var m127_p12 = SchemaParam("with_coord", SCHEMA_IGNORED)
-    m127_p12.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    m127_p12.stage = SCHEMA_STAGE_CALL
-    m127_p12.value_stage = SCHEMA_STAGE_CALL
-    m127.params.append(m127_p12^)
-    # sliding_window_inference.sw_device
-    var m127_p13 = SchemaParam("sw_device", SCHEMA_IGNORED)
-    m127_p13.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m127_p13.stage = SCHEMA_STAGE_CALL
-    m127_p13.value_stage = SCHEMA_STAGE_CALL
-    m127.params.append(m127_p13^)
-    # sliding_window_inference.device
-    var m127_p14 = SchemaParam("device", SCHEMA_IGNORED)
-    m127_p14.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m127_p14.stage = SCHEMA_STAGE_CALL
-    m127_p14.value_stage = SCHEMA_STAGE_CALL
-    m127.params.append(m127_p14^)
-    # sliding_window_inference.buffer_dim
-    var m127_p15 = SchemaParam("buffer_dim", SCHEMA_IGNORED)
-    m127_p15.default_value = SchemaValue(SCHEMA_VALUE_INT, -1.0, String(""))
-    m127_p15.stage = SCHEMA_STAGE_CALL
-    m127_p15.value_stage = SCHEMA_STAGE_CALL
-    m127.params.append(m127_p15^)
-    m127.out_names.append("output")
-    m127.out_dtypes.append(0)
-    m127.out_ranks.append(-3)
+    m127.out_names.append("result")
+    m127.out_dtypes.append(-1)
+    m127.out_ranks.append(0)
     m127.out_blocks.append(-1)
+    m127.out_roles.append(0)
     m127.admit = True
-    m127.arrays.append(SchemaArray("X", 0, 1631, 3, 5, False, False))
-    m127.arrays.append(SchemaArray("roi_weight_map", 0, 67, 1, 3, True, False))
-    m127.out_kinds.append(4)
+    m127.out_kinds.append(8)
     m127.out_state_index.append(-1)
     m127.out_state_family.append(-1)
     m127.out_holds.append(0)
@@ -97740,6 +100669,153 @@ def _estimator_261() -> SchemaEstimator:
     m127.out_when.append(-1)
     m127.size_rule = -1
     e.methods.append(m127^)
+    var m128 = SchemaMethod("export", 9, 0, 256, 3, 0, 0)
+    m128.query = 120
+    m128.options = 0
+    # export.path
+    var m128_p0 = SchemaParam("path", SCHEMA_IGNORED)
+    m128_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m128_p0.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND0)
+    m128_p0.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND1)
+    m128_p0.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND2)
+    m128_p0.kind_texts[4] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND4)
+    m128_p0.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND5)
+    m128_p0.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND6)
+    m128_p0.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND7)
+    m128_p0.required = True
+    m128_p0.stage = SCHEMA_STAGE_CALL
+    m128_p0.value_stage = SCHEMA_STAGE_CALL
+    m128_p0.path = 2
+    m128.params.append(m128_p0^)
+    m128.out_names.append("result")
+    m128.out_dtypes.append(-1)
+    m128.out_ranks.append(0)
+    m128.out_blocks.append(-1)
+    m128.out_roles.append(0)
+    m128.admit = True
+    m128.out_kinds.append(8)
+    m128.out_state_index.append(-1)
+    m128.out_state_family.append(-1)
+    m128.out_holds.append(0)
+    m128.out_hold_params.append("")
+    m128.out_when.append(-1)
+    m128.size_rule = -1
+    e.methods.append(m128^)
+    var m129 = SchemaMethod("sliding_window_inference", 9, 0, 256, 3, 0, 0)
+    m129.query = 121
+    m129.options = 0
+    # sliding_window_inference.roi_size
+    var m129_p0 = SchemaParam("roi_size", SCHEMA_IGNORED)
+    m129_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m129_p0.stage = SCHEMA_STAGE_CALL
+    m129_p0.value_stage = SCHEMA_STAGE_CALL
+    m129.params.append(m129_p0^)
+    # sliding_window_inference.sw_batch_size
+    var m129_p1 = SchemaParam("sw_batch_size", SCHEMA_IGNORED)
+    m129_p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 4.0, String(""))
+    m129_p1.stage = SCHEMA_STAGE_CALL
+    m129_p1.value_stage = SCHEMA_STAGE_CALL
+    m129.params.append(m129_p1^)
+    # sliding_window_inference.overlap
+    var m129_p2 = SchemaParam("overlap", SCHEMA_IGNORED)
+    m129_p2.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.25, String(""))
+    m129_p2.stage = SCHEMA_STAGE_CALL
+    m129_p2.value_stage = SCHEMA_STAGE_CALL
+    m129.params.append(m129_p2^)
+    # sliding_window_inference.mode
+    var m129_p3 = SchemaParam("mode", SCHEMA_IGNORED)
+    m129_p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("constant"))
+    m129_p3.stage = SCHEMA_STAGE_CALL
+    m129_p3.value_stage = SCHEMA_STAGE_CALL
+    m129.params.append(m129_p3^)
+    # sliding_window_inference.sigma_scale
+    var m129_p4 = SchemaParam("sigma_scale", SCHEMA_IGNORED)
+    m129_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.125, String(""))
+    m129_p4.stage = SCHEMA_STAGE_CALL
+    m129_p4.value_stage = SCHEMA_STAGE_CALL
+    m129.params.append(m129_p4^)
+    # sliding_window_inference.padding_mode
+    var m129_p5 = SchemaParam("padding_mode", SCHEMA_IGNORED)
+    m129_p5.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("constant"))
+    m129_p5.stage = SCHEMA_STAGE_CALL
+    m129_p5.value_stage = SCHEMA_STAGE_CALL
+    m129.params.append(m129_p5^)
+    # sliding_window_inference.cval
+    var m129_p6 = SchemaParam("cval", SCHEMA_IGNORED)
+    m129_p6.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
+    m129_p6.stage = SCHEMA_STAGE_CALL
+    m129_p6.value_stage = SCHEMA_STAGE_CALL
+    m129.params.append(m129_p6^)
+    # sliding_window_inference.mirror_axes
+    var m129_p7 = SchemaParam("mirror_axes", SCHEMA_IGNORED)
+    m129_p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m129_p7.stage = SCHEMA_STAGE_CALL
+    m129_p7.value_stage = SCHEMA_STAGE_CALL
+    m129.params.append(m129_p7^)
+    # sliding_window_inference.dtype
+    var m129_p8 = SchemaParam("dtype", SCHEMA_IGNORED)
+    m129_p8.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("float32"))
+    m129_p8.stage = SCHEMA_STAGE_CALL
+    m129_p8.value_stage = SCHEMA_STAGE_CALL
+    m129.params.append(m129_p8^)
+    # sliding_window_inference.progress
+    var m129_p9 = SchemaParam("progress", SCHEMA_IGNORED)
+    m129_p9.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    m129_p9.stage = SCHEMA_STAGE_CALL
+    m129_p9.value_stage = SCHEMA_STAGE_CALL
+    m129.params.append(m129_p9^)
+    # sliding_window_inference.process_fn
+    var m129_p10 = SchemaParam("process_fn", SCHEMA_IGNORED)
+    m129_p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m129_p10.stage = SCHEMA_STAGE_CALL
+    m129_p10.value_stage = SCHEMA_STAGE_CALL
+    m129.params.append(m129_p10^)
+    # sliding_window_inference.buffer_steps
+    var m129_p11 = SchemaParam("buffer_steps", SCHEMA_IGNORED)
+    m129_p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m129_p11.stage = SCHEMA_STAGE_CALL
+    m129_p11.value_stage = SCHEMA_STAGE_CALL
+    m129.params.append(m129_p11^)
+    # sliding_window_inference.with_coord
+    var m129_p12 = SchemaParam("with_coord", SCHEMA_IGNORED)
+    m129_p12.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    m129_p12.stage = SCHEMA_STAGE_CALL
+    m129_p12.value_stage = SCHEMA_STAGE_CALL
+    m129.params.append(m129_p12^)
+    # sliding_window_inference.sw_device
+    var m129_p13 = SchemaParam("sw_device", SCHEMA_IGNORED)
+    m129_p13.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m129_p13.stage = SCHEMA_STAGE_CALL
+    m129_p13.value_stage = SCHEMA_STAGE_CALL
+    m129.params.append(m129_p13^)
+    # sliding_window_inference.device
+    var m129_p14 = SchemaParam("device", SCHEMA_IGNORED)
+    m129_p14.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m129_p14.stage = SCHEMA_STAGE_CALL
+    m129_p14.value_stage = SCHEMA_STAGE_CALL
+    m129.params.append(m129_p14^)
+    # sliding_window_inference.buffer_dim
+    var m129_p15 = SchemaParam("buffer_dim", SCHEMA_IGNORED)
+    m129_p15.default_value = SchemaValue(SCHEMA_VALUE_INT, -1.0, String(""))
+    m129_p15.stage = SCHEMA_STAGE_CALL
+    m129_p15.value_stage = SCHEMA_STAGE_CALL
+    m129.params.append(m129_p15^)
+    m129.out_names.append("output")
+    m129.out_dtypes.append(0)
+    m129.out_ranks.append(-3)
+    m129.out_blocks.append(-1)
+    m129.out_roles.append(0)
+    m129.admit = True
+    m129.arrays.append(SchemaArray("X", 0, 1631, 3, 5, False, False))
+    m129.arrays.append(SchemaArray("roi_weight_map", 0, 67, 1, 3, True, False))
+    m129.out_kinds.append(4)
+    m129.out_state_index.append(-1)
+    m129.out_state_family.append(-1)
+    m129.out_holds.append(0)
+    m129.out_hold_params.append("")
+    m129.out_when.append(-1)
+    m129.size_rule = -1
+    e.methods.append(m129^)
     var a0 = SchemaAttribute("params_", 0, 64, 0, 1, 0)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("loss_curve_", 0, 65, 0, 1, 0)
@@ -97783,6 +100859,8 @@ def _estimator_262() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
     e.constructs = 261
+    e.drops_values = False
+    e.tree_params = False
     # path
     var p0 = SchemaParam("path", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -97838,6 +100916,8 @@ def _estimator_263() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
     e.constructs = 261
+    e.drops_values = False
+    e.tree_params = False
     # path
     var p0 = SchemaParam("path", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -97893,6 +100973,8 @@ def _estimator_264() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
     e.constructs = 261
+    e.drops_values = False
+    e.tree_params = False
     # in_channels
     var p0 = SchemaParam("in_channels", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -97984,6 +101066,7 @@ def _estimator_265() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
     e.constructs = 261
+    e.tree_params = False
     # config
     var p0 = SchemaParam("config", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -97995,9 +101078,15 @@ def _estimator_265() -> SchemaEstimator:
     # parameters
     var p1 = SchemaParam("parameters", SCHEMA_IGNORED)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p1.kind_texts[0] = String(SCHEMA_TEXT_LANGUAGEMODEL_PARAMETERS_KIND0)
+    p1.kind_texts[1] = String(SCHEMA_TEXT_LANGUAGEMODEL_PARAMETERS_KIND1)
+    p1.kind_texts[2] = String(SCHEMA_TEXT_LANGUAGEMODEL_PARAMETERS_KIND2)
+    p1.kind_texts[3] = String(SCHEMA_TEXT_LANGUAGEMODEL_PARAMETERS_KIND3)
+    p1.kind_texts[5] = String(SCHEMA_TEXT_LANGUAGEMODEL_PARAMETERS_KIND5)
+    p1.kind_texts[6] = String(SCHEMA_TEXT_LANGUAGEMODEL_PARAMETERS_KIND6)
+    p1.keep_value = False
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p1.c_refuse_default_text = String(SCHEMA_TEXT_LANGUAGEMODEL_PARAMETERS_CREFUSE)
     e.params.append(p1^)
     # lr
     var p2 = SchemaParam("lr", SCHEMA_IGNORED)
@@ -98078,6 +101167,7 @@ def _estimator_266() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.admit = String("autograd/session_member.mojo session_member_v2")
+    e.drops_values = False
     # record
     var p0 = SchemaParam("record", SCHEMA_TRUTHY)
     p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
@@ -98177,6 +101267,7 @@ def _estimator_266() -> SchemaEstimator:
     m3.out_dtypes.append(5)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(4)
     m3.out_state_index.append(-1)
@@ -98197,6 +101288,7 @@ def _estimator_266() -> SchemaEstimator:
     m5.out_dtypes.append(5)
     m5.out_ranks.append(-3)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
     m5.out_kinds.append(4)
     m5.out_state_index.append(-1)
@@ -98217,6 +101309,7 @@ def _estimator_266() -> SchemaEstimator:
     m7.out_dtypes.append(5)
     m7.out_ranks.append(-3)
     m7.out_blocks.append(-1)
+    m7.out_roles.append(0)
     m7.admit = True
     m7.out_kinds.append(4)
     m7.out_state_index.append(-1)
@@ -98242,6 +101335,7 @@ def _estimator_266() -> SchemaEstimator:
     m8.out_dtypes.append(3)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.out_roles.append(0)
     m8.admit = True
     m8.arrays.append(SchemaArray("x", 0, 1631, 0, 8, False, False))
     m8.out_kinds.append(1)
@@ -98258,6 +101352,7 @@ def _estimator_266() -> SchemaEstimator:
     m9.out_dtypes.append(3)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.out_roles.append(0)
     m9.admit = True
     m9.arrays.append(SchemaArray("x", 0, 1564, 0, 8, False, False))
     m9.out_kinds.append(1)
@@ -98284,6 +101379,7 @@ def _estimator_266() -> SchemaEstimator:
     m10.out_dtypes.append(3)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.out_roles.append(0)
     m10.admit = True
     m10.arrays.append(SchemaArray("x", 0, 1631, 0, 8, False, False))
     m10.out_kinds.append(1)
@@ -98315,6 +101411,7 @@ def _estimator_266() -> SchemaEstimator:
     m11.out_dtypes.append(3)
     m11.out_ranks.append(1)
     m11.out_blocks.append(-1)
+    m11.out_roles.append(0)
     m11.admit = True
     m11.out_kinds.append(4)
     m11.out_state_index.append(-1)
@@ -98345,6 +101442,7 @@ def _estimator_266() -> SchemaEstimator:
     m12.out_dtypes.append(0)
     m12.out_ranks.append(-3)
     m12.out_blocks.append(-1)
+    m12.out_roles.append(0)
     m12.admit = True
     m12.out_kinds.append(4)
     m12.out_state_index.append(-1)
@@ -98375,6 +101473,7 @@ def _estimator_266() -> SchemaEstimator:
     m13.out_dtypes.append(1)
     m13.out_ranks.append(0)
     m13.out_blocks.append(-1)
+    m13.out_roles.append(0)
     m13.admit = True
     m13.out_kinds.append(5)
     m13.out_state_index.append(-1)
@@ -98410,6 +101509,7 @@ def _estimator_266() -> SchemaEstimator:
     m14.out_dtypes.append(3)
     m14.out_ranks.append(0)
     m14.out_blocks.append(-1)
+    m14.out_roles.append(0)
     m14.admit = True
     m14.out_kinds.append(1)
     m14.out_state_index.append(-1)
@@ -98440,6 +101540,7 @@ def _estimator_266() -> SchemaEstimator:
     m15.out_dtypes.append(3)
     m15.out_ranks.append(0)
     m15.out_blocks.append(-1)
+    m15.out_roles.append(0)
     m15.admit = True
     m15.out_kinds.append(1)
     m15.out_state_index.append(-1)
@@ -98470,6 +101571,7 @@ def _estimator_266() -> SchemaEstimator:
     m16.out_dtypes.append(3)
     m16.out_ranks.append(0)
     m16.out_blocks.append(-1)
+    m16.out_roles.append(0)
     m16.admit = True
     m16.out_kinds.append(1)
     m16.out_state_index.append(-1)
@@ -98514,6 +101616,7 @@ def _estimator_266() -> SchemaEstimator:
     m17.out_dtypes.append(3)
     m17.out_ranks.append(0)
     m17.out_blocks.append(-1)
+    m17.out_roles.append(0)
     m17.admit = True
     m17.out_kinds.append(1)
     m17.out_state_index.append(-1)
@@ -98558,6 +101661,7 @@ def _estimator_266() -> SchemaEstimator:
     m18.out_dtypes.append(3)
     m18.out_ranks.append(0)
     m18.out_blocks.append(-1)
+    m18.out_roles.append(0)
     m18.admit = True
     m18.out_kinds.append(1)
     m18.out_state_index.append(-1)
@@ -98602,6 +101706,7 @@ def _estimator_266() -> SchemaEstimator:
     m19.out_dtypes.append(3)
     m19.out_ranks.append(0)
     m19.out_blocks.append(-1)
+    m19.out_roles.append(0)
     m19.admit = True
     m19.out_kinds.append(1)
     m19.out_state_index.append(-1)
@@ -98646,6 +101751,7 @@ def _estimator_266() -> SchemaEstimator:
     m20.out_dtypes.append(3)
     m20.out_ranks.append(0)
     m20.out_blocks.append(-1)
+    m20.out_roles.append(0)
     m20.admit = True
     m20.out_kinds.append(1)
     m20.out_state_index.append(-1)
@@ -98690,6 +101796,7 @@ def _estimator_266() -> SchemaEstimator:
     m21.out_dtypes.append(3)
     m21.out_ranks.append(0)
     m21.out_blocks.append(-1)
+    m21.out_roles.append(0)
     m21.admit = True
     m21.out_kinds.append(1)
     m21.out_state_index.append(-1)
@@ -98720,6 +101827,7 @@ def _estimator_266() -> SchemaEstimator:
     m22.out_dtypes.append(3)
     m22.out_ranks.append(0)
     m22.out_blocks.append(-1)
+    m22.out_roles.append(0)
     m22.admit = True
     m22.out_kinds.append(1)
     m22.out_state_index.append(-1)
@@ -98750,6 +101858,7 @@ def _estimator_266() -> SchemaEstimator:
     m23.out_dtypes.append(3)
     m23.out_ranks.append(0)
     m23.out_blocks.append(-1)
+    m23.out_roles.append(0)
     m23.admit = True
     m23.out_kinds.append(1)
     m23.out_state_index.append(-1)
@@ -98780,6 +101889,7 @@ def _estimator_266() -> SchemaEstimator:
     m24.out_dtypes.append(3)
     m24.out_ranks.append(0)
     m24.out_blocks.append(-1)
+    m24.out_roles.append(0)
     m24.admit = True
     m24.out_kinds.append(1)
     m24.out_state_index.append(-1)
@@ -98810,6 +101920,7 @@ def _estimator_266() -> SchemaEstimator:
     m25.out_dtypes.append(3)
     m25.out_ranks.append(0)
     m25.out_blocks.append(-1)
+    m25.out_roles.append(0)
     m25.admit = True
     m25.out_kinds.append(1)
     m25.out_state_index.append(-1)
@@ -98840,6 +101951,7 @@ def _estimator_266() -> SchemaEstimator:
     m26.out_dtypes.append(3)
     m26.out_ranks.append(0)
     m26.out_blocks.append(-1)
+    m26.out_roles.append(0)
     m26.admit = True
     m26.out_kinds.append(1)
     m26.out_state_index.append(-1)
@@ -98870,6 +101982,7 @@ def _estimator_266() -> SchemaEstimator:
     m27.out_dtypes.append(3)
     m27.out_ranks.append(0)
     m27.out_blocks.append(-1)
+    m27.out_roles.append(0)
     m27.admit = True
     m27.out_kinds.append(1)
     m27.out_state_index.append(-1)
@@ -98910,6 +102023,7 @@ def _estimator_266() -> SchemaEstimator:
     m28.out_dtypes.append(3)
     m28.out_ranks.append(0)
     m28.out_blocks.append(-1)
+    m28.out_roles.append(0)
     m28.admit = True
     m28.out_kinds.append(1)
     m28.out_state_index.append(-1)
@@ -98958,6 +102072,7 @@ def _estimator_266() -> SchemaEstimator:
     m29.out_dtypes.append(3)
     m29.out_ranks.append(0)
     m29.out_blocks.append(-1)
+    m29.out_roles.append(0)
     m29.admit = True
     m29.out_kinds.append(1)
     m29.out_state_index.append(-1)
@@ -98997,6 +102112,7 @@ def _estimator_266() -> SchemaEstimator:
     m30.out_dtypes.append(3)
     m30.out_ranks.append(0)
     m30.out_blocks.append(-1)
+    m30.out_roles.append(0)
     m30.admit = True
     m30.out_kinds.append(1)
     m30.out_state_index.append(-1)
@@ -99036,6 +102152,7 @@ def _estimator_266() -> SchemaEstimator:
     m31.out_dtypes.append(3)
     m31.out_ranks.append(0)
     m31.out_blocks.append(-1)
+    m31.out_roles.append(0)
     m31.admit = True
     m31.out_kinds.append(1)
     m31.out_state_index.append(-1)
@@ -99084,6 +102201,7 @@ def _estimator_266() -> SchemaEstimator:
     m32.out_dtypes.append(3)
     m32.out_ranks.append(0)
     m32.out_blocks.append(-1)
+    m32.out_roles.append(0)
     m32.admit = True
     m32.out_kinds.append(1)
     m32.out_state_index.append(-1)
@@ -99122,6 +102240,7 @@ def _estimator_266() -> SchemaEstimator:
     m33.out_dtypes.append(3)
     m33.out_ranks.append(0)
     m33.out_blocks.append(-1)
+    m33.out_roles.append(0)
     m33.admit = True
     m33.out_kinds.append(1)
     m33.out_state_index.append(-1)
@@ -99162,6 +102281,7 @@ def _estimator_266() -> SchemaEstimator:
     m34.out_dtypes.append(3)
     m34.out_ranks.append(0)
     m34.out_blocks.append(-1)
+    m34.out_roles.append(0)
     m34.admit = True
     m34.out_kinds.append(1)
     m34.out_state_index.append(-1)
@@ -99209,6 +102329,7 @@ def _estimator_266() -> SchemaEstimator:
     m35.out_dtypes.append(3)
     m35.out_ranks.append(0)
     m35.out_blocks.append(-1)
+    m35.out_roles.append(0)
     m35.admit = True
     m35.out_kinds.append(1)
     m35.out_state_index.append(-1)
@@ -99256,6 +102377,7 @@ def _estimator_266() -> SchemaEstimator:
     m36.out_dtypes.append(3)
     m36.out_ranks.append(0)
     m36.out_blocks.append(-1)
+    m36.out_roles.append(0)
     m36.admit = True
     m36.out_kinds.append(1)
     m36.out_state_index.append(-1)
@@ -99303,6 +102425,7 @@ def _estimator_266() -> SchemaEstimator:
     m37.out_dtypes.append(3)
     m37.out_ranks.append(0)
     m37.out_blocks.append(-1)
+    m37.out_roles.append(0)
     m37.admit = True
     m37.out_kinds.append(1)
     m37.out_state_index.append(-1)
@@ -99342,6 +102465,7 @@ def _estimator_266() -> SchemaEstimator:
     m38.out_dtypes.append(3)
     m38.out_ranks.append(0)
     m38.out_blocks.append(-1)
+    m38.out_roles.append(0)
     m38.admit = True
     m38.out_kinds.append(1)
     m38.out_state_index.append(-1)
@@ -99381,6 +102505,7 @@ def _estimator_266() -> SchemaEstimator:
     m39.out_dtypes.append(3)
     m39.out_ranks.append(0)
     m39.out_blocks.append(-1)
+    m39.out_roles.append(0)
     m39.admit = True
     m39.out_kinds.append(1)
     m39.out_state_index.append(-1)
@@ -99421,6 +102546,7 @@ def _estimator_266() -> SchemaEstimator:
     m40.out_dtypes.append(3)
     m40.out_ranks.append(0)
     m40.out_blocks.append(-1)
+    m40.out_roles.append(0)
     m40.admit = True
     m40.out_kinds.append(1)
     m40.out_state_index.append(-1)
@@ -99469,6 +102595,7 @@ def _estimator_266() -> SchemaEstimator:
     m41.out_dtypes.append(3)
     m41.out_ranks.append(1)
     m41.out_blocks.append(-1)
+    m41.out_roles.append(0)
     m41.admit = True
     m41.out_kinds.append(2)
     m41.out_state_index.append(-1)
@@ -99520,6 +102647,7 @@ def _estimator_266() -> SchemaEstimator:
     m42.out_dtypes.append(3)
     m42.out_ranks.append(0)
     m42.out_blocks.append(-1)
+    m42.out_roles.append(0)
     m42.admit = True
     m42.arrays.append(SchemaArray("indices", 0, 1564, 0, 8, True, False))
     m42.out_kinds.append(1)
@@ -99610,6 +102738,7 @@ def _estimator_266() -> SchemaEstimator:
     m43.out_dtypes.append(3)
     m43.out_ranks.append(0)
     m43.out_blocks.append(-1)
+    m43.out_roles.append(0)
     m43.admit = True
     m43.out_kinds.append(1)
     m43.out_state_index.append(-1)
@@ -99691,6 +102820,7 @@ def _estimator_266() -> SchemaEstimator:
     m44.out_dtypes.append(3)
     m44.out_ranks.append(0)
     m44.out_blocks.append(-1)
+    m44.out_roles.append(0)
     m44.admit = True
     m44.out_kinds.append(1)
     m44.out_state_index.append(-1)
@@ -99773,6 +102903,7 @@ def _estimator_266() -> SchemaEstimator:
     m45.out_dtypes.append(3)
     m45.out_ranks.append(0)
     m45.out_blocks.append(-1)
+    m45.out_roles.append(0)
     m45.admit = True
     m45.out_kinds.append(1)
     m45.out_state_index.append(-1)
@@ -99803,6 +102934,7 @@ def _estimator_266() -> SchemaEstimator:
     m46.out_dtypes.append(3)
     m46.out_ranks.append(0)
     m46.out_blocks.append(-1)
+    m46.out_roles.append(0)
     m46.admit = True
     m46.out_kinds.append(1)
     m46.out_state_index.append(-1)
@@ -99842,6 +102974,7 @@ def _estimator_266() -> SchemaEstimator:
     m47.out_dtypes.append(3)
     m47.out_ranks.append(0)
     m47.out_blocks.append(-1)
+    m47.out_roles.append(0)
     m47.admit = True
     m47.out_kinds.append(1)
     m47.out_state_index.append(-1)
@@ -99872,6 +103005,7 @@ def _estimator_266() -> SchemaEstimator:
     m48.out_dtypes.append(3)
     m48.out_ranks.append(0)
     m48.out_blocks.append(-1)
+    m48.out_roles.append(0)
     m48.admit = True
     m48.out_kinds.append(1)
     m48.out_state_index.append(-1)
@@ -99902,6 +103036,7 @@ def _estimator_266() -> SchemaEstimator:
     m49.out_dtypes.append(3)
     m49.out_ranks.append(0)
     m49.out_blocks.append(-1)
+    m49.out_roles.append(0)
     m49.admit = True
     m49.out_kinds.append(1)
     m49.out_state_index.append(-1)
@@ -99941,6 +103076,7 @@ def _estimator_266() -> SchemaEstimator:
     m50.out_dtypes.append(3)
     m50.out_ranks.append(0)
     m50.out_blocks.append(-1)
+    m50.out_roles.append(0)
     m50.admit = True
     m50.out_kinds.append(1)
     m50.out_state_index.append(-1)
@@ -99980,6 +103116,7 @@ def _estimator_266() -> SchemaEstimator:
     m51.out_dtypes.append(3)
     m51.out_ranks.append(0)
     m51.out_blocks.append(-1)
+    m51.out_roles.append(0)
     m51.admit = True
     m51.out_kinds.append(1)
     m51.out_state_index.append(-1)
@@ -100028,6 +103165,7 @@ def _estimator_266() -> SchemaEstimator:
     m52.out_dtypes.append(3)
     m52.out_ranks.append(0)
     m52.out_blocks.append(-1)
+    m52.out_roles.append(0)
     m52.admit = True
     m52.out_kinds.append(1)
     m52.out_state_index.append(-1)
@@ -100058,6 +103196,7 @@ def _estimator_266() -> SchemaEstimator:
     m53.out_dtypes.append(3)
     m53.out_ranks.append(0)
     m53.out_blocks.append(-1)
+    m53.out_roles.append(0)
     m53.admit = True
     m53.out_kinds.append(1)
     m53.out_state_index.append(-1)
@@ -100106,6 +103245,7 @@ def _estimator_266() -> SchemaEstimator:
     m54.out_dtypes.append(3)
     m54.out_ranks.append(0)
     m54.out_blocks.append(-1)
+    m54.out_roles.append(0)
     m54.admit = True
     m54.out_kinds.append(1)
     m54.out_state_index.append(-1)
@@ -100136,6 +103276,7 @@ def _estimator_266() -> SchemaEstimator:
     m55.out_dtypes.append(3)
     m55.out_ranks.append(0)
     m55.out_blocks.append(-1)
+    m55.out_roles.append(0)
     m55.admit = True
     m55.out_kinds.append(1)
     m55.out_state_index.append(-1)
@@ -100166,6 +103307,7 @@ def _estimator_266() -> SchemaEstimator:
     m56.out_dtypes.append(3)
     m56.out_ranks.append(0)
     m56.out_blocks.append(-1)
+    m56.out_roles.append(0)
     m56.admit = True
     m56.out_kinds.append(1)
     m56.out_state_index.append(-1)
@@ -100196,6 +103338,7 @@ def _estimator_266() -> SchemaEstimator:
     m57.out_dtypes.append(3)
     m57.out_ranks.append(0)
     m57.out_blocks.append(-1)
+    m57.out_roles.append(0)
     m57.admit = True
     m57.out_kinds.append(1)
     m57.out_state_index.append(-1)
@@ -100226,6 +103369,7 @@ def _estimator_266() -> SchemaEstimator:
     m58.out_dtypes.append(3)
     m58.out_ranks.append(0)
     m58.out_blocks.append(-1)
+    m58.out_roles.append(0)
     m58.admit = True
     m58.out_kinds.append(1)
     m58.out_state_index.append(-1)
@@ -100256,6 +103400,7 @@ def _estimator_266() -> SchemaEstimator:
     m59.out_dtypes.append(3)
     m59.out_ranks.append(0)
     m59.out_blocks.append(-1)
+    m59.out_roles.append(0)
     m59.admit = True
     m59.out_kinds.append(1)
     m59.out_state_index.append(-1)
@@ -100286,6 +103431,7 @@ def _estimator_266() -> SchemaEstimator:
     m60.out_dtypes.append(3)
     m60.out_ranks.append(0)
     m60.out_blocks.append(-1)
+    m60.out_roles.append(0)
     m60.admit = True
     m60.out_kinds.append(1)
     m60.out_state_index.append(-1)
@@ -100316,6 +103462,7 @@ def _estimator_266() -> SchemaEstimator:
     m61.out_dtypes.append(3)
     m61.out_ranks.append(0)
     m61.out_blocks.append(-1)
+    m61.out_roles.append(0)
     m61.admit = True
     m61.out_kinds.append(1)
     m61.out_state_index.append(-1)
@@ -100346,6 +103493,7 @@ def _estimator_266() -> SchemaEstimator:
     m62.out_dtypes.append(3)
     m62.out_ranks.append(0)
     m62.out_blocks.append(-1)
+    m62.out_roles.append(0)
     m62.admit = True
     m62.out_kinds.append(1)
     m62.out_state_index.append(-1)
@@ -100390,6 +103538,7 @@ def _estimator_266() -> SchemaEstimator:
     m63.out_dtypes.append(3)
     m63.out_ranks.append(0)
     m63.out_blocks.append(-1)
+    m63.out_roles.append(0)
     m63.admit = True
     m63.out_kinds.append(1)
     m63.out_state_index.append(-1)
@@ -100430,6 +103579,7 @@ def _estimator_266() -> SchemaEstimator:
     m64.out_dtypes.append(3)
     m64.out_ranks.append(0)
     m64.out_blocks.append(-1)
+    m64.out_roles.append(0)
     m64.admit = True
     m64.out_kinds.append(1)
     m64.out_state_index.append(-1)
@@ -100474,6 +103624,7 @@ def _estimator_266() -> SchemaEstimator:
     m65.out_dtypes.append(3)
     m65.out_ranks.append(0)
     m65.out_blocks.append(-1)
+    m65.out_roles.append(0)
     m65.admit = True
     m65.out_kinds.append(1)
     m65.out_state_index.append(-1)
@@ -100518,6 +103669,7 @@ def _estimator_266() -> SchemaEstimator:
     m66.out_dtypes.append(3)
     m66.out_ranks.append(0)
     m66.out_blocks.append(-1)
+    m66.out_roles.append(0)
     m66.admit = True
     m66.out_kinds.append(1)
     m66.out_state_index.append(-1)
@@ -100576,6 +103728,7 @@ def _estimator_266() -> SchemaEstimator:
     m67.out_dtypes.append(3)
     m67.out_ranks.append(0)
     m67.out_blocks.append(-1)
+    m67.out_roles.append(0)
     m67.admit = True
     m67.out_kinds.append(1)
     m67.out_state_index.append(-1)
@@ -100620,6 +103773,7 @@ def _estimator_266() -> SchemaEstimator:
     m68.out_dtypes.append(3)
     m68.out_ranks.append(0)
     m68.out_blocks.append(-1)
+    m68.out_roles.append(0)
     m68.admit = True
     m68.out_kinds.append(1)
     m68.out_state_index.append(-1)
@@ -100664,6 +103818,7 @@ def _estimator_266() -> SchemaEstimator:
     m69.out_dtypes.append(3)
     m69.out_ranks.append(0)
     m69.out_blocks.append(-1)
+    m69.out_roles.append(0)
     m69.admit = True
     m69.out_kinds.append(1)
     m69.out_state_index.append(-1)
@@ -100708,6 +103863,7 @@ def _estimator_266() -> SchemaEstimator:
     m70.out_dtypes.append(3)
     m70.out_ranks.append(0)
     m70.out_blocks.append(-1)
+    m70.out_roles.append(0)
     m70.admit = True
     m70.out_kinds.append(1)
     m70.out_state_index.append(-1)
@@ -100752,6 +103908,7 @@ def _estimator_266() -> SchemaEstimator:
     m71.out_dtypes.append(3)
     m71.out_ranks.append(0)
     m71.out_blocks.append(-1)
+    m71.out_roles.append(0)
     m71.admit = True
     m71.out_kinds.append(1)
     m71.out_state_index.append(-1)
@@ -100796,6 +103953,7 @@ def _estimator_266() -> SchemaEstimator:
     m72.out_dtypes.append(3)
     m72.out_ranks.append(0)
     m72.out_blocks.append(-1)
+    m72.out_roles.append(0)
     m72.admit = True
     m72.out_kinds.append(1)
     m72.out_state_index.append(-1)
@@ -100840,6 +103998,7 @@ def _estimator_266() -> SchemaEstimator:
     m73.out_dtypes.append(3)
     m73.out_ranks.append(0)
     m73.out_blocks.append(-1)
+    m73.out_roles.append(0)
     m73.admit = True
     m73.out_kinds.append(1)
     m73.out_state_index.append(-1)
@@ -100870,6 +104029,7 @@ def _estimator_266() -> SchemaEstimator:
     m74.out_dtypes.append(3)
     m74.out_ranks.append(0)
     m74.out_blocks.append(-1)
+    m74.out_roles.append(0)
     m74.admit = True
     m74.out_kinds.append(1)
     m74.out_state_index.append(-1)
@@ -100914,6 +104074,7 @@ def _estimator_266() -> SchemaEstimator:
     m75.out_dtypes.append(3)
     m75.out_ranks.append(0)
     m75.out_blocks.append(-1)
+    m75.out_roles.append(0)
     m75.admit = True
     m75.out_kinds.append(1)
     m75.out_state_index.append(-1)
@@ -100958,6 +104119,7 @@ def _estimator_266() -> SchemaEstimator:
     m76.out_dtypes.append(3)
     m76.out_ranks.append(0)
     m76.out_blocks.append(-1)
+    m76.out_roles.append(0)
     m76.admit = True
     m76.out_kinds.append(1)
     m76.out_state_index.append(-1)
@@ -100997,6 +104159,7 @@ def _estimator_266() -> SchemaEstimator:
     m77.out_dtypes.append(3)
     m77.out_ranks.append(0)
     m77.out_blocks.append(-1)
+    m77.out_roles.append(0)
     m77.admit = True
     m77.out_kinds.append(1)
     m77.out_state_index.append(-1)
@@ -101054,6 +104217,7 @@ def _estimator_266() -> SchemaEstimator:
     m78.out_dtypes.append(3)
     m78.out_ranks.append(0)
     m78.out_blocks.append(-1)
+    m78.out_roles.append(0)
     m78.admit = True
     m78.out_kinds.append(1)
     m78.out_state_index.append(-1)
@@ -101111,6 +104275,7 @@ def _estimator_266() -> SchemaEstimator:
     m79.out_dtypes.append(3)
     m79.out_ranks.append(0)
     m79.out_blocks.append(-1)
+    m79.out_roles.append(0)
     m79.admit = True
     m79.out_kinds.append(1)
     m79.out_state_index.append(-1)
@@ -101158,6 +104323,7 @@ def _estimator_266() -> SchemaEstimator:
     m80.out_dtypes.append(3)
     m80.out_ranks.append(0)
     m80.out_blocks.append(-1)
+    m80.out_roles.append(0)
     m80.admit = True
     m80.out_kinds.append(1)
     m80.out_state_index.append(-1)
@@ -101205,6 +104371,7 @@ def _estimator_266() -> SchemaEstimator:
     m81.out_dtypes.append(3)
     m81.out_ranks.append(0)
     m81.out_blocks.append(-1)
+    m81.out_roles.append(0)
     m81.admit = True
     m81.out_kinds.append(1)
     m81.out_state_index.append(-1)
@@ -101263,6 +104430,7 @@ def _estimator_266() -> SchemaEstimator:
     m82.out_dtypes.append(3)
     m82.out_ranks.append(0)
     m82.out_blocks.append(-1)
+    m82.out_roles.append(0)
     m82.admit = True
     m82.out_kinds.append(1)
     m82.out_state_index.append(-1)
@@ -101316,6 +104484,7 @@ def _estimator_266() -> SchemaEstimator:
     m83.out_dtypes.append(3)
     m83.out_ranks.append(0)
     m83.out_blocks.append(-1)
+    m83.out_roles.append(0)
     m83.admit = True
     m83.out_kinds.append(1)
     m83.out_state_index.append(-1)
@@ -101381,6 +104550,7 @@ def _estimator_266() -> SchemaEstimator:
     m84.out_dtypes.append(3)
     m84.out_ranks.append(0)
     m84.out_blocks.append(-1)
+    m84.out_roles.append(0)
     m84.admit = True
     m84.out_kinds.append(1)
     m84.out_state_index.append(-1)
@@ -101448,6 +104618,7 @@ def _estimator_266() -> SchemaEstimator:
     m85.out_dtypes.append(3)
     m85.out_ranks.append(0)
     m85.out_blocks.append(-1)
+    m85.out_roles.append(0)
     m85.admit = True
     m85.out_kinds.append(1)
     m85.out_state_index.append(-1)
@@ -101506,6 +104677,7 @@ def _estimator_266() -> SchemaEstimator:
     m86.out_dtypes.append(3)
     m86.out_ranks.append(0)
     m86.out_blocks.append(-1)
+    m86.out_roles.append(0)
     m86.admit = True
     m86.out_kinds.append(1)
     m86.out_state_index.append(-1)
@@ -101559,6 +104731,7 @@ def _estimator_266() -> SchemaEstimator:
     m87.out_dtypes.append(3)
     m87.out_ranks.append(0)
     m87.out_blocks.append(-1)
+    m87.out_roles.append(0)
     m87.admit = True
     m87.out_kinds.append(1)
     m87.out_state_index.append(-1)
@@ -101617,6 +104790,7 @@ def _estimator_266() -> SchemaEstimator:
     m88.out_dtypes.append(3)
     m88.out_ranks.append(0)
     m88.out_blocks.append(-1)
+    m88.out_roles.append(0)
     m88.admit = True
     m88.out_kinds.append(1)
     m88.out_state_index.append(-1)
@@ -101668,6 +104842,7 @@ def _estimator_266() -> SchemaEstimator:
     m89.out_dtypes.append(3)
     m89.out_ranks.append(1)
     m89.out_blocks.append(-1)
+    m89.out_roles.append(0)
     m89.admit = True
     m89.arrays.append(SchemaArray("weights", 0, 195, 0, 8, False, True))
     m89.out_kinds.append(4)
@@ -101708,6 +104883,7 @@ def _estimator_266() -> SchemaEstimator:
     m90.out_dtypes.append(3)
     m90.out_ranks.append(0)
     m90.out_blocks.append(-1)
+    m90.out_roles.append(0)
     m90.admit = True
     m90.out_kinds.append(1)
     m90.out_state_index.append(-1)
@@ -101888,6 +105064,7 @@ def _estimator_266() -> SchemaEstimator:
     m91.out_dtypes.append(3)
     m91.out_ranks.append(1)
     m91.out_blocks.append(-1)
+    m91.out_roles.append(0)
     m91.admit = True
     m91.arrays.append(SchemaArray("weights", 0, 195, 0, 8, False, True))
     m91.out_kinds.append(4)
@@ -101928,6 +105105,7 @@ def _estimator_266() -> SchemaEstimator:
     m92.out_dtypes.append(3)
     m92.out_ranks.append(0)
     m92.out_blocks.append(-1)
+    m92.out_roles.append(0)
     m92.admit = True
     m92.out_kinds.append(1)
     m92.out_state_index.append(-1)
@@ -102014,6 +105192,7 @@ def _estimator_266() -> SchemaEstimator:
     m93.out_dtypes.append(3)
     m93.out_ranks.append(0)
     m93.out_blocks.append(-1)
+    m93.out_roles.append(0)
     m93.admit = True
     m93.out_kinds.append(1)
     m93.out_state_index.append(-1)
@@ -102072,6 +105251,7 @@ def _estimator_266() -> SchemaEstimator:
     m94.out_dtypes.append(3)
     m94.out_ranks.append(0)
     m94.out_blocks.append(-1)
+    m94.out_roles.append(0)
     m94.admit = True
     m94.out_kinds.append(1)
     m94.out_state_index.append(-1)
@@ -102228,6 +105408,8 @@ def _estimator_266() -> SchemaEstimator:
     m95.out_dtypes.append(3)
     m95.out_ranks.append(1)
     m95.out_blocks.append(-1)
+    m95.out_roles.append(0)
+    m95.out_roles.append(0)
     m95.admit = True
     m95.out_kinds.append(1)
     m95.out_state_index.append(-1)
@@ -102366,6 +105548,8 @@ def _estimator_266() -> SchemaEstimator:
     m96.out_dtypes.append(3)
     m96.out_ranks.append(1)
     m96.out_blocks.append(-1)
+    m96.out_roles.append(0)
+    m96.out_roles.append(0)
     m96.admit = True
     m96.out_kinds.append(1)
     m96.out_state_index.append(-1)
@@ -102504,6 +105688,8 @@ def _estimator_266() -> SchemaEstimator:
     m97.out_dtypes.append(3)
     m97.out_ranks.append(1)
     m97.out_blocks.append(-1)
+    m97.out_roles.append(0)
+    m97.out_roles.append(0)
     m97.admit = True
     m97.out_kinds.append(1)
     m97.out_state_index.append(-1)
@@ -102586,6 +105772,7 @@ def _estimator_266() -> SchemaEstimator:
     m98.out_dtypes.append(3)
     m98.out_ranks.append(0)
     m98.out_blocks.append(-1)
+    m98.out_roles.append(0)
     m98.admit = True
     m98.out_kinds.append(1)
     m98.out_state_index.append(-1)
@@ -102644,6 +105831,7 @@ def _estimator_266() -> SchemaEstimator:
     m99.out_dtypes.append(3)
     m99.out_ranks.append(0)
     m99.out_blocks.append(-1)
+    m99.out_roles.append(0)
     m99.admit = True
     m99.out_kinds.append(1)
     m99.out_state_index.append(-1)
@@ -102697,6 +105885,7 @@ def _estimator_266() -> SchemaEstimator:
     m100.out_dtypes.append(3)
     m100.out_ranks.append(0)
     m100.out_blocks.append(-1)
+    m100.out_roles.append(0)
     m100.admit = True
     m100.out_kinds.append(1)
     m100.out_state_index.append(-1)
@@ -102731,6 +105920,7 @@ def _estimator_266() -> SchemaEstimator:
     m101.out_dtypes.append(3)
     m101.out_ranks.append(0)
     m101.out_blocks.append(-1)
+    m101.out_roles.append(0)
     m101.admit = True
     m101.out_kinds.append(1)
     m101.out_state_index.append(-1)
@@ -102829,6 +106019,7 @@ def _estimator_266() -> SchemaEstimator:
     m102.out_dtypes.append(3)
     m102.out_ranks.append(0)
     m102.out_blocks.append(-1)
+    m102.out_roles.append(0)
     m102.admit = True
     m102.out_kinds.append(1)
     m102.out_state_index.append(-1)
@@ -102873,6 +106064,7 @@ def _estimator_266() -> SchemaEstimator:
     m103.out_dtypes.append(3)
     m103.out_ranks.append(0)
     m103.out_blocks.append(-1)
+    m103.out_roles.append(0)
     m103.admit = True
     m103.out_kinds.append(1)
     m103.out_state_index.append(-1)
@@ -102917,6 +106109,7 @@ def _estimator_266() -> SchemaEstimator:
     m104.out_dtypes.append(3)
     m104.out_ranks.append(0)
     m104.out_blocks.append(-1)
+    m104.out_roles.append(0)
     m104.admit = True
     m104.out_kinds.append(1)
     m104.out_state_index.append(-1)
@@ -102979,6 +106172,7 @@ def _estimator_266() -> SchemaEstimator:
     m105.out_dtypes.append(3)
     m105.out_ranks.append(0)
     m105.out_blocks.append(-1)
+    m105.out_roles.append(0)
     m105.admit = True
     m105.out_kinds.append(1)
     m105.out_state_index.append(-1)
@@ -103030,6 +106224,7 @@ def _estimator_266() -> SchemaEstimator:
     m106.out_dtypes.append(3)
     m106.out_ranks.append(0)
     m106.out_blocks.append(-1)
+    m106.out_roles.append(0)
     m106.admit = True
     m106.arrays.append(SchemaArray("ids", 0, 1564, 0, 8, True, False))
     m106.out_kinds.append(1)
@@ -103096,6 +106291,7 @@ def _estimator_266() -> SchemaEstimator:
     m107.out_dtypes.append(3)
     m107.out_ranks.append(0)
     m107.out_blocks.append(-1)
+    m107.out_roles.append(0)
     m107.admit = True
     m107.out_kinds.append(1)
     m107.out_state_index.append(-1)
@@ -103161,6 +106357,7 @@ def _estimator_266() -> SchemaEstimator:
     m108.out_dtypes.append(3)
     m108.out_ranks.append(0)
     m108.out_blocks.append(-1)
+    m108.out_roles.append(0)
     m108.admit = True
     m108.out_kinds.append(1)
     m108.out_state_index.append(-1)
@@ -103235,6 +106432,7 @@ def _estimator_266() -> SchemaEstimator:
     m109.out_dtypes.append(3)
     m109.out_ranks.append(0)
     m109.out_blocks.append(-1)
+    m109.out_roles.append(0)
     m109.admit = True
     m109.out_kinds.append(1)
     m109.out_state_index.append(-1)
@@ -103300,6 +106498,7 @@ def _estimator_266() -> SchemaEstimator:
     m110.out_dtypes.append(3)
     m110.out_ranks.append(0)
     m110.out_blocks.append(-1)
+    m110.out_roles.append(0)
     m110.admit = True
     m110.out_kinds.append(1)
     m110.out_state_index.append(-1)
@@ -103374,6 +106573,7 @@ def _estimator_266() -> SchemaEstimator:
     m111.out_dtypes.append(3)
     m111.out_ranks.append(0)
     m111.out_blocks.append(-1)
+    m111.out_roles.append(0)
     m111.admit = True
     m111.out_kinds.append(1)
     m111.out_state_index.append(-1)
@@ -103418,6 +106618,7 @@ def _estimator_266() -> SchemaEstimator:
     m112.out_dtypes.append(1)
     m112.out_ranks.append(0)
     m112.out_blocks.append(-1)
+    m112.out_roles.append(0)
     m112.admit = True
     m112.out_kinds.append(5)
     m112.out_state_index.append(-1)
@@ -103462,6 +106663,7 @@ def _estimator_266() -> SchemaEstimator:
     m113.out_dtypes.append(1)
     m113.out_ranks.append(0)
     m113.out_blocks.append(-1)
+    m113.out_roles.append(0)
     m113.admit = True
     m113.out_kinds.append(5)
     m113.out_state_index.append(-1)
@@ -103506,6 +106708,7 @@ def _estimator_266() -> SchemaEstimator:
     m114.out_dtypes.append(1)
     m114.out_ranks.append(0)
     m114.out_blocks.append(-1)
+    m114.out_roles.append(0)
     m114.admit = True
     m114.out_kinds.append(5)
     m114.out_state_index.append(-1)
@@ -103574,6 +106777,7 @@ def _estimator_266() -> SchemaEstimator:
     m116.out_dtypes.append(0)
     m116.out_ranks.append(-3)
     m116.out_blocks.append(-1)
+    m116.out_roles.append(0)
     m116.admit = True
     m116.out_kinds.append(4)
     m116.out_state_index.append(-1)
@@ -103604,6 +106808,7 @@ def _estimator_266() -> SchemaEstimator:
     m117.out_dtypes.append(3)
     m117.out_ranks.append(0)
     m117.out_blocks.append(-1)
+    m117.out_roles.append(0)
     m117.admit = True
     m117.out_kinds.append(1)
     m117.out_state_index.append(-1)
@@ -103672,6 +106877,7 @@ def _estimator_266() -> SchemaEstimator:
     m118.out_dtypes.append(3)
     m118.out_ranks.append(1)
     m118.out_blocks.append(-1)
+    m118.out_roles.append(0)
     m118.admit = True
     m118.out_kinds.append(2)
     m118.out_state_index.append(-1)
@@ -103732,6 +106938,7 @@ def _estimator_266() -> SchemaEstimator:
     m119.out_dtypes.append(3)
     m119.out_ranks.append(0)
     m119.out_blocks.append(-1)
+    m119.out_roles.append(0)
     m119.admit = True
     m119.out_kinds.append(1)
     m119.out_state_index.append(-1)
@@ -103792,6 +106999,7 @@ def _estimator_266() -> SchemaEstimator:
     m120.out_dtypes.append(3)
     m120.out_ranks.append(1)
     m120.out_blocks.append(-1)
+    m120.out_roles.append(0)
     m120.admit = True
     m120.out_kinds.append(2)
     m120.out_state_index.append(-1)
@@ -103838,6 +107046,7 @@ def _estimator_266() -> SchemaEstimator:
     m121.out_dtypes.append(3)
     m121.out_ranks.append(1)
     m121.out_blocks.append(-1)
+    m121.out_roles.append(0)
     m121.admit = True
     m121.out_kinds.append(3)
     m121.out_state_index.append(267)
@@ -103891,6 +107100,7 @@ def _estimator_266() -> SchemaEstimator:
     m122.out_dtypes.append(0)
     m122.out_ranks.append(-3)
     m122.out_blocks.append(-1)
+    m122.out_roles.append(0)
     m122.admit = True
     m122.arrays.append(SchemaArray("arrays", 0, 1631, 0, 8, False, True))
     m122.out_kinds.append(4)
@@ -104011,6 +107221,8 @@ def _estimator_266() -> SchemaEstimator:
     m123.out_dtypes.append(3)
     m123.out_ranks.append(1)
     m123.out_blocks.append(-1)
+    m123.out_roles.append(0)
+    m123.out_roles.append(0)
     m123.admit = True
     m123.out_kinds.append(1)
     m123.out_state_index.append(-1)
@@ -104097,6 +107309,7 @@ def _estimator_266() -> SchemaEstimator:
     m124.out_dtypes.append(3)
     m124.out_ranks.append(1)
     m124.out_blocks.append(-1)
+    m124.out_roles.append(0)
     m124.admit = True
     m124.out_kinds.append(2)
     m124.out_state_index.append(-1)
@@ -104149,6 +107362,13 @@ def _estimator_266() -> SchemaEstimator:
     m125.out_ranks.append(0)
     m125.out_blocks.append(-1)
     m125.out_absent_when_empty = 48
+    m125.out_roles.append(0)
+    m125.out_roles.append(0)
+    m125.out_roles.append(0)
+    m125.out_roles.append(0)
+    m125.out_roles.append(0)
+    m125.out_roles.append(0)
+    m125.out_roles.append(0)
     m125.admit = True
     m125.out_kinds.append(3)
     m125.out_state_index.append(267)
@@ -104236,6 +107456,9 @@ def _estimator_266() -> SchemaEstimator:
     m126.out_dtypes.append(3)
     m126.out_ranks.append(1)
     m126.out_blocks.append(-1)
+    m126.out_roles.append(0)
+    m126.out_roles.append(0)
+    m126.out_roles.append(0)
     m126.admit = True
     m126.out_kinds.append(3)
     m126.out_state_index.append(267)
@@ -104275,6 +107498,7 @@ def _estimator_266() -> SchemaEstimator:
     m127.out_dtypes.append(3)
     m127.out_ranks.append(1)
     m127.out_blocks.append(-1)
+    m127.out_roles.append(0)
     m127.admit = True
     m127.out_kinds.append(3)
     m127.out_state_index.append(267)
@@ -104316,6 +107540,7 @@ def _estimator_266() -> SchemaEstimator:
     m128.out_dtypes.append(3)
     m128.out_ranks.append(1)
     m128.out_blocks.append(-1)
+    m128.out_roles.append(0)
     m128.admit = True
     m128.out_kinds.append(3)
     m128.out_state_index.append(271)
@@ -104357,6 +107582,7 @@ def _estimator_266() -> SchemaEstimator:
     m129.out_dtypes.append(3)
     m129.out_ranks.append(1)
     m129.out_blocks.append(-1)
+    m129.out_roles.append(0)
     m129.admit = True
     m129.out_kinds.append(3)
     m129.out_state_index.append(270)
@@ -104482,6 +107708,10 @@ def _estimator_266() -> SchemaEstimator:
     m131.out_dtypes.append(3)
     m131.out_ranks.append(0)
     m131.out_blocks.append(-1)
+    m131.out_roles.append(0)
+    m131.out_roles.append(0)
+    m131.out_roles.append(0)
+    m131.out_roles.append(0)
     m131.admit = True
     m131.out_kinds.append(2)
     m131.out_state_index.append(-1)
@@ -104549,6 +107779,7 @@ def _estimator_266() -> SchemaEstimator:
     m132.out_dtypes.append(3)
     m132.out_ranks.append(1)
     m132.out_blocks.append(-1)
+    m132.out_roles.append(0)
     m132.admit = True
     m132.arrays_named = True
     m132.out_kinds.append(2)
@@ -104724,6 +107955,7 @@ def _estimator_266() -> SchemaEstimator:
     m134.out_dtypes.append(3)
     m134.out_ranks.append(0)
     m134.out_blocks.append(-1)
+    m134.out_roles.append(0)
     m134.admit = True
     m134.out_kinds.append(6)
     m134.out_state_index.append(-1)
@@ -104797,6 +108029,7 @@ def _estimator_266() -> SchemaEstimator:
     m137.out_dtypes.append(1)
     m137.out_ranks.append(0)
     m137.out_blocks.append(-1)
+    m137.out_roles.append(0)
     m137.admit = True
     m137.out_kinds.append(5)
     m137.out_state_index.append(-1)
@@ -104837,6 +108070,7 @@ def _estimator_266() -> SchemaEstimator:
     m138.out_dtypes.append(5)
     m138.out_ranks.append(-3)
     m138.out_blocks.append(-1)
+    m138.out_roles.append(0)
     m138.admit = True
     m138.out_kinds.append(4)
     m138.out_state_index.append(-1)
@@ -104965,6 +108199,7 @@ def _estimator_266() -> SchemaEstimator:
     m140.out_dtypes.append(3)
     m140.out_ranks.append(0)
     m140.out_blocks.append(-1)
+    m140.out_roles.append(0)
     m140.admit = True
     m140.out_kinds.append(1)
     m140.out_state_index.append(-1)
@@ -104988,6 +108223,7 @@ def _estimator_266() -> SchemaEstimator:
     m141_p0.kind_texts[5] = String(SCHEMA_TEXT_SESSION_PARAM_GROUP_OPTIMIZER_PARAM_GROUPS_KIND5)
     m141_p0.kind_texts[6] = String(SCHEMA_TEXT_SESSION_PARAM_GROUP_OPTIMIZER_PARAM_GROUPS_KIND6)
     m141_p0.kind_texts[7] = String(SCHEMA_TEXT_SESSION_PARAM_GROUP_OPTIMIZER_PARAM_GROUPS_KIND7)
+    m141_p0.dict_lift = String("ParamGroup")
     m141_p0.required = True
     m141_p0.stage = SCHEMA_STAGE_CALL
     m141_p0.value_stage = SCHEMA_STAGE_CALL
@@ -105151,6 +108387,7 @@ def _estimator_266() -> SchemaEstimator:
     m141.out_dtypes.append(3)
     m141.out_ranks.append(0)
     m141.out_blocks.append(-1)
+    m141.out_roles.append(0)
     m141.admit = True
     m141.out_kinds.append(6)
     m141.out_state_index.append(-1)
@@ -105177,6 +108414,7 @@ def _estimator_266() -> SchemaEstimator:
     m142.out_dtypes.append(1)
     m142.out_ranks.append(1)
     m142.out_blocks.append(-1)
+    m142.out_roles.append(0)
     m142.admit = True
     m142.out_kinds.append(4)
     m142.out_state_index.append(-1)
@@ -105203,6 +108441,7 @@ def _estimator_266() -> SchemaEstimator:
     m143.out_dtypes.append(1)
     m143.out_ranks.append(-3)
     m143.out_blocks.append(-1)
+    m143.out_roles.append(0)
     m143.admit = True
     m143.out_kinds.append(4)
     m143.out_state_index.append(-1)
@@ -105243,6 +108482,7 @@ def _estimator_266() -> SchemaEstimator:
     m144.out_dtypes.append(-1)
     m144.out_ranks.append(0)
     m144.out_blocks.append(-1)
+    m144.out_roles.append(0)
     m144.admit = True
     m144.out_kinds.append(8)
     m144.out_state_index.append(-1)
@@ -105307,6 +108547,7 @@ def _estimator_266() -> SchemaEstimator:
     m145.out_dtypes.append(3)
     m145.out_ranks.append(0)
     m145.out_blocks.append(-1)
+    m145.out_roles.append(0)
     m145.admit = True
     m145.out_kinds.append(1)
     m145.out_state_index.append(-1)
@@ -105357,6 +108598,7 @@ def _estimator_266() -> SchemaEstimator:
     m146.out_dtypes.append(3)
     m146.out_ranks.append(0)
     m146.out_blocks.append(-1)
+    m146.out_roles.append(0)
     m146.admit = True
     m146.out_kinds.append(1)
     m146.out_state_index.append(-1)
@@ -105407,6 +108649,7 @@ def _estimator_266() -> SchemaEstimator:
     m147.out_dtypes.append(3)
     m147.out_ranks.append(0)
     m147.out_blocks.append(-1)
+    m147.out_roles.append(0)
     m147.admit = True
     m147.out_kinds.append(1)
     m147.out_state_index.append(-1)
@@ -105457,6 +108700,7 @@ def _estimator_266() -> SchemaEstimator:
     m148.out_dtypes.append(3)
     m148.out_ranks.append(0)
     m148.out_blocks.append(-1)
+    m148.out_roles.append(0)
     m148.admit = True
     m148.out_kinds.append(1)
     m148.out_state_index.append(-1)
@@ -105529,6 +108773,7 @@ def _estimator_266() -> SchemaEstimator:
     m149.out_dtypes.append(3)
     m149.out_ranks.append(0)
     m149.out_blocks.append(-1)
+    m149.out_roles.append(0)
     m149.admit = True
     m149.out_kinds.append(6)
     m149.out_state_index.append(-1)
@@ -105570,6 +108815,7 @@ def _estimator_266() -> SchemaEstimator:
     m150.out_dtypes.append(3)
     m150.out_ranks.append(1)
     m150.out_blocks.append(-1)
+    m150.out_roles.append(0)
     m150.admit = True
     m150.out_kinds.append(2)
     m150.out_state_index.append(-1)
@@ -105652,6 +108898,7 @@ def _estimator_266() -> SchemaEstimator:
     m151.out_dtypes.append(3)
     m151.out_ranks.append(0)
     m151.out_blocks.append(-1)
+    m151.out_roles.append(0)
     m151.admit = True
     m151.out_kinds.append(1)
     m151.out_state_index.append(-1)
@@ -105692,6 +108939,7 @@ def _estimator_266() -> SchemaEstimator:
     m152.out_dtypes.append(3)
     m152.out_ranks.append(0)
     m152.out_blocks.append(-1)
+    m152.out_roles.append(0)
     m152.admit = True
     m152.out_kinds.append(1)
     m152.out_state_index.append(-1)
@@ -105732,6 +108980,7 @@ def _estimator_266() -> SchemaEstimator:
     m153.out_dtypes.append(3)
     m153.out_ranks.append(0)
     m153.out_blocks.append(-1)
+    m153.out_roles.append(0)
     m153.admit = True
     m153.out_kinds.append(1)
     m153.out_state_index.append(-1)
@@ -105821,6 +109070,7 @@ def _estimator_266() -> SchemaEstimator:
     m154.out_dtypes.append(3)
     m154.out_ranks.append(0)
     m154.out_blocks.append(-1)
+    m154.out_roles.append(0)
     m154.admit = True
     m154.out_kinds.append(1)
     m154.out_state_index.append(-1)
@@ -105910,6 +109160,7 @@ def _estimator_266() -> SchemaEstimator:
     m155.out_dtypes.append(3)
     m155.out_ranks.append(0)
     m155.out_blocks.append(-1)
+    m155.out_roles.append(0)
     m155.admit = True
     m155.out_kinds.append(1)
     m155.out_state_index.append(-1)
@@ -106007,6 +109258,7 @@ def _estimator_266() -> SchemaEstimator:
     m156.out_dtypes.append(3)
     m156.out_ranks.append(0)
     m156.out_blocks.append(-1)
+    m156.out_roles.append(0)
     m156.admit = True
     m156.out_kinds.append(1)
     m156.out_state_index.append(-1)
@@ -106104,6 +109356,7 @@ def _estimator_266() -> SchemaEstimator:
     m157.out_dtypes.append(3)
     m157.out_ranks.append(0)
     m157.out_blocks.append(-1)
+    m157.out_roles.append(0)
     m157.admit = True
     m157.out_kinds.append(1)
     m157.out_state_index.append(-1)
@@ -106201,6 +109454,7 @@ def _estimator_266() -> SchemaEstimator:
     m158.out_dtypes.append(3)
     m158.out_ranks.append(0)
     m158.out_blocks.append(-1)
+    m158.out_roles.append(0)
     m158.admit = True
     m158.out_kinds.append(1)
     m158.out_state_index.append(-1)
@@ -106282,6 +109536,7 @@ def _estimator_266() -> SchemaEstimator:
     m159.out_dtypes.append(3)
     m159.out_ranks.append(0)
     m159.out_blocks.append(-1)
+    m159.out_roles.append(0)
     m159.admit = True
     m159.out_kinds.append(1)
     m159.out_state_index.append(-1)
@@ -106355,6 +109610,7 @@ def _estimator_266() -> SchemaEstimator:
     m160.out_dtypes.append(3)
     m160.out_ranks.append(0)
     m160.out_blocks.append(-1)
+    m160.out_roles.append(0)
     m160.admit = True
     m160.out_kinds.append(1)
     m160.out_state_index.append(-1)
@@ -106436,6 +109692,7 @@ def _estimator_266() -> SchemaEstimator:
     m161.out_dtypes.append(3)
     m161.out_ranks.append(0)
     m161.out_blocks.append(-1)
+    m161.out_roles.append(0)
     m161.admit = True
     m161.out_kinds.append(1)
     m161.out_state_index.append(-1)
@@ -106518,6 +109775,7 @@ def _estimator_266() -> SchemaEstimator:
     m162.out_dtypes.append(3)
     m162.out_ranks.append(0)
     m162.out_blocks.append(-1)
+    m162.out_roles.append(0)
     m162.admit = True
     m162.out_kinds.append(1)
     m162.out_state_index.append(-1)
@@ -106557,6 +109815,7 @@ def _estimator_266() -> SchemaEstimator:
     m163.out_dtypes.append(3)
     m163.out_ranks.append(0)
     m163.out_blocks.append(-1)
+    m163.out_roles.append(0)
     m163.admit = True
     m163.out_kinds.append(1)
     m163.out_state_index.append(-1)
@@ -106596,6 +109855,7 @@ def _estimator_266() -> SchemaEstimator:
     m164.out_dtypes.append(3)
     m164.out_ranks.append(0)
     m164.out_blocks.append(-1)
+    m164.out_roles.append(0)
     m164.admit = True
     m164.out_kinds.append(1)
     m164.out_state_index.append(-1)
@@ -106635,6 +109895,7 @@ def _estimator_266() -> SchemaEstimator:
     m165.out_dtypes.append(3)
     m165.out_ranks.append(0)
     m165.out_blocks.append(-1)
+    m165.out_roles.append(0)
     m165.admit = True
     m165.out_kinds.append(1)
     m165.out_state_index.append(-1)
@@ -106683,6 +109944,7 @@ def _estimator_266() -> SchemaEstimator:
     m166.out_dtypes.append(3)
     m166.out_ranks.append(0)
     m166.out_blocks.append(-1)
+    m166.out_roles.append(0)
     m166.admit = True
     m166.out_kinds.append(1)
     m166.out_state_index.append(-1)
@@ -106731,6 +109993,7 @@ def _estimator_266() -> SchemaEstimator:
     m167.out_dtypes.append(3)
     m167.out_ranks.append(0)
     m167.out_blocks.append(-1)
+    m167.out_roles.append(0)
     m167.admit = True
     m167.out_kinds.append(1)
     m167.out_state_index.append(-1)
@@ -106771,6 +110034,7 @@ def _estimator_266() -> SchemaEstimator:
     m168.out_dtypes.append(3)
     m168.out_ranks.append(0)
     m168.out_blocks.append(-1)
+    m168.out_roles.append(0)
     m168.admit = True
     m168.out_kinds.append(1)
     m168.out_state_index.append(-1)
@@ -106842,6 +110106,8 @@ def _estimator_266() -> SchemaEstimator:
     m169.out_dtypes.append(3)
     m169.out_ranks.append(0)
     m169.out_blocks.append(-1)
+    m169.out_roles.append(0)
+    m169.out_roles.append(0)
     m169.admit = True
     m169.out_kinds.append(1)
     m169.out_state_index.append(-1)
@@ -106898,6 +110164,7 @@ def _estimator_266() -> SchemaEstimator:
     m170.out_dtypes.append(3)
     m170.out_ranks.append(0)
     m170.out_blocks.append(-1)
+    m170.out_roles.append(0)
     m170.admit = True
     m170.out_kinds.append(1)
     m170.out_state_index.append(-1)
@@ -106947,6 +110214,7 @@ def _estimator_266() -> SchemaEstimator:
     m171.out_dtypes.append(3)
     m171.out_ranks.append(0)
     m171.out_blocks.append(-1)
+    m171.out_roles.append(0)
     m171.admit = True
     m171.out_kinds.append(1)
     m171.out_state_index.append(-1)
@@ -106986,6 +110254,7 @@ def _estimator_266() -> SchemaEstimator:
     m172.out_dtypes.append(3)
     m172.out_ranks.append(0)
     m172.out_blocks.append(-1)
+    m172.out_roles.append(0)
     m172.admit = True
     m172.out_kinds.append(1)
     m172.out_state_index.append(-1)
@@ -107026,6 +110295,7 @@ def _estimator_266() -> SchemaEstimator:
     m173.out_dtypes.append(3)
     m173.out_ranks.append(0)
     m173.out_blocks.append(-1)
+    m173.out_roles.append(0)
     m173.admit = True
     m173.out_kinds.append(1)
     m173.out_state_index.append(-1)
@@ -107065,6 +110335,7 @@ def _estimator_266() -> SchemaEstimator:
     m174.out_dtypes.append(3)
     m174.out_ranks.append(0)
     m174.out_blocks.append(-1)
+    m174.out_roles.append(0)
     m174.admit = True
     m174.out_kinds.append(1)
     m174.out_state_index.append(-1)
@@ -107132,6 +110403,7 @@ def _estimator_266() -> SchemaEstimator:
     m175.out_dtypes.append(3)
     m175.out_ranks.append(0)
     m175.out_blocks.append(-1)
+    m175.out_roles.append(0)
     m175.admit = True
     m175.out_kinds.append(1)
     m175.out_state_index.append(-1)
@@ -107186,6 +110458,7 @@ def _estimator_266() -> SchemaEstimator:
     m176.out_dtypes.append(3)
     m176.out_ranks.append(0)
     m176.out_blocks.append(-1)
+    m176.out_roles.append(0)
     m176.admit = True
     m176.out_kinds.append(1)
     m176.out_state_index.append(-1)
@@ -107233,6 +110506,7 @@ def _estimator_266() -> SchemaEstimator:
     m177.out_dtypes.append(3)
     m177.out_ranks.append(0)
     m177.out_blocks.append(-1)
+    m177.out_roles.append(0)
     m177.admit = True
     m177.out_kinds.append(1)
     m177.out_state_index.append(-1)
@@ -107272,6 +110546,7 @@ def _estimator_266() -> SchemaEstimator:
     m178.out_dtypes.append(3)
     m178.out_ranks.append(0)
     m178.out_blocks.append(-1)
+    m178.out_roles.append(0)
     m178.admit = True
     m178.out_kinds.append(1)
     m178.out_state_index.append(-1)
@@ -107311,6 +110586,7 @@ def _estimator_266() -> SchemaEstimator:
     m179.out_dtypes.append(3)
     m179.out_ranks.append(0)
     m179.out_blocks.append(-1)
+    m179.out_roles.append(0)
     m179.admit = True
     m179.out_kinds.append(1)
     m179.out_state_index.append(-1)
@@ -107361,6 +110637,7 @@ def _estimator_266() -> SchemaEstimator:
     m180.out_dtypes.append(3)
     m180.out_ranks.append(0)
     m180.out_blocks.append(-1)
+    m180.out_roles.append(0)
     m180.admit = True
     m180.out_kinds.append(1)
     m180.out_state_index.append(-1)
@@ -107400,6 +110677,7 @@ def _estimator_266() -> SchemaEstimator:
     m181.out_dtypes.append(3)
     m181.out_ranks.append(0)
     m181.out_blocks.append(-1)
+    m181.out_roles.append(0)
     m181.admit = True
     m181.out_kinds.append(1)
     m181.out_state_index.append(-1)
@@ -107439,6 +110717,7 @@ def _estimator_266() -> SchemaEstimator:
     m182.out_dtypes.append(3)
     m182.out_ranks.append(0)
     m182.out_blocks.append(-1)
+    m182.out_roles.append(0)
     m182.admit = True
     m182.out_kinds.append(1)
     m182.out_state_index.append(-1)
@@ -107493,6 +110772,7 @@ def _estimator_266() -> SchemaEstimator:
     m183.out_dtypes.append(3)
     m183.out_ranks.append(0)
     m183.out_blocks.append(-1)
+    m183.out_roles.append(0)
     m183.admit = True
     m183.out_kinds.append(1)
     m183.out_state_index.append(-1)
@@ -107547,6 +110827,7 @@ def _estimator_266() -> SchemaEstimator:
     m184.out_dtypes.append(3)
     m184.out_ranks.append(0)
     m184.out_blocks.append(-1)
+    m184.out_roles.append(0)
     m184.admit = True
     m184.out_kinds.append(1)
     m184.out_state_index.append(-1)
@@ -107591,6 +110872,7 @@ def _estimator_266() -> SchemaEstimator:
     m185.out_dtypes.append(3)
     m185.out_ranks.append(0)
     m185.out_blocks.append(-1)
+    m185.out_roles.append(0)
     m185.admit = True
     m185.out_kinds.append(1)
     m185.out_state_index.append(-1)
@@ -107631,6 +110913,7 @@ def _estimator_266() -> SchemaEstimator:
     m186.out_dtypes.append(3)
     m186.out_ranks.append(0)
     m186.out_blocks.append(-1)
+    m186.out_roles.append(0)
     m186.admit = True
     m186.out_kinds.append(1)
     m186.out_state_index.append(-1)
@@ -107678,6 +110961,7 @@ def _estimator_266() -> SchemaEstimator:
     m187.out_dtypes.append(3)
     m187.out_ranks.append(0)
     m187.out_blocks.append(-1)
+    m187.out_roles.append(0)
     m187.admit = True
     m187.out_kinds.append(1)
     m187.out_state_index.append(-1)
@@ -107735,6 +111019,7 @@ def _estimator_266() -> SchemaEstimator:
     m188.out_dtypes.append(3)
     m188.out_ranks.append(0)
     m188.out_blocks.append(-1)
+    m188.out_roles.append(0)
     m188.admit = True
     m188.out_kinds.append(1)
     m188.out_state_index.append(-1)
@@ -107791,6 +111076,7 @@ def _estimator_266() -> SchemaEstimator:
     m189.out_dtypes.append(3)
     m189.out_ranks.append(0)
     m189.out_blocks.append(-1)
+    m189.out_roles.append(0)
     m189.admit = True
     m189.out_kinds.append(1)
     m189.out_state_index.append(-1)
@@ -107847,6 +111133,7 @@ def _estimator_266() -> SchemaEstimator:
     m190.out_dtypes.append(3)
     m190.out_ranks.append(0)
     m190.out_blocks.append(-1)
+    m190.out_roles.append(0)
     m190.admit = True
     m190.out_kinds.append(1)
     m190.out_state_index.append(-1)
@@ -107899,6 +111186,8 @@ def _estimator_266() -> SchemaEstimator:
     m191.out_dtypes.append(3)
     m191.out_ranks.append(0)
     m191.out_blocks.append(-1)
+    m191.out_roles.append(0)
+    m191.out_roles.append(0)
     m191.admit = True
     m191.out_kinds.append(1)
     m191.out_state_index.append(-1)
@@ -107953,6 +111242,7 @@ def _estimator_266() -> SchemaEstimator:
     m192.out_dtypes.append(3)
     m192.out_ranks.append(0)
     m192.out_blocks.append(-1)
+    m192.out_roles.append(0)
     m192.admit = True
     m192.out_kinds.append(1)
     m192.out_state_index.append(-1)
@@ -108002,6 +111292,7 @@ def _estimator_266() -> SchemaEstimator:
     m193.out_dtypes.append(3)
     m193.out_ranks.append(0)
     m193.out_blocks.append(-1)
+    m193.out_roles.append(0)
     m193.admit = True
     m193.out_kinds.append(1)
     m193.out_state_index.append(-1)
@@ -108051,6 +111342,7 @@ def _estimator_266() -> SchemaEstimator:
     m194.out_dtypes.append(3)
     m194.out_ranks.append(0)
     m194.out_blocks.append(-1)
+    m194.out_roles.append(0)
     m194.admit = True
     m194.out_kinds.append(1)
     m194.out_state_index.append(-1)
@@ -108100,6 +111392,7 @@ def _estimator_266() -> SchemaEstimator:
     m195.out_dtypes.append(3)
     m195.out_ranks.append(0)
     m195.out_blocks.append(-1)
+    m195.out_roles.append(0)
     m195.admit = True
     m195.out_kinds.append(1)
     m195.out_state_index.append(-1)
@@ -108177,6 +111470,7 @@ def _estimator_266() -> SchemaEstimator:
     m196.out_dtypes.append(3)
     m196.out_ranks.append(0)
     m196.out_blocks.append(-1)
+    m196.out_roles.append(0)
     m196.admit = True
     m196.out_kinds.append(1)
     m196.out_state_index.append(-1)
@@ -108264,6 +111558,7 @@ def _estimator_266() -> SchemaEstimator:
     m197.out_dtypes.append(3)
     m197.out_ranks.append(0)
     m197.out_blocks.append(-1)
+    m197.out_roles.append(0)
     m197.admit = True
     m197.out_kinds.append(1)
     m197.out_state_index.append(-1)
@@ -108294,6 +111589,7 @@ def _estimator_266() -> SchemaEstimator:
     m198.out_dtypes.append(3)
     m198.out_ranks.append(0)
     m198.out_blocks.append(-1)
+    m198.out_roles.append(0)
     m198.admit = True
     m198.out_kinds.append(1)
     m198.out_state_index.append(-1)
@@ -108324,6 +111620,7 @@ def _estimator_266() -> SchemaEstimator:
     m199.out_dtypes.append(3)
     m199.out_ranks.append(0)
     m199.out_blocks.append(-1)
+    m199.out_roles.append(0)
     m199.admit = True
     m199.out_kinds.append(1)
     m199.out_state_index.append(-1)
@@ -108354,6 +111651,7 @@ def _estimator_266() -> SchemaEstimator:
     m200.out_dtypes.append(3)
     m200.out_ranks.append(0)
     m200.out_blocks.append(-1)
+    m200.out_roles.append(0)
     m200.admit = True
     m200.out_kinds.append(1)
     m200.out_state_index.append(-1)
@@ -108398,6 +111696,7 @@ def _estimator_266() -> SchemaEstimator:
     m201.out_dtypes.append(3)
     m201.out_ranks.append(0)
     m201.out_blocks.append(-1)
+    m201.out_roles.append(0)
     m201.admit = True
     m201.out_kinds.append(1)
     m201.out_state_index.append(-1)
@@ -108442,6 +111741,7 @@ def _estimator_266() -> SchemaEstimator:
     m202.out_dtypes.append(3)
     m202.out_ranks.append(0)
     m202.out_blocks.append(-1)
+    m202.out_roles.append(0)
     m202.admit = True
     m202.out_kinds.append(1)
     m202.out_state_index.append(-1)
@@ -108477,6 +111777,7 @@ def _estimator_266() -> SchemaEstimator:
     m203.out_dtypes.append(3)
     m203.out_ranks.append(0)
     m203.out_blocks.append(-1)
+    m203.out_roles.append(0)
     m203.admit = True
     m203.out_kinds.append(1)
     m203.out_state_index.append(-1)
@@ -108544,6 +111845,7 @@ def _estimator_266() -> SchemaEstimator:
     m204.out_dtypes.append(3)
     m204.out_ranks.append(0)
     m204.out_blocks.append(-1)
+    m204.out_roles.append(0)
     m204.admit = True
     m204.out_kinds.append(1)
     m204.out_state_index.append(-1)
@@ -108628,6 +111930,8 @@ def _estimator_266() -> SchemaEstimator:
     m205.out_dtypes.append(3)
     m205.out_ranks.append(0)
     m205.out_blocks.append(-1)
+    m205.out_roles.append(0)
+    m205.out_roles.append(0)
     m205.admit = True
     m205.out_kinds.append(1)
     m205.out_state_index.append(-1)
@@ -108664,6 +111968,7 @@ def _estimator_266() -> SchemaEstimator:
     m206.out_dtypes.append(3)
     m206.out_ranks.append(0)
     m206.out_blocks.append(-1)
+    m206.out_roles.append(0)
     m206.admit = True
     m206.out_kinds.append(1)
     m206.out_state_index.append(-1)
@@ -108694,6 +111999,7 @@ def _estimator_266() -> SchemaEstimator:
     m207.out_dtypes.append(3)
     m207.out_ranks.append(0)
     m207.out_blocks.append(-1)
+    m207.out_roles.append(0)
     m207.admit = True
     m207.out_kinds.append(1)
     m207.out_state_index.append(-1)
@@ -108742,6 +112048,7 @@ def _estimator_266() -> SchemaEstimator:
     m208.out_dtypes.append(3)
     m208.out_ranks.append(0)
     m208.out_blocks.append(-1)
+    m208.out_roles.append(0)
     m208.admit = True
     m208.out_kinds.append(1)
     m208.out_state_index.append(-1)
@@ -108809,6 +112116,7 @@ def _estimator_266() -> SchemaEstimator:
     m209.out_dtypes.append(3)
     m209.out_ranks.append(0)
     m209.out_blocks.append(-1)
+    m209.out_roles.append(0)
     m209.admit = True
     m209.out_kinds.append(1)
     m209.out_state_index.append(-1)
@@ -108890,6 +112198,7 @@ def _estimator_266() -> SchemaEstimator:
     m210.out_dtypes.append(3)
     m210.out_ranks.append(0)
     m210.out_blocks.append(-1)
+    m210.out_roles.append(0)
     m210.admit = True
     m210.out_kinds.append(1)
     m210.out_state_index.append(-1)
@@ -108934,6 +112243,7 @@ def _estimator_266() -> SchemaEstimator:
     m211.out_dtypes.append(3)
     m211.out_ranks.append(0)
     m211.out_blocks.append(-1)
+    m211.out_roles.append(0)
     m211.admit = True
     m211.out_kinds.append(1)
     m211.out_state_index.append(-1)
@@ -108996,6 +112306,7 @@ def _estimator_266() -> SchemaEstimator:
     m212.out_dtypes.append(3)
     m212.out_ranks.append(0)
     m212.out_blocks.append(-1)
+    m212.out_roles.append(0)
     m212.admit = True
     m212.out_kinds.append(1)
     m212.out_state_index.append(-1)
@@ -109044,6 +112355,7 @@ def _estimator_266() -> SchemaEstimator:
     m213.out_dtypes.append(3)
     m213.out_ranks.append(0)
     m213.out_blocks.append(-1)
+    m213.out_roles.append(0)
     m213.admit = True
     m213.out_kinds.append(1)
     m213.out_state_index.append(-1)
@@ -109101,6 +112413,7 @@ def _estimator_266() -> SchemaEstimator:
     m214.out_dtypes.append(3)
     m214.out_ranks.append(0)
     m214.out_blocks.append(-1)
+    m214.out_roles.append(0)
     m214.admit = True
     m214.out_kinds.append(1)
     m214.out_state_index.append(-1)
@@ -109158,6 +112471,7 @@ def _estimator_266() -> SchemaEstimator:
     m215.out_dtypes.append(3)
     m215.out_ranks.append(0)
     m215.out_blocks.append(-1)
+    m215.out_roles.append(0)
     m215.admit = True
     m215.out_kinds.append(1)
     m215.out_state_index.append(-1)
@@ -109215,6 +112529,7 @@ def _estimator_266() -> SchemaEstimator:
     m216.out_dtypes.append(3)
     m216.out_ranks.append(0)
     m216.out_blocks.append(-1)
+    m216.out_roles.append(0)
     m216.admit = True
     m216.out_kinds.append(1)
     m216.out_state_index.append(-1)
@@ -109272,6 +112587,7 @@ def _estimator_266() -> SchemaEstimator:
     m217.out_dtypes.append(3)
     m217.out_ranks.append(0)
     m217.out_blocks.append(-1)
+    m217.out_roles.append(0)
     m217.admit = True
     m217.out_kinds.append(1)
     m217.out_state_index.append(-1)
@@ -109327,6 +112643,7 @@ def _estimator_266() -> SchemaEstimator:
     m218.out_dtypes.append(3)
     m218.out_ranks.append(0)
     m218.out_blocks.append(-1)
+    m218.out_roles.append(0)
     m218.admit = True
     m218.out_kinds.append(1)
     m218.out_state_index.append(-1)
@@ -109382,6 +112699,7 @@ def _estimator_266() -> SchemaEstimator:
     m219.out_dtypes.append(3)
     m219.out_ranks.append(0)
     m219.out_blocks.append(-1)
+    m219.out_roles.append(0)
     m219.admit = True
     m219.out_kinds.append(1)
     m219.out_state_index.append(-1)
@@ -109437,6 +112755,7 @@ def _estimator_266() -> SchemaEstimator:
     m220.out_dtypes.append(3)
     m220.out_ranks.append(0)
     m220.out_blocks.append(-1)
+    m220.out_roles.append(0)
     m220.admit = True
     m220.out_kinds.append(1)
     m220.out_state_index.append(-1)
@@ -109492,6 +112811,7 @@ def _estimator_266() -> SchemaEstimator:
     m221.out_dtypes.append(3)
     m221.out_ranks.append(0)
     m221.out_blocks.append(-1)
+    m221.out_roles.append(0)
     m221.admit = True
     m221.out_kinds.append(1)
     m221.out_state_index.append(-1)
@@ -109548,6 +112868,7 @@ def _estimator_266() -> SchemaEstimator:
     m222.out_dtypes.append(3)
     m222.out_ranks.append(0)
     m222.out_blocks.append(-1)
+    m222.out_roles.append(0)
     m222.admit = True
     m222.out_kinds.append(1)
     m222.out_state_index.append(-1)
@@ -109604,6 +112925,7 @@ def _estimator_266() -> SchemaEstimator:
     m223.out_dtypes.append(3)
     m223.out_ranks.append(0)
     m223.out_blocks.append(-1)
+    m223.out_roles.append(0)
     m223.admit = True
     m223.out_kinds.append(1)
     m223.out_state_index.append(-1)
@@ -109660,6 +112982,7 @@ def _estimator_266() -> SchemaEstimator:
     m224.out_dtypes.append(3)
     m224.out_ranks.append(0)
     m224.out_blocks.append(-1)
+    m224.out_roles.append(0)
     m224.admit = True
     m224.out_kinds.append(1)
     m224.out_state_index.append(-1)
@@ -109716,6 +113039,7 @@ def _estimator_266() -> SchemaEstimator:
     m225.out_dtypes.append(3)
     m225.out_ranks.append(0)
     m225.out_blocks.append(-1)
+    m225.out_roles.append(0)
     m225.admit = True
     m225.out_kinds.append(1)
     m225.out_state_index.append(-1)
@@ -109829,6 +113153,7 @@ def _estimator_266() -> SchemaEstimator:
     m226.out_dtypes.append(3)
     m226.out_ranks.append(0)
     m226.out_blocks.append(-1)
+    m226.out_roles.append(0)
     m226.admit = True
     m226.out_kinds.append(1)
     m226.out_state_index.append(-1)
@@ -109936,6 +113261,7 @@ def _estimator_266() -> SchemaEstimator:
     m227.out_dtypes.append(3)
     m227.out_ranks.append(0)
     m227.out_blocks.append(-1)
+    m227.out_roles.append(0)
     m227.admit = True
     m227.out_kinds.append(1)
     m227.out_state_index.append(-1)
@@ -110009,6 +113335,7 @@ def _estimator_266() -> SchemaEstimator:
     m228.out_dtypes.append(3)
     m228.out_ranks.append(0)
     m228.out_blocks.append(-1)
+    m228.out_roles.append(0)
     m228.admit = True
     m228.out_kinds.append(1)
     m228.out_state_index.append(-1)
@@ -110114,6 +113441,7 @@ def _estimator_266() -> SchemaEstimator:
     m229.out_dtypes.append(3)
     m229.out_ranks.append(0)
     m229.out_blocks.append(-1)
+    m229.out_roles.append(0)
     m229.admit = True
     m229.out_kinds.append(1)
     m229.out_state_index.append(-1)
@@ -110158,6 +113486,7 @@ def _estimator_266() -> SchemaEstimator:
     m230.out_dtypes.append(3)
     m230.out_ranks.append(0)
     m230.out_blocks.append(-1)
+    m230.out_roles.append(0)
     m230.admit = True
     m230.out_kinds.append(1)
     m230.out_state_index.append(-1)
@@ -110188,6 +113517,7 @@ def _estimator_266() -> SchemaEstimator:
     m231.out_dtypes.append(3)
     m231.out_ranks.append(0)
     m231.out_blocks.append(-1)
+    m231.out_roles.append(0)
     m231.admit = True
     m231.out_kinds.append(1)
     m231.out_state_index.append(-1)
@@ -110367,6 +113697,7 @@ def _estimator_266() -> SchemaEstimator:
     m232.out_dtypes.append(3)
     m232.out_ranks.append(0)
     m232.out_blocks.append(-1)
+    m232.out_roles.append(0)
     m232.admit = True
     m232.out_kinds.append(1)
     m232.out_state_index.append(-1)
@@ -110433,6 +113764,7 @@ def _estimator_266() -> SchemaEstimator:
     m233.out_dtypes.append(3)
     m233.out_ranks.append(0)
     m233.out_blocks.append(-1)
+    m233.out_roles.append(0)
     m233.admit = True
     m233.out_kinds.append(1)
     m233.out_state_index.append(-1)
@@ -110495,6 +113827,7 @@ def _estimator_266() -> SchemaEstimator:
     m234.out_dtypes.append(3)
     m234.out_ranks.append(0)
     m234.out_blocks.append(-1)
+    m234.out_roles.append(0)
     m234.admit = True
     m234.out_kinds.append(1)
     m234.out_state_index.append(-1)
@@ -110566,6 +113899,7 @@ def _estimator_266() -> SchemaEstimator:
     m235.out_dtypes.append(3)
     m235.out_ranks.append(0)
     m235.out_blocks.append(-1)
+    m235.out_roles.append(0)
     m235.admit = True
     m235.out_kinds.append(1)
     m235.out_state_index.append(-1)
@@ -110628,6 +113962,7 @@ def _estimator_266() -> SchemaEstimator:
     m236.out_dtypes.append(3)
     m236.out_ranks.append(0)
     m236.out_blocks.append(-1)
+    m236.out_roles.append(0)
     m236.admit = True
     m236.out_kinds.append(1)
     m236.out_state_index.append(-1)
@@ -110699,6 +114034,7 @@ def _estimator_266() -> SchemaEstimator:
     m237.out_dtypes.append(3)
     m237.out_ranks.append(0)
     m237.out_blocks.append(-1)
+    m237.out_roles.append(0)
     m237.admit = True
     m237.out_kinds.append(1)
     m237.out_state_index.append(-1)
@@ -110798,6 +114134,7 @@ def _estimator_266() -> SchemaEstimator:
     m238.out_dtypes.append(3)
     m238.out_ranks.append(0)
     m238.out_blocks.append(-1)
+    m238.out_roles.append(0)
     m238.admit = True
     m238.out_kinds.append(1)
     m238.out_state_index.append(-1)
@@ -110898,6 +114235,7 @@ def _estimator_266() -> SchemaEstimator:
     m239.out_dtypes.append(3)
     m239.out_ranks.append(0)
     m239.out_blocks.append(-1)
+    m239.out_roles.append(0)
     m239.admit = True
     m239.out_kinds.append(1)
     m239.out_state_index.append(-1)
@@ -110970,6 +114308,7 @@ def _estimator_266() -> SchemaEstimator:
     m240.out_dtypes.append(3)
     m240.out_ranks.append(0)
     m240.out_blocks.append(-1)
+    m240.out_roles.append(0)
     m240.admit = True
     m240.out_kinds.append(1)
     m240.out_state_index.append(-1)
@@ -111094,6 +114433,7 @@ def _estimator_266() -> SchemaEstimator:
     m241.out_dtypes.append(3)
     m241.out_ranks.append(0)
     m241.out_blocks.append(-1)
+    m241.out_roles.append(0)
     m241.admit = True
     m241.out_kinds.append(1)
     m241.out_state_index.append(-1)
@@ -111194,6 +114534,7 @@ def _estimator_266() -> SchemaEstimator:
     m242.out_dtypes.append(3)
     m242.out_ranks.append(0)
     m242.out_blocks.append(-1)
+    m242.out_roles.append(0)
     m242.admit = True
     m242.out_kinds.append(1)
     m242.out_state_index.append(-1)
@@ -111557,6 +114898,7 @@ def _estimator_266() -> SchemaEstimator:
     m243.out_dtypes.append(3)
     m243.out_ranks.append(0)
     m243.out_blocks.append(-1)
+    m243.out_roles.append(0)
     m243.admit = True
     m243.out_kinds.append(1)
     m243.out_state_index.append(-1)
@@ -111669,6 +115011,7 @@ def _estimator_266() -> SchemaEstimator:
     m244.out_dtypes.append(3)
     m244.out_ranks.append(0)
     m244.out_blocks.append(-1)
+    m244.out_roles.append(0)
     m244.admit = True
     m244.out_kinds.append(1)
     m244.out_state_index.append(-1)
@@ -111690,6 +115033,8 @@ def _estimator_267() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
     e.admit = String("autograd/session_member.mojo session_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     var m0 = SchemaMethod("run", 4, 0, 256, 3, 0, 0)
     m0.query = 2000
     m0.options = 0
@@ -111715,6 +115060,7 @@ def _estimator_267() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("arrays", 0, 1631, 0, 8, False, True))
     m0.out_kinds.append(4)
@@ -111741,6 +115087,7 @@ def _estimator_267() -> SchemaEstimator:
     m1.out_dtypes.append(5)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.out_kinds.append(4)
     m1.out_state_index.append(-1)
@@ -111779,6 +115126,8 @@ def _estimator_267() -> SchemaEstimator:
     m2.out_dtypes.append(5)
     m2.out_ranks.append(-3)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.arrays.append(SchemaArray("arrays", 0, 1631, 0, 8, False, True))
     m2.out_kinds.append(4)
@@ -111847,6 +115196,7 @@ def _estimator_267() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.arrays.append(SchemaArray("arrays", 0, 1631, 0, 8, False, True))
     m3.out_kinds.append(4)
@@ -111886,6 +115236,8 @@ def _estimator_267() -> SchemaEstimator:
     m4.out_dtypes.append(5)
     m4.out_ranks.append(-3)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.arrays.append(SchemaArray("arrays", 0, 1631, 0, 8, False, True))
     m4.out_kinds.append(4)
@@ -111974,6 +115326,14 @@ def _estimator_267() -> SchemaEstimator:
     m5.out_dtypes.append(3)
     m5.out_ranks.append(0)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
+    m5.block_items.append("seeds")
+    m5.block_flags.append("")
+    m5.block_counts.append("")
     m5.admit = True
     m5.arrays.append(SchemaArray("arrays", 0, 1631, 0, 8, False, True))
     m5.out_kinds.append(4)
@@ -112072,6 +115432,14 @@ def _estimator_267() -> SchemaEstimator:
     m6.out_dtypes.append(3)
     m6.out_ranks.append(0)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
+    m6.block_items.append("seeds")
+    m6.block_flags.append("")
+    m6.block_counts.append("")
     m6.admit = True
     m6.arrays.append(SchemaArray("arrays", 0, 1631, 0, 8, False, True))
     m6.out_kinds.append(4)
@@ -112176,6 +115544,9 @@ def _estimator_267() -> SchemaEstimator:
     m7.out_dtypes.append(3)
     m7.out_ranks.append(0)
     m7.out_blocks.append(-1)
+    m7.out_roles.append(0)
+    m7.out_roles.append(0)
+    m7.out_roles.append(0)
     m7.admit = True
     m7.arrays.append(SchemaArray("arrays", 0, 1631, 0, 8, False, True))
     m7.out_kinds.append(4)
@@ -112253,6 +115624,9 @@ def _estimator_267() -> SchemaEstimator:
     m8.out_dtypes.append(3)
     m8.out_ranks.append(0)
     m8.out_blocks.append(-1)
+    m8.out_roles.append(0)
+    m8.out_roles.append(0)
+    m8.out_roles.append(0)
     m8.admit = True
     m8.arrays.append(SchemaArray("arrays", 0, 1631, 0, 8, False, True))
     m8.out_kinds.append(4)
@@ -112456,6 +115830,18 @@ def _estimator_267() -> SchemaEstimator:
     m9.out_dtypes.append(3)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
+    m9.out_roles.append(0)
+    m9.out_roles.append(0)
+    m9.out_roles.append(0)
+    m9.block_items.append("targets")
+    m9.block_flags.append("targets")
+    m9.block_counts.append("")
+    m9.block_items.append("validation")
+    m9.block_flags.append("")
+    m9.block_counts.append("validation")
+    m9.block_items.append("validation_targets")
+    m9.block_flags.append("")
+    m9.block_counts.append("")
     m9.admit = True
     m9.arrays.append(SchemaArray("arrays", 0, 1631, 0, 8, False, True))
     m9.out_kinds.append(7)
@@ -112628,6 +116014,9 @@ def _estimator_267() -> SchemaEstimator:
     m10.out_dtypes.append(3)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.out_roles.append(0)
+    m10.out_roles.append(0)
+    m10.out_roles.append(0)
     m10.admit = True
     m10.arrays.append(SchemaArray("arrays", 0, 1631, 0, 8, False, True))
     m10.out_kinds.append(7)
@@ -112751,6 +116140,7 @@ def _estimator_267() -> SchemaEstimator:
     m11.out_dtypes.append(3)
     m11.out_ranks.append(1)
     m11.out_blocks.append(-1)
+    m11.out_roles.append(0)
     m11.admit = True
     m11.out_kinds.append(3)
     m11.out_state_index.append(271)
@@ -112835,6 +116225,7 @@ def _estimator_267() -> SchemaEstimator:
     m12.out_dtypes.append(3)
     m12.out_ranks.append(1)
     m12.out_blocks.append(-1)
+    m12.out_roles.append(0)
     m12.admit = True
     m12.out_kinds.append(3)
     m12.out_state_index.append(270)
@@ -112923,6 +116314,7 @@ def _estimator_267() -> SchemaEstimator:
     m13.out_dtypes.append(3)
     m13.out_ranks.append(0)
     m13.out_blocks.append(-1)
+    m13.out_roles.append(0)
     m13.admit = True
     m13.out_kinds.append(6)
     m13.out_state_index.append(-1)
@@ -112976,6 +116368,7 @@ def _estimator_267() -> SchemaEstimator:
     m14.out_dtypes.append(3)
     m14.out_ranks.append(0)
     m14.out_blocks.append(-1)
+    m14.out_roles.append(0)
     m14.admit = True
     m14.out_kinds.append(6)
     m14.out_state_index.append(-1)
@@ -113022,6 +116415,7 @@ def _estimator_267() -> SchemaEstimator:
     m17.out_dtypes.append(5)
     m17.out_ranks.append(-3)
     m17.out_blocks.append(-1)
+    m17.out_roles.append(0)
     m17.admit = True
     m17.out_kinds.append(4)
     m17.out_state_index.append(-1)
@@ -113047,12 +116441,15 @@ def _estimator_268() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
     e.admit = String("autograd/session_member.mojo session_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     var m0 = SchemaMethod("run", 4, 0, 256, 3, 0, 0)
     m0.query = 2000
     m0.out_names.append("outputs")
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("arrays", 0, 1631, 0, 8, False, True))
     m0.arrays_named = True
@@ -113101,6 +116498,7 @@ def _estimator_268() -> SchemaEstimator:
     m3.out_dtypes.append(5)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(4)
     m3.out_state_index.append(-1)
@@ -113122,6 +116520,8 @@ def _estimator_269() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
     e.admit = String("autograd/session_member.mojo session_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     var m0 = SchemaMethod("data_bytes", 4, 0, 256, 3, 0, 0)
     m0.query = 2200
     m0.options = 0
@@ -113171,6 +116571,7 @@ def _estimator_269() -> SchemaEstimator:
     m0.out_dtypes.append(4)
     m0.out_ranks.append(1)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(4)
     m0.out_state_index.append(-1)
@@ -113204,6 +116605,8 @@ def _estimator_270() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
     e.admit = String("autograd/session_member.mojo session_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     var m0 = SchemaMethod("fit", 4, 0, 256, 3, 0, 0)
     m0.query = 2200
     m0.options = 0
@@ -113273,6 +116676,7 @@ def _estimator_270() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("targets", 0, 15, 0, 8, True, False))
     m0.arrays.append(SchemaArray("arrays", 0, 31, 0, 8, False, True))
@@ -113290,6 +116694,7 @@ def _estimator_270() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("arrays", 0, 31, 0, 8, False, True))
     m1.out_kinds.append(4)
@@ -113330,6 +116735,13 @@ def _estimator_270() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(4)
     m2.out_state_index.append(-1)
@@ -113409,6 +116821,14 @@ def _estimator_270() -> SchemaEstimator:
     m3.out_dtypes.append(5)
     m3.out_ranks.append(-3)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(4)
     m3.out_state_index.append(-1)
@@ -113478,6 +116898,7 @@ def _estimator_270() -> SchemaEstimator:
     m4.out_dtypes.append(3)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(6)
     m4.out_state_index.append(-1)
@@ -113504,6 +116925,8 @@ def _estimator_271() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(6.0)
     e.admit = String("autograd/session_member.mojo session_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     var m0 = SchemaMethod("fit", 4, 0, 256, 3, 0, 0)
     m0.query = 2200
     m0.options = 0
@@ -113573,6 +116996,7 @@ def _estimator_271() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.arrays.append(SchemaArray("targets", 0, 15, 0, 8, True, False))
     m0.arrays.append(SchemaArray("arrays", 0, 31, 0, 8, False, True))
@@ -113590,6 +117014,7 @@ def _estimator_271() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-3)
     m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
     m1.admit = True
     m1.arrays.append(SchemaArray("arrays", 0, 31, 0, 8, False, True))
     m1.out_kinds.append(4)
@@ -113638,6 +117063,15 @@ def _estimator_271() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(4)
     m2.out_state_index.append(-1)
@@ -113741,6 +117175,17 @@ def _estimator_271() -> SchemaEstimator:
     m3.out_dtypes.append(3)
     m3.out_ranks.append(0)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.admit = True
     m3.out_kinds.append(4)
     m3.out_state_index.append(-1)
@@ -113828,6 +117273,7 @@ def _estimator_271() -> SchemaEstimator:
     m4.out_dtypes.append(3)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.admit = True
     m4.out_kinds.append(6)
     m4.out_state_index.append(-1)
@@ -113848,6 +117294,7 @@ def _estimator_271() -> SchemaEstimator:
     m6.out_dtypes.append(3)
     m6.out_ranks.append(-3)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
     m6.admit = True
     m6.out_kinds.append(4)
     m6.out_state_index.append(-1)
@@ -113867,6 +117314,8 @@ def _estimator_272() -> SchemaEstimator:
     e.devices = 3
     e.modes = 3
     e.admit = String("autograd/session_member.mojo session_member_v2")
+    e.drops_values = False
+    e.tree_params = False
     # path
     var p0 = SchemaParam("path", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -113939,6 +117388,7 @@ def _estimator_272() -> SchemaEstimator:
     m0.out_dtypes.append(5)
     m0.out_ranks.append(-3)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
     m0.admit = True
     m0.out_kinds.append(4)
     m0.out_state_index.append(-1)
@@ -113970,6 +117420,7 @@ def _estimator_272() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(1)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.admit = True
     m2.out_kinds.append(2)
     m2.out_state_index.append(-1)
@@ -114003,6 +117454,8 @@ def _estimator_273() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
+    e.drops_values = False
+    e.tree_params = False
     # program
     var p0 = SchemaParam("program", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -114024,6 +117477,8 @@ def _estimator_274() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # estimator
     var p0 = SchemaParam("estimator", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -114063,9 +117518,11 @@ def _estimator_274() -> SchemaEstimator:
     p1.element_text = String(SCHEMA_TEXT_PARALLELFORESTPREDICTOR_DEVICES_ELEMENT)
     e.params.append(p1^)
     var m0 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m0.shape_form = 1
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
@@ -114086,6 +117543,8 @@ def _estimator_275() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # estimator
     var p0 = SchemaParam("estimator", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -114239,6 +117698,10 @@ def _estimator_275() -> SchemaEstimator:
     m0.out_dtypes.append(1)
     m0.out_ranks.append(-2)
     m0.out_blocks.append(66)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     m0.size_rule = -1
     e.methods.append(m0^)
@@ -114255,6 +117718,8 @@ def _estimator_276() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     # estimator
     var p0 = SchemaParam("estimator", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -114366,13 +117831,17 @@ def _estimator_276() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(2)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var a0 = SchemaAttribute("last_shards_", 0, 67, 0, 2, 3)
@@ -114388,6 +117857,8 @@ def _estimator_277() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
+    e.drops_values = False
+    e.tree_params = False
     var m0 = SchemaMethod("search", 4, 0, 1, 1, 0, 0)
     m0.query = 5
     m0.out_names.append("distances")
@@ -114398,6 +117869,8 @@ def _estimator_277() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(2)
     m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     m0.size_rule = -1
     e.methods.append(m0^)
@@ -114415,6 +117888,8 @@ def _estimator_278() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
     e.constructs = 277
+    e.drops_values = False
+    e.tree_params = False
     # index
     var p0 = SchemaParam("index", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -114467,6 +117942,8 @@ def _estimator_279() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(5)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -114556,6 +118033,8 @@ def _estimator_279() -> SchemaEstimator:
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p6^)
     var m0 = SchemaMethod("fit", 3, 0, 6147, 0, -1, 0)
+    m0.alias_names.append("Y")
+    m0.alias_targets.append("y")
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 4097, 1, 0, 0)
@@ -114569,6 +118048,7 @@ def _estimator_279() -> SchemaEstimator:
     m1_p0.stage = SCHEMA_STAGE_CALL
     m1_p0.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p0^)
+    m1.shape_form = 3
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("transform", 9, 0, 6147, 1, 0, 0)
@@ -114590,6 +118070,10 @@ def _estimator_279() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(2)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.alias_names.append("Y")
+    m2.alias_targets.append("y")
     m2.sparse_rule = 3
     m2.second_in_weights = True
     e.methods.append(m2^)
@@ -114602,6 +118086,10 @@ def _estimator_279() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(2)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.alias_names.append("Y")
+    m3.alias_targets.append("y")
     m3.sparse_rule = 3
     m3.second_in_weights = True
     e.methods.append(m3^)
@@ -114618,6 +118106,8 @@ def _estimator_279() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(2)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
     m5.sparse_rule = 3
     m5.second_in_weights = True
     e.methods.append(m5^)
@@ -114673,6 +118163,8 @@ def _estimator_280() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(4)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # algorithm
     var p0 = SchemaParam("algorithm", SCHEMA_ENUM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("nipals"))
@@ -114796,6 +118288,7 @@ def _estimator_280() -> SchemaEstimator:
     m1_p0.stage = SCHEMA_STAGE_CALL
     m1_p0.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p0^)
+    m1.shape_form = 3
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("transform", 9, 0, 2051, 1, 0, 0)
@@ -114817,6 +118310,10 @@ def _estimator_280() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(2)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.alias_names.append("Y")
+    m2.alias_targets.append("y")
     m2.sparse_rule = 0
     m2.second_in_weights = True
     e.methods.append(m2^)
@@ -114829,6 +118326,10 @@ def _estimator_280() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(2)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.alias_names.append("Y")
+    m3.alias_targets.append("y")
     m3.sparse_rule = 0
     m3.second_in_weights = True
     e.methods.append(m3^)
@@ -114845,6 +118346,8 @@ def _estimator_280() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(2)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.second_in_weights = True
     e.methods.append(m5^)
@@ -114898,6 +118401,8 @@ def _estimator_281() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.fixed_index.append(5)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -115001,6 +118506,7 @@ def _estimator_281() -> SchemaEstimator:
     m1_p0.stage = SCHEMA_STAGE_CALL
     m1_p0.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p0^)
+    m1.shape_form = 3
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("transform", 9, 0, 2051, 1, 0, 0)
@@ -115022,6 +118528,10 @@ def _estimator_281() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(2)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
+    m2.alias_names.append("Y")
+    m2.alias_targets.append("y")
     m2.sparse_rule = 0
     m2.second_in_weights = True
     e.methods.append(m2^)
@@ -115034,6 +118544,10 @@ def _estimator_281() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(2)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
+    m3.alias_names.append("Y")
+    m3.alias_targets.append("y")
     m3.sparse_rule = 0
     m3.second_in_weights = True
     e.methods.append(m3^)
@@ -115050,6 +118564,8 @@ def _estimator_281() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(2)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.second_in_weights = True
     e.methods.append(m5^)
@@ -115105,6 +118621,8 @@ def _estimator_282() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.route_words.append(6)
     e.route_words.append(8)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -115212,9 +118730,11 @@ def _estimator_282() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -115254,6 +118774,8 @@ def _estimator_283() -> SchemaEstimator:
     e.fixed_index.append(2)
     e.fixed_value.append(1.0)
     e.route_words.append(2)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -115294,9 +118816,11 @@ def _estimator_283() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -115333,6 +118857,8 @@ def _estimator_284() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -115383,9 +118909,11 @@ def _estimator_284() -> SchemaEstimator:
     m1_p0.stage = SCHEMA_STAGE_CALL
     m1_p0.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p0^)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -115416,6 +118944,8 @@ def _estimator_285() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -115474,9 +119004,11 @@ def _estimator_285() -> SchemaEstimator:
     m1_p0.stage = SCHEMA_STAGE_CALL
     m1_p0.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p0^)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -115507,6 +119039,8 @@ def _estimator_286() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -115608,9 +119142,11 @@ def _estimator_286() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -115651,6 +119187,8 @@ def _estimator_287() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.route_words.append(6)
     e.route_words.append(7)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_BELOW_ROWS, 2)
     e.conds.append(c0^)
     # device
@@ -115760,12 +119298,15 @@ def _estimator_287() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 1, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -115817,6 +119358,8 @@ def _estimator_288() -> SchemaEstimator:
     e.route_words.append(4)
     e.route_words.append(5)
     e.route_words.append(7)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -115874,12 +119417,15 @@ def _estimator_288() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 1, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -115921,6 +119467,8 @@ def _estimator_289() -> SchemaEstimator:
     e.route_words.append(4)
     e.route_words.append(5)
     e.route_words.append(9)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 1)
     c0.texts.append("constant")
     e.conds.append(c0^)
@@ -116034,9 +119582,11 @@ def _estimator_289() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -116079,6 +119629,8 @@ def _estimator_290() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.route_words.append(6)
     e.route_words.append(7)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 3)
     c0.texts.append("quantile")
     e.conds.append(c0^)
@@ -116246,12 +119798,15 @@ def _estimator_290() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 9, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 1, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -116302,6 +119857,8 @@ def _estimator_291() -> SchemaEstimator:
     e.route_words.append(8)
     e.route_words.append(9)
     e.route_words.append(10)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 7)
     c0.texts.append("uniform")
     c0.texts.append("quantile")
@@ -116484,9 +120041,11 @@ def _estimator_291() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 9, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -116541,6 +120100,8 @@ def _estimator_292() -> SchemaEstimator:
     e.route_words.append(1)
     e.route_words.append(2)
     e.route_words.append(3)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 3)
     c0.texts.append("use_encoded_value")
     e.conds.append(c0^)
@@ -116771,12 +120332,15 @@ def _estimator_292() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 1, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -116829,6 +120393,8 @@ def _estimator_293() -> SchemaEstimator:
     e.route_words.append(1)
     e.route_words.append(2)
     e.route_words.append(3)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_NOT_NONE, 1)
     e.conds.append(c0^)
     var c1 = SchemaCond(SCHEMA_COND_NOT_NONE, 2)
@@ -117011,12 +120577,15 @@ def _estimator_293() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 1, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -117042,6 +120611,8 @@ def _estimator_293() -> SchemaEstimator:
     a2.list_step = 2
     e.attributes.append(a2^)
     var a3 = SchemaAttribute("drop_idx_", 0, 79, 0, 1, 3)
+    a3.has_none_sentinel = True
+    a3.none_sentinel = -1
     e.attributes.append(a3^)
     return e^
 
@@ -117079,6 +120650,8 @@ def _estimator_294() -> SchemaEstimator:
     e.y_by_param = 2
     e.y_labels_spellings.append("binary")
     e.y_labels_spellings.append("multiclass")
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -117213,9 +120786,11 @@ def _estimator_294() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 3, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -117271,6 +120846,8 @@ def _estimator_295() -> SchemaEstimator:
     e.fixed_index.append(4)
     e.fixed_value.append(1.0)
     e.route_words.append(4)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -117311,11 +120888,13 @@ def _estimator_295() -> SchemaEstimator:
     m0.sparse_output = 1
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 1
     m1.sparse_form = 1
     m1.sparse_output = 1
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 1
     m2.sparse_form = 1
     m2.sparse_output = 1
@@ -117355,6 +120934,8 @@ def _estimator_296() -> SchemaEstimator:
     e.fixed_index.append(4)
     e.fixed_value.append(1.0)
     e.route_words.append(4)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -117397,16 +120978,19 @@ def _estimator_296() -> SchemaEstimator:
     m0.sparse_output = 1
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 1
     m1.sparse_form = 1
     m1.sparse_output = 1
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 1
     m2.sparse_form = 1
     m2.sparse_output = 1
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 4097, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 1
     m3.sparse_form = 1
     m3.sparse_output = 1
@@ -117446,6 +121030,8 @@ def _estimator_297() -> SchemaEstimator:
     e.fixed_index.append(7)
     e.fixed_value.append(0.0)
     e.route_words.append(6)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_TRUTHY, 2)
     e.conds.append(c0^)
     # device
@@ -117530,11 +121116,13 @@ def _estimator_297() -> SchemaEstimator:
     m0.sparse_output = 1
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 1
     m1.sparse_form = 1
     m1.sparse_output = 1
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 1
     m2.sparse_form = 1
     m2.sparse_output = 1
@@ -117574,6 +121162,8 @@ def _estimator_298() -> SchemaEstimator:
     e.fixed_index.append(4)
     e.fixed_value.append(1.0)
     e.route_words.append(4)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -117623,11 +121213,13 @@ def _estimator_298() -> SchemaEstimator:
     m0.sparse_output = 1
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 1
     m1.sparse_form = 1
     m1.sparse_output = 1
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 1
     m2.sparse_form = 1
     m2.sparse_output = 1
@@ -117673,6 +121265,8 @@ def _estimator_299() -> SchemaEstimator:
     e.fixed_index.append(1)
     e.fixed_value.append(1.0)
     e.route_words.append(1)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -117691,10 +121285,12 @@ def _estimator_299() -> SchemaEstimator:
     m0.sparse_form = 1
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 4099, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 1
     m1.sparse_form = 1
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 6147, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 1
     m2.sparse_form = 1
     e.methods.append(m2^)
@@ -117742,6 +121338,8 @@ def _estimator_300() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.route_words.append(10)
     e.classes_option = 0
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_NONE, 2)
     e.conds.append(c0^)
     var c1 = SchemaCond(SCHEMA_COND_IN, 1)
@@ -117914,11 +121512,13 @@ def _estimator_300() -> SchemaEstimator:
     m0.sparse_form = 1
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 1
     m1.sparse_form = 1
     m1.sparse_output = 2
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 6167, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 1
     m2.sparse_form = 1
     m2.sparse_output = 2
@@ -117994,6 +121594,8 @@ def _estimator_301() -> SchemaEstimator:
     e.route_words.append(1)
     e.route_words.append(2)
     e.route_words.append(3)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -118010,10 +121612,13 @@ def _estimator_301() -> SchemaEstimator:
     var m0 = SchemaMethod("fit", 3, 0, 278, 0, -1, 0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 278, 1, 2, 0)
+    m1.shape_form = 1
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 278, 1, 2, 0)
+    m2.shape_form = 1
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 262, 1, -1, 0)
+    m3.shape_form = 1
     e.methods.append(m3^)
     var a0 = SchemaAttribute("numeric_mode_", 19, 0, 0, 0, 5)
     e.attributes.append(a0^)
@@ -118042,6 +121647,8 @@ def _estimator_302() -> SchemaEstimator:
     e.route_words.append(2)
     e.route_words.append(3)
     e.fit_options = 2
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_GE_PARAM, 2)
     c0.other = 3
     e.conds.append(c0^)
@@ -118103,8 +121710,10 @@ def _estimator_302() -> SchemaEstimator:
     var m0 = SchemaMethod("fit", 3, 0, 278, 0, -1, 0)
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 278, 1, 2, 0)
+    m1.shape_form = 2
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 278, 1, 2, 0)
+    m2.shape_form = 2
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 1, 1, -1, 0)
     m3.options = 2
@@ -118122,6 +121731,7 @@ def _estimator_302() -> SchemaEstimator:
     m3_p0.value_stage = SCHEMA_STAGE_CALL
     m3_p0.text_read = 2
     m3.params.append(m3_p0^)
+    m3.shape_form = 1
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var a0 = SchemaAttribute("numeric_mode_", 19, 0, 0, 0, 5)
@@ -118154,6 +121764,8 @@ def _estimator_303() -> SchemaEstimator:
     e.route_words.append(1)
     e.route_words.append(2)
     e.route_words.append(3)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -118193,9 +121805,11 @@ def _estimator_303() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 23, 1, 2, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 23, 1, 2, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 1, 3, 2, 1)
@@ -118207,6 +121821,8 @@ def _estimator_303() -> SchemaEstimator:
     m3.out_dtypes.append(3)
     m3.out_ranks.append(1)
     m3.out_blocks.append(85)
+    m3.out_roles.append(1)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var a0 = SchemaAttribute("numeric_mode_", 19, 0, 0, 0, 5)
@@ -118226,6 +121842,8 @@ def _estimator_304() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(19.0)
     e.aux_lent = True
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -118406,6 +122024,7 @@ def _estimator_304() -> SchemaEstimator:
     m0.sparse_form = 1
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_predict", 3, 4, 4097, 1, 2, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 1
     m1.sparse_form = 1
     e.methods.append(m1^)
@@ -118450,6 +122069,8 @@ def _estimator_305() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # seed
     var p0 = SchemaParam("seed", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
@@ -118540,6 +122161,8 @@ def _estimator_305() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(65)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("uniform", 9, 0, 256, 3, 0, 0)
@@ -118601,6 +122224,8 @@ def _estimator_305() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(65)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.size_rule = -1
     e.methods.append(m1^)
     var m2 = SchemaMethod("normal", 9, 0, 256, 3, 0, 0)
@@ -118662,6 +122287,8 @@ def _estimator_305() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(1)
     m2.out_blocks.append(65)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
     var m3 = SchemaMethod("standard_normal", 9, 0, 256, 3, 0, 0)
@@ -118695,6 +122322,8 @@ def _estimator_305() -> SchemaEstimator:
     m3.out_dtypes.append(3)
     m3.out_ranks.append(1)
     m3.out_blocks.append(65)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.size_rule = -1
     e.methods.append(m3^)
     var m4 = SchemaMethod("exponential", 9, 0, 256, 3, 0, 0)
@@ -118742,6 +122371,8 @@ def _estimator_305() -> SchemaEstimator:
     m4.out_dtypes.append(3)
     m4.out_ranks.append(1)
     m4.out_blocks.append(65)
+    m4.out_roles.append(0)
+    m4.out_roles.append(0)
     m4.size_rule = -1
     e.methods.append(m4^)
     var m5 = SchemaMethod("standard_exponential", 9, 0, 256, 3, 0, 0)
@@ -118775,6 +122406,8 @@ def _estimator_305() -> SchemaEstimator:
     m5.out_dtypes.append(3)
     m5.out_ranks.append(1)
     m5.out_blocks.append(65)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
     m5.size_rule = -1
     e.methods.append(m5^)
     var m6 = SchemaMethod("gamma", 9, 0, 256, 3, 0, 0)
@@ -118837,6 +122470,8 @@ def _estimator_305() -> SchemaEstimator:
     m6.out_dtypes.append(3)
     m6.out_ranks.append(1)
     m6.out_blocks.append(65)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
     m6.size_rule = -1
     e.methods.append(m6^)
     var m7 = SchemaMethod("standard_gamma", 9, 0, 256, 3, 0, 0)
@@ -118885,6 +122520,8 @@ def _estimator_305() -> SchemaEstimator:
     m7.out_dtypes.append(3)
     m7.out_ranks.append(1)
     m7.out_blocks.append(65)
+    m7.out_roles.append(0)
+    m7.out_roles.append(0)
     m7.size_rule = -1
     e.methods.append(m7^)
     var m8 = SchemaMethod("integers", 9, 0, 256, 3, 3, 0)
@@ -118976,6 +122613,8 @@ def _estimator_305() -> SchemaEstimator:
     m8.out_dtypes.append(3)
     m8.out_ranks.append(1)
     m8.out_blocks.append(65)
+    m8.out_roles.append(0)
+    m8.out_roles.append(0)
     m8.size_rule = -1
     e.methods.append(m8^)
     var m9 = SchemaMethod("permutation", 9, 0, 256, 3, 3, 0)
@@ -119005,6 +122644,8 @@ def _estimator_305() -> SchemaEstimator:
     m9.out_dtypes.append(3)
     m9.out_ranks.append(1)
     m9.out_blocks.append(65)
+    m9.out_roles.append(0)
+    m9.out_roles.append(0)
     m9.size_rule = -1
     e.methods.append(m9^)
     var m10 = SchemaMethod("state_dict", 9, 0, 256, 3, 3, 0)
@@ -119021,6 +122662,9 @@ def _estimator_305() -> SchemaEstimator:
     m10.out_dtypes.append(3)
     m10.out_ranks.append(1)
     m10.out_blocks.append(69)
+    m10.out_roles.append(0)
+    m10.out_roles.append(0)
+    m10.out_roles.append(0)
     m10.size_rule = -1
     e.methods.append(m10^)
     var m11 = SchemaMethod("load_state_dict", 9, 0, 256, 3, 3, 0)
@@ -119046,6 +122690,7 @@ def _estimator_305() -> SchemaEstimator:
     m11.out_dtypes.append(3)
     m11.out_ranks.append(1)
     m11.out_blocks.append(69)
+    m11.out_roles.append(0)
     m11.size_rule = -1
     e.methods.append(m11^)
     return e^
@@ -119059,6 +122704,8 @@ def _estimator_306() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # d
     var p0 = SchemaParam("d", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -119174,6 +122821,7 @@ def _estimator_306() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(2)
     m0.out_blocks.append(70)
+    m0.out_roles.append(0)
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("random_base2", 9, 0, 256, 3, 0, 0)
@@ -119199,6 +122847,7 @@ def _estimator_306() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(2)
     m1.out_blocks.append(70)
+    m1.out_roles.append(0)
     m1.size_rule = -1
     e.methods.append(m1^)
     var m2 = SchemaMethod("reset", 9, 0, 256, 3, 3, 0)
@@ -119207,6 +122856,7 @@ def _estimator_306() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(1)
     m2.out_blocks.append(71)
+    m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
     var m3 = SchemaMethod("fast_forward", 9, 0, 256, 3, 3, 0)
@@ -119232,6 +122882,7 @@ def _estimator_306() -> SchemaEstimator:
     m3.out_dtypes.append(3)
     m3.out_ranks.append(1)
     m3.out_blocks.append(71)
+    m3.out_roles.append(0)
     m3.size_rule = -1
     e.methods.append(m3^)
     var a0 = SchemaAttribute("num_generated", 2, 4, 0, 0, 1)
@@ -119248,6 +122899,8 @@ def _estimator_307() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # d
     var p0 = SchemaParam("d", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -119343,6 +122996,7 @@ def _estimator_307() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(2)
     m0.out_blocks.append(70)
+    m0.out_roles.append(0)
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("reset", 9, 0, 256, 3, 3, 0)
@@ -119351,6 +123005,7 @@ def _estimator_307() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(71)
+    m1.out_roles.append(0)
     m1.size_rule = -1
     e.methods.append(m1^)
     var m2 = SchemaMethod("fast_forward", 9, 0, 256, 3, 3, 0)
@@ -119376,6 +123031,7 @@ def _estimator_307() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(1)
     m2.out_blocks.append(71)
+    m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
     var a0 = SchemaAttribute("num_generated", 2, 4, 0, 0, 1)
@@ -119401,6 +123057,8 @@ def _estimator_308() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(5)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # copy
     var p0 = SchemaParam("copy", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
@@ -119488,9 +123146,11 @@ def _estimator_308() -> SchemaEstimator:
     m1_p0.stage = SCHEMA_STAGE_CALL
     m1_p0.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p0^)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 9, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 1, 1, 0, 0)
@@ -119507,6 +123167,7 @@ def _estimator_308() -> SchemaEstimator:
     m3_p0.stage = SCHEMA_STAGE_CALL
     m3_p0.value_stage = SCHEMA_STAGE_CALL
     m3.params.append(m3_p0^)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("partial_fit", 11, 0, 9, 0, -1, 0)
@@ -119560,6 +123221,8 @@ def _estimator_309() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(5)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # copy
     var p0 = SchemaParam("copy", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
@@ -119640,12 +123303,15 @@ def _estimator_309() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 1, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("partial_fit", 11, 0, 1, 0, -1, 0)
@@ -119707,6 +123373,8 @@ def _estimator_310() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(5)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # copy
     var p0 = SchemaParam("copy", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
@@ -119796,9 +123464,11 @@ def _estimator_310() -> SchemaEstimator:
     m1_p0.stage = SCHEMA_STAGE_CALL
     m1_p0.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p0^)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 9, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 1, 1, 0, 0)
@@ -119815,6 +123485,7 @@ def _estimator_310() -> SchemaEstimator:
     m3_p0.stage = SCHEMA_STAGE_CALL
     m3_p0.value_stage = SCHEMA_STAGE_CALL
     m3.params.append(m3_p0^)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("partial_fit", 11, 0, 9, 0, -1, 0)
@@ -119868,6 +123539,8 @@ def _estimator_311() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(5)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # copy
     var p0 = SchemaParam("copy", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
@@ -119950,12 +123623,15 @@ def _estimator_311() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 1, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("partial_fit", 11, 0, 1, 0, -1, 0)
@@ -120008,6 +123684,8 @@ def _estimator_312() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(24.0)
+    e.drops_values = False
+    e.tree_params = False
     # score_func
     var p0 = SchemaParam("score_func", SCHEMA_ENUM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -120357,6 +124035,8 @@ def _estimator_313() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.route_words.append(2)
     e.route_words.append(3)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -120388,9 +124068,11 @@ def _estimator_313() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("get_support", 4, 0, 256, 3, 4, 0)
@@ -120408,6 +124090,7 @@ def _estimator_313() -> SchemaEstimator:
     m3.out_dtypes.append(4)
     m3.out_ranks.append(-2)
     m3.out_blocks.append(67)
+    m3.out_roles.append(0)
     m3.size_rule = -1
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -120455,6 +124138,8 @@ def _estimator_314() -> SchemaEstimator:
     e.y_labels_spellings.append("f_classif")
     e.y_labels_spellings.append("chi2")
     e.y_labels_spellings.append("mutual_info_classif")
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -120527,9 +124212,11 @@ def _estimator_314() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 2051, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("get_support", 4, 0, 256, 3, 4, 0)
@@ -120547,6 +124234,7 @@ def _estimator_314() -> SchemaEstimator:
     m3.out_dtypes.append(4)
     m3.out_ranks.append(-2)
     m3.out_blocks.append(67)
+    m3.out_roles.append(0)
     m3.size_rule = -1
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -120595,6 +124283,8 @@ def _estimator_315() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(18)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -120908,6 +124598,8 @@ def _estimator_315() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(2)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_proba", 5, 0, 1, 1, 1, 0)
@@ -120927,6 +124619,7 @@ def _estimator_315() -> SchemaEstimator:
     m3_p0.stage = SCHEMA_STAGE_CALL
     m3_p0.value_stage = SCHEMA_STAGE_CALL
     m3.params.append(m3_p0^)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict", 4, 0, 1, 1, 3, 0)
@@ -120946,6 +124639,7 @@ def _estimator_315() -> SchemaEstimator:
     m4_p0.stage = SCHEMA_STAGE_CALL
     m4_p0.value_stage = SCHEMA_STAGE_CALL
     m4.params.append(m4_p0^)
+    m4.shape_form = 1
     m4.sparse_rule = 0
     e.methods.append(m4^)
     var m5 = SchemaMethod("decode", 4, 0, 1, 2, 1, 0)
@@ -121003,6 +124697,8 @@ def _estimator_315() -> SchemaEstimator:
     m5.out_dtypes.append(3)
     m5.out_ranks.append(1)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -121040,6 +124736,8 @@ def _estimator_316() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(6)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -121417,6 +125115,8 @@ def _estimator_316() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(2)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_proba", 5, 0, 1, 1, 1, 0)
@@ -121436,6 +125136,7 @@ def _estimator_316() -> SchemaEstimator:
     m3_p0.stage = SCHEMA_STAGE_CALL
     m3_p0.value_stage = SCHEMA_STAGE_CALL
     m3.params.append(m3_p0^)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict", 4, 0, 1, 1, 3, 0)
@@ -121455,6 +125156,7 @@ def _estimator_316() -> SchemaEstimator:
     m4_p0.stage = SCHEMA_STAGE_CALL
     m4_p0.value_stage = SCHEMA_STAGE_CALL
     m4.params.append(m4_p0^)
+    m4.shape_form = 1
     m4.sparse_rule = 0
     e.methods.append(m4^)
     var m5 = SchemaMethod("decode", 4, 0, 1, 2, 1, 0)
@@ -121512,6 +125214,8 @@ def _estimator_316() -> SchemaEstimator:
     m5.out_dtypes.append(3)
     m5.out_ranks.append(1)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -121548,6 +125252,8 @@ def _estimator_317() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -121719,6 +125425,8 @@ def _estimator_318() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     # sigmaX
     var p0 = SchemaParam("sigmaX", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
@@ -121787,6 +125495,8 @@ def _estimator_319() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
+    e.drops_values = False
+    e.tree_params = False
     # F
     var p0 = SchemaParam("F", SCHEMA_ARRAY)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -121876,6 +125586,8 @@ def _estimator_320() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
+    e.drops_values = False
+    e.tree_params = False
     # mu
     var p0 = SchemaParam("mu", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, -1.02, String(""))
@@ -121929,6 +125641,8 @@ def _estimator_321() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(6.0)
+    e.drops_values = False
+    e.tree_params = False
     # sigmaX
     var p0 = SchemaParam("sigmaX", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.001, String(""))
@@ -122030,6 +125744,8 @@ def _estimator_322() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(7.0)
+    e.drops_values = False
+    e.tree_params = False
     # transition
     var p0 = SchemaParam("transition", SCHEMA_PROGRAM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -122085,6 +125801,8 @@ def _estimator_323() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.fit_options = 23
     e.call_options = 11
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_TRUTHY, 7)
     e.conds.append(c0^)
     var c1 = SchemaCond(SCHEMA_COND_NONE, 22)
@@ -122810,6 +126528,7 @@ def _estimator_323() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_CALL
     m2_p2.value_stage = SCHEMA_STAGE_CALL
     m2.params.append(m2_p2^)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 7, 0, 523, 2, 1, 0)
@@ -122876,6 +126595,7 @@ def _estimator_323() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(-2)
     m4.out_blocks.append(73)
+    m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -122933,6 +126653,9 @@ def _estimator_323() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(-2)
     m5.out_blocks.append(76)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -122942,6 +126665,7 @@ def _estimator_323() -> SchemaEstimator:
     m6.out_dtypes.append(0)
     m6.out_ranks.append(-2)
     m6.out_blocks.append(64)
+    m6.out_roles.append(0)
     m6.size_rule = -1
     e.methods.append(m6^)
     var m7 = SchemaMethod("load_state_dict", 4, 0, 256, 0, -1, 0)
@@ -122984,6 +126708,8 @@ def _estimator_324() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.fit_options = 24
     e.call_options = 11
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_TRUTHY, 7)
     e.conds.append(c0^)
     var c1 = SchemaCond(SCHEMA_COND_NONE, 22)
@@ -123716,6 +127442,7 @@ def _estimator_324() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_CALL
     m2_p2.value_stage = SCHEMA_STAGE_CALL
     m2.params.append(m2_p2^)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_proba", 5, 0, 513, 1, 0, 0)
@@ -123759,6 +127486,7 @@ def _estimator_324() -> SchemaEstimator:
     m3_p2.stage = SCHEMA_STAGE_CALL
     m3_p2.value_stage = SCHEMA_STAGE_CALL
     m3.params.append(m3_p2^)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("score", 7, 0, 543, 2, 1, 0)
@@ -123826,6 +127554,7 @@ def _estimator_324() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(-2)
     m5.out_blocks.append(73)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -123883,6 +127612,9 @@ def _estimator_324() -> SchemaEstimator:
     m6.out_dtypes.append(0)
     m6.out_ranks.append(-2)
     m6.out_blocks.append(76)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
     m6.sparse_rule = 0
     m6.size_rule = -1
     e.methods.append(m6^)
@@ -123892,6 +127624,7 @@ def _estimator_324() -> SchemaEstimator:
     m7.out_dtypes.append(0)
     m7.out_ranks.append(-2)
     m7.out_blocks.append(64)
+    m7.out_roles.append(0)
     m7.size_rule = -1
     e.methods.append(m7^)
     var m8 = SchemaMethod("load_state_dict", 4, 0, 256, 0, -1, 0)
@@ -123936,6 +127669,8 @@ def _estimator_325() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.fit_options = 23
     e.call_options = 11
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_TRUTHY, 7)
     e.conds.append(c0^)
     var c1 = SchemaCond(SCHEMA_COND_NONE, 22)
@@ -124661,6 +128396,7 @@ def _estimator_325() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_CALL
     m2_p2.value_stage = SCHEMA_STAGE_CALL
     m2.params.append(m2_p2^)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 7, 0, 523, 2, 1, 0)
@@ -124727,6 +128463,7 @@ def _estimator_325() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(-2)
     m4.out_blocks.append(73)
+    m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -124784,6 +128521,9 @@ def _estimator_325() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(-2)
     m5.out_blocks.append(76)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -124793,6 +128533,7 @@ def _estimator_325() -> SchemaEstimator:
     m6.out_dtypes.append(0)
     m6.out_ranks.append(-2)
     m6.out_blocks.append(64)
+    m6.out_roles.append(0)
     m6.size_rule = -1
     e.methods.append(m6^)
     var m7 = SchemaMethod("load_state_dict", 4, 0, 256, 0, -1, 0)
@@ -124835,6 +128576,8 @@ def _estimator_326() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.fit_options = 24
     e.call_options = 11
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_TRUTHY, 7)
     e.conds.append(c0^)
     var c1 = SchemaCond(SCHEMA_COND_NONE, 22)
@@ -125567,6 +129310,7 @@ def _estimator_326() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_CALL
     m2_p2.value_stage = SCHEMA_STAGE_CALL
     m2.params.append(m2_p2^)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_proba", 5, 0, 513, 1, 0, 0)
@@ -125610,6 +129354,7 @@ def _estimator_326() -> SchemaEstimator:
     m3_p2.stage = SCHEMA_STAGE_CALL
     m3_p2.value_stage = SCHEMA_STAGE_CALL
     m3.params.append(m3_p2^)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("score", 7, 0, 543, 2, 1, 0)
@@ -125677,6 +129422,7 @@ def _estimator_326() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(-2)
     m5.out_blocks.append(73)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -125734,6 +129480,9 @@ def _estimator_326() -> SchemaEstimator:
     m6.out_dtypes.append(0)
     m6.out_ranks.append(-2)
     m6.out_blocks.append(76)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
     m6.sparse_rule = 0
     m6.size_rule = -1
     e.methods.append(m6^)
@@ -125743,6 +129492,7 @@ def _estimator_326() -> SchemaEstimator:
     m7.out_dtypes.append(0)
     m7.out_ranks.append(-2)
     m7.out_blocks.append(64)
+    m7.out_roles.append(0)
     m7.size_rule = -1
     e.methods.append(m7^)
     var m8 = SchemaMethod("load_state_dict", 4, 0, 256, 0, -1, 0)
@@ -125785,6 +129535,8 @@ def _estimator_327() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.fit_options = 23
     e.call_options = 11
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_TRUTHY, 7)
     e.conds.append(c0^)
     var c1 = SchemaCond(SCHEMA_COND_NONE, 22)
@@ -126521,6 +130273,7 @@ def _estimator_327() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_CALL
     m2_p2.value_stage = SCHEMA_STAGE_CALL
     m2.params.append(m2_p2^)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 7, 0, 523, 2, 1, 0)
@@ -126587,6 +130340,7 @@ def _estimator_327() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(-2)
     m4.out_blocks.append(73)
+    m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -126644,6 +130398,9 @@ def _estimator_327() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(-2)
     m5.out_blocks.append(76)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -126653,6 +130410,7 @@ def _estimator_327() -> SchemaEstimator:
     m6.out_dtypes.append(0)
     m6.out_ranks.append(-2)
     m6.out_blocks.append(64)
+    m6.out_roles.append(0)
     m6.size_rule = -1
     e.methods.append(m6^)
     var m7 = SchemaMethod("load_state_dict", 4, 0, 256, 0, -1, 0)
@@ -126693,6 +130451,8 @@ def _estimator_328() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.fit_options = 24
     e.call_options = 11
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_TRUTHY, 7)
     e.conds.append(c0^)
     var c1 = SchemaCond(SCHEMA_COND_NONE, 22)
@@ -127436,6 +131196,7 @@ def _estimator_328() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_CALL
     m2_p2.value_stage = SCHEMA_STAGE_CALL
     m2.params.append(m2_p2^)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_proba", 5, 0, 513, 1, 0, 0)
@@ -127479,6 +131240,7 @@ def _estimator_328() -> SchemaEstimator:
     m3_p2.stage = SCHEMA_STAGE_CALL
     m3_p2.value_stage = SCHEMA_STAGE_CALL
     m3.params.append(m3_p2^)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("score", 7, 0, 543, 2, 1, 0)
@@ -127546,6 +131308,7 @@ def _estimator_328() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(-2)
     m5.out_blocks.append(73)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -127603,6 +131366,9 @@ def _estimator_328() -> SchemaEstimator:
     m6.out_dtypes.append(0)
     m6.out_ranks.append(-2)
     m6.out_blocks.append(76)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
     m6.sparse_rule = 0
     m6.size_rule = -1
     e.methods.append(m6^)
@@ -127612,6 +131378,7 @@ def _estimator_328() -> SchemaEstimator:
     m7.out_dtypes.append(0)
     m7.out_ranks.append(-2)
     m7.out_blocks.append(64)
+    m7.out_roles.append(0)
     m7.size_rule = -1
     e.methods.append(m7^)
     var m8 = SchemaMethod("load_state_dict", 4, 0, 256, 0, -1, 0)
@@ -127653,6 +131420,8 @@ def _estimator_329() -> SchemaEstimator:
     e.fixed_value.append(2.0)
     e.fixed_index.append(10)
     e.fixed_value.append(-1.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 6)
     c0.texts.append("constant")
     c0.texts.append("invscaling")
@@ -128037,12 +131806,15 @@ def _estimator_329() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("decision_function", 6, 0, 1, 1, 0, 0)
+    m1.shape_form = 3
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
@@ -128076,6 +131848,8 @@ def _estimator_330() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(10)
     e.fixed_value.append(-1.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 6)
     c0.texts.append("constant")
     c0.texts.append("invscaling")
@@ -128421,6 +132195,7 @@ def _estimator_330() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 3, 2, 1, 0)
@@ -128462,6 +132237,8 @@ def _estimator_331() -> SchemaEstimator:
     e.fixed_value.append(0.5)
     e.fixed_index.append(16)
     e.fixed_value.append(0.1)
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -128740,9 +132517,11 @@ def _estimator_331() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("decision_function", 6, 0, 1, 1, 0, 0)
+    m1.shape_form = 3
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
@@ -128790,6 +132569,8 @@ def _estimator_332() -> SchemaEstimator:
     e.fixed_value.append(0.5)
     e.fixed_index.append(16)
     e.fixed_value.append(0.1)
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -129050,9 +132831,11 @@ def _estimator_332() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("decision_function", 6, 0, 1, 1, 0, 0)
+    m1.shape_form = 3
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
@@ -129098,6 +132881,8 @@ def _estimator_333() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(15)
     e.fixed_value.append(0.5)
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -129335,6 +133120,7 @@ def _estimator_333() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 3, 2, 1, 0)
@@ -129378,6 +133164,8 @@ def _estimator_334() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.fixed_index.append(16)
     e.fixed_value.append(0.1)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 4)
     c0.texts.append("pa1")
     e.conds.append(c0^)
@@ -129615,12 +133403,15 @@ def _estimator_334() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("decision_function", 6, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score_samples", 13, 0, 1, 1, 0, 0)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict", 4, 0, 1, 1, 2, 0)
+    m3.shape_form = 1
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var a0 = SchemaAttribute("coef_", 0, 1, 0, 1, 0)
@@ -129646,6 +133437,8 @@ def _estimator_335() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -129763,6 +133556,7 @@ def _estimator_335() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(65)
+    m1.out_roles.append(0)
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_predict", 3, 4, 1, 3, 3, 0)
     m2.options = 1
@@ -129791,6 +133585,7 @@ def _estimator_335() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(1)
     m2.out_blocks.append(65)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var a0 = SchemaAttribute("_signal", 0, 64, 0, 2, 1)
@@ -129806,6 +133601,9 @@ def _estimator_336() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.construct_fit = 0
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -129953,6 +133751,8 @@ def _estimator_336() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(67)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.size_rule = -1
     e.methods.append(m1^)
     var m2 = SchemaMethod("__getitem__", 4, 0, 256, 3, 0, 0)
@@ -129975,6 +133775,7 @@ def _estimator_336() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(1)
     m2.out_blocks.append(68)
+    m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
     var m3 = SchemaMethod("reconstruct", 4, 0, 256, 3, 0, 0)
@@ -129995,6 +133796,7 @@ def _estimator_336() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(1)
     m3.out_blocks.append(69)
+    m3.out_roles.append(0)
     m3.size_rule = -1
     e.methods.append(m3^)
     var a0 = SchemaAttribute("maxlevel", 2, 4, 0, 0, 1)
@@ -130013,6 +133815,8 @@ def _estimator_337() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_TRUTHY, 2)
     e.conds.append(c0^)
     var c1 = SchemaCond(SCHEMA_COND_NOT_CODES, 1)
@@ -130297,11 +134101,13 @@ def _estimator_337() -> SchemaEstimator:
     m0.sparse_hook = 4
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_predict", 3, 4, 4097, 1, 2, 2)
+    m1.shape_form = 1
     m1.sparse_rule = 4
     m1.sparse_form = 3
     m1.sparse_hook = 4
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 2)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var a0 = SchemaAttribute("labels_", 0, 64, 0, 1, 2)
@@ -130341,6 +134147,8 @@ def _estimator_338() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.fixed_index.append(13)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_CODES, 0)
     c0.numbers.append(2.0)
     e.conds.append(c0^)
@@ -130552,6 +134360,7 @@ def _estimator_338() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var a0 = SchemaAttribute("embedding_", 0, 65, 0, 2, 0)
@@ -130581,6 +134390,8 @@ def _estimator_339() -> SchemaEstimator:
     e.fixture = 4
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # n_comps
     var p0 = SchemaParam("n_comps", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 15.0, String(""))
@@ -130628,6 +134439,7 @@ def _estimator_339() -> SchemaEstimator:
     m0.sparse_form = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 1
     m1.sparse_form = 3
     e.methods.append(m1^)
@@ -130687,6 +134499,7 @@ def _estimator_339() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_CALL
     m2_p2.value_stage = SCHEMA_STAGE_CALL
     m2.params.append(m2_p2^)
+    m2.shape_form = 1
     m2.size_rule = -1
     e.methods.append(m2^)
     var a0 = SchemaAttribute("embedding_", 0, 65, 0, 2, 0)
@@ -130706,6 +134519,8 @@ def _estimator_340() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_FALSY, 2)
     e.conds.append(c0^)
     var c1 = SchemaCond(SCHEMA_COND_NOT_NONE, 3)
@@ -130829,6 +134644,10 @@ def _estimator_340() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(67)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("get_n_splits", 7, 0, 2307, 3, 3, 0)
@@ -130851,6 +134670,7 @@ def _estimator_340() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(70)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     e.methods.append(m1^)
     return e^
@@ -130864,6 +134684,8 @@ def _estimator_341() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_FALSY, 2)
     e.conds.append(c0^)
     var c1 = SchemaCond(SCHEMA_COND_NOT_NONE, 3)
@@ -130987,6 +134809,10 @@ def _estimator_341() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(67)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("get_n_splits", 7, 0, 2307, 3, 3, 0)
@@ -131009,6 +134835,7 @@ def _estimator_341() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(70)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     e.methods.append(m1^)
     return e^
@@ -131022,6 +134849,8 @@ def _estimator_342() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_FALSY, 2)
     e.conds.append(c0^)
     var c1 = SchemaCond(SCHEMA_COND_NOT_NONE, 3)
@@ -131145,6 +134974,10 @@ def _estimator_342() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(67)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("get_n_splits", 7, 0, 2307, 3, 3, 0)
@@ -131167,6 +135000,7 @@ def _estimator_342() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(70)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     e.methods.append(m1^)
     return e^
@@ -131180,6 +135014,8 @@ def _estimator_343() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_FALSY, 2)
     e.conds.append(c0^)
     var c1 = SchemaCond(SCHEMA_COND_NOT_NONE, 3)
@@ -131303,6 +135139,10 @@ def _estimator_343() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(67)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("get_n_splits", 7, 0, 2307, 3, 3, 0)
@@ -131325,6 +135165,7 @@ def _estimator_343() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(70)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     e.methods.append(m1^)
     return e^
@@ -131338,6 +135179,8 @@ def _estimator_344() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -131447,6 +135290,10 @@ def _estimator_344() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(67)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("get_n_splits", 7, 0, 2307, 3, 3, 0)
@@ -131469,6 +135316,7 @@ def _estimator_344() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(70)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     e.methods.append(m1^)
     return e^
@@ -131482,6 +135330,8 @@ def _estimator_345() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(6.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -131527,6 +135377,10 @@ def _estimator_345() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(67)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("get_n_splits", 7, 0, 2307, 3, 3, 0)
@@ -131549,6 +135403,7 @@ def _estimator_345() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(70)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     e.methods.append(m1^)
     return e^
@@ -131562,6 +135417,8 @@ def _estimator_346() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(7.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -131645,6 +135502,10 @@ def _estimator_346() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(67)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("get_n_splits", 7, 0, 2307, 3, 3, 0)
@@ -131667,6 +135528,7 @@ def _estimator_346() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(70)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     e.methods.append(m1^)
     return e^
@@ -131680,6 +135542,8 @@ def _estimator_347() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(8.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -131725,6 +135589,10 @@ def _estimator_347() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(67)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("get_n_splits", 7, 0, 2307, 3, 3, 0)
@@ -131747,6 +135615,7 @@ def _estimator_347() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(70)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     e.methods.append(m1^)
     return e^
@@ -131760,6 +135629,8 @@ def _estimator_348() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(9.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -131843,6 +135714,10 @@ def _estimator_348() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(67)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("get_n_splits", 7, 0, 2307, 3, 3, 0)
@@ -131865,6 +135740,7 @@ def _estimator_348() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(70)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     e.methods.append(m1^)
     return e^
@@ -131878,6 +135754,8 @@ def _estimator_349() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(10.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -131940,6 +135818,10 @@ def _estimator_349() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(67)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("get_n_splits", 7, 0, 2307, 3, 3, 0)
@@ -131962,6 +135844,7 @@ def _estimator_349() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(70)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     e.methods.append(m1^)
     return e^
@@ -131975,6 +135858,8 @@ def _estimator_350() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(11.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -132147,6 +136032,10 @@ def _estimator_350() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(67)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("get_n_splits", 7, 0, 2307, 3, 3, 0)
@@ -132169,6 +136058,7 @@ def _estimator_350() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(70)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     e.methods.append(m1^)
     return e^
@@ -132182,6 +136072,8 @@ def _estimator_351() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(12.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -132354,6 +136246,10 @@ def _estimator_351() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(67)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("get_n_splits", 7, 0, 2307, 3, 3, 0)
@@ -132376,6 +136272,7 @@ def _estimator_351() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(70)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     e.methods.append(m1^)
     return e^
@@ -132389,6 +136286,8 @@ def _estimator_352() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(13.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -132561,6 +136460,10 @@ def _estimator_352() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(67)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("get_n_splits", 7, 0, 2307, 3, 3, 0)
@@ -132583,6 +136486,7 @@ def _estimator_352() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(70)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     e.methods.append(m1^)
     return e^
@@ -132596,6 +136500,8 @@ def _estimator_353() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(14.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -132727,6 +136633,10 @@ def _estimator_353() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(67)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("get_n_splits", 7, 0, 2307, 3, 3, 0)
@@ -132749,6 +136659,7 @@ def _estimator_353() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(70)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     e.methods.append(m1^)
     return e^
@@ -132762,6 +136673,8 @@ def _estimator_354() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(15.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -132893,6 +136806,10 @@ def _estimator_354() -> SchemaEstimator:
     m0.out_dtypes.append(3)
     m0.out_ranks.append(1)
     m0.out_blocks.append(67)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("get_n_splits", 7, 0, 2307, 3, 3, 0)
@@ -132915,6 +136832,7 @@ def _estimator_354() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
     m1.out_blocks.append(70)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     e.methods.append(m1^)
     return e^
@@ -132928,6 +136846,7 @@ def _estimator_355() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(20.0)
+    e.drops_values = False
     # param_grid
     var p0 = SchemaParam("param_grid", SCHEMA_PARAM_GRID)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -132946,6 +136865,8 @@ def _estimator_355() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(2)
     m1.out_blocks.append(69)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     e.methods.append(m1^)
     var m2 = SchemaMethod("__getitem__", 9, 0, 256, 3, 3, 0)
     m2.query = 0
@@ -132973,6 +136894,8 @@ def _estimator_355() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(2)
     m2.out_blocks.append(69)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
     return e^
@@ -132986,6 +136909,7 @@ def _estimator_356() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(21.0)
+    e.drops_values = False
     # param_distributions
     var p0 = SchemaParam("param_distributions", SCHEMA_PARAM_GRID)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -133073,6 +136997,8 @@ def _estimator_356() -> SchemaEstimator:
     m1.out_dtypes.append(3)
     m1.out_ranks.append(2)
     m1.out_blocks.append(69)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     e.methods.append(m1^)
     return e^
 
@@ -133085,6 +137011,8 @@ def _estimator_357() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(22.0)
+    e.drops_values = False
+    e.tree_params = False
     # n_resamples
     var p0 = SchemaParam("n_resamples", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 9999.0, String(""))
@@ -133132,6 +137060,8 @@ def _estimator_358() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(23.0)
+    e.drops_values = False
+    e.tree_params = False
     # n_resamples
     var p0 = SchemaParam("n_resamples", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 9999.0, String(""))
@@ -133179,6 +137109,8 @@ def _estimator_359() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # transition_matrices
     var p0 = SchemaParam("transition_matrices", SCHEMA_ARRAY)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -133356,6 +137288,8 @@ def _estimator_359() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(2)
     m0.out_blocks.append(65)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     m0.size_rule = -1
     e.methods.append(m0^)
@@ -133369,6 +137303,8 @@ def _estimator_359() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(2)
     m1.out_blocks.append(65)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -133378,6 +137314,7 @@ def _estimator_359() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(1)
     m2.out_blocks.append(66)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -133418,6 +137355,8 @@ def _estimator_359() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(2)
     m3.out_blocks.append(65)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -133432,6 +137371,8 @@ def _estimator_360() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # transition_model
     var p0 = SchemaParam("transition_model", SCHEMA_ENUM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("constant_velocity"))
@@ -133601,6 +137542,8 @@ def _estimator_360() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(2)
     m0.out_blocks.append(65)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     m0.size_rule = -1
     e.methods.append(m0^)
@@ -133610,6 +137553,7 @@ def _estimator_360() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(1)
     m1.out_blocks.append(66)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -133624,6 +137568,8 @@ def _estimator_361() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # transition_functions
     var p0 = SchemaParam("transition_functions", SCHEMA_REFUSE_UNLESS_DEFAULT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -133859,6 +137805,8 @@ def _estimator_361() -> SchemaEstimator:
     m0.out_dtypes.append(0)
     m0.out_ranks.append(2)
     m0.out_blocks.append(65)
+    m0.out_roles.append(0)
+    m0.out_roles.append(0)
     m0.sparse_rule = 0
     m0.size_rule = -1
     e.methods.append(m0^)
@@ -133868,6 +137816,7 @@ def _estimator_361() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(1)
     m1.out_blocks.append(66)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -133884,6 +137833,8 @@ def _estimator_362() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
     e.aux_lent = True
+    e.drops_values = False
+    e.tree_params = False
     # endog
     var p0 = SchemaParam("endog", SCHEMA_ARRAY)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -134780,6 +138731,8 @@ def _estimator_363() -> SchemaEstimator:
     e.fixture = 2
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -135222,6 +139175,7 @@ def _estimator_363() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(1)
     m2.out_blocks.append(96)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("survival_function_at_times", 4, 0, 1, 3, 1, 0)
@@ -135251,6 +139205,7 @@ def _estimator_363() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(1)
     m3.out_blocks.append(96)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -135281,6 +139236,7 @@ def _estimator_363() -> SchemaEstimator:
     m4.out_dtypes.append(1)
     m4.out_ranks.append(1)
     m4.out_blocks.append(96)
+    m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -135290,6 +139246,7 @@ def _estimator_363() -> SchemaEstimator:
     m5.out_dtypes.append(1)
     m5.out_ranks.append(1)
     m5.out_blocks.append(96)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -135299,6 +139256,7 @@ def _estimator_363() -> SchemaEstimator:
     m6.out_dtypes.append(1)
     m6.out_ranks.append(2)
     m6.out_blocks.append(96)
+    m6.out_roles.append(0)
     m6.sparse_rule = 0
     m6.size_rule = -1
     e.methods.append(m6^)
@@ -135347,6 +139305,8 @@ def _estimator_364() -> SchemaEstimator:
     e.fixture = 2
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -135774,6 +139734,7 @@ def _estimator_364() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(1)
     m1.out_blocks.append(96)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_log_partial_hazard", 4, 0, 1, 3, 1, 0)
@@ -135810,6 +139771,7 @@ def _estimator_364() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(1)
     m2.out_blocks.append(96)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -135876,6 +139838,7 @@ def _estimator_364() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(2)
     m3.out_blocks.append(96)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -135942,6 +139905,7 @@ def _estimator_364() -> SchemaEstimator:
     m4.out_dtypes.append(1)
     m4.out_ranks.append(2)
     m4.out_blocks.append(96)
+    m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -135979,6 +139943,7 @@ def _estimator_364() -> SchemaEstimator:
     m5.out_dtypes.append(1)
     m5.out_ranks.append(1)
     m5.out_blocks.append(96)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -136030,6 +139995,7 @@ def _estimator_364() -> SchemaEstimator:
     m6.out_dtypes.append(1)
     m6.out_ranks.append(1)
     m6.out_blocks.append(96)
+    m6.out_roles.append(0)
     m6.sparse_rule = 0
     m6.size_rule = -1
     e.methods.append(m6^)
@@ -136067,6 +140033,7 @@ def _estimator_364() -> SchemaEstimator:
     m7.out_dtypes.append(1)
     m7.out_ranks.append(1)
     m7.out_blocks.append(96)
+    m7.out_roles.append(0)
     m7.sparse_rule = 0
     m7.size_rule = -1
     e.methods.append(m7^)
@@ -136084,6 +140051,9 @@ def _estimator_364() -> SchemaEstimator:
     m8.out_dtypes.append(1)
     m8.out_ranks.append(1)
     m8.out_blocks.append(98)
+    m8.out_roles.append(0)
+    m8.out_roles.append(0)
+    m8.out_roles.append(0)
     m8.size_rule = -1
     e.methods.append(m8^)
     var a0 = SchemaAttribute("params_", 0, 64, 0, 1, 1)
@@ -136156,6 +140126,8 @@ def _estimator_365() -> SchemaEstimator:
     e.fixture = 2
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -136443,6 +140415,7 @@ def _estimator_365() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(1)
     m1.out_blocks.append(96)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -136484,6 +140457,8 @@ def _estimator_366() -> SchemaEstimator:
     e.fixture = 2
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -136735,6 +140710,7 @@ def _estimator_366() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(2)
     m1.out_blocks.append(96)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -136817,6 +140793,8 @@ def _estimator_367() -> SchemaEstimator:
     e.fixture = 2
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -137090,6 +141068,7 @@ def _estimator_367() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(2)
     m1.out_blocks.append(96)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -137124,6 +141103,8 @@ def _estimator_368() -> SchemaEstimator:
     e.fixture = 2
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -137341,6 +141322,7 @@ def _estimator_368() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(2)
     m1.out_blocks.append(96)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -137380,6 +141362,7 @@ def _estimator_368() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(2)
     m2.out_blocks.append(96)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -137404,6 +141387,7 @@ def _estimator_368() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(1)
     m3.out_blocks.append(96)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -137413,6 +141397,7 @@ def _estimator_368() -> SchemaEstimator:
     m4.out_dtypes.append(1)
     m4.out_ranks.append(1)
     m4.out_blocks.append(96)
+    m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -137422,6 +141407,7 @@ def _estimator_368() -> SchemaEstimator:
     m5.out_dtypes.append(1)
     m5.out_ranks.append(1)
     m5.out_blocks.append(96)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -137477,6 +141463,8 @@ def _estimator_369() -> SchemaEstimator:
     e.fixture = 2
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -137694,6 +141682,7 @@ def _estimator_369() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(2)
     m1.out_blocks.append(96)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -137733,6 +141722,7 @@ def _estimator_369() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(2)
     m2.out_blocks.append(96)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -137757,6 +141747,7 @@ def _estimator_369() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(1)
     m3.out_blocks.append(96)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -137766,6 +141757,7 @@ def _estimator_369() -> SchemaEstimator:
     m4.out_dtypes.append(1)
     m4.out_ranks.append(1)
     m4.out_blocks.append(96)
+    m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -137775,6 +141767,7 @@ def _estimator_369() -> SchemaEstimator:
     m5.out_dtypes.append(1)
     m5.out_ranks.append(1)
     m5.out_blocks.append(96)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -137830,6 +141823,8 @@ def _estimator_370() -> SchemaEstimator:
     e.fixture = 2
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -138047,6 +142042,7 @@ def _estimator_370() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(2)
     m1.out_blocks.append(96)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -138086,6 +142082,7 @@ def _estimator_370() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(2)
     m2.out_blocks.append(96)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -138110,6 +142107,7 @@ def _estimator_370() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(1)
     m3.out_blocks.append(96)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -138119,6 +142117,7 @@ def _estimator_370() -> SchemaEstimator:
     m4.out_dtypes.append(1)
     m4.out_ranks.append(1)
     m4.out_blocks.append(96)
+    m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -138128,6 +142127,7 @@ def _estimator_370() -> SchemaEstimator:
     m5.out_dtypes.append(1)
     m5.out_ranks.append(1)
     m5.out_blocks.append(96)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -138183,6 +142183,8 @@ def _estimator_371() -> SchemaEstimator:
     e.fixture = 2
     e.fixed_index.append(0)
     e.fixed_value.append(6.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -138400,6 +142402,7 @@ def _estimator_371() -> SchemaEstimator:
     m1.out_dtypes.append(1)
     m1.out_ranks.append(2)
     m1.out_blocks.append(96)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
@@ -138439,6 +142442,7 @@ def _estimator_371() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(2)
     m2.out_blocks.append(96)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -138463,6 +142467,7 @@ def _estimator_371() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(1)
     m3.out_blocks.append(96)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -138472,6 +142477,7 @@ def _estimator_371() -> SchemaEstimator:
     m4.out_dtypes.append(1)
     m4.out_ranks.append(1)
     m4.out_blocks.append(96)
+    m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -138481,6 +142487,7 @@ def _estimator_371() -> SchemaEstimator:
     m5.out_dtypes.append(1)
     m5.out_ranks.append(1)
     m5.out_blocks.append(96)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -138536,6 +142543,8 @@ def _estimator_372() -> SchemaEstimator:
     e.fixture = 2
     e.fixed_index.append(0)
     e.fixed_value.append(7.0)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -138823,6 +142832,7 @@ def _estimator_372() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(1)
     m1.out_blocks.append(96)
+    m1.out_roles.append(0)
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_cumulative_hazard_function", 4, 0, 1, 3, 0, 0)
@@ -138857,6 +142867,7 @@ def _estimator_372() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(2)
     m2.out_blocks.append(96)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -138892,6 +142903,7 @@ def _estimator_372() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(2)
     m3.out_blocks.append(96)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -138956,6 +142968,8 @@ def _estimator_373() -> SchemaEstimator:
     e.fixed_slot_index.append(15)
     e.fixed_slot_value.append(4096)
     e.fit_options = 2
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 3)
     c0.texts.append("random")
     e.conds.append(c0^)
@@ -139263,9 +143277,11 @@ def _estimator_373() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 7, 0, 31, 2, 1, 0)
@@ -139274,6 +143290,7 @@ def _estimator_373() -> SchemaEstimator:
     e.methods.append(m3^)
     var m4 = SchemaMethod("apply", 4, 0, 1, 1, 2, 0)
     m4.query = 76
+    m4.shape_form = 3
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -139283,6 +143300,7 @@ def _estimator_373() -> SchemaEstimator:
     m5.out_dtypes.append(0)
     m5.out_ranks.append(2)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -139296,6 +143314,8 @@ def _estimator_373() -> SchemaEstimator:
     m6.out_dtypes.append(2)
     m6.out_ranks.append(2)
     m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
+    m6.out_roles.append(0)
     m6.sparse_rule = 0
     m6.size_rule = -1
     e.methods.append(m6^)
@@ -139380,6 +143400,8 @@ def _estimator_374() -> SchemaEstimator:
     e.fixed_slot_value.append(1)
     e.fixed_slot_index.append(15)
     e.fixed_slot_value.append(4096)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 3)
     c0.texts.append("random")
     e.conds.append(c0^)
@@ -139694,6 +143716,7 @@ def _estimator_374() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
@@ -139702,6 +143725,7 @@ def _estimator_374() -> SchemaEstimator:
     e.methods.append(m2^)
     var m3 = SchemaMethod("apply", 4, 0, 1, 1, 2, 0)
     m3.query = 76
+    m3.shape_form = 3
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -139711,6 +143735,7 @@ def _estimator_374() -> SchemaEstimator:
     m4.out_dtypes.append(0)
     m4.out_ranks.append(2)
     m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -139724,6 +143749,8 @@ def _estimator_374() -> SchemaEstimator:
     m5.out_dtypes.append(2)
     m5.out_ranks.append(2)
     m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
     m5.sparse_rule = 0
     m5.size_rule = -1
     e.methods.append(m5^)
@@ -139818,6 +143845,8 @@ def _estimator_375() -> SchemaEstimator:
     e.fixed_slot_value.append(1)
     e.fixed_slot_index.append(21)
     e.fixed_slot_value.append(2)
+    e.drops_values = False
+    e.tree_params = False
     # device
     var p0 = SchemaParam("device", SCHEMA_DEVICE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -140009,6 +144038,7 @@ def _estimator_375() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 1, 1, 1, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 2051, 3, 1, 0)
@@ -140016,10 +144046,12 @@ def _estimator_375() -> SchemaEstimator:
     m2.out_dtypes.append(1)
     m2.out_ranks.append(2)
     m2.out_blocks.append(84)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("apply", 4, 0, 1, 1, 2, 0)
     m3.query = 76
+    m3.shape_form = 3
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -140059,6 +144091,8 @@ def _estimator_376() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # estimator
     var p0 = SchemaParam("estimator", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -140163,9 +144197,11 @@ def _estimator_376() -> SchemaEstimator:
     p11.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p11^)
     var m0 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m0.shape_form = 1
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var a0 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
@@ -140200,6 +144236,8 @@ def _estimator_377() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
     e.constructs = 376
+    e.drops_values = False
+    e.tree_params = False
     # path
     var p0 = SchemaParam("path", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -140227,6 +144265,8 @@ def _estimator_378() -> SchemaEstimator:
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.aux_lent = True
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -140444,6 +144484,7 @@ def _estimator_378() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var a0 = SchemaAttribute("embedding_", 0, 64, 0, 2, 0)
@@ -140469,6 +144510,8 @@ def _estimator_379() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 2)
     c0.texts.append("auto")
     e.conds.append(c0^)
@@ -140720,15 +144763,19 @@ def _estimator_379() -> SchemaEstimator:
     m2.names_attribute = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("fit_predict", 3, 4, 9, 1, 2, 2)
+    m3.shape_form = 1
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("fit_transform", 3, 9, 9, 1, 0, 0)
+    m4.shape_form = 2
     m4.sparse_rule = 0
     e.methods.append(m4^)
     var m5 = SchemaMethod("predict", 4, 0, 1, 1, 2, 2)
+    m5.shape_form = 1
     m5.sparse_rule = 0
     e.methods.append(m5^)
     var m6 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m6.shape_form = 2
     m6.sparse_rule = 0
     e.methods.append(m6^)
     var m7 = SchemaMethod("score", 7, 0, 9, 2, 1, 0)
@@ -140763,6 +144810,8 @@ def _estimator_380() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # init
     var p0 = SchemaParam("init", SCHEMA_ENUM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("random"))
@@ -140958,15 +145007,19 @@ def _estimator_380() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_predict", 3, 4, 9, 1, 2, 2)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 9, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict", 4, 0, 1, 1, 2, 2)
+    m3.shape_form = 1
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m4.shape_form = 2
     m4.sparse_rule = 0
     e.methods.append(m4^)
     var m5 = SchemaMethod("score", 7, 0, 9, 2, 1, 0)
@@ -141005,6 +145058,8 @@ def _estimator_381() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # seeds
     var p0 = SchemaParam("seeds", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -141125,9 +145180,11 @@ def _estimator_381() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_predict", 3, 4, 1, 1, 2, 2)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 2)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var a0 = SchemaAttribute("cluster_centers_", 0, 64, 0, 2, 0)
@@ -141152,6 +145209,8 @@ def _estimator_382() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 1)
     c0.texts.append("minkowski")
     e.conds.append(c0^)
@@ -141492,6 +145551,7 @@ def _estimator_382() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_predict", 3, 4, 1, 1, 2, 2)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var a0 = SchemaAttribute("labels_", 0, 65, 0, 1, 2)
@@ -141521,6 +145581,8 @@ def _estimator_383() -> SchemaEstimator:
     e.fixed_value.append(4.0)
     e.fixed_index.append(8)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # affinity
     var p0 = SchemaParam("affinity", SCHEMA_ENUM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("euclidean"))
@@ -141680,9 +145742,11 @@ def _estimator_383() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_predict", 3, 4, 1, 1, 2, 2)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 2)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var a0 = SchemaAttribute("cluster_centers_", 0, 64, 0, 2, 0)
@@ -141711,6 +145775,8 @@ def _estimator_384() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
+    e.drops_values = False
+    e.tree_params = False
     # covariance_type
     var p0 = SchemaParam("covariance_type", SCHEMA_ENUM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("full"))
@@ -142004,15 +146070,19 @@ def _estimator_384() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_predict", 3, 4, 1, 1, 2, 2)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 2)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("score_samples", 13, 0, 1, 1, 0, 0)
+    m4.shape_form = 1
     m4.sparse_rule = 0
     e.methods.append(m4^)
     var m5 = SchemaMethod("score", 7, 0, 1, 2, 1, 0)
@@ -142065,6 +146135,8 @@ def _estimator_385() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(6.0)
+    e.drops_values = False
+    e.tree_params = False
     # reference_values
     var p0 = SchemaParam("reference_values", SCHEMA_HOOK)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -142343,6 +146415,7 @@ def _estimator_385() -> SchemaEstimator:
     m0.missing_y = String(SCHEMA_TEXT_HARMONY_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 8195, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     m1.missing_y = String(SCHEMA_TEXT_HARMONY_FIT_TRANSFORM_MISSING_Y)
     e.methods.append(m1^)
@@ -142378,6 +146451,8 @@ def _estimator_386() -> SchemaEstimator:
     e.fixed_value.append(7.0)
     e.fixed_index.append(26)
     e.fixed_value.append(-1.0)
+    e.drops_values = False
+    e.tree_params = False
     # xdim
     var p0 = SchemaParam("xdim", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
@@ -142731,9 +146806,11 @@ def _estimator_386() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_predict", 3, 4, 1, 1, 2, 2)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 2)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var a0 = SchemaAttribute("codes_", 0, 64, 0, 2, 0)
@@ -142769,6 +146846,8 @@ def _estimator_387() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.fixed_index.append(26)
     e.fixed_value.append(-1.0)
+    e.drops_values = False
+    e.tree_params = False
     # xdim
     var p0 = SchemaParam("xdim", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 10.0, String(""))
@@ -143223,9 +147302,11 @@ def _estimator_387() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_predict", 3, 4, 1, 1, 2, 2)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 2)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var a0 = SchemaAttribute("codes_", 0, 64, 0, 2, 0)
@@ -143264,6 +147345,8 @@ def _estimator_388() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # batch_size
     var p0 = SchemaParam("batch_size", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -143348,12 +147431,15 @@ def _estimator_388() -> SchemaEstimator:
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 3
     e.methods.append(m3^)
     var m4 = SchemaMethod("inverse_transform", 10, 0, 4097, 1, 0, 0)
+    m4.shape_form = 2
     m4.sparse_rule = 3
     e.methods.append(m4^)
     var m5 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -143404,6 +147490,8 @@ def _estimator_389() -> SchemaEstimator:
     e.fixed_value.append(3.0)
     e.fixed_index.append(2)
     e.fixed_value.append(-1.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_GT, 0)
     c0.numbers.append(0.0)
     e.conds.append(c0^)
@@ -143757,12 +147845,15 @@ def _estimator_389() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_FIT_XY
     m1_p1.value_stage = SCHEMA_STAGE_FIT_XY
     m1.params.append(m1_p1^)
+    m1.shape_form = 2
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 4097, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 3
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -143802,6 +147893,8 @@ def _estimator_390() -> SchemaEstimator:
     e.fixed_value.append(5.0)
     e.fixed_index.append(3)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 1)
     c0.texts.append("auto")
     e.conds.append(c0^)
@@ -143914,12 +148007,15 @@ def _estimator_390() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 4097, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 3
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -143953,6 +148049,8 @@ def _estimator_391() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(6.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 1)
     c0.texts.append("auto")
     e.conds.append(c0^)
@@ -144096,12 +148194,15 @@ def _estimator_391() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 4097, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 3
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -144137,6 +148238,8 @@ def _estimator_392() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(7.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_NOT_CODES, 2)
     c0.numbers.append(0.0)
     e.conds.append(c0^)
@@ -144343,6 +148446,7 @@ def _estimator_392() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
@@ -144356,6 +148460,7 @@ def _estimator_392() -> SchemaEstimator:
     m2_p0.stage = SCHEMA_STAGE_CALL
     m2_p0.value_stage = SCHEMA_STAGE_CALL
     m2.params.append(m2_p0^)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 4097, 1, 0, 0)
@@ -144369,6 +148474,7 @@ def _estimator_392() -> SchemaEstimator:
     m3_p0.stage = SCHEMA_STAGE_CALL
     m3_p0.value_stage = SCHEMA_STAGE_CALL
     m3.params.append(m3_p0^)
+    m3.shape_form = 2
     m3.sparse_rule = 3
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -144410,6 +148516,8 @@ def _estimator_393() -> SchemaEstimator:
     e.fixed_value.append(8.0)
     e.fixed_index.append(5)
     e.fixed_value.append(-1.0)
+    e.drops_values = False
+    e.tree_params = False
     # svd_method
     var p0 = SchemaParam("svd_method", SCHEMA_ENUM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("randomized"))
@@ -144562,12 +148670,15 @@ def _estimator_393() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("score_samples", 13, 0, 4097, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 3
     e.methods.append(m3^)
     var m4 = SchemaMethod("score", 7, 0, 4097, 2, 1, 0)
@@ -144575,10 +148686,12 @@ def _estimator_393() -> SchemaEstimator:
     e.methods.append(m4^)
     var m5 = SchemaMethod("get_covariance", 9, 0, 256, 1, 0, 0)
     m5.query = 1
+    m5.shape_form = 2
     m5.size_rule = -1
     e.methods.append(m5^)
     var m6 = SchemaMethod("get_precision", 9, 0, 256, 1, 0, 0)
     m6.query = 2
+    m6.shape_form = 2
     m6.size_rule = -1
     e.methods.append(m6^)
     var m7 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -144620,6 +148733,8 @@ def _estimator_394() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(9.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 1)
     c0.texts.append("lasso_lars")
     c0.texts.append("lasso_cd")
@@ -144925,12 +149040,15 @@ def _estimator_394() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 4097, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 3
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -144965,6 +149083,8 @@ def _estimator_395() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(10.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 1)
     c0.texts.append("lasso_lars")
     c0.texts.append("lasso_cd")
@@ -145301,12 +149421,15 @@ def _estimator_395() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 4097, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 3
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -145340,6 +149463,8 @@ def _estimator_396() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(11.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 0)
     c0.texts.append("lars")
     c0.texts.append("omp")
@@ -145510,12 +149635,15 @@ def _estimator_396() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 1, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 1, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -145549,6 +149677,8 @@ def _estimator_397() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(12.0)
+    e.drops_values = False
+    e.tree_params = False
     # method
     var p0 = SchemaParam("method", SCHEMA_ENUM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("lars"))
@@ -145724,12 +149854,15 @@ def _estimator_397() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 4097, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 3
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -145768,6 +149901,8 @@ def _estimator_398() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(13.0)
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -145974,12 +150109,15 @@ def _estimator_398() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("inverse_transform", 10, 0, 4097, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 3
     e.methods.append(m3^)
     var m4 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -146017,6 +150155,8 @@ def _estimator_399() -> SchemaEstimator:
     e.fixed_value.append(14.0)
     e.fixed_index.append(4)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -146101,11 +150241,13 @@ def _estimator_399() -> SchemaEstimator:
     e.methods.append(m1^)
     var m2 = SchemaMethod("mahalanobis", 13, 0, 4097, 1, 0, 0)
     m2.query = 2
+    m2.shape_form = 1
     m2.sparse_rule = 3
     m2.size_rule = -1
     e.methods.append(m2^)
     var m3 = SchemaMethod("get_precision", 9, 0, 256, 1, 0, 0)
     m3.query = 1
+    m3.shape_form = 2
     m3.size_rule = -1
     e.methods.append(m3^)
     var a0 = SchemaAttribute("location_", 0, 64, 0, 1, 0)
@@ -146139,6 +150281,8 @@ def _estimator_400() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(14.0)
+    e.drops_values = False
+    e.tree_params = False
     # contamination
     var p0 = SchemaParam("contamination", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String(""))
@@ -146241,15 +150385,19 @@ def _estimator_400() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 4097, 1, 2, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("fit_predict", 3, 4, 4097, 1, 2, 0)
+    m2.shape_form = 1
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("decision_function", 6, 0, 4097, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 3
     e.methods.append(m3^)
     var m4 = SchemaMethod("score_samples", 13, 0, 4097, 1, 0, 0)
+    m4.shape_form = 2
     m4.sparse_rule = 3
     e.methods.append(m4^)
     var m5 = SchemaMethod("score", 7, 0, 4111, 2, 1, 0)
@@ -146258,11 +150406,13 @@ def _estimator_400() -> SchemaEstimator:
     e.methods.append(m5^)
     var m6 = SchemaMethod("mahalanobis", 13, 0, 4097, 1, 0, 0)
     m6.query = 2
+    m6.shape_form = 1
     m6.sparse_rule = 3
     m6.size_rule = -1
     e.methods.append(m6^)
     var m7 = SchemaMethod("get_precision", 9, 0, 256, 1, 0, 0)
     m7.query = 1
+    m7.shape_form = 2
     m7.size_rule = -1
     e.methods.append(m7^)
     var a0 = SchemaAttribute("location_", 0, 64, 0, 1, 0)
@@ -146299,6 +150449,8 @@ def _estimator_401() -> SchemaEstimator:
     e.fixture = 1
     e.fixed_index.append(0)
     e.fixed_value.append(15.0)
+    e.drops_values = False
+    e.tree_params = False
     # learning_method
     var p0 = SchemaParam("learning_method", SCHEMA_ENUM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("batch"))
@@ -146572,6 +150724,7 @@ def _estimator_401() -> SchemaEstimator:
     m2_p0.stage = SCHEMA_STAGE_CALL
     m2_p0.value_stage = SCHEMA_STAGE_CALL
     m2.params.append(m2_p0^)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
@@ -146587,6 +150740,7 @@ def _estimator_401() -> SchemaEstimator:
     m3_p0.stage = SCHEMA_STAGE_FIT
     m3_p0.value_stage = SCHEMA_STAGE_FIT
     m3.params.append(m3_p0^)
+    m3.shape_form = 2
     m3.sparse_rule = 3
     e.methods.append(m3^)
     var m4 = SchemaMethod("score", 7, 0, 4097, 2, 1, 0)
@@ -146651,6 +150805,8 @@ def _estimator_402() -> SchemaEstimator:
     e.route_words.append(1)
     e.route_words.append(2)
     e.route_words.append(3)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_NOT_NONE, 2)
     e.conds.append(c0^)
     var c1 = SchemaCond(SCHEMA_COND_NOT_NONE, 3)
@@ -146895,9 +151051,11 @@ def _estimator_402() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("reconstruction_error", 7, 0, 256, 2, 1, 0)
@@ -146944,6 +151102,8 @@ def _estimator_403() -> SchemaEstimator:
     e.route_words.append(12)
     e.route_words.append(13)
     e.route_words.append(14)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 2)
     c0.texts.append("standard")
     e.conds.append(c0^)
@@ -147185,9 +151345,11 @@ def _estimator_403() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -147223,6 +151385,8 @@ def _estimator_404() -> SchemaEstimator:
     e.route_words.append(1)
     e.route_words.append(2)
     e.route_words.append(3)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 5)
     c0.texts.append("auto")
     e.conds.append(c0^)
@@ -147490,6 +151654,7 @@ def _estimator_404() -> SchemaEstimator:
     m1_p0.stage = SCHEMA_STAGE_FIT_XY
     m1_p0.value_stage = SCHEMA_STAGE_FIT_XY
     m1.params.append(m1_p0^)
+    m1.shape_form = 2
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var a0 = SchemaAttribute("dissimilarity_matrix_", 0, 64, 0, 2, 0)
@@ -147516,6 +151681,8 @@ def _estimator_405() -> SchemaEstimator:
     e.route_words.append(1)
     e.route_words.append(2)
     e.route_words.append(3)
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -147607,6 +151774,7 @@ def _estimator_405() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var a0 = SchemaAttribute("dissimilarity_matrix_", 0, 64, 0, 2, 0)
@@ -147629,6 +151797,8 @@ def _estimator_406() -> SchemaEstimator:
     e.fixture = 1
     e.fixed_index.append(0)
     e.fixed_value.append(20.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_EQUALS, 1)
     c0.numbers.append(1.0)
     e.conds.append(c0^)
@@ -147864,6 +152034,8 @@ def _estimator_406() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(1)
     m1.out_blocks.append(4164)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.size_rule = -1
     e.methods.append(m1^)
     var m2 = SchemaMethod("similar_items", 4, 0, 256, 3, 2, 0)
@@ -147908,6 +152080,8 @@ def _estimator_406() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(1)
     m2.out_blocks.append(4164)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
     var a0 = SchemaAttribute("user_factors", 0, 64, 0, 2, 0)
@@ -147937,6 +152111,8 @@ def _estimator_407() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.fixed_index.append(4)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -148065,6 +152241,7 @@ def _estimator_407() -> SchemaEstimator:
     m0.missing_y = String(SCHEMA_TEXT_POISSONREGRESSOR_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 3, 2, 1, 0)
@@ -148094,6 +152271,8 @@ def _estimator_408() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.fixed_index.append(4)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -148222,6 +152401,7 @@ def _estimator_408() -> SchemaEstimator:
     m0.missing_y = String(SCHEMA_TEXT_GAMMAREGRESSOR_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 3, 2, 1, 0)
@@ -148247,6 +152427,8 @@ def _estimator_409() -> SchemaEstimator:
     e.finish = 8
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_GT, 4)
     c0.numbers.append(0.0)
     e.conds.append(c0^)
@@ -148441,6 +152623,7 @@ def _estimator_409() -> SchemaEstimator:
     m0.missing_y = String(SCHEMA_TEXT_TWEEDIEREGRESSOR_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 3, 2, 1, 0)
@@ -148465,6 +152648,8 @@ def _estimator_410() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -148579,6 +152764,7 @@ def _estimator_410() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 3, 2, 1, 0)
@@ -148607,6 +152793,8 @@ def _estimator_411() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -148802,6 +152990,9 @@ def _estimator_411() -> SchemaEstimator:
     m1_p0.value_stage = SCHEMA_STAGE_CALL
     m1_p0.c_refuse_default_text = String(SCHEMA_TEXT_BAYESIANRIDGE_PREDICT_RETURN_STD_CREFUSE)
     m1.params.append(m1_p0^)
+    m1.shape_form = 1
+    m1.flag_names.append("return_std")
+    m1.flag_methods.append(2)
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_std", 12, 0, 1, 1, 0, 0)
@@ -148813,6 +153004,8 @@ def _estimator_411() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(1)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 7, 0, 3, 2, 1, 0)
@@ -148847,6 +153040,8 @@ def _estimator_412() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -149017,6 +153212,7 @@ def _estimator_412() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 3, 2, 1, 0)
@@ -149053,6 +153249,8 @@ def _estimator_413() -> SchemaEstimator:
     e.fixed_value.append(6.0)
     e.fixed_index.append(3)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -149174,6 +153372,7 @@ def _estimator_413() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 3, 2, 1, 0)
@@ -149202,6 +153401,8 @@ def _estimator_414() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(7.0)
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -149352,6 +153553,7 @@ def _estimator_414() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 3, 2, 1, 0)
@@ -149380,6 +153582,8 @@ def _estimator_415() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(8.0)
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -149508,6 +153712,7 @@ def _estimator_415() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 3, 2, 1, 0)
@@ -149533,6 +153738,8 @@ def _estimator_416() -> SchemaEstimator:
     e.finish = 8
     e.fixed_index.append(0)
     e.fixed_value.append(9.0)
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -149686,9 +153893,11 @@ def _estimator_416() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("decision_function", 6, 0, 1, 1, 0, 0)
+    m1.shape_form = 3
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
@@ -149713,6 +153922,8 @@ def _estimator_417() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(10.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_TRUTHY, 5)
     e.conds.append(c0^)
     var c1 = SchemaCond(SCHEMA_COND_NOT_NONE, 4)
@@ -149850,6 +154061,7 @@ def _estimator_417() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 3, 2, 1, 0)
@@ -149889,6 +154101,8 @@ def _estimator_418() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.fixed_index.append(11)
     e.fixed_value.append(100.0)
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -150136,6 +154350,7 @@ def _estimator_418() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 3, 2, 1, 0)
@@ -150175,6 +154390,8 @@ def _estimator_419() -> SchemaEstimator:
     e.fixed_value.append(1.0)
     e.fixed_index.append(11)
     e.fixed_value.append(100.0)
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -150445,6 +154662,7 @@ def _estimator_419() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("score", 7, 0, 3, 2, 1, 0)
@@ -150478,6 +154696,8 @@ def _estimator_420() -> SchemaEstimator:
     e.finish = 8
     e.fixed_index.append(0)
     e.fixed_value.append(13.0)
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -150728,12 +154948,15 @@ def _estimator_420() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("decision_function", 6, 0, 1, 1, 0, 0)
+    m1.shape_form = 3
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 0
     e.methods.append(m3^)
     var m4 = SchemaMethod("score", 7, 0, 23, 2, 1, 0)
@@ -150771,6 +154994,8 @@ def _estimator_421() -> SchemaEstimator:
     e.fixture = 3
     e.fixed_index.append(0)
     e.fixed_value.append(14.0)
+    e.drops_values = False
+    e.tree_params = False
     # numeric_mode
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -150853,9 +155078,11 @@ def _estimator_421() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("transform", 9, 0, 1, 1, 0, 0)
+    m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var m3 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -150872,6 +155099,7 @@ def _estimator_421() -> SchemaEstimator:
     m3.names_axis = -2
     e.methods.append(m3^)
     var m4 = SchemaMethod("fit_transform", 3, 9, 11, 1, 0, 0)
+    m4.shape_form = 1
     m4.sparse_rule = 0
     e.methods.append(m4^)
     var m5 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
@@ -150901,6 +155129,8 @@ def _estimator_422() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
+    e.drops_values = False
+    e.tree_params = False
     # metric
     var p0 = SchemaParam("metric", SCHEMA_ENUM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("euclidean"))
@@ -150968,16 +155198,20 @@ def _estimator_422() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 4097, 1, 2, 1)
+    m1.shape_form = 1
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("decision_function", 6, 0, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("predict_proba", 5, 0, 4097, 1, 0, 0)
+    m3.shape_form = 2
     m3.sparse_rule = 3
     e.methods.append(m3^)
     var m4 = SchemaMethod("predict_log_proba", 5, 0, 4097, 1, 0, 0)
     m4.query = 104
+    m4.shape_form = 2
     m4.sparse_rule = 3
     m4.size_rule = 0
     m4.size_op = 5
@@ -151009,6 +155243,8 @@ def _estimator_423() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 0)
     c0.texts.append("minkowski")
     e.conds.append(c0^)
@@ -151180,21 +155416,25 @@ def _estimator_423() -> SchemaEstimator:
     var m1 = SchemaMethod("fit_predict", 3, 4, 4097, 1, 3, 0)
     m1.available_when = 3
     m1.available_text = String(SCHEMA_TEXT_LOCALOUTLIERFACTOR_METHOD_FIT_PREDICT_UNAVAILABLE)
+    m1.shape_form = 1
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 4097, 1, 3, 0)
     m2.available_when = 4
     m2.available_text = String(SCHEMA_TEXT_LOCALOUTLIERFACTOR_METHOD_PREDICT_UNAVAILABLE)
+    m2.shape_form = 1
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("decision_function", 6, 0, 4097, 1, 0, 0)
     m3.available_when = 5
     m3.available_text = String(SCHEMA_TEXT_LOCALOUTLIERFACTOR_METHOD_DECISION_FUNCTION_UNAVAILABLE)
+    m3.shape_form = 1
     m3.sparse_rule = 3
     e.methods.append(m3^)
     var m4 = SchemaMethod("score_samples", 13, 0, 4097, 1, 0, 0)
     m4.available_when = 6
     m4.available_text = String(SCHEMA_TEXT_LOCALOUTLIERFACTOR_METHOD_SCORE_SAMPLES_UNAVAILABLE)
+    m4.shape_form = 1
     m4.sparse_rule = 3
     e.methods.append(m4^)
     var a0 = SchemaAttribute("negative_outlier_factor_", 0, 67, 0, 1, 0)
@@ -151219,6 +155459,8 @@ def _estimator_424() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_EQUALS, 5)
     c0.numbers.append(-1.0)
     e.conds.append(c0^)
@@ -151432,15 +155674,19 @@ def _estimator_424() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_predict", 3, 4, 4105, 1, 3, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 4097, 1, 3, 0)
+    m2.shape_form = 1
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("decision_function", 6, 0, 4097, 1, 0, 0)
+    m3.shape_form = 1
     m3.sparse_rule = 3
     e.methods.append(m3^)
     var m4 = SchemaMethod("score_samples", 13, 0, 4097, 1, 0, 0)
+    m4.shape_form = 1
     m4.sparse_rule = 3
     e.methods.append(m4^)
     var a0 = SchemaAttribute("support_", 0, 66, 0, 1, 2)
@@ -151472,6 +155718,8 @@ def _estimator_425() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
+    e.drops_values = False
+    e.tree_params = False
     # kernel
     var p0 = SchemaParam("kernel", SCHEMA_ENUM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("linear"))
@@ -151700,9 +155948,11 @@ def _estimator_425() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -151735,6 +155985,8 @@ def _estimator_426() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
+    e.drops_values = False
+    e.tree_params = False
     # gamma
     var p0 = SchemaParam("gamma", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
@@ -151812,9 +156064,11 @@ def _estimator_426() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -151848,6 +156102,8 @@ def _estimator_427() -> SchemaEstimator:
     e.fixture = 1
     e.fixed_index.append(0)
     e.fixed_value.append(5.0)
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_NONE, 0)
     e.conds.append(c0^)
     var c1 = SchemaCond(SCHEMA_COND_CODES, 1)
@@ -151953,9 +156209,11 @@ def _estimator_427() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -151985,6 +156243,8 @@ def _estimator_428() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(6.0)
+    e.drops_values = False
+    e.tree_params = False
     # n_components
     var p0 = SchemaParam("n_components", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 100.0, String(""))
@@ -152061,9 +156321,11 @@ def _estimator_428() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -152101,6 +156363,8 @@ def _estimator_429() -> SchemaEstimator:
     e.fixed_index.append(13)
     e.fixed_value.append(-1.0)
     e.unlabeled = True
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_CODES, 0)
     c0.numbers.append(0.0)
     e.conds.append(c0^)
@@ -152235,9 +156499,11 @@ def _estimator_429() -> SchemaEstimator:
     m0.missing_y = String(SCHEMA_TEXT_LABELPROPAGATION_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 4097, 1, 2, 1)
+    m1.shape_form = 1
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 7, 0, 4127, 2, 1, 0)
@@ -152275,6 +156541,8 @@ def _estimator_430() -> SchemaEstimator:
     e.fixed_index.append(13)
     e.fixed_value.append(-1.0)
     e.unlabeled = True
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_CODES, 1)
     c0.numbers.append(0.0)
     e.conds.append(c0^)
@@ -152431,9 +156699,11 @@ def _estimator_430() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 4097, 1, 2, 1)
+    m1.shape_form = 1
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("score", 7, 0, 4127, 2, 1, 0)
@@ -152466,6 +156736,8 @@ def _estimator_431() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(9.0)
+    e.drops_values = False
+    e.tree_params = False
     # missing_values
     var p0 = SchemaParam("missing_values", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, nan[DType.float64](), String(""))
@@ -152581,9 +156853,11 @@ def _estimator_431() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m1.shape_form = 2
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("transform", 9, 0, 4097, 1, 0, 0)
+    m2.shape_form = 2
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var m3 = SchemaMethod("get_feature_names_out", 64, 0, 256, 3, 5, 0)
@@ -152615,6 +156889,8 @@ def _estimator_432() -> SchemaEstimator:
     e.fixed_index.append(6)
     e.fixed_value.append(4.0)
     e.aux_lent = True
+    e.drops_values = False
+    e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_NONE, 0)
     e.conds.append(c0^)
     # inducing_points
@@ -152732,6 +157008,7 @@ def _estimator_432() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_f", 4, 0, 1, 1, 0, 0)
@@ -152744,6 +157021,8 @@ def _estimator_432() -> SchemaEstimator:
     m2.out_dtypes.append(0)
     m2.out_ranks.append(1)
     m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
+    m2.out_roles.append(0)
     m2.sparse_rule = 0
     m2.size_rule = -1
     e.methods.append(m2^)
@@ -152757,6 +157036,8 @@ def _estimator_432() -> SchemaEstimator:
     m3.out_dtypes.append(0)
     m3.out_ranks.append(1)
     m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)

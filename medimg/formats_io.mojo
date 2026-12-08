@@ -270,7 +270,9 @@ def mi_inflate(data: List[UInt8], start: Int, window_bits: Int, what: String) ra
         var isize = mi_u32(data, len(data) - 4, False)
         if isize > 0:
             guess = isize + 1
-    var out = List[UInt8](length=guess, fill=0)
+    # unfilled (audit-move-b): inflate writes every byte the read keeps (`out` is cut to `output_at`); a fill here was
+    # one more pass over the whole decompressed volume
+    var out = List[UInt8](unsafe_uninit_length=guess)
     var input_at = start
     var output_at = 0
     try:
@@ -337,7 +339,7 @@ def mi_deflate(data: List[UInt8], window_bits: Int, level: Int) raises -> List[U
     if status != 0:
         raise Error("OSError: zlib initialization failed: " + String(status))
     var bound = Int(library.get_function[UInt64]("deflateBound")(ptr, UInt64(len(data))))
-    var out = List[UInt8](length=bound + 64, fill=0)
+    var out = List[UInt8](unsafe_uninit_length=bound + 64)  # unfilled: deflate writes what is kept (cut to output_at)
     var input_at = 0
     var output_at = 0
     try:

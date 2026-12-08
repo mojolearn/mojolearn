@@ -34,7 +34,7 @@ CARE: a verification tool, once per call; files of a few kilobytes per lane. Not
 """
 from std.os import mkdir, listdir
 from std.os.path import exists, isdir
-from core.core_verify import verify_lane_name, verify_lane_kind
+from core.core_verify import verify_lane_names, verify_lane_kind
 from core.verify_table import VERIFY_LANE_COUNT, VERIFY_TABLE_SCHEMA_HASH, verify_lane
 from core.verify_documents import (
     run_selection, evidence_document, lane_input_bytes, EXIT_VERIFIED, EXIT_MISMATCH, EXIT_USAGE, EVIDENCE_FORMAT,
@@ -187,19 +187,25 @@ def conformance_export(out_dir: String, from_document: String, force: Bool) rais
     json_put(doc, root, String("digest_rule"), json_add_string(doc, String(DIGEST_RULE)))
     var rows = json_add_array(doc)
     var files = List[String]()
+    # audit-move-b: the names table split once (was once per lane) and the run's cells indexed by lane name once
+    # (every lane scanned every cell: N x N member lookups); a name given twice keeps its last cell, as the scan did
+    var lane_names = verify_lane_names()
+    var cell_of = Dict[String, Int]()
+    for j in range(json_count(ed, cells)):  # small-loop(the run's cells, once)
+        cell_of[json_string(ed, json_member(ed, json_item(ed, cells, j), String("lane")))] = j
     for k in range(VERIFY_LANE_COUNT):  # driver-loop: over the table's lanes (one input file each)
-        var name = verify_lane_name(k)
+        var name = lane_names[k].copy()
         var rel = String("inputs/") + _pad4(k) + "-" + _safe(name) + ".bin"
         var bytes = lane_input_bytes(k)
         _write_bytes(out_dir + "/" + rel, bytes)
         files.append(rel.copy())
         var digest = String("")
         var outcome = String("")
-        for j in range(json_count(ed, cells)):  # small-loop(the run's cells)
+        var j = cell_of.get(name, -1)
+        if j >= 0:
             var c = json_item(ed, cells, j)
-            if json_string(ed, json_member(ed, c, String("lane"))) == name:
-                digest = json_string(ed, json_member(ed, c, String("digest")))
-                outcome = json_string(ed, json_member(ed, c, String("outcome")))
+            digest = json_string(ed, json_member(ed, c, String("digest")))
+            outcome = json_string(ed, json_member(ed, c, String("outcome")))
         var row = json_add_object(doc)
         json_put(doc, row, String("seq"), json_add_int(doc, k))
         json_put(doc, row, String("lane"), json_add_string(doc, name))

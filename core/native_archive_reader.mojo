@@ -26,6 +26,7 @@ int32 / float64 element by its C-order index (the old `_archive_exact`
 reordered a Fortran member of rank >= 2 to C order before any element read).
 """
 from std.memory import bitcast
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_span import ArchiveSpan
 from core.native_archive_linear import native_archive_field_index
@@ -391,8 +392,16 @@ def native_archive_forest_plan(members: List[NativeArchiveDecoded], numpy: Bool,
     var plan = NativeArchivePlan()
     if groves:
         var mode = archive_text_points(members, "numeric_mode", numpy, print_mode)
-        if not archive_folded_is(mode, "identical"):
-            raise Error("parallel_groves archives must be saved under numeric_mode='identical'")
+        # fast-kernels (2026-12-07): a `fast` library pools groves too
+        # (ensemble/forest_inference_pool.mojo, the seam kernels, opened in
+        # fast by fast-refusals), so it reads a groves archive saved under
+        # its own word as well. The identical library keeps its rule.
+        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+            if not archive_folded_is(mode, "identical"):
+                raise Error("parallel_groves archives must be saved under numeric_mode='identical'")
+        else:
+            if not (archive_folded_is(mode, "identical") or archive_folded_is(mode, "fast")):
+                raise Error("parallel_groves archives must be saved under numeric_mode='identical' or 'fast'")
     var meta = archive_exact(members, "meta", "<i8")
     if archive_rank(members[meta]) != 1 or members[meta].layout.count < 3:
         raise Error("saved forest metadata must hold at least three fields")

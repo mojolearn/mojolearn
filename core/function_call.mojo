@@ -436,6 +436,13 @@ struct FunctionTextSpec(Copyable, Movable):
     # (encoder.json, vocab.bpe) pair given as a TEXTS value of two items) is lent as (slot, length_slot) and
     # (slot + 1, length_slot + 1); a single TEXT as the plain entry, the second address 0 and length 0
     var pair: Bool
+    # genfix3 (2026-12-07; core-admission W-ADM5): A GIVEN TEXT (tools/ops/gen_function_schema.py "given"): lent ONLY
+    # when its param is given a TEXT; then `given_value` goes to int `given_slot` (the entry's form word: check's
+    # result_class sets core/check_entry.mojo ints[10] CHECK_FORM_RESULT_OBJECT). Not given, it writes nothing, so it
+    # shares (slot, length_slot) with one plain text listed before it (check's library), and both given are refused.
+    # -1: a plain text.
+    var given_slot: Int
+    var given_value: Int
 
     def __init__(out self, var param: String, slot: Int, length_slot: Int):
         self.param = param^
@@ -443,6 +450,8 @@ struct FunctionTextSpec(Copyable, Movable):
         self.length_slot = length_slot
         self.count_slot = -1
         self.pair = False
+        self.given_slot = -1
+        self.given_value = 0
 
 
 struct FunctionLayout(Movable):
@@ -849,7 +858,8 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
             if params.params[j].name == layout.texts[t].param:
                 at = j
         if (at < 0 or layout.texts[t].slot < 0 or layout.texts[t].slot >= spaces
-                or layout.texts[t].length_slot >= layout.ints or layout.texts[t].count_slot >= layout.ints):
+                or layout.texts[t].length_slot >= layout.ints or layout.texts[t].count_slot >= layout.ints
+                or layout.texts[t].given_slot >= layout.ints):
             raise Error(what + "lends text " + layout.texts[t].param + " from no param or outside its request")
         text_params.append(at)
     var stages = 0
@@ -2076,6 +2086,19 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 _put_int(packed.words, lay.texts[t].length_slot, len(first))
                 _put_int(packed.words, lay.texts[t].length_slot + 1, len(second))
             continue
+        if lay.texts[t].given_slot >= 0:
+            # genfix3: a GIVEN text (FunctionTextSpec.given_slot): nothing unless given; given, it takes the slot the
+            # plain text before it shares, which must then be empty (both given: refused). One compare for every
+            # other text
+            if k < 0 or values[k].kind != SCHEMA_VALUE_TEXT:
+                continue
+            for s in range(t):  # small-loop(the texts before it: the one it shares a slot with)
+                var other = plan.text_params[s]
+                if (lay.texts[s].slot == lay.texts[t].slot and given_at[other] >= 0
+                        and values[given_at[other]].kind == SCHEMA_VALUE_TEXT):
+                    raise Error("TypeError: " + lay.name + "() takes " + lay.texts[s].param + " or "
+                                + lay.texts[t].param + ", not both")
+            _put_int(packed.words, lay.texts[t].given_slot, lay.texts[t].given_value)
         if k >= 0 and values[k].kind == SCHEMA_VALUE_TEXT:
             var bytes = values[k].text.as_bytes()  # the caller's value: alive for the call
             text_at = Int(bytes.unsafe_ptr())

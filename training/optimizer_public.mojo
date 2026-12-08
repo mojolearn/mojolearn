@@ -39,7 +39,7 @@ from training.samba_ops import samba_accumulate_device
 from training.clip_multi_gpu import parallel_clip_grad_norm_host
 from training.dev_tensors import IDN_TRAIN_DEV_TENSORS, train_dev_alloc, train_dev_copy, train_dev_view, train_dev_free
 from training.estimator import (
-    IDN_MAXIMIZE_DEV, IDN_OPT_PARAMS_RESIDENT, OPT_IO_ALL, OPT_IO_UP_P, OPT_IO_DOWN_P,
+    IDN_MAXIMIZE_DEV, IDN_OPT_PARAMS_RESIDENT, OPT_DEVICE_PARAM_ENTRIES, OPT_IO_ALL, OPT_IO_UP_P, OPT_IO_DOWN_P,
     identical_clip_grad_norm_addrs_host,
     identical_optimizer_step_resident_host,
     identical_optimizer_step_resident_io,
@@ -463,7 +463,7 @@ def public_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) raises ->
         # the device-parameter step (lane fam2-neural): the parameters live
         # in the slot; the gradient is uploaded, copied on the device, or
         # already there
-        comptime if not IDN_OPT_PARAMS_RESIDENT:
+        comptime if not OPT_DEVICE_PARAM_ENTRIES:
             raise Error("RuntimeError: mojolearn optimizer: this build has no device-resident parameter entries")
         if req.resident_wanted == 0 or req.handle < 0:
             raise Error("RuntimeError: mojolearn optimizer: device-resident parameters need a "
@@ -646,7 +646,7 @@ def public_io(
     / 0 for IO_QUERY, the device array handle for IO_PARAM_DEVICE, else
     the floats moved."""
     var h = -1
-    var available = IDN_OPT_PARAMS_RESIDENT
+    var available = OPT_DEVICE_PARAM_ENTRIES
     if available:
         if req.handle >= 0:
             h = opt_pool_handle(req.handle, 0)

@@ -32,7 +32,7 @@ classdef Conv1d < mojolearn.Model
         in_channels  % Channels of the input.
         out_channels  % Channels of the output.
         groups  % Channel groups.
-        n_features_in_  % Features of the rows fit saw (-1: not fitted).
+        n_features_in_  % Features of the rows fit saw.
     end
 
     methods

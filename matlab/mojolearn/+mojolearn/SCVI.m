@@ -135,7 +135,7 @@ classdef SCVI < mojolearn.Model
         end
 
         function varargout = set_state(obj, varargin)
-            %SET_STATE  The Python method set_state (keywords: n_genes, n_batch, n_labels, n_epochs).
+            %SET_STATE  The Python method set_state (keywords: n_genes, n_batch, n_labels, n_epochs, init_params).
             [varargout{1:max(nargout, 1)}] = obj.apply('set_state', varargin{:});
         end
 

@@ -139,7 +139,13 @@ comptime OPT_PIPE_CH = 1 << 21
 #: The same `adafactor_core` launches on the same values: no bit moves.
 # TOMBSTONE: MOJOLEARN_IDN_AF_RESIDENT_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-30-neural; code recoverable at e39daf79ad.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_AF_RESIDENT_OFF.patch
-comptime AF_RESIDENT = _OPT_APPLE_FAST or _OPT_IDN
+#: MOJOLEARN_SEQ_FAST_AF_RESIDENT (lane fast-kernels, 2026-12-07), default OFF: the resident Adafactor (the IDENTICAL
+#: and FAST + Apple default, the same `adafactor_core` launches) on a FAST NVIDIA / AMD build too, which also opens the
+#: device-parameter step there (refused today: "this binding has no device-parameter step"). It REPLACES the fast
+#: NVIDIA / AMD per-call default, so it is an experiment: A/B owed on the L40S (adafactor row, per-call vs resident;
+#: Apple FAST measured 392.8 -> 205.2 ms for the same change). Not taken as a default arm without that measurement
+#: because a mixed host / device step on the per-call default would read moments the resident path never opened.
+comptime AF_RESIDENT = _OPT_APPLE_FAST or _OPT_IDN or is_defined["MOJOLEARN_SEQ_FAST_AF_RESIDENT"]()
 
 #: MOJOLEARN_OPT_FAST_STREAM (lane apple-fast-rec-optim, 2026-10-04), default OFF,
 #: FAST + Apple only: the element-wise resident step (rmsprop, adagrad, adamax,

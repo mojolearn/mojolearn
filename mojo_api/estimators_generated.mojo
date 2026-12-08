@@ -423,7 +423,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    Sequential.pixel_shuffle: a method without X: Mojo's method forms take X (List[Float32])
    Sequential.pixel_unshuffle: a method without X: Mojo's method forms take X (List[Float32])
    Sequential.compile: a method without X: Mojo's method forms take X (List[Float32])
-   Sequential.fit: the keywords batch_size, shuffle, source, steps have no Mojo form here
+   Sequential.fit: the keywords batch_size, shuffle, source, steps, y_ndim have no Mojo form here
    Sequential.predict: its keywords dtype are not offered (the core's defaults hold)
    Sequential.predict_proba: its keywords dtype are not offered (the core's defaults hold)
    Sequential.add: a method without X: Mojo's method forms take X (List[Float32])
@@ -914,7 +914,7 @@ from mojo_api.member import (
 )
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 771482051692638260
+comptime MOJO_API_SCHEMA_HASH = 807385705447266470
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -3697,29 +3697,33 @@ struct SplitConformalRegressor(Movable):
         """This estimator over a state the core made and named SplitConformalRegressor (`load`, `clone`)."""
         self.member = wrapped^
 
-    def fit(mut self, X_train: MemberMatrix, y_train: MemberMatrix) raises -> NamedOutputs:
+    def fit(mut self, array_keys_: List[String], X_train: MemberMatrix, y_train: MemberMatrix, fit_params_arrays: List[MemberMatrix]) raises -> NamedOutputs:
         """`fit` (the Python method fit): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         arrays_.append(X_train)
         arrays_.append(y_train)
+        for k_ in range(len(fit_params_arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(fit_params_arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
-        return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
+        return self.member.call_admit_named(MEMBER_OP_PREDICT, 1, keys, values, arrays_, array_keys_, flags_, words_)
 
-    def conformalize(mut self, X_conformalize: MemberMatrix, y_conformalize: MemberMatrix) raises -> NamedOutputs:
+    def conformalize(mut self, array_keys_: List[String], X_conformalize: MemberMatrix, y_conformalize: MemberMatrix, predict_params_arrays: List[MemberMatrix]) raises -> NamedOutputs:
         """`conformalize` (the Python method conformalize): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         arrays_.append(X_conformalize)
         arrays_.append(y_conformalize)
+        for k_ in range(len(predict_params_arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(predict_params_arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
-        return self.member.call_admit(MEMBER_OP_PREDICT, 2, keys, values, arrays_, flags_, words_)
+        return self.member.call_admit_named(MEMBER_OP_PREDICT, 2, keys, values, arrays_, array_keys_, flags_, words_)
 
     def predict_interval(mut self, X: MemberMatrix, *, minimize_interval_width: Optional[Bool] = None, allow_infinite_bounds: Optional[Bool] = None) raises -> NamedOutputs:
         """`predict_interval` (the Python method predict_interval): a typed core admission. Outputs: y_pred (data), y_pred_intervals (data)."""
@@ -3832,29 +3836,33 @@ struct SplitConformalClassifier(Movable):
         """This estimator over a state the core made and named SplitConformalClassifier (`load`, `clone`)."""
         self.member = wrapped^
 
-    def fit(mut self, X_train: MemberMatrix, y_train: MemberMatrix) raises -> NamedOutputs:
+    def fit(mut self, array_keys_: List[String], X_train: MemberMatrix, y_train: MemberMatrix, fit_params_arrays: List[MemberMatrix]) raises -> NamedOutputs:
         """`fit` (the Python method fit): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         arrays_.append(X_train)
         arrays_.append(y_train)
+        for k_ in range(len(fit_params_arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(fit_params_arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
-        return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
+        return self.member.call_admit_named(MEMBER_OP_PREDICT, 1, keys, values, arrays_, array_keys_, flags_, words_)
 
-    def conformalize(mut self, X_conformalize: MemberMatrix, y_conformalize: MemberMatrix) raises -> NamedOutputs:
+    def conformalize(mut self, array_keys_: List[String], X_conformalize: MemberMatrix, y_conformalize: MemberMatrix, predict_params_arrays: List[MemberMatrix]) raises -> NamedOutputs:
         """`conformalize` (the Python method conformalize): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         arrays_.append(X_conformalize)
         arrays_.append(y_conformalize)
+        for k_ in range(len(predict_params_arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(predict_params_arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
-        return self.member.call_admit(MEMBER_OP_PREDICT, 2, keys, values, arrays_, flags_, words_)
+        return self.member.call_admit_named(MEMBER_OP_PREDICT, 2, keys, values, arrays_, array_keys_, flags_, words_)
 
     def predict_set(mut self, X: MemberMatrix) raises -> NamedOutputs:
         """`predict_set` (the Python method predict_set): a typed core admission. Outputs: y_pred (data), y_pred_set (data)."""
@@ -3963,17 +3971,19 @@ struct CrossConformalRegressor(Movable):
         """This estimator over a state the core made and named CrossConformalRegressor (`load`, `clone`)."""
         self.member = wrapped^
 
-    def fit_conformalize(mut self, X: MemberMatrix, y: MemberMatrix) raises -> NamedOutputs:
+    def fit_conformalize(mut self, array_keys_: List[String], X: MemberMatrix, y: MemberMatrix, params_arrays: List[MemberMatrix]) raises -> NamedOutputs:
         """`fit_conformalize` (the Python method fit_conformalize): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         arrays_.append(X)
         arrays_.append(y)
+        for k_ in range(len(params_arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(params_arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
-        return self.member.call_admit(MEMBER_OP_PREDICT, 2, keys, values, arrays_, flags_, words_)
+        return self.member.call_admit_named(MEMBER_OP_PREDICT, 2, keys, values, arrays_, array_keys_, flags_, words_)
 
     def predict_interval(mut self, X: MemberMatrix, *, minimize_interval_width: Optional[Bool] = None, allow_infinite_bounds: Optional[Bool] = None) raises -> NamedOutputs:
         """`predict_interval` (the Python method predict_interval): a typed core admission. Outputs: y_pred (data), y_pred_intervals (data)."""
@@ -4078,29 +4088,33 @@ struct ConformalizedQuantileRegressor(Movable):
         """This estimator over a state the core made and named ConformalizedQuantileRegressor (`load`, `clone`)."""
         self.member = wrapped^
 
-    def fit(mut self, X_train: MemberMatrix, y_train: MemberMatrix) raises -> NamedOutputs:
+    def fit(mut self, array_keys_: List[String], X_train: MemberMatrix, y_train: MemberMatrix, fit_params_arrays: List[MemberMatrix]) raises -> NamedOutputs:
         """`fit` (the Python method fit): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         arrays_.append(X_train)
         arrays_.append(y_train)
+        for k_ in range(len(fit_params_arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(fit_params_arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
-        return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
+        return self.member.call_admit_named(MEMBER_OP_PREDICT, 1, keys, values, arrays_, array_keys_, flags_, words_)
 
-    def conformalize(mut self, X_conformalize: MemberMatrix, y_conformalize: MemberMatrix) raises -> NamedOutputs:
+    def conformalize(mut self, array_keys_: List[String], X_conformalize: MemberMatrix, y_conformalize: MemberMatrix, predict_params_arrays: List[MemberMatrix]) raises -> NamedOutputs:
         """`conformalize` (the Python method conformalize): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         arrays_.append(X_conformalize)
         arrays_.append(y_conformalize)
+        for k_ in range(len(predict_params_arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(predict_params_arrays[k_])
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
-        return self.member.call_admit(MEMBER_OP_PREDICT, 2, keys, values, arrays_, flags_, words_)
+        return self.member.call_admit_named(MEMBER_OP_PREDICT, 2, keys, values, arrays_, array_keys_, flags_, words_)
 
     def predict_interval(mut self, X: MemberMatrix, *, minimize_interval_width: Optional[Bool] = None, allow_infinite_bounds: Optional[Bool] = None, symmetric_correction: Optional[Bool] = None) raises -> NamedOutputs:
         """`predict_interval` (the Python method predict_interval): a typed core admission. Outputs: y_pred (data), y_pred_intervals (data)."""
@@ -25575,7 +25589,7 @@ struct Conv2d(Movable):
         return self.member.attribute_float(String("groups"))
 
     def n_features_in_(self) raises -> Float64:
-        """Features of the rows fit saw (-1: not fitted) (shape scalar, F64)."""
+        """Features of the rows fit saw (shape scalar, F64)."""
         return self.member.attribute_float(String("n_features_in_"))
 
     def clone(self) raises -> Self:
@@ -25837,7 +25851,7 @@ struct Conv1d(Movable):
         return self.member.attribute_float(String("groups"))
 
     def n_features_in_(self) raises -> Float64:
-        """Features of the rows fit saw (-1: not fitted) (shape scalar, F64)."""
+        """Features of the rows fit saw (shape scalar, F64)."""
         return self.member.attribute_float(String("n_features_in_"))
 
     def clone(self) raises -> Self:
@@ -25932,6 +25946,30 @@ struct MaxPool2d(Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
+
+    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if x:
+            keys.append(String("x"))
+            values.append(named_int(x.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
+
+    def backward(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if grad_out:
+            keys.append(String("grad_out"))
+            values.append(named_int(grad_out.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
 
     def transform(mut self, X: MemberMatrix) raises -> NamedOutputs:
         """`transform` (the Python method transform): a typed core admission. Outputs: result (data)."""
@@ -26052,6 +26090,30 @@ struct AvgPool2d(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
 
+    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if x:
+            keys.append(String("x"))
+            values.append(named_int(x.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
+
+    def backward(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if grad_out:
+            keys.append(String("grad_out"))
+            values.append(named_int(grad_out.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
+
     def transform(mut self, X: MemberMatrix) raises -> NamedOutputs:
         """`transform` (the Python method transform): a typed core admission. Outputs: result (data)."""
         var keys = List[String]()
@@ -26165,6 +26227,30 @@ struct MaxPool1d(Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
+
+    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if x:
+            keys.append(String("x"))
+            values.append(named_int(x.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
+
+    def backward(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if grad_out:
+            keys.append(String("grad_out"))
+            values.append(named_int(grad_out.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
 
     def transform(mut self, X: MemberMatrix) raises -> NamedOutputs:
         """`transform` (the Python method transform): a typed core admission. Outputs: result (data)."""
@@ -26282,6 +26368,30 @@ struct AvgPool1d(Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
+
+    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if x:
+            keys.append(String("x"))
+            values.append(named_int(x.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
+
+    def backward(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if grad_out:
+            keys.append(String("grad_out"))
+            values.append(named_int(grad_out.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
 
     def transform(mut self, X: MemberMatrix) raises -> NamedOutputs:
         """`transform` (the Python method transform): a typed core admission. Outputs: result (data)."""
@@ -26416,6 +26526,30 @@ struct BatchNorm2d(Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
+
+    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if x:
+            keys.append(String("x"))
+            values.append(named_int(x.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
+
+    def backward(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if grad_out:
+            keys.append(String("grad_out"))
+            values.append(named_int(grad_out.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
 
     def transform(mut self, X: MemberMatrix) raises -> NamedOutputs:
         """`transform` (the Python method transform): a typed core admission. Outputs: result (data)."""
@@ -26627,6 +26761,30 @@ struct BatchNorm1d(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
 
+    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if x:
+            keys.append(String("x"))
+            values.append(named_int(x.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
+
+    def backward(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if grad_out:
+            keys.append(String("grad_out"))
+            values.append(named_int(grad_out.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
+
     def transform(mut self, X: MemberMatrix) raises -> NamedOutputs:
         """`transform` (the Python method transform): a typed core admission. Outputs: result (data)."""
         var keys = List[String]()
@@ -26830,6 +26988,30 @@ struct Dropout2d(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
 
+    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if x:
+            keys.append(String("x"))
+            values.append(named_int(x.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
+
+    def backward(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if grad_out:
+            keys.append(String("grad_out"))
+            values.append(named_int(grad_out.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
+
     def transform(mut self, X: MemberMatrix) raises -> NamedOutputs:
         """`transform` (the Python method transform): a typed core admission. Outputs: result (data)."""
         var keys = List[String]()
@@ -26949,6 +27131,30 @@ struct AdaptiveAvgPool2d(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
 
+    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if x:
+            keys.append(String("x"))
+            values.append(named_int(x.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
+
+    def backward(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if grad_out:
+            keys.append(String("grad_out"))
+            values.append(named_int(grad_out.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
+
     def transform(mut self, X: MemberMatrix) raises -> NamedOutputs:
         """`transform` (the Python method transform): a typed core admission. Outputs: result (data)."""
         var keys = List[String]()
@@ -27055,6 +27261,30 @@ struct AdaptiveMaxPool2d(Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
+
+    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if x:
+            keys.append(String("x"))
+            values.append(named_int(x.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
+
+    def backward(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if grad_out:
+            keys.append(String("grad_out"))
+            values.append(named_int(grad_out.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
 
     def transform(mut self, X: MemberMatrix) raises -> NamedOutputs:
         """`transform` (the Python method transform): a typed core admission. Outputs: result (data)."""
@@ -27195,6 +27425,30 @@ struct BasicBlock(Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
+
+    def forward(mut self, mut words_: List[Int64], *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`forward` (the Python method forward_tensor): a typed core admission. Outputs: y (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if x:
+            keys.append(String("x"))
+            values.append(named_int(x.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 13, keys, values, arrays_, flags_, words_)
+
+    def backward(mut self, mut words_: List[Int64], *, grad_out: Optional[Int] = None) raises -> NamedOutputs:
+        """`backward` (the Python method backward_tensor): a typed core admission. Outputs: dx (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if grad_out:
+            keys.append(String("grad_out"))
+            values.append(named_int(grad_out.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
 
     def parameters(mut self) raises -> NamedOutputs:
         """`parameters` (the Python method parameters): a typed core admission. Outputs: parameters (data)."""
@@ -32460,6 +32714,20 @@ struct Sequential(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_TRANSFORM, 113, keys, values, arrays_, flags_, words_)
 
+    def predict_labels(mut self, X: MemberMatrix, *, dtype: Optional[String] = None) raises -> NamedOutputs:
+        """`predict_labels` (the Python method predict_labels): a typed core admission. Outputs: labels (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        arrays_.append(X)
+        if dtype:
+            keys.append(String("dtype"))
+            values.append(named_text(dtype.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_TRANSFORM, 126, keys, values, arrays_, flags_, words_)
+
     def state_dict(mut self) raises -> NamedOutputs:
         """`state_dict` (the Python method state_dict): a typed core admission. Outputs: state (data)."""
         var keys = List[String]()
@@ -32487,6 +32755,18 @@ struct Sequential(Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_TRANSFORM, 115, keys, values, arrays_, array_keys_, flags_, words_)
+
+    def load_registry(mut self, array_keys_: List[String], parameters: List[MemberMatrix]) raises -> NamedOutputs:
+        """`load_registry` (the Python method load_registry): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(parameters)):  # driver-loop: over the caller's arrays
+            arrays_.append(parameters[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit_named(MEMBER_OP_TRANSFORM, 125, keys, values, arrays_, array_keys_, flags_, words_)
 
     def parameters(mut self) raises -> NamedOutputs:
         """`parameters` (the Python method parameters): a typed core admission. Outputs: state (data)."""
