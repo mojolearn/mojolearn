@@ -1,24 +1,50 @@
 # SPDX-License-Identifier: Apache-2.0
-# The generated Python adapter over the C library (lane A-PYTHON). NOT PUBLISHED: built beside the existing `mojolearn`
-# package (bindings/pyproject.toml) for the comparison; it takes the name `mojolearn` only when Andrew retires the old
-# one. The version is the release's (the manifest's "package_version", capi/mojolearn_api.json), written by
-# tools/ops/gen_adapters.py --lang python into mojolearn_capi/_generated_constants.py and read from there.
+# THE PYTHON PACKAGE USERS INSTALL (lane old-python-release, 2026-12-08; Andrew: "DO NOT USE OLD PYTHON ONLY CODE"):
+# `pip install mojolearn`, `import mojolearn`, `python -m mojolearn verify`. It is the generated Python adapter over the
+# core's C library (libmojolearn_core): the source directory keeps the generator's name (python_capi/mojolearn_capi,
+# tools/ops/adapter_templates/python_template.py writes there) and setuptools installs it as the import package
+# `mojolearn` (package-dir below); every import inside it is relative, and __init__.py names its submodules from
+# __name__, so `mojolearn.metrics.r2_score` and `mojolearn.exceptions` resolve under the installed name.
+#
+# The RELEASED wheels are not built from this file: tools/ops/capi_wheel.py writes them (the core libraries of each
+# column, their runtime closure, the platform tags and the split Linux projects mojolearn-core / mojolearn-nvidia /
+# mojolearn-amd / the file-free Linux mojolearn); it reads name, summary, dependencies, extras, URLs and classifiers
+# from here so the two never disagree. This file serves `pip install -e python_capi` in a checkout (the library then
+# comes from MOJOLEARN_LIB_DIR, python_capi/README.md).
+#
+# The version is the release's (capi/mojolearn_api.json "package_version"), written by tools/ops/gen_adapters.py
+# --lang python into mojolearn_capi/_generated_constants.py and read from there.
 [build-system]
 requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "mojolearn-capi"
+name = "mojolearn"
 dynamic = ["version"]
-description = "Mojolearn for Python through the core's C library (libmojolearn_core); beta"
+description = "Machine learning in Mojo with identical and fast modes. In identical mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
 authors = [{ name = "Andrew Hendel" }]
+maintainers = [{ name = "Andrew Hendel" }]
 dependencies = []
 classifiers = [
     "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS :: MacOS X",
+    "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Environment :: GPU :: NVIDIA CUDA",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 
 [project.urls]
@@ -27,19 +53,25 @@ Homepage = "https://mojolearn.org"
 Documentation = "https://docs.mojolearn.org"
 Repository = "https://github.com/mojolearn/mojolearn"
 Issues = "https://github.com/mojolearn/mojolearn/issues"
+DOI = "https://doi.org/10.5281/zenodo.22068632"
+Citation = "https://doi.org/10.5281/zenodo.23829035"
 
 [project.optional-dependencies]
-numpy = ["numpy"]
-test = ["numpy", "pytest", "pytest-xdist"]
+numpy = ["numpy>=1.26.4"]
+test = ["numpy>=1.26.4", "pytest", "pytest-xdist"]
+
+[project.scripts]
+mojolearn = "mojolearn.__main__:main"
 
 [tool.setuptools]
-packages = ["mojolearn_capi"]
+packages = ["mojolearn"]
+package-dir = { "mojolearn" = "mojolearn_capi" }
 
 [tool.setuptools.dynamic]
-version = { attr = "mojolearn_capi._generated_constants.__version__" }
+version = { attr = "mojolearn._generated_constants.__version__" }
 
 [tool.setuptools.package-data]
-mojolearn_capi = ["lib/*.so", "lib/*.dylib"]
+mojolearn = ["lib/*.so", "lib/*.so.*", "lib/*.dylib", "lib/columns.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
