@@ -3301,6 +3301,13 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
             # for every other state
             record.forms_ops.append(method.op)
             record.forms_queries.append(q)
+        if (method.role == SCHEMA_ROLE_CLASS_CODES or method.shape_form != 0) and record.present_word(method.op, q) < 0:
+            # lane audit-move-a (audit-move-c item 5): the presented form of this method's output (role class codes,
+            # shape form; the first method of each (op, query), as the sizing call's scan picked it), resolved once
+            # here so core/member_present_entry.mojo reads one word per sizing call (SCHEMA_SHAPE_FORM_UNSET is 0)
+            record.present_ops.append(method.op)
+            record.present_queries.append(q)
+            record.present_words.append((method.role + 1) | (method.shape_form << 8))
     if len(record.admit_ops) > 0 and len(record.admit_ops) == len(e.methods):
         # every method is an admit method (the neural session's 270): one compare per call, not a list scan
         record.admit_all = True
