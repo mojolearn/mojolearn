@@ -532,9 +532,12 @@ def _amsgrad_public_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) 
     var on_dev = h >= 0 and _on_device(h)
     var dp = ctx.enqueue_create_buffer[DType.float32](n)
     var dg = ctx.enqueue_create_buffer[DType.float32](n)
-    var dx = ctx.enqueue_create_buffer[DType.float32](1 if on_dev else n)
-    var dm = ctx.enqueue_create_buffer[DType.float32](1 if on_dev else n)
-    var dv = ctx.enqueue_create_buffer[DType.float32](1 if on_dev else n)
+    # care-neural (2026-12-08): with a device slot the moments and max_exp_avg_sq are the slot's; the three host
+    # pair buffers are then never read, so they are views of `dp` (no allocation a step; was three one-float
+    # device allocations and frees a step)
+    var dx = dp.create_sub_buffer[DType.float32](0, 1) if on_dev else ctx.enqueue_create_buffer[DType.float32](n)
+    var dm = dp.create_sub_buffer[DType.float32](0, 1) if on_dev else ctx.enqueue_create_buffer[DType.float32](n)
+    var dv = dp.create_sub_buffer[DType.float32](0, 1) if on_dev else ctx.enqueue_create_buffer[DType.float32](n)
     var vmax = F32P(unsafe_from_address=req.vmax_addr)
     ctx.enqueue_copy(dst_buf=dp, src_ptr=fp_.ptr())
     ctx.enqueue_copy(dst_buf=dg, src_ptr=fg.ptr())
@@ -581,11 +584,11 @@ def _amsgrad_public_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) 
     _ = m_view^
     _ = v_view^
     _ = x_view^
-    _ = dp^
-    _ = dg^
-    _ = dx^
+    _ = dx^  # before `dp`: on a device slot they are views of it
     _ = dm^
     _ = dv^
+    _ = dp^
+    _ = dg^
     scatter(fp_, req.p_addr, req.p_bytes, 0, req.j)
     if clip and req.a_count == 1:
         scatter(fg, req.g_addr, req.g_bytes, 0, req.j)

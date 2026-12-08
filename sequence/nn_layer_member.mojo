@@ -60,6 +60,8 @@ from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from sequence.ops import FP
 from sequence.layernorm_core import layer_norm_fwd_core, layer_norm_bwd_core
+from std.memory import UnsafePointer
+from autograd.ops_api import OpsSession
 from autograd.session_tensor_io import (
     session_address_of, session_at, session_tensor_dims, session_tensor_words, session_tensor_new,
     session_tensor_upload,
@@ -112,6 +114,15 @@ struct NnLayerSlot(Copyable, Movable, Defaultable):
     var t_mean: Int                 # the kept statistics: tensors of the session, freed at the next forward / FREE
     var t_rstd: Int
     var t_dims: List[Int]
+    # care-neural (2026-12-08): the weight and bias kept on the device as two tensors of the session the device
+    # calls run on (GPU column only), uploaded only when `wb_stale` (every writer of `weight` / `bias` calls
+    # `_ln_weights_written`); 0 ids: none placed. `wb_session` / `wb_addr`: the C handle and OpsSession address that
+    # hold them (another session, a closed one or a freed id: placed again).
+    var wb_session: Int
+    var wb_addr: Int
+    var wb_w_id: Int
+    var wb_b_id: Int
+    var wb_stale: Bool
 
     def __init__(out self):
         self.generation = 0
@@ -139,6 +150,11 @@ struct NnLayerSlot(Copyable, Movable, Defaultable):
         self.t_mean = 0
         self.t_rstd = 0
         self.t_dims = List[Int]()
+        self.wb_session = 0
+        self.wb_addr = 0
+        self.wb_w_id = 0
+        self.wb_b_id = 0
+        self.wb_stale = True
 
 
 struct NnLayerStore(Defaultable, Movable):
@@ -154,7 +170,8 @@ struct NnLayerStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[NnLayerStore, "MojolearnNnLayerMemberStoreV1", 1]
+# V2 / 2 (care-neural, 2026-12-08): the slot grew (the resident weight and bias words)
+comptime _STORE = SharedSlot[NnLayerStore, "MojolearnNnLayerMemberStoreV2", 2]
 comptime _SlotP = MutPointer[NnLayerSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -242,6 +259,14 @@ def nn_layer_norm_new(w: _F64P, count: Int) raises -> NnLayerSlot:
     return slot^
 
 
+def _ln_weights_written(slot: _SlotP):
+    """EVERY writer of a LayerNorm's `weight` or `bias` calls this (care-neural, 2026-12-08): the device copy the
+    device-tensor calls keep is then uploaded again before its next read. Writers today (rg over the repo): the
+    constructor only (`nn_layer_norm_new`: a new slot starts with the flag set, NnLayerSlot.__init__); the member has no import, set_params,
+    load_state_dict or optimizer write-back, and EXPORT copies the words out (capi `mojolearn_member_export`)."""
+    slot[].wb_stale = True
+
+
 def _dense_f32(view: MemberMatrix, what: String) raises:
     if not view.dense_host(MEMBER_F32):
         raise Error("TypeError: a LayerNorm member reads " + what + " as a dense host float32 array")
@@ -325,12 +350,12 @@ def _ln_backward(slot: _SlotP, call: _CallP) raises:
     if dst.rows != dy.rows or dst.cols != dy.cols:
         raise Error("ValueError: the LayerNorm dx holds x's shape")
     var m = (dy.rows * dy.cols) // slot[].d
-    var dw = List[Float32](length=slot[].d, fill=Float32(0))
-    var db = List[Float32](length=slot[].d, fill=Float32(0))
-    _ln_call(slot, call, slot[].x_data, dy.data, dst.data, True, m, Int(dw.unsafe_ptr()),
-             Int(db.unsafe_ptr()))
-    slot[].weight_grad = dw^
-    slot[].bias_grad = db^
+    # care-neural: the slot's gradient lists reused (was two new zero-filled lists a backward; layer_norm_impl
+    # writes every word of a gradient it downloads, and only a present weight's / bias's is exported)
+    _grad_storage(slot[].weight_grad, slot[].d)
+    _grad_storage(slot[].bias_grad, slot[].d)
+    _ln_call(slot, call, slot[].x_data, dy.data, dst.data, True, m, Int(slot[].weight_grad.unsafe_ptr()),
+             Int(slot[].bias_grad.unsafe_ptr()))
     slot[].has_grad = True
 
 
@@ -365,9 +390,10 @@ def _ln_export(slot: _SlotP, call: _CallP) raises:
 # resident x; `_run`'s device arm; sequence/layernorm_dev.mojo `layer_norm_dev`) in the one C form of lane nn-graph2:
 # a device tensor is a tensor id of an ops.Session (autograd/session_tensor_io.mojo). The launches are
 # `layer_norm_fwd_core` / `layer_norm_bwd_core`, layernorm_dev's own, on the SESSION's executor (the sequence
-# context the door's resident tensors live on): one queue with the tensors it made, no drain. Nothing moves that the
-# door does not move: the D-float weight and bias go up per call (the door uploads them per call), the D-float
-# dweight and dbias come down at a backward (the door's host weight_grad / bias_grad, one wait, as the door's).
+# context the door's resident tensors live on): one queue with the tensors it made, no drain. Less moves than in the
+# door: the D-float weight and bias stay on the device as two tensors of the session and go up only after a write
+# (care-neural, 2026-12-08: the door uploaded them per call); the D-float dweight and dbias come down at a backward
+# into the slot's reused lists (the door's host weight_grad / bias_grad, one wait, as the door's).
 # The forward keeps the row mean and rstd as tensors of the session (the door's kept `_stats`), read by the next
 # backward, freed at the next forward or at FREE. On the CPU library a session's tensors are host words and the
 # same generic bodies run on HostExec (Python's CPU build returns the array itself from to_device: the host words of
@@ -432,38 +458,121 @@ def _ln_tensor_checks(slot: _SlotP, dims: List[Int]) raises -> Int:
     return count // d
 
 
-def _ln_params_on[E: Exec & Movable & Deinitable](mut ex: E, slot: _SlotP) raises -> Tuple[FP, FP]:
-    """The weight and bias as executor buffers (layernorm_dev's: uploaded once per call, no zero fill first; an
-    absent one a zeroed D-float buffer). On the host `bind` answers the slot's own words (no copy)."""
+def _ln_params_release(slot: _SlotP):
+    """The resident weight and bias tensors freed in their session (best effort: a closed session freed them
+    already; another session now at that handle is left alone); the slot forgets them."""
+    if slot[].wb_w_id == 0:
+        return
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        try:
+            var sess = session_address_of(slot[].wb_session, "LayerNorm")
+            if sess == slot[].wb_addr:
+                var s = session_at[DeviceExec](sess)
+                try:
+                    s[].free(slot[].wb_w_id)
+                except:
+                    pass
+                try:
+                    s[].free(slot[].wb_b_id)
+                except:
+                    pass
+        except:
+            pass
+    slot[].wb_session = 0
+    slot[].wb_addr = 0
+    slot[].wb_w_id = 0
+    slot[].wb_b_id = 0
+    slot[].wb_stale = True
+
+
+def _ln_params_on[E: Exec & Movable & Deinitable](
+    s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], slot: _SlotP, handle: Int, sess: Int,
+) raises -> Tuple[FP, FP]:
+    """The weight and bias as executor words. GPU column (care-neural, 2026-12-08): two tensors of the session kept
+    between calls, uploaded only when the slot's words were written since (`wb_stale`; an absent weight or bias is
+    zeros, uploaded with them), placed again for another session or when the session dropped them; was a bind
+    (allocation + upload) of both on every forward and backward, as the old door's layernorm_dev. On the host `bind`
+    answers the slot's own words (no copy) and an absent one is a zeroed executor buffer."""
     var d = slot[].d
-    var w: FP
-    var b: FP
-    if slot[].has_weight:
-        w = ex.bind(FP(unsafe_from_address=Int(slot[].weight.unsafe_ptr())), d)
+    comptime if E.IS_DEVICE:
+        var w = 0
+        var b = 0
+        var live = slot[].wb_w_id != 0 and slot[].wb_session == handle and slot[].wb_addr == sess
+        if live:
+            try:
+                w = session_tensor_words[E](s, slot[].wb_w_id, d, "LayerNorm weight")
+                b = session_tensor_words[E](s, slot[].wb_b_id, d, "LayerNorm bias")
+            except:
+                live = False  # freed by the session's owner: placed again below
+        if not live:
+            _ln_params_release(slot)
+            var wt = session_tensor_new[E](s, [d])
+            var bt = (0, 0)
+            try:
+                bt = session_tensor_new[E](s, [d])
+            except error:
+                s[].free(wt[0])
+                raise error^
+            slot[].wb_session = handle
+            slot[].wb_addr = sess
+            slot[].wb_w_id = wt[0]
+            slot[].wb_b_id = bt[0]
+            slot[].wb_stale = True
+            w = wt[1]
+            b = bt[1]
+        if slot[].wb_stale:
+            # the upload stages the host words at once (DeviceExec.upload), so no wait here
+            var zeros = List[Float32]()
+            if not slot[].has_weight or not slot[].has_bias:
+                zeros = List[Float32](length=d, fill=Float32(0))
+            var w_src = Int(slot[].weight.unsafe_ptr()) if slot[].has_weight else Int(zeros.unsafe_ptr())
+            var b_src = Int(slot[].bias.unsafe_ptr()) if slot[].has_bias else Int(zeros.unsafe_ptr())
+            s[].ex.upload(FP(unsafe_from_address=w), FP(unsafe_from_address=w_src), d)
+            s[].ex.upload(FP(unsafe_from_address=b), FP(unsafe_from_address=b_src), d)
+            _ = zeros.unsafe_ptr()
+            _ = slot[].weight.unsafe_ptr()
+            _ = slot[].bias.unsafe_ptr()
+            slot[].wb_stale = False
+        return (FP(unsafe_from_address=w), FP(unsafe_from_address=b))
     else:
-        w = ex.alloc(d)
-    if slot[].has_bias:
-        b = ex.bind(FP(unsafe_from_address=Int(slot[].bias.unsafe_ptr())), d)
-    else:
-        b = ex.alloc(d)
-    _ = slot[].weight.unsafe_ptr()
-    _ = slot[].bias.unsafe_ptr()
-    return (w, b)
+        var w: FP
+        var b: FP
+        if slot[].has_weight:
+            w = s[].ex.bind(FP(unsafe_from_address=Int(slot[].weight.unsafe_ptr())), d)
+        else:
+            w = s[].ex.alloc(d)
+        if slot[].has_bias:
+            b = s[].ex.bind(FP(unsafe_from_address=Int(slot[].bias.unsafe_ptr())), d)
+        else:
+            b = s[].ex.alloc(d)
+        _ = slot[].weight.unsafe_ptr()
+        _ = slot[].bias.unsafe_ptr()
+        return (w, b)
 
 
 def _ln_params_free[E: Exec & Movable & Deinitable](mut ex: E, slot: _SlotP, w: FP, b: FP):
-    """The call's weight and bias buffers released (on a device after the queued launches: the executor frees at
-    its next sync); a host `bind` is the slot's own words and is not freed."""
-    try:
-        if E.IS_DEVICE or not slot[].has_weight:
-            ex.free(w)
-    except:
-        pass
-    try:
-        if E.IS_DEVICE or not slot[].has_bias:
-            ex.free(b)
-    except:
-        pass
+    """The call's own weight and bias buffers released: on the host the zeroed stand-ins of an absent one (a host
+    `bind` is the slot's own words); on a device nothing (the resident tensors stay with the slot, freed at FREE or
+    with their session)."""
+    comptime if not E.IS_DEVICE:
+        try:
+            if not slot[].has_weight:
+                ex.free(w)
+        except:
+            pass
+        try:
+            if not slot[].has_bias:
+                ex.free(b)
+        except:
+            pass
+
+
+def _grad_storage(mut words: List[Float32], d: Int):
+    """A gradient list of `d` words reused across backward calls (care-neural: was a new zero-filled list a call).
+    The backward writes every word of a gradient it exports (layer_norm_bwd_core's dweight / dbias downloads, only
+    for a present weight / bias, and only those are exported), so no fill on reuse."""
+    if len(words) != d:
+        words = List[Float32](length=d, fill=Float32(0))
 
 
 def _ln_forward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, sess: Int, handle: Int, x_id: Int) raises -> Int:
@@ -474,7 +583,7 @@ def _ln_forward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, sess: In
     var x = session_tensor_words[E](s, x_id, m * d, "x")
     _ln_tensor_drop(slot)
     var made = List[Int]()
-    var params = _ln_params_on[E](s[].ex, slot)
+    var params = _ln_params_on[E](s, slot, handle, sess)
     try:
         var y = session_tensor_new[E](s, dims)
         made.append(y[0])
@@ -558,9 +667,10 @@ def _ln_backward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _
         var addr = nn_real_to_f32(da, slot[].f32_scratch, "sequence layer input", True)
         temp = session_tensor_upload[E](s, addr, dims)
         dy = session_tensor_words[E](s, temp, count, "dy")
-    var dw = List[Float32](length=d, fill=Float32(0))
-    var db = List[Float32](length=d, fill=Float32(0))
-    var params = _ln_params_on[E](s[].ex, slot)
+    # care-neural: the slot's gradient lists reused (was two new zero-filled lists a backward)
+    _grad_storage(slot[].weight_grad, d)
+    _grad_storage(slot[].bias_grad, d)
+    var params = _ln_params_on[E](s, slot, slot[].t_session, sess)
     var dx = session_tensor_new[E](s, dims)
     try:
         var g_w = s[].ex.alloc(d)
@@ -569,9 +679,9 @@ def _ln_backward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _
                             FP(unsafe_from_address=dx[1]), g_w, g_b, FP(unsafe_from_address=mean),
                             FP(unsafe_from_address=rstd), m, d, slot[].has_weight)
         if slot[].has_weight:
-            s[].ex.download_async(FP(unsafe_from_address=Int(dw.unsafe_ptr())), g_w, d)
+            s[].ex.download_async(FP(unsafe_from_address=Int(slot[].weight_grad.unsafe_ptr())), g_w, d)
         if slot[].has_bias:
-            s[].ex.download_async(FP(unsafe_from_address=Int(db.unsafe_ptr())), g_b, d)
+            s[].ex.download_async(FP(unsafe_from_address=Int(slot[].bias_grad.unsafe_ptr())), g_b, d)
         # the pending dweight / dbias downloads are copied out by `sync()` (layernorm_dev's one wait)
         s[].ex.sync()
         s[].ex.free(g_w)
@@ -591,8 +701,6 @@ def _ln_backward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _
     _ln_params_free[E](s[].ex, slot, params[0], params[1])
     if temp != 0:
         s[].free(temp)
-    slot[].weight_grad = dw^
-    slot[].bias_grad = db^
     slot[].has_grad = True
     return dx[0]
 
@@ -676,6 +784,7 @@ def _nn_layer_member(operation: Int, address: Int) raises -> Int:
     var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
     if operation == MEMBER_OP_FREE:
         _ln_tensor_drop(slot)  # lane parity-nn2: a device forward's kept statistics, freed in their session
+        _ln_params_release(slot)  # care-neural: the resident weight and bias, freed in their session
         _ = _lookup(call[].state, True)
         call[].state = 0
         return 0

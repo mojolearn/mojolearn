@@ -38,22 +38,48 @@ from autograd.ops_api import OpsSession
 from autograd.session_member import _lookup, _SlotPtr, SESSION_FAMILY, SESSION_KIND_SESSION
 
 
+def _session_address_try(handle: Int) raises -> Tuple[Int, Int]:
+    """(the session's address, 0) or (0, the refusal's code: 1 no handle, 2 not a Session, 3 closed). No text is
+    built here: the callers build their refusal's words only when it fails."""
+    if handle == 0:
+        return (0, 1)
+    var entry = member_state_find(handle)
+    if entry[].family != SESSION_FAMILY:
+        return (0, 2)
+    var slot = _SlotPtr(unsafe_from_address=_lookup(entry[].state, False))
+    if slot[].kind != SESSION_KIND_SESSION:
+        return (0, 2)
+    if slot[].addr == 0:
+        return (0, 3)
+    return (slot[].addr, 0)
+
+
+def _session_address_refuse(code: Int, what: String) raises:
+    if code == 1:
+        raise Error("TypeError: " + what + " requires session=, a mojolearn.ops.Session (a device tensor is a "
+            + "tensor id of a session)")
+    if code == 2:
+        raise Error("TypeError: " + what + ": session must be a mojolearn.ops.Session")
+    raise Error("ValueError: this session is closed")
+
+
 def session_address_of(handle: Int, what: String) raises -> Int:
     """The `OpsSession` address of a C Session state (an ESTIMATOR value's handle): resolved through the C state
     table and the session member's store once per call (as every Session method resolves its own handle). Another
     family or kind, a released handle or a closed session is refused in words."""
-    if handle == 0:
-        raise Error("TypeError: " + what + " requires session=, a mojolearn.ops.Session (a device tensor is a "
-            + "tensor id of a session)")
-    var entry = member_state_find(handle)
-    if entry[].family != SESSION_FAMILY:
-        raise Error("TypeError: " + what + ": session must be a mojolearn.ops.Session")
-    var slot = _SlotPtr(unsafe_from_address=_lookup(entry[].state, False))
-    if slot[].kind != SESSION_KIND_SESSION:
-        raise Error("TypeError: " + what + ": session must be a mojolearn.ops.Session")
-    if slot[].addr == 0:
-        raise Error("ValueError: this session is closed")
-    return slot[].addr
+    var r = _session_address_try(handle)
+    if r[1] != 0:
+        _session_address_refuse(r[1], what)
+    return r[0]
+
+
+def session_address_of(handle: Int, cls: String, suffix: StaticString) raises -> Int:
+    """`session_address_of` whose refusal names `cls + suffix`: the name is built only when the call is refused
+    (care-neural, 2026-12-08: the per-call callers built it before every successful resolution)."""
+    var r = _session_address_try(handle)
+    if r[1] != 0:
+        _session_address_refuse(r[1], cls + String(suffix))
+    return r[0]
 
 
 @always_inline
