@@ -24,7 +24,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "product", "kind": "array", "dtype": "F32", "shape": "[m,n]", "pack": {"address": 9}, "doc": "The (m, n) float32 product (the caller's dst when given: Python's out)."}
+        {"name": "product", "kind": "array", "dtype": "F32", "shape": "[m,n]", "pack": {"address": 9}, "dtype_follows": {"array": "a", "int": 15}, "doc": "The (m, n) float32 product (the caller's dst when given: Python's out); float64 when a is float64 (a fast NVIDIA or AMD library only: every other library refuses float64 inputs)."}
       ],
       "conformance": {"refusal": {"param": "out", "kind": "int", "value": 1, "text": "TypeError: mojolearn core C API: matmul(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value"}}
     },

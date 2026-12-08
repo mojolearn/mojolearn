@@ -1507,9 +1507,13 @@ def check_param(e, p, j, where, ctx):
     if "spellings" in p:
         if not isinstance(p["spellings"], dict) or not all(_is_num(v) for v in p["spellings"].values()):
             problem(where, "spellings is {text: code}")
+    # lane wire6 (fast-kernels2 W1): a fast-only spelling may also OPEN a spelling the identical library refuses
+    # (haversine: "refused" keeps the identical library's words, a fast library's fast_spellings loop runs first)
     if "fast_spellings" in p and (t != "enum" or not isinstance(p["fast_spellings"], dict)
-                                  or not set(p["fast_spellings"]) <= set(p.get("spellings", {}))):
-        problem(where, "fast_spellings re-code spellings of an enum (their meaning in a fast run)")
+                                  or not set(p["fast_spellings"]) <= (set(p.get("spellings", {}))
+                                                                      | set(p.get("refused", {})))):
+        problem(where, "fast_spellings re-code spellings of an enum, or open a refused spelling in a fast "
+                       "library (their meaning in a fast run)")
     for key in ("refused", "c_refused"):
         if key in p:
             if not isinstance(p[key], dict):
