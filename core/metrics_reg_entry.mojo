@@ -138,7 +138,24 @@ def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                                 (flags & METRICS_REG_FLAG_OUTPUT_RANGES) != 0, (flags & METRICS_REG_FLAG_STORE) != 0)
         # The custom weights, read once (the door read them once at UNPACK).
         var custom = List[Float64]()
-        if mo == REG_MO_CUSTOM and a[3]:
+        if mo == REG_MO_CUSTOM and not admitted:
+            # An outside caller (the C function call; lane parity-main G01, the S4 owed form of
+            # core/schema/functions/metrics.json): ints[4] is the count of the weights it lent at address 3 (its
+            # `aux_counts`; a number given as multioutput lends none and says 1, origin/main's `float(v)` of one
+            # value). The weights are read at that count, so the run's `reg_check_custom` refuses a count other than
+            # d in origin/main's words and order (bindings/metrics_reg_door.mojo `_reg_new`), never reading past
+            # what was lent. Once per call; the Tweedie metrics (the only users of ints[4] as the shown length)
+            # take no multioutput.
+            var given = max(q[4], 0)
+            custom = List[Float64](capacity=given)
+            if a[3]:
+                var lent = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[3])
+                for i in range(given):  # driver-loop: over the caller's custom output weights
+                    custom.append(lent[i])
+            else:
+                for _ in range(given):  # driver-loop: over the caller's custom output weights (none lent)
+                    custom.append(0.0)
+        elif mo == REG_MO_CUSTOM and a[3]:
             var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[3])
             custom = List[Float64](capacity=d)
             for i in range(d):  # driver-loop: over the metric's outputs
