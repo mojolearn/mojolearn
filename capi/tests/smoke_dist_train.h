@@ -209,15 +209,20 @@ static void dtrain_step_settle(void) {
  * [, checkpoint_every=every, checkpoint_path=path]) on the program (family, handle) */
 static int64_t dtrain_program_fit(int64_t family, int64_t program, int64_t opt, int64_t epochs, const float *x,
                                   const float *y, int64_t every, const char *path) {
-    const char *k[9] = {"optimizer", "loss", "epochs", "batch_size", "shuffle", "seed", "targets", "checkpoint_every",
+    /* lane rt3 (smoke a81d6963ca :302 / :309 "targets is derived from the call's array block; do not give it"): Python's
+       Program.fit(*arrays, targets=None, ...) takes targets as an ARRAY (origin/main python/mojolearn/ops.py:4005);
+       the C form carries it as the block entries named "targets" and the core derives the member's "targets given"
+       word from them (core/member_call_forms.mojo `member_call_block_keywords`, lane wiring-core row 27). This test
+       still gave the old C form's bool keyword with an unnamed block: the arrays are named now, the bool goes. */
+    const char *k[8] = {"optimizer", "loss", "epochs", "batch_size", "shuffle", "seed", "checkpoint_every",
                         "checkpoint_path"};
-    int64_t kk[9] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT,
-                     MOJOLEARN_VALUE_BOOL, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_BOOL, MOJOLEARN_VALUE_INT,
-                     MOJOLEARN_VALUE_TEXT};
-    double nn[9] = {(double)opt, 0, (double)epochs, 1, 0, 0, 1, (double)every, 0};
-    int64_t ii[9] = {opt, 0, epochs, 1, 0, 0, 1, every, 0};
-    const char *tx[9] = {NULL, "mse", NULL, NULL, NULL, NULL, NULL, NULL, path};
-    int64_t nk = every > 0 ? 9 : 7;
+    int64_t kk[8] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT,
+                     MOJOLEARN_VALUE_BOOL, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_TEXT};
+    double nn[8] = {(double)opt, 0, (double)epochs, 1, 0, 0, (double)every, 0};
+    int64_t ii[8] = {opt, 0, epochs, 1, 0, 0, every, 0};
+    const char *tx[8] = {NULL, "mse", NULL, NULL, NULL, NULL, NULL, path};
+    int64_t nk = every > 0 ? 8 : 6;
+    const char *names[2] = {"arrays", "targets"};
     const void *arrays[2] = {x, y}; /* the inputs in capture order, then the targets */
     int64_t ranks[2] = {2, 2};
     int64_t shape[2] = {4, 1};
@@ -226,7 +231,7 @@ static int64_t dtrain_program_fit(int64_t family, int64_t program, int64_t opt, 
     int64_t result = 0;
     int64_t rc = mojolearn_member_call_named(family, program, MOJOLEARN_OP_PREDICT, NULL, 0, 0, MOJOLEARN_DTYPE_F32,
                                              NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, nk, k, kk,
-                                             nn, ii, tx, NULL, NULL, 2, NULL, arrays, ranks, shapes, dtypes, 0, NULL,
+                                             nn, ii, tx, NULL, NULL, 2, names, arrays, ranks, shapes, dtypes, 0, NULL,
                                              NULL, NULL, NULL, DTRAIN_Q_PROGRAM_FIT + 1, NULL, &result);
     if (result) mojolearn_result_free(result);
     return rc;
