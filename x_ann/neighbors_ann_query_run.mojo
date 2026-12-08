@@ -10,6 +10,8 @@ unchanged. Nothing here imports Python.
 """
 from std.memory import MutPointer
 from x_ann.neighbors_ann_run import rabitq_code_words
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
 comptime ANN_SEARCH_PQ = 0
 comptime ANN_SEARCH_SQ = 1
@@ -132,17 +134,42 @@ def ann_check_stored_lists(offsets: Int, n_lists: Int, indices: Int, n: Int, cod
         if value < last or value > n:
             raise Error("ValueError: invalid fitted list_offsets_ values")
         last = value
-    var ids = _ANN_Q_I32P(unsafe_from_address=indices)
-    for s in range(n):  # cpu-route: once per admitted fitted state
-        var row = Int(ids[s])
-        if row < 0 or row >= n:
-            raise Error("ValueError: invalid fitted list_indices_ values")
-    if codes != 0:
-        var words = _ANN_Q_I32P(unsafe_from_address=codes)
-        for e in range(code_count):  # cpu-route: once per admitted fitted state
-            var code = Int(words[e])
-            if code < 0 or code >= code_bound:
-                raise Error("ValueError: invalid fitted codes_ values")
+    # care-classical (2026-12-08): the ids (n words) and the PQ codes (n x pq_dim words) are scanned in tasks across
+    # the host's cores (`_ann_words_in_range`); before, two serial loops. Same refusals in the same order.
+    if not _ann_words_in_range(indices, n, n):
+        raise Error("ValueError: invalid fitted list_indices_ values")
+    if codes != 0 and not _ann_words_in_range(codes, code_count, code_bound):
+        raise Error("ValueError: invalid fitted codes_ values")
+
+
+def _ann_words_in_range(address: Int, count: Int, bound: Int) -> Bool:
+    """True when every one of the `count` int32 words at `address` lies in [0, bound): one pass split over the host's
+    cores, each task its own flag word, merged in task order (a membership test: the split moves no answer)."""
+    if count <= 0:
+        return True
+    var tasks = max(host_predict_task_count_work(count, count), 1)
+    var chunk = host_predict_chunk(count, tasks)
+    var bad = List[UInt8](length=tasks, fill=UInt8(0))
+    var bad_ptr = _ANN_Q_U8P(unsafe_from_address=Int(bad.unsafe_ptr()))
+    var src = _ANN_Q_I32P(unsafe_from_address=address)
+
+    def _scan(t: Int) {imm bad_ptr, imm src, imm count, imm chunk, imm bound}:
+        var lo = t * chunk
+        var hi = min(lo + chunk, count)
+        for i in range(lo, hi):  # admission: this task's words
+            var v = Int(src.unsafe_load(i))
+            if v < 0 or v >= bound:
+                bad_ptr.unsafe_store(t, UInt8(1))
+                return
+
+    if tasks <= 1:
+        _scan(0)
+    else:
+        host_parallelize(_scan, tasks)
+    for t in range(tasks):  # driver-loop: over the tasks' flags (one word per core)
+        if bad[t] != 0:
+            return False
+    return True
 
 
 def ann_mask_refusal(owner: String, n: Int) -> String:
