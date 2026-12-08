@@ -218,7 +218,10 @@ static void fam2e_methods(const char *est, int64_t family, int64_t state, const 
                                        dst ? rows : 0, dst ? width : 0, dtype, query >= 0 ? query + 1 : 0, &value);
         }
         if (rc != 0) {
-            CHECK(fam2e_has(last_error(), "is not served yet"), "%s.%s refused: %s", est, name, last_error());
+            /* "n_dst 2": a two-output fit_transform (PLS: Python's (x_scores, y_scores)) given this loop's one dst,
+               refused in the C API's words; served with two dsts (smoke_p3xdec.h; rt-classical) */
+            CHECK(fam2e_has(last_error(), "is not served yet") || fam2e_has(last_error(), "n_dst 2"),
+                  "%s.%s refused: %s", est, name, last_error());
         } else if (output == MOJOLEARN_OUTPUT_ROWS) {
             CHECK(width >= 1 && fam2e_finite(dst, rows * width, dtype), "%s.%s: %lld columns, not all finite", est,
                   name, (long long)width);
