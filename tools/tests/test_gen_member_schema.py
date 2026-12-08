@@ -9,6 +9,7 @@ plus one test that loads the repository's own core/schema/*.json (the deciding o
 The cases are independent: pytest-xdist splits them (`-n auto`) when it is installed.
 """
 import importlib.util
+import json
 import re
 import sys
 from pathlib import Path
@@ -1299,36 +1300,21 @@ def test_pass3_constant_rule_zero():
         assert any(want in x for x in gen._PROBLEMS), (want, gen._PROBLEMS)
 
 
-def test_pass3_constant_values_against_python(tmp_path, monkeypatch):
-    (tmp_path / "bindings" / "mojolearn").mkdir(parents=True)
-    (tmp_path / "bindings" / "mojolearn" / "x.py").write_text(
-        'A = 3\nB = f"v{A}"\nC = {None: 0, "x": 1}\n\n\ndef f():\n    pass\n\n\nD = {"k": (f, "t", 2)}\nE = (1.0, 2)\n')
-    monkeypatch.setattr(gen, "REPO", tmp_path)
-    py = "bindings/mojolearn/x.py"
-
-    def c(name, value, **kw):
-        return dict({"module": "x", "name": name, "python": py, "doc": "d.", "value": value}, **kw)
-    good = [c("A", 3), c("B", "v3"), c("C", [[None, 0], ["x", 1]], form="pairs"),
-            c("D", {"k": ["t", 2]}, omitted="the callable"), c("E", [1.0, 2])]
-    assert gen.constant_problems(good) == []
-    bad = gen.constant_problems([c("A", 3.0), c("D", {"k": ["t", 2]}), c("E", [1, 2]), c("Z", 1)])
-    assert len(bad) == 4 and "x.Z: bindings/mojolearn/x.py binds no module-level Z" in bad[3]
-    assert gen.manifest_constants([good[2]]) == [{"module": "x", "name": "C", "value": [[None, 0], ["x", 1]],
-                                                  "doc": "d.", "form": "pairs"}]
+def test_pass3_constant_manifest_form():
+    # (lane old-python-core r3 G: the value comparison with the old package's module is gone with it; the schema's
+    # value is what the manifest carries)
+    c = {"module": "x", "name": "C", "python": "bindings/mojolearn/x.py", "doc": "d.", "value": [[None, 0], ["x", 1]],
+         "form": "pairs"}
+    assert gen.manifest_constants([c]) == [{"module": "x", "name": "C", "value": [[None, 0], ["x", 1]],
+                                            "doc": "d.", "form": "pairs"}]
 
 
 def test_pass3_constant_rows(tmp_path, monkeypatch):
-    # lane P3-W1-AUDIT: a dict constant built from rows another schema file holds ("rows": one source), and Python's
-    # dict comprehension over the generated rows (a callable element omitted)
+    # lane P3-W1-AUDIT: a dict constant built from rows another schema file holds ("rows": one source)
     (tmp_path / "core" / "schema" / "imports").mkdir(parents=True)
     (tmp_path / "core" / "schema" / "imports" / "t.json").write_text(
         '{"families": [{"model_type": "a", "tokenizer": "bpe", "note": "n1", "refused": true},'
         ' {"model_type": "b", "tokenizer": "sp", "note": "n2"}]}')
-    (tmp_path / "bindings" / "mojolearn" / "m").mkdir(parents=True)
-    (tmp_path / "bindings" / "mojolearn" / "_rows.py").write_text('ROWS = (("a", "bpe", "n1"), ("b", "sp", "n2"))\n')
-    (tmp_path / "bindings" / "mojolearn" / "m" / "c.py").write_text(
-        'from .._rows import ROWS as _ROWS\n\n\ndef _p():\n    pass\n\n\n'
-        'F = {mt: (_p, tok, note) for mt, tok, note in _ROWS}\nG = {mt: tok for mt, tok in _ROWS}\n')
     monkeypatch.setattr(gen, "REPO", tmp_path)
     monkeypatch.setattr(gen, "SCHEMA_DIR", tmp_path / "core" / "schema")
     rows = {"file": "imports/t.json", "list": "families", "key": "model_type", "fields": ["tokenizer", "note"]}
@@ -1338,10 +1324,6 @@ def test_pass3_constant_rows(tmp_path, monkeypatch):
     assert gen.check_constant(c, "c") and gen._PROBLEMS == []
     value = gen.constant_rows_value(rows, "c")
     assert value == {"a": ["bpe", "n1"], "b": ["sp", "n2"]} and gen._PROBLEMS == []
-    assert gen.constant_problems([dict(c, value=value)]) == []
-    # the Python side drifts from the rows: a difference; a comprehension that does not unpack: not a constant
-    assert len(gen.constant_problems([dict(c, value={"a": ["bpe", "n1"]})])) == 1
-    assert "binds no module-level G" in gen.constant_problems([dict(c, name="G", value=value)])[0]
     for bad, want in ((dict(c, value={}), "two sources"), (dict(c, form="pairs"), "no form"),
                       (dict(c, rows=dict(rows, extra=1)), "unknown key 'extra'")):
         del gen._PROBLEMS[:]
@@ -1370,11 +1352,10 @@ def test_generator_keys_are_skipped_and_authored_ones_refused(tmp_path):
 
 
 def test_pass3_repository_constants():
-    # the 48 public constants of C_LIBRARY_PASS3_SPEC.md 1.6 (CONST 49 less __version__, W1's) equal their Python
+    # the 48 public constants of C_LIBRARY_PASS3_SPEC.md 1.6 (CONST 49 less __version__, W1's)
     del gen._PROBLEMS[:]
     constants = gen.load_constants()
     assert gen._PROBLEMS == [] and len(constants) == 49
-    assert gen.constant_problems(constants) == []
     # models.FAMILIES is made from core/schema/imports/hf_architectures.json (one source), in its row order
     families = next(c for c in constants if c["name"] == "FAMILIES")
     assert "rows" in families and list(families["value"])[:2] == ["llama", "smollm"]
@@ -1708,50 +1689,30 @@ def test_w2_model_formats_and_core_first(tmp_path, monkeypatch):
     formats = gen.model_formats()
     assert formats["VotingClassifier"] == (True, "mojolearn-meta-1") and formats["RFE"] == (True, "mojolearn-meta-1")
     assert formats["KMeans"] == (True, "mojolearn-kmeans-1")
-    # audit-new-finance SN1 / new-biomed SN1: a core-first estimator's signature is not read
-    assert gen.signature_problems([est([param()], python=""), est([param()], python="mojolearn.CoxTime")]) == []
 
 
-def test_w2_signature_forms(tmp_path, monkeypatch):
-    # V1 / V2 validation: a module def as a method (python_function), a method the Python class lacks (python_pending),
-    # defined_in read first, input_names, an __init__-free class, construct_input's data argument, python_def
-    py = tmp_path / "bindings" / "mojolearn"
-    py.mkdir(parents=True)
-    (py / "m.py").write_text(
-        "class _Results:\n    def conf_int(self, alpha=0.05):\n        pass\n\n\n"
-        "class Exchangeable:\n    pass\n\n\n"
-        "class W:\n    def __init__(self, data, wavelet='db1'):\n        pass\n\n\n"
-        "class N:\n    def __init__(self, k=1):\n        pass\n\n    def fit(self, ID, TIME, DV, *, AMT=None):\n        pass\n\n\n"
-        "def approximate_predict(clusterer, points_to_predict, *, device=None):\n    pass\n\n\n"
-        "def make_scorer(score_func, *, greater_is_better=True, **kwargs):\n    pass\n")
+def test_public_layout_and_admit_docs(tmp_path, monkeypatch):
+    # lane old-python-core r3 G: the layout and the admit keywords' docs the generator took from the old package are
+    # core/schema/layout/*.json; an estimator's own "modules" wins; no file: {} (top level only, no doc)
+    layout_dir = tmp_path / "layout"
+    layout_dir.mkdir()
+    monkeypatch.setattr(gen, "PUBLIC_MODULES_FILE", layout_dir / "public_modules.json")
+    monkeypatch.setattr(gen, "ADMIT_DOCS_FILE", layout_dir / "admit_param_docs.json")
     monkeypatch.setattr(gen, "REPO", tmp_path)
-    rel = "bindings/mojolearn/m.py"
-    k = param("k", type="number", value="int", default=1, stage="construct")
-    alpha = param("alpha", default=0.05, pack={"option": 0})
-    amt = param("AMT", type="number_list", value="list|None", default=None, pack={"count_tail": 0})
-    dev = param("device", type="device", value="str|None", default=None)
-    n = est([k], name="N", python=rel, methods=[
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,m]", "y:F32[n]"], "output": "self",
-         "input_names": {"X": ["ID", "TIME"], "y": "DV"}, "params": [amt]},
-        {"name": "conf_int", "op": "PREDICT", "query": 1, "inputs": [], "output": "F64[p,2]", "defined_in": "_Results",
-         "params": [alpha]},
-        {"name": "approximate_predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]",
-         "python_function": "approximate_predict", "params": [dev]},
-        {"name": "simulate", "op": "PREDICT", "query": 2, "inputs": [], "output": "F64[t]", "python_pending": True,
-         "params": [alpha]}])
-    assert gen.signature_problems([n]) == []
-    assert gen.signature_problems([est([], name="Exchangeable", python=rel)]) == []
-    w = est([param("wavelet", type="enum", value="str", default="db1", stage="construct")], name="W", python=rel,
-            construct_input="data")
-    assert gen.signature_problems([w]) == []
-    sf = param("score_func", type="number", value="str", default=None, required=True, stage="construct")
-    gib = param("greater_is_better", type="truthy", value="bool", default=True, stage="construct")
-    extra = param("average", type="number", value="str", default=None, kwarg=True, stage="construct")
-    ms = est([sf, gib, extra], name="MakeScorer", python=rel, python_def="make_scorer",
-             signature=["score_func", "*", "greater_is_better", "average"])
-    assert gen.signature_problems([ms]) == []
-    assert any("Python def make_scorer" in x for x in gen.signature_problems([dict(ms, params=[sf, gib, dict(
-        extra, kwarg=None)])]))
+    monkeypatch.setattr(gen, "_LAYOUT_TABLES", {})
+    assert gen.public_layout() == {} and gen.admit_param_doc({"name": "S"}, {"name": "run"}, "k") == ""
+    (layout_dir / "public_modules.json").write_text(json.dumps({"source": "s", "modules": {"KMeans": ["cluster"]}}))
+    (layout_dir / "admit_param_docs.json").write_text(json.dumps({"source": "s", "docs": {"S.go": {"k": "K."}}}))
+    monkeypatch.setattr(gen, "_LAYOUT_TABLES", {})
+    assert gen.estimator_modules({"name": "KMeans"}, gen.public_layout()) == ["cluster"]
+    assert gen.estimator_modules({"name": "KMeans", "modules": ["x"]}, gen.public_layout()) == ["x"]
+    assert gen.estimator_modules({"name": "Other"}, gen.public_layout()) == []
+    assert gen.admit_param_doc({"name": "S"}, {"name": "run", "python_name": "go"}, "k") == "K."
+    assert gen.admit_param_doc({"name": "S"}, {"name": "go"}, "j") == ""
+    (layout_dir / "public_modules.json").write_text(json.dumps({"source": "s", "modules": {"KMeans": []}}))
+    monkeypatch.setattr(gen, "_LAYOUT_TABLES", {})
+    with pytest.raises(gen.SchemaError):
+        gen.public_layout()
 
 
 def test_w2_offer_call_forms():
@@ -1913,8 +1874,4 @@ def test_wave1_positional_names_inputs_and_unused():
 def test_repository_schema_loads():
     estimators, digest = gen.load()
     assert estimators and isinstance(digest, int)
-    assert not signature_problems_of(estimators)
-
-
-def signature_problems_of(estimators):
-    return gen.signature_problems(estimators)
+    assert not gen.made_by_problems(estimators)

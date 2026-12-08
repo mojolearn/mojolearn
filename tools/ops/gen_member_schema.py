@@ -17,8 +17,10 @@ section 1 (one name per capability, C1 .. C37); this file is its implementation.
                                       from (tools/ops/gen_adapters.py). No door-internal text and no word number.
     capi/tests/conformance.json       THE CONFORMANCE CASES (language-neutral), two fixtures (C29), a "skip" for an
     capi/tests/conformance.h          estimator the C path does not serve yet (c_pending, unrouted)
-    (and CHECKS, also in --check, that every schema estimator's Python class, read with ast and never imported, has
-    exactly the JSON's "signature": names, order, keyword-only mark, defaults; C7 / C8 / C9 say where it is read)
+    (and CHECKS, also in --check, the schema's own cross references: `made_by_problems`. Until lane old-python-core
+    r3 G (2026-12-08) it also compared every estimator's signature, the constants' values and the layout with the
+    old Python package (bindings/mojolearn, read with ast); that package is deleted, the schema is the one source,
+    and the layout and admit keyword docs it gave live in core/schema/layout/)
 
     python3 tools/ops/gen_member_schema.py            write them
     python3 tools/ops/gen_member_schema.py --check    rc 1 when a file differs from what the JSON gives
@@ -32,7 +34,6 @@ one run lists them all (rc 1, one "RULE ZERO" line each). No key is read that is
 The families are independent units but the outputs are five small files: serial by nature (well under a second).
 """
 import argparse
-import ast
 import copy
 import hashlib
 import importlib.util
@@ -3646,12 +3647,10 @@ CONSTANT_FORMS = ("value", "pairs",
                   # lane wiring-core (parity-main G03 W9): a list value Python holds as a tuple (nested lists tuples too)
                   "tuple")
 #: "rows" (lane P3-W1-AUDIT): a dict constant BUILT FROM a table another schema file already holds (the HF families of
-#: core/schema/imports/hf_architectures.json, which tools/ops/gen_import_formats.py also writes into
-#: bindings/mojolearn/_import_formats.py FAMILY_ROWS): {"file": <path under core/schema>, "list": <its list key>,
+#: core/schema/imports/hf_architectures.json): {"file": <path under core/schema>, "list": <its list key>,
 #: "key": <the row field that is the dict key>, "fields": [<the row fields of each value, in order>]}. The value is
 #: {row[key]: [row[f] for f in fields]} in row order, made at load: ONE source, never a second copy in constants.json
-#: ("value" and "rows" are not both given). Python's side is read as before (`_python_value` evaluates the dict
-#: comprehension over the generated rows; an element bound to no literal, the plan callable, is "omitted").
+#: ("value" and "rows" are not both given).
 CONSTANT_ROWS_KEYS = {"file", "list", "key", "fields"}
 
 
@@ -3700,10 +3699,10 @@ def check_constant(c, w):
     if isinstance(c.get("python"), str) and isinstance(c.get("module"), str) and isinstance(c.get("name"), str) \
             and not c["python"].endswith(".py"):
         # genfix6 (W-DG4, lane driver-gaps PROTOCOL_V2): a CORE-FIRST constant has no Python definition, as a
-        # CORE-FIRST estimator (signature_problems): "python" is then exactly its public path
-        # "mojolearn[.<module>].<name>" and its reference is the core (the "note" names the Mojo constant); the value
-        # check (constant_problems) has no Python side to read. Not leniency: any other text is refused, and a
-        # constant the old package does define keeps its .py file and its value check.
+        # CORE-FIRST estimator: "python" is then exactly its public path "mojolearn[.<module>].<name>" and its
+        # reference is the core (the "note" names the Mojo constant). Any other text is refused. (lane old-python-core
+        # r3 G: a constant the old package defined keeps its .py path as provenance text; its value is the schema's,
+        # no longer compared with that file, which is deleted)
         public = ".".join(p for p in ("mojolearn", c["module"], c["name"]) if p)
         if c["python"] != public:
             problem(w, "a CORE-FIRST constant's python is its public path %s" % public)
@@ -3776,140 +3775,9 @@ def constant_rows_value(rows, w):
     return value
 
 
-#: an element of a Python constant that no JSON value can hold (a callable, a name not bound to a literal): left out
-#: of the value when the constant says what it omits ("omitted")
-_UNHELD = object()
-
-
-def _python_value(node, consts):
-    """The value of a constant Python expression: literals, tuples, lists, dicts, module names bound earlier and
-    f-strings of them; `_UNHELD` for a name bound to no literal (raises ValueError for anything else)."""
-    if isinstance(node, ast.Constant):
-        return node.value
-    if isinstance(node, ast.Name):
-        return consts.get(node.id, _UNHELD)
-    if isinstance(node, (ast.Tuple, ast.List)):
-        return tuple(_python_value(x, consts) for x in node.elts)
-    if isinstance(node, ast.Dict):
-        return {_python_value(k, consts): _python_value(v, consts) for k, v in zip(node.keys, node.values)}
-    if isinstance(node, ast.JoinedStr):
-        parts = []
-        for v in node.values:
-            x = _python_value(v.value, consts) if isinstance(v, ast.FormattedValue) else _python_value(v, consts)
-            if x is _UNHELD:
-                raise ValueError("an f-string of an unbound name")
-            parts.append(str(x))
-        return "".join(parts)
-    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
-        return -_python_value(node.operand, consts)
-    if (isinstance(node, ast.DictComp) and len(node.generators) == 1 and not node.generators[0].ifs
-            and not node.generators[0].is_async and isinstance(node.generators[0].iter, ast.Name)
-            and isinstance(node.generators[0].target, ast.Tuple)
-            and all(isinstance(t, ast.Name) for t in node.generators[0].target.elts)):
-        # {k: (...) for a, b, c in ROWS} over a module-level table of literal rows (lane P3-W1-AUDIT: config.py's
-        # FAMILIES over the generated FAMILY_ROWS); a name bound to no literal (a callable) is `_UNHELD`, as above
-        source = consts.get(node.generators[0].iter.id, _UNHELD)
-        names = [t.id for t in node.generators[0].target.elts]
-        if not isinstance(source, tuple):
-            raise ValueError("a comprehension over %s, which is no literal table" % node.generators[0].iter.id)
-        out = {}
-        for row in source:
-            if not isinstance(row, tuple) or len(row) != len(names):
-                raise ValueError("a comprehension row of %s does not unpack into %s" % (
-                    node.generators[0].iter.id, ", ".join(names)))
-            scope = dict(consts)
-            scope.update(zip(names, row))
-            out[_python_value(node.key, scope)] = _python_value(node.value, scope)
-        return out
-    raise ValueError("not a constant expression: %s" % ast.unparse(node))
-
-
-def _module_values(tree, path=None, depth=0):
-    """{name: value} of every module-level `NAME = <constant expression>` in order (a later one sees the earlier).
-    A module-level relative `from .mod import A as B` binds B to mod's own constant A when `path` (the module's
-    file) is given: a table that moved into a generated module (bindings/mojolearn/_import_formats.py, lane
-    FORMATS) is still checked against the schema's value, through the import, one level deep."""
-    consts = {}
-    for node in tree.body:
-        if (isinstance(node, ast.ImportFrom) and node.level > 0 and node.module and path is not None
-                and depth == 0):
-            base = path.parent
-            for _ in range(node.level - 1):
-                base = base.parent
-            source = base.joinpath(*node.module.split(".")).with_suffix(".py")
-            if source.exists():
-                theirs = _module_values(ast.parse(source.read_text()), source, depth + 1)
-                for alias in node.names:
-                    if alias.name in theirs:
-                        consts[alias.asname or alias.name] = theirs[alias.name]
-            continue
-        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-            try:
-                consts[node.targets[0].id] = _python_value(node.value, consts)
-            except (ValueError, TypeError):
-                pass
-    return consts
-
-
-def _as_json(value, omit):
-    """A Python constant as the JSON the schema states: tuples as lists; with `omit`, the unheld elements left out."""
-    if isinstance(value, tuple):
-        return [_as_json(x, omit) for x in value if not (omit and x is _UNHELD)]
-    if isinstance(value, dict):
-        return {k: _as_json(v, omit) for k, v in value.items()}
-    return value
-
-
-def _same_json(a, b):
-    """Equal as values AND types (1 is not 1.0, True is not 1)."""
-    if isinstance(a, list) and isinstance(b, list):
-        return len(a) == len(b) and all(_same_json(x, y) for x, y in zip(a, b))
-    if isinstance(a, dict) and isinstance(b, dict):
-        return list(a) == list(b) and all(_same_json(a[k], b[k]) for k in a)
-    return type(a) is type(b) and a == b
-
-
-def constant_problems(constants):
-    """Each constant's JSON value against its Python definition (read with ast, never imported): one text per
-    difference (as `signature_problems`: the value cannot drift)."""
-    problems = []
-    trees = {}
-    for c in constants:
-        if not c["python"].endswith(".py"):
-            # genfix6 (W-DG4): a CORE-FIRST constant (check_constant): no Python definition to compare. The old
-            # package must not define the name either (else it is not core-first: its .py file and value check apply)
-            home = REPO / "bindings" / "mojolearn" / ("%s.py" % c["module"].replace(".", "/") if c["module"]
-                                                      else "__init__.py")
-            if home.exists():
-                if str(home) not in trees:
-                    trees[str(home)] = _module_values(ast.parse(home.read_text()), home)
-                if c["name"] in trees[str(home)]:
-                    problems.append("%s.%s: the old package defines it in %s: give that file, not a CORE-FIRST path"
-                                    % (c["module"], c["name"], home.relative_to(REPO)))
-            continue
-        path = REPO / c["python"]
-        if c["python"] not in trees:
-            if not path.exists():
-                problems.append("%s.%s: python module %s does not exist" % (c["module"], c["name"], c["python"]))
-                continue
-            trees[c["python"]] = _module_values(ast.parse(path.read_text()), path)
-        values = trees[c["python"]]
-        if c["name"] not in values:
-            problems.append("%s.%s: %s binds no module-level %s to a constant expression" % (
-                c["module"], c["name"], c["python"], c["name"]))
-            continue
-        python = values[c["name"]]
-        if c.get("form") == "pairs":
-            if not isinstance(python, dict):
-                problems.append("%s.%s: form pairs, Python's is not a dict" % (c["module"], c["name"]))
-                continue
-            # tuples, so `_as_json` turns each pair AND a tuple value into JSON lists (a list here was returned
-            # as it is, its tuple values never compared equal to the schema's lists: lane RECONCILE)
-            python = tuple((k, v) for k, v in python.items())
-        shown = _as_json(python, "omitted" in c)
-        if not _same_json(shown, c["value"]):
-            problems.append("%s.%s: Python %r, schema %r" % (c["module"], c["name"], shown, c["value"]))
-    return problems
+# (lane old-python-core r3 G, 2026-12-08: `constant_problems`, the comparison of each constant's value with the old
+# package's module (bindings/mojolearn/*.py read with ast: `_python_value`, `_module_values`), is gone with that
+# package: the schema's value is the one source.)
 
 
 def manifest_constants(constants):
@@ -4034,7 +3902,7 @@ def load_all():
     functions = function_schema_module().load_functions(module_view(), estimators, abi)
     # genfix (round 5): THE ONE PLACE the loaded schemas are kept for every reader of this module: gen_function_schema
     # (whichever module instance calls it: its __main__ or the one function_schema_module loads, or a test's) reads
-    # the estimators from here for its estimator cases, and signature_problems the function paths for made_by
+    # the estimators from here for its estimator cases, and made_by_problems the function paths for made_by
     LOADED["estimators"] = estimators
     LOADED["function_paths"] = frozenset(str(f.get("_path")) for f in functions if isinstance(f, dict))
     check_estimator_refs(estimators, functions)
@@ -6226,128 +6094,42 @@ def model_formats():
 
 def estimator_modules(e, layout):
     """The public submodules estimator `e` is also importable from (manifest "modules"; audit-a3-python SN1): the
-    schema's "modules" when given (checked against the old package's layout while bindings/ exists: `old_layout`), else
-    the old layout's; [] when neither knows one (top level only)."""
-    found = sorted(m for m, names in layout.items() if e["name"] in names)
+    schema's "modules" when given, else the public layout's (`public_layout`); [] when neither knows one (top level
+    only)."""
     if "modules" in e:
         return list(e["modules"])
-    return found
+    return list(layout.get(e["name"], ()))
 
 
-def old_layout():
-    """{public submodule of the existing package: the public names it holds}, read (never imported) from
-    bindings/mojolearn: `__init__.py` `_LAZY_NAMES` (a None value is a submodule, '.<module>' a name living there),
-    the package's public module files and their static `__all__`, `_sklearn_modules.py` LAYOUT. Moved here from
-    tools/ops/adapter_templates/python_template.py (audit-a3-python SN1, W2-GEN): the manifest carries the result as
-    each estimator's "modules", so no template reads bindings/. Without bindings/mojolearn: {} (each estimator's schema
-    "modules" is then the record)."""
-    pkg = REPO / "bindings" / "mojolearn"
+#: lane old-python-core r3 G (2026-12-08): the public layout and the admit keywords' docs that the generator read from
+#: the old Python package (bindings/mojolearn, with ast: `old_layout`, `docstring_param_doc`) until that package was
+#: deleted, moved into the schema once (tools/ops/bake_moved_layout_docs.py); read once a run
+LAYOUT_DIR = SCHEMA_DIR / "layout"
+PUBLIC_MODULES_FILE = LAYOUT_DIR / "public_modules.json"
+ADMIT_DOCS_FILE = LAYOUT_DIR / "admit_param_docs.json"
+_LAYOUT_TABLES = {}
 
-    def literal(node):
-        try:
-            return ast.literal_eval(node)
-        except (ValueError, SyntaxError, TypeError):
-            return None
 
-    def assigned(tree, name):
-        for node in tree.body:
-            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
-                return literal(node.value)
-        return None
-    try:
-        lazy = assigned(ast.parse((pkg / "__init__.py").read_text()), "_LAZY_NAMES")
-    except (OSError, SyntaxError):
-        return {}
-    lazy = lazy if isinstance(lazy, dict) else {}
-    try:
-        sk = assigned(ast.parse((pkg / "_sklearn_modules.py").read_text()), "LAYOUT")
-    except (OSError, SyntaxError):
-        sk = None
-    sk = sk if isinstance(sk, dict) else {}
+def _layout_table(path, key):
+    """{name: value} of core/schema/layout/<file> `key`, read once a run (rule zero: "source" and `key` only, the
+    value an object); {} without the file."""
+    if path not in _LAYOUT_TABLES:
+        doc = json.loads(path.read_text()) if path.exists() else {"source": "", key: {}}
+        if not isinstance(doc, dict) or set(doc) != {"source", key} or not isinstance(doc[key], dict):
+            raise SchemaError("%s: {\"source\": <text>, \"%s\": {...}}" % (path.relative_to(REPO), key))
+        _LAYOUT_TABLES[path] = doc[key]
+    return _LAYOUT_TABLES[path]
 
-    def static_all(path):
-        try:
-            tree = ast.parse(path.read_text())
-        except (OSError, SyntaxError):
-            return set()
-        names = set()
-        for node in tree.body:
-            value = None
-            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "__all__" for t in node.targets):
-                value = node.value
-            elif isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name) and node.target.id == "__all__":
-                value = node.value
-            if value is None:
-                continue
-            found = literal(value)
-            if isinstance(found, (list, tuple)):
-                names |= {n for n in found if isinstance(n, str)}
-            elif isinstance(value, ast.Subscript):
-                names |= set(sk.get(literal(value.slice), ()))
-        return names
-    modules = [m for m, where in lazy.items() if where is None]
-    # lane parity: a public module served from a file of another name (`"signal": "._signal_api"`: no signal.py may
-    # shadow the standard library): a lower-case name routed to a module file that does not define it and answers no
-    # name in a module `__getattr__` (the same rule as tools/ops/python_adapter_parity.py `lazy_module_aliases`), so
-    # signal.WaveletPacket / signal.Pelt are laid out in `signal`
-    aliases = {}
-    for name, where in lazy.items():
-        if not (isinstance(where, str) and where.startswith(".") and name.isidentifier() and name == name.lower()):
-            continue
-        apath = pkg / (where[1:].replace(".", "/") + ".py")
-        try:
-            atree = ast.parse(apath.read_text())
-        except (OSError, SyntaxError):
-            continue
-        # (genfix2, as lane parity29's python_adapter_parity `_is_self_module`: `signal = _sys.modules[__name__]`
-        # (bindings/mojolearn/_signal_api.py:1087) binds the module to its own name; it defines no name `signal`, so
-        # the routed file is still the module mojolearn.signal and Pelt / WaveletPacket are laid out there)
-        def self_module(value):
-            return (isinstance(value, ast.Subscript) and isinstance(value.value, ast.Attribute)
-                    and value.value.attr == "modules" and isinstance(value.slice, ast.Name)
-                    and value.slice.id == "__name__")
 
-        defined = any((isinstance(n, (ast.ClassDef, ast.FunctionDef)) and n.name in (name, "__getattr__"))
-                      or (isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in (name, "_EXPORTS")
-                                                            for t in n.targets) and not self_module(n.value))
-                      or (isinstance(n, ast.ImportFrom) and any((a.asname or a.name) == name for a in n.names))
-                      for n in atree.body)
-        if not defined:
-            aliases[name] = apath
-            if name not in modules:
-                modules.append(name)
-    for path in sorted(pkg.iterdir()) if pkg.is_dir() else ():
-        stem = path.stem if path.suffix == ".py" else (path.name if (path / "__init__.py").is_file() else None)
-        if stem and stem not in modules and stem != "__init__":
-            modules.append(stem)
-    layout = {}
-    for module in modules:
-        if module.startswith("_") or not module.isidentifier():
-            continue
-        names = {n for n, w in lazy.items() if w == "." + module}
-        names |= set(sk.get(module, ()))
-        for path in (pkg / (module + ".py"), pkg / module / "__init__.py") + ((aliases[module],) if module in aliases
-                                                                              else ()):
-            if path.is_file():
-                names |= static_all(path)
-                # genfix (2026-12-07): a public NAMESPACE class of the module (in its __all__, its body only
-                # `Name = Name` re-exports: mixedmodels.families.Gaussian, mixedmodels.cov_struct.Exchangeable, as
-                # statsmodels spells them) is the dotted submodule "<module>.<class>" holding those names
-                try:
-                    tree = ast.parse(path.read_text())
-                except (OSError, SyntaxError):
-                    tree = None
-                for node in tree.body if tree is not None else ():
-                    if not isinstance(node, ast.ClassDef) or node.name not in names:
-                        continue
-                    body = [s for s in node.body if not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))]
-                    held = [s.targets[0].id for s in body if isinstance(s, ast.Assign) and len(s.targets) == 1
-                            and isinstance(s.targets[0], ast.Name) and isinstance(s.value, ast.Name)
-                            and s.value.id == s.targets[0].id]
-                    if body and len(held) == len(body):
-                        layout[module + "." + node.name] = set(held)
-        layout[module] = names
-    return layout
+def public_layout():
+    """{public name: [the public submodules it is also importable from]}: core/schema/layout/public_modules.json (an
+    estimator's own schema "modules" wins: `estimator_modules`; a top-level function: `functions_manifest`)."""
+    table = _layout_table(PUBLIC_MODULES_FILE, "modules")
+    for name, modules in table.items():
+        if not isinstance(modules, list) or not modules or not all(isinstance(m, str) and m for m in modules):
+            raise SchemaError("%s: %s takes a nonempty list of submodule names" % (
+                PUBLIC_MODULES_FILE.relative_to(REPO), name))
+    return table
 
 
 def manifest_text(estimators, digest, functions=(), constants=()):
@@ -6459,54 +6241,30 @@ def functions_manifest(functions):
 
     lane parity: a TOP-LEVEL function the old package also lays out in a public submodule (model_selection's
     cross_val_score, importers' import_model, training's clip_grad_norm_ / cross_entropy) carries "also_modules": those
-    submodules, read from the old layout (`old_layout`, as an estimator's "modules"), less any where the manifest has a
+    submodules, from the public layout (`public_layout`, as an estimator's "modules"), less any where the manifest has a
     function of that dotted path (parallel_model_selection.cross_val_score is another object). Adapters lay the
     function out there too (Python: the same def under each module)."""
     out = [f["_manifest"] for f in functions]
-    layout = old_layout()
+    layout = public_layout()
     paths = {f["path"] for f in out}
     for k, f in enumerate(out):
         if f["module"] or "." in f["name"]:
             continue
-        also = sorted(m for m, names in layout.items()
-                      if f["name"] in names and "%s.%s" % (m, f["name"]) not in paths)
+        also = [m for m in layout.get(f["name"], ()) if "%s.%s" % (m, f["name"]) not in paths]
         if also:
             out[k] = dict(f, also_modules=also)
     return out
 
 
-#: the old package's modules read for docstrings, parsed once per generator run ({repo path: ast.Module or None})
-_DOC_TREES = {}
-
-
-def docstring_param_doc(e, m, name):
-    """Lane wire-gen2: the doc of an admit method's keyword that the schema leaves empty, from the old package's
-    docstring of the method (e["python"], the class of e's name, the method's Python name): the first sentence that
-    names ``name``, else the docstring's first sentence, else "" (no docstring). Whitespace joined; read once a run."""
-    rel = e.get("python")
-    if not isinstance(rel, str):
-        return ""
-    if rel not in _DOC_TREES:
-        path = REPO / rel
-        try:
-            _DOC_TREES[rel] = ast.parse(path.read_text()) if path.exists() else None
-        except SyntaxError:
-            _DOC_TREES[rel] = None
-    tree = _DOC_TREES[rel]
-    if tree is None:
-        return ""
-    cls = next((n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == e.get("name")), None)
-    owner = cls.body if cls is not None else tree.body
-    fn_name = m.get("python_name", m.get("name"))
-    fn = next((n for n in owner if isinstance(n, ast.FunctionDef) and n.name == fn_name), None)
-    doc = ast.get_docstring(fn) if fn is not None else None
-    if not doc:
-        return ""
-    text = " ".join(doc.split("Example")[0].split())
-    sentences = [s.strip() + ("" if s.strip().endswith(".") else ".") for s in re.split(r"(?<=\.)\s+", text)
-                 if s.strip()]
-    mark = "``%s``" % name
-    return next((s for s in sentences if mark in s), sentences[0] if sentences else "")
+def admit_param_doc(e, m, name):
+    """Lane wire-gen2: the doc of an admit method's keyword that the schema leaves empty:
+    core/schema/layout/admit_param_docs.json "<Estimator>.<the method's Python name>" (moved there from the old
+    package's method docstrings, lane old-python-core r3 G), else ""."""
+    docs = _layout_table(ADMIT_DOCS_FILE, "docs")
+    held = docs.get("%s.%s" % (e.get("name"), m.get("python_name", m.get("name"))), {})
+    if not isinstance(held, dict) or not all(isinstance(v, str) for v in held.values()):
+        raise SchemaError("%s: each entry is {<keyword>: <doc text>}" % ADMIT_DOCS_FILE.relative_to(REPO))
+    return held.get(name, "")
 
 
 def manifest_estimators(estimators):
@@ -6547,7 +6305,7 @@ def manifest_estimators(estimators):
            "device_codes": {"gpu": 0, "cpu": 1, "default": 2},
            "mode_codes": {"fast": 0, "identical": 1, "default": -1},
            "estimators": []}
-    layout = old_layout()
+    layout = public_layout()
     formats = model_formats()
     for e in estimators:
         by_name = {p["name"]: p for p in e["params"]}
@@ -6563,13 +6321,13 @@ def manifest_estimators(estimators):
                  "routed": e["_routed"], "c_pending": e.get("c_pending"),
                  "params": params, "methods": [manifest_method(m) for m in e["methods"]],
                  "attributes": []}
-        # lane wire-gen2: an admit method's keyword with no doc of its own takes it from the OLD package's docstring of
-        # that method (the sentence naming ``<keyword>``; the docstring's first sentence when none names it)
+        # lane wire-gen2: an admit method's keyword with no doc of its own takes the one core/schema/layout/
+        # admit_param_docs.json holds (moved from the OLD package's docstring of that method: lane old-python-core r3 G)
         for mm, m in zip(entry["methods"], e["methods"]):
             if mm.get("call") == "admit":
                 for q in mm.get("params") or []:
                     if not q.get("doc"):
-                        q["doc"] = docstring_param_doc(e, m, q["name"])
+                        q["doc"] = admit_param_doc(e, m, q["name"])
         # lane wire-gen2: a method's sparse rule (its own, else the estimator's for an F32 / F64
         # X method): {"rule", "output"} the templates read (a sparse X taken; "same" / "csr" answered sparse). It was
         # in the table only, so no template saw it
@@ -8487,218 +8245,20 @@ def construct_c_lines(i, construct, prefix="CC"):
     return out
 
 
-# ---- DEFAULTS CANNOT DRIFT: the Python signatures (lane ADAPTER-GEN item 6; C7, C8, C9)
+# ---- MADE_BY CANNOT DANGLE (genfix 2026-12-07)
+# (lane old-python-core r3 G, 2026-12-08: the comparison of every estimator's signature, defaults, method keywords,
+# aliases and names rules with the old package's Python classes (bindings/mojolearn/*.py read with ast, lane
+# ADAPTER-GEN item 6; C7, C8, C9) is gone with that package: the schema is the one source; "python" is provenance
+# text or the public path)
 
 
-def _module_constants(tree):
-    consts = {}
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-            try:
-                consts[node.targets[0].id] = ast.literal_eval(node.value)
-            except (ValueError, SyntaxError):
-                pass
-    return consts
-
-
-def _default(node, consts):
-    if isinstance(node, ast.Name) and node.id in consts:
-        return consts[node.id]
-    return ast.literal_eval(node)
-
-
-def _same(a, b):
-    """A Python default against the JSON's: the same type and value (1 is not 1.0); a Python tuple against a JSON
-    list element by element (JSON has no tuple)."""
-    if isinstance(a, tuple) and isinstance(b, list):
-        return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
-    return type(a) is type(b) and a == b
-
-
-def _constant_value(node):
-    """The value of a constant Python expression the JSON states with default_python / default_number (C7):
-    literals, unary / binary arithmetic on them, and float('<text>') calls. Raises ValueError otherwise."""
-    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "float" \
-            and len(node.args) == 1 and not node.keywords:
-        return float(ast.literal_eval(node.args[0]))
-    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
-        x = _constant_value(node.operand)
-        return -x if isinstance(node.op, ast.USub) else x
-    if isinstance(node, ast.BinOp):
-        a, b = _constant_value(node.left), _constant_value(node.right)
-        ops = {ast.Add: lambda: a + b, ast.Sub: lambda: a - b, ast.Mult: lambda: a * b, ast.Div: lambda: a / b,
-               ast.Pow: lambda: a ** b}
-        if type(node.op) in ops:
-            return ops[type(node.op)]()
-        raise ValueError("operator")
-    return ast.literal_eval(node)
-
-
-def _default_matches(node, p, consts):
-    """(ok, shown) of a Python default against the param's JSON default (C7: default_python, default_number)."""
-    if "default_python" in p:
-        if ast.unparse(node) == ast.unparse(ast.parse(p["default_python"], mode="eval").body):
-            return True, ast.unparse(node)
-        try:
-            return _constant_value(node) == _constant_value(ast.parse(p["default_python"], mode="eval").body), \
-                ast.unparse(node)
-        except (ValueError, SyntaxError, TypeError, ZeroDivisionError):
-            return False, ast.unparse(node)
-    if "default_number" in p:
-        try:
-            x = _constant_value(node)
-        except (ValueError, SyntaxError, TypeError):
-            return False, ast.unparse(node)
-        want = number_of(p["default_number"])
-        same = (math.isnan(x) and math.isnan(want)) if isinstance(x, float) and math.isnan(want) else x == want
-        return same, ast.unparse(node)
-    try:
-        value = _default(node, consts)
-    except (ValueError, SyntaxError):
-        return False, "%s (not a literal: give default_python)" % ast.unparse(node)
-    return _same(value, p.get("default")), repr(value)
-
-
-def _class(tree, name):
-    return next((n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == name), None)
-
-
-_IMPORTED_TREES = {}
-
-
-def _imported_class(tree, rel, name):
-    """genfix (2026-12-07): (class node, its module tree, its module path) of `name` as module `rel` sees it: its own
-    class, else a class it imports by a relative `from .module import name` from another module of the package (read
-    once); (None, None, None) when neither."""
-    found = _class(tree, name)
-    if found is not None:
-        return found, tree, rel
-    for s in tree.body:
-        if not isinstance(s, ast.ImportFrom) or not s.level:
-            continue
-        for alias in s.names:
-            if (alias.asname or alias.name) != name:
-                continue
-            base = Path(rel).parent
-            for _ in range(s.level - 1):
-                base = base.parent
-            stem = base / (s.module or "").replace(".", "/") if s.module else base
-            for cand in (Path(str(stem) + ".py"), stem / "__init__.py"):
-                if (REPO / cand).exists():
-                    key = str(cand)
-                    if key not in _IMPORTED_TREES:
-                        _IMPORTED_TREES[key] = ast.parse((REPO / cand).read_text())
-                    other = _IMPORTED_TREES[key]
-                    return _imported_class(other, key, alias.name)
-    return None, None, None
-
-
-def _python_member_def(cls, py_name, m):
-    """genfix (2026-12-07): the def that is method m's Python form in class `cls`: the def named py_name, or, for a
-    method with "python_property_setter": p, the `@p.setter` def (GCNConv.set_cached is `layer.cached = value`)."""
-    prop = m.get("python_property_setter")
-    for b in cls.body:
-        if not isinstance(b, ast.FunctionDef):
-            continue
-        if prop is not None:
-            if b.name == prop and any(isinstance(d, ast.Attribute) and d.attr == "setter"
-                                      and isinstance(d.value, ast.Name) and d.value.id == prop
-                                      for d in b.decorator_list):
-                return b
-        elif b.name == py_name:
-            return b
-    return None
-
-
-def _base_init(tree, cls):
-    """Does a base of `cls` (a class of the same module, transitively) define __init__? A base outside the module is
-    taken to define one (unknown), so only a class whose whole chain is in the module and has none is init-free."""
-    seen, todo = set(), list(cls.bases)
-    while todo:
-        b = todo.pop(0)
-        if not isinstance(b, ast.Name):
-            return True
-        if b.id == "object" or b.id in seen:
-            continue
-        seen.add(b.id)
-        base = _class(tree, b.id)
-        if base is None:
-            return True
-        if any(isinstance(x, ast.FunctionDef) and x.name == "__init__" for x in base.body):
-            return True
-        todo += list(base.bases)
-    return False
-
-
-def names_rule_problems(tree, cls, source, e, m, rel=""):
-    """Decision (a) (lane W1C-GEN): a NAMES method against the Python class's `get_feature_names_out =
-    [_]names_rule([_]PREFIXED, "<attribute>", <axis>)` (bindings/mojolearn/_feature_names.py), found on the class,
-    init_from or their bases in the module: the attribute and the axis must be the schema's. A c_pending NAMES method
-    is not compared (its Python rule is another form)."""
-    if "c_pending" in m:
-        return []
-    # genfix (2026-12-07): the class, init_from and their bases, a base imported from another module of the package
-    # included (RFE / SelectKBest take get_feature_names_out from _prep_stateless._SelectorMixin); the first of an
-    # assignment `name = names_rule(...)` or a def of that name (a def writes its own names: KernelPCA,
-    # PolynomialCountSketch, SkewedChi2Sampler) decides, as Python's attribute lookup does
-    found, defined, seen, todo = None, False, set(), [(cls, tree, rel), (source, tree, rel)]
-    while todo and found is None and not defined:
-        n, n_tree, n_rel = todo.pop(0)
-        if n is None or n.name in seen:
-            continue
-        seen.add(n.name)
-        for b in n.body:
-            if (isinstance(b, ast.Assign) and len(b.targets) == 1 and isinstance(b.targets[0], ast.Name)
-                    and b.targets[0].id == m["name"] and isinstance(b.value, ast.Call)):
-                found = b.value
-            elif isinstance(b, ast.FunctionDef) and b.name == m["name"]:
-                defined = True
-        todo += [_imported_class(n_tree, n_rel, b.id) for b in n.bases if isinstance(b, ast.Name)]
-    if defined and found is None:
-        return []
-    kind = m["names"].get("kind", "prefixed")
-    if kind != "prefixed":
-        # lane wire-gen (G0, one names rule): another kind's Python form is `names_rule(<KIND>, ...)` (its arguments
-        # are the rule's own) or a def the class writes; the rule's name must be the schema's kind
-        if found is None:
-            return ["%s.%s: no names_rule(%s, ...) and no def in the Python class (op NAMES)" % (
-                e["name"], m["name"], kind.upper())]
-        rule = found.args[0].id if found.args and isinstance(found.args[0], ast.Name) else None
-        if rule is None or rule.lstrip("_") != kind.upper():
-            return ["%s.%s: Python's names rule %s, schema kind %s" % (e["name"], m["name"], ast.unparse(found),
-                                                                       kind)]
-        return []
-    if found is None:
-        return ["%s.%s: no `%s = names_rule(PREFIXED, attribute, axis)` in the Python class (op NAMES)" % (
-            e["name"], m["name"], m["name"])]
-    # (genfix: Python's AXIS_ONE / _AXIS_ONE constant is the schema's axis "one": IsotonicRegression)
-    args = [a.value if isinstance(a, ast.Constant) else
-            ("one" if isinstance(a, ast.Name) and a.id.lstrip("_") == "AXIS_ONE" else None) for a in found.args]
-    want = [m["names"]["attribute"], m["names"].get("axis", 0)]
-    rule = found.args[0].id if found.args and isinstance(found.args[0], ast.Name) else None
-    # (genfix: a rule whose count is a NEW word ("word") reads it from the constructor param Python names: SparseCoder's
-    # names_rule(PREFIXED, 'dictionary', 0) counts the dictionary's rows, which NEW word 9 holds before any fit)
-    if len(args) == 3 and "word" in m["names"] and args[1] in {p.get("name") for p in e["params"]}:
-        want[0] = args[1]
-    if len(args) != 3 or args[1:] != want or rule not in ("PREFIXED", "_PREFIXED"):
-        return ["%s.%s: Python's names rule %s, schema PREFIXED %r axis %s" % (
-            e["name"], m["name"], ast.unparse(found), want[0], want[1])]
-    return []
-
-
-def signature_problems(estimators, function_paths=None):
-    """Every schema estimator's Python class signature against the JSON (names, order, keyword-only mark,
-    defaults); one text per difference. C8: `init_from` names the class whose own __init__ is read (a base in the
-    same module), `added_at_import` params are appended keyword-only with default None, `python_pending` params are
-    skipped; C9: an alias's class must exist and derive from its parent (its __init__ is the parent's).
-
-    genfix (2026-12-07): "made_by": [...] states a class whose Python __init__ takes the door's internal values (a
+def made_by_problems(estimators, function_paths=None):
+    """genfix (2026-12-07): "made_by": [...] states a class whose Python __init__ took the door's internal values (a
     Program is Program(session, info), made only by Session.capture / load_program / load_training): its C signature is
     [] with no params, and each name must resolve to what makes it in the schema: "<Estimator>.<method>" with a state
     output of this class (C55 kind_name), or a named constructor "<Estimator>" that constructs it, or a function path
-    of the function schemas. The class must exist; its __init__ is not compared (no C caller passes those values)."""
+    of the function schemas. One text per difference."""
     problems = []
-    trees = {}
     by_name = {x.get("name"): x for x in estimators}
     if function_paths is None:
         function_paths = LOADED["function_paths"]  # (genfix round 5: the loaded function schemas' paths)
@@ -8718,390 +8278,14 @@ def signature_problems(estimators, function_paths=None):
                 if not makes and maker not in function_paths:
                     problems.append("%s: made_by %r makes no %s (no method with its state output, named constructor "
                                     "or function)" % (e["name"], maker, e["name"]))
-    for e in estimators:
-        rel = e["python"]
-        if not rel or not rel.endswith(".py"):
-            # W2-GEN (audit-new-finance SN1, new-biomed SN1): a CORE-FIRST estimator has no Python class: "python" is
-            # "" or its public path ("mojolearn.CoxTimeVaryingFitter"); its reference is its schema's "source" (the
-            # oracle fixtures), not a def to read (without this `REPO / ""` is the repository directory)
-            continue
-        if rel not in trees:
-            path = REPO / rel
-            if not path.exists():
-                problems.append("%s: python module %s does not exist" % (e["name"], rel))
-                continue
-            trees[rel] = ast.parse(path.read_text())
-        tree = trees[rel]
-        consts = _module_constants(tree)
-        cls = _class(tree, e["name"])
-        if "_alias" in e:
-            if not e["_alias"]["fixed"]:
-                # genfix: a pure alias (fixed_params {}) is the module-level `Name = Parent` (resolve_aliases)
-                # (2026-12-07: or a DEPRECATED alias the module's `__getattr__` serves from its module-level
-                # `_DEPRECATED_ALIASES = {"Name": "Parent"}` table: tokenizer.GPT2Tokenizer)
-                deprecated = any(
-                    isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name)
-                    and s.targets[0].id == "_DEPRECATED_ALIASES" and isinstance(s.value, ast.Dict)
-                    and any(isinstance(k, ast.Constant) and k.value == e["name"] and isinstance(v, ast.Constant)
-                            and v.value == e["_alias"]["of"] for k, v in zip(s.value.keys, s.value.values))
-                    for s in tree.body)
-                if not deprecated and not any(
-                        isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name)
-                        and s.targets[0].id == e["name"] and isinstance(s.value, ast.Name)
-                        and s.value.id == e["_alias"]["of"] for s in tree.body):
-                    problems.append("%s: a pure alias (fixed_params {}) is `%s = %s` at module level of %s" % (
-                        e["name"], e["name"], e["_alias"]["of"], rel))
-            elif cls is None:
-                problems.append("%s: no class %s in %s" % (e["name"], e["name"], rel))
-            elif not any(isinstance(b, ast.Name) and b.id == e["_alias"]["of"] or
-                         isinstance(b, ast.Attribute) and b.attr == e["_alias"]["of"] for b in cls.bases):
-                problems.append("%s: the class does not derive from %s (C9 alias_of)" % (e["name"], e["_alias"]["of"]))
-            continue
-        if "python_operator" in e:
-            continue  # audit-p3-m-gp R2-4: Python spells it as an operator (gp_kernels.json Sum / Product)
-        if "made_by" in e:
-            # genfix: made by other calls (checked above); the class must exist, its internal __init__ is not compared
-            if cls is None:
-                problems.append("%s: no class %s in %s" % (e["name"], e["name"], rel))
-            continue
-        if "python_def" in e or isinstance(e.get("constructs"), str):
-            # audit-p3-f8 R2-F8b (W2-GEN): an estimator stated by a module-level DEF (make_scorer): its arguments
-            # (those not taken through **kwargs: "kwarg": true) and defaults against the schema's signature
-            # (genfix: a C56 classmethod constructor "<Class>.<method>" the same way, from the class's method)
-            problems.extend(_def_problems(tree, e, consts))
-            continue
-        source = _class(tree, e.get("init_from", e["name"]))
-        if cls is None or source is None:
-            problems.append("%s: no class %s (init_from %s) in %s" % (e["name"], e["name"], e.get("init_from", "-"),
-                                                                     rel))
-            continue
-        init = next((b for b in source.body if isinstance(b, ast.FunctionDef) and b.name == "__init__"), None)
-        if init is None and not _base_init(tree, source):
-            # W2-GEN (V1 validation: mixedmodels' Independence / Exchangeable): no __init__ in the class or its bases in
-            # the module: object's, which takes no argument
-            init = ast.parse("def __init__(self):\n    pass\n").body[0]
-        if init is None:
-            problems.append("%s: class %s has no own __init__ in %s (init_from names the class that has it)" % (
-                e["name"], source.name, rel))
-            continue
-        args = init.args
-        positional = args.args[1:]
-        if e.get("construct_input") and positional and positional[0].arg == e["construct_input"]:
-            # (lane wire-gen: any construct_input name, p1c's BatchFeed(batches, *, start_step))
-            # V2 validation (audit-p3-n-sigspec T1): WaveletPacket(data, ...): the data is the constructor's input, not a
-            # parameter of the schema
-            positional = positional[1:]
-        names = [a.arg for a in positional] + (["*"] + [a.arg for a in args.kwonlyargs] if args.kwonlyargs else [])
-        if (args.vararg is not None or args.kwarg is not None) and "c_pending" in e:
-            continue  # an estimator the C path does not serve yet: its signature is settled by the pass that serves it
-        if "kwargs_init" in e:
-            # genfix (2026-12-07): Python's __init__(self, **kw) stores every keyword as a field (ModelPlan,
-            # models/config.py:114 over causal_model_config_door.mojo `model_plan_init_binding`): the def names none, so
-            # the schema's signature (the fields the C form reads) is not compared; the def must be exactly that form
-            if e["kwargs_init"] is not True or positional or args.kwonlyargs or args.vararg is not None \
-                    or args.kwarg is None:
-                problems.append("%s: kwargs_init takes true, on an __init__(self, **kw) and nothing else" % e["name"])
-            continue
-        py_kwargs = any(p.get("python_kwargs") for p in e["params"])
-        if args.kwarg is None and py_kwargs:
-            problems.append("%s: a param has \"python_kwargs\", but __init__ takes no **kwargs" % e["name"])
-        if args.vararg is not None or (args.kwarg is not None and "kwargs_names" not in e and not py_kwargs):
-            # (genfix round 3: **kwargs stated by the params marked "python_kwargs" too: the keywords it takes)
-            # (lane W1C-GEN: **kwargs is stated by "kwargs_names", the core function mapping them)
-            problems.append("%s.__init__ takes *args / **kwargs: the schema cannot state it" % e["name"])
-        pending = {p["name"] for p in e["params"] if p.get("python_pending")}
-        added = list(e.get("added_at_import", []))
-        expected = [n for n in e["signature"] if n not in pending and n not in added]
-        if expected and expected[-1] == "*" and "*" not in names:
-            expected = expected[:-1]
-        if names != expected:
-            problems.append("%s: Python signature %s, schema %s (python_pending and added_at_import taken out)" % (
-                e["name"], names, expected))
-            continue
-        defaults = {}
-        first = len(positional) - len(args.defaults)
-        for i, a in enumerate(positional):
-            if i >= first:
-                defaults[a.arg] = args.defaults[i - first]
-        for a, d in zip(args.kwonlyargs, args.kw_defaults):
-            if d is not None:
-                defaults[a.arg] = d
-        by_name = {p["name"]: p for p in e["params"]}
-        for name, node in defaults.items():
-            ok, shown = _default_matches(node, by_name[name], consts)
-            if not ok:
-                problems.append("%s.%s: Python default %s, schema %r" % (e["name"], name, shown,
-                                                                         by_name[name].get("default_python",
-                                                                                           by_name[name].get(
-                                                                                               "default_number",
-                                                                                               by_name[name].get(
-                                                                                                   "default")))))
-            if by_name[name].get("required"):
-                problems.append("%s.%s: schema required, Python gives a default" % (e["name"], name))
-        for name in by_name:
-            if name in pending or name in added or by_name[name].get("python_kwargs"):
-                continue  # (genfix round 3: a **kwargs keyword has no Python default to compare)
-            if name not in defaults and not by_name[name].get("required"):
-                problems.append("%s.%s: no default in Python: the schema states it with \"required\": true (C7)" % (
-                    e["name"], name))
-        # a method's keyword params against the Python method's keyword-only arguments
-        for m in e["methods"]:
-            if m.get("op") == "NAMES":
-                problems.extend(names_rule_problems(tree, cls, source, e, m, rel))
-                continue
-            if not m.get("params") or m.get("python_pending") or m.get("python_hidden") or m.get("c_new"):
-                # (genfix round 4: a python_hidden METHOD is the adapter's own call, Python offers none: bind_params)
-                continue
-            # (W2-GEN, audit-p3-n-mixbayes R2-F: the Python method is the method's python_name: MCMC.run; V1 validation:
-            # a method its "defined_in" class defines, mixedmodels' _Results.conf_int / predict, is read there first; V2:
-            # a module-level def taking the estimator first, hdbscan's approximate_predict ("python_function"), is read
-            # as a method: its first argument stands for self)
-            py_name = m.get("python_name", m["name"])
-            fn, seen, todo = None, set(), [cls, source]
-            if m.get("defined_in"):
-                todo.insert(0, _class(tree, m["defined_in"]))
-            if m.get("python_function"):
-                fn = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == m["python_function"]),
-                          None)
-                todo = []
-                if fn is None:
-                    problems.append("%s.%s: no module-level def %s in %s" % (e["name"], m["name"],
-                                                                             m["python_function"], rel))
-                    continue
-            todo = [(n, tree, rel) for n in todo]
-            chain_names = set()
-            while todo and fn is None:  # the class, init_from, then their bases in this module (lane AUDIT-N-SPLIT R2-3)
-                n, n_tree, n_rel = todo.pop(0)
-                if n is None or n.name in seen:
-                    continue
-                seen.add(n.name)
-                chain_names |= {b.name for b in n.body if isinstance(b, ast.FunctionDef)}
-                fn = _python_member_def(n, py_name, m)
-                # genfix (2026-12-07): a base imported from another module of the package (`from ._training_impl
-                # import _LrTable`: StepLR's lr_at / lr_values / bits_at are _LrTable's) is read there
-                todo += [_imported_class(n_tree, n_rel, b.id) for b in n.bases if isinstance(b, ast.Name)]
-            prop = m.get("python_property_setter")
-            if fn is None and prop is not None:
-                # genfix (round 4): Python's `obj.<prop> = value` on a PLAIN instance attribute (no property, no
-                # method of that name anywhere in the class chain): SGD / Adam / AdamW's lr, lr_schedule, t, which the
-                # door reads from the instance at every step. It must be a construction value or an attribute of the
-                # schema, so the setter names something Python really holds
-                if prop in chain_names:
-                    problems.append("%s.%s: %s is a method or read-only property of the Python class, not an "
-                                    "assignable attribute" % (e["name"], m["name"], prop))
-                elif prop not in {p.get("name") for p in e["params"]} | {a.get("name") for a in e["attributes"]}:
-                    problems.append("%s.%s: python_property_setter %r is no construction value or attribute of %s" % (
-                        e["name"], m["name"], prop, e["name"]))
-                continue
-            if fn is None:
-                problems.append("%s.%s: the schema gives it keywords; the Python class defines no such method" % (
-                    e["name"], m["name"]))
-                continue
-            if m.get("python_property_item"):
-                # (genfix round 4: the Python def must be a @property; its items are what the C method answers one by
-                # one, by the method's one required keyword)
-                own = [q for q in m["params"] if isinstance(q, dict)]
-                if m["python_property_item"] is not True or not any(
-                        isinstance(d, ast.Name) and d.id == "property" for d in fn.decorator_list) \
-                        or len(own) != 1 or not own[0].get("required"):
-                    problems.append("%s.%s: python_property_item takes true, on a method of one required index keyword "
-                                    "standing for the items of the Python @property %s" % (e["name"], m["name"], py_name))
-                continue
-            if prop is not None and not [q for q in m["params"] if not q.get("python_hidden")]:
-                # (genfix round 4: the setter's one value is the method's array / named array block (the state
-                # buffers by name), not a keyword: nothing to compare)
-                continue
-            # the method's keyword parameters: its positional-or-keyword arguments WITH a default (after self and
-            # the data arguments: `transform(self, X, copy=None)`), then its keyword-only ones; a C / R / Mojo caller
-            # names them either way (first generator run, 2026-12-06: Binarizer / Normalizer / StandardScaler
-            # `copy`, LabelBinarizer.inverse_transform `threshold` are written `name=None`, not after a `*`)
-            defaulted = fn.args.args[len(fn.args.args) - len(fn.args.defaults):] if fn.args.defaults else []
-            # lane AUDIT-N-SPLIT R2-2: a required positional argument after self that is no data input
-            # (ParameterGrid.__getitem__(self, ind)) is a required keyword (None: "required" in the schema)
-            # (lane W1C-GEN: a data argument is matched by NAME or by POSITION: the first undefaulted arguments after
-            # self, one per schema input, are the data whatever Python calls them: AlternatingLeastSquares.fit's
-            # user_items is the schema's X)
-            inputs = [str(i).split(":")[0] for i in m.get("inputs", [])]
-            # (W2-GEN, "input_names": an input's Python argument name(s): NonlinearMixedEffects' X is Python's ID and
-            # TIME, CoxPHFitter's y is `durations`; audit-p3-n-surv G-2, V1 validation)
-            aliases = m.get("input_names") or {}
-            inputs = [n for i in inputs for n in ([aliases[i]] if isinstance(aliases.get(i), str)
-                                                   else (aliases.get(i) or [i]))]
-            # (lane wire-gen, C54: a method's array block names Python arguments too, data, not keywords; a variadic
-            # list is Python's *args)
-            # (genfix 2026-12-07: a variadic array is data too when Python takes it as ONE named list argument
-            # (Session.mamba_block(weights, ...)); popping a *args name Python does not list is harmless. An array
-            # that is ALSO a keyword of the method is that keyword's array form, not data: Session.take's `indices`,
-            # embedding's `ids` (a tensor handle keyword or a host array), so Python's argument stays a keyword)
-            own_params = {q.get("name") for q in m["params"] if isinstance(q, dict)}
-            inputs += [a.get("name") for a in m.get("arrays", []) if isinstance(a, dict)
-                       and a.get("name") not in own_params and not a.get("form_of")]
-            dict_kw = m.get("python_dict_keyword")
-            if isinstance(dict_kw, str):
-                # (genfix: Python's one dict argument is the C form's keywords and arrays together (sequence.json's
-                # load_state_dict, SCVI.set_state): the def must take it; the keys are the C form's, not Python's)
-                if dict_kw not in {a.arg for a in fn.args.args} | {a.arg for a in fn.args.kwonlyargs}:
-                    problems.append("%s.%s: python_dict_keyword %r is no argument of the Python def" % (
-                        e["name"], m["name"], dict_kw))
-                continue
-            # (genfix round 4: a Python `y` the schema states as a KEYWORD (TreeExplainer.shap_values(X, y=None): y must
-            # be None) is that keyword, not the data y)
-            ys = [n for n in ("y", "Y") if n not in own_params]
-            data = {"self"} | set(ys) | set(inputs)
-            if m.get("python_function") and fn.args.args:
-                data.add(fn.args.args[0].arg)  # the module def's estimator argument stands for self
-            undefaulted = fn.args.args[:len(fn.args.args) - len(fn.args.defaults)]
-            # (orchestrator, first run on wave 1: only the inputs Python does NOT name are matched by position:
-            # ARIMA.forecast(self, steps, exog=None) names its one input `exog`, so `steps` is a required keyword,
-            # not the data)
-            named = {a.arg for a in fn.args.args} | {a.arg for a in fn.args.kwonlyargs}
-            unnamed = [i for i in inputs if i not in named]
-            # (genfix: a Python argument named as one of the method's keywords is that keyword, never data matched by
-            # position: SmallByteLanguageModelTrainer.load_state_dict(state) with its four arrays)
-            free = [a for a in undefaulted[1:] if a.arg not in inputs and a.arg not in own_params]
-            by_position = {a.arg for a in free[:len(unnamed)]}
-            py_kw = {a.arg: None for a in undefaulted if a.arg not in data and a.arg not in by_position}
-            py_kw.update({a.arg: d for a, d in zip(defaulted, fn.args.defaults)})
-            if fn.args.vararg is not None and fn.args.vararg.arg in own_params:
-                # genfix (2026-12-07): Python's *args the C form takes as one keyword (Session.checkpoint / custom
-                # `inputs`, einsum `operands`), at its Python place: after the positional arguments; required
-                py_kw[fn.args.vararg.arg] = None
-                if m.get("python_star") != fn.args.vararg.arg:
-                    problems.append("%s.%s: Python takes %s as *%s: give \"python_star\": %r (the manifest's mark)" % (
-                        e["name"], m["name"], fn.args.vararg.arg, fn.args.vararg.arg, fn.args.vararg.arg))
-            py_kw.update({a.arg: d for a, d in zip(fn.args.kwonlyargs, fn.args.kw_defaults)})
-            for given in ys + inputs + list(m.get("python_unused", [])):
-                # data arguments (y, PLS's Y, sample_weight, ...) are inputs, not keyword params (lane W1C-GEN: Y too,
-                # _PLS.transform(self, X, y=None, Y=None, copy=True); keyword-only data too, OrderedRMSE.fit's
-                # sample_weight, so the pop comes after them); "python_unused": arguments Python takes and never reads,
-                # which the C form leaves out (forecast_seq.json predict / forecast: X, X_future)
-                py_kw.pop(given, None)
-            # (genfix: a keyword with "form_of" is the C form of the Python argument an array carries: read once, as
-            # that array)
-            for q in m["params"]:
-                if "form_of" in q and q["form_of"] not in [a.get("name") for a in m.get("arrays", [])]:
+        # (genfix, kept from the signature comparison: a keyword with "form_of" is the C form of an array of the method)
+        for m in e.get("methods", []):
+            arrays = [a.get("name") for a in m.get("arrays", []) if isinstance(a, dict)] if isinstance(m, dict) else []
+            for q in m.get("params", []) if isinstance(m, dict) else []:
+                if isinstance(q, dict) and "form_of" in q and q["form_of"] not in arrays:
                     problems.append("%s.%s(%s): form_of names no array of the method" % (e["name"], m["name"],
                                                                                          q["name"]))
-            names = [q["name"] for q in m["params"] if not q.get("python_pending") and "form_of" not in q
-                     and not q.get("python_hidden") and "c_added" not in q and not q.get("c_only")
-                     # (a keyword the ADAPTER fills from another argument (Sequential.fit's y_ndim from y) is no Python
-                     # argument)
-                     and not q.get("adapter_filled")]
-            # (genfix: "python_tuple_keyword" {P: [k1, k2]}: Python's ONE tuple argument P is the C form's keywords k1,
-            # k2 (the recurrent step's state = (h_0, c_0)), at the first item's place, as gen_function_schema's
-            # python_tuple folds arrays)
-            folded = {k: p for p, ks in (m.get("python_tuple_keyword") or {}).items() if isinstance(ks, list)
-                      for k in ks}
-            if folded:
-                regrouped = []
-                for n in names:
-                    p = folded.get(n, n)
-                    if p not in regrouped:
-                        regrouped.append(p)
-                names = regrouped
-            if fn.args.kwarg is not None and [n for n in names if n in py_kw] == list(py_kw):
-                # lane W1C-GEN: a Python method taking **kwargs (NMF.fit(self, X, y=None, **params) forwards W / H to
-                # fit_transform) may be given more keywords than it names; the named ones keep Python's order
-                py_kw.update({n: None for n in names if n not in py_kw})
-                py_kw = {n: py_kw[n] for n in names}
-                extra = set(names) - {a.arg for a in fn.args.args} - {a.arg for a in fn.args.kwonlyargs}
-            else:
-                extra = set()
-            if list(py_kw) != names:
-                problems.append("%s.%s: Python keyword-only %s, schema %s" % (e["name"], m["name"], list(py_kw), names))
-                continue
-            for q in m["params"]:
-                if (q.get("python_pending") or q["name"] in extra or "form_of" in q or q["name"] in folded
-                        or q.get("python_hidden") or "c_added" in q or q.get("c_only") or q.get("adapter_filled")):
-                    continue  # (an extra keyword through **kwargs: its default is the forwarded method's)
-                node = py_kw[q["name"]]
-                if node is None:
-                    # (genfix: a required Python argument an array of the method also carries ("form_of": the keyword)
-                    # is optional as a keyword: the C caller gives one of the two forms)
-                    alt = {a.get("form_of") for a in m.get("arrays", []) if isinstance(a, dict)}
-                    if not q.get("required") and q["name"] not in alt:
-                        problems.append("%s.%s(%s): Python requires it, schema has no \"required\"" % (
-                            e["name"], m["name"], q["name"]))
-                    continue
-                ok, shown = _default_matches(node, q, consts)
-                if not ok:
-                    problems.append("%s.%s(%s): Python default %s, schema %r" % (e["name"], m["name"], q["name"], shown,
-                                                                                 q.get("default")))
     return problems
-
-
-def _def_problems(tree, e, consts):
-    """audit-p3-f8 R2-F8b (W2-GEN): an estimator stated by a module-level def (`python_def`, make_scorer): the def's
-    arguments (positional, then "*" and the keyword-only ones) equal the schema's signature less the params taken
-    through **kwargs ("kwarg": true); the def takes **kwargs exactly when a param has "kwarg"; each default as a
-    class's.
-
-    genfix (2026-12-07): a C56 named constructor "<Class>.<method>" (no python_def) is read the same way from the
-    classmethod `method` of class `Class` in the module, less its `cls` (before, signature_problems looked for a CLASS
-    named "Class.method" and refused every classmethod constructor: DistributedIVFIndex.from_index,
-    NonlinearMixedEffects.from_nmtran, SCVI.load). A **kwargs that Python refuses whole (no keyword is offered through
-    it: SCVI.load's `_no_extra`) is stated by "kwargs_refused": true, since the C form then takes no further keyword."""
-    if "python_def" in e or not str(e["name"]).startswith(str(e.get("constructs")) + "."):
-        # (a python_def, or an undotted C56 named constructor: the module def of its own name, UNet)
-        label = e.get("python_def", e["name"])
-        fn = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == label), None)
-        if fn is None:
-            return ["%s: no module-level def %s in %s" % (e["name"], label, e["python"])]
-        skip = 0
-    else:
-        label = e["name"]
-        method = e["name"][len(e["constructs"]) + 1:]
-        # (genfix round 3: the classmethod / staticmethod may be a base's, in this module or imported:
-        # ConstantLR.from_config is _Schedule's staticmethod)
-        fn, seen, todo = None, set(), [_imported_class(tree, e["python"], e["constructs"])]
-        while todo and fn is None:
-            owner, o_tree, o_rel = todo.pop(0)
-            if owner is None or owner.name in seen:
-                continue
-            seen.add(owner.name)
-            fn = next((n for n in owner.body if isinstance(n, ast.FunctionDef) and n.name == method), None)
-            todo += [_imported_class(o_tree, o_rel, b.id) for b in owner.bases if isinstance(b, ast.Name)]
-        if fn is None:
-            return ["%s: no method %s of class %s in %s" % (e["name"], method, e["constructs"], e["python"])]
-        skip = 1  # the classmethod's cls (a staticmethod takes none)
-        if any(isinstance(d, ast.Name) and d.id == "staticmethod" for d in fn.decorator_list):
-            skip = 0
-    by_name = {p["name"]: p for p in e["params"]}
-    args = fn.args
-    names = [a.arg for a in args.args[skip:]] + (["*"] + [a.arg for a in args.kwonlyargs] if args.kwonlyargs else [])
-    expected = [n for n in e["signature"] if n == "*" or not by_name[n].get("kwarg")]
-    if expected and expected[-1] == "*" and "*" not in names:
-        expected = expected[:-1]
-    out = []
-    if names != expected:
-        out.append("%s: Python def %s%s, schema %s (\"kwarg\" params taken out)" % (e["name"], label, names,
-                                                                                  expected))
-        return out
-    has_kwarg = any(p.get("kwarg") for p in e["params"])
-    if e.get("kwargs_refused") is True and (args.kwarg is None or has_kwarg):
-        out.append("%s: kwargs_refused takes true on a def whose **kwargs takes no param (\"kwarg\")" % e["name"])
-    elif (args.kwarg is not None) != (has_kwarg or e.get("kwargs_refused") is True):
-        out.append("%s: the def %s **kwargs exactly when a param has \"kwarg\" (or \"kwargs_refused\")" % (
-            e["name"], "takes" if args.kwarg is not None else "takes no"))
-    defaults = {}
-    first = len(args.args) - len(args.defaults)
-    for i, a in enumerate(args.args):
-        if i >= first:
-            defaults[a.arg] = args.defaults[i - first]
-    for a, d in zip(args.kwonlyargs, args.kw_defaults):
-        if d is not None:
-            defaults[a.arg] = d
-    for name, node in defaults.items():
-        ok, shown = _default_matches(node, by_name[name], consts)
-        if not ok:
-            out.append("%s.%s: Python default %s, schema %r" % (e["name"], name, shown, by_name[name].get("default")))
-    for name, p in by_name.items():
-        if p.get("kwarg") or name in defaults:
-            continue
-        if not p.get("required"):
-            out.append("%s.%s: no default in Python: the schema states it with \"required\": true (C7)" % (e["name"],
-                                                                                                       name))
-    return out
 
 
 def main():
@@ -9117,26 +8301,11 @@ def main():
     except (SchemaError, ValueError, KeyError, StopIteration) as e:
         print("gen_member_schema: %s" % e)
         return 1
-    drift = signature_problems(estimators, frozenset(str(f.get("_path")) for f in functions if isinstance(f, dict)))
+    # (lane old-python-core r3 G: the SIGNATURE, CONSTANT and MODULES comparisons with the old Python package are gone
+    # with it; what stays is the schema's own cross references)
+    drift = made_by_problems(estimators, frozenset(str(f.get("_path")) for f in functions if isinstance(f, dict)))
     for problem_text in drift:
-        print("SIGNATURE %s" % problem_text)
-    # pass 3: the constants' values against their Python definitions (C_LIBRARY_PASS3_SPEC.md 5.5)
-    for problem_text in constant_problems(constants):
-        print("CONSTANT %s" % problem_text)
-        drift.append(problem_text)
-    # audit-a3-python SN1 (W2-GEN): a schema "modules" agrees with the old package's layout while bindings/ exists
-    layout = old_layout()
-    for e in estimators:
-        found = sorted(m for m, names in layout.items() if e["name"] in names)
-        # (genfix round 4: a CORE-FIRST class, "python" its public path and no .py file (nn.ParamGroup, which Python
-        # spells as a dict), is in no old module, so its "modules" are the record, as signature_problems treats it)
-        # (2026-12-07: a deprecated alias the old module serves through its `__getattr__` (tokenizer.GPT2Tokenizer) is
-        # in no `__all__`, so the layout cannot list it; its alias check above reads the module's table)
-        if (layout and "modules" in e and sorted(e["modules"]) != found and str(e.get("python", "")).endswith(".py")
-                and not ("_alias" in e and not e["_alias"]["fixed"] and not found)):
-            text = "%s: schema modules %s, the old package's %s" % (e["name"], sorted(e["modules"]), found)
-            print("MODULES %s" % text)
-            drift.append(text)
+        print("REFERENCE %s" % problem_text)
     differ = 0
     for path, text in outputs.items():
         old = path.read_text() if path.exists() else None
@@ -9148,8 +8317,8 @@ def main():
         elif old != text:
             path.write_text(text)
             print("gen_member_schema: wrote %s" % path.relative_to(REPO))
-    print("gen_member_schema: %d estimators, %d functions, %d constants, %d files differ, %d signature / constant "
-          "problems" % (len(estimators), len(functions), len(constants), differ, len(drift)))
+    print("gen_member_schema: %d estimators, %d functions, %d constants, %d files differ, %d reference problems"
+          % (len(estimators), len(functions), len(constants), differ, len(drift)))
     return 1 if differ or drift else 0
 
 
