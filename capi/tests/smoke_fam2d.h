@@ -698,9 +698,9 @@ static void smoke_fam2d_hierarchy_spectral(const float *fx) {
         REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, fx, FAM2D_ROWS, FAM2D_COLS, MOJOLEARN_DTYPE_F32,
                                       NULL, 0, 0, 0, NULL, 0, 0, labels, FAM2D_ROWS, 1, MOJOLEARN_DTYPE_I32, 0, NULL),
                 "AgglomerativeClustering() predict with the default linkage 'ward'");
-        EXPECT_TEXT("NotImplementedError: mojolearn AgglomerativeClustering.predict: only linkage='single' with "
-                    "metric='euclidean' or 'l2' has a predict rule (the cluster of the nearest training row, DEVIATION "
-                    "2740); fit with AgglomerativeClustering(linkage='single', prediction_data=True) to predict");
+        /* leftovers-a: origin/main python/mojolearn/_hierarchy_impl.py:332 @available_if(prediction_data or _fit_X):
+           with the default prediction_data=False the method does not exist */
+        EXPECT_TEXT("AttributeError: This 'AgglomerativeClustering' has no attribute 'predict'");
         OK(mojolearn_member_free(family, state));
     }
     /* prediction_data=True with the default linkage: NEW takes it (its stage is fit_xy), the fit refuses */

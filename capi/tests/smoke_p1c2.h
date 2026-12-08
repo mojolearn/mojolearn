@@ -381,7 +381,9 @@ static void p1c2_distributed_part(void) {
     snprintf(path, sizeof path, "%s/mojolearn-capi-p1c2-dist-%ld.mlck", tmp && *tmp ? tmp : "/tmp", (long)getpid());
     int64_t tkind[1] = {MOJOLEARN_VALUE_TEXT};
     const char *ttext[1] = {path};
-    OK(p1c2_call(made[0], made[1], 2204, 1, tkind, NULL, NULL, ttext, NULL, 0, NULL, NULL, NULL, NULL, 0, NULL, NULL,
+    double tnum[1] = {0}; /* leftovers-a: numbers / integers are NULL only with n 0 (mojolearn_core.h) */
+    int64_t tint[1] = {0};
+    OK(p1c2_call(made[0], made[1], 2204, 1, tkind, tnum, tint, ttext, NULL, 0, NULL, NULL, NULL, NULL, 0, NULL, NULL,
                  NULL, NULL, &result));
     if (result) mojolearn_result_free(result);
     /* Session.load_distributed(path, devices=[0]) */
