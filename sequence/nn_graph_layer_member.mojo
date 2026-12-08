@@ -1631,6 +1631,10 @@ def _moe_release(slot: _SlotP, entry: XseqNeuralEntry):
 def _moe_tokens(slot: _SlotP, count: Int, last: Int) raises -> Int:
     """`_input_shape` then the routing outputs' 32-bit bound: the token count."""
     var d = slot[].m_d
+    if count > _INT32_MAX:
+        # the old door's buffer bound (bindings/sequence_layer_buffer_pyapi_unpack.mojo:88): the MoE kernels index x
+        # with Int32 words (sequence/moe_grouped.mojo n_cells = n_tok * D, sequence/moe_reg.mojo); once per call
+        raise Error("ValueError: sequence layer input exceeds signed 32-bit indexing")
     if last != d or count == 0:
         raise Error("ValueError: MoEBlock: x must have nonempty shape (..., " + String(d) + ")")
     var t = count // d
@@ -2225,6 +2229,10 @@ def _to_device(slot: _SlotP, call: _CallP, what: String) raises:
         var a = nn_array(call, 0)
         if not a.given():
             raise Error("TypeError: to_device() missing required argument: 'a'")
+        if slot[].kind == NN_GRAPH_KIND_MOE and a.count > _INT32_MAX:
+            # MoEBlock's buffer: the old door's bound (bindings/sequence_layer_buffer_pyapi_unpack.mojo:88), before
+            # the cast and upload; the MoE kernels index with Int32 words (`_moe_tokens`)
+            raise Error("ValueError: sequence layer input exceeds signed 32-bit indexing")
         var addr = nn_real_to_f32(a, slot[].f32_scratch, "a", False)
         var dims = a.dims.copy()
         if len(dims) == 0:
