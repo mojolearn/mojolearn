@@ -523,6 +523,7 @@
     },
     {
       "name": "GradScaler",
+      "modules": ["nn"],
       "kind": 11, "role": "spec",
       "python": "torch.amp.GradScaler (reference; the old package had none)",
       "admit": "training/optim_member.mojo optim_member_v2",

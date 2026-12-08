@@ -2501,6 +2501,10 @@ ARRAY_OBJECT_KEYS = {"name", "role", "dtypes", "rank", "optional", "variadic", "
                      # lane integ2 (nn2b2 W1 / W2; manifest only): the construction's held arrays (a held_arrays
                      # param) passed as this array; a nested Python list the adapter flattens
                      "held", "python_nested",
+                     # genfix4 (lane mixed-precision2 WIRING 2; manifest only): "held_by": <an estimator param of the
+                     # method>: the held arrays of THAT object (GradScaler.step(optimizer, grads): the named optimizer's
+                     # params), passed first as "held" passes self's
+                     "held_by",
                      # lane wire5-gen (leftovers3 W-LO14; manifest only): the dict_arrays param whose array entries
                      # this variadic array carries, each named by its key
                      "dict_of",
@@ -2584,7 +2588,16 @@ def check_arrays(e, m, w):
         for key in ("optional", "variadic"):
             if key in a and not isinstance(a[key], bool):
                 problem(wa, "%s is true / false" % key)
-        if a.get("variadic") and not a.get("held"):
+        if "held_by" in a:
+            # genfix4 (lane mixed-precision2 WIRING 2): the held arrays of another object, named by an estimator param
+            # of this method (torch's scaler.step(optimizer): the optimizer's own params); as narrow as "held": an
+            # inout variadic list, the method's first array, never with "held"
+            est = [q.get("name") for q in m.get("params", []) if isinstance(q, dict) and q.get("type") == "estimator"]
+            if (a["held_by"] not in est or a.get("held") or a.get("role") != "inout" or a.get("variadic") is not True
+                    or k != 0):
+                problem(wa, "held_by names an \"estimator\" param of the method whose held arrays this first, inout, "
+                            "variadic array is (not with \"held\")")
+        if a.get("variadic") and not a.get("held") and "held_by" not in a:
             # (genfix 2026-12-07: a "held" list is the adapter's leading block, the arrays it keeps from construction
             # (nn2b2 W1: an optimizer's params), not Python's *args: it is neither counted nor placed last)
             variadic += 1
@@ -5541,6 +5554,8 @@ def manifest_array(a):
             out[key] = a[key]
     if "extents" in a:
         out["extents"] = list(a["extents"])  # lane wire-gen2 (A10.1)
+    if "held_by" in a:
+        out["held_by"] = a["held_by"]  # genfix4 (mixed-precision2 WIRING 2): that param's object's held arrays
     for key in ("held", "python_nested"):
         if a.get(key):
             # lane integ2 (nn2b2 W1 / W2): the arrays the adapter keeps from the construction (its held_arrays param)
