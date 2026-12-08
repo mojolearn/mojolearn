@@ -9,4 +9,4 @@ mojolearn_verify(tamper = FALSE)
 \arguments{
 \item{tamper}{TRUE: each lane's first input word is changed by one unit in its last place first, and every lane whose digest sees it reports "differs".}
 }
-\value{a data frame, one row per lane: lane, kind, outcome ("matched", "differs", "owed", "refused" or "not_on_column"), digest, expected and text. Only "matched" is a pass: an "owed" lane has no recorded reference yet, so it is not verified.}
+\value{a data frame, one row per lane: lane, kind, outcome ("matched", "differs", "owed", "refused", "not_on_column" or "unstable"), digest, expected and text. Only "matched" is a pass: an "owed" lane has no recorded reference yet, so it is not verified.}

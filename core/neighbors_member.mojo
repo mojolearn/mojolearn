@@ -2194,6 +2194,9 @@ def _brute_metric_name(code: Int) -> String:
         return String("braycurtis")
     if code == KNN_DIST_JS:
         return String("jensenshannon")
+    if code == 13:
+        # fast-kernels2: haversine, a fast library's brute-force row
+        return String("haversine")
     return String("code ") + String(code)
 
 

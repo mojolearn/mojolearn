@@ -916,8 +916,10 @@ def _sparse_layout(X):
 
 
 def _sparse_in(X, layout, arg="X"):
-    """One sparse matrix as the core's descriptor: its data (float32 / float64 / int32 / int64 by pointer, another
-    dtype copied once into float64), its index arrays (int32 / int64 by pointer) and its shape."""
+    """One sparse matrix as the core's descriptor: its data (float32 / float64 / int32 / int64 by pointer), its index
+    arrays (int32 / int64 by pointer) and its shape. ABI 14 (lane adapters2; NOT_IN_CORE row 2): the descriptor takes
+    its parts by pointer and no strided form, so a part of another dtype or layout is refused in words (never
+    converted here, never handed as a strided descriptor the sparse reader would misread)."""
     rows, cols = (int(s) for s in X.shape)
     data = _vector_in(X.data, arg + ".data", _CORE_REALS)
     if layout == SPARSE_COO:
@@ -928,6 +930,9 @@ def _sparse_in(X, layout, arg="X"):
     else:
         minor = _vector_in(X.indices, arg + ".indices", _INDEX_DTYPES, integer_to=True)
         major = _vector_in(X.indptr, arg + ".indptr", _INDEX_DTYPES, integer_to=True)
+    if (data.dtype | minor.dtype | major.dtype) & LAYOUT_STRIDED:
+        raise TypeError("%s: a sparse matrix's data are float32, float64, int32 or int64 and its indices int32 or "
+                        "int64, contiguous: the core's sparse descriptor takes them as they are" % arg)
     d = _Sparse(layout, rows, cols, int(X.nnz), data.addr, data.dtype, minor.addr, minor.dtype, major.addr,
                 major.dtype, SPARSE_CANONICAL if getattr(X, "has_canonical_format", False) else 0, 0)
     return _In(ctypes.addressof(d), rows, cols, LAYOUT_SPARSE, (d, data.keep, minor.keep, major.keep, X),
@@ -3184,6 +3189,9 @@ class _Estimator:
         # a waiting set_params is applied by the core before the fit (core-params row 16)
         ya = _NO_IN if y is None or not slot.takes_y else _y_in(y)
         classes = CLASSES_GIVEN if ya.addr is not None else 0
+        # (lane adapters2: a DENSE y of rank 2 is a matrix even of one column, MOJOLEARN_LAYOUT_Y_MATRIX; a described y
+        # says its rank itself)
+        y_word = ya.dtype | (LAYOUT_Y_MATRIX if ya.ndim == 2 and not ya.dtype & LAYOUT_STRIDED else 0)
         wa = _NO_IN if w is None else _weights_in(w)
         named = _keywords(kw)
         if inputs:
@@ -3208,7 +3216,7 @@ class _Estimator:
                 out = self._result_call(h, slot.op, x, ya, wa, named, slot.fit_output | steps)
             else:
                 rc = _member_fit(d["_family"], h, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows, ya.cols,
-                                 ya.dtype, wa.addr, wa.rows, wa.dtype, classes, flags, slot.fit_output, dst, dst_rows,
+                                 y_word, wa.addr, wa.rows, wa.dtype, classes, flags, slot.fit_output, dst, dst_rows,
                                  dst_cols, dst_dtype, n, keys, kinds, numbers, integers, texts, tuples)
                 if rc:
                     _raise("fit", rc)
@@ -3229,7 +3237,15 @@ class _Estimator:
         form = (c_int64 * 8)()
         y_dtype = -1
         if ya.addr is not None:
-            y_dtype = ya.dtype | (LAYOUT_Y_MATRIX if ya.ndim == 2 and not ya.dtype & LAYOUT_STRIDED else 0)
+            # (lane adapters2: a described y's word is its descriptor's element dtype, a lookup, so the core sees the
+            # labels' dtype before the fit; its rank 2 is Y_MATRIX as a dense y's)
+            code = ya.dtype & 0xFF
+            if ya.dtype & LAYOUT_STRIDED:
+                held = ya.keep
+                while isinstance(held, tuple):  # (the descriptor is the first of the objects the argument keeps)
+                    held = held[0]
+                code = held.dtype
+            y_dtype = code | (LAYOUT_Y_MATRIX if ya.ndim == 2 else 0)
         rc = _output_form(self.__dict__["_family"], h, op, flags, rows, cols, ya.cols if ya.addr else 0, y_dtype,
                           form)
         if rc:
@@ -3596,6 +3612,16 @@ class _Estimator:
             n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
         return self._block_call(slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep,
                                 keywords=keys)
+
+    def _deliver(self, slot, arrays):
+        """genfix3 G3-5 (until the core's one-call construction delivers an "ignored" param's dict form): the
+        construction's named tensors handed to the delivering method once (LanguageModel's load_registry); a refusal
+        frees the state, so no half-made estimator is left."""
+        try:
+            self._arrays_call(slot, arrays)
+        except BaseException:
+            self.close()
+            raise
 
     def _fit_keyword_arrays(self, slot, X, y, w, kw):
         """lane wire-gen2 (lack-a2 W10; wire-core contract A3.1 (b), lack-a2 W9): a FIT whose keyword ARRAYS travel in

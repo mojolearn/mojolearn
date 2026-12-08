@@ -101,7 +101,7 @@ from core.admitted_input import admitted_cast_f32_words, admitted_cast_f64, admi
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT, CAST_KIND_UNSIGNED
 from core.host_finite_scan import host_all_finite_f32_strided, host_all_finite_f64
 from core.device_route import DEVICE_GPU, DEVICE_CPU, DEVICE_INSTALL
-from core.member_route_rule import member_route_device_refusal
+from core.member_route_rule import member_route_device_refusal, MEMBER_ROUTE_MODE
 from core.member_schema import (
     SchemaAt, schema_check_at, schema_words_staged_on, SchemaGiven, schema_given, schema_check_given, schema_check_missing,
     SchemaPacked,
@@ -378,6 +378,11 @@ struct FunctionOutputSpec(Copyable, Movable):
     var is_state: Bool
     var state_family: Int
     var state_kind: Int
+    # lane wire6 (fast-kernels2 W2, schema "dtype_follows": {"array", "int"}): an ARRAY output whose dtype is FLOAT64 when
+    # that input array (its index; -1 none) is float64 (linalg.matmul's product of float64 a), the dtype then written
+    # into int word `dtype_word` for the entry; `dtype` otherwise
+    var dtype_follows: Int
+    var dtype_word: Int
 
     def __init__(out self, var name: String, kind: Int, dtype: Int, rank: Int, slot: Int):
         self.name = name^
@@ -417,6 +422,8 @@ struct FunctionOutputSpec(Copyable, Movable):
         self.is_state = kind == FUNCTION_OUTPUT_STATE
         self.state_family = -1
         self.state_kind = -1
+        self.dtype_follows = -1
+        self.dtype_word = -1
         if self.is_state:
             self.kind = FUNCTION_OUTPUT_DATA
             self.by_entry = True
@@ -1597,6 +1604,13 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut buffers: List[L
 
 
 @always_inline
+@always_inline
+def _out_dtype(out_dtype: List[Int], i: Int, schema_dtype: Int) -> Int:
+    """Output i's dtype in this call (lane wire6: `out_dtype` is filled only for a function with a "dtype_follows"
+    output; empty: the schema's)."""
+    return out_dtype[i] if len(out_dtype) > 0 else schema_dtype
+
+
 def _put_int(mut words: List[Float64], slot: Int, value: Int):
     """Int slot `slot` holds the bits of Int64(value) (module note: the int span is the word list read as Int64)."""
     words[slot] = bitcast[DType.float64](Int64(value))
@@ -2131,6 +2145,25 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     for k in range(len(dsts)):  # small-loop(the caller's dsts)
         if dsts[k].given():
             dst_of[plan.visible[k]] = k
+    # lane wire6 (fast-kernels2 W2): each output's dtype IN THIS CALL: the schema's, or float64 for an output that
+    # follows a float64 input ("dtype_follows"). CARE: a function without such an output pays one compare per output
+    # and allocates nothing (`out_dtype` stays empty: `_out_dtype` answers the schema's)
+    var follows = False
+    for i in range(len(lay.outputs)):  # small-loop(the function's outputs, once per call)
+        if lay.outputs[i].dtype_follows >= 0:
+            follows = True
+    var out_dtype = List[Int]()
+    if follows:
+        for i in range(len(lay.outputs)):  # small-loop(the function's outputs, once per such call)
+            ref o = lay.outputs[i]
+            var dt = o.dtype
+            if o.dtype_follows >= 0:
+                var at = view_of[o.dtype_follows]
+                if at >= 0 and (arrays[at].dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)) == MEMBER_F64:
+                    dt = MEMBER_F64
+                if o.dtype_word >= 0:
+                    _put_int(packed.words, o.dtype_word, dt)
+            out_dtype.append(dt)
     for i in range(len(lay.outputs)):  # small-loop(the function's outputs, once per call)
         ref o = lay.outputs[i]
         if o.from_result or o.by_entry or o.per_item >= 0 or not function_output_active(plan, i, packed.words):
@@ -2150,14 +2183,21 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 capacity = arrays[view_of[o.shape_of]].count() if view_of[o.shape_of] >= 0 else 0
                 shape = (capacity, 0)
             var k = dst_of[i]
+            var odt = _out_dtype(out_dtype, i, o.dtype)
+            comptime if MEMBER_ROUTE_MODE == 0:
+                # lane wire6 (fast-kernels2 W2): in a fast library a float64 product is never narrowed into a float32
+                # out (an identical library keeps the entry's float64 refusal, its words unchanged)
+                if (o.dtype_follows >= 0 and odt == MEMBER_F64 and k >= 0
+                        and (dsts[k].dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)) != MEMBER_F64):
+                    raise Error("TypeError: " + lay.path + ": out must be float64 for float64 inputs")
             var direct = (k >= 0 and o.kind == FUNCTION_OUTPUT_ARRAY
-                and (dsts[k].dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)) == o.dtype
+                and (dsts[k].dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)) == odt
                 and ((dsts[k].dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) == 0 or shape[0] <= 1 or shape[1] <= 1))
             if direct:
                 address = dsts[k].data  # the entry writes the caller's dst itself: no buffer, no copy
             else:
                 buffer_of[i] = len(buffers)
-                buffers.append(List[UInt8](unsafe_uninit_length=max(capacity * result_item_bytes(o.dtype), 8)))
+                buffers.append(List[UInt8](unsafe_uninit_length=max(capacity * result_item_bytes(odt), 8)))
                 address = Int(buffers[len(buffers) - 1].unsafe_ptr())
         if descriptor:
             addresses[o.slot] = address
@@ -2369,8 +2409,8 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             var cols = shape[1] if shape[1] > 0 else 1
             var dst_dtype = dsts[k].dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)
             var column_major = (dsts[k].dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) != 0 and rows > 1 and cols > 1
-            member_convert(Int(buffers[buffer_of[i]].unsafe_ptr()), o.dtype, cols, dsts[k].data, dst_dtype, rows, cols,
-                           column_major)
+            member_convert(Int(buffers[buffer_of[i]].unsafe_ptr()), _out_dtype(out_dtype, i, o.dtype), cols,
+                           dsts[k].data, dst_dtype, rows, cols, column_major)
             continue
         var moved = List[UInt8]()
         swap(moved, buffers[buffer_of[i]])  # the buffer moves into the result: no copy
@@ -2383,13 +2423,13 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 c0 = 1
                 for axis in range(1, full[0]):  # small-loop(the array's axes: at most 8)
                     c0 *= full[1 + axis]
-            var shaped_field = ResultArray(o.name.copy(), o.dtype, full[0], r0, c0, moved^)
+            var shaped_field = ResultArray(o.name.copy(), _out_dtype(out_dtype, i, o.dtype), full[0], r0, c0, moved^)
             if full[0] > 2:
                 for axis in range(full[0]):  # small-loop(the array's axes: at most 8)
                     shaped_field.shape.append(full[1 + axis])
             kept.append(shaped_field^)
             continue
-        var field = ResultArray(o.name.copy(), o.dtype, o.rank, rows, cols_out, moved^)
+        var field = ResultArray(o.name.copy(), _out_dtype(out_dtype, i, o.dtype), o.rank, rows, cols_out, moved^)
         if o.rank > 2:
             # lane RECONCILE (ABI 9 ranks): the field keeps every extent (rows: the reported count for a DATA output; the
             # counted axis its count: new-csp SN2); a rank 0-2 output allocates nothing here

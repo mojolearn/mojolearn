@@ -111,7 +111,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.sys.compile import is_defined
 
-from core.gemm import gemv_n
+from core.gemm import gemv_n, gemm_nt, fast_gram_output_rows
 from checks.numerics import NUMERIC_FAST
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.identity_trace import IdentityTrace
@@ -1106,6 +1106,173 @@ def cd_idn_gram_sweep_kernel(
         q.unsafe_store(tid, qk)
 
 
+# ===========================================================================
+# fast-kernels2 (2026-12-07): THE MULTI-DEVICE `fast` COORDINATE DESCENT
+# ===========================================================================
+#
+# A `fast` library given more than one device (MOJOLEARN_SOLVER_DEVICE_COUNT
+# > 1, the plan cd_fit_traced reads once per fit) runs the covariance form
+# of the same cyclic algorithm: G = X^T X by `fast_gram_output_rows` (whole
+# output-row blocks, one per device, the build's one-device fast `gemm_nt`
+# per owner, blocks back to the root), q = X^T y by `gemv_n` on the root,
+# then the Gram sweeps on the root device below. The update is
+# cd_update_coef's (SoftThreshold(x_j . (residual + old x_j), l1_alpha) /
+# squared[j], the same guard, the same strict-`<` maxima and stopping test)
+# with x_j . residual carried as q, exactly CD_IDN_GRAM's algorithm without
+# its pinned rounding (plain multiply-add, no ftz), and with no column cap:
+# thread t owns q[k] for k = t, t + TPB, ... and reads row j of the
+# symmetric G (coalesced). A one-device plan never reaches it (one Bool test
+# per fit in cd_fit_traced, outside every loop); IDENTICAL never compiles it.
+comptime CD_FAST_MG_TPB = 256
+
+
+def cd_fast_gram_sweep_kernel(
+    g: MutPointer[Float32, MutAnyOrigin],
+    q: MutPointer[Float32, MutAnyOrigin],
+    coef: MutPointer[Float32, MutAnyOrigin],
+    squared: MutPointer[Float32, MutAnyOrigin],
+    state: MutPointer[Float32, MutAnyOrigin],
+    p_in: Int32,
+    epochs_in: Int32,
+    l1_alpha: Float32,
+    tol: Float32,
+):
+    """Up to `epochs_in` Gram sweeps in ONE block (any n_cols). `state` as
+    cd_idn_gram_sweep_kernel's: [0] 1 once converged, [1] epochs run (UInt32
+    bits), [2] coef_max, [3] diff_max of the last epoch. A launch that starts
+    converged returns at entry (every thread reads the same word); barriers
+    stay unconditional inside the block."""
+    var tid = Int(thread_idx.x)
+    var nt = Int(block_dim.x)
+    var p = Int(p_in)
+    if state.unsafe_load(0) != Float32(0.0):
+        return
+    # sh: 0 delta, 1 coef_max, 2 diff_max, 3 done
+    var sh = stack_allocation[
+        4, Scalar[DType.float32], address_space = AddressSpace.SHARED
+    ]()
+    if tid == 0:
+        sh[unsafe_offset = 0] = Float32(0.0)
+        sh[unsafe_offset = 1] = Float32(0.0)
+        sh[unsafe_offset = 2] = Float32(0.0)
+        sh[unsafe_offset = 3] = state.unsafe_load(0)
+    barrier()
+    var e = 0
+    while e < Int(epochs_in):
+        var live = sh[unsafe_offset = 3] == Float32(0.0)
+        barrier()
+        if live and tid == 0:
+            sh[unsafe_offset = 1] = Float32(0.0)
+            sh[unsafe_offset = 2] = Float32(0.0)
+        barrier()
+        for j in range(p):
+            # q[j]'s owner updates coordinate j (it wrote q[j] last)
+            if live and tid == j % nt:
+                var old = coef.unsafe_load(j)
+                var c = q.unsafe_load(j) + g.unsafe_load(j * p + j) * old
+                var r: Float32
+                if c > l1_alpha:
+                    r = c - l1_alpha
+                elif c < -l1_alpha:
+                    r = c + l1_alpha
+                else:
+                    r = Float32(0.0)
+                var sq = squared.unsafe_load(j)
+                if sq > CD_SQUARED_GUARD:
+                    r = r / sq
+                else:
+                    r = Float32(0.0)
+                var diff = abs(old - r)
+                if sh[unsafe_offset = 2] < diff:
+                    sh[unsafe_offset = 2] = diff
+                var absv = abs(r)
+                if sh[unsafe_offset = 1] < absv:
+                    sh[unsafe_offset = 1] = absv
+                coef.unsafe_store(j, r)
+                sh[unsafe_offset = 0] = old - r
+            barrier()
+            var delta = sh[unsafe_offset = 0]
+            if live and delta != Float32(0.0):
+                # G is symmetric: row j is column j, read contiguously
+                var k = tid
+                while k < p:
+                    q.unsafe_store(k, q.unsafe_load(k) + delta * g.unsafe_load(j * p + k))
+                    k += nt
+            barrier()
+        if live and tid == 0:
+            var cmax = sh[unsafe_offset = 1]
+            var dmax = sh[unsafe_offset = 2]
+            state.unsafe_store(
+                1, bitcast[DType.float32](bitcast[DType.uint32](state.unsafe_load(1)) + UInt32(1))
+            )
+            state.unsafe_store(2, cmax)
+            state.unsafe_store(3, dmax)
+            if cmax < tol or (dmax / cmax) < tol:
+                sh[unsafe_offset = 3] = Float32(1.0)
+                state.unsafe_store(0, Float32(1.0))
+        barrier()
+        e += 1
+
+
+def cd_fast_multi_device_fit(
+    plan: DevicePlan,
+    ctx: DeviceContext,
+    mut x: DeviceBuffer[DType.float32],
+    n_rows: Int,
+    n_cols: Int,
+    mut labels: DeviceBuffer[DType.float32],
+    mut coef: DeviceBuffer[DType.float32],
+    mut squared: DeviceBuffer[DType.float32],
+    epochs: Int,
+    l1_alpha: Float32,
+    tol: Float32,
+) raises -> Int:
+    """The covariance form above; returns the epochs run. `x` is the
+    column-major n_rows x n_cols design (already centered when the fit has
+    an intercept), i.e. a row-major n_cols x n_rows `xt`; `squared` holds
+    colnorm + l2_alpha; `coef` starts at zero (residual = labels)."""
+    var p = n_cols
+    var gram = ctx.enqueue_create_buffer[DType.float32](p * p)
+    var gq = ctx.enqueue_create_buffer[DType.float32](p)
+    var gst = ctx.enqueue_create_buffer[DType.float32](4)
+    var h_gst = ctx.enqueue_create_host_buffer[DType.float32](4)
+    if not fast_gram_output_rows(plan, ctx, gram, x, p, n_rows):
+        # one column (m < 2): the root's own product
+        var x_b = x.create_sub_buffer[DType.float32](0, p * n_rows)
+        gemm_nt(ctx, gram, x, x_b, p, p, n_rows)
+        _ = x_b^
+    gemv_n(ctx, gq, x, labels, p, n_rows)
+    ctx.enqueue_memset(gst, Float32(0.0))
+    var n_iter = 0
+    var queued = 0
+    while n_iter < epochs:
+        var launches = 0
+        while launches < CD_IDN_GRAM_POLL and queued < epochs:  # driver-loop: over launches of CD_IDN_GRAM_EPOCHS epochs; the device freezes at convergence
+            var e_here = epochs - queued
+            if e_here > CD_IDN_GRAM_EPOCHS:
+                e_here = CD_IDN_GRAM_EPOCHS
+            ctx.enqueue_function[cd_fast_gram_sweep_kernel](
+                gram.unsafe_ptr(), gq.unsafe_ptr(), coef.unsafe_ptr(),
+                squared.unsafe_ptr(), gst.unsafe_ptr(), Int32(p),
+                Int32(e_here), l1_alpha, tol,
+                grid_dim=(1, 1, 1), block_dim=(CD_FAST_MG_TPB, 1, 1),
+            )
+            queued += e_here
+            launches += 1
+        ctx.enqueue_copy(dst_ptr=h_gst.unsafe_ptr(), src_buf=gst)
+        ctx.synchronize()
+        n_iter = Int(bitcast[DType.uint32](h_gst.unsafe_ptr().unsafe_load(1)))
+        if h_gst.unsafe_ptr().unsafe_load(0) != Float32(0.0):
+            break
+        n_iter = queued
+    ctx.synchronize()
+    _ = gram^
+    _ = gq^
+    _ = gst^
+    _ = h_gst^
+    return n_iter
+
+
 @fieldwise_init
 struct CdLaunch(Copyable, Movable, ImplicitlyCopyable):
     """SCHEDULING knobs. `dot_plan < 0` lets the gemm lane's dispatcher pick
@@ -1665,6 +1832,26 @@ def cd_fit_traced(
             _ = gq^
             _ = gst^
             _ = h_gst^
+    # fast-kernels2 (2026-12-07): a `fast` library given several devices runs
+    # the covariance form (cd_fast_multi_device_fit). One Bool test per fit
+    # (the plan was read once at the entry); a one-device plan goes on to the
+    # unchanged row sweeps below. A traced fit, a fit that wants the residual
+    # and the row-major Apple form keep their one-device contracts and are
+    # refused by name under a multi-device plan.
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        if device_sweeps and not plan.single():
+            if trace.enabled or want_residual or row_major:
+                raise Error(
+                    "parallel solver: the fast multi-device coordinate descent"
+                    " runs the covariance form, which carries no residual, no"
+                    " stage trace and no row-major design; one device serves"
+                    " those"
+                )
+            n_iter = cd_fast_multi_device_fit(
+                plan, ctx, x, n_rows, n_cols, labels, coef, squared, epochs,
+                l1_alpha, tol,
+            )
+            device_sweeps = False
     # lane/linear-apple2: the three-launch coordinate (see
     # cd_axpy_pair_kernel) where the profile dot is PLAN_SPLITK on one device.
     var three = False

@@ -914,7 +914,7 @@ from mojo_api.member import (
 )
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 807385705447266470
+comptime MOJO_API_SCHEMA_HASH = 61188136920747874
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -24355,7 +24355,7 @@ struct Mamba1Block(Movable):
         return self.member.attribute_int(String("dt_rank"))
 
     def weight_format(self) raises -> String:
-        """The weights' format (the C path takes float32 arrays) (UTF-8 text)."""
+        """The weights' format, given as float32 arrays (UTF-8 text)."""
         return self.member.attribute_text(String("weight_format"))
 
     def clone(self) raises -> Self:
@@ -27179,7 +27179,7 @@ struct AdaptiveAvgPool2d(Movable):
         return self.member.call_admit(MEMBER_OP_PREDICT, 3, keys, values, arrays_, flags_, words_)
 
     def indices_(self) -> Optional[List[Float64]]:
-        """None: an average pool keeps no winners (Python's _AdaptivePool.indices_ answers None for the average kind, bindings/xcnn_pool_native_door.mojo xcnn_adaptive_indices): always Python's None."""
+        """None: an average pool keeps no winners: always Python's None."""
         return None
 
     def clone(self) raises -> Self:
@@ -40349,8 +40349,8 @@ struct OneHotEncoder(Movable):
         return self.member.attribute_items(String("categories_"))
 
     def drop_idx_(self) raises -> List[Optional[Int]]:
-        """Index into ``categories_[j]`` of the dropped category of each column (None for no drop): an entry equal to -1 is None (Python's None); an empty list is None."""
-        return self.member.attribute_sentinel(String("drop_idx_"), -1)
+        """Index into ``categories_[j]`` of the dropped category of each column (None for no drop): an entry may be None (Python's None); an empty list is None."""
+        return self.member.attribute_optional(String("drop_idx_"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted OneHotEncoder of the same parameters."""
@@ -42607,7 +42607,7 @@ struct CategoricalHMM(Movable):
         return self.member.attribute_as_f64(String("monitor_converged_"))[0]
 
     def monitor_(self) raises -> ConvergenceMonitor:
-        """The fit's ConvergenceMonitor (on the C path: its three fields as attributes): Python's ConvergenceMonitor object, each field read once."""
+        """The fit's convergence monitor, its three fields read as attributes: Python's ConvergenceMonitor object, each field read once."""
         return ConvergenceMonitor(self.member.attribute_as_f64(String("monitor_history_")), self.member.attribute_as_f64(String("monitor_iter_")), self.member.attribute_as_f64(String("monitor_converged_")), self.member.get_param(String("tol")), self.member.get_param(String("n_iter")), self.member.get_param(String("verbose")))
 
     def clone(self) raises -> Self:
@@ -42756,7 +42756,7 @@ struct GaussianHMM(Movable):
         return self.member.attribute_as_f64(String("monitor_converged_"))[0]
 
     def monitor_(self) raises -> ConvergenceMonitor:
-        """The fit's ConvergenceMonitor (on the C path: its three fields as attributes): Python's ConvergenceMonitor object, each field read once."""
+        """The fit's convergence monitor, its three fields read as attributes: Python's ConvergenceMonitor object, each field read once."""
         return ConvergenceMonitor(self.member.attribute_as_f64(String("monitor_history_")), self.member.attribute_as_f64(String("monitor_iter_")), self.member.attribute_as_f64(String("monitor_converged_")), self.member.get_param(String("tol")), self.member.get_param(String("n_iter")), self.member.get_param(String("verbose")))
 
     def clone(self) raises -> Self:

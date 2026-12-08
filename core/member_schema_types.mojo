@@ -21,6 +21,10 @@ comptime SCHEMA_VALUE_FLOAT = 1
 comptime SCHEMA_VALUE_BOOL = 2
 comptime SCHEMA_VALUE_TEXT = 3
 comptime SCHEMA_VALUE_NONE = 4
+#: lane wire6 (leftovers3's open item: from_nmtran given an explicit None): the `integer` word of a NONE in the reader's
+#: FINALS that the caller did NOT give (the parameter's default, core/member_schema.mojo `_finals`); a None the caller
+#: gave has 0 there. A construction hook that must tell "left out" from "given None" reads it (nlme/nmtran_values.mojo)
+comptime SCHEMA_NONE_UNSET = 1313821767
 comptime SCHEMA_VALUE_NUMBERS = 5          # a tuple of numbers (Python's tuple / list of floats); lane AUDIT-GEN
 comptime SCHEMA_VALUE_ARRAY = 6            # a float64 matrix or vector: `numbers` row-major, `cols` its columns (0: a
                                            # vector); docs/plans/SCHEMA_READER_SPEC.md C5 (ABI 8)

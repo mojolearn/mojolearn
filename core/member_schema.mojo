@@ -65,6 +65,7 @@ condition is a handful of compares). Nothing here runs per row or per call of a 
 from std.memory import bitcast
 from core.device_route import DEVICE_CPU, DEVICE_GPU, DEVICE_INSTALL
 from core.member_route_rule import member_route_mode_refusal, MEMBER_ROUTE_MODE
+from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.member_class_weight import MEMBER_CW_DICT
 from core.cluster_member_words import member_words_append_f32
 from core.member_lent import (  # lane LENT (decision (q)): the lent array view, read in place
@@ -77,6 +78,7 @@ from core.member_schema_types import (
     SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_X,
     SCHEMA_STAGE_CALL,
     SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_KINDS,
+    SCHEMA_NONE_UNSET,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_DATETIMES, SCHEMA_VALUE_CALLABLE,
     SCHEMA_IGNORED, SCHEMA_TRUTHY, SCHEMA_NUMBER, SCHEMA_ENUM, SCHEMA_MODE, SCHEMA_DEVICE,
     SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_MAX_LEAVES, SCHEMA_MAX_FEATURES, SCHEMA_NUMBERS,
@@ -728,6 +730,12 @@ def _f32_checks(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, x: Float
     """C14's last two: float32_finite (not finite in float32) and subnormal32 (a float32-subnormal value)."""
     if p.float32_finite_text.byte_length() > 0 and (not _finite(x) or x > _F32_MAX or x < -_F32_MAX):
         return _refuse(validate, schema_format_at(p.float32_finite_text, value, e, finals, at))
+    # fast-kernels2 (2026-12-07): subnormal32 is the identity refusal of a value whose float32 flush policy differs
+    # by vendor (its only users: the k-NN classes' Minkowski p, core/schema/neighbors.json). A fast library on
+    # NVIDIA / AMD computes such a p in float64 (neighbors distance_ops.mojo `lp_f64_cell`), so it is not refused
+    # there; identical libraries and Apple (no float64 on Metal) keep the refusal. Compile time: no run cost.
+    comptime if MEMBER_ROUTE_MODE == 0 and not TARGET_HAS_APPLE_GPU:
+        return False
     if p.subnormal32_text.byte_length() > 0 and x != 0.0 and _finite(x):
         var f = Float64(Float32(x))
         if f != 0.0 and f < _F32_TINY and f > -_F32_TINY:
@@ -2127,7 +2135,14 @@ def _finals(e: SchemaEstimator, given: List[Int], values: List[SchemaValue]) -> 
     for j in range(len(e.params)):  # small-loop(the estimator's parameters)
         # a LENT view stays a view where its reading reads it in place, else an owned copy for that reading (lane
         # LENT, core/member_lent.mojo `lent_final`: one compare for a value that is not lent)
-        finals.append(lent_final(e.params[j], values[given[j]]) if given[j] >= 0 else e.params[j].default_value.copy())
+        if given[j] >= 0:
+            finals.append(lent_final(e.params[j], values[given[j]]))
+        else:
+            var d = e.params[j].default_value.copy()
+            if d.kind == SCHEMA_VALUE_NONE:
+                # lane wire6: a None LEFT OUT is marked, so a hook tells it from a None given (one compare per default)
+                d.integer = Int64(SCHEMA_NONE_UNSET)
+            finals.append(d^)
     return finals^
 
 

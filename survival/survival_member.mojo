@@ -84,6 +84,7 @@ from survival.run import (
     Words, run_host, KmFitRequest, KmAtRequest, CoxFitRequest, CoxPredictRequest, KM_OUT_ROWS, KM_OUT_POINTS,
     KM_OUT_MEDIAN, KM_OUT_MEDIAN_LOWER, KM_OUT_EXHAUSTED, KM_OUT_WORDS, COX_OUT_LOGLIK, COX_OUT_LL_NULL,
     COX_OUT_CINDEX, COX_OUT_EVENTS, COX_OUT_ITERATIONS, COX_OUT_CONVERGED, COX_OUT_TIMES, COX_OUT_WORDS,
+    COX_OUT_FAILED,
 )
 from survival.km import KM_TABLE_COLUMNS, KM_AT_SURVIVAL, KM_AT_CDF, KM_AT_PERCENTILE, KM_AT_RISK_COUNTS, km_sorted
 from survival.door_run import surv_check_probabilities
@@ -618,64 +619,138 @@ def surv_cox_admit_data(mut inp: SurvCoxInputs, x: MemberMatrix, y: MemberMatrix
             inp.max_steps = Int(options.word(options_at + 4))
 
 
+struct SurvCoxRun(Movable):
+    """One admitted Cox fit's request and the float64 buffers its outputs land in (lane design-choices, decision 2:
+    split out of `surv_cox_fit` so several fits of one table run as ONE RUN_COX_FIT_MANY request). The request holds
+    the lists' heap addresses, which a move of this struct keeps."""
+    var out_mean: List[Float64]
+    var out_std: List[Float64]
+    var out_beta: List[Float64]
+    var out_grad: List[Float64]
+    var out_hess: List[Float64]
+    var out_variance: List[Float64]
+    var out_times: List[Float64]
+    var out_hazard: List[Float64]
+    var out_cumulative: List[Float64]
+    var out_survival: List[Float64]
+    var out_scalars: List[Float64]
+    var req: CoxFitRequest
+
+    def __init__(out self, inp: SurvCoxInputs, events: Int, shared_entry: Int):
+        """`events` 0: the admitted events, else the address of n float64 0 / 1 words (one cause). `shared_entry`: the
+        word a fit without entry times points its (unread) entry at, 0 its own scalars."""
+        var n = inp.n
+        var p = inp.p
+        var k = inp.k
+        self.out_mean = List[Float64](length=p, fill=0.0)
+        self.out_std = List[Float64](length=p, fill=0.0)
+        self.out_beta = List[Float64](length=p, fill=0.0)
+        self.out_grad = List[Float64](length=p, fill=0.0)
+        self.out_hess = List[Float64](length=p * p, fill=0.0)
+        self.out_variance = List[Float64](length=p * p, fill=0.0)
+        self.out_times = List[Float64](unsafe_uninit_length=n)
+        self.out_hazard = List[Float64](unsafe_uninit_length=n * k)
+        self.out_cumulative = List[Float64](unsafe_uninit_length=n * k)
+        self.out_survival = List[Float64](unsafe_uninit_length=n * k)
+        self.out_scalars = List[Float64](length=COX_OUT_WORDS, fill=0.0)
+        self.req = CoxFitRequest()
+        self.req.n = n
+        self.req.p = p
+        self.req.k = k
+        self.req.has_strata = inp.has_strata
+        self.req.ties = inp.ties
+        self.req.x = inp.x
+        self.req.t = inp.t
+        self.req.e = events if events != 0 else inp.e
+        self.req.w = inp.w
+        self.req.codes = Int(inp.codes.unsafe_ptr())
+        self.req.has_cluster = inp.has_cluster
+        self.req.cluster = Int(inp.cluster.unsafe_ptr())
+        self.req.n_clusters = inp.n_clusters
+        self.req.robust = inp.robust
+        self.req.has_entry = inp.has_entry
+        if inp.has_entry:
+            self.req.entry = inp.entry
+        elif shared_entry != 0:
+            self.req.entry = shared_entry
+        else:
+            self.req.entry = Int(self.out_scalars.unsafe_ptr())
+        self.req.beta0 = Int(inp.beta0.unsafe_ptr())
+        self.req.pen = Int(inp.pen.unsafe_ptr())
+        self.req.l1_ratio = inp.l1
+        self.req.step_size = inp.step_size
+        self.req.precision = inp.precision
+        self.req.r_precision = inp.r_precision
+        self.req.max_steps = inp.max_steps
+        self.req.out_mean = Int(self.out_mean.unsafe_ptr())
+        self.req.out_std = Int(self.out_std.unsafe_ptr())
+        self.req.out_beta = Int(self.out_beta.unsafe_ptr())
+        self.req.out_grad = Int(self.out_grad.unsafe_ptr())
+        self.req.out_hess = Int(self.out_hess.unsafe_ptr())
+        self.req.out_variance = Int(self.out_variance.unsafe_ptr())
+        self.req.out_times = Int(self.out_times.unsafe_ptr())
+        self.req.out_hazard = Int(self.out_hazard.unsafe_ptr())
+        self.req.out_cumulative = Int(self.out_cumulative.unsafe_ptr())
+        self.req.out_survival = Int(self.out_survival.unsafe_ptr())
+        self.req.out_scalars = Int(self.out_scalars.unsafe_ptr())
+
+    def failed(self) -> Bool:
+        """This fit of a RUN_COX_FIT_MANY request raised (survival/run.mojo COX_OUT_FAILED)."""
+        return self.out_scalars[COX_OUT_FAILED] != 0.0
+
+
 def surv_cox_fit(inp: SurvCoxInputs, on_cpu: Bool, entry: EntryRef, events: Int) raises -> SurvFitBlocks:
     """RUN of an admitted Cox fit (survival/run.mojo `CoxFitRequest`, host or device: bindings/survival_cox_door.mojo
     `cox_fit_run`) and its PACK as typed blocks (`cox_fit_pack`'s values: the summary of survival/cox_door_run.mojo,
     the naive variance of a robust fit, AIC_partial_, the baseline per stratum). `events` 0: the admitted events;
-    else the address of n float64 0 / 1 words (CauseSpecificCoxFitter's one cause)."""
+    else the address of n float64 0 / 1 words (one cause)."""
+    var run = SurvCoxRun(inp, events, 0)
+    var words = run.req.write()
+    surv_run_words(on_cpu, entry, words)
+    _ = words^
+    return surv_cox_pack(inp, run)
+
+
+def surv_cox_fit_causes(inp: SurvCoxInputs, on_cpu: Bool, entry: EntryRef, events: List[Int],
+                        mut runs: List[SurvCoxRun]) raises:
+    """Lane design-choices (decision 2; care-survival design choice 1): the Cox fits of one admitted table that differ
+    only in their events (`events`: one address of n 0 / 1 words per cause) as ONE RUN_COX_FIT_MANY request, so the
+    device column uploads x, the durations, the weights, the codes and the entry times once (survival/survival_device
+    .mojo `cox_fit_device_many`); was one whole upload per cause. `runs` receives one run per cause, in order; on a
+    refusal the refused fit's run reports `failed()` (the caller names its cause) and the fits after it did not run."""
+    var shared = 0
+    for c in range(len(events)):  # small-loop(the causes: a handful)
+        runs.append(SurvCoxRun(inp, events[c], shared))
+        if c == 0:
+            shared = Int(runs[0].out_scalars.unsafe_ptr())
+    var requests = List[CoxFitRequest]()
+    for c in range(len(runs)):  # small-loop(the causes: a handful; a request is ~40 words)
+        requests.append(runs[c].req.copy())
+    var words = CoxFitRequest.write_many(requests)
+    surv_run_words(on_cpu, entry, words)
+    _ = words^
+
+
+def surv_cox_pack(inp: SurvCoxInputs, mut run: SurvCoxRun) raises -> SurvFitBlocks:
+    """PACK of one finished Cox fit (bindings/survival_cox_door.mojo `cox_fit_pack`, its values in typed blocks): the
+    run's buffers are swapped into the blocks, never copied (AGENTS.md part 6: an owned field leaves by swap)."""
     var n = inp.n
     var p = inp.p
     var k = inp.k
-    var out_mean = List[Float64](length=p, fill=0.0)
-    var out_std = List[Float64](length=p, fill=0.0)
-    var out_beta = List[Float64](length=p, fill=0.0)
-    var out_grad = List[Float64](length=p, fill=0.0)
-    var out_hess = List[Float64](length=p * p, fill=0.0)
-    var out_variance = List[Float64](length=p * p, fill=0.0)
-    var out_times = List[Float64](unsafe_uninit_length=n)
-    var out_hazard = List[Float64](unsafe_uninit_length=n * k)
-    var out_cumulative = List[Float64](unsafe_uninit_length=n * k)
-    var out_survival = List[Float64](unsafe_uninit_length=n * k)
-    var out_scalars = List[Float64](length=COX_OUT_WORDS, fill=0.0)
-    var req = CoxFitRequest()
-    req.n = n
-    req.p = p
-    req.k = k
-    req.has_strata = inp.has_strata
-    req.ties = inp.ties
-    req.x = inp.x
-    req.t = inp.t
-    req.e = events if events != 0 else inp.e
-    req.w = inp.w
-    req.codes = Int(inp.codes.unsafe_ptr())
-    req.has_cluster = inp.has_cluster
-    req.cluster = Int(inp.cluster.unsafe_ptr())
-    req.n_clusters = inp.n_clusters
-    req.robust = inp.robust
-    req.has_entry = inp.has_entry
-    req.entry = inp.entry if inp.has_entry else Int(out_scalars.unsafe_ptr())
-    req.beta0 = Int(inp.beta0.unsafe_ptr())
-    req.pen = Int(inp.pen.unsafe_ptr())
-    req.l1_ratio = inp.l1
-    req.step_size = inp.step_size
-    req.precision = inp.precision
-    req.r_precision = inp.r_precision
-    req.max_steps = inp.max_steps
-    req.out_mean = Int(out_mean.unsafe_ptr())
-    req.out_std = Int(out_std.unsafe_ptr())
-    req.out_beta = Int(out_beta.unsafe_ptr())
-    req.out_grad = Int(out_grad.unsafe_ptr())
-    req.out_hess = Int(out_hess.unsafe_ptr())
-    req.out_variance = Int(out_variance.unsafe_ptr())
-    req.out_times = Int(out_times.unsafe_ptr())
-    req.out_hazard = Int(out_hazard.unsafe_ptr())
-    req.out_cumulative = Int(out_cumulative.unsafe_ptr())
-    req.out_survival = Int(out_survival.unsafe_ptr())
-    req.out_scalars = Int(out_scalars.unsafe_ptr())
-    var words = req.write()
-    surv_run_words(on_cpu, entry, words)
-    _ = words^
-    # PACK (bindings/survival_cox_door.mojo `cox_fit_pack`, its values in typed blocks)
+    var out_mean = List[Float64]()
+    var out_std = List[Float64]()
+    var out_grad = List[Float64]()
+    swap(out_mean, run.out_mean)
+    swap(out_std, run.out_std)
+    swap(out_grad, run.out_grad)
+    ref out_beta = run.out_beta
+    ref out_hess = run.out_hess
+    ref out_variance = run.out_variance
+    ref out_times = run.out_times
+    ref out_hazard = run.out_hazard
+    ref out_cumulative = run.out_cumulative
+    ref out_survival = run.out_survival
+    ref out_scalars = run.out_scalars
     var s = cox_fit_summary(out_beta, out_std, out_variance, p, inp.alpha)
     var fit = SurvFitBlocks(SURV_COX_BLOCKS, SURV_COX_SCALARS)
     var summary = List[Float64](length=p * SURV_SUMMARY_COLUMNS, fill=0.0)

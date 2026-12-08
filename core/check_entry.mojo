@@ -831,8 +831,15 @@ def check_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             raise Error("RuntimeError: unknown check operation " + String(operation))
         if q[1] > 0 and not a[1]:
             raise Error("RuntimeError: check entry: X is not lent")
-        var text = check_result_object_text(_text_at(a[3], q[6]), a[2] != 0, _text_at(a[2], q[5])) if (
-            q[10] == CHECK_FORM_RESULT_OBJECT) else _check(a, q)
+        var text: String
+        if q[10] == CHECK_FORM_RESULT_OBJECT:
+            text = check_result_object_text(_text_at(a[3], q[6]), a[2] != 0, _text_at(a[2], q[5]))
+        elif q[7] == 0:
+            # lane wire6 (genfix3 G3-4): check(None, X): the old package answered the ran-false report of a "NoneType"
+            # (no method to call on None), never a refusal of the missing state
+            text = check_result_object_text(String("NoneType"), a[2] != 0, _text_at(a[2], q[5]))
+        else:
+            text = _check(a, q)
         var bytes = text.as_bytes()
         var length = len(bytes)
         if not a[0] or q[0] < length:

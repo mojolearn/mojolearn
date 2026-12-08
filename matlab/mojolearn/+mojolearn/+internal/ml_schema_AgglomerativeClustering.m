@@ -16,7 +16,6 @@ s.attributes = {'labels_', 'children_', 'distances_', 'n_clusters_', 'n_boruvka_
     'n_leaves_', 'n_features_in_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
-s.nones = cell(1, 0);
 s.as_names = {'n_clusters_', 'n_boruvka_rounds_', 'n_connected_components_'};
 s.as_dtypes = [3, 3, 3];
 s.compose_names = cell(1, 0);
@@ -26,8 +25,6 @@ s.text_forms = cell(1, 0);
 s.raggeds = cell(1, 0);
 s.dict_names = cell(1, 0);
 s.dict_keys = {};
-s.sentinel_names = cell(1, 0);
-s.sentinels = zeros(1, 0);
 s.compose_specs = {};
 s.held_param = '';
 s.held_method = '';
@@ -39,7 +36,7 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'fit', 'fit_predict', 'predict'};
 s.method_info = cell(1, 3);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {struct('order', {{'X', 'y'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {{'connectivity'}}, 'array_variadic', logical([0]), 'array_dtypes', {{{'SPARSE'}}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {cell(1, 0)}, 'out_kinds', {cell(1, 0)}, 'out_classes', {cell(1, 0)}, 'out_texts', {cell(1, 0)}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {struct('order', {{'X', 'y'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {{'connectivity'}}, 'array_variadic', logical([0]), 'array_dtypes', {{{'SPARSE'}}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {cell(1, 0)}, 'out_kinds', {cell(1, 0)}, 'out_classes', {cell(1, 0)}, 'out_texts', {cell(1, 0)}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {struct('order', {{'X', 'y'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {{'connectivity'}}, 'array_variadic', logical([0]), 'array_dtypes', {{{'SPARSE'}}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {cell(1, 0)}, 'out_kinds', {cell(1, 0)}, 'out_classes', {cell(1, 0)}, 'out_texts', {cell(1, 0)}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {struct('order', {{'X', 'y'}}, 'alias_from', {cell(1, 0)}, 'alias_to', {cell(1, 0)}, 'array_names', {{'connectivity'}}, 'array_variadic', logical([0]), 'array_dtypes', {{{'SPARSE'}}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {cell(1, 0)}, 'out_kinds', {cell(1, 0)}, 'out_classes', {cell(1, 0)}, 'out_texts', {cell(1, 0)}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

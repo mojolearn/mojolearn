@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 807385705447266470LL;
+inline constexpr std::int64_t schema_hash = 61188136920747874LL;
 inline constexpr std::int64_t abi_version = 14;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -3546,8 +3546,7 @@ public:
     };
 
     /// A new model fitted on `data` (Python's BatchFeed(data, ...): the constructor takes the data and fits); the constructor-stage checks run first, as in Python.
-    explicit BatchFeed(const Input &data, const Params &params = Params()) : Model("BatchFeed", params.pack()) {
-        call_admit(detail::method_of(python_class, "fit"), std::vector<Input>{data}, std::vector<std::string>(), {}, Keywords());
+    explicit BatchFeed(const Input &data, const Params &params = Params()) : Model("BatchFeed", params.pack(), {{"batches", data}}, Input()) {
     }
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<BatchFeed>(path)).
@@ -3920,7 +3919,7 @@ public:
         std::optional<Value> checkpoint_dir;
         /// list of numbers, default (): The committed steps after which a checkpoint is written (positive).
         std::optional<Value> checkpoint_steps;
-        /// list of numbers or tuple of numbers or str or None, default None: Python's list of dicts as its JSON text (an adapter json-encodes it once, "json_text"; () / None: none): a list of {step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme}: a committed step that differs is refused (CrossVendorMismatch).
+        /// list of numbers or tuple of numbers or str or None, default None: The committed steps as JSON text (None: none): a list of {step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme}: a committed step that differs is refused (CrossVendorMismatch).
         std::optional<Value> expected_commits;
         /// bool, default False: Keep each applied summed gradient in its event (total_bytes).
         std::optional<Value> retain_gradients;
@@ -5812,8 +5811,8 @@ public:
     struct Params {
         /// estimator or None, required: The estimator whose parameters are searched: a state made by name (its handle). Each candidate is a clone of it with the candidate's parameters.
         std::optional<Value> estimator;
-        /// dict or list of numbers, required: Parameter names mapped to lists of values, or a list of such dicts. C: one mojolearn_estimator_grid call per (dict index, key) with the key's values.
-        std::optional<Grid> param_grid;
+        /// dict or list of numbers, required: Parameter names mapped to lists of values, or a list of such dicts. C: one mojolearn_estimator_grid call per (dict index, key) with the key's values. A grid: grid_value(Grid), or Value::map / Value::list.
+        std::optional<Value> param_grid;
         /// str or None or estimator, default None: A scorer name from get_scorer_names, several names (a multi-metric search; C: one text, the names joined by chr(31), a list of one name ending with chr(31)), or None for the estimator's own score.
         std::optional<Value> scoring;
         /// int or None, default None: The most fits that run at once: None or -1 every core, -k every core but k - 1. The results do not depend on it.
@@ -5836,8 +5835,9 @@ public:
         /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
-            pack_values.reserve(10);
+            pack_values.reserve(11);
             if (estimator) pack_values.add("estimator", *estimator);
+            if (param_grid) pack_values.add("param_grid", *param_grid);
             if (scoring) pack_values.add("scoring", *scoring);
             if (n_jobs) pack_values.add("n_jobs", *n_jobs);
             if (refit) pack_values.add("refit", *refit);
@@ -5853,7 +5853,6 @@ public:
 
     /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
     explicit GridSearchCV(const Params &params) : Model("GridSearchCV", params.pack()) {
-        if (params.param_grid) apply_grid(*params.param_grid);
     }
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<GridSearchCV>(path)).
@@ -5926,8 +5925,8 @@ public:
     struct Params {
         /// estimator or None, required: The estimator whose parameters are searched: a state made by name (its handle).
         std::optional<Value> estimator;
-        /// dict or list of numbers, required: Parameter names mapped to lists of values, or a list of such dicts (scipy.stats distributions are not accepted). C: one mojolearn_estimator_grid call per (dict index, key) with the key's values.
-        std::optional<Grid> param_distributions;
+        /// dict or list of numbers, required: Parameter names mapped to lists of values, or a list of such dicts (scipy.stats distributions are not accepted). C: one mojolearn_estimator_grid call per (dict index, key) with the key's values. A grid: grid_value(Grid), or Value::map / Value::list.
+        std::optional<Value> param_distributions;
         /// int, default 10: Number of combinations to try.
         std::optional<Value> n_iter;
         /// str or None or estimator, default None: As in GridSearchCV.
@@ -5954,8 +5953,9 @@ public:
         /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
-            pack_values.reserve(12);
+            pack_values.reserve(13);
             if (estimator) pack_values.add("estimator", *estimator);
+            if (param_distributions) pack_values.add("param_distributions", *param_distributions);
             if (n_iter) pack_values.add("n_iter", *n_iter);
             if (scoring) pack_values.add("scoring", *scoring);
             if (n_jobs) pack_values.add("n_jobs", *n_jobs);
@@ -5973,7 +5973,6 @@ public:
 
     /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
     explicit RandomizedSearchCV(const Params &params) : Model("RandomizedSearchCV", params.pack()) {
-        if (params.param_distributions) apply_grid(*params.param_distributions);
     }
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<RandomizedSearchCV>(path)).
@@ -14573,13 +14572,13 @@ public:
     struct Params {
         /// estimator, required: What the model assembles from (models.plan_for's answer as a ModelPlan, or one built from its fields).
         std::optional<Value> plan;
-        /// str, default 'float32': 'float32', 'bfloat16' or 'int8': the projection weights packed in that format (bf16 bits, or int8 codes with row exponents) and computed with as their unpacked float32 values; any other word is refused in the door's words.
+        /// str, default 'float32': 'float32', 'bfloat16' or 'int8': the projection weights packed in that format (bf16 bits, or int8 codes with row exponents) and computed with as their unpacked float32 values; any other word is refused.
         std::optional<Value> weight_format;
         /// int or None, default None: The position limit; None: the config's max_position_embeddings capped at 8192 for a transformer, no limit for a Mamba model.
         std::optional<Value> max_positions;
         /// str or None, default None: None (or 'auto'): this library's column; another column's device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
-        /// str or dict or None, default None: The number format of the matrix products: None, the inference default ('fixed15_v1' for a transformer model, 'fp32_v1' for a Mamba model); 'fixed15_v1' (int15 products; a transformer model only); 'fp32_v1' (every product in float32); a dict sets single parts over a preset, for example {'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'} (parts q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, lm_head, attn_scores, attn_context; read by core/numeric_profile_spec.mojo). The model's numeric_profile attribute reports the canonical form.
+        /// str or dict or None, default None: The number format of the matrix products: None, the inference default ('fixed15_v1' for a transformer model, 'fp32_v1' for a Mamba model); 'fixed15_v1' (int15 products; a transformer model only); 'fp32_v1' (every product in float32); a dict sets single parts over a preset, for example {'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'} (parts q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, lm_head, attn_scores, attn_context). The model's numeric_profile attribute reports the canonical form.
         std::optional<Value> numeric_profile;
 
         /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
@@ -14609,16 +14608,8 @@ public:
     explicit CausalLM(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
     // LEFT: CausalLM.load: cpp_template: constructor CausalLM.load 'load' meets the runtime Model's member load of the same C++ name in class CausalLM
 
-    /// Makes it with weights (Python's dict of arrays by name, handed through load_state_dict); the core checks both, in Python's words (a refusal of the second frees the state).
-    CausalLM(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("CausalLM", params.pack()) {
-        std::vector<Input> arrays_;
-        std::vector<std::string> keys_;
-        for (const auto &item : weights) {
-            keys_.push_back(item.first);
-            arrays_.push_back(item.second);
-        }
-        call_admit(detail::method_of(python_class, "load_state_dict"), arrays_, keys_, {}, Keywords());
-    }
+    /// Makes it with weights (Python's dict of arrays by name, delivered to load_state_dict in the same call); the core checks both, in Python's words.
+    CausalLM(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("CausalLM", params.pack(), weights, Input()) {}
 
     /// forward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: logits (data).
     Outputs forward(const Input &ids, const Keywords &keywords = Keywords()) {
@@ -14829,16 +14820,8 @@ public:
     explicit ParallelCausalLM(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
     // LEFT: ParallelCausalLM.load: cpp_template: constructor ParallelCausalLM.load 'load' meets the runtime Model's member load of the same C++ name in class ParallelCausalLM
 
-    /// Makes it with weights (Python's dict of arrays by name, handed through load_state_dict); the core checks both, in Python's words (a refusal of the second frees the state).
-    ParallelCausalLM(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("ParallelCausalLM", params.pack()) {
-        std::vector<Input> arrays_;
-        std::vector<std::string> keys_;
-        for (const auto &item : weights) {
-            keys_.push_back(item.first);
-            arrays_.push_back(item.second);
-        }
-        call_admit(detail::method_of(python_class, "load_state_dict"), arrays_, keys_, {}, Keywords());
-    }
+    /// Makes it with weights (Python's dict of arrays by name, delivered to load_state_dict in the same call); the core checks both, in Python's words.
+    ParallelCausalLM(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("ParallelCausalLM", params.pack(), weights, Input()) {}
 
     /// forward: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: logits (data).
     Outputs forward(const Input &ids, const Keywords &keywords = Keywords()) {
@@ -15051,16 +15034,8 @@ public:
     /// A model of a state the core made for the caller (clone<CausalLMState>(), mojolearn::load<CausalLMState>), of this class.
     explicit CausalLMState(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    /// Makes it with layers (Python's dict of arrays by name, handed through load_layers); the core checks both, in Python's words (a refusal of the second frees the state).
-    CausalLMState(const Params &params, const std::vector<std::pair<std::string, Input>> &layers) : Model("CausalLMState", params.pack()) {
-        std::vector<Input> arrays_;
-        std::vector<std::string> keys_;
-        for (const auto &item : layers) {
-            keys_.push_back(item.first);
-            arrays_.push_back(item.second);
-        }
-        call_admit(detail::method_of(python_class, "load_layers"), arrays_, keys_, {}, Keywords());
-    }
+    /// Makes it with layers (Python's dict of arrays by name, delivered to load_layers in the same call); the core checks both, in Python's words.
+    CausalLMState(const Params &params, const std::vector<std::pair<std::string, Input>> &layers) : Model("CausalLMState", params.pack(), layers, Input()) {}
 
     /// load_layers: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
     CausalLMState &load_layers(const std::vector<std::pair<std::string, Input>> &layers, const Keywords &keywords = Keywords()) {
@@ -19653,16 +19628,8 @@ public:
     /// A model of a state the core made for the caller (clone<Mamba1Block>(), mojolearn::load<Mamba1Block>), of this class.
     explicit Mamba1Block(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    /// Makes it with weights (Python's dict of arrays by name, handed through load_state_dict); the core checks both, in Python's words (a refusal of the second frees the state).
-    Mamba1Block(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("Mamba1Block", params.pack()) {
-        std::vector<Input> arrays_;
-        std::vector<std::string> keys_;
-        for (const auto &item : weights) {
-            keys_.push_back(item.first);
-            arrays_.push_back(item.second);
-        }
-        call_admit(detail::method_of(python_class, "load_state_dict"), arrays_, keys_, {}, Keywords());
-    }
+    /// Makes it with weights (Python's dict of arrays by name, delivered to load_state_dict in the same call); the core checks both, in Python's words.
+    Mamba1Block(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("Mamba1Block", params.pack(), weights, Input()) {}
 
     // LEFT: Mamba1Block.forward: cpp_template: forward's positional argument state has no C++ form
 
@@ -19701,7 +19668,7 @@ public:
     /// dt_rank: ceil(d_model / 16).
     std::int64_t dt_rank() { return integer_attribute("dt_rank"); }
 
-    /// weight_format: The weights' format (the C path takes float32 arrays).
+    /// weight_format: The weights' format, given as float32 arrays.
     std::string weight_format() { return text_attribute("weight_format"); }
 };
 
@@ -19743,16 +19710,8 @@ public:
     /// A model of a state the core made for the caller (clone<Mamba2Block>(), mojolearn::load<Mamba2Block>), of this class.
     explicit Mamba2Block(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    /// Makes it with weights (Python's dict of arrays by name, handed through load_state_dict); the core checks both, in Python's words (a refusal of the second frees the state).
-    Mamba2Block(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("Mamba2Block", params.pack()) {
-        std::vector<Input> arrays_;
-        std::vector<std::string> keys_;
-        for (const auto &item : weights) {
-            keys_.push_back(item.first);
-            arrays_.push_back(item.second);
-        }
-        call_admit(detail::method_of(python_class, "load_state_dict"), arrays_, keys_, {}, Keywords());
-    }
+    /// Makes it with weights (Python's dict of arrays by name, delivered to load_state_dict in the same call); the core checks both, in Python's words.
+    Mamba2Block(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("Mamba2Block", params.pack(), weights, Input()) {}
 
     // LEFT: Mamba2Block.forward: cpp_template: forward's positional argument state has no C++ form
 
@@ -19828,16 +19787,8 @@ public:
     /// A model of a state the core made for the caller (clone<Mamba3Block>(), mojolearn::load<Mamba3Block>), of this class.
     explicit Mamba3Block(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    /// Makes it with weights (Python's dict of arrays by name, handed through load_state_dict); the core checks both, in Python's words (a refusal of the second frees the state).
-    Mamba3Block(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("Mamba3Block", params.pack()) {
-        std::vector<Input> arrays_;
-        std::vector<std::string> keys_;
-        for (const auto &item : weights) {
-            keys_.push_back(item.first);
-            arrays_.push_back(item.second);
-        }
-        call_admit(detail::method_of(python_class, "load_state_dict"), arrays_, keys_, {}, Keywords());
-    }
+    /// Makes it with weights (Python's dict of arrays by name, delivered to load_state_dict in the same call); the core checks both, in Python's words.
+    Mamba3Block(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("Mamba3Block", params.pack(), weights, Input()) {}
 
     // LEFT: Mamba3Block.forward: cpp_template: forward's positional argument state has no C++ form
 
@@ -19984,16 +19935,8 @@ public:
     /// A model of a state the core made for the caller (clone<TransformerBlock>(), mojolearn::load<TransformerBlock>), of this class.
     explicit TransformerBlock(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    /// Makes it with weights (Python's dict of arrays by name, handed through load_state_dict); the core checks both, in Python's words (a refusal of the second frees the state).
-    TransformerBlock(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("TransformerBlock", params.pack()) {
-        std::vector<Input> arrays_;
-        std::vector<std::string> keys_;
-        for (const auto &item : weights) {
-            keys_.push_back(item.first);
-            arrays_.push_back(item.second);
-        }
-        call_admit(detail::method_of(python_class, "load_state_dict"), arrays_, keys_, {}, Keywords());
-    }
+    /// Makes it with weights (Python's dict of arrays by name, delivered to load_state_dict in the same call); the core checks both, in Python's words.
+    TransformerBlock(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("TransformerBlock", params.pack(), weights, Input()) {}
 
     // LEFT: TransformerBlock.forward: cpp_template: forward's positional argument state has no C++ form
 
@@ -21960,7 +21903,7 @@ public:
         return *this;
     }
 
-    /// indices_: None: an average pool keeps no winners (Python's _AdaptivePool.indices_ answers None for the average kind, bindings/xcnn_pool_native_door.mojo xcnn_adaptive_indices).
+    /// indices_: None: an average pool keeps no winners.
     /// Always Python's None (no core read).
     none_t indices_() const noexcept { return none; }
 };
@@ -23305,8 +23248,8 @@ public:
     };
 
     /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
-    explicit SGD(const Params &params) : Model("SGD", params.pack()) {
-        bind_held("bind_params", params.params);
+    explicit SGD(const Params &params) : Model("SGD", params.pack(), held_block(params.params), Input()) {
+        held_ = params.params;
     }
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<SGD>(path)).
@@ -23593,8 +23536,8 @@ public:
     };
 
     /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
-    explicit Adam(const Params &params) : Model("Adam", params.pack()) {
-        bind_held("bind_params", params.params);
+    explicit Adam(const Params &params) : Model("Adam", params.pack(), held_block(params.params), Input()) {
+        held_ = params.params;
     }
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<Adam>(path)).
@@ -23877,8 +23820,8 @@ public:
     };
 
     /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
-    explicit AdamW(const Params &params) : Model("AdamW", params.pack()) {
-        bind_held("bind_params", params.params);
+    explicit AdamW(const Params &params) : Model("AdamW", params.pack(), held_block(params.params), Input()) {
+        held_ = params.params;
     }
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<AdamW>(path)).
@@ -24155,8 +24098,8 @@ public:
     };
 
     /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
-    explicit RMSprop(const Params &params) : Model("RMSprop", params.pack()) {
-        bind_held("bind_params", params.params);
+    explicit RMSprop(const Params &params) : Model("RMSprop", params.pack(), held_block(params.params), Input()) {
+        held_ = params.params;
     }
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<RMSprop>(path)).
@@ -24299,8 +24242,8 @@ public:
     };
 
     /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
-    explicit Adagrad(const Params &params) : Model("Adagrad", params.pack()) {
-        bind_held("bind_params", params.params);
+    explicit Adagrad(const Params &params) : Model("Adagrad", params.pack(), held_block(params.params), Input()) {
+        held_ = params.params;
     }
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<Adagrad>(path)).
@@ -24434,8 +24377,8 @@ public:
     };
 
     /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
-    explicit Lion(const Params &params) : Model("Lion", params.pack()) {
-        bind_held("bind_params", params.params);
+    explicit Lion(const Params &params) : Model("Lion", params.pack(), held_block(params.params), Input()) {
+        held_ = params.params;
     }
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<Lion>(path)).
@@ -24578,8 +24521,8 @@ public:
     };
 
     /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
-    explicit Adafactor(const Params &params) : Model("Adafactor", params.pack()) {
-        bind_held("bind_params", params.params);
+    explicit Adafactor(const Params &params) : Model("Adafactor", params.pack(), held_block(params.params), Input()) {
+        held_ = params.params;
     }
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<Adafactor>(path)).
@@ -24721,8 +24664,8 @@ public:
     };
 
     /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
-    explicit LAMB(const Params &params) : Model("LAMB", params.pack()) {
-        bind_held("bind_params", params.params);
+    explicit LAMB(const Params &params) : Model("LAMB", params.pack(), held_block(params.params), Input()) {
+        held_ = params.params;
     }
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<LAMB>(path)).
@@ -24866,8 +24809,8 @@ public:
     };
 
     /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
-    explicit Adamax(const Params &params) : Model("Adamax", params.pack()) {
-        bind_held("bind_params", params.params);
+    explicit Adamax(const Params &params) : Model("Adamax", params.pack(), held_block(params.params), Input()) {
+        held_ = params.params;
     }
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<Adamax>(path)).
@@ -25006,8 +24949,8 @@ public:
     };
 
     /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
-    explicit NAdam(const Params &params) : Model("NAdam", params.pack()) {
-        bind_held("bind_params", params.params);
+    explicit NAdam(const Params &params) : Model("NAdam", params.pack(), held_block(params.params), Input()) {
+        held_ = params.params;
     }
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<NAdam>(path)).
@@ -28587,7 +28530,7 @@ class ParallelForestPredictor : public Model {
 public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
-        /// estimator, required: A fitted RandomForest or ExtraTrees estimator with inference_engine='parallel_groves' in the identical numeric mode (its state handle).
+        /// estimator, required: A fitted RandomForest or ExtraTrees estimator with inference_engine='parallel_groves' (its state handle).
         std::optional<Value> estimator;
         /// list of numbers or tuple of numbers, default (0, 1): Distinct GPU indices, at most 64.
         std::optional<Value> devices;
@@ -28654,7 +28597,7 @@ class ParallelQueries : public Model {
 public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
-        /// estimator, required: A NearestNeighbors, RadiusNeighbors, KNeighborsClassifier, KNeighborsRegressor or KernelDensity in the identical numeric mode (its state handle, kept alive by the holder).
+        /// estimator, required: A NearestNeighbors, RadiusNeighbors, KNeighborsClassifier, KNeighborsRegressor or KernelDensity (its state handle, kept alive by the holder).
         std::optional<Value> estimator;
         /// list of numbers or tuple of numbers, default (0,): Distinct device indices; each answers row blocks.
         std::optional<Value> devices;
@@ -28706,7 +28649,7 @@ class ReferenceShardedNeighbors : public Model {
 public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
-        /// estimator, required: A NearestNeighbors, KNeighborsClassifier or KNeighborsRegressor with algorithm='auto' or 'brute' in the identical numeric mode (its state handle, kept alive by the holder).
+        /// estimator, required: A NearestNeighbors, KNeighborsClassifier or KNeighborsRegressor with algorithm='auto' or 'brute' (its state handle, kept alive by the holder).
         std::optional<Value> estimator;
         /// list of numbers or tuple of numbers, default (0,): Distinct device indices.
         std::optional<Value> devices;
@@ -30275,8 +30218,8 @@ public:
     std::vector<Matrix<double>> categories_() { return list_attribute("categories_"); }
 
     /// drop_idx_: Index into ``categories_[j]`` of the dropped category of each column (None for no drop).
-    /// Each entry equal to -1 is Python's None (std::nullopt); an empty read is std::nullopt.
-    std::optional<std::vector<std::optional<std::int64_t>>> drop_idx_() { return sentinel_attribute("drop_idx_", -1LL); }
+    /// Each entry Python holds as None is std::nullopt; an attribute that is None is std::nullopt.
+    std::optional<std::vector<std::optional<std::int64_t>>> drop_idx_() { return optional_attribute("drop_idx_"); }
 };
 
 /// Encode numeric categorical features by the target mean of each category.
@@ -32118,7 +32061,7 @@ public:
     /// monitor_converged_: ConvergenceMonitor.converged: the gain fell below tol or the iteration limit was reached.
     bool monitor_converged_() { return flag_attribute("monitor_converged_"); }
 
-    /// monitor_: The fit's ConvergenceMonitor (on the C path: its three fields as attributes).
+    /// monitor_: The fit's convergence monitor, its three fields read as attributes.
     /// Python's ConvergenceMonitor: its fitted fields read as stored (Outputs::Entry), its settings as Values.
     struct ConvergenceMonitor {
         Outputs::Entry history;
@@ -32258,7 +32201,7 @@ public:
     /// monitor_converged_: ConvergenceMonitor.converged: the gain fell below tol or the iteration limit was reached.
     bool monitor_converged_() { return flag_attribute("monitor_converged_"); }
 
-    /// monitor_: The fit's ConvergenceMonitor (on the C path: its three fields as attributes).
+    /// monitor_: The fit's convergence monitor, its three fields read as attributes.
     /// Python's ConvergenceMonitor: its fitted fields read as stored (Outputs::Entry), its settings as Values.
     struct ConvergenceMonitor {
         Outputs::Entry history;
@@ -34513,8 +34456,7 @@ public:
     };
 
     /// A new model fitted on `data` (Python's WaveletPacket(data, ...): the constructor takes the data and fits); the constructor-stage checks run first, as in Python.
-    explicit WaveletPacket(const Input &data, const Params &params) : Model("WaveletPacket", params.pack()) {
-        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, data, Input(), Input(), Keywords());
+    explicit WaveletPacket(const Input &data, const Params &params) : Model("WaveletPacket", params.pack(), {}, data) {
     }
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<WaveletPacket>(path)).
@@ -35538,19 +35480,20 @@ class ParameterGrid : public Model {
 public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
-        /// dict or list of numbers, required: Each dict's keys and their candidate values, given entry by entry through mojolearn_estimator_grid (dict index, key, values).
-        std::optional<Grid> param_grid;
+        /// dict or list of numbers, required: Each dict's keys and their candidate values, given entry by entry through mojolearn_estimator_grid (dict index, key, values). A grid: grid_value(Grid), or Value::map / Value::list.
+        std::optional<Value> param_grid;
 
         /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
+            pack_values.reserve(1);
+            if (param_grid) pack_values.add("param_grid", *param_grid);
             return pack_values;
         }
     };
 
     /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
     explicit ParameterGrid(const Params &params) : Model("ParameterGrid", params.pack()) {
-        if (params.param_grid) apply_grid(*params.param_grid);
     }
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<ParameterGrid>(path)).
@@ -35590,8 +35533,8 @@ class ParameterSampler : public Model {
 public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
-        /// dict or list of numbers, required: Each dict's keys and their candidate values, given entry by entry through mojolearn_estimator_grid.
-        std::optional<Grid> param_distributions;
+        /// dict or list of numbers, required: Each dict's keys and their candidate values, given entry by entry through mojolearn_estimator_grid. A grid: grid_value(Grid), or Value::map / Value::list.
+        std::optional<Value> param_distributions;
         /// int, required: Number of combinations to sample.
         std::optional<Value> n_iter;
         /// int or None, default None: Seed for the sampling.
@@ -35600,7 +35543,8 @@ public:
         /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
-            pack_values.reserve(2);
+            pack_values.reserve(3);
+            if (param_distributions) pack_values.add("param_distributions", *param_distributions);
             if (n_iter) pack_values.add("n_iter", *n_iter);
             if (random_state) pack_values.add("random_state", *random_state);
             return pack_values;
@@ -35609,7 +35553,6 @@ public:
 
     /// A new unfitted model (its required parameters must be set); the constructor-stage checks run now, the others at fit, as in Python.
     explicit ParameterSampler(const Params &params) : Model("ParameterSampler", params.pack()) {
-        if (params.param_distributions) apply_grid(*params.param_distributions);
     }
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<ParameterSampler>(path)).
@@ -36104,7 +36047,7 @@ public:
     template <class T = float>
     Matrix<T> smoothed_state_cov() { return attribute<T>("smoothed_state_cov"); }
 
-    /// model: The model that was fitted (in C: the state's own handle).
+    /// model: The model that was fitted.
     /// The estimator itself (Python's attribute is the object).
     UnobservedComponents &model() noexcept { return *this; }
 };
@@ -36116,7 +36059,7 @@ class KaplanMeierFitter : public Model {
 public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
-        /// float, default 0.05: The band covers the survival probability with level 1 - alpha (0 < alpha <= 1; checked at fit after the data, as the door).
+        /// float, default 0.05: The band covers the survival probability with level 1 - alpha (0 < alpha <= 1; checked at fit after the data).
         std::optional<Value> alpha;
         /// str or None, default None: Name of the estimate (label_; 'KM_estimate' when None), kept by the state.
         std::optional<Value> label;
@@ -36242,7 +36185,7 @@ public:
     struct Params {
         /// str, default 'breslow': The baseline hazard estimator; only 'breslow'.
         std::optional<Value> baseline_estimation_method;
-        /// float or array, default 0.0: Strength of the penalty on the standardized coefficients: one non-negative number, or one per coefficient (checked at fit after the data, as the door).
+        /// float or array, default 0.0: Strength of the penalty on the standardized coefficients: one non-negative number, or one per coefficient (checked at fit after the data).
         std::optional<Value> penalizer;
         /// array or None, default None: Stratum label of each training subject (each stratum has its own baseline), as an alternative to fit(strata=...); giving both raises ValueError.
         std::optional<Value> strata;
@@ -36433,7 +36376,7 @@ class AalenJohansenFitter : public Model {
 public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
-        /// float, default 0.05: The band covers the cumulative incidence with level 1 - alpha (0 < alpha <= 1, checked after the data, as the door).
+        /// float, default 0.05: The band covers the cumulative incidence with level 1 - alpha (0 < alpha <= 1, checked at fit after the data).
         std::optional<Value> alpha;
         /// float, default 0.0001: Accepted for lifelines compatibility and fixed (ties are counted at their time; nothing is moved); must be non-negative.
         std::optional<Value> jitter_level;
@@ -40526,7 +40469,7 @@ public:
         std::optional<Value> ridge_alpha;
         /// int, default 1000: Maximum number of passes over the data.
         std::optional<Value> max_iter;
-        /// None, default None: Accepted; never called (the Python door never reads it).
+        /// None, default None: Accepted and not used.
         std::optional<Value> callback;
         /// int, default 3: Features per mini-batch.
         std::optional<Value> batch_size;
@@ -43731,7 +43674,7 @@ public:
         std::optional<Value> coef0;
         /// int, default 100: Dimension of the output feature space.
         std::optional<Value> n_components;
-        /// int or None, default None: Seed of the hash draws; None is seed 0 on the C path (the Python adapter draws one from NumPy's global random state).
+        /// int or None, default None: Seed of the hash draws; None: seed 0.
         std::optional<Value> random_state;
 
         /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
@@ -43886,7 +43829,7 @@ public:
         std::optional<Value> skewedness;
         /// int, default 100: Dimension of the output feature space.
         std::optional<Value> n_components;
-        /// int or None, default None: Seed of the random weights; None is seed 0 on the C path (the Python adapter draws one from NumPy's global random state).
+        /// int or None, default None: Seed of the random weights; None: seed 0.
         std::optional<Value> random_state;
         /// str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;

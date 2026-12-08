@@ -50,7 +50,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 540
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 807385705447266470
+comptime FUNCTION_SCHEMA_HASH = 61188136920747874
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -9711,6 +9711,7 @@ comptime SCHEMA_TEXT_FNCROSSENTROPY_DEVICE_KIND7: StaticString = "TypeError: {es
 comptime SCHEMA_TEXT_FNCROSSENTROPY_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FN_CROSS_ENTROPY_LOGITS_DTYPE_TEXT: StaticString = "TypeError: cross_entropy logits require native float32"
 comptime SCHEMA_TEXT_FN_CROSS_ENTROPY_TARGETS_DTYPE_TEXT: StaticString = "TypeError: cross_entropy targets require integer class indices, not probabilities"
+comptime SCHEMA_TEXT_FN_CROSS_ENTROPY_WEIGHT_DTYPE_TEXT: StaticString = "TypeError: cross_entropy weight requires float32 class weights"
 comptime SCHEMA_TEXT_FNLAYERNORMFORWARD_NORMALIZED_SHAPE_KIND1: StaticString = "TypeError: 'float' object is not iterable"
 comptime SCHEMA_TEXT_FNLAYERNORMFORWARD_NORMALIZED_SHAPE_KIND3: StaticString = "TypeError: 'str' object cannot be interpreted as an integer"
 comptime SCHEMA_TEXT_FNLAYERNORMFORWARD_NORMALIZED_SHAPE_KIND7: StaticString = "TypeError: normalized_shape must be an int, a sequence of ints or None"
@@ -35713,6 +35714,8 @@ def _layout_143() -> FunctionLayout:
     var o0 = FunctionOutputSpec(String("product"), 1, 0, 2, 9)
     o0.dim0 = 4
     o0.dim1 = 5
+    o0.dtype_follows = 0
+    o0.dtype_word = 15
     lay.outputs.append(o0^)
     lay.devices = 3
     lay.modes = 3
@@ -57771,6 +57774,14 @@ def _layout_357() -> FunctionLayout:
     a1.rank_slot = 9
     a1.extents_slot = 10
     lay.arrays.append(a1^)
+    var a2 = FunctionArraySpec(String("weight"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
+    a2.role = String("parameter")
+    a2.optional = True
+    a2.dtype_text = String(SCHEMA_TEXT_FN_CROSS_ENTROPY_WEIGHT_DTYPE_TEXT)
+    a2.cast_from = FUNCTION_DTYPE_F64
+    a2.rank_slot = 18
+    a2.extents_slot = 19
+    lay.arrays.append(a2^)
     var o0 = FunctionOutputSpec(String("loss"), 2, -1, FUNCTION_RANK_ANY, -1)
     o0.by_entry = True
     lay.outputs.append(o0^)

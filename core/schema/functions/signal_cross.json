@@ -73,7 +73,7 @@
          "bound": "t // 2 + 1", "count": {"output": "sizes", "at": 0}, "doc": "The frequencies of the CSD."},
         {"name": "sizes", "kind": "scalar", "dtype": "I64", "pack": {"address": 3}, "elements": 2, "hidden": true,
          "doc": "[the kept frequencies, the kept tapers]"},
-        {"name": "warnings", "kind": "scalar", "dtype": "I64", "result": true, "doc": "MNE's RuntimeWarnings as bits (signal/spectral_entry.mojo SPECTRAL_WARNING_TEXTS): 1 adaptive with fewer than 3 tapers, 2 low_bias kept no taper above 0.9 (the most concentrated was used), 4 the adaptive weights did not converge."}
+        {"name": "warnings", "kind": "scalar", "dtype": "I64", "result": true, "doc": "MNE's RuntimeWarnings as bits: 1 adaptive with fewer than 3 tapers, 2 low_bias kept no taper above 0.9 (the most concentrated was used), 4 the adaptive weights did not converge."}
       ],
       "fixed": [{"int": 9, "value": 0}, {"int": 10, "value": 0}, {"int": 11, "value": 0}],
       "conformance": {"refusal": {"param": "bandwidth", "kind": "float", "value": -2.0, "text": "ValueError: csd_array_multitaper: bandwidth must be positive or None, got -2.0"}}
@@ -128,7 +128,7 @@
          "bound": "t // 2 + 1", "count": {"output": "sizes", "at": 0}, "doc": "The frequencies."},
         {"name": "sizes", "kind": "scalar", "dtype": "I64", "pack": {"address": 3}, "elements": 2, "hidden": true,
          "doc": "[the kept frequencies, the kept tapers]"},
-        {"name": "warnings", "kind": "scalar", "dtype": "I64", "result": true, "doc": "MNE's RuntimeWarnings as bits (signal/spectral_entry.mojo SPECTRAL_WARNING_TEXTS): 2 low_bias kept no taper above 0.9."}
+        {"name": "warnings", "kind": "scalar", "dtype": "I64", "result": true, "doc": "MNE's RuntimeWarnings as bits: 2 low_bias kept no taper above 0.9."}
       ],
       "fixed": [{"int": 4, "value": 0}, {"int": 5, "value": -1}, {"int": 8, "value": 250}, {"int": 9, "value": 0}, {"int": 10, "value": 0}, {"int": 11, "value": 0}]
     },

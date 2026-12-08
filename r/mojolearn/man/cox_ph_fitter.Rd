@@ -8,7 +8,7 @@ cox_ph_fitter(baseline_estimation_method = "breslow", penalizer = 0.0, strata = 
 }
 \arguments{
 \item{baseline_estimation_method}{The baseline hazard estimator; only 'breslow' (default "breslow").}
-\item{penalizer}{Strength of the penalty on the standardized coefficients: one non-negative number, or one per coefficient (checked at fit after the data, as the door) (default 0.0).}
+\item{penalizer}{Strength of the penalty on the standardized coefficients: one non-negative number, or one per coefficient (checked at fit after the data) (default 0.0).}
 \item{strata}{Stratum label of each training subject (each stratum has its own baseline), as an alternative to fit(strata=...); giving both raises ValueError (default NULL).}
 \item{l1_ratio}{Share of the penalty that is the L1 term (elastic net); 0 is ridge (default 0.0).}
 \item{n_baseline_knots}{Must be None (spline baseline) (default NULL).}

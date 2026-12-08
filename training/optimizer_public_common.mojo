@@ -85,6 +85,14 @@ struct PublicStep(Movable):
     var p_dev: Bool
     var g_dev: Bool
     var device_op: Bool
+    #: fast-kernels2 (2026-12-07): Adam / AdamW with amsgrad=True (a fast
+    #: library only; `public_step` takes training/adam_amsgrad_fast.mojo's
+    #: route) and the host address of the member's max_exp_avg_sq (n_total
+    #: floats, kept by the member so state_dict always has it; on a device
+    #: slot it is read once, at the slot's first amsgrad step, and the
+    #: slot's copy is the state after that: late-fix)
+    var amsgrad: Bool
+    var vmax_addr: Int
 
     def __init__(out self):
         self.j = 0
@@ -110,6 +118,15 @@ struct PublicStep(Movable):
         self.p_dev = False
         self.g_dev = False
         self.device_op = False
+        self.amsgrad = False
+        self.vmax_addr = 0
+
+
+#: late-fix (2026-12-07): two `public_io` operations moving an amsgrad optimizer's max_exp_avg_sq between the
+#: member's host words (`vmax_addr`, `n_total` floats) and its device slot, where it stays between steps as the
+#: moments do: DOWN at a stale read (state_dict, as `exp_avg` / `exp_avg_sq`), UP at a load_state_dict. Never per step.
+comptime OPT_IO_VMAX_DOWN = 6
+comptime OPT_IO_VMAX_UP = 7
 
 
 @fieldwise_init

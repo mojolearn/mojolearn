@@ -28,18 +28,27 @@ construction that delivers arrays or fits (a scan of the estimator's few paramet
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_DICT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT,
+    SCHEMA_NAMED_ARRAYS,
 )
 
 
-def member_construct_steps(index: Int) raises -> List[Int]:
-    """The methods the construction's array block is delivered to, in parameter order, each once (module note)."""
+def member_construct_steps(index: Int, made_index: Int = -1, has_block: Bool = True) raises -> List[Int]:
+    """The methods the construction's array block is delivered to, in parameter order, each once (module note).
+    Lane wire6 (genfix3 G3-5): `index` is the class the caller NAMED (its params say what is delivered: LanguageModel's
+    `parameters`), `made_index` the class of the state it made (a named constructor's, C56: Sequential, whose methods
+    the indices name; -1: the same class). A dict param's delivery (an "ignored" param with delivered_by: a
+    delivered_forms dict sent at NEW) is a step only when the call carries a block (`has_block`): given None, the
+    constructor draws its own (LanguageModel at its first fit); a named_arrays / held_arrays param's always is."""
     var steps = List[Int]()
     if index < 0:
         return steps^
     ref e = schema_estimator_ref(index)[]
+    var n_methods = len(schema_estimator_ref(made_index if made_index >= 0 else index)[].methods)
     for p in range(len(e.params)):  # small-loop(the estimator's parameters, once per construction)
         var m = e.params[p].delivered_by
-        if m < 0 or m >= len(e.methods):
+        if m < 0 or m >= n_methods:
+            continue
+        if not has_block and e.params[p].reads != SCHEMA_NAMED_ARRAYS:
             continue
         var seen = False
         for k in range(len(steps)):  # small-loop(the delivering methods: one or two)

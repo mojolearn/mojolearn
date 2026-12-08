@@ -7,7 +7,7 @@
 parallel_queries(estimator, ..., devices = c(0.0), rows_per_shard = 128)
 }
 \arguments{
-\item{estimator}{A NearestNeighbors, RadiusNeighbors, KNeighborsClassifier, KNeighborsRegressor or KernelDensity in the identical numeric mode (its state handle, kept alive by the holder) (required).}
+\item{estimator}{A NearestNeighbors, RadiusNeighbors, KNeighborsClassifier, KNeighborsRegressor or KernelDensity (its state handle, kept alive by the holder) (required).}
 \item{devices}{Distinct device indices; each answers row blocks (default c(0.0)).}
 \item{rows_per_shard}{Number of query rows sent to a device at a time (default 128).}
 \item{...}{nothing positional: the parameters after it are given by name.}

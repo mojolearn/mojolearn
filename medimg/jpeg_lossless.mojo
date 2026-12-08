@@ -42,10 +42,14 @@ def jpeg_lossless_predict(psv: Int, ra: Int, rb: Int, rc: Int) -> Int:
 
 
 @always_inline
-def _difference(mut bits: JpegBits, t: JpegHuff) -> Int:
+def _difference(mut bits: JpegBits, t: JpegHuff) raises -> Int:
     var s = jpeg_huff_decode(bits, t)
     if s == 16:
         return 32768
+    # T.81 H.1.2.2 table H.2: SSSS is 0 .. 16; a larger HUFFVAL is corrupt data (and would shift past the word)
+    if s > 16:
+        raise Error("ValueError: " + bits.what + ": the lossless JPEG data holds a difference category of "
+            + String(s) + " (0 .. 16)")
     return jpeg_extend(bits.get(s), s)
 
 
@@ -57,10 +61,12 @@ def jpeg_lossless_decode(mut st: JpegState, dst: Int, item: Int) raises:
     var width = st.width
     var height = st.height
     var plane = width * height
-    var values = List[Int32](length=nf * plane, fill=Int32(0))
-    var shift = List[Int](length=nf, fill=0)
+    # unfilled: each sample is written before it is read as Ra / Rb / Rc (raster order), a component in no scan refused
+    var values = List[Int32](unsafe_uninit_length=nf * plane)
     var seen = List[Bool](length=nf, fill=False)
     var v = _I32P(unsafe_from_address=Int(values.unsafe_ptr()))
+    var mask = (1 << (8 * item)) - 1 if item < 8 else -1
+    var tables = List[Int](length=4, fill=0)
     while True:  # driver-loop: over the frame's scans
         var psv = st.ss
         var pt = st.al
@@ -74,10 +80,11 @@ def jpeg_lossless_decode(mut st: JpegState, dst: Int, item: Int) raises:
             if nf > 1 and (comp.h != 1 or comp.v != 1):
                 raise Error("NotImplementedError: " + st.what + ": a lossless JPEG frame of subsampled components "
                     + "is not decoded")
-            if not st.dc[comp.td].defined:
+            # T.81 B.2.3: Td names slots 0 .. 3 (checked before indexing)
+            if comp.td > 3 or not st.dc[comp.td].defined:
                 raise st.fail("the lossless JPEG scan names a Huffman table the frame does not define")
             seen[st.scan[j]] = True
-            shift[st.scan[j]] = pt
+            tables[j] = comp.td
         if st.restart > 0 and st.restart % width != 0:
             raise Error("NotImplementedError: " + st.what + ": the lossless JPEG restart interval ("
                 + String(st.restart) + " samples) does not hold whole rows")
@@ -90,8 +97,9 @@ def jpeg_lossless_decode(mut st: JpegState, dst: Int, item: Int) raises:
                 first_row = y
             for x in range(width):
                 for j in range(ns):  # small-loop(the scan's components)
-                    var base = st.scan[j] * plane
-                    var diff = _difference(bits, st.dc[st.comps[st.scan[j]].td])
+                    var ci = st.scan[j]
+                    var base = ci * plane
+                    var diff = _difference(bits, st.dc[tables[j]])
                     var px: Int
                     if y == first_row:
                         px = initial if x == 0 else Int(v[base + y * width + x - 1])
@@ -102,15 +110,14 @@ def jpeg_lossless_decode(mut st: JpegState, dst: Int, item: Int) raises:
                         var rb = Int(v[base + (y - 1) * width + x])
                         var rc = Int(v[base + (y - 1) * width + x - 1])
                         px = jpeg_lossless_predict(psv, ra, rb, rc)
-                    v[base + y * width + x] = Int32((px + diff) & 0xFFFF)
+                    var rx = (px + diff) & 0xFFFF
+                    v[base + y * width + x] = Int32(rx)
+                    # the output word written here, the point transform applied (no second pass over the planes)
+                    jpeg_put(dst, (y * width + x) * nf + ci, item, (rx << pt) & mask)
         st.pos = bits.end_of_scan()
         if not jpeg_next_scan(st):
             break
     for c in range(nf):  # small-loop(the frame's components)
         if not seen[c]:
             raise st.fail("the JPEG frame's component " + String(st.comps[c].id) + " is in no scan")
-    var mask = (1 << (8 * item)) - 1 if item < 8 else -1
-    for i in range(plane):
-        for c in range(nf):  # small-loop(the samples of one pixel)
-            jpeg_put(dst, i * nf + c, item, (Int(v[c * plane + i]) << shift[c]) & mask)
     _ = values.unsafe_ptr()

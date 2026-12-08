@@ -1,0 +1,31 @@
+{
+  "module": "adapters.h5ad",
+  "source": "lane hdf5 (2026-12-07; Andrew: everything behind the C interface, no third-party library): an AnnData .h5ad file read in core, so every language reads one through the one C library without a Python library (the old package left .h5ad files to anndata's own reader). The typed entry core/h5ad_entry.mojo (table mojolearn.h5ad.functions.v1, routed by core/function_rows_h5ad.mojo) over core/h5ad_read.mojo and the core HDF5 reader core/hdf5_file.mojo, core/hdf5_heap.mojo, core/hdf5_read.mojo, core/hdf5_data.mojo. core/schema/adapters/anndata.json names the AnnData slots the framework adapters map.",
+  "note": "THE C FORM. path is a TEXT; keys a TEXTS list (the keys joined by chr(31)) or None (every element). The RESULT holds `keys` and `kinds` (TEXT: each element read, in order, and its AnnData encoding-type) and one field per element value named by the element's key: an array or string array as KEY (numbers in their natural word, strings as TEXT), a sparse matrix as KEY.data / KEY.indices / KEY.indptr / KEY.shape, a categorical as KEY.codes / KEY.categories / KEY.ordered, a nullable array as KEY and KEY.mask, a dataframe as KEY.index and KEY.columns with each column its own element KEY/<column>, a dict as its members, each its own element KEY/<member>.",
+  "functions": [
+    {
+      "name": "read_h5ad", "python": "mojolearn.adapters.h5ad.read_h5ad",
+      "doc": "Read an AnnData .h5ad file: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, every element by its key in the file ('X', 'obs', 'obs/cell_type', 'obsm/X_pca', 'uns/neighbors/params'). Returns the keys read, the kind of each, and one array per value, named by its key.",
+      "signature": ["path", "*", "keys"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
+      "entry": {"table": "mojolearn.h5ad.functions.v1", "operation": 0, "host": "core/h5ad_entry.mojo h5ad_fn_entry_v1", "device": "core/h5ad_entry.mojo h5ad_fn_entry_v1", "layout": "descriptor", "addresses": 2, "ints": 4, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "texts": [{"param": "path", "address": 0, "length": {"int": 0}}, {"param": "keys", "address": 1, "length": {"int": 1}, "count": {"int": 2}}],
+      "arrays": [],
+      "params": [
+        {"name": "path", "type": "ignored", "required": true, "default": null, "path": "read",
+         "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"],
+         "stage": "construct", "value": "str", "doc": "The .h5ad file."},
+        {"name": "keys", "type": "ignored", "default": null, "none_flag_word": 3,
+         "kind_texts": ["TypeError: read_h5ad: keys must be a list of str, got {repr}", "TypeError: read_h5ad: keys must be a list of str, got {repr}", "TypeError: read_h5ad: keys must be a list of str, got {repr}", "", ""],
+         "stage": "construct", "value": "list|None", "doc": "The elements to read, by their keys in the file (None: every element). Each is read with everything under it: a dataframe with its columns, a dict with its members."}
+      ],
+      "outputs": [
+        {"name": "keys", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The key of each element read, in the order read."},
+        {"name": "kinds", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "Each element's AnnData encoding-type: array, string-array, numeric-scalar, string, csr_matrix, csc_matrix, categorical, nullable-integer, nullable-boolean, nullable-string-array, dataframe or dict."},
+        {"name": "elements", "kind": "data", "entry": true, "per_item": "keys", "dtype": "as_item", "doc": "One array per element value, named by its key: KEY for an array (numbers as float32, float64, int32, int64, uint8 or uint32; strings as text); KEY.data, KEY.indices, KEY.indptr and KEY.shape for a sparse matrix; KEY.codes, KEY.categories and KEY.ordered for a categorical; KEY and KEY.mask for a nullable array; KEY.index and KEY.columns for a dataframe."}
+      ],
+      "conformance": {"verify_none": "It reads a file, which a function conformance case cannot state; capi/tests/function_conformance_hdf5.json holds its refusals and checks/native_tests/hdf5_check.mojo reads the HDF5 and .h5ad files it builds byte by byte from light fixtures."}
+    }
+  ]
+}

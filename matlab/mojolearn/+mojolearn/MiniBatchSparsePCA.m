@@ -9,7 +9,7 @@ classdef MiniBatchSparsePCA < mojolearn.Model
 %     alpha: Sparsity penalty (float, default 1).
 %     ridge_alpha: Ridge shrinkage of the transform (float, default 0.01).
 %     max_iter: Maximum number of passes over the data (int, default 1000).
-%     callback: Accepted; never called (the Python door never reads it) (None, default null).
+%     callback: Accepted and not used (None, default null).
 %     batch_size: Features per mini-batch (int, default 3).
 %     verbose: Accepted for scikit-learn compatibility; ignored (bool, default false).
 %     shuffle: Shuffle before batching (bool, default true).

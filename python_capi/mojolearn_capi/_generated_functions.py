@@ -242,8 +242,7 @@ def quaternion_to_euler(q, seq, degrees=_FD_F_astro_quaternion_to_euler[0], *, s
     ----------
     q : array (F32)
     seq : str
-        Three axes from 'xyz' (extrinsic) or 'XYZ' (intrinsic), consecutive axes different (read by the entry:
-        astro/astro_run.mojo astro_euler_seq).
+        Three axes from 'xyz' (extrinsic) or 'XYZ' (intrinsic), consecutive axes different.
     degrees : bool, default=False
         Return degrees.
     scalar_first : bool, default=False
@@ -836,9 +835,9 @@ def propagate_orbits(r0, v0, t_eval, *, method=_FD_F_astro_propagate_orbits[0], 
     v0 : array (F32)
     t_eval : array (F32)
     method : str, default='RK45'
-        'RK45', 'RK4', 'leapfrog' or 'yoshida4' (read by the entry: astro/astro_run.mojo astro_method).
+        The integrator: 'RK45', 'RK4', 'leapfrog' or 'yoshida4'.
     force_model : str, default='two_body'
-        'two_body', 'j2', 'drag' or 'j2_drag' (astro/astro_run.mojo astro_force).
+        The force model: 'two_body', 'j2', 'drag' or 'j2_drag'.
     t0 : float, default=0.0
         The time of r0, v0 (s).
     dt : float or None, default=None
@@ -895,7 +894,7 @@ def ballistic_trajectory(r0, v0, t_eval, *, method=_FD_F_astro_ballistic_traject
     v0 : array (F32)
     t_eval : array (F32)
     method : str, default='RK45'
-        'RK45', 'RK4', 'leapfrog' or 'yoshida4' (astro/astro_run.mojo astro_method).
+        The integrator: 'RK45', 'RK4', 'leapfrog' or 'yoshida4'.
     t0 : float, default=0.0
         The time of r0, v0 (s).
     dt : float or None, default=None
@@ -973,10 +972,7 @@ def ess(data, *, var_names=_FD_F_bayes_ess[0], method=_FD_F_bayes_ess[1], relati
     relative : bool or int or float or str or None, default=False
         Divide by the number of draws (Python's truth value of the argument).
     prob : float or int or tuple or list or None, default=None
-        The probability of 'tail', 'quantile' and 'local' (ArviZ's): None, one number, or a pair (low, high). Its
-        form goes to float word 0 (flat word 7: a union form's words write plain floats, p3-f1 SHARED NEED S4), one
-        number to float 1, a pair lent at address 9 with its count in int 6; the entry checks it with
-        bayes/diagnostics.mojo ess_prob_words.
+        The probability of 'tail', 'quantile' and 'local' (ArviZ's): None, one number, or a pair (low, high).
     device : str or None, default=None
         Where the diagnostics run: None uses this library's column.
 
@@ -1404,9 +1400,9 @@ def causal__compute_propensity_score(X, treatment, p_model=_FD_F_causal_compute_
         The model to fit (a LogisticRegressionPropensityModel); None uses
         LogisticRegressionPropensityModel(clip_bounds=clip_bounds).
     calibrate_p : bool, default=False
-        Must be False: True (an isotonic calibration) is refused by the entry in the door's words.
+        Must be False: True (an isotonic calibration) is refused.
     clip_bounds : tuple or list or array, default=[0.001, 0.999]
-        Bounds of the default model's scores, 0 < lower <= upper < 1 (checked by the entry in the door's words).
+        Bounds of the default model's scores, 0 < lower <= upper < 1.
     device : str or None, default=None
         Where the model is fitted and scored: None uses this library's column.
 
@@ -1434,7 +1430,7 @@ def causal__trim_propensity(propensity, *, method=_FD_F_causal_trim_propensity[0
         'crump' (the band from the Crump rule) or 'bounds' (the band `bounds`).
     bounds : tuple or list or array or str or None, default=[0.1, 0.9]
         method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read
-        only with method='bounds', as the door).
+        only with method='bounds').
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -1554,7 +1550,7 @@ def causal__perfect_qini_curve(y_true, treatment, negative_effect=_FD_F_causal_p
     y_true : array (F64)
     treatment : array (F64)
     negative_effect : bool, default=True
-        Whether the perfect ranking allows negative effects (Python's truthiness, as the door's bool()).
+        Whether the perfect ranking allows negative effects (any truthy value counts as True).
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -1635,9 +1631,9 @@ def _top__compute_propensity_score(X, treatment, p_model=_FD_F_compute_propensit
         The model to fit (a LogisticRegressionPropensityModel); None uses
         LogisticRegressionPropensityModel(clip_bounds=clip_bounds).
     calibrate_p : bool, default=False
-        Must be False: True (an isotonic calibration) is refused by the entry in the door's words.
+        Must be False: True (an isotonic calibration) is refused.
     clip_bounds : tuple or list or array, default=[0.001, 0.999]
-        Bounds of the default model's scores, 0 < lower <= upper < 1 (checked by the entry in the door's words).
+        Bounds of the default model's scores, 0 < lower <= upper < 1.
     device : str or None, default=None
         Where the model is fitted and scored: None uses this library's column.
 
@@ -1665,7 +1661,7 @@ def _top__trim_propensity(propensity, *, method=_FD_F_trim_propensity[0], bounds
         'crump' (the band from the Crump rule) or 'bounds' (the band `bounds`).
     bounds : tuple or list or array or str or None, default=[0.1, 0.9]
         method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read
-        only with method='bounds', as the door).
+        only with method='bounds').
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -1785,7 +1781,7 @@ def _top__perfect_qini_curve(y_true, treatment, negative_effect=_FD_F_perfect_qi
     y_true : array (F64)
     treatment : array (F64)
     negative_effect : bool, default=True
-        Whether the perfect ranking allows negative effects (Python's truthiness, as the door's bool()).
+        Whether the perfect ranking allows negative effects (any truthy value counts as True).
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -1955,13 +1951,13 @@ def morgan_fingerprint(molecules, radius=_FD_F_chem_morgan_fingerprint[0], fp_si
     ----------
     molecules : array (text)
     radius : int, default=2
-        Number of rounds (0 to 16; checked by the entry, chem/door_run.mojo chem_check_radius).
+        Number of rounds, 0 to 16.
     fp_size : int, default=2048
-        Number of bits, a multiple of 8 up to 2^24 (checked by the entry).
+        Number of bits, a multiple of 8 up to 2^24.
     count : bool or int, default=False
         Return the counts per bit (uint32 words) instead of the packed bits.
     include_chirality : bool or int, default=False
-        Only False is supported (refused in the door's words by the entry).
+        Only False is supported; True is refused.
     include_redundant_environments : bool or int, default=False
         Count every atom's environment at every radius, repeats included.
     device : str or None, default=None
@@ -1985,15 +1981,15 @@ def path_fingerprint(molecules, min_path=_FD_F_chem_path_fingerprint[0], max_pat
     ----------
     molecules : array (text)
     min_path : int, default=1
-        Shortest path, in bonds (checked by the entry with max_path: chem_check_paths).
+        Shortest path, in bonds, at most max_path.
     max_path : int, default=7
         Longest path, in bonds (at most 16).
     fp_size : int, default=2048
-        Number of bits, a multiple of 8 up to 2^24 (checked by the entry).
+        Number of bits, a multiple of 8 up to 2^24.
     count : bool or int, default=False
         Return the counts per bit (uint32 words) instead of the packed bits.
     branched_paths : bool or int, default=False
-        Only False (linear paths) is supported (refused in the door's words by the entry).
+        Only False (linear paths) is supported; True is refused.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -2035,12 +2031,11 @@ def butina_clustering(fingerprints, dist_thresh, *, reordering=_FD_F_chem_butina
     ----------
     fingerprints : array (labels/U8)
     dist_thresh : float or int or bool or str
-        Largest distance between neighbours, from 0 to 1 (checked by the entry).
+        Largest distance between neighbours, from 0 to 1.
     reordering : bool or int, default=False
-        Only False is supported (refused in the door's words by the entry).
+        Only False is supported; True is refused.
     metric : str, default='tanimoto'
-        'tanimoto', 'jaccard' or 'minmax' (lent as text; the entry reads it with neighbors/fp_run.mojo
-        fp_metric_word).
+        The similarity: 'tanimoto', 'jaccard' or 'minmax'.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -2061,17 +2056,13 @@ def maxmin_pick(fingerprints, pick_size, *, first_picks=_FD_F_chem_maxmin_pick[0
     ----------
     fingerprints : array (labels/U8)
     pick_size : int
-        Number of fingerprints to pick, at most n_samples (checked by the entry).
+        Number of fingerprints to pick, at most n_samples.
     first_picks : list or tuple or None, default=None
-        Indices picked first, in this order (integers: a fraction is refused in operator.index's words,
-        bindings/chem_door.mojo:455 `_int`; lent as float64 words, each checked by the entry:
-        chem_check_first_pick). An integral float (1.0) cannot be told from 1 in a NUMBERS value: refused once the
-        INTEGERS value kind lands (audit-p3-f6b-RESULT.md SN-INTS).
+        Indices picked first, in this order; each must be a whole number.
     seed : int or None, default=None
-        Seed of the first random pick; None uses 0, so calls repeat (checked by the entry: chem_check_seed).
+        Seed of the first random pick; None uses 0, so calls repeat.
     metric : str, default='tanimoto'
-        'tanimoto', 'jaccard' or 'minmax' (lent as text; the entry reads it with neighbors/fp_run.mojo
-        fp_metric_word).
+        The similarity: 'tanimoto', 'jaccard' or 'minmax'.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -2096,8 +2087,7 @@ def split_conformal_interval(y_pred, y_conformalize, y_pred_conformalize, *, con
     sigma : array (F64), optional
     sigma_conformalize : array (F64), optional
     confidence_level : float or int or bool or list or tuple or array, default=0.9
-        Target coverage, each level strictly between 0 and 1 (checked by the entry in the door's words); several
-        levels give several intervals.
+        Target coverage, each level strictly between 0 and 1; several levels give several intervals.
     conformity_score : str, default='absolute'
         'absolute': |y - y_pred|; 'residual_normalized': |y - y_pred| / sigma.
     allow_infinite_bounds : bool, default=False
@@ -2128,15 +2118,13 @@ def split_conformal_set(y_pred_proba, y_conformalize, y_pred_proba_conformalize,
     conformity_score : str, default='lac'
         'lac', 'aps' or 'raps'.
     include_last_label : bool or str, default=True
-        APS / RAPS: True, False or 'randomized' (packed 1, 0, 2: conformal/classify.mojo LAST_TRUE, LAST_FALSE,
-        LAST_RANDOMIZED).
+        APS / RAPS: whether the last label is included: True, False or 'randomized'.
     k_reg : int or None, default=None
         RAPS: the rank after which the penalty applies; None estimates it per level.
     lambda_reg : float or int, default=0.01
         RAPS: the penalty per rank past k_reg.
     random_state : int or None, default=None
-        Seed of include_last_label='randomized' (read only then, as the door); None draws a seed from the operating
-        system.
+        Seed of include_last_label='randomized' (read only then); None draws a seed from the operating system.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -2236,10 +2224,10 @@ def conformal_folds(n_samples, n_splits=_FD_F_conformal_conformal_folds[0], *, r
     n_samples : int
         The number of rows.
     n_splits : int, default=5
-        Between 2 and n_samples; -1 (or n_samples) is leave-one-out (checked by the entry in the door's words).
+        Between 2 and n_samples; -1 (or n_samples) is leave-one-out.
     random_state : int or None, default=None
-        Seed of the shuffle (read only when the folds are not leave-one-out, as the door); None draws one from the
-        operating system.
+        Seed of the shuffle (read only when the folds are not leave-one-out); None draws one from the operating
+        system.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -2293,7 +2281,7 @@ def conformalized_quantile_interval(y_pred_low, y_pred_high, y_conformalize, y_p
     y_pred_low_conformalize : array (F64)
     y_pred_high_conformalize : array (F64)
     confidence_level : float or int or bool, default=0.9
-        One level, strictly between 0 and 1 (checked by the entry in the door's words).
+        One level, strictly between 0 and 1.
     symmetric_correction : bool, default=False
         True: one correction on both ends; False: each end its own.
     allow_infinite_bounds : bool, default=False
@@ -3264,19 +3252,17 @@ def vario_estimate(pos, field, bin_edges=None, sampling_size=_FD_F_vario_estimat
     sampling_size : int or None, default=None
         Random subsampling is not available; must be None.
     sampling_seed : int or None, default=None
-        Accepted and not read (the door does not read it).
+        Accepted and not used.
     estimator : str, default='matheron'
         'matheron' (half the mean squared difference) or 'cressie' (Cressie-Hawkins).
     latlon : bool or None, default=False
         Must be False.
     angles_tol : float or int or bool or str, default=0.39269908169872414
-        Largest angle between a pair and a direction (checked by the entry: geo_vario_check_tol).
+        Largest angle between a pair and a direction.
     bandwidth : float or int or None, default=None
-        Largest distance of a pair from the direction's axis; None: none. Given goes to float word 1 (flat word 13)
-        and the value to float 2 (flat 14): a union form's words write plain floats (p3-f1 SHARED NEED S4).
+        Largest distance of a pair from the direction's axis; None: none.
     no_data : float or int or bool or str, default=nan
-        Must be NaN; non-finite field values are refused (the entry checks it: geostat/door_run.mojo
-        geo_vario_check_no_data).
+        Must be NaN; non-finite field values are refused.
     mask : array or None, default=None
         Not available; must be None.
     mesh_type : str, default='unstructured'
@@ -3319,11 +3305,10 @@ def standard_bins(pos=None, dim=_FD_F_standard_bins[0], latlon=_FD_F_standard_bi
     field_shape : tuple or None, default=None
         Must be None.
     max_dist : float or int or None, default=None
-        Largest edge; None is a third of the diagonal of the points' bounding box. Given goes to float word 4 (flat
-        16), the value to float 5 (flat 17); checked by the entry (geo_bins_check_max_dist).
+        Largest edge; None is a third of the diagonal of the points' bounding box.
     bin_no : int or float or bool or str or None, default=None
-        Number of bins (Python's int() of the value); None is GSTools' Sturges rule ceil(2 log2(n_points) + 1).
-        Checked by the entry (geo_bins_check_bin_no).
+        Number of bins (the value truncated to an integer); None is GSTools' Sturges rule ceil(2 log2(n_points) +
+        1).
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -3793,7 +3778,7 @@ def resize(image, output_shape, order=_FD_F_image_resize[0], mode=_FD_F_image_re
         number is read by its truth.
     anti_aliasing_sigma : int or float or list or tuple or None, default=None
         The Gaussian's standard deviation, one or one per axis (None: max(0, (factor - 1) / 2)); read, and a str /
-        bool refused, only when anti-aliasing applies (the door's order).
+        bool refused, only when anti-aliasing applies.
     convention : str, default='skimage'
         Whose arithmetic to follow: 'skimage', 'pil' or 'area'.
     resample : str or int or None, default=None
@@ -3801,7 +3786,7 @@ def resize(image, output_shape, order=_FD_F_image_resize[0], mode=_FD_F_image_re
         from an int.
     box : list or tuple or None, default=None
         The source region ('pil' only): (left, upper, right, lower) for a 2-D image, else (start, stop) per resized
-        axis; a value that is no sequence is refused by the entry in the door's words at the door's point.
+        axis; a value that is not a sequence is refused.
     reducing_gap : int or float or None, default=None
         Pillow's two-step resize factor ('pil' only), at least 1.0 (a NaN is refused); None: one step.
     numeric_mode : str or None, default=None
@@ -4023,7 +4008,8 @@ _FD_F_linalg_matmul = (False, False, None, True, None)
 
 def linalg__matmul(a, b, *, transpose_a=_FD_F_linalg_matmul[0], transpose_b=_FD_F_linalg_matmul[1], out=_FD_F_linalg_matmul[2], identical=_FD_F_linalg_matmul[3], device=_FD_F_linalg_matmul[4]):
     """Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default
-    the identical build is required.
+    the identical build is required. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a
+    float64 product.
 
     Parameters
     ----------
@@ -4034,7 +4020,7 @@ def linalg__matmul(a, b, *, transpose_a=_FD_F_linalg_matmul[0], transpose_b=_FD_
     transpose_b : bool, default=False
         The stored b is the transpose of the right operand (OP_NT); both flags together are refused.
     out : array or None, default=None
-        Python's destination buffer: in C, the dst of the output product.
+        The destination buffer the product is written into.
     identical : bool, default=True
         Require the identical build (refused in another); False uses this library's build with no identity claim.
     device : str or None, default=None
@@ -4199,7 +4185,7 @@ def linalg__matmul_bf16(a, b, *, transpose_a=_FD_F_linalg_matmul_bf16[0], transp
     transpose_b : bool, default=False
         The stored b is the transpose of the right operand; both flags together are refused.
     out : array or None, default=None
-        Python's destination buffer: in C, the dst of the output product.
+        The destination buffer the product is written into.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -4225,7 +4211,7 @@ def matmul_int8(a, b, *, out=_FD_F_linalg_matmul_int8[0], device=_FD_F_linalg_ma
     a : array (F32/F64/I32/I64/BF16/I8)
     b : array (F32/F64/I32/I64/BF16/I8)
     out : array or None, default=None
-        Python's destination buffer: in C, the dst of the output product.
+        The destination buffer the product is written into.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -4289,7 +4275,7 @@ def matmul_int15(a, b, *, out=_FD_F_linalg_matmul_int15[0], device=_FD_F_linalg_
     a : array (F32/F64/I32/I64/BF16/I8)
     b : array (F32/F64/I32/I64/BF16/I8)
     out : array or None, default=None
-        Python's destination buffer: in C, the dst of the output product.
+        The destination buffer the product is written into.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -4473,7 +4459,7 @@ def matmul_fused(a, b, *, bias=None, residual=None, activation=_FD_F_linalg_fast
     transpose_b : bool, default=False
         The stored b is the transpose of the right operand; both flags together are refused.
     out : array or None, default=None
-        Python's destination buffer: in C, the dst of the output product.
+        The destination buffer the product is written into.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -4568,7 +4554,7 @@ def linalg_fast__matmul_bf16(a, b, *, transpose_a=_FD_F_linalg_fast_matmul_bf16[
     transpose_b : bool, default=False
         The stored b is the transpose of the right operand; both flags together are refused.
     out : array or None, default=None
-        Python's destination buffer: in C, the dst of the output product.
+        The destination buffer the product is written into.
 
     Returns
     -------
@@ -4596,7 +4582,7 @@ def _top__matmul(a, b, *, transpose_a=_FD_F_matmul[0], transpose_b=_FD_F_matmul[
     transpose_b : bool, default=False
         The stored b is the transpose of the right operand (OP_NT); both flags together are refused.
     out : array or None, default=None
-        Python's destination buffer: in C, the dst of the output product.
+        The destination buffer the product is written into.
     identical : bool, default=True
         Require the identical build (refused in another); False uses this library's build with no identity claim.
     device : str or None, default=None
@@ -5747,15 +5733,19 @@ _FD_F_adapters_medimage_read_image = (2,)
 
 
 def read_image(source, *, slice_axis=_FD_F_adapters_medimage_read_image[0]):
-    """Read an image as 2-D slices, channels first: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair) cut along
-    slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of
-    its slices' positions. Voxel values are the file's after its rescale slope and intercept, float32. Returns the
-    image and the file's geometry (affine, spacing, orientation).
+    """Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img
+    pair, FreeSurfer .mgh / .mgz, Philips .par / .rec) cut along slice_axis, or a DICOM series (a directory of its
+    files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be
+    uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE
+    Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG
+    2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope
+    and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
 
     Parameters
     ----------
     source : str or list
-        A NIfTI file, or a DICOM series: a directory of its files, a list of the files, or one .dcm file.
+        A volume file (NIfTI, Analyze, MGH / MGZ, PAR/REC), or a DICOM series: a directory of its files, a list of
+        the files, or one .dcm file.
     slice_axis : int, default=2
         For a volume file, the voxel axis to take the slices along (2: the third axis). A DICOM series is always
         read slice by slice.
@@ -5771,13 +5761,13 @@ _FD_F_adapters_medimage_read_mask = (2,)
 
 
 def read_mask(source, *, slice_axis=_FD_F_adapters_medimage_read_mask[0]):
-    """Read a label map as 2-D slices: a NIfTI file or a DICOM series, as for read_image, holding integer labels 0 to
+    """Read a label map as 2-D slices: a volume file or a DICOM series, as for read_image, holding integer labels 0 to
     classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.
 
     Parameters
     ----------
     source : str or list
-        A NIfTI file or a DICOM series, as for read_image.
+        A volume file or a DICOM series, as for read_image.
     slice_axis : int, default=2
         As for read_image; use the same value as for the images.
 
@@ -5844,15 +5834,16 @@ _FD_F_adapters_medimage_write_nifti = ('uint8',)
 
 
 def write_nifti(labels, like, path, *, dtype=_FD_F_adapters_medimage_write_nifti[0]):
-    """Write a label map as a NIfTI file (.nii or .nii.gz) aligned with an image read by read_image from a NIfTI file:
-    the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan.
-    Returns path.
+    """Write a label map aligned with an image read by read_image from a volume file: a NIfTI file (.nii, .nii.gz, or a
+    .hdr / .img pair), an Analyze pair for an Analyze image, or an MGH file (.mgh, .mgz), with the image's affine
+    and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Labels the stored dtype
+    cannot hold are scaled into it with the header's slope and intercept, as nibabel stores them. Returns path.
 
     Parameters
     ----------
     labels : array (I32/I64/U8/F32/F64)
     like : int
-        The image the labels were predicted from: the RESULT handle read_image answered (read from a NIfTI file).
+        The image the labels were predicted from: the RESULT handle read_image answered (read from a volume file).
     path : str
         The file to write (.nii or .nii.gz).
     dtype : str or None, default='uint8'
@@ -5871,7 +5862,9 @@ _FD_F_adapters_medimage_write_dicom = ('Mojolearn segmentation',)
 def write_dicom(labels, like, directory, *, series_description=_FD_F_adapters_medimage_write_dicom[0]):
     """Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the
     source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series
-    of derived images whose pixel values are the labels. Returns the files written, one per slice in array order.
+    of derived images whose pixel values are the labels. Each file keeps the source's transfer syntax when it is
+    uncompressed or Deflated; a source compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or
+    JPEG-LS is written Explicit VR Little Endian. Returns the files written, one per slice in array order.
 
     Parameters
     ----------
@@ -6871,7 +6864,7 @@ def mean_pinball_loss(y_true, y_pred, *, sample_weight=None, alpha=_FD_F_metrics
     y_pred : array (F32)
     sample_weight : array (F32), optional
     alpha : float or int, default=0.5
-        The quantile, in [0, 1] (read before the targets, as the door's _check_alpha).
+        The quantile, in [0, 1] (checked before the targets).
     multioutput : str or array or None, default='uniform_average'
         How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is
         'uniform_average'.
@@ -6950,7 +6943,7 @@ def d2_pinball_score(y_true, y_pred, *, sample_weight=None, alpha=_FD_F_metrics_
     y_pred : array (F32)
     sample_weight : array (F32), optional
     alpha : float or int, default=0.5
-        The quantile, in [0, 1] (read before the targets, as the door's _check_alpha).
+        The quantile, in [0, 1] (checked before the targets).
     multioutput : str or array or None, default='uniform_average'
         How to combine several outputs: 'uniform_average' or 'raw_values' (one score per output); None is
         'uniform_average'.
@@ -6978,7 +6971,7 @@ def dcg_score(y_true, y_score, *, k=_FD_F_metrics_dcg_score[0], log_base=_FD_F_m
     y_score : array (F32)
     sample_weight : array (F32), optional
     k : int or float or bool or None, default=None
-        Only the k highest scores count (None: all; int(k) of the value, as the door).
+        Only the k highest scores count (None: all; the value truncated to an integer).
     log_base : int or float, default=2
         Base of the logarithm of the discount (> 0, not 1).
     ignore_ties : bool, default=False
@@ -7007,7 +7000,7 @@ def ndcg_score(y_true, y_score, *, k=_FD_F_metrics_ndcg_score[0], sample_weight=
     y_score : array (F32)
     sample_weight : array (F32), optional
     k : int or float or bool or None, default=None
-        Only the k highest scores count (None: all; int(k) of the value, as the door).
+        Only the k highest scores count (None: all; the value truncated to an integer).
     ignore_ties : bool, default=False
         True: ties in y_score are not averaged (faster).
     numeric_mode : str or None, default=None
@@ -7716,7 +7709,7 @@ def class_likelihood_ratios(y_true, y_pred, *, labels=None, sample_weight=None, 
     labels : array (labels), optional
     sample_weight : array (F32), optional
     replace_undefined_by : float or dict, default=nan
-        The value of an undefined ratio: np.nan or 1.0 (a dict is not served by the C library yet).
+        The value of an undefined ratio: np.nan or 1.0.
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -9590,11 +9583,11 @@ def clip_grad_norm_(grads, max_norm, norm_type=_FD_F_clip_grad_norm_[0], error_i
     """
     return _function_call(_F_clip_grad_norm_, (('grads', grads),), (('max_norm', max_norm, _REQUIRED), ('norm_type', norm_type, _FD_F_clip_grad_norm_[0]), ('error_if_nonfinite', error_if_nonfinite, _FD_F_clip_grad_norm_[1]), ('numeric_mode', numeric_mode, _FD_F_clip_grad_norm_[2]), ('device', device, _FD_F_clip_grad_norm_[3])))
 
-_F_cross_entropy = _Function('cross_entropy', {}, dtypes={'logits': ('F32',), 'targets': ('I32',)})
+_F_cross_entropy = _Function('cross_entropy', {}, dtypes={'logits': ('F32',), 'targets': ('I32',), 'weight': ('F32',)})
 _FD_F_cross_entropy = (-100, 'mean', 0.0, None, False, None, None)
 
 
-def cross_entropy(logits, targets, ignore_index=_FD_F_cross_entropy[0], reduction=_FD_F_cross_entropy[1], label_smoothing=_FD_F_cross_entropy[2], num_items=_FD_F_cross_entropy[3], return_grad=_FD_F_cross_entropy[4], numeric_mode=_FD_F_cross_entropy[5], *, device=_FD_F_cross_entropy[6]):
+def cross_entropy(logits, targets, ignore_index=_FD_F_cross_entropy[0], reduction=_FD_F_cross_entropy[1], label_smoothing=_FD_F_cross_entropy[2], num_items=_FD_F_cross_entropy[3], return_grad=_FD_F_cross_entropy[4], numeric_mode=_FD_F_cross_entropy[5], *, device=_FD_F_cross_entropy[6], weight=None):
     """Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with
     respect to the logits.
 
@@ -9602,6 +9595,7 @@ def cross_entropy(logits, targets, ignore_index=_FD_F_cross_entropy[0], reductio
     ----------
     logits : array (F32)
     targets : array (I32)
+    weight : array (F32), optional
     ignore_index : int, default=-100
         Targets equal to this are ignored.
     reduction : str, default='mean'
@@ -9621,7 +9615,7 @@ def cross_entropy(logits, targets, ignore_index=_FD_F_cross_entropy[0], reductio
     -------
     a tuple of its outputs (loss, dlogits); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_cross_entropy, (('logits', logits), ('targets', targets)), (('ignore_index', ignore_index, _FD_F_cross_entropy[0]), ('reduction', reduction, _FD_F_cross_entropy[1]), ('label_smoothing', label_smoothing, _FD_F_cross_entropy[2]), ('num_items', num_items, _FD_F_cross_entropy[3]), ('return_grad', return_grad, _FD_F_cross_entropy[4]), ('numeric_mode', numeric_mode, _FD_F_cross_entropy[5]), ('device', device, _FD_F_cross_entropy[6])))
+    return _function_call(_F_cross_entropy, (('logits', logits), ('targets', targets), ('weight', weight)), (('ignore_index', ignore_index, _FD_F_cross_entropy[0]), ('reduction', reduction, _FD_F_cross_entropy[1]), ('label_smoothing', label_smoothing, _FD_F_cross_entropy[2]), ('num_items', num_items, _FD_F_cross_entropy[3]), ('return_grad', return_grad, _FD_F_cross_entropy[4]), ('numeric_mode', numeric_mode, _FD_F_cross_entropy[5]), ('device', device, _FD_F_cross_entropy[6])))
 
 _F_layer_norm_forward = _Function('layer_norm_forward', {'normalized_shape': 'int|tuple|list|None'}, dtypes={'x': ('F32',), 'weight': ('F32',), 'bias': ('F32',)})
 _FD_F_layer_norm_forward = (None, 1e-05, None, None)
@@ -9721,7 +9715,7 @@ def solve_qp(P, q, A=None, l=None, u=None, *, rho=_FD_F_optimize_solve_qp[0], si
     check_termination : int, default=25
         Iterations between termination checks, nonnegative.
     polish : bool, default=False
-        Must be False (refused by the entry in the door's words).
+        Must be False; True is refused.
     verbose : bool, default=False
         Must be False.
     numeric_mode : str or None, default=None
@@ -9761,7 +9755,7 @@ def linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method=_
     x0 : None, default=None
         Must be None.
     integrality : int or None, default=None
-        None or 0 (the entry refuses any other int in the door's words).
+        None or 0; any other value is refused.
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -9796,7 +9790,7 @@ def minimize(fun, x0, args=(), method=_FD_F_optimize_minimize[1], jac=_FD_F_opti
         UserObjective is user_objective (its saved program's path) or the user_objective_* record arrays; giving
         none is Python's missing-argument refusal, giving two is refused.
     args_2 : float or None, default=None
-        Python's args[2]: logistic's alpha.
+        The third of args: logistic's alpha.
     method : str, default='L-BFGS-B'
         'L-BFGS-B', 'Nelder-Mead' or 'SLSQP'.
     jac : bool or None, default=None
@@ -9807,8 +9801,8 @@ def minimize(fun, x0, args=(), method=_FD_F_optimize_minimize[1], jac=_FD_F_opti
         scipy's options (L-BFGS-B: maxcor, ftol, gtol, maxiter, maxls, disp; Nelder-Mead: maxiter, maxfev, xatol,
         fatol, adaptive, initial_simplex, disp).
     user_objective : estimator or None, default=None
-        Python's fun=UserObjective(program): a UserObjective state handle (core/schema/optimize_objective.json: the
-        saved program it names, lowered once when it is made; spec 5.3). Give fun=None with it.
+        A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give
+        fun=None with it.
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -9946,8 +9940,9 @@ _FD_F_parallel_classical_fit_coordinate_descent = ([0],)
 
 
 def fit_coordinate_descent(estimator, X, y, *, devices=_FD_F_parallel_classical_fit_coordinate_descent[0]):
-    """Fit Lasso or ElasticNet with the coordinate updates' dot products spread across GPUs; the state is fitted in
-    place, equal to a one-GPU fit.
+    """Fit Lasso or ElasticNet across GPUs; the state is fitted in place. In identical mode the coordinate updates' dot
+    products are spread across the GPUs and the state equals a one-GPU fit; in fast mode the GPUs share the Gram
+    matrix X^T X and the coordinate updates run over it on the first GPU.
 
     Parameters
     ----------
@@ -10465,7 +10460,7 @@ def score_isolation_forest(estimator, X, *, devices=_FD_F_parallel_ensemble_scor
     ----------
     X : array (F32)
     estimator : estimator
-        An IsolationForest fitted in the identical numeric mode (its state handle).
+        A fitted IsolationForest (its state handle).
     devices : list or tuple, default=[0]
         Distinct GPU indices of this library's column.
     method : str, default='score_samples'
@@ -10716,7 +10711,7 @@ def transform_umap(estimator, X, *, devices=_FD_F_parallel_graph_transform_umap[
     ----------
     X : array (F32)
     estimator : estimator
-        A UMAP fitted in the identical numeric mode (its state handle).
+        A fitted UMAP (its state handle).
     devices : list or tuple, default=[0]
         Distinct GPU indices of this library's column.
 
@@ -10804,8 +10799,7 @@ def transform_scaler(estimator, X, *, devices=_FD_F_parallel_preprocessing_trans
     devices : list or tuple, default=[0]
         Distinct device indices: row block r on device r mod len(devices).
     columns_per_shard : int, default=16
-        Admitted as Python admits it; the C library cuts the work by rows (every element's answer is the same either
-        way).
+        Accepted for compatibility; the work is split by rows, and every element's answer is the same either way.
     inverse : bool, default=False
         Run inverse_transform instead of transform.
 
@@ -10835,11 +10829,11 @@ def heat(u0, *, diffusivity, dt, steps, dx=_FD_F_pde_heat[0], bc=_FD_F_pde_heat[
     dx : float or tuple or list, default=1.0
         The grid spacing: one number, or one per axis (each finite and > 0).
     bc : str, default='periodic'
-        'periodic', 'dirichlet' or 'neumann' (read by the entry: pde/pde_run.mojo pde_bc_code).
+        The boundary condition: 'periodic', 'dirichlet' or 'neumann'.
     bc_value : float, default=0.0
         The Dirichlet value, finite.
     method : str, default='explicit'
-        'explicit', 'jacobi' or 'cg' (pde/pde_run.mojo pde_heat_scheme).
+        The time scheme: 'explicit', 'jacobi' or 'cg'.
     iterations : int, default=20
         The implicit methods' iterations per step, >= 1.
     device : str or None, default=None
@@ -10874,7 +10868,7 @@ def advection(u0, velocity, *, dt, steps, dx=_FD_F_pde_advection[0], bc=_FD_F_pd
     bc_value : float, default=0.0
         The Dirichlet value, finite.
     scheme : str, default='upwind'
-        'upwind' or 'lax-wendroff' (pde/pde_run.mojo pde_adv_scheme).
+        The scheme: 'upwind' or 'lax-wendroff'.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -10942,7 +10936,7 @@ def shallow_water(h, hu, hv, *, steps, dt=_FD_F_pde_shallow_water[0], cfl=_FD_F_
     grav : float, default=9.81
         Gravity, > 0.
     bc : str, default='periodic'
-        'periodic', 'wall' or 'extrap' (Clawpack's names; pde/pde_run.mojo pde_sw_bc_code).
+        The boundary condition: 'periodic', 'wall' or 'extrap' (Clawpack's names).
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -11054,7 +11048,7 @@ def simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii=None
     initial : array (F32), optional
     model : str, default='linear'
         'linear', 'three_compartment', 'three_compartment_oral', 'one_compartment', 'one_compartment_oral',
-        'two_compartment' or 'two_compartment_oral' (read by the entry).
+        'two_compartment' or 'two_compartment_oral'.
     route : str, default='iv'
         'iv' or 'oral' (three-compartment models).
     terms : list, default=None
@@ -11071,7 +11065,7 @@ def simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii=None
     first_step : float or None, default=None
         The first step, positive; None lets the solver choose (float 4 its given word, from the value's kind).
     dense_output : bool, default=True
-        Python's bool() of the value.
+        Read as a truth value.
     max_steps : int, default=100000
         The most integration steps, positive.
     ss_rtol : float, default=1e-06
@@ -11115,7 +11109,7 @@ def vpc(time, observed, simulated, *, bins=_FD_F_pharmacometrics_vpc[0], stratif
         The confidence levels of the simulated percentiles, each in [0, 1]; absent is Python's default (0.05, 0.5,
         0.95) (int 56 its given word).
     pred_corr : bool, default=False
-        Prediction-corrected VPC (needs pred); an exact bool, as the door's _pm_bool.
+        Prediction-corrected VPC (needs pred); an exact bool.
     pred_corr_lower_bnd : float, default=0.0
         The lower bound of the prediction correction.
     lloq : float or None, default=None
@@ -11154,7 +11148,7 @@ def npde(observed, simulated, ids, *, decorr_method=_FD_F_pharmacometrics_npde[0
     cens_method : str, default='omit'
         'omit'.
     ties : bool, default=True
-        True (an exact bool, as the door's _pm_bool).
+        True (an exact bool).
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -11328,8 +11322,7 @@ def drm(dose, response, *, curveid=None, fct=_FD_F_pharmadev_drm[0], weights=Non
     weights : array (F32), optional
     start : array (F32), optional
     fct : str, default='LL.4'
-        The model: 'LL.4', 'LL.5', 'emax' or 'sigEmax' (lent to the entry, which reads it after the columns as the
-        door does).
+        The model: 'LL.4', 'LL.5', 'emax' or 'sigEmax' (checked after the data columns).
     max_it : int, default=500
         The most Levenberg-Marquardt iterations, at least 1.
     rel_tol : float, default=1e-06
@@ -12002,7 +11995,7 @@ def resample__permutation_test(x, y=None, statistic=_FD_F_resample_permutation_t
     y : array (F32), optional
     statistic : str or int, default='diff_means'
         A name of STATISTICS or its code; with permutation_type='samples' the name 'diff_means' (two samples) or
-        'mean' (one), checked by the entry from the lent text.
+        'mean' (one).
     n_resamples : int, default=9999
         Number of permutations.
     alternative : str or int, default='two-sided'
@@ -12014,7 +12007,7 @@ def resample__permutation_test(x, y=None, statistic=_FD_F_resample_permutation_t
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     permutation_type : str, default='independent'
-        'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), read first, as the door.
+        'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), checked first.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -12039,8 +12032,7 @@ def resample__monte_carlo_integrate(integrand, lower, upper, n_samples, random_s
     integrand : str or int
         'const', 'sum' or 'product', or its code in INTEGRANDS.
     lower : list or tuple or array
-        Lower corner of the box, 2 values (their count is checked by the entry in the door's words; each is rounded
-        to float32).
+        Lower corner of the box, 2 values (each rounded to float32).
     upper : list or tuple or array
         Upper corner of the box, 2 values.
     n_samples : int
@@ -12078,7 +12070,7 @@ def resample_indices(n, n_samples=_FD_F_resample_resample_indices[0], replace=_F
     n_samples : int or None, default=None
         Number of indices; None means n (its range is the table's refusal).
     replace : bool, default=True
-        Draw with replacement (Python's truthiness, as the door).
+        Draw with replacement (any truthy value counts as True).
     random_state : int, default=0
         Seed.
     numeric_mode : str or None, default=None
@@ -12303,9 +12295,8 @@ def digest(value):
     value : array (F32/F64/I32/I64), optional
     items : list of arrays (F32/F64/I32/I64/U8), optional
     structure : str or None, default=None
-        The value's structure text when it is not an array (core/runtime_digest_value.mojo module note: N, T, F,
-        i<digits>;, f<16 hex>, s<hex>;, b<hex>;, l<n>;, d<n>;, a<k>;, o<hex>;), written by the adapter's one
-        encoder.
+        The value's structure text when it is not an array (N, T, F, i<digits>;, f<16 hex>, s<hex>;, b<hex>;, l<n>;,
+        d<n>;, a<k>;, o<hex>;), written by the language package.
 
     Returns
     -------
@@ -14415,8 +14406,7 @@ def select_d(y, D=_FD_F_select_d[0], s=_FD_F_select_d[1], d_max=_FD_F_select_d[2
     s : int, default=0
         Seasonal period.
     d_max : int or None, default=None
-        Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D (checked by the entry, in the door's
-        words).
+        Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D.
     pval_threshold : float, default=0.05
         Significance level of the KPSS test.
     device : str or None, default=None
@@ -14951,7 +14941,7 @@ def verify(*, tamper=False):
     -------
     list of dict
         One row per lane: 'lane' (the estimator's class name or the function's path), 'kind' ('estimator' or
-        'function'), 'outcome' ('matched', 'differs', 'owed', 'refused' or 'not_on_column'), 'digest' (the
+        'function'), 'outcome' ('matched', 'differs', 'owed', 'refused', 'not_on_column' or 'unstable'), 'digest' (the
         digest got), 'expected' (the recorded reference) and 'text' (a refusal's words). Only 'matched' is
         a pass: an 'owed' lane has no recorded reference yet, so it is not verified.
 

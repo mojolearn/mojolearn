@@ -22,7 +22,7 @@ its defaults), so the same file decodes to the same pixels on every column:
     Adobe APP14 marker with transform 0, or components named 'R', 'G', 'B' without JFIF); DICOM's YBR_FULL and
     YBR_FULL_422 always convert (the photometric interpretation of the decoded pixels is then RGB, as pydicom's).
 
-Only DC-only, Huffman-coded, sequential scans (Ss 0, Se 63, Ah 0, Al 0); a frame may be split over several scans
+Only Huffman-coded sequential scans (Ss 0, Se 63, Ah 0, Al 0); a frame may be split over several scans
 (each a subset of the components). Output: the pixels row by row, the samples of a pixel together (DICOM's planar
 configuration 0), each a little-endian word of `item` bytes.
 
@@ -327,7 +327,9 @@ def jpeg_dct_decode(mut st: JpegState, dst: Int, item: Int, photometric: String)
         var pw = mcux * st.comps[c].h * 8
         plane_w.append(pw)
         total += pw * mcuy * st.comps[c].v * 8
-    var samples = List[Int32](length=total, fill=Int32(0))
+    # unfilled: every block a scan decodes is written whole by the IDCT, and the upsampling reads only the decoded
+    # dw x dh samples of each plane (a component in no scan is refused before any read)
+    var samples = List[Int32](unsafe_uninit_length=total)
     var seen = List[Bool](length=nf, fill=False)
     var order = jpeg_natural_order()
     var coef = List[Int](length=64, fill=0)
@@ -344,6 +346,9 @@ def jpeg_dct_decode(mut st: JpegState, dst: Int, item: Int, photometric: String)
         var ns = len(st.scan)
         for j in range(ns):  # small-loop(the scan's components)
             ref comp = st.comps[st.scan[j]]
+            # T.81 B.2.3: Td, Ta name slots 0 .. 3 (the scan header's byte holds up to 15: checked before indexing)
+            if comp.td > 3 or comp.ta > 3:
+                raise st.fail("the JPEG scan names Huffman table slot " + String(max(comp.td, comp.ta)) + " (0 .. 3)")
             if not st.dc[comp.td].defined or not st.ac[comp.ta].defined or not st.qt_defined[comp.tq]:
                 raise st.fail("the JPEG scan names a Huffman or quantization table the frame does not define")
             seen[st.scan[j]] = True
@@ -391,14 +396,29 @@ def jpeg_dct_decode(mut st: JpegState, dst: Int, item: Int, photometric: String)
     for c in range(nf):  # small-loop(the frame's components)
         if not seen[c]:
             raise st.fail("the JPEG frame's component " + String(st.comps[c].id) + " is in no scan")
-    # upsampling (each component to the full size), colour, and the words
-    var full = List[Int32](length=nf * width * height, fill=Int32(0))
-    var full_at = Int(full.unsafe_ptr())
+    # upsampling (each subsampled component to the full size), colour, and the words. A full-size component is read
+    # where the IDCT wrote it (row stride plane_w): no copy of its plane (the common grey frame pays none).
+    var src_at = List[Int](length=nf, fill=0)
+    var src_w = List[Int](length=nf, fill=0)
+    var n_up = 0
     for c in range(nf):  # small-loop(the frame's components)
+        if st.comps[c].h != hmax or st.comps[c].v != vmax:
+            n_up += 1
+    var full = List[Int32](unsafe_uninit_length=max(n_up, 1) * width * height)  # unfilled: _upsample writes all
+    var full_at = Int(full.unsafe_ptr())
+    var k_up = 0
+    for c in range(nf):  # small-loop(the frame's components)
+        if st.comps[c].h == hmax and st.comps[c].v == vmax:
+            src_at[c] = base + 4 * plane_at[c]
+            src_w[c] = plane_w[c]
+            continue
         var dw = jpeg_ceil_div(width * st.comps[c].h, hmax)
         var dh = jpeg_ceil_div(height * st.comps[c].v, vmax)
+        src_at[c] = full_at + 4 * k_up * width * height
+        src_w[c] = width
         _upsample(base + 4 * plane_at[c], plane_w[c], dw, dh, hmax // st.comps[c].h, vmax // st.comps[c].v,
-                  full_at + 4 * c * width * height, width, height)
+                  src_at[c], width, height)
+        k_up += 1
     var plane = width * height
     var convert = False
     if nf == 3:
@@ -412,15 +432,26 @@ def jpeg_dct_decode(mut st: JpegState, dst: Int, item: Int, photometric: String)
             ycc = False
         convert = ycc or photometric.startswith("YBR_FULL")
     if not convert:
-        for i in range(plane):
-            for c in range(nf):  # small-loop(the samples of one pixel)
-                jpeg_put(dst, i * nf + c, item, Int(full[c * plane + i]))
+        for c in range(nf):  # small-loop(the frame's components)
+            var s = _I32P(unsafe_from_address=src_at[c])
+            var sw = src_w[c]
+            for y in range(height):
+                for x in range(width):
+                    jpeg_put(dst, (y * width + x) * nf + c, item, Int(s[y * sw + x]))
     else:
         # jdcolor.c ycc_rgb_convert: R = y + Cr_r, G = y + ((Cb_g + Cr_g) >> 16), B = y + Cb_b, range-limited
+        var s0 = _I32P(unsafe_from_address=src_at[0])
+        var s1 = _I32P(unsafe_from_address=src_at[1])
+        var s2 = _I32P(unsafe_from_address=src_at[2])
+        var w0 = src_w[0]
+        var w1 = src_w[1]
+        var w2 = src_w[2]
         for i in range(plane):
-            var yv = Int(full[i])
-            var cb = Int(full[plane + i]) - center
-            var cr = Int(full[2 * plane + i]) - center
+            var yy = i // width
+            var xx = i - yy * width
+            var yv = Int(s0[yy * w0 + xx])
+            var cb = Int(s1[yy * w1 + xx]) - center
+            var cr = Int(s2[yy * w2 + xx]) - center
             var r = yv + ((91881 * cr + 32768) >> 16)
             var g = yv + ((-22554 * cb + 32768 - 46802 * cr) >> 16)
             var b = yv + ((116130 * cb + 32768) >> 16)

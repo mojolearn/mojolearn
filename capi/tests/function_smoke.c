@@ -732,8 +732,23 @@ static double *case_field(int64_t result, const char *name, int64_t *count) {
     return v;
 }
 
-static void replay_estimator_case(const mojolearn_function_estimator_case *c, int on_gpu, int64_t *skipped) {
-    if (c->column && !on_gpu) {
+/* lane wire6 (wire5-gen's owed item; fast-kernels2's fast-only cases): a case's column word against the loaded
+   library's column (mojolearn_core_column): 0 every library's; 1 a GPU library's; 2 a GPU column's IDENTICAL library
+   only (a fast library admits what it refuses); 3 a GPU column's FAST library only (an identical library refuses the
+   option); 4 a FAST NVIDIA / AMD library only (float64 on the device). Answers 0 (replay it), 1 (a GPU-only case on the
+   CPU library) or 2 (another mode's or vendor's case on this GPU library); each skip is counted by the caller. */
+static int case_skip(int64_t column, int64_t device, int64_t vendor, int64_t mode) {
+    if (column == 0) return 0;
+    if (device == MOJOLEARN_DEVICE_CPU) return 1;
+    if (column == 2 && mode == MOJOLEARN_MODE_FAST) return 2;
+    if ((column == 3 || column == 4) && mode != MOJOLEARN_MODE_FAST) return 2;
+    if (column == 4 && vendor != MOJOLEARN_VENDOR_CUDA && vendor != MOJOLEARN_VENDOR_HIP) return 2;
+    return 0;
+}
+
+static void replay_estimator_case(const mojolearn_function_estimator_case *c, int64_t device, int64_t vendor,
+                                  int64_t mode, int64_t *skipped) {
+    if (case_skip(c->column, device, vendor, mode)) {
         (*skipped)++;
         return;
     }
@@ -963,11 +978,17 @@ int main(int argc, char **argv) {
                        (long long)i, setup->function);
             replay_case(setup);
         }
-        int64_t column_device = 0, gpu_skipped = 0;
-        mojolearn_core_column(&column_device, NULL, NULL);
+        int64_t column_device = 0, column_vendor = 0, column_mode = MOJOLEARN_MODE_IDENTICAL, gpu_skipped = 0;
+        int64_t mode_skipped = 0;
+        mojolearn_core_column(&column_device, &column_vendor, &column_mode);
         for (int64_t i = from; i < to; i++) {
-            if (MOJOLEARN_FUNCTION_CASES[i].column && column_device == MOJOLEARN_DEVICE_CPU) {
+            int skip = case_skip(MOJOLEARN_FUNCTION_CASES[i].column, column_device, column_vendor, column_mode);
+            if (skip == 1) {
                 gpu_skipped++;  /* lane P1a W4: a GPU-only case on the CPU library */
+                continue;
+            }
+            if (skip == 2) {
+                mode_skipped++;  /* lane wire6: another mode's (or vendor's) case on this GPU library */
                 continue;
             }
             if (trace && trace[0] == '1')
@@ -976,19 +997,22 @@ int main(int argc, char **argv) {
         }
         if (gpu_skipped)
             printf("function_smoke: %lld GPU-only cases skipped on the CPU library\n", (long long)gpu_skipped);
+        if (mode_skipped)
+            printf("function_smoke: %lld cases of another mode or vendor skipped on this library\n",
+                   (long long)mode_skipped);
         printf("function_smoke: replayed %lld generated cases\n", (long long)(to - from));
 #ifdef MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT
         /* interface version 13 (lane wire-core; lane P1a W3 / W4): the cases that make their estimator state first, and
            the GPU-only ones (skipped, counted, on the CPU library) */
-        int64_t device = 0, skipped = 0;
-        mojolearn_core_column(&device, NULL, NULL);
+        int64_t device = 0, vendor = 0, mode = MOJOLEARN_MODE_IDENTICAL, skipped = 0;
+        mojolearn_core_column(&device, &vendor, &mode);
         for (int64_t i = 0; i < MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT; i++) {
             if (trace && trace[0] == '1')
                 printf("function_smoke: estimator case %lld %s\n", (long long)i,
                        MOJOLEARN_FUNCTION_ESTIMATOR_CASES[i].function);
-            replay_estimator_case(&MOJOLEARN_FUNCTION_ESTIMATOR_CASES[i], device != MOJOLEARN_DEVICE_CPU, &skipped);
+            replay_estimator_case(&MOJOLEARN_FUNCTION_ESTIMATOR_CASES[i], device, vendor, mode, &skipped);
         }
-        printf("function_smoke: replayed %lld estimator cases (%lld GPU-only skipped on this column)\n",
+        printf("function_smoke: replayed %lld estimator cases (%lld of another column, mode or vendor skipped)\n",
                (long long)MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT, (long long)skipped);
 #endif
     }

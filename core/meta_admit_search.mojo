@@ -39,9 +39,9 @@ THE CONTRACT (core/meta_admit_named.mojo; the wiring lane adds the two dispatch 
                                        best_index_, best_score_, best_estimator_ (a NEW state handle the caller owns),
                                        n_splits_, multimetric_ (the C entry that mints a result of them is the wiring
                                        lane's: RESULT "WIRING LINES")
-  meta_search_notices(entry)           the warnings a fitted search raises (the sampler's, its units' notices with the
+  meta_search_notices_keep(entry)      the warnings a fitted search raises (the sampler's, its units' notices with the
                                        failed scores' words, the FitFailedWarning, the non-finite means) in the fit's
-                                       order, read (not taken) at each call
+                                       order, rendered once per fit into the record (notice_texts), read in place
 
 THE TWO-STEP FIT. The C ABI gives a search's grid AFTER its construction (`mojolearn_estimator_grid(state, ...)`,
 spec 3.3) and its folds likewise; the plan store entry NEW copies is fixed at NEW (core/ensemble_member.mojo `_new`).
@@ -1811,7 +1811,24 @@ def _pick(record: MemberSchemaRecord, c: _Candidate, key: String) -> Int:
     return -1
 
 
-def meta_search_notices(entry: MemberStatePtr) raises -> MemberNoticeTexts:
+def meta_search_notices_keep(entry: MemberStatePtr) raises:
+    """Lane design-choices (decision 1): the search's warnings rendered ONCE per fit into its record
+    (`notice_categories` / `notice_texts`, MemberSchemaRecord), at the first notice read after the fit; every later
+    read (the count, then each index) reads the kept texts. A state whose rendering is current pays one Int compare;
+    a state never read pays nothing."""
+    if entry[].record.notice_epoch == entry[].record.fit_epoch:
+        return
+    var found = _search_notices_render(entry)
+    swap(entry[].record.notice_categories, found.categories)
+    swap(entry[].record.notice_texts, found.texts)
+    entry[].record.notice_epoch = entry[].record.fit_epoch
+
+
+# `meta_search_notices` (the copy-out wrapper kept until WIRING W1) is removed by lane audit-late-a: the C entry reads
+# the record's kept texts in place after `meta_search_notices_keep`.
+
+
+def _search_notices_render(entry: MemberStatePtr) raises -> MemberNoticeTexts:
     """The warnings of a fitted search in its fit's order: RandomizedSearchCV's sampler warning (raised at the
     admission: `_sampler_warning`), then the PACK's (`_search_pack` :6353-6389): each unit's notices (a failed score:
     scikit-learn's "Scoring failed ..." UserWarning with the failure's own words, `msel_score_failed_words`; every

@@ -30,7 +30,6 @@ s.attributes = {'theta_', 'theta_se_', 'covariate_theta_', 'covariate_theta_se_'
     'nm_sigma_', 'nm_sigma_se_', 'nm_parameter_names_', 'nm_bounds_message_', 'nmtran_spec_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
-s.nones = cell(1, 0);
 s.as_names = {'covariance_ok_', 'n_iter_', 'n_evaluations_', 'converged_', 'n_subjects_', 'n_observations_', ...
     'covariance_lin_ok_'};
 s.as_dtypes = [-2, 3, 3, -2, 3, 3, -2];
@@ -41,8 +40,6 @@ s.text_forms = {'json'};
 s.raggeds = cell(1, 0);
 s.dict_names = cell(1, 0);
 s.dict_keys = {};
-s.sentinel_names = cell(1, 0);
-s.sentinels = zeros(1, 0);
 s.compose_specs = {};
 s.held_param = '';
 s.held_method = '';
@@ -55,10 +52,10 @@ s.answer_values = {};
 s.method_names = {'fit', 'predict', 'simulate', 'to_nmtran'};
 s.method_info = cell(1, 4);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'AMT', 'EVID', 'MDV', 'RATE', 'CMT', 'SS', 'II', 'ADDL', 'COV'}}, 'param_types', {{'array|None', 'array|None', 'array|None', 'array|None', 'array|None', 'array|None', 'array|None', 'array|None', ...
-    'array|None'}}, 'positional', {{'X', 'y'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+    'array|None'}}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'AMT', 'EVID', 'MDV', 'RATE', 'CMT', 'SS', 'II', 'ADDL', 'COV', 'kind'}}, 'param_types', {{'array|None', 'array|None', 'array|None', 'array|None', 'array|None', 'array|None', 'array|None', 'array|None', ...
-    'array|None', 'str'}}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+    'array|None', 'str'}}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{3} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'AMT', 'EVID', 'MDV', 'RATE', 'CMT', 'SS', 'II', 'ADDL', 'COV', 'seed', 'n_replicates'}}, 'param_types', {{'array|None', 'array|None', 'array|None', 'array|None', 'array|None', 'array|None', 'array|None', 'array|None', ...
-    'array|None', 'int', 'int|None'}}, 'positional', {{'X'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+    'array|None', 'int', 'int|None'}}, 'positional', {{'X'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

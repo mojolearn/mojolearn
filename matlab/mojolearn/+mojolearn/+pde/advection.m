@@ -9,7 +9,7 @@ function varargout = advection(varargin)
 %     dx: The grid spacing: one number, or one per axis (each finite and > 0) (float|tuple|list, default 1.0).
 %     bc: 'periodic', 'dirichlet' or 'neumann' (str, default "periodic").
 %     bc_value: The Dirichlet value, finite (float, default 0.0).
-%     scheme: 'upwind' or 'lax-wendroff' (pde/pde_run.mojo pde_adv_scheme) (str, default "upwind").
+%     scheme: The scheme: 'upwind' or 'lax-wendroff' (str, default "upwind").
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: u
 %

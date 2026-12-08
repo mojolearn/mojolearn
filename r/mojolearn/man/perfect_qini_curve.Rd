@@ -9,7 +9,7 @@ perfect_qini_curve(y_true, treatment, negative_effect = TRUE, ..., device = NULL
 \arguments{
 \item{y_true}{an array (F64).}
 \item{treatment}{an array (F64).}
-\item{negative_effect}{Whether the perfect ranking allows negative effects (Python's truthiness, as the door's bool()) (default TRUE).}
+\item{negative_effect}{Whether the perfect ranking allows negative effects (any truthy value counts as True) (default TRUE).}
 \item{device}{Where the computation runs: None uses this library's column (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

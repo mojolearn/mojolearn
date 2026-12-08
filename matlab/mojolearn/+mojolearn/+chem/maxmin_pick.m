@@ -3,10 +3,10 @@ function varargout = maxmin_pick(varargin)
 %   [picks] = mojolearn.chem.maxmin_pick(fingerprints, pick_size, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     fingerprints: an array (labels/U8).
-%     pick_size: Number of fingerprints to pick, at most n_samples (checked by the entry) (int, required).
-%     first_picks: Indices picked first, in this order (integers: a fraction is refused in operator.index's words, bindings/chem_door.mojo:455 `_int`; lent as float64 words, each checked by the entry: chem_check_first_pick). An integral float (1.0) cannot be told from 1 in a NUMBERS value: refused once the INTEGERS value kind lands (audit-p3-f6b-RESULT.md SN-INTS) (list|tuple|None, default null).
-%     seed: Seed of the first random pick; None uses 0, so calls repeat (checked by the entry: chem_check_seed) (int|None, default null).
-%     metric: 'tanimoto', 'jaccard' or 'minmax' (lent as text; the entry reads it with neighbors/fp_run.mojo fp_metric_word) (str, default "tanimoto").
+%     pick_size: Number of fingerprints to pick, at most n_samples (int, required).
+%     first_picks: Indices picked first, in this order; each must be a whole number (list|tuple|None, default null).
+%     seed: Seed of the first random pick; None uses 0, so calls repeat (int|None, default null).
+%     metric: The similarity: 'tanimoto', 'jaccard' or 'minmax' (str, default "tanimoto").
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: picks
 %

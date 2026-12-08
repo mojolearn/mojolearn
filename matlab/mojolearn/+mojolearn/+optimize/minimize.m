@@ -11,12 +11,12 @@ function varargout = minimize(varargin)
 %     user_objective_float_words: an array (F32), optional.
 %     user_objective_parameters: an array (F32), optional.
 %     fun: A built-in objective's name (Python's str fun: any other text is refused in its unknown-objective words). A UserObjective is user_objective (its saved program's path) or the user_objective_* record arrays; giving none is Python's missing-argument refusal, giving two is refused (str|None, required).
-%     args_2: Python's args[2]: logistic's alpha (float|None, default null).
+%     args_2: The third of args: logistic's alpha (float|None, default null).
 %     method: 'L-BFGS-B', 'Nelder-Mead' or 'SLSQP' (str, default "L-BFGS-B").
 %     jac: None or True (the analytic gradient) (bool|None, default null).
 %     tol: Sets ftol and gtol (L-BFGS-B) or xatol and fatol (Nelder-Mead), nonnegative (float|None, default null).
 %     options: scipy's options (L-BFGS-B: maxcor, ftol, gtol, maxiter, maxls, disp; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive, initial_simplex, disp) (dict|None, default null).
-%     user_objective: Python's fun=UserObjective(program): a UserObjective state handle (core/schema/optimize_objective.json: the saved program it names, lowered once when it is made; spec 5.3). Give fun=None with it (estimator|None, default null).
+%     user_objective: A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it (estimator|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: x, jac, fun, status, success, message, nit, nfev

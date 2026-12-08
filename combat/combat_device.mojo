@@ -407,9 +407,18 @@ def combat_fit_device_steps(des: CombatDesign, spec: CombatSpec, mean_only: Bool
     _ = len(blower_h)
 
 
-def combat_transform_device_steps(des: CombatDesign, work: CombatWork, has_ref: Bool, ref_i: Int, dst: Int) raises:
+def _up_at(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[DType.uint64]:
+    """`count` words at a host address (a fitted float64 block read in place as its words) uploaded."""
+    return transfer_upload_ptr[DType.uint64](
+        ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address), count, max(count, 1),
+    )
+
+
+def combat_transform_device_steps(des: CombatDesign, b_hat_at: Int, grand_at: Int, var_pooled_at: Int,
+                                  gamma_star_at: Int, delta_star_at: Int, has_ref: Bool, ref_i: Int, dst: Int) raises:
     """combat/combat.mojo's host transform on the device: the covariates' mean, the standardized data and the
-    adjustment, one (row, feature) cell per thread, with the fitted words uploaded once; float32 down into `dst`."""
+    adjustment, one (row, feature) cell per thread, with the fitted words uploaded once from the state's fitted blocks
+    in place (lane design-choices, decision 5: was a converted copy of each per call); float32 down into `dst`."""
     var ctx = process_ctx[_CB_DEVCTX_SLOT]()
     var n = des.n
     var d = des.d
@@ -418,11 +427,11 @@ def combat_transform_device_steps(des: CombatDesign, work: CombatWork, has_ref: 
     var design = _up(ctx, des.design, n * q)
     var y = _up(ctx, des.y, n * d)
     var code = _up_i(ctx, des.code, n)
-    var b_hat = _up(ctx, work.b_hat, q * d)
-    var grand = _up(ctx, work.grand, d)
-    var var_pooled = _up(ctx, work.var_pooled, d)
-    var gamma_star = _up(ctx, work.gamma_star, b * d)
-    var delta_star = _up(ctx, work.delta_star, b * d)
+    var b_hat = _up_at(ctx, b_hat_at, q * d)
+    var grand = _up_at(ctx, grand_at, d)
+    var var_pooled = _up_at(ctx, var_pooled_at, d)
+    var gamma_star = _up_at(ctx, gamma_star_at, b * d)
+    var delta_star = _up_at(ctx, delta_star_at, b * d)
     var mod_mean = _new(ctx, n * d)
     var s = _new(ctx, n * d)
     ctx.enqueue_function[k_cb_standardize](design.unsafe_ptr(), b_hat.unsafe_ptr(), y.unsafe_ptr(),

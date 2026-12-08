@@ -12,7 +12,7 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 
 ## Counts
 
-938 public names; 933 served with nothing lacking; 5 served with something lacking.
+938 public names; 934 served with nothing lacking; 4 served with something lacking.
 
 | kind | names | served, nothing lacking |
 |---|---|---|
@@ -20,7 +20,7 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 | MP | 15 | 15 |
 | META | 28 | 24 |
 | FN | 394 | 394 |
-| NM | 147 | 146 |
+| NM | 147 | 147 |
 | CU | 75 | 75 |
 | CONST | 49 | 49 |
 | AO | 9 | 9 |
@@ -703,7 +703,7 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 | ensemble.SCORE_FUNCTION_SOLAR_L2 | CONST | GBDTX | yes |  |
 | ensemble.SCORE_FUNCTION_COSINE | CONST | GBDTX | yes |  |
 | SGD | NM | NN_OPTIM | yes |  |
-| Sequential | NM | NN_SEQUENTIAL | yes | attributes: layers |
+| Sequential | NM | NN_SEQUENTIAL | yes |  |
 | Adam | NM | NN_OPTIM | yes |  |
 | UNet | NM | NN_SEQUENTIAL | yes |  |
 | AdamW | NM | NN_OPTIM | yes |  |

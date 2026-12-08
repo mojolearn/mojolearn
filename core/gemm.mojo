@@ -483,10 +483,27 @@ def gemm_nt(
     matmul[transpose_b=True, target="gpu"](tz, tx, ty, ctx)
 
 
+#: late-fix (2026-12-07): the float offset a row-block view of a Gram's `xt` starts on (256 bytes: the base
+#: alignment CUDA and HIP give every allocation, above every vector-load requirement of the fast gemm routes).
+comptime _GRAM_VIEW_ALIGN_FLOATS = 64
+
+
+def _gcd(a: Int, b: Int) -> Int:
+    """Greatest common divisor of two positive integers (the row quantum of `fast_gram_output_rows`)."""
+    var x = a
+    var y = b
+    while y != 0:  # small-loop(Euclid's steps, a few per Gram call)
+        var r = x % y
+        x = y
+        y = r
+    return x
+
+
 @fieldwise_init
 struct _FastGramRowShard(Movable):
-    """One owner of `fast_gram_output_rows`: a full copy of `xt` on its device
-    and its block of output rows."""
+    """One owner of `fast_gram_output_rows`: a full copy of `xt` on its device,
+    its block of `xt`'s rows (a view into that copy, released first) and its
+    block of output rows."""
     var ctx: DeviceContext
     var xt: DeviceBuffer[DType.float32]
     var rows: DeviceBuffer[DType.float32]
@@ -519,7 +536,8 @@ def fast_gram_output_rows(
     split-K capacity (`gemm_tn_via_transpose`, more than 128 features) on ONE
     device whatever the bound plan said, and said nothing. Here the output
     rows are split into whole row blocks, one per owner (rank r: rows
-    `[m r / a, m (r + 1) / a)`, `a = min(count, m)`); each owner holds a full
+    `[m r / a, m (r + 1) / a)`, `a = min(count, m)`, each bound rounded down
+    to the view quantum below); each owner holds a full
     copy of `xt` and runs the one-device fast `gemm_nt` (the same kernel the
     one-device call takes) for its rows against all of `xt`, and its block
     comes back to the root. False (nothing done) on a one-device plan. The
@@ -536,20 +554,31 @@ def fast_gram_output_rows(
     count = min(count, m)
     var source = xt  # mutable view; the buffer stays caller-owned
     ctx.synchronize()
+    # late-fix (2026-12-07): each owner's row block is a VIEW of its xt clone (was a `width * k` buffer and a
+    # device-side copy of the block into it, per owner per Gram). The block's first row is rounded down to a
+    # multiple of `quantum` rows, so the view starts `first * k` floats in, a multiple of _GRAM_VIEW_ALIGN_FLOATS
+    # (256 bytes, the CUDA / HIP allocation alignment): gemm_nt's fast routes (MAX `matmul` through a row-major
+    # TileTensor, the Apple ragged-k kernel on raw pointers) see the same row stride `k` and the same base
+    # alignment as the copied buffer had, so no alignment, stride or tile-start requirement of the tuned kernel
+    # can tell the view from the copy. The tuned kernel is untouched. Rounding moves at most quantum - 1 rows
+    # between neighbouring owners (a reason from alignment, not from any shape). An owner left with no rows (m
+    # small against count * quantum) gets no shard.
+    var quantum = _GRAM_VIEW_ALIGN_FLOATS // _gcd(k, _GRAM_VIEW_ALIGN_FLOATS)
     var shards = List[_FastGramRowShard]()
     for rank in range(count):  # driver-loop: over the plan's device shards
-        var first = m * rank // count
-        var width = m * (rank + 1) // count - first
+        var first = (m * rank // count) // quantum * quantum
+        var last = m if rank == count - 1 else (m * (rank + 1) // count) // quantum * quantum
+        var width = last - first
+        if width < 1:
+            continue
         var device = driver_device_ctx(plan, rank)
         var local_xt = peer_clone(ctx, device, source)
-        var rows = device.enqueue_create_buffer[DType.float32](width * k)
-        var block = local_xt.create_sub_buffer[DType.float32](first * k, width * k)
-        block.enqueue_copy_to(rows)
+        var rows = local_xt.create_sub_buffer[DType.float32](first * k, width * k)
         var output = device.enqueue_create_buffer[DType.float32](width * m)
         device.synchronize()
-        _ = block^
         shards.append(_FastGramRowShard(device^, local_xt^, rows^, output^, first, width))
-    var failed = List[Int](length=count, fill=0)
+    var owners = len(shards)
+    var failed = List[Int](length=owners, fill=0)
     var sp = rebind[MutPointer[_FastGramRowShard, MutUntrackedOrigin]](shards.unsafe_ptr())
     var fp = rebind[MutPointer[Int, MutUntrackedOrigin]](failed.unsafe_ptr())
     def task(rank: Int) {imm sp, imm fp, imm m, imm k}:
@@ -559,11 +588,11 @@ def fast_gram_output_rows(
             s.ctx.synchronize()
         except:
             fp[rank] = 1
-    host_parallelize(task, count)
-    for rank in range(count):  # driver-loop: over the plan's device shards
+    host_parallelize(task, owners)
+    for rank in range(owners):  # driver-loop: over the plan's device shards
         if failed[rank] != 0:
             raise Error("Gram output shard failed: " + String(rank))
-    for rank in range(count):  # driver-loop: over the plan's device shards
+    for rank in range(owners):  # driver-loop: over the plan's device shards
         ref s = shards[rank]
         var target = z.create_sub_buffer[DType.float32](s.first * m, s.width * m)
         s.output.enqueue_copy_to(target)

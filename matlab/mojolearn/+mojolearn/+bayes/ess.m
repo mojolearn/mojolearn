@@ -6,7 +6,7 @@ function varargout = ess(varargin)
 %     var_names: The keys of a dict of arrays; C takes one array a call, so only None (list|tuple|str|None, default null).
 %     method: Which effective sample size: 'bulk', 'tail', 'quantile', 'local', 'mean', 'sd', 'median', 'mad', 'z_scale', 'folded' or 'identity' (str, default "bulk").
 %     relative: Divide by the number of draws (Python's truth value of the argument) (bool|int|float|str|None, default false).
-%     prob: The probability of 'tail', 'quantile' and 'local' (ArviZ's): None, one number, or a pair (low, high). Its form goes to float word 0 (flat word 7: a union form's words write plain floats, p3-f1 SHARED NEED S4), one number to float 1, a pair lent at address 9 with its count in int 6; the entry checks it with bayes/diagnostics.mojo ess_prob_words (float|int|tuple|list|None, default null).
+%     prob: The probability of 'tail', 'quantile' and 'local' (ArviZ's): None, one number, or a pair (low, high) (float|int|tuple|list|None, default null).
 %     device: Where the diagnostics run: None uses this library's column (str|None, default null).
 %   Outputs, in this order: ess
 %

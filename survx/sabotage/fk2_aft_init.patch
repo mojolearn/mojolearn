@@ -1,0 +1,12 @@
+diff --git a/survx/aft.mojo b/survx/aft.mojo
+--- a/survx/aft.mojo
++++ b/survx/aft.mojo
+@@ -380,7 +380,7 @@
+     if init_addr != 0:
+         var start = F64P(unsafe_from_address=init_addr)
+         for k in range(big_p):  # small-loop(P: the start's parameters, once per fit)
+-            state[ns_b(big_p) + k] = bitcast[DType.uint64](start[k])
++            state[ns_b(big_p) + k] = bitcast[DType.uint64](start[k] + 0.5)  # SABOTAGE fk2-aft-init (lane fast-kernels2, 2026-12-07): the given start moved by 0.5 (a fit from its optimum takes more than one iteration)
+         return state^
+     state[ns_b(big_p) + p] = bitcast[DType.uint64](prep.ybar)
+     if aft_has_scale(kind):

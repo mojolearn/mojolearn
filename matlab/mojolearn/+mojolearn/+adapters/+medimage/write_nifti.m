@@ -1,9 +1,9 @@
 function varargout = write_nifti(varargin)
-%WRITE_NIFTI  Write a label map as a NIfTI file (.nii or .nii.gz) aligned with an image read by read_image from a NIfTI file: the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Returns path.
+%WRITE_NIFTI  Write a label map aligned with an image read by read_image from a volume file: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair), an Analyze pair for an Analyze image, or an MGH file (.mgh, .mgz), with the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Labels the stored dtype cannot hold are scaled into it with the header's slope and intercept, as nibabel stores them. Returns path.
 %   [path] = mojolearn.adapters.medimage.write_nifti(labels, like, path, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     labels: an array (I32/I64/U8/F32/F64).
-%     like: The image the labels were predicted from: the RESULT handle read_image answered (read from a NIfTI file) (int, required).
+%     like: The image the labels were predicted from: the RESULT handle read_image answered (read from a volume file) (int, required).
 %     path: The file to write (.nii or .nii.gz) (str, required).
 %     dtype: The data type stored in the file; 'int16' for more than 255 classes (None: numpy's default, float64) (str|None, default "uint8").
 %   Outputs, in this order: path

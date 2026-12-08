@@ -5002,9 +5002,9 @@ class Worker(_Estimator):
     checkpoint_steps : list, default=[]
         The committed steps after which a checkpoint is written (positive).
     expected_commits : list or tuple or str or None, default=None
-        Python's list of dicts as its JSON text (an adapter json-encodes it once, "json_text"; () / None: none): a
-        list of {step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex /
-        hash_scheme}: a committed step that differs is refused (CrossVendorMismatch).
+        The committed steps as JSON text (None: none): a list of {step, state / total_sha256 / state_sha256 /
+        gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme}: a committed step that differs is refused
+        (CrossVendorMismatch).
     retain_gradients : bool, default=False
         Keep each applied summed gradient in its event (total_bytes).
     hash_scheme : str, default='sha256.v1'
@@ -18337,7 +18337,9 @@ class SmallByteLanguageModelTrainer(_Estimator):
 
     def __init__(self, parameters, *, data_schedule, lr=0.001, betas=[0.9, 0.999], eps=1e-08, weight_decay=0.01, shape=None, resident=None, step_result=None, device=None):
         parameters, _block_parameters = _delivered_block(parameters, 'parameters')
-        self._construct((parameters, data_schedule, lr, betas, eps, weight_decay, shape, resident, step_result, device), None, arrays=(_block_parameters or []), x=None, trees=None)
+        self._construct((parameters, data_schedule, lr, betas, eps, weight_decay, shape, resident, step_result, device), None, arrays=None, x=None, trees=None)
+        if _block_parameters:
+            self._deliver(_M_SmallByteLanguageModelTrainer_load_parameters, dict(_block_parameters))
 
     @classmethod
     def from_checkpoint(cls, path, *, resident=_C_SmallByteLanguageModelTrainer_from_checkpointD[1], device=_C_SmallByteLanguageModelTrainer_from_checkpointD[2]):
@@ -18619,7 +18621,9 @@ class LanguageModelInference(_Estimator):
 
     def __init__(self, parameters, *, shape=None, threaded=True, threads=None):
         parameters, _block_parameters = _delivered_block(parameters, 'parameters')
-        self._construct((parameters, shape, threaded, threads), None, arrays=(_block_parameters or []), x=None, trees=None)
+        self._construct((parameters, shape, threaded, threads), None, arrays=None, x=None, trees=None)
+        if _block_parameters:
+            self._deliver(_M_LanguageModelInference_load_parameters, dict(_block_parameters))
 
     @classmethod
     def from_checkpoint(cls, path, *, threaded=_C_LanguageModelInference_from_checkpointD[1], threads=_C_LanguageModelInference_from_checkpointD[2]):
@@ -18798,8 +18802,7 @@ class CausalLM(_Estimator):
         float32.
     weight_format : str, default='float32'
         'float32', 'bfloat16' or 'int8': the projection weights packed in that format (bf16 bits, or int8 codes with
-        row exponents) and computed with as their unpacked float32 values; any other word is refused in the door's
-        words.
+        row exponents) and computed with as their unpacked float32 values; any other word is refused.
     max_positions : int or None, default=None
         The position limit; None: the config's max_position_embeddings capped at 8192 for a transformer, no limit
         for a Mamba model.
@@ -18812,8 +18815,7 @@ class CausalLM(_Estimator):
         'fp32_v1' for a Mamba model); 'fixed15_v1' (int15 products; a transformer model only); 'fp32_v1' (every
         product in float32); a dict sets single parts over a preset, for example {'preset': 'fixed15_v1', 'lm_head':
         'fp32_v1'} (parts q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, lm_head, attn_scores,
-        attn_context; read by core/numeric_profile_spec.mojo). The model's numeric_profile attribute reports the
-        canonical form.
+        attn_context). The model's numeric_profile attribute reports the canonical form.
 
     Attributes
     ----------
@@ -18936,8 +18938,7 @@ class CausalLM(_Estimator):
         pad_token_id : int or None, default=None
             None: the first EOS id, or zero.
         resident : bool, default=False
-            True on a GPU model: greedy, no eos_token_id (refused otherwise in the door's words); the same ids as
-            the default.
+            True on a GPU model: greedy, no eos_token_id (refused otherwise); the same ids as the default.
         """
         return self._admit(_M_CausalLM_generate, (max_new_tokens, greedy, seed, temperature, top_k, top_p, eos_token_id, pad_token_id, resident), _D_M_CausalLM_generate, _S_M_CausalLM_generate, (ids,))
 
@@ -19284,8 +19285,7 @@ class ParallelCausalLM(_Estimator):
         pad_token_id : int or None, default=None
             None: the first EOS id, or zero.
         resident : bool, default=False
-            True on a GPU model: greedy, no eos_token_id (refused otherwise in the door's words); the same ids as
-            the default.
+            True on a GPU model: greedy, no eos_token_id (refused otherwise); the same ids as the default.
         """
         return self._admit(_M_ParallelCausalLM_generate, (max_new_tokens, greedy, seed, temperature, top_k, top_p, eos_token_id, pad_token_id, resident), _D_M_ParallelCausalLM_generate, _S_M_ParallelCausalLM_generate, (ids,))
 
@@ -25357,7 +25357,7 @@ class Mamba1Block(_Estimator):
     dt_rank : scalar
         ceil(d_model / 16).
     weight_format : scalar
-        The weights' format (the C path takes float32 arrays).
+        The weights' format, given as float32 arrays.
     """
 
     _NAME = 'Mamba1Block'
@@ -25522,7 +25522,7 @@ class Mamba1Block(_Estimator):
     d_model = _Attribute('d_model', 0, 3, 'Model dimension, read from norm.weight.')
     d_inner = _Attribute('d_inner', 0, 3, '2 * d_model.')
     dt_rank = _Attribute('dt_rank', 0, 3, 'ceil(d_model / 16).')
-    weight_format = _Attribute('weight_format', 0, -1, "The weights' format (the C path takes float32 arrays).")
+    weight_format = _Attribute('weight_format', 0, -1, "The weights' format, given as float32 arrays.")
 
 
 # ---- Mamba2Block
@@ -28346,8 +28346,7 @@ class AdaptiveAvgPool2d(_Estimator):
     Attributes
     ----------
     indices_ : None
-        None: an average pool keeps no winners (Python's _AdaptivePool.indices_ answers None for the average kind,
-        bindings/xcnn_pool_native_door.mojo xcnn_adaptive_indices).
+        None: an average pool keeps no winners.
     """
 
     _NAME = 'AdaptiveAvgPool2d'
@@ -28402,7 +28401,7 @@ class AdaptiveAvgPool2d(_Estimator):
         """
         return self._admit(_M_AdaptiveAvgPool2d_fit, (), _D_M_AdaptiveAvgPool2d_fit, _S_M_AdaptiveAvgPool2d_fit, (X, y))
 
-    indices_ = _NoneAttribute('indices_', "None: an average pool keeps no winners (Python's _AdaptivePool.indices_ answers None for the average kind, bindings/xcnn_pool_native_door.mojo xcnn_adaptive_indices).")
+    indices_ = _NoneAttribute('indices_', 'None: an average pool keeps no winners.')
 
 
 # ---- AdaptiveMaxPool2d
@@ -29071,6 +29070,8 @@ class GCNConv(_Estimator):
         Parameters
         ----------
         value : bool
+            True: keep the graph structure prepared at the first forward and reuse it; False: prepare it on every
+            forward.
         """
         return self._admit(_M_GCNConv_set_cached, (value,), _D_M_GCNConv_set_cached, _S_M_GCNConv_set_cached, ())
 
@@ -29221,6 +29222,8 @@ class SAGEConv(_Estimator):
         Parameters
         ----------
         value : bool
+            True: keep the graph structure prepared at the first forward and reuse it; False: prepare it on every
+            forward.
         """
         return self._admit(_M_SAGEConv_set_cached, (value,), _D_M_SAGEConv_set_cached, _S_M_SAGEConv_set_cached, ())
 
@@ -29504,10 +29507,9 @@ class Embedding(_Estimator):
         dy : array (F32/F64/I32/I64/U8/I8/U32), optional
         grad : array (F32/F64/I32/I64/U8/I8/U32), optional
         dy_tensor : int or None, default=None
-            Python's dy given as a device tensor: a tensor id of `session`; the result is then a tensor of
-            `session`.
+            dy as a device tensor: a tensor id of `session`; the result is then a tensor of `session`.
         grad_tensor : int or None, default=None
-            Python's grad given as a device tensor: a tensor id of `session`.
+            grad as a device tensor: a tensor id of `session`.
         session : estimator or None, default=None
             The ops.Session of dy_tensor / grad_tensor.
         """
@@ -30014,6 +30016,8 @@ class SGD(_Estimator):
         ----------
         *params : array (F32/F64/F16/BF16/I32/I64/U8)
         groups : estimator_list or None, default=None
+            Parameter groups, each with its own options (lr, weight_decay and this optimizer's own); None: one group
+            of every parameter.
         """
         return self._admit(_M_SGD_bind_params, (groups,), _D_M_SGD_bind_params, _S_M_SGD_bind_params, (params,))
 
@@ -30025,6 +30029,8 @@ class SGD(_Estimator):
         *params : array (F32)
         *grads : array (F32/F64/F16/BF16/I32/I64/U8)
         max_norm : float or None, default=None
+            Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no
+            clipping.
         """
         return self._admit(_M_SGD_step, (max_norm,), _D_M_SGD_step, _S_M_SGD_step, (self.__dict__.get('_held', ()), grads))
 
@@ -30036,7 +30042,10 @@ class SGD(_Estimator):
         *params : array (F32)
         *microbatch_grads : array (F32)
         tokens : int or None
+            The whole step's token count over every microbatch.
         max_norm : float or None, default=None
+            Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no
+            clipping.
         """
         return self._admit(_M_SGD_step_accumulated, (tokens, max_norm), _D_M_SGD_step_accumulated, _S_M_SGD_step_accumulated, (self.__dict__.get('_held', ()), [_g for _mb in microbatch_grads for _g in _mb]))
 
@@ -30062,6 +30071,7 @@ class SGD(_Estimator):
         state_dict : dict of arrays
             The arrays by name ().
         state : dict
+            A state dict as state_dict returns it.
         """
         state_dict, state = _flatten_dict(state)
         return self._admit(_M_SGD_load_state_dict, (state,), _D_M_SGD_load_state_dict, _S_M_SGD_load_state_dict, state_dict)
@@ -30115,6 +30125,8 @@ class SGD(_Estimator):
         *params : array (F32)
         *grads : array (F32), optional
         max_norm : float or None, default=None
+            Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no
+            clipping.
         """
         return self._admit(_M_SGD_step_device, (max_norm,), _D_M_SGD_step_device, _S_M_SGD_step_device, (self.__dict__.get('_held', ()), (() if grads is None else grads)))
 
@@ -30124,6 +30136,7 @@ class SGD(_Estimator):
         Parameters
         ----------
         value : float
+            The new learning rate.
         """
         return self._admit(_M_SGD_set_lr, (value,), _D_M_SGD_set_lr, _S_M_SGD_set_lr, ())
 
@@ -30133,6 +30146,7 @@ class SGD(_Estimator):
         Parameters
         ----------
         value : estimator or None, default=None
+            A built-in learning-rate schedule; None: the constant learning rate.
         """
         return self._admit(_M_SGD_set_lr_schedule, (value,), _D_M_SGD_set_lr_schedule, _S_M_SGD_set_lr_schedule, ())
 
@@ -30142,6 +30156,7 @@ class SGD(_Estimator):
         Parameters
         ----------
         value : int
+            The number of steps taken, which the next step continues from.
         """
         return self._admit(_M_SGD_set_t, (value,), _D_M_SGD_set_t, _S_M_SGD_set_t, ())
 
@@ -30152,6 +30167,7 @@ class SGD(_Estimator):
         ----------
         value : array (F32)
         which : int, default=1
+            Which moment is set: 1, the first moment (exp_avg).
         """
         return self._admit(_M_SGD_set_exp_avg, (which,), _D_M_SGD_set_exp_avg, _S_M_SGD_set_exp_avg, (value,))
 
@@ -30162,6 +30178,7 @@ class SGD(_Estimator):
         ----------
         value : array (F32)
         which : int, default=2
+            Which moment is set: 2, the second moment (exp_avg_sq).
         """
         return self._admit(_M_SGD_set_exp_avg_sq, (which,), _D_M_SGD_set_exp_avg_sq, _S_M_SGD_set_exp_avg_sq, (value,))
 
@@ -30171,6 +30188,7 @@ class SGD(_Estimator):
         Parameters
         ----------
         j : int
+            The parameter's position in the optimizer's list; negative counts from the end.
         session : estimator or None, default=None
             The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session).
         """
@@ -30361,6 +30379,8 @@ class Adam(_Estimator):
         ----------
         *params : array (F32/F64/F16/BF16/I32/I64/U8)
         groups : estimator_list or None, default=None
+            Parameter groups, each with its own options (lr, weight_decay and this optimizer's own); None: one group
+            of every parameter.
         """
         return self._admit(_M_Adam_bind_params, (groups,), _D_M_Adam_bind_params, _S_M_Adam_bind_params, (params,))
 
@@ -30372,6 +30392,8 @@ class Adam(_Estimator):
         *params : array (F32)
         *grads : array (F32/F64/F16/BF16/I32/I64/U8)
         max_norm : float or None, default=None
+            Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no
+            clipping.
         """
         return self._admit(_M_Adam_step, (max_norm,), _D_M_Adam_step, _S_M_Adam_step, (self.__dict__.get('_held', ()), grads))
 
@@ -30383,7 +30405,10 @@ class Adam(_Estimator):
         *params : array (F32)
         *microbatch_grads : array (F32)
         tokens : int or None
+            The whole step's token count over every microbatch.
         max_norm : float or None, default=None
+            Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no
+            clipping.
         """
         return self._admit(_M_Adam_step_accumulated, (tokens, max_norm), _D_M_Adam_step_accumulated, _S_M_Adam_step_accumulated, (self.__dict__.get('_held', ()), [_g for _mb in microbatch_grads for _g in _mb]))
 
@@ -30409,6 +30434,7 @@ class Adam(_Estimator):
         state_dict : dict of arrays
             The arrays by name ().
         state : dict
+            A state dict as state_dict returns it.
         """
         state_dict, state = _flatten_dict(state)
         return self._admit(_M_Adam_load_state_dict, (state,), _D_M_Adam_load_state_dict, _S_M_Adam_load_state_dict, state_dict)
@@ -30462,6 +30488,8 @@ class Adam(_Estimator):
         *params : array (F32)
         *grads : array (F32), optional
         max_norm : float or None, default=None
+            Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no
+            clipping.
         """
         return self._admit(_M_Adam_step_device, (max_norm,), _D_M_Adam_step_device, _S_M_Adam_step_device, (self.__dict__.get('_held', ()), (() if grads is None else grads)))
 
@@ -30471,6 +30499,7 @@ class Adam(_Estimator):
         Parameters
         ----------
         value : float
+            The new learning rate.
         """
         return self._admit(_M_Adam_set_lr, (value,), _D_M_Adam_set_lr, _S_M_Adam_set_lr, ())
 
@@ -30480,6 +30509,7 @@ class Adam(_Estimator):
         Parameters
         ----------
         value : estimator or None, default=None
+            A built-in learning-rate schedule; None: the constant learning rate.
         """
         return self._admit(_M_Adam_set_lr_schedule, (value,), _D_M_Adam_set_lr_schedule, _S_M_Adam_set_lr_schedule, ())
 
@@ -30489,6 +30519,7 @@ class Adam(_Estimator):
         Parameters
         ----------
         value : int
+            The number of steps taken, which the next step continues from.
         """
         return self._admit(_M_Adam_set_t, (value,), _D_M_Adam_set_t, _S_M_Adam_set_t, ())
 
@@ -30499,6 +30530,7 @@ class Adam(_Estimator):
         ----------
         value : array (F32)
         which : int, default=1
+            Which moment is set: 1, the first moment (exp_avg).
         """
         return self._admit(_M_Adam_set_exp_avg, (which,), _D_M_Adam_set_exp_avg, _S_M_Adam_set_exp_avg, (value,))
 
@@ -30509,6 +30541,7 @@ class Adam(_Estimator):
         ----------
         value : array (F32)
         which : int, default=2
+            Which moment is set: 2, the second moment (exp_avg_sq).
         """
         return self._admit(_M_Adam_set_exp_avg_sq, (which,), _D_M_Adam_set_exp_avg_sq, _S_M_Adam_set_exp_avg_sq, (value,))
 
@@ -30518,6 +30551,7 @@ class Adam(_Estimator):
         Parameters
         ----------
         j : int
+            The parameter's position in the optimizer's list; negative counts from the end.
         session : estimator or None, default=None
             The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session).
         """
@@ -30707,6 +30741,8 @@ class AdamW(_Estimator):
         ----------
         *params : array (F32/F64/F16/BF16/I32/I64/U8)
         groups : estimator_list or None, default=None
+            Parameter groups, each with its own options (lr, weight_decay and this optimizer's own); None: one group
+            of every parameter.
         """
         return self._admit(_M_AdamW_bind_params, (groups,), _D_M_AdamW_bind_params, _S_M_AdamW_bind_params, (params,))
 
@@ -30718,6 +30754,8 @@ class AdamW(_Estimator):
         *params : array (F32)
         *grads : array (F32/F64/F16/BF16/I32/I64/U8)
         max_norm : float or None, default=None
+            Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no
+            clipping.
         """
         return self._admit(_M_AdamW_step, (max_norm,), _D_M_AdamW_step, _S_M_AdamW_step, (self.__dict__.get('_held', ()), grads))
 
@@ -30729,7 +30767,10 @@ class AdamW(_Estimator):
         *params : array (F32)
         *microbatch_grads : array (F32)
         tokens : int or None
+            The whole step's token count over every microbatch.
         max_norm : float or None, default=None
+            Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no
+            clipping.
         """
         return self._admit(_M_AdamW_step_accumulated, (tokens, max_norm), _D_M_AdamW_step_accumulated, _S_M_AdamW_step_accumulated, (self.__dict__.get('_held', ()), [_g for _mb in microbatch_grads for _g in _mb]))
 
@@ -30755,6 +30796,7 @@ class AdamW(_Estimator):
         state_dict : dict of arrays
             The arrays by name ().
         state : dict
+            A state dict as state_dict returns it.
         """
         state_dict, state = _flatten_dict(state)
         return self._admit(_M_AdamW_load_state_dict, (state,), _D_M_AdamW_load_state_dict, _S_M_AdamW_load_state_dict, state_dict)
@@ -30808,6 +30850,8 @@ class AdamW(_Estimator):
         *params : array (F32)
         *grads : array (F32), optional
         max_norm : float or None, default=None
+            Clip the gradients to this total L2 norm before the step and return the norm before clipping; None: no
+            clipping.
         """
         return self._admit(_M_AdamW_step_device, (max_norm,), _D_M_AdamW_step_device, _S_M_AdamW_step_device, (self.__dict__.get('_held', ()), (() if grads is None else grads)))
 
@@ -30817,6 +30861,7 @@ class AdamW(_Estimator):
         Parameters
         ----------
         value : float
+            The new learning rate.
         """
         return self._admit(_M_AdamW_set_lr, (value,), _D_M_AdamW_set_lr, _S_M_AdamW_set_lr, ())
 
@@ -30826,6 +30871,7 @@ class AdamW(_Estimator):
         Parameters
         ----------
         value : estimator or None, default=None
+            A built-in learning-rate schedule; None: the constant learning rate.
         """
         return self._admit(_M_AdamW_set_lr_schedule, (value,), _D_M_AdamW_set_lr_schedule, _S_M_AdamW_set_lr_schedule, ())
 
@@ -30835,6 +30881,7 @@ class AdamW(_Estimator):
         Parameters
         ----------
         value : int
+            The number of steps taken, which the next step continues from.
         """
         return self._admit(_M_AdamW_set_t, (value,), _D_M_AdamW_set_t, _S_M_AdamW_set_t, ())
 
@@ -30845,6 +30892,7 @@ class AdamW(_Estimator):
         ----------
         value : array (F32)
         which : int, default=1
+            Which moment is set: 1, the first moment (exp_avg).
         """
         return self._admit(_M_AdamW_set_exp_avg, (which,), _D_M_AdamW_set_exp_avg, _S_M_AdamW_set_exp_avg, (value,))
 
@@ -30855,6 +30903,7 @@ class AdamW(_Estimator):
         ----------
         value : array (F32)
         which : int, default=2
+            Which moment is set: 2, the second moment (exp_avg_sq).
         """
         return self._admit(_M_AdamW_set_exp_avg_sq, (which,), _D_M_AdamW_set_exp_avg_sq, _S_M_AdamW_set_exp_avg_sq, (value,))
 
@@ -30864,6 +30913,7 @@ class AdamW(_Estimator):
         Parameters
         ----------
         j : int
+            The parameter's position in the optimizer's list; negative counts from the end.
         session : estimator or None, default=None
             The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session).
         """
@@ -31024,6 +31074,7 @@ class RMSprop(_Estimator):
         state_dict : dict of arrays
             The arrays by name ().
         sd : dict
+            A state dict as state_dict returns it.
         """
         state_dict, sd = _flatten_dict(sd)
         return self._admit(_M_RMSprop_load_state_dict, (sd,), _D_M_RMSprop_load_state_dict, _S_M_RMSprop_load_state_dict, state_dict)
@@ -31034,6 +31085,7 @@ class RMSprop(_Estimator):
         Parameters
         ----------
         value : float
+            The new learning rate.
         """
         return self._admit(_M_RMSprop_set_lr, (value,), _D_M_RMSprop_set_lr, _S_M_RMSprop_set_lr, ())
 
@@ -31043,6 +31095,7 @@ class RMSprop(_Estimator):
         Parameters
         ----------
         value : estimator or None
+            A built-in learning-rate schedule; None: the constant learning rate.
         """
         return self._admit(_M_RMSprop_set_lr_schedule, (value,), _D_M_RMSprop_set_lr_schedule, _S_M_RMSprop_set_lr_schedule, ())
 
@@ -31052,6 +31105,7 @@ class RMSprop(_Estimator):
         Parameters
         ----------
         value : int
+            The number of steps taken, which the next step continues from.
         """
         return self._admit(_M_RMSprop_set_t, (value,), _D_M_RMSprop_set_t, _S_M_RMSprop_set_t, ())
 
@@ -31063,6 +31117,7 @@ class RMSprop(_Estimator):
         state_dict : dict of arrays
             The arrays by name ().
         which : int, default=0
+            Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them).
         """
         return self._admit(_M_RMSprop_set_state, (which,), _D_M_RMSprop_set_state, _S_M_RMSprop_set_state, state_dict)
 
@@ -31210,6 +31265,7 @@ class Adagrad(_Estimator):
         state_dict : dict of arrays
             The arrays by name ().
         sd : dict
+            A state dict as state_dict returns it.
         """
         state_dict, sd = _flatten_dict(sd)
         return self._admit(_M_Adagrad_load_state_dict, (sd,), _D_M_Adagrad_load_state_dict, _S_M_Adagrad_load_state_dict, state_dict)
@@ -31220,6 +31276,7 @@ class Adagrad(_Estimator):
         Parameters
         ----------
         value : float
+            The new learning rate.
         """
         return self._admit(_M_Adagrad_set_lr, (value,), _D_M_Adagrad_set_lr, _S_M_Adagrad_set_lr, ())
 
@@ -31229,6 +31286,7 @@ class Adagrad(_Estimator):
         Parameters
         ----------
         value : estimator or None
+            A built-in learning-rate schedule; None: the constant learning rate.
         """
         return self._admit(_M_Adagrad_set_lr_schedule, (value,), _D_M_Adagrad_set_lr_schedule, _S_M_Adagrad_set_lr_schedule, ())
 
@@ -31238,6 +31296,7 @@ class Adagrad(_Estimator):
         Parameters
         ----------
         value : int
+            The number of steps taken, which the next step continues from.
         """
         return self._admit(_M_Adagrad_set_t, (value,), _D_M_Adagrad_set_t, _S_M_Adagrad_set_t, ())
 
@@ -31249,6 +31308,7 @@ class Adagrad(_Estimator):
         state_dict : dict of arrays
             The arrays by name ().
         which : int, default=0
+            Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them).
         """
         return self._admit(_M_Adagrad_set_state, (which,), _D_M_Adagrad_set_state, _S_M_Adagrad_set_state, state_dict)
 
@@ -31391,6 +31451,7 @@ class Lion(_Estimator):
         state_dict : dict of arrays
             The arrays by name ().
         sd : dict
+            A state dict as state_dict returns it.
         """
         state_dict, sd = _flatten_dict(sd)
         return self._admit(_M_Lion_load_state_dict, (sd,), _D_M_Lion_load_state_dict, _S_M_Lion_load_state_dict, state_dict)
@@ -31401,6 +31462,7 @@ class Lion(_Estimator):
         Parameters
         ----------
         value : float
+            The new learning rate.
         """
         return self._admit(_M_Lion_set_lr, (value,), _D_M_Lion_set_lr, _S_M_Lion_set_lr, ())
 
@@ -31410,6 +31472,7 @@ class Lion(_Estimator):
         Parameters
         ----------
         value : estimator or None
+            A built-in learning-rate schedule; None: the constant learning rate.
         """
         return self._admit(_M_Lion_set_lr_schedule, (value,), _D_M_Lion_set_lr_schedule, _S_M_Lion_set_lr_schedule, ())
 
@@ -31419,6 +31482,7 @@ class Lion(_Estimator):
         Parameters
         ----------
         value : int
+            The number of steps taken, which the next step continues from.
         """
         return self._admit(_M_Lion_set_t, (value,), _D_M_Lion_set_t, _S_M_Lion_set_t, ())
 
@@ -31430,6 +31494,7 @@ class Lion(_Estimator):
         state_dict : dict of arrays
             The arrays by name ().
         which : int, default=0
+            Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them).
         """
         return self._admit(_M_Lion_set_state, (which,), _D_M_Lion_set_state, _S_M_Lion_set_state, state_dict)
 
@@ -31566,6 +31631,7 @@ class Adafactor(_Estimator):
         Parameters
         ----------
         value : float
+            The new learning rate.
         """
         return self._admit(_M_Adafactor_set_lr, (value,), _D_M_Adafactor_set_lr, _S_M_Adafactor_set_lr, ())
 
@@ -31575,6 +31641,7 @@ class Adafactor(_Estimator):
         Parameters
         ----------
         value : estimator or None
+            A built-in learning-rate schedule; None: the constant learning rate.
         """
         return self._admit(_M_Adafactor_set_lr_schedule, (value,), _D_M_Adafactor_set_lr_schedule, _S_M_Adafactor_set_lr_schedule, ())
 
@@ -31584,6 +31651,7 @@ class Adafactor(_Estimator):
         Parameters
         ----------
         value : int
+            The number of steps taken, which the next step continues from.
         """
         return self._admit(_M_Adafactor_set_t, (value,), _D_M_Adafactor_set_t, _S_M_Adafactor_set_t, ())
 
@@ -31747,6 +31815,7 @@ class LAMB(_Estimator):
         state_dict : dict of arrays
             The arrays by name ().
         sd : dict
+            A state dict as state_dict returns it.
         """
         state_dict, sd = _flatten_dict(sd)
         return self._admit(_M_LAMB_load_state_dict, (sd,), _D_M_LAMB_load_state_dict, _S_M_LAMB_load_state_dict, state_dict)
@@ -31757,6 +31826,7 @@ class LAMB(_Estimator):
         Parameters
         ----------
         value : float
+            The new learning rate.
         """
         return self._admit(_M_LAMB_set_lr, (value,), _D_M_LAMB_set_lr, _S_M_LAMB_set_lr, ())
 
@@ -31766,6 +31836,7 @@ class LAMB(_Estimator):
         Parameters
         ----------
         value : estimator or None
+            A built-in learning-rate schedule; None: the constant learning rate.
         """
         return self._admit(_M_LAMB_set_lr_schedule, (value,), _D_M_LAMB_set_lr_schedule, _S_M_LAMB_set_lr_schedule, ())
 
@@ -31775,6 +31846,7 @@ class LAMB(_Estimator):
         Parameters
         ----------
         value : int
+            The number of steps taken, which the next step continues from.
         """
         return self._admit(_M_LAMB_set_t, (value,), _D_M_LAMB_set_t, _S_M_LAMB_set_t, ())
 
@@ -31784,6 +31856,7 @@ class LAMB(_Estimator):
         Parameters
         ----------
         value : int
+            The optimizer's state flags, as the flags attribute reads them.
         """
         return self._admit(_M_LAMB_set_flags, (value,), _D_M_LAMB_set_flags, _S_M_LAMB_set_flags, ())
 
@@ -31795,6 +31868,7 @@ class LAMB(_Estimator):
         state_dict : dict of arrays
             The arrays by name ().
         which : int, default=0
+            Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them).
         """
         return self._admit(_M_LAMB_set_state, (which,), _D_M_LAMB_set_state, _S_M_LAMB_set_state, state_dict)
 
@@ -31939,6 +32013,7 @@ class Adamax(_Estimator):
         state_dict : dict of arrays
             The arrays by name ().
         sd : dict
+            A state dict as state_dict returns it.
         """
         state_dict, sd = _flatten_dict(sd)
         return self._admit(_M_Adamax_load_state_dict, (sd,), _D_M_Adamax_load_state_dict, _S_M_Adamax_load_state_dict, state_dict)
@@ -31949,6 +32024,7 @@ class Adamax(_Estimator):
         Parameters
         ----------
         value : float
+            The new learning rate.
         """
         return self._admit(_M_Adamax_set_lr, (value,), _D_M_Adamax_set_lr, _S_M_Adamax_set_lr, ())
 
@@ -31958,6 +32034,7 @@ class Adamax(_Estimator):
         Parameters
         ----------
         value : estimator or None
+            A built-in learning-rate schedule; None: the constant learning rate.
         """
         return self._admit(_M_Adamax_set_lr_schedule, (value,), _D_M_Adamax_set_lr_schedule, _S_M_Adamax_set_lr_schedule, ())
 
@@ -31967,6 +32044,7 @@ class Adamax(_Estimator):
         Parameters
         ----------
         value : int
+            The number of steps taken, which the next step continues from.
         """
         return self._admit(_M_Adamax_set_t, (value,), _D_M_Adamax_set_t, _S_M_Adamax_set_t, ())
 
@@ -31978,6 +32056,7 @@ class Adamax(_Estimator):
         state_dict : dict of arrays
             The arrays by name ().
         which : int, default=0
+            Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them).
         """
         return self._admit(_M_Adamax_set_state, (which,), _D_M_Adamax_set_state, _S_M_Adamax_set_state, state_dict)
 
@@ -32123,6 +32202,7 @@ class NAdam(_Estimator):
         state_dict : dict of arrays
             The arrays by name ().
         sd : dict
+            A state dict as state_dict returns it.
         """
         state_dict, sd = _flatten_dict(sd)
         return self._admit(_M_NAdam_load_state_dict, (sd,), _D_M_NAdam_load_state_dict, _S_M_NAdam_load_state_dict, state_dict)
@@ -32133,6 +32213,7 @@ class NAdam(_Estimator):
         Parameters
         ----------
         value : float
+            The new learning rate.
         """
         return self._admit(_M_NAdam_set_lr, (value,), _D_M_NAdam_set_lr, _S_M_NAdam_set_lr, ())
 
@@ -32142,6 +32223,7 @@ class NAdam(_Estimator):
         Parameters
         ----------
         value : estimator or None
+            A built-in learning-rate schedule; None: the constant learning rate.
         """
         return self._admit(_M_NAdam_set_lr_schedule, (value,), _D_M_NAdam_set_lr_schedule, _S_M_NAdam_set_lr_schedule, ())
 
@@ -32151,6 +32233,7 @@ class NAdam(_Estimator):
         Parameters
         ----------
         value : int
+            The number of steps taken, which the next step continues from.
         """
         return self._admit(_M_NAdam_set_t, (value,), _D_M_NAdam_set_t, _S_M_NAdam_set_t, ())
 
@@ -32162,6 +32245,7 @@ class NAdam(_Estimator):
         state_dict : dict of arrays
             The arrays by name ().
         which : int, default=0
+            Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them).
         """
         return self._admit(_M_NAdam_set_state, (which,), _D_M_NAdam_set_state, _S_M_NAdam_set_state, state_dict)
 
@@ -35854,8 +35938,8 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_pixel_unshuffle, None, None, None, _given(_D_M_Sequential_pixel_unshuffle, (downscale_factor,), _K_M_Sequential_pixel_unshuffle))
         return self
 
-    def layers(self):
-        """The fitted estimator's `layers`: the core runs it and returns its output.
+    def _layers_get(self):
+        """The fitted estimator's `_layers_get`: the core runs it and returns its output.
 
         Parameters
         ----------
@@ -36329,6 +36413,8 @@ class Sequential(_Estimator):
             Read only with buffer_steps.
         """
         return self._admit(_M_Sequential_sliding_window_inference, (roi_size, sw_batch_size, overlap, mode, sigma_scale, padding_mode, cval, mirror_axes, dtype, progress, process_fn, buffer_steps, with_coord, sw_device, device, buffer_dim), _D_M_Sequential_sliding_window_inference, _S_M_Sequential_sliding_window_inference, (X, roi_weight_map))
+
+    layers = property(_layers_get)
 
     params_ = _Attribute('params_', 1, -1, 'All trained parameters as one flat vector, layers in order.')
     loss_curve_ = _Attribute('loss_curve_', 1, -1, 'Mean training loss of every epoch.')
@@ -37824,8 +37910,7 @@ class Session(_Estimator):
         x : int
             The slices of ``x`` at ``indices`` along ``axis``.
         indices_tensor : int or None, default=None
-            Python's indices given as an ids() tensor of this session (lane parity-nn: one Python argument, two C
-            forms, as MoEBlock's dy_tensor).
+            The indices as an ids() tensor of this session, instead of an index array.
         axis : int, default=0
             The slices of ``x`` at ``indices`` along ``axis``.
         """
@@ -38846,8 +38931,7 @@ class Session(_Estimator):
         table : int
             Rows of ``table`` picked by integer ``ids``: ``table[ids]``.
         ids_tensor : int or None, default=None
-            Python's ids given as an ids() tensor of this session (lane parity-nn: one Python argument, two C forms,
-            as MoEBlock's dy_tensor).
+            The ids as an ids() tensor of this session, instead of an id array.
         padding_idx : int or None, default=None
             In a recording session the gradient of ``table`` sums, for each row, the gradients of every position
             that picked it, in ascending position order, and row ``padding_idx`` gets a zero gradient.
@@ -41839,11 +41923,9 @@ class Program(_Estimator):
         Parameters
         ----------
         path : str
-            Write the program and its parameters' current values to ``path``, for :meth:`Session.load_program` on
-            any install.
+            Where the program file is written.
         verify : bool, default=True
-            Write the program and its parameters' current values to ``path``, for :meth:`Session.load_program` on
-            any install.
+            Also write the verification report <path>.verify.json beside it, for verify_model on another machine.
         """
         return self._admit(_M_Program_save, (path, verify), _D_M_Program_save, _S_M_Program_save, ())
 
@@ -41921,7 +42003,9 @@ class ImportedProgram(_Estimator):
         Parameters
         ----------
         path : str
+            Where the program file is written.
         verify : bool, default=True
+            Also write the verification report <path>.verify.json beside it, for verify_model on another machine.
         """
         return self._admit(_M_ImportedProgram_save, (path, verify), _D_M_ImportedProgram_save, _S_M_ImportedProgram_save, ())
 
@@ -41986,8 +42070,11 @@ class GraphIR(_Estimator):
         Parameters
         ----------
         buffer : int
+            The buffer's index, as a tensor's data entry names it.
         start : int
+            The first byte.
         stop : int
+            One past the last byte.
         """
         return self._admit(_M_GraphIR_data_bytes, (buffer, start, stop), _D_M_GraphIR_data_bytes, _S_M_GraphIR_data_bytes, ())
 
@@ -42333,8 +42420,7 @@ class ParallelForestPredictor(_Estimator):
     Parameters
     ----------
     estimator : estimator
-        A fitted RandomForest or ExtraTrees estimator with inference_engine='parallel_groves' in the identical
-        numeric mode (its state handle).
+        A fitted RandomForest or ExtraTrees estimator with inference_engine='parallel_groves' (its state handle).
     devices : list or tuple, default=[0, 1]
         Distinct GPU indices, at most 64.
 
@@ -42409,8 +42495,8 @@ class ParallelQueries(_Estimator):
     Parameters
     ----------
     estimator : estimator
-        A NearestNeighbors, RadiusNeighbors, KNeighborsClassifier, KNeighborsRegressor or KernelDensity in the
-        identical numeric mode (its state handle, kept alive by the holder).
+        A NearestNeighbors, RadiusNeighbors, KNeighborsClassifier, KNeighborsRegressor or KernelDensity (its state
+        handle, kept alive by the holder).
     devices : list or tuple, default=[0]
         Distinct device indices; each answers row blocks.
     rows_per_shard : int, default=128
@@ -42481,8 +42567,8 @@ class ReferenceShardedNeighbors(_Estimator):
     Parameters
     ----------
     estimator : estimator
-        A NearestNeighbors, KNeighborsClassifier or KNeighborsRegressor with algorithm='auto' or 'brute' in the
-        identical numeric mode (its state handle, kept alive by the holder).
+        A NearestNeighbors, KNeighborsClassifier or KNeighborsRegressor with algorithm='auto' or 'brute' (its state
+        handle, kept alive by the holder).
     devices : list or tuple, default=[0]
         Distinct device indices.
     reference_rows_per_shard : int or None, default=None
@@ -47447,7 +47533,7 @@ class CategoricalHMM(_Estimator):
     monitor_converged_ : scalar
         ConvergenceMonitor.converged: the gain fell below tol or the iteration limit was reached.
     monitor_ : ConvergenceMonitor
-        The fit's ConvergenceMonitor (on the C path: its three fields as attributes).
+        The fit's convergence monitor, its three fields read as attributes.
     """
 
     _NAME = 'CategoricalHMM'
@@ -47571,7 +47657,7 @@ class CategoricalHMM(_Estimator):
     monitor_history_ = _Attribute('monitor_history_', 1, -1, 'ConvergenceMonitor.history: the log-likelihoods of the last two iterations (two or fewer).')
     monitor_iter_ = _Attribute('monitor_iter_', 0, 3, 'ConvergenceMonitor.iter: iterations made.')
     monitor_converged_ = _Attribute('monitor_converged_', 0, -1, 'ConvergenceMonitor.converged: the gain fell below tol or the iteration limit was reached.')
-    monitor_ = _Compose('monitor_', (('history', 'monitor_history_', 1, -1), ('iter', 'monitor_iter_', 0, 3), ('converged', 'monitor_converged_', 0, -1)), (('tol', 'tol'), ('n_iter', 'n_iter'), ('verbose', 'verbose')), "The fit's ConvergenceMonitor (on the C path: its three fields as attributes).", 'ConvergenceMonitor')
+    monitor_ = _Compose('monitor_', (('history', 'monitor_history_', 1, -1), ('iter', 'monitor_iter_', 0, 3), ('converged', 'monitor_converged_', 0, -1)), (('tol', 'tol'), ('n_iter', 'n_iter'), ('verbose', 'verbose')), "The fit's convergence monitor, its three fields read as attributes.", 'ConvergenceMonitor')
 
 ConvergenceMonitor = _record_class('ConvergenceMonitor')
 
@@ -47661,7 +47747,7 @@ class GaussianHMM(_Estimator):
     monitor_converged_ : scalar
         ConvergenceMonitor.converged: the gain fell below tol or the iteration limit was reached.
     monitor_ : ConvergenceMonitor
-        The fit's ConvergenceMonitor (on the C path: its three fields as attributes).
+        The fit's convergence monitor, its three fields read as attributes.
     """
 
     _NAME = 'GaussianHMM'
@@ -47787,7 +47873,7 @@ class GaussianHMM(_Estimator):
     monitor_history_ = _Attribute('monitor_history_', 1, -1, 'ConvergenceMonitor.history: the log-likelihoods of the last two iterations (two or fewer).')
     monitor_iter_ = _Attribute('monitor_iter_', 0, 3, 'ConvergenceMonitor.iter: iterations made.')
     monitor_converged_ = _Attribute('monitor_converged_', 0, -1, 'ConvergenceMonitor.converged: the gain fell below tol or the iteration limit was reached.')
-    monitor_ = _Compose('monitor_', (('history', 'monitor_history_', 1, -1), ('iter', 'monitor_iter_', 0, 3), ('converged', 'monitor_converged_', 0, -1)), (('tol', 'tol'), ('n_iter', 'n_iter'), ('verbose', 'verbose')), "The fit's ConvergenceMonitor (on the C path: its three fields as attributes).", 'ConvergenceMonitor')
+    monitor_ = _Compose('monitor_', (('history', 'monitor_history_', 1, -1), ('iter', 'monitor_iter_', 0, 3), ('converged', 'monitor_converged_', 0, -1)), (('tol', 'tol'), ('n_iter', 'n_iter'), ('verbose', 'verbose')), "The fit's convergence monitor, its three fields read as attributes.", 'ConvergenceMonitor')
 
 ConvergenceMonitor = _record_class('ConvergenceMonitor')
 
@@ -53140,7 +53226,7 @@ class UnobservedComponents(_Estimator):
         Their covariances, (n_series * k_states * k_states) x nobs row-major as Python's (k_states, k_states, nobs)
         or (n_series, k_states, k_states, nobs).
     model : scalar
-        The model that was fitted (in C: the state's own handle).
+        The model that was fitted.
     """
 
     _NAME = 'UnobservedComponents'
@@ -53192,7 +53278,7 @@ class UnobservedComponents(_Estimator):
     nobs = _Attribute('nobs', 0, 3, 'The observations per series.')
     smoothed_state = _Attribute('smoothed_state', 2, -1, "The smoothed states, (n_series * k_states) x nobs row-major as Python's (k_states, nobs) or (n_series, k_states, nobs): the level, then the trend, then the seasonal states.")
     smoothed_state_cov = _Attribute('smoothed_state_cov', 2, -1, "Their covariances, (n_series * k_states * k_states) x nobs row-major as Python's (k_states, k_states, nobs) or (n_series, k_states, k_states, nobs).")
-    model = _SelfAttribute('model', "The model that was fitted (in C: the state's own handle).")
+    model = _SelfAttribute('model', 'The model that was fitted.')
 
 UnobservedComponentsResults = UnobservedComponents
 
@@ -53225,7 +53311,7 @@ class KaplanMeierFitter(_Estimator):
     ----------
     alpha : float, default=0.05
         The band covers the survival probability with level 1 - alpha (0 < alpha <= 1; checked at fit after the
-        data, as the door).
+        data).
     label : str or None, default=None
         Name of the estimate (label_; 'KM_estimate' when None), kept by the state.
     ci_transform : str, default='log-log'
@@ -53477,7 +53563,7 @@ class CoxPHFitter(_Estimator):
         The baseline hazard estimator; only 'breslow'. One of: "breslow".
     penalizer : float or array, default=0.0
         Strength of the penalty on the standardized coefficients: one non-negative number, or one per coefficient
-        (checked at fit after the data, as the door).
+        (checked at fit after the data).
     strata : array or None, default=None
         Stratum label of each training subject (each stratum has its own baseline), as an alternative to
         fit(strata=...); giving both raises ValueError.
@@ -53786,8 +53872,8 @@ class AalenJohansenFitter(_Estimator):
     Parameters
     ----------
     alpha : float, default=0.05
-        The band covers the cumulative incidence with level 1 - alpha (0 < alpha <= 1, checked after the data, as
-        the door).
+        The band covers the cumulative incidence with level 1 - alpha (0 < alpha <= 1, checked at fit after the
+        data).
     jitter_level : float, default=0.0001
         Accepted for lifelines compatibility and fixed (ties are counted at their time; nothing is moved); must be
         non-negative.
@@ -54304,7 +54390,9 @@ class WeibullAFTFitter(_Estimator):
         fit_options : dict or None, default=None
             precision (1e-7), r_precision (1e-9) and max_steps (500) of the Newton iterations.
         initial_point : array or None, default=None
-            Must be None.
+            Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then
+            the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode;
+            the identical library refuses it.
 
         Returns
         -------
@@ -54519,7 +54607,9 @@ class ExponentialAFTFitter(_Estimator):
         fit_options : dict or None, default=None
             precision, r_precision and max_steps of the Newton iterations.
         initial_point : array or None, default=None
-            Must be None.
+            Starting parameters of the Newton fit on the standardized covariates: the slopes, then the intercept;
+            None starts from the intercept at the weighted mean log duration. Served in fast mode; the identical
+            library refuses it.
 
         Returns
         -------
@@ -54734,7 +54824,9 @@ class LogNormalAFTFitter(_Estimator):
         fit_options : dict or None, default=None
             precision, r_precision and max_steps of the Newton iterations.
         initial_point : array or None, default=None
-            Must be None.
+            Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then
+            the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode;
+            the identical library refuses it.
 
         Returns
         -------
@@ -54949,7 +55041,9 @@ class LogLogisticAFTFitter(_Estimator):
         fit_options : dict or None, default=None
             precision, r_precision and max_steps of the Newton iterations.
         initial_point : array or None, default=None
-            Must be None.
+            Starting parameters of the Newton fit on the standardized covariates: the slopes, the intercept, then
+            the log scale; None starts from the intercept at the weighted mean log duration. Served in fast mode;
+            the identical library refuses it.
 
         Returns
         -------
@@ -59185,7 +59279,7 @@ class MiniBatchSparsePCA(_Estimator):
     max_iter : int, default=1000
         Maximum number of passes over the data.
     callback : None, default=None
-        Accepted; never called (the Python door never reads it).
+        Accepted and not used.
     batch_size : int, default=3
         Features per mini-batch.
     verbose : bool, default=False
@@ -63242,8 +63336,7 @@ class PolynomialCountSketch(_Estimator):
     n_components : int, default=100
         Dimension of the output feature space.
     random_state : int or None, default=None
-        Seed of the hash draws; None is seed 0 on the C path (the Python adapter draws one from NumPy's global
-        random state).
+        Seed of the hash draws; None: seed 0.
 
     Attributes
     ----------
@@ -63467,8 +63560,7 @@ class SkewedChi2Sampler(_Estimator):
     n_components : int, default=100
         Dimension of the output feature space.
     random_state : int or None, default=None
-        Seed of the random weights; None is seed 0 on the C path (the Python adapter draws one from NumPy's global
-        random state).
+        Seed of the random weights; None: seed 0.
     numeric_mode : str or None, default=None
         Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded
         library runs one of them (mojolearn_capi.column()).

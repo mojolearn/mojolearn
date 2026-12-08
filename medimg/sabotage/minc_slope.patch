@@ -1,0 +1,12 @@
+diff --git a/medimg/formats_minc.mojo b/medimg/formats_minc.mojo
+--- a/medimg/formats_minc.mojo
++++ b/medimg/formats_minc.mojo
+@@ -156,7 +156,7 @@
+     m.dmax = dmax
+     m.nscales = nscales
+     for s in range(slots):  # small-loop(the scale positions: one per slice at most)
+-        var slope = (imax[s] - imin[s]) / (dmax - dmin)
++        var slope = (imax[s] - imin[s]) / (dmax - dmin + 1.0)  # SABOTAGE minc-slope (lane hdf5): MINC's normalisation slope over a valid range one wider (read_image, read_mask, read_pairs of an integer MINC1 / MINC2 file)
+         m.slopes.append(slope)
+         m.inters.append(imin[s] - dmin * slope)
+

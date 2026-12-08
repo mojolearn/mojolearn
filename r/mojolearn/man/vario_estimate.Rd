@@ -13,12 +13,12 @@ vario_estimate(pos, field, bin_edges = NULL, sampling_size = NULL, sampling_seed
 \item{direction}{an array (F32).}
 \item{angles}{an array (F32).}
 \item{sampling_size}{Random subsampling is not available; must be None (default NULL).}
-\item{sampling_seed}{Accepted and not read (the door does not read it) (default NULL).}
+\item{sampling_seed}{Accepted and not used (default NULL).}
 \item{estimator}{'matheron' (half the mean squared difference) or 'cressie' (Cressie-Hawkins) (default "matheron").}
 \item{latlon}{Must be False (default FALSE).}
-\item{angles_tol}{Largest angle between a pair and a direction (checked by the entry: geo_vario_check_tol) (default 0.39269908169872414).}
-\item{bandwidth}{Largest distance of a pair from the direction's axis; None: none. Given goes to float word 1 (flat word 13) and the value to float 2 (flat 14): a union form's words write plain floats (p3-f1 SHARED NEED S4) (default NULL).}
-\item{no_data}{Must be NaN; non-finite field values are refused (the entry checks it: geostat/door_run.mojo geo_vario_check_no_data) (default NaN).}
+\item{angles_tol}{Largest angle between a pair and a direction (default 0.39269908169872414).}
+\item{bandwidth}{Largest distance of a pair from the direction's axis; None: none (default NULL).}
+\item{no_data}{Must be NaN; non-finite field values are refused (default NaN).}
 \item{mask}{Not available; must be None (default NULL).}
 \item{mesh_type}{Only 'unstructured' (default "unstructured").}
 \item{return_counts}{Also return the number of pairs in each bin (default FALSE).}

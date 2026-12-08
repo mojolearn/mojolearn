@@ -5,7 +5,7 @@
   "functions": [
     {
       "name": "read_image", "python": "bindings/mojolearn/adapters/medimage.py",
-      "doc": "Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).",
+      "doc": "Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).",
       "signature": ["source", "*", "slice_axis"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.medimage.functions.v1", "operation": 0, "host": "medimg/formats_entry.mojo medimage_fn_entry_v1", "device": "medimg/formats_entry.mojo medimage_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 21, "floats": 0},
@@ -15,7 +15,7 @@
       "params": [
         {"name": "source", "type": "ignored", "required": true, "default": null, "path": "read",
          "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"],
-         "stage": "construct", "value": "str|list", "doc": "A volume file (NIfTI, Analyze, MGH / MGZ, PAR/REC), or a DICOM series: a directory of its files, a list of the files, or one .dcm file."},
+         "stage": "construct", "value": "str|list", "doc": "A volume file (NIfTI, Analyze, MGH / MGZ, PAR/REC, MINC), or a DICOM series: a directory of its files, a list of the files, or one .dcm file."},
         {"name": "slice_axis", "type": "number", "default": 2, "pack": {"int": 10},
          "kind_texts": ["", "ValueError: slice_axis must be 0, 1 or 2; got {repr}", "ValueError: slice_axis must be 0, 1 or 2; got {repr}", "ValueError: slice_axis must be 0, 1 or 2; got {repr}", "ValueError: slice_axis must be 0, 1 or 2; got None"],
          "stage": "construct", "value": "int", "doc": "For a volume file, the voxel axis to take the slices along (2: the third axis). A DICOM series is always read slice by slice."}
@@ -29,7 +29,7 @@
         {"name": "orientation", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The world direction of each voxel axis ('R', 'A', 'S', ...); '' for an axis with none."},
         {"name": "slice_axis", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The voxel axis the slices were taken along; -1 for a 2-D file."},
         {"name": "format", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "'nifti' or 'dicom'."},
-        {"name": "header", "kind": "data", "dtype": "U8", "text": "uint8", "shape": "[...]", "entry": true, "doc": "The volume file's header bytes (a NIfTI header and its extensions, an Analyze or MGH header, a PAR file's text; empty for DICOM)."},
+        {"name": "header", "kind": "data", "dtype": "U8", "text": "uint8", "shape": "[...]", "entry": true, "doc": "The volume file's header bytes (a NIfTI header and its extensions, an Analyze or MGH header, a PAR file's text, the text MINC1 or MINC2 for a MINC file; empty for DICOM)."},
         {"name": "files", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The DICOM files in array order (empty for NIfTI)."},
         {"name": "order", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "hidden": true, "doc": "The voxel axes (slice, a, b) the array's axes 0, -2, -1 were taken from; empty for a 2-D file."},
         {"name": "voxel_shape", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "hidden": true, "doc": "The file's voxel shape (its first three axes)."},

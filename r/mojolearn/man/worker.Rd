@@ -22,7 +22,7 @@ worker(state = NULL, ..., shards, batches, address, name = NULL, device = 0, tra
 \item{log_path}{A file each committed event is appended to, one JSON line each (default NULL).}
 \item{checkpoint_dir}{The directory of the binary checkpoints (ckpt_<step>.blm) (default NULL).}
 \item{checkpoint_steps}{The committed steps after which a checkpoint is written (positive) (default c()).}
-\item{expected_commits}{Python's list of dicts as its JSON text (an adapter json-encodes it once, "json_text"; () / None: none): a list of \{step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme\}: a committed step that differs is refused (CrossVendorMismatch) (default NULL).}
+\item{expected_commits}{The committed steps as JSON text (None: none): a list of \{step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme\}: a committed step that differs is refused (CrossVendorMismatch) (default NULL).}
 \item{retain_gradients}{Keep each applied summed gradient in its event (total_bytes) (default FALSE).}
 \item{hash_scheme}{How committed state and gradients are hashed (default "sha256.v1").}
 \item{...}{nothing positional: the parameters after it are given by name.}

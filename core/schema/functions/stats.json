@@ -27,7 +27,7 @@
         {"name": "keepdims", "type": "number", "default": false, "pack": {"int": 9}, "kind_texts": ["", "ValueError: mannwhitneyu: `keepdims` must be one of {True, False}.", "", "ValueError: mannwhitneyu: `keepdims` must be one of {True, False}.", "ValueError: mannwhitneyu: `keepdims` must be one of {True, False}."], "min": {"value": 0, "inclusive": true, "text": "ValueError: mannwhitneyu: `keepdims` must be one of {True, False}."}, "max": {"value": 1, "inclusive": true, "text": "ValueError: mannwhitneyu: `keepdims` must be one of {True, False}."}, "stage": "fit", "value": "bool|int", "doc": "Keep the tested axis as a dimension of length one (the result fields' shapes)."}
       ],
       "outputs": [
-        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The U statistic of x per feature (a rank-0 field for one feature, else the door's shape)."},
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The U statistic of x per feature (a scalar for one feature, else one value per feature)."},
         {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value for the chosen alternative."},
         {"name": "zstatistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The standardized statistic; present with method='asymptotic' only."}
       ],

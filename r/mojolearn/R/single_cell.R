@@ -56,30 +56,21 @@
   invisible(NULL)
 }
 
-# The largest assay (genes x cells values) made dense here. A dense copy of a sparse assay takes 8 bytes per value,
-# and the transpose a second copy of the same size; the default, 5e7 values, is about 0.8 GB at the peak.
+# The largest assay (genes x cells values) the core makes dense for a method that takes dense X only (the default,
+# 5e7 values, is about 0.4 GB).
 .sce_densify_limit <- function() getOption("mojolearn.densify_limit", 5e7)
 
 # An assay (genes x cells) as the package's samples x features matrix (cells x genes), dimnames carried. A base R
-# matrix is transposed once. Anything else (a Matrix dgCMatrix, a DelayedArray, ...) is made dense with as.matrix()
-# first, only up to .sce_densify_limit() values: the core's C interface takes dense matrices only today (r/README.md
-# "What is copied at the boundary"; R/model.R `.check_x`), and a silent dense copy of a large sparse assay can take
-# all of the machine's memory.
+# matrix is transposed once. A sparse Matrix assay stays sparse (its transpose, Matrix's t()) and is tagged
+# "mojolearn_densify": ABI 14 (row 34; lane adapters2) the CORE makes it dense for a method that takes dense X only,
+# up to .sce_densify_limit() values, and refuses a larger one in its words (MOJOLEARN_SPARSE_DENSIFY, the glue's
+# ml_sparse); R makes no dense copy. Anything else (a DelayedArray, ...) is made a Matrix sparse matrix first.
 .sce_cells_by_genes <- function(fn, a, assay) {
   if (is.matrix(a)) return(t(a))
-  n <- as.double(nrow(a)) * as.double(ncol(a))
-  limit <- .sce_densify_limit()
-  if (n > limit) {
-    stop(sprintf(paste0(
-      "%s(): assay '%s' is a %s of %d genes x %d cells (%.4g values). The package takes dense matrices only, ",
-      "and a dense copy would need about %.1f GB, above the limit of %.4g values (options(mojolearn.densify_limit)). ",
-      "Subset the genes first (x[genes, ], or subset_row = genes in sce_reduce()), or make the assay dense ",
-      "yourself (assay(x, \"%s\") <- as.matrix(assay(x, \"%s\"))), or raise the limit with ",
-      "options(mojolearn.densify_limit = %.4g)."),
-      fn, assay, paste(class(a), collapse = "/"), nrow(a), ncol(a), n, 2 * 8 * n / 1e9, limit, assay, assay, n),
-      call. = FALSE)
-  }
-  t(as.matrix(a))
+  if (!methods::is(a, "sparseMatrix")) a <- methods::as(a, "CsparseMatrix")
+  out <- Matrix::t(a)
+  attr(out, "mojolearn_densify") <- as.double(.sce_densify_limit())
+  out
 }
 
 # The samples x features matrix a function works on: the reduced dimension `dimred` (cells x components, as

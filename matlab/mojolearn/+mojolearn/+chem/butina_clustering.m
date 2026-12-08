@@ -3,9 +3,9 @@ function varargout = butina_clustering(varargin)
 %   [members, offsets] = mojolearn.chem.butina_clustering(fingerprints, dist_thresh, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     fingerprints: an array (labels/U8).
-%     dist_thresh: Largest distance between neighbours, from 0 to 1 (checked by the entry) (float|int|bool|str, required).
-%     reordering: Only False is supported (refused in the door's words by the entry) (bool|int, default false).
-%     metric: 'tanimoto', 'jaccard' or 'minmax' (lent as text; the entry reads it with neighbors/fp_run.mojo fp_metric_word) (str, default "tanimoto").
+%     dist_thresh: Largest distance between neighbours, from 0 to 1 (float|int|bool|str, required).
+%     reordering: Only False is supported; True is refused (bool|int, default false).
+%     metric: The similarity: 'tanimoto', 'jaccard' or 'minmax' (str, default "tanimoto").
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: members, offsets
 %

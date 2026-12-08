@@ -1,0 +1,12 @@
+diff --git a/neighbors/impl/distance/detail/distance_ops.mojo b/neighbors/impl/distance/detail/distance_ops.mojo
+--- a/neighbors/impl/distance/detail/distance_ops.mojo
++++ b/neighbors/impl/distance/detail/distance_ops.mojo
+@@ -773,7 +773,7 @@
+             Float64(x.unsafe_load(i * k + f)) - Float64(y.unsafe_load(j * k + f))
+         )
+         acc += d**p
+-    return Float32(acc ** (Float64(1.0) / p))
++    return Float32(acc ** p)  # SABOTAGE fk2-lp-f64-root (lane fast-kernels2, 2026-12-07): the outer root raised to p instead of 1/p
+
+
+ def metric_distance_kernel(

@@ -1,0 +1,12 @@
+diff --git a/core/hdf5_data.mojo b/core/hdf5_data.mojo
+--- a/core/hdf5_data.mojo
++++ b/core/hdf5_data.mojo
+@@ -523,7 +523,7 @@
+     var n = nbytes // size
+     for b in range(size):  # small-loop(the element's bytes)
+         for i in range(n):
+-            d[i * size + b] = s[b * n + i]
++            d[i * size + b] = s[i * size + b]  # SABOTAGE hdf5-unshuffle (lane hdf5): the shuffle filter is not undone (every shuffled chunk: read_h5ad, MINC2 read_image)
+     for r in range(n * size, nbytes):  # small-loop(the trailing bytes)
+         d[r] = s[r]
+

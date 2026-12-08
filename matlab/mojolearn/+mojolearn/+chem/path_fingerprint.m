@@ -3,11 +3,11 @@ function varargout = path_fingerprint(varargin)
 %   [fingerprints, counts] = mojolearn.chem.path_fingerprint(molecules, min_path, max_path, fp_size, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     molecules: an array (text).
-%     min_path: Shortest path, in bonds (checked by the entry with max_path: chem_check_paths) (int, default 1).
+%     min_path: Shortest path, in bonds, at most max_path (int, default 1).
 %     max_path: Longest path, in bonds (at most 16) (int, default 7).
-%     fp_size: Number of bits, a multiple of 8 up to 2^24 (checked by the entry) (int, default 2048).
+%     fp_size: Number of bits, a multiple of 8 up to 2^24 (int, default 2048).
 %     count: Return the counts per bit (uint32 words) instead of the packed bits (bool|int, default false).
-%     branched_paths: Only False (linear paths) is supported (refused in the door's words by the entry) (bool|int, default false).
+%     branched_paths: Only False (linear paths) is supported; True is refused (bool|int, default false).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: fingerprints, counts
 %
