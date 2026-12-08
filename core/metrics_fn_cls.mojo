@@ -79,6 +79,9 @@ comptime _FA_RUB_DICT = 16
 comptime _FA_RUB_KEYS = 17
 comptime _FI_RUB_COUNT = 16
 comptime _FI_RUB_KEYS = 17
+#: precision_recall_fscore_support's warn_for given as an int (1), a float (2) or a bool (3): its union's own pack,
+#: int 6 (FI_CAP0, unread by FN_PRFS; lane parity-main G01)
+comptime _FI_WARN_FOR_KIND = 6
 
 
 struct _Head(Movable):
@@ -257,6 +260,19 @@ def _prf_warn(bad: Int, which: Int, mut res: FnOut):
             res.notice(FN_NOTICE_UNDEFINED_METRIC, names[i] + _ILL_TAIL)
 
 
+def _warn_for_kind(q: FnWords) raises:
+    """warn_for given as an int, a float or a bool (metrics.json marks its kind 1 / 2 / 3 in int 6, its own unread
+    pack; lane parity-main G01): origin/main's `py_contains(warn_for, name)` (metrics_exp_cls_door.mojo:232) raised
+    Python's words at the first warning due; the caller calls this only when one is due. Once per call."""
+    var kind = q[_FI_WARN_FOR_KIND]
+    if kind == 1:
+        raise Error("TypeError: argument of type 'int' is not iterable")
+    if kind == 2:
+        raise Error("TypeError: argument of type 'float' is not iterable")
+    if kind == 3:
+        raise Error("TypeError: argument of type 'bool' is not iterable")
+
+
 def _warn_for(a: FnWords, q: FnWords) -> Int:
     """`py_contains(warn_for, name)` for 'precision' (bit 1), 'recall' (2), 'f-score' (4) (metrics_exp_cls_door.mojo
     :239) over warn_for's lent text (FA_WARN_FOR, its bytes in FI_CAP1): a list of str (MOJOLEARN_VALUE_TEXTS: its
@@ -333,6 +349,8 @@ def _prfs(a: FnWords, q: FnWords, f: FnFloats, fbeta_only: Bool) raises -> Int:
     _run(a, q, CLS_PRFS, t, p, pair.w, order.count(), k, _epi_avg(avg), zd, _fmode(fb), fb * fb, 0, head, a0, a1, a2,
          a3)
     if fn_zd_warns(f):
+        if not fbeta_only and (head.i32(0) & 7) != 0:
+            _warn_for_kind(q)
         # warn_for: fbeta_score's ("f-score",); precision_recall_fscore_support's given one (`_warn_for`)
         _prf_warn(head.i32(0), 4 if fbeta_only else _warn_for(a, q), res)
     if avg != FN_AVG_NONE:
