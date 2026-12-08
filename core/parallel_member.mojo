@@ -125,6 +125,12 @@ comptime PAR_BLOCK_ESTIMATORS = MEMBER_BLOCK_FAMILY + 4
 #: lane p1b2: radius_neighbors' row starts (int32, n_queries + 1) and DistributedIVFIndex's `n_candidates_` (int32)
 comptime PAR_BLOCK_INDPTR = MEMBER_BLOCK_FAMILY + 5
 comptime PAR_BLOCK_CANDIDATES = MEMBER_BLOCK_FAMILY + 6
+#: lane parity-main G02: DistributedIVFIndex's search words as origin/main's holder mirrored them on the instance
+#: (bindings/parallel_shard_native_door.mojo `_ivf_from_index`: n_features_in_, n_neighbors, metric_code_): float64
+#: [n_features, n_neighbors, metric code], set once by from_index; and its `devices` (the NEW words' device indices,
+#: int64)
+comptime PAR_BLOCK_IVF_WORDS = MEMBER_BLOCK_FAMILY + 7
+comptime PAR_BLOCK_DEVICES = MEMBER_BLOCK_FAMILY + 8
 
 #: ParallelQueries.query (core/schema/parallel.json: op PREDICT, query PAR_QUERY_QUERY); its option words: [0] the
 #: method code (0 the estimator's first method, 1 kneighbors, 2 radius_neighbors, 3 predict, 4 predict_proba,
@@ -215,6 +221,7 @@ struct ParallelHolder(Movable):
     var metric: Int
     var k: Int
     var n_probes: Int
+    var ivf_words: List[Float64]  # PAR_BLOCK_IVF_WORDS: [n_features, n_neighbors, metric], set by from_index
 
     def __init__(out self, kind: Int, width: Int, ref_width: Int, var devices: List[Int]):
         self.kind = kind
@@ -243,6 +250,7 @@ struct ParallelHolder(Movable):
         self.metric = 0
         self.k = 0
         self.n_probes = 0
+        self.ivf_words = List[Float64]()
 
 
 comptime _HolderPtr = MutPointer[ParallelHolder, MutUntrackedOrigin]
@@ -1013,6 +1021,9 @@ def _ivf_shard(holder: _HolderPtr, entry: MemberStatePtr) raises:
     holder[].n_features = dim
     holder[].n_lists = n_lists
     holder[].metric = metric
+    # once per construction: the three search words origin/main's holder mirrored on the instance
+    var words: List[Float64] = [Float64(dim), Float64(holder[].k), Float64(metric)]
+    holder[].ivf_words = words^
     holder[].ivf_plan = entry[].plan.copy()
     var parts = ivf_parts_count(len(holder[].devices), n)
     var l1 = n_lists + 1
@@ -1262,6 +1273,16 @@ def _export(holder: _HolderPtr, call: _CallPtr) raises:
     if block == PAR_BLOCK_INDPTR:
         call[].dst = MemberMatrix(Int(holder[].indptr.data.unsafe_ptr()), holder[].indptr.rows,
                                   holder[].indptr.cols, holder[].indptr.dtype)
+        return
+    if block == PAR_BLOCK_IVF_WORDS:
+        # lane parity-main G02: n_features_in_ / n_neighbors / metric_code_ of a DistributedIVFIndex (a view, no copy)
+        if holder[].kind != PAR_KIND_IVF or len(holder[].ivf_words) != 3:
+            raise Error("AttributeError: '" + _kind_name(holder[].kind) + "' object has no attribute 'n_features_in_'")
+        call[].dst = MemberMatrix(Int(holder[].ivf_words.unsafe_ptr()), 1, 3, MEMBER_F64)
+        return
+    if block == PAR_BLOCK_DEVICES:
+        # the device indices (Int words: int64 on every 64-bit target), a view of the holder's own list
+        call[].dst = MemberMatrix(Int(holder[].devices.unsafe_ptr()), 1, len(holder[].devices), MEMBER_I64)
         return
     raise Error("ValueError: mojolearn core: " + _kind_name(holder[].kind) + " has no block " + String(block))
 
