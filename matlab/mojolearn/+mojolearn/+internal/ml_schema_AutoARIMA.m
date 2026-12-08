@@ -14,7 +14,6 @@ s.readings = {'', ''};
 s.attributes = {'d_', 'order_', 'ic_', 'models'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
-s.nones = cell(1, 0);
 s.as_names = cell(1, 0);
 s.as_dtypes = zeros(1, 0);
 s.compose_names = cell(1, 0);
@@ -24,8 +23,6 @@ s.text_forms = cell(1, 0);
 s.raggeds = cell(1, 0);
 s.dict_names = cell(1, 0);
 s.dict_keys = {};
-s.sentinel_names = cell(1, 0);
-s.sentinels = zeros(1, 0);
 s.compose_specs = {};
 s.held_param = '';
 s.held_method = '';
@@ -40,8 +37,8 @@ s.method_info = cell(1, 4);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'s', 'd', 'D', 'p', 'q', 'P', 'Q', 'fit_intercept', 'ic', 'test', 'seasonal_test', 'h', 'maxiter', 'method', ...
     'truncate'}}, 'param_types', {{'int|None', 'int|list', 'int|list', 'int|list', 'int|list', 'int|list', 'int|list', 'bool|str|list', 'str', ...
     'str', 'str', 'float', 'int', 'str', 'int'}}, 'positional', {{'s', 'd', 'D', 'p', 'q', 'P', 'Q', 'fit_intercept', 'ic', 'test', 'seasonal_test', 'h', 'maxiter', 'method', ...
-    'truncate'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'h', 'maxiter', 'method', 'truncate'}}, 'param_types', {{'float', 'int', 'str', 'int'}}, 'positional', {{'h', 'maxiter', 'method', 'truncate'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'start', 'end', 'level'}}, 'param_types', {{'int', 'int|None', 'None'}}, 'positional', {{'start', 'end', 'level'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'nsteps', 'level'}}, 'param_types', {{'int', 'None'}}, 'positional', {{'nsteps', 'level'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+    'truncate'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'h', 'maxiter', 'method', 'truncate'}}, 'param_types', {{'float', 'int', 'str', 'int'}}, 'positional', {{'h', 'maxiter', 'method', 'truncate'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'start', 'end', 'level'}}, 'param_types', {{'int', 'int|None', 'None'}}, 'positional', {{'start', 'end', 'level'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'nsteps', 'level'}}, 'param_types', {{'int', 'None'}}, 'positional', {{'nsteps', 'level'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

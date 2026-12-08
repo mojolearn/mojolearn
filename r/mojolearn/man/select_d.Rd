@@ -10,7 +10,7 @@ select_d(y, D = 0, s = 0, d_max = NULL, pval_threshold = 0.05, ..., device = NUL
 \item{y}{an array (F32).}
 \item{D}{Seasonal differencing applied before the test (default 0).}
 \item{s}{Seasonal period (default 0).}
-\item{d_max}{Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D (checked by the entry, in the door's words) (default NULL).}
+\item{d_max}{Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D (default NULL).}
 \item{pval_threshold}{Significance level of the KPSS test (default 0.05).}
 \item{device}{Where the computation runs: None uses this library's device; another column's device is refused naming the library that serves it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

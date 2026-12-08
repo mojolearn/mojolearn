@@ -15,7 +15,6 @@ s.attributes = {'k_cache', 'v_cache', 'batch_size', 'cached_tokens', 'max_tokens
     'capacity'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
-s.nones = cell(1, 0);
 s.as_names = {'batch_size', 'cached_tokens', 'max_tokens', 'n_kv_heads', 'head_dim', 'window', 'capacity'};
 s.as_dtypes = [3, 3, 3, 3, 3, 3, 3];
 s.compose_names = cell(1, 0);
@@ -25,8 +24,6 @@ s.text_forms = cell(1, 0);
 s.raggeds = cell(1, 0);
 s.dict_names = cell(1, 0);
 s.dict_keys = {};
-s.sentinel_names = cell(1, 0);
-s.sentinels = zeros(1, 0);
 s.compose_specs = {};
 s.held_param = '';
 s.held_method = '';
@@ -38,6 +35,6 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'keys', 'values'};
 s.method_info = cell(1, 2);
-s.method_info{1} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

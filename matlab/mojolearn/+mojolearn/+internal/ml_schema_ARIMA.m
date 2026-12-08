@@ -15,7 +15,6 @@ s.attributes = {'params_', 'x_', 'x0_', 'llf_', 'n_iter_', 'retcode_', 'aic_', '
     'complexity_', 'fx_', 'mu_', 'beta_', 'ar_', 'ma_', 'sar_', 'sma_', 'sigma2_', 'k_', 'input_copied_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
-s.nones = cell(1, 0);
 s.as_names = {'k_'};
 s.as_dtypes = [3];
 s.compose_names = cell(1, 0);
@@ -25,8 +24,6 @@ s.text_forms = cell(1, 0);
 s.raggeds = cell(1, 0);
 s.dict_names = cell(1, 0);
 s.dict_keys = {};
-s.sentinel_names = cell(1, 0);
-s.sentinels = zeros(1, 0);
 s.compose_specs = {};
 s.held_param = '';
 s.held_method = '';
@@ -38,7 +35,7 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'fit', 'forecast', 'predict'};
 s.method_info = cell(1, 3);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'exog'}}, 'param_types', {{'array'}}, 'positional', {{'y', 'exog'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'steps', 'exog'}}, 'param_types', {{'int', 'array'}}, 'positional', {{'steps', 'exog'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'start', 'end', 'exog'}}, 'param_types', {{'int', 'int|None', 'array'}}, 'positional', {{'start', 'end', 'exog'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'exog'}}, 'param_types', {{'array'}}, 'positional', {{'y', 'exog'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'steps', 'exog'}}, 'param_types', {{'int', 'array'}}, 'positional', {{'steps', 'exog'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'start', 'end', 'exog'}}, 'param_types', {{'int', 'int|None', 'array'}}, 'positional', {{'start', 'end', 'exog'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

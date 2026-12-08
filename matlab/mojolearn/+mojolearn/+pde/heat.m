@@ -7,9 +7,9 @@ function varargout = heat(varargin)
 %     dt: The time step, finite and > 0 (float, required).
 %     steps: The number of time steps, >= 0 (int, required).
 %     dx: The grid spacing: one number, or one per axis (each finite and > 0) (float|tuple|list, default 1.0).
-%     bc: 'periodic', 'dirichlet' or 'neumann' (read by the entry: pde/pde_run.mojo pde_bc_code) (str, default "periodic").
+%     bc: The boundary condition: 'periodic', 'dirichlet' or 'neumann' (str, default "periodic").
 %     bc_value: The Dirichlet value, finite (float, default 0.0).
-%     method: 'explicit', 'jacobi' or 'cg' (pde/pde_run.mojo pde_heat_scheme) (str, default "explicit").
+%     method: The time scheme: 'explicit', 'jacobi' or 'cg' (str, default "explicit").
 %     iterations: The implicit methods' iterations per step, >= 1 (int, default 20).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: u

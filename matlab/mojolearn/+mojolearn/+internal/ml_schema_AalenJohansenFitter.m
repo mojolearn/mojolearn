@@ -15,7 +15,6 @@ s.attributes = {'timeline_', 'timeline', 'cumulative_density_', 'variance_', 'co
     'event_table', 'event_of_interest_', 'alpha_', 'n_samples_', 'label_', 'ci_labels_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
-s.nones = cell(1, 0);
 s.as_names = {'event_of_interest_', 'n_samples_'};
 s.as_dtypes = [3, 3];
 s.compose_names = cell(1, 0);
@@ -25,8 +24,6 @@ s.text_forms = cell(1, 0);
 s.raggeds = cell(1, 0);
 s.dict_names = cell(1, 0);
 s.dict_keys = {};
-s.sentinel_names = cell(1, 0);
-s.sentinels = zeros(1, 0);
 s.compose_specs = {};
 s.held_param = '';
 s.held_method = '';
@@ -38,6 +35,6 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'fit', 'cumulative_density_at_times'};
 s.method_info = cell(1, 2);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'event_observed', 'event_of_interest', 'timeline', 'entry', 'label', 'alpha', 'ci_labels', 'weights'}}, 'param_types', {{'array', 'int', 'array|None', 'array|None', 'str|None', 'float|None', 'tuple|None', 'array|None'}}, 'positional', {{'y', 'event_observed', 'event_of_interest', 'timeline', 'entry', 'label', 'alpha', 'ci_labels', 'weights'}}, 'y_cols', 1, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'label'}}, 'param_types', {{'str|None'}}, 'positional', {{'X', 'label'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'event_observed', 'event_of_interest', 'timeline', 'entry', 'label', 'alpha', 'ci_labels', 'weights'}}, 'param_types', {{'array', 'int', 'array|None', 'array|None', 'str|None', 'float|None', 'tuple|None', 'array|None'}}, 'positional', {{'y', 'event_observed', 'event_of_interest', 'timeline', 'entry', 'label', 'alpha', 'ci_labels', 'weights'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'label'}}, 'param_types', {{'str|None'}}, 'positional', {{'X', 'label'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

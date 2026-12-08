@@ -7,8 +7,8 @@ function varargout = standard_bins(varargin)
 %     latlon: Must be False (bool, default false).
 %     mesh_type: Only 'unstructured' (str, default "unstructured").
 %     field_shape: Must be None (tuple|None, default null).
-%     max_dist: Largest edge; None is a third of the diagonal of the points' bounding box. Given goes to float word 4 (flat 16), the value to float 5 (flat 17); checked by the entry (geo_bins_check_max_dist) (float|int|None, default null).
-%     bin_no: Number of bins (Python's int() of the value); None is GSTools' Sturges rule ceil(2 log2(n_points) + 1). Checked by the entry (geo_bins_check_bin_no) (int|float|bool|str|None, default null).
+%     max_dist: Largest edge; None is a third of the diagonal of the points' bounding box (float|int|None, default null).
+%     bin_no: Number of bins (the value truncated to an integer); None is GSTools' Sturges rule ceil(2 log2(n_points) + 1) (int|float|bool|str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: edges
 %

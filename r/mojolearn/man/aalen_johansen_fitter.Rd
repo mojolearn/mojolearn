@@ -7,7 +7,7 @@
 aalen_johansen_fitter(alpha = 0.05, jitter_level = 0.0001, seed = NULL, calculate_variance = TRUE, ..., device = NULL)
 }
 \arguments{
-\item{alpha}{The band covers the cumulative incidence with level 1 - alpha (0 < alpha <= 1, checked after the data, as the door) (default 0.05).}
+\item{alpha}{The band covers the cumulative incidence with level 1 - alpha (0 < alpha <= 1, checked at fit after the data) (default 0.05).}
 \item{jitter_level}{Accepted for lifelines compatibility and fixed (ties are counted at their time; nothing is moved); must be non-negative (default 0.0001).}
 \item{seed}{Accepted for lifelines compatibility and fixed: nothing is drawn (default NULL).}
 \item{calculate_variance}{Compute variance_ and confidence_interval_ (empty arrays when False: Python then has no such attributes) (default TRUE).}

@@ -9,10 +9,10 @@ causal_lm(plan, weights, ..., weight_format = "float32", max_positions = NULL, d
 \arguments{
 \item{plan}{What the model assembles from (models.plan_for's answer as a ModelPlan, or one built from its fields) (required).}
 \item{weights}{The weights by checkpoint name: the arrays of load_state_dict, in the plan's checkpoint_names() order, float32 (required).}
-\item{weight_format}{'float32', 'bfloat16' or 'int8': the projection weights packed in that format (bf16 bits, or int8 codes with row exponents) and computed with as their unpacked float32 values; any other word is refused in the door's words (default "float32").}
+\item{weight_format}{'float32', 'bfloat16' or 'int8': the projection weights packed in that format (bf16 bits, or int8 codes with row exponents) and computed with as their unpacked float32 values; any other word is refused (default "float32").}
 \item{max_positions}{The position limit; None: the config's max_position_embeddings capped at 8192 for a transformer, no limit for a Mamba model (default NULL).}
 \item{device}{None (or 'auto'): this library's column; another column's device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
-\item{numeric_profile}{The number format of the matrix products: None, the inference default ('fixed15_v1' for a transformer model, 'fp32_v1' for a Mamba model); 'fixed15_v1' (int15 products; a transformer model only); 'fp32_v1' (every product in float32); a dict sets single parts over a preset, for example \{'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'\} (parts q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, lm_head, attn_scores, attn_context; read by core/numeric_profile_spec.mojo). The model's numeric_profile attribute reports the canonical form (default NULL).}
+\item{numeric_profile}{The number format of the matrix products: None, the inference default ('fixed15_v1' for a transformer model, 'fp32_v1' for a Mamba model); 'fixed15_v1' (int15 products; a transformer model only); 'fp32_v1' (every product in float32); a dict sets single parts over a preset, for example \{'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'\} (parts q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, lm_head, attn_scores, attn_context). The model's numeric_profile attribute reports the canonical form (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

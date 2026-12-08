@@ -16,7 +16,6 @@ s.readings = {'estimator', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'last_state'};
 s.lists = {'last_state'};
 s.states = cell(1, 0);
-s.nones = cell(1, 0);
 s.as_names = cell(1, 0);
 s.as_dtypes = zeros(1, 0);
 s.compose_names = cell(1, 0);
@@ -26,8 +25,6 @@ s.text_forms = cell(1, 0);
 s.raggeds = cell(1, 0);
 s.dict_names = cell(1, 0);
 s.dict_keys = {};
-s.sentinel_names = cell(1, 0);
-s.sentinels = zeros(1, 0);
 s.compose_specs = {};
 s.held_param = '';
 s.held_method = '';
@@ -39,9 +36,9 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'fit', 'get_samples', 'get_extra_fields', 'summary'};
 s.method_info = cell(1, 4);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'rng_key', 'extra_fields', 'init_params'}}, 'param_types', {{'int', 'tuple|list|str', 'array|list|float|int|None'}}, 'positional', {{'rng_key'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{2} = struct('call', 'result', 'outputs', {{'x', 'coef', 'intercept', 'sigma', 'mu', 'tau', 'theta', 'eta', 'theta_0', 'theta_1', 'theta_2', 'theta_3'}}, 'param_names', {{'group_by_chain'}}, 'param_types', {{'bool'}}, 'positional', {{'group_by_chain'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {{'accept_prob', 'potential_energy', 'diverging', 'num_steps', 'tree_depth'}}, 'param_names', {{'group_by_chain'}}, 'param_types', {{'bool'}}, 'positional', {{'group_by_chain'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'rng_key', 'extra_fields', 'init_params'}}, 'param_types', {{'int', 'tuple|list|str', 'array|list|float|int|None'}}, 'positional', {{'rng_key'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', 'result', 'outputs', {{'x', 'coef', 'intercept', 'sigma', 'mu', 'tau', 'theta', 'eta', 'theta_0', 'theta_1', 'theta_2', 'theta_3'}}, 'param_names', {{'group_by_chain'}}, 'param_types', {{'bool'}}, 'positional', {{'group_by_chain'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {{'accept_prob', 'potential_energy', 'diverging', 'num_steps', 'tree_depth'}}, 'param_names', {{'group_by_chain'}}, 'param_types', {{'bool'}}, 'positional', {{'group_by_chain'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{4} = struct('call', 'result', 'outputs', {{'x__mean', 'x__sd', 'x__mcse_mean', 'x__mcse_sd', 'x__ess_bulk', 'x__ess_tail', 'x__r_hat', 'coef__mean', ...
     'coef__sd', 'coef__mcse_mean', 'coef__mcse_sd', 'coef__ess_bulk', 'coef__ess_tail', 'coef__r_hat', ...
     'intercept__mean', 'intercept__sd', 'intercept__mcse_mean', 'intercept__mcse_sd', 'intercept__ess_bulk', ...
@@ -56,5 +53,5 @@ s.method_info{4} = struct('call', 'result', 'outputs', {{'x__mean', 'x__sd', 'x_
     'theta_1__ess_bulk', 'theta_1__ess_tail', 'theta_1__r_hat', 'theta_2__mean', 'theta_2__sd', ...
     'theta_2__mcse_mean', 'theta_2__mcse_sd', 'theta_2__ess_bulk', 'theta_2__ess_tail', 'theta_2__r_hat', ...
     'theta_3__mean', 'theta_3__sd', 'theta_3__mcse_mean', 'theta_3__mcse_sd', 'theta_3__ess_bulk', ...
-    'theta_3__ess_tail', 'theta_3__r_hat'}}, 'param_names', {{'var_names'}}, 'param_types', {{'list|tuple|str|None'}}, 'positional', {{'var_names'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', true, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+    'theta_3__ess_tail', 'theta_3__r_hat'}}, 'param_names', {{'var_names'}}, 'param_types', {{'list|tuple|str|None'}}, 'positional', {{'var_names'}}, 'result_object', {cell(1, 0)}, 'nested', true, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

@@ -5,7 +5,7 @@ function varargout = transform_scaler(varargin)
 %     X: an array (F32).
 %     estimator: A fitted StandardScaler or MinMaxScaler made by name (its state handle) (estimator, required).
 %     devices: Distinct device indices: row block r on device r mod len(devices) (list|tuple, default [0]).
-%     columns_per_shard: Admitted as Python admits it; the C library cuts the work by rows (every element's answer is the same either way) (int, default 16).
+%     columns_per_shard: Accepted for compatibility; the work is split by rows, and every element's answer is the same either way (int, default 16).
 %     inverse: Run inverse_transform instead of transform (bool, default false).
 %   Outputs, in this order: value
 %

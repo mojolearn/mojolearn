@@ -6,7 +6,7 @@ classdef CoxPHFitter < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     baseline_estimation_method: The baseline hazard estimator; only 'breslow' (str, default "breslow").
-%     penalizer: Strength of the penalty on the standardized coefficients: one non-negative number, or one per coefficient (checked at fit after the data, as the door) (float|array, default 0.0).
+%     penalizer: Strength of the penalty on the standardized coefficients: one non-negative number, or one per coefficient (checked at fit after the data) (float|array, default 0.0).
 %     strata: Stratum label of each training subject (each stratum has its own baseline), as an alternative to fit(strata=...); giving both raises ValueError (array|None, default null).
 %     l1_ratio: Share of the penalty that is the L1 term (elastic net); 0 is ridge (float, default 0.0).
 %     n_baseline_knots: Must be None (spline baseline) (int|None, default null).

@@ -18,7 +18,6 @@ s.attributes = {'params', 'param_names', 'llf', 'aic', 'bic', 'nobs_effective', 
     'smoothed_state_cov', 'model'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
-s.nones = cell(1, 0);
 s.as_names = {'nobs'};
 s.as_dtypes = [3];
 s.compose_names = cell(1, 0);
@@ -28,8 +27,6 @@ s.text_forms = cell(1, 0);
 s.raggeds = cell(1, 0);
 s.dict_names = cell(1, 0);
 s.dict_keys = {};
-s.sentinel_names = cell(1, 0);
-s.sentinels = zeros(1, 0);
 s.compose_specs = {};
 s.held_param = '';
 s.held_method = '';
@@ -41,5 +38,5 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'fit'};
 s.method_info = cell(1, 1);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'start_params', 'method', 'maxiter', 'disp', 'callback'}}, 'param_types', {{'array|None', 'str', 'int', 'bool', 'None'}}, 'positional', {{'start_params', 'method', 'maxiter', 'disp', 'callback'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'start_params', 'method', 'maxiter', 'disp', 'callback'}}, 'param_types', {{'array|None', 'str', 'int', 'bool', 'None'}}, 'positional', {{'start_params', 'method', 'maxiter', 'disp', 'callback'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

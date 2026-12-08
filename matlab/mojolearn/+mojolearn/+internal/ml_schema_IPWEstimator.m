@@ -15,7 +15,6 @@ s.attributes = {'effect_', 'stderr_', 'pvalue_', 'mu1_', 'mu0_', 'n_kept_', 'n_i
     'conf_int_', 'trim_bounds_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
-s.nones = cell(1, 0);
 s.as_names = {'n_kept_', 'n_iter_'};
 s.as_dtypes = [3, 3];
 s.compose_names = cell(1, 0);
@@ -25,8 +24,6 @@ s.text_forms = cell(1, 0);
 s.raggeds = cell(1, 0);
 s.dict_names = cell(1, 0);
 s.dict_keys = {};
-s.sentinel_names = cell(1, 0);
-s.sentinels = zeros(1, 0);
 s.compose_specs = {};
 s.held_param = '';
 s.held_method = '';
@@ -38,7 +35,7 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'fit', 'estimate_ate', 'conf_int'};
 s.method_info = cell(1, 3);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'treatment', 'p'}}, 'param_types', {{'array|list', 'array|list|None'}}, 'positional', {{'X', 'treatment', 'y', 'p'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{2} = struct('call', 'result', 'outputs', {{'effect', 'lower', 'upper'}}, 'param_names', {{'treatment', 'p'}}, 'param_types', {{'array|list', 'array|list|None'}}, 'positional', {{'X', 'treatment', 'y', 'p'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {{'lower', 'upper'}}, 'param_names', {{'alpha'}}, 'param_types', {{'float'}}, 'positional', {{'alpha'}}, 'y_cols', 0, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'treatment', 'p'}}, 'param_types', {{'array|list', 'array|list|None'}}, 'positional', {{'X', 'treatment', 'y', 'p'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', 'result', 'outputs', {{'effect', 'lower', 'upper'}}, 'param_names', {{'treatment', 'p'}}, 'param_types', {{'array|list', 'array|list|None'}}, 'positional', {{'X', 'treatment', 'y', 'p'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {{'lower', 'upper'}}, 'param_names', {{'alpha'}}, 'param_types', {{'float'}}, 'positional', {{'alpha'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

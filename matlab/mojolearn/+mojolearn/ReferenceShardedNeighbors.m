@@ -5,7 +5,7 @@ classdef ReferenceShardedNeighbors < mojolearn.Model
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
-%     estimator: A NearestNeighbors, KNeighborsClassifier or KNeighborsRegressor with algorithm='auto' or 'brute' in the identical numeric mode (its state handle, kept alive by the holder) (estimator, required).
+%     estimator: A NearestNeighbors, KNeighborsClassifier or KNeighborsRegressor with algorithm='auto' or 'brute' (its state handle, kept alive by the holder) (estimator, required).
 %     devices: Distinct device indices (list|tuple, default [0]).
 %     reference_rows_per_shard: Fitted (reference) rows per block; None splits them evenly over the devices. Each device holds only its blocks (int|None, default null).
 %     query_rows_per_shard: Number of query rows answered per block (int, default 128).

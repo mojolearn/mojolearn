@@ -3,7 +3,7 @@ function varargout = transform_umap(varargin)
 %   [value] = mojolearn.parallel_graph.transform_umap(estimator, X, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32).
-%     estimator: A UMAP fitted in the identical numeric mode (its state handle) (estimator, required).
+%     estimator: A fitted UMAP (its state handle) (estimator, required).
 %     devices: Distinct GPU indices of this library's column (list|tuple, default [0]).
 %   Outputs, in this order: value
 %

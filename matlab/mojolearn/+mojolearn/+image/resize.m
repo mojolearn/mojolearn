@@ -10,10 +10,10 @@ function varargout = resize(varargin)
 %     clip: Clip the output to the input's range (bool, default true).
 %     preserve_range: Keep an integer image's values instead of scaling them to [0, 1] or [-1, 1] (bool, default false).
 %     anti_aliasing: Gaussian smoothing before downsampling (None: when an axis shrinks, unless an integer image with order 0); a number is read by its truth (bool|None, default null).
-%     anti_aliasing_sigma: The Gaussian's standard deviation, one or one per axis (None: max(0, (factor - 1) / 2)); read, and a str / bool refused, only when anti-aliasing applies (the door's order) (int|float|list|tuple|None, default null).
+%     anti_aliasing_sigma: The Gaussian's standard deviation, one or one per axis (None: max(0, (factor - 1) / 2)); read, and a str / bool refused, only when anti-aliasing applies (int|float|list|tuple|None, default null).
 %     convention: Whose arithmetic to follow: 'skimage', 'pil' or 'area' (str, default "skimage").
 %     resample: Pillow's filter ('pil' only): a name or Pillow's code 0 to 5 (None: 'bicubic'); the form word tells a name from an int (str|int|None, default null).
-%     box: The source region ('pil' only): (left, upper, right, lower) for a 2-D image, else (start, stop) per resized axis; a value that is no sequence is refused by the entry in the door's words at the door's point (list|tuple|None, default null).
+%     box: The source region ('pil' only): (left, upper, right, lower) for a 2-D image, else (start, stop) per resized axis; a value that is not a sequence is refused (list|tuple|None, default null).
 %     reducing_gap: Pillow's two-step resize factor ('pil' only), at least 1.0 (a NaN is refused); None: one step (int|float|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).

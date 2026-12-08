@@ -12,7 +12,7 @@ function varargout = linprog(varargin)
 %     callback: Must be None (a C caller has no callback to give) (None, default null).
 %     options: scipy's options (simplex: maxiter, tol, disp, presolve, bland; pdlp: OR-tools' names): numbers, their keys lent by text (S-DICT) (dict|None, default null).
 %     x0: Must be None (None, default null).
-%     integrality: None or 0 (the entry refuses any other int in the door's words) (int|None, default null).
+%     integrality: None or 0; any other value is refused (int|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: x, fun, status, success, message, nit, slack, con, ineqlin_marginals, eqlin_marginals

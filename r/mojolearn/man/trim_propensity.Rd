@@ -9,7 +9,7 @@ trim_propensity(propensity, ..., method = "crump", bounds = c(0.1, 0.9), device 
 \arguments{
 \item{propensity}{an array (F64).}
 \item{method}{'crump' (the band from the Crump rule) or 'bounds' (the band `bounds`) (default "crump").}
-\item{bounds}{method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds', as the door) (default c(0.1, 0.9)).}
+\item{bounds}{method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds') (default c(0.1, 0.9)).}
 \item{device}{Where the computation runs: None uses this library's column (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

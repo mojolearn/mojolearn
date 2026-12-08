@@ -3333,8 +3333,6 @@ const IVFPQIndex = Estimator{:IVFPQIndex}
 (::Type{Estimator{:IVFPQIndex}})(; n_lists, n_probes, pq_dim = _UNSET, pq_bits = _UNSET, n_neighbors = _UNSET, kmeans_n_iters = _UNSET, pq_kmeans_n_iters = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:IVFPQIndex}, (n_lists = n_lists, n_probes = n_probes, pq_dim = pq_dim, pq_bits = pq_bits, n_neighbors = n_neighbors, kmeans_n_iters = kmeans_n_iters, pq_kmeans_n_iters = pq_kmeans_n_iters, random_state = random_state, device = device), kwargs)
 _positions(::Type{Estimator{:IVFPQIndex}}) = ("list_indices_",)
 _param_names(::Type{Estimator{:IVFPQIndex}}) = ("n_lists", "n_probes", "pq_dim", "pq_bits", "n_neighbors", "kmeans_n_iters", "pq_kmeans_n_iters", "random_state", "device")
-const _A_IVFPQIndex = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "centers_" => (2, -1), "list_offsets_" => (1, -1), "list_indices_" => (1, -1), "codebooks_" => (2, -1), "codes_" => (2, -1), "n_candidates_" => (1, -1), "n_rows_" => (0, 3), "n_lists_" => (0, 3), "pq_dim_" => (0, 3), "pq_bits_" => (0, 3), "pq_len_" => (0, 3))
-_attributes(::Type{Estimator{:IVFPQIndex}}) = _A_IVFPQIndex
 _attribute_names(::Type{Estimator{:IVFPQIndex}}) = (Symbol("n_features_in_"), Symbol("centers_"), Symbol("list_offsets_"), Symbol("list_indices_"), Symbol("codebooks_"), Symbol("codes_"), Symbol("n_candidates_"), Symbol("n_rows_"), Symbol("n_lists_"), Symbol("pq_dim_"), Symbol("pq_bits_"), Symbol("pq_len_"))
 _methods(::Type{Estimator{:IVFPQIndex}}) = ("fit",)
 const _M_IVFPQIndex_fit = _Method("IVFPQIndex", "fit", :none, _NO_TYPES)
@@ -3376,8 +3374,6 @@ const IVFSQIndex = Estimator{:IVFSQIndex}
 (::Type{Estimator{:IVFSQIndex}})(; n_lists, n_probes, n_neighbors = _UNSET, kmeans_n_iters = _UNSET, random_state = _UNSET, max_train_points_per_cluster = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:IVFSQIndex}, (n_lists = n_lists, n_probes = n_probes, n_neighbors = n_neighbors, kmeans_n_iters = kmeans_n_iters, random_state = random_state, max_train_points_per_cluster = max_train_points_per_cluster, device = device), kwargs)
 _positions(::Type{Estimator{:IVFSQIndex}}) = ("list_indices_",)
 _param_names(::Type{Estimator{:IVFSQIndex}}) = ("n_lists", "n_probes", "n_neighbors", "kmeans_n_iters", "random_state", "max_train_points_per_cluster", "device")
-const _A_IVFSQIndex = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "centers_" => (2, -1), "list_offsets_" => (1, -1), "list_indices_" => (1, -1), "codes_" => (2, -1), "sq_vmin_" => (1, -1), "sq_delta_" => (1, -1), "n_candidates_" => (1, -1), "n_rows_" => (0, 3), "n_lists_" => (0, 3))
-_attributes(::Type{Estimator{:IVFSQIndex}}) = _A_IVFSQIndex
 _attribute_names(::Type{Estimator{:IVFSQIndex}}) = (Symbol("n_features_in_"), Symbol("centers_"), Symbol("list_offsets_"), Symbol("list_indices_"), Symbol("codes_"), Symbol("sq_vmin_"), Symbol("sq_delta_"), Symbol("n_candidates_"), Symbol("n_rows_"), Symbol("n_lists_"))
 _methods(::Type{Estimator{:IVFSQIndex}}) = ("fit",)
 const _M_IVFSQIndex_fit = _Method("IVFSQIndex", "fit", :none, _NO_TYPES)
@@ -3419,8 +3415,6 @@ const IVFRaBitQIndex = Estimator{:IVFRaBitQIndex}
 (::Type{Estimator{:IVFRaBitQIndex}})(; n_lists, n_probes, n_neighbors = _UNSET, kmeans_n_iters = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:IVFRaBitQIndex}, (n_lists = n_lists, n_probes = n_probes, n_neighbors = n_neighbors, kmeans_n_iters = kmeans_n_iters, random_state = random_state, device = device), kwargs)
 _positions(::Type{Estimator{:IVFRaBitQIndex}}) = ("list_indices_",)
 _param_names(::Type{Estimator{:IVFRaBitQIndex}}) = ("n_lists", "n_probes", "n_neighbors", "kmeans_n_iters", "random_state", "device")
-const _A_IVFRaBitQIndex = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "centers_" => (2, -1), "list_offsets_" => (1, -1), "list_indices_" => (1, -1), "codes_" => (2, -1), "norms_" => (1, -1), "ip_factors_" => (1, -1), "n_candidates_" => (1, -1), "n_rows_" => (0, 3), "n_lists_" => (0, 3), "seed_" => (0, 3))
-_attributes(::Type{Estimator{:IVFRaBitQIndex}}) = _A_IVFRaBitQIndex
 _attribute_names(::Type{Estimator{:IVFRaBitQIndex}}) = (Symbol("n_features_in_"), Symbol("centers_"), Symbol("list_offsets_"), Symbol("list_indices_"), Symbol("codes_"), Symbol("norms_"), Symbol("ip_factors_"), Symbol("n_candidates_"), Symbol("n_rows_"), Symbol("n_lists_"), Symbol("seed_"))
 _methods(::Type{Estimator{:IVFRaBitQIndex}}) = ("fit",)
 const _M_IVFRaBitQIndex_fit = _Method("IVFRaBitQIndex", "fit", :none, _NO_TYPES)
@@ -3458,8 +3452,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const CagraIndex = Estimator{:CagraIndex}
 (::Type{Estimator{:CagraIndex}})(; graph_degree = _UNSET, intermediate_graph_degree = _UNSET, n_neighbors = _UNSET, itopk_size = _UNSET, search_width = _UNSET, max_iterations = _UNSET, n_seeds = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:CagraIndex}, (graph_degree = graph_degree, intermediate_graph_degree = intermediate_graph_degree, n_neighbors = n_neighbors, itopk_size = itopk_size, search_width = search_width, max_iterations = max_iterations, n_seeds = n_seeds, random_state = random_state, device = device), kwargs)
 _param_names(::Type{Estimator{:CagraIndex}}) = ("graph_degree", "intermediate_graph_degree", "n_neighbors", "itopk_size", "search_width", "max_iterations", "n_seeds", "random_state", "device")
-const _A_CagraIndex = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "dataset_" => (2, -1), "graph_" => (2, -1), "n_rows_" => (0, 3), "graph_degree_" => (0, 3))
-_attributes(::Type{Estimator{:CagraIndex}}) = _A_CagraIndex
 _attribute_names(::Type{Estimator{:CagraIndex}}) = (Symbol("n_features_in_"), Symbol("dataset_"), Symbol("graph_"), Symbol("n_rows_"), Symbol("graph_degree_"))
 _methods(::Type{Estimator{:CagraIndex}}) = ("fit",)
 const _M_CagraIndex_fit = _Method("CagraIndex", "fit", :none, _NO_TYPES)
@@ -3486,8 +3478,6 @@ const MultivariateNormalModel = Estimator{:MultivariateNormalModel}
 _model_file(::Type{Estimator{:MultivariateNormalModel}}) = false
 _param_types(::Type{Estimator{:MultivariateNormalModel}}) = _T_MultivariateNormalModel
 _param_names(::Type{Estimator{:MultivariateNormalModel}}) = ("loc", "covariance_matrix")
-const _A_MultivariateNormalModel = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:MultivariateNormalModel}}) = _A_MultivariateNormalModel
 _attribute_names(::Type{Estimator{:MultivariateNormalModel}}) = ()
 _methods(::Type{Estimator{:MultivariateNormalModel}}) = ()
 export MultivariateNormalModel
@@ -3516,8 +3506,6 @@ const LinearRegressionModel = Estimator{:LinearRegressionModel}
 _model_file(::Type{Estimator{:LinearRegressionModel}}) = false
 _param_types(::Type{Estimator{:LinearRegressionModel}}) = _T_LinearRegressionModel
 _param_names(::Type{Estimator{:LinearRegressionModel}}) = ("X", "y", "fit_intercept", "prior_scale", "intercept_scale", "sigma_scale")
-const _A_LinearRegressionModel = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:LinearRegressionModel}}) = _A_LinearRegressionModel
 _attribute_names(::Type{Estimator{:LinearRegressionModel}}) = ()
 _methods(::Type{Estimator{:LinearRegressionModel}}) = ()
 export LinearRegressionModel
@@ -3545,8 +3533,6 @@ const LogisticRegressionModel = Estimator{:LogisticRegressionModel}
 _model_file(::Type{Estimator{:LogisticRegressionModel}}) = false
 _param_types(::Type{Estimator{:LogisticRegressionModel}}) = _T_LogisticRegressionModel
 _param_names(::Type{Estimator{:LogisticRegressionModel}}) = ("X", "y", "fit_intercept", "prior_scale", "intercept_scale")
-const _A_LogisticRegressionModel = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:LogisticRegressionModel}}) = _A_LogisticRegressionModel
 _attribute_names(::Type{Estimator{:LogisticRegressionModel}}) = ()
 _methods(::Type{Estimator{:LogisticRegressionModel}}) = ()
 export LogisticRegressionModel
@@ -3573,8 +3559,6 @@ const HierarchicalNormalModel = Estimator{:HierarchicalNormalModel}
 _model_file(::Type{Estimator{:HierarchicalNormalModel}}) = false
 _param_types(::Type{Estimator{:HierarchicalNormalModel}}) = _T_HierarchicalNormalModel
 _param_names(::Type{Estimator{:HierarchicalNormalModel}}) = ("y", "sigma", "mu_scale", "tau_scale")
-const _A_HierarchicalNormalModel = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:HierarchicalNormalModel}}) = _A_HierarchicalNormalModel
 _attribute_names(::Type{Estimator{:HierarchicalNormalModel}}) = ()
 _methods(::Type{Estimator{:HierarchicalNormalModel}}) = ()
 export HierarchicalNormalModel
@@ -3599,8 +3583,6 @@ const UserModel = Estimator{:UserModel}
 _model_file(::Type{Estimator{:UserModel}}) = false
 _param_types(::Type{Estimator{:UserModel}}) = _T_UserModel
 _param_names(::Type{Estimator{:UserModel}}) = ("program", "param_names")
-const _A_UserModel = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:UserModel}}) = _A_UserModel
 _attribute_names(::Type{Estimator{:UserModel}}) = ()
 _methods(::Type{Estimator{:UserModel}}) = ()
 export UserModel
@@ -3624,8 +3606,6 @@ const RandomWalkMetropolis = Estimator{:RandomWalkMetropolis}
 _model_file(::Type{Estimator{:RandomWalkMetropolis}}) = false
 _readings(::Type{Estimator{:RandomWalkMetropolis}}) = Dict{String,String}("model" => "estimator")
 _param_names(::Type{Estimator{:RandomWalkMetropolis}}) = ("model", "scale")
-const _A_RandomWalkMetropolis = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:RandomWalkMetropolis}}) = _A_RandomWalkMetropolis
 _attribute_names(::Type{Estimator{:RandomWalkMetropolis}}) = ()
 _methods(::Type{Estimator{:RandomWalkMetropolis}}) = ()
 export RandomWalkMetropolis
@@ -3655,8 +3635,6 @@ const HMC = Estimator{:HMC}
 _model_file(::Type{Estimator{:HMC}}) = false
 _readings(::Type{Estimator{:HMC}}) = Dict{String,String}("model" => "estimator")
 _param_names(::Type{Estimator{:HMC}}) = ("model", "step_size", "adapt_step_size", "adapt_mass_matrix", "dense_mass", "target_accept_prob", "trajectory_length", "num_steps")
-const _A_HMC = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:HMC}}) = _A_HMC
 _attribute_names(::Type{Estimator{:HMC}}) = ()
 _methods(::Type{Estimator{:HMC}}) = ()
 export HMC
@@ -3685,8 +3663,6 @@ const NUTS = Estimator{:NUTS}
 _model_file(::Type{Estimator{:NUTS}}) = false
 _readings(::Type{Estimator{:NUTS}}) = Dict{String,String}("model" => "estimator")
 _param_names(::Type{Estimator{:NUTS}}) = ("model", "step_size", "adapt_step_size", "adapt_mass_matrix", "dense_mass", "target_accept_prob", "max_tree_depth")
-const _A_NUTS = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:NUTS}}) = _A_NUTS
 _attribute_names(::Type{Estimator{:NUTS}}) = ()
 _methods(::Type{Estimator{:NUTS}}) = ()
 export NUTS
@@ -3747,8 +3723,6 @@ const CoxTimeVaryingFitter = Estimator{:CoxTimeVaryingFitter}
 (::Type{Estimator{:CoxTimeVaryingFitter}})(; alpha = _UNSET, penalizer = _UNSET, l1_ratio = _UNSET, strata = _UNSET, ties = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:CoxTimeVaryingFitter}, (alpha = alpha, penalizer = penalizer, l1_ratio = l1_ratio, strata = strata, ties = ties, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:CoxTimeVaryingFitter}}) = false
 _param_names(::Type{Estimator{:CoxTimeVaryingFitter}}) = ("alpha", "penalizer", "l1_ratio", "strata", "ties", "numeric_mode", "device")
-const _A_CoxTimeVaryingFitter = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, 3), "n_samples_" => (0, 3), "n_subjects_" => (0, 3), "log_likelihood_" => (0, -1), "log_likelihood_null_" => (0, -1), "n_events_" => (0, -1), "iterations_" => (0, 3), "converged_" => (0, -1), "concordance_index_" => (0, -1), "AIC_partial_" => (0, -1), "log_likelihood_ratio_test_statistic_" => (0, -1), "log_likelihood_ratio_test_p_value_" => (0, -1), "params_" => (1, -1), "hazard_ratios_" => (1, -1), "standard_errors_" => (1, -1), "variance_matrix_" => (2, -1), "confidence_intervals_" => (2, -1), "summary_z_" => (1, -1), "summary_p_" => (1, -1), "summary_log2p_" => (1, -1), "summary_exp_coef_lower_" => (1, -1), "summary_exp_coef_upper_" => (1, -1), "baseline_timeline_" => (1, -1), "baseline_cumulative_hazard_" => (2, -1), "baseline_survival_" => (2, -1), "baseline_hazard_" => (2, -1), "norm_mean_" => (1, -1), "norm_std_" => (1, -1), "score_" => (1, -1), "covariate_columns_" => (1, 3), "strata_" => (1, -1))
-_attributes(::Type{Estimator{:CoxTimeVaryingFitter}}) = _A_CoxTimeVaryingFitter
 _attribute_names(::Type{Estimator{:CoxTimeVaryingFitter}}) = (Symbol("n_features_in_"), Symbol("n_samples_"), Symbol("n_subjects_"), Symbol("log_likelihood_"), Symbol("log_likelihood_null_"), Symbol("n_events_"), Symbol("iterations_"), Symbol("converged_"), Symbol("concordance_index_"), Symbol("AIC_partial_"), Symbol("log_likelihood_ratio_test_statistic_"), Symbol("log_likelihood_ratio_test_p_value_"), Symbol("params_"), Symbol("hazard_ratios_"), Symbol("standard_errors_"), Symbol("variance_matrix_"), Symbol("confidence_intervals_"), Symbol("summary_z_"), Symbol("summary_p_"), Symbol("summary_log2p_"), Symbol("summary_exp_coef_lower_"), Symbol("summary_exp_coef_upper_"), Symbol("baseline_timeline_"), Symbol("baseline_cumulative_hazard_"), Symbol("baseline_survival_"), Symbol("baseline_hazard_"), Symbol("norm_mean_"), Symbol("norm_std_"), Symbol("score_"), Symbol("covariate_columns_"), Symbol("strata_"))
 _methods(::Type{Estimator{:CoxTimeVaryingFitter}}) = ("fit", "predict_partial_hazard", "predict_log_partial_hazard")
 const _M_CoxTimeVaryingFitter_fit = _Method("CoxTimeVaryingFitter", "fit", :none, Dict{String,String}("initial_point" => "array|None", "fit_options" => "dict|None"))
@@ -3808,8 +3782,6 @@ const ComBat = Estimator{:ComBat}
 _model_file(::Type{Estimator{:ComBat}}) = false
 _param_types(::Type{Estimator{:ComBat}}) = _T_ComBat
 _param_names(::Type{Estimator{:ComBat}}) = ("batch_col", "categorical_cols", "continuous_cols", "eb", "parametric", "mean_only", "ref_batch", "numeric_mode", "device")
-const _A_ComBat = Dict{String,Tuple{Int64,Int64}}("n_features_" => (0, 3), "n_batches_" => (0, 3), "n_iter_" => (0, 3), "mean_only_" => (0, -1), "site_covariate_r2_" => (0, -1), "site_covariate_column_" => (0, 3), "batches_" => (1, -1), "var_pooled_" => (1, -1), "grand_mean_" => (1, -1), "B_hat_" => (2, -1), "gamma_star_" => (2, -1), "delta_star_" => (2, -1), "gamma_hat_" => (2, -1), "delta_hat_" => (2, -1), "gamma_bar_" => (1, -1), "t2_" => (1, -1), "a_prior_" => (1, -1), "b_prior_" => (1, -1), "feature_columns_" => (1, 3), "mod_mean_" => (2, -1))
-_attributes(::Type{Estimator{:ComBat}}) = _A_ComBat
 _attribute_names(::Type{Estimator{:ComBat}}) = (Symbol("n_features_"), Symbol("n_batches_"), Symbol("n_iter_"), Symbol("mean_only_"), Symbol("site_covariate_r2_"), Symbol("site_covariate_column_"), Symbol("batches_"), Symbol("var_pooled_"), Symbol("grand_mean_"), Symbol("B_hat_"), Symbol("gamma_star_"), Symbol("delta_star_"), Symbol("gamma_hat_"), Symbol("delta_hat_"), Symbol("gamma_bar_"), Symbol("t2_"), Symbol("a_prior_"), Symbol("b_prior_"), Symbol("feature_columns_"), Symbol("mod_mean_"))
 _methods(::Type{Estimator{:ComBat}}) = ("fit", "fit_transform", "transform")
 const _M_ComBat_fit = _Method("ComBat", "fit", :none, _NO_TYPES)
@@ -3851,8 +3823,6 @@ const LogisticRegressionPropensityModel = Estimator{:LogisticRegressionPropensit
 _model_file(::Type{Estimator{:LogisticRegressionPropensityModel}}) = false
 _param_types(::Type{Estimator{:LogisticRegressionPropensityModel}}) = _T_LogisticRegressionPropensityModel
 _param_names(::Type{Estimator{:LogisticRegressionPropensityModel}}) = ("C", "penalty", "tol", "max_iter", "fit_intercept", "clip_bounds", "device")
-const _A_LogisticRegressionPropensityModel = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_iter_" => (0, 3), "n_features_in_" => (0, 3))
-_attributes(::Type{Estimator{:LogisticRegressionPropensityModel}}) = _A_LogisticRegressionPropensityModel
 _attribute_names(::Type{Estimator{:LogisticRegressionPropensityModel}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LogisticRegressionPropensityModel}}) = ("fit", "predict", "fit_predict")
 const _M_LogisticRegressionPropensityModel_fit = _Method("LogisticRegressionPropensityModel", "fit", :none, _NO_TYPES)
@@ -3896,8 +3866,6 @@ const NearestNeighborMatch = Estimator{:NearestNeighborMatch}
 _positions(::Type{Estimator{:NearestNeighborMatch}}) = ("treated_index_", "control_index_",)
 _model_file(::Type{Estimator{:NearestNeighborMatch}}) = false
 _param_names(::Type{Estimator{:NearestNeighborMatch}}) = ("caliper", "replace", "ratio", "shuffle", "random_state", "n_jobs", "device")
-const _A_NearestNeighborMatch = Dict{String,Tuple{Int64,Int64}}("n_matched_" => (0, 3), "caliper_" => (0, -1), "treated_index_" => (1, -1), "control_index_" => (1, -1), "att_" => (0, -1), "att_stderr_" => (0, -1), "att_pvalue_" => (0, -1))
-_attributes(::Type{Estimator{:NearestNeighborMatch}}) = _A_NearestNeighborMatch
 _attribute_names(::Type{Estimator{:NearestNeighborMatch}}) = (Symbol("n_matched_"), Symbol("caliper_"), Symbol("treated_index_"), Symbol("control_index_"), Symbol("att_"), Symbol("att_stderr_"), Symbol("att_pvalue_"))
 _methods(::Type{Estimator{:NearestNeighborMatch}}) = ()
 export NearestNeighborMatch
@@ -3938,8 +3906,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const ElasticNet = Estimator{:ElasticNet}
 (::Type{Estimator{:ElasticNet}})(; alpha = _UNSET, l1_ratio = _UNSET, fit_intercept = _UNSET, max_iter = _UNSET, tol = _UNSET, solver = _UNSET, selection = _UNSET, precompute = _UNSET, copy_X = _UNSET, warm_start = _UNSET, positive = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:ElasticNet}, (alpha = alpha, l1_ratio = l1_ratio, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, solver = solver, selection = selection, precompute = precompute, copy_X = copy_X, warm_start = warm_start, positive = positive, random_state = random_state, numeric_mode = numeric_mode), kwargs)
 _param_names(::Type{Estimator{:ElasticNet}}) = ("alpha", "l1_ratio", "fit_intercept", "max_iter", "tol", "solver", "selection", "precompute", "copy_X", "warm_start", "positive", "random_state", "numeric_mode")
-const _A_ElasticNet = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1), "input_copied_" => (0, -1), "fortran_copied_" => (0, -1))
-_attributes(::Type{Estimator{:ElasticNet}}) = _A_ElasticNet
 _attribute_names(::Type{Estimator{:ElasticNet}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"), Symbol("input_copied_"), Symbol("fortran_copied_"))
 _methods(::Type{Estimator{:ElasticNet}}) = ("fit", "predict", "score")
 const _M_ElasticNet_fit = _Method("ElasticNet", "fit", :none, _NO_TYPES)
@@ -3985,8 +3951,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const Lasso = Estimator{:Lasso}
 (::Type{Estimator{:Lasso}})(; alpha = _UNSET, fit_intercept = _UNSET, max_iter = _UNSET, tol = _UNSET, solver = _UNSET, selection = _UNSET, precompute = _UNSET, copy_X = _UNSET, warm_start = _UNSET, positive = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:Lasso}, (alpha = alpha, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, solver = solver, selection = selection, precompute = precompute, copy_X = copy_X, warm_start = warm_start, positive = positive, random_state = random_state, numeric_mode = numeric_mode), kwargs)
 _param_names(::Type{Estimator{:Lasso}}) = ("alpha", "fit_intercept", "max_iter", "tol", "solver", "selection", "precompute", "copy_X", "warm_start", "positive", "random_state", "numeric_mode")
-const _A_Lasso = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1), "input_copied_" => (0, -1), "fortran_copied_" => (0, -1))
-_attributes(::Type{Estimator{:Lasso}}) = _A_Lasso
 _attribute_names(::Type{Estimator{:Lasso}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"), Symbol("input_copied_"), Symbol("fortran_copied_"))
 _methods(::Type{Estimator{:Lasso}}) = ("fit", "predict", "score")
 const _M_Lasso_fit = _Method("Lasso", "fit", :none, _NO_TYPES)
@@ -4023,8 +3987,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const Cholesky = Estimator{:Cholesky}
 (::Type{Estimator{:Cholesky}})(; jitter = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Cholesky}, (jitter = jitter, numeric_mode = numeric_mode, device = device), kwargs)
 _param_names(::Type{Estimator{:Cholesky}}) = ("jitter", "numeric_mode", "device")
-const _A_Cholesky = Dict{String,Tuple{Int64,Int64}}("L_" => (2, -1), "n_" => (0, -1), "info_" => (0, -1), "nb_" => (0, -1), "logdet_" => (0, -1), "jitter_" => (0, -1))
-_attributes(::Type{Estimator{:Cholesky}}) = _A_Cholesky
 _attribute_names(::Type{Estimator{:Cholesky}}) = (Symbol("L_"), Symbol("n_"), Symbol("info_"), Symbol("nb_"), Symbol("logdet_"), Symbol("jitter_"))
 _methods(::Type{Estimator{:Cholesky}}) = ("fit", "solve")
 const _M_Cholesky_fit = _Method("Cholesky", "fit", :none, _NO_TYPES)
@@ -4077,8 +4039,6 @@ const CNNClassifier = Estimator{:CNNClassifier}
 _model_file(::Type{Estimator{:CNNClassifier}}) = false
 _param_types(::Type{Estimator{:CNNClassifier}}) = _T_CNNClassifier
 _param_names(::Type{Estimator{:CNNClassifier}}) = ("input_shape", "conv_channels", "kernel_size", "pool_size", "learning_rate", "momentum", "weight_decay", "batch_size", "max_iter", "shuffle", "random_state", "numeric_mode", "optimizer", "dampening", "nesterov", "betas", "eps", "device")
-const _A_CNNClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "loss_curve_" => (1, -1), "losses_" => (1, -1), "fit_loop_" => (1, -1), "weights" => (-1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:CNNClassifier}}) = _A_CNNClassifier
 _attribute_names(::Type{Estimator{:CNNClassifier}}) = (Symbol("classes_"), Symbol("loss_curve_"), Symbol("losses_"), Symbol("fit_loop_"), Symbol("weights"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:CNNClassifier}}) = ("fit", "predict", "predict_proba")
 const _M_CNNClassifier_fit = _Method("CNNClassifier", "fit", :none, _NO_TYPES)
@@ -4118,8 +4078,6 @@ const SplitConformalRegressor = Estimator{:SplitConformalRegressor}
 _param_types(::Type{Estimator{:SplitConformalRegressor}}) = _T_SplitConformalRegressor
 _readings(::Type{Estimator{:SplitConformalRegressor}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:SplitConformalRegressor}}) = ("estimator", "confidence_level", "conformity_score", "prefit", "n_jobs", "verbose", "random_state", "device")
-const _A_SplitConformalRegressor = Dict{String,Tuple{Int64,Int64}}("conformity_scores_" => (1, -1))
-_attributes(::Type{Estimator{:SplitConformalRegressor}}) = _A_SplitConformalRegressor
 _attribute_names(::Type{Estimator{:SplitConformalRegressor}}) = (Symbol("conformity_scores_"),)
 _methods(::Type{Estimator{:SplitConformalRegressor}}) = ("fit", "conformalize", "predict_interval", "predict")
 const _M_SplitConformalRegressor_fit = _Method("SplitConformalRegressor", "fit", :none, Dict{String,String}("fit_params" => "dict|None"); rich = _Rich(String["X_train", "y_train", "fit_params"], Tuple{String,Vector{String},Bool,Bool}[("X_train", String["F32", "F64", "I32", "I64"], false, false), ("y_train", String["F32", "F64", "I32", "I64"], false, false), ("fit_params_arrays", String["F32", "F64", "I32", "I64"], true, true)], true, Tuple{String,Symbol,String,String,Bool}[("self", :self, "", "", false)], :core, false, Dict{String,String}()))
@@ -4163,8 +4121,6 @@ const SplitConformalClassifier = Estimator{:SplitConformalClassifier}
 _param_types(::Type{Estimator{:SplitConformalClassifier}}) = _T_SplitConformalClassifier
 _readings(::Type{Estimator{:SplitConformalClassifier}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:SplitConformalClassifier}}) = ("estimator", "confidence_level", "conformity_score", "prefit", "n_jobs", "verbose", "random_state", "k_reg", "lambda_reg", "device")
-const _A_SplitConformalClassifier = Dict{String,Tuple{Int64,Int64}}("conformity_scores_" => (-2, -1))
-_attributes(::Type{Estimator{:SplitConformalClassifier}}) = _A_SplitConformalClassifier
 _attribute_names(::Type{Estimator{:SplitConformalClassifier}}) = (Symbol("conformity_scores_"),)
 _methods(::Type{Estimator{:SplitConformalClassifier}}) = ("fit", "conformalize", "predict_set", "predict")
 const _M_SplitConformalClassifier_fit = _Method("SplitConformalClassifier", "fit", :none, Dict{String,String}("fit_params" => "dict|None"); rich = _Rich(String["X_train", "y_train", "fit_params"], Tuple{String,Vector{String},Bool,Bool}[("X_train", String["F32", "F64", "I32", "I64"], false, false), ("y_train", String["F32", "F64", "I32", "I64"], false, false), ("fit_params_arrays", String["F32", "F64", "I32", "I64"], true, true)], true, Tuple{String,Symbol,String,String,Bool}[("self", :self, "", "", false)], :core, false, Dict{String,String}()))
@@ -4208,8 +4164,6 @@ const CrossConformalRegressor = Estimator{:CrossConformalRegressor}
 _param_types(::Type{Estimator{:CrossConformalRegressor}}) = _T_CrossConformalRegressor
 _readings(::Type{Estimator{:CrossConformalRegressor}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:CrossConformalRegressor}}) = ("estimator", "confidence_level", "conformity_score", "method", "cv", "n_jobs", "verbose", "random_state", "device")
-const _A_CrossConformalRegressor = Dict{String,Tuple{Int64,Int64}}("conformity_scores_" => (1, -1), "folds_" => (1, -1))
-_attributes(::Type{Estimator{:CrossConformalRegressor}}) = _A_CrossConformalRegressor
 _attribute_names(::Type{Estimator{:CrossConformalRegressor}}) = (Symbol("conformity_scores_"), Symbol("folds_"))
 _methods(::Type{Estimator{:CrossConformalRegressor}}) = ("fit_conformalize", "predict_interval", "predict")
 const _M_CrossConformalRegressor_fit_conformalize = _Method("CrossConformalRegressor", "fit_conformalize", :none, Dict{String,String}("fit_params" => "dict|None", "predict_params" => "dict|None"); rich = _Rich(String["X", "y", "groups", "fit_params", "predict_params"], Tuple{String,Vector{String},Bool,Bool}[("X", String["F32", "F64", "I32", "I64"], false, false), ("y", String["F32", "F64", "I32", "I64"], false, false), ("params_arrays", String["F32", "F64", "I32", "I64"], true, true)], true, Tuple{String,Symbol,String,String,Bool}[("self", :self, "", "", false)], :core, false, Dict{String,String}()))
@@ -4245,8 +4199,6 @@ const ConformalizedQuantileRegressor = Estimator{:ConformalizedQuantileRegressor
 _param_types(::Type{Estimator{:ConformalizedQuantileRegressor}}) = _T_ConformalizedQuantileRegressor
 _readings(::Type{Estimator{:ConformalizedQuantileRegressor}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:ConformalizedQuantileRegressor}}) = ("estimator", "confidence_level", "prefit", "device")
-const _A_ConformalizedQuantileRegressor = Dict{String,Tuple{Int64,Int64}}("conformity_scores_" => (2, -1))
-_attributes(::Type{Estimator{:ConformalizedQuantileRegressor}}) = _A_ConformalizedQuantileRegressor
 _attribute_names(::Type{Estimator{:ConformalizedQuantileRegressor}}) = (Symbol("conformity_scores_"),)
 _methods(::Type{Estimator{:ConformalizedQuantileRegressor}}) = ("fit", "conformalize", "predict_interval", "predict")
 const _M_ConformalizedQuantileRegressor_fit = _Method("ConformalizedQuantileRegressor", "fit", :none, Dict{String,String}("fit_params" => "dict|None"); rich = _Rich(String["X_train", "y_train", "fit_params"], Tuple{String,Vector{String},Bool,Bool}[("X_train", String["F32", "F64", "I32", "I64"], false, false), ("y_train", String["F32", "F64", "I32", "I64"], false, false), ("fit_params_arrays", String["F32", "F64", "I32", "I64"], true, true)], true, Tuple{String,Symbol,String,String,Bool}[("self", :self, "", "", false)], :core, false, Dict{String,String}()))
@@ -4285,8 +4237,6 @@ const GaussianCopula = Estimator{:GaussianCopula}
 _model_file(::Type{Estimator{:GaussianCopula}}) = false
 _param_types(::Type{Estimator{:GaussianCopula}}) = _T_GaussianCopula
 _param_names(::Type{Estimator{:GaussianCopula}}) = ("corr", "k_dim", "numeric_mode", "device")
-const _A_GaussianCopula = Dict{String,Tuple{Int64,Int64}}("theta" => (-4, -1), "df" => (-4, -1))
-_attributes(::Type{Estimator{:GaussianCopula}}) = _A_GaussianCopula
 _attribute_names(::Type{Estimator{:GaussianCopula}}) = (Symbol("theta"), Symbol("df"))
 _methods(::Type{Estimator{:GaussianCopula}}) = ("fit_corr_param",)
 const _M_GaussianCopula_fit_corr_param = _Method("GaussianCopula", "fit_corr_param", :none, _NO_TYPES; call = :result, outputs = String["param"])
@@ -4319,8 +4269,6 @@ const StudentTCopula = Estimator{:StudentTCopula}
 _model_file(::Type{Estimator{:StudentTCopula}}) = false
 _param_types(::Type{Estimator{:StudentTCopula}}) = _T_StudentTCopula
 _param_names(::Type{Estimator{:StudentTCopula}}) = ("corr", "df", "k_dim", "numeric_mode", "device")
-const _A_StudentTCopula = Dict{String,Tuple{Int64,Int64}}("theta" => (-4, -1))
-_attributes(::Type{Estimator{:StudentTCopula}}) = _A_StudentTCopula
 _attribute_names(::Type{Estimator{:StudentTCopula}}) = (Symbol("theta"),)
 _methods(::Type{Estimator{:StudentTCopula}}) = ("fit_corr_param",)
 const _M_StudentTCopula_fit_corr_param = _Method("StudentTCopula", "fit_corr_param", :none, _NO_TYPES; call = :result, outputs = String["param"])
@@ -4351,8 +4299,6 @@ const ClaytonCopula = Estimator{:ClaytonCopula}
 (::Type{Estimator{:ClaytonCopula}})(; theta = _UNSET, k_dim = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ClaytonCopula}, (theta = theta, k_dim = k_dim, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:ClaytonCopula}}) = false
 _param_names(::Type{Estimator{:ClaytonCopula}}) = ("theta", "k_dim", "numeric_mode", "device")
-const _A_ClaytonCopula = Dict{String,Tuple{Int64,Int64}}("corr" => (-4, -1), "df" => (-4, -1))
-_attributes(::Type{Estimator{:ClaytonCopula}}) = _A_ClaytonCopula
 _attribute_names(::Type{Estimator{:ClaytonCopula}}) = (Symbol("corr"), Symbol("df"))
 _methods(::Type{Estimator{:ClaytonCopula}}) = ("fit_corr_param",)
 const _M_ClaytonCopula_fit_corr_param = _Method("ClaytonCopula", "fit_corr_param", :none, _NO_TYPES; call = :result, outputs = String["param"])
@@ -4383,8 +4329,6 @@ const GumbelCopula = Estimator{:GumbelCopula}
 (::Type{Estimator{:GumbelCopula}})(; theta = _UNSET, k_dim = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GumbelCopula}, (theta = theta, k_dim = k_dim, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:GumbelCopula}}) = false
 _param_names(::Type{Estimator{:GumbelCopula}}) = ("theta", "k_dim", "numeric_mode", "device")
-const _A_GumbelCopula = Dict{String,Tuple{Int64,Int64}}("corr" => (-4, -1), "df" => (-4, -1))
-_attributes(::Type{Estimator{:GumbelCopula}}) = _A_GumbelCopula
 _attribute_names(::Type{Estimator{:GumbelCopula}}) = (Symbol("corr"), Symbol("df"))
 _methods(::Type{Estimator{:GumbelCopula}}) = ("fit_corr_param",)
 const _M_GumbelCopula_fit_corr_param = _Method("GumbelCopula", "fit_corr_param", :none, _NO_TYPES; call = :result, outputs = String["param"])
@@ -4415,8 +4359,6 @@ const FrankCopula = Estimator{:FrankCopula}
 (::Type{Estimator{:FrankCopula}})(; theta = _UNSET, k_dim = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:FrankCopula}, (theta = theta, k_dim = k_dim, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:FrankCopula}}) = false
 _param_names(::Type{Estimator{:FrankCopula}}) = ("theta", "k_dim", "numeric_mode", "device")
-const _A_FrankCopula = Dict{String,Tuple{Int64,Int64}}("corr" => (-4, -1), "df" => (-4, -1))
-_attributes(::Type{Estimator{:FrankCopula}}) = _A_FrankCopula
 _attribute_names(::Type{Estimator{:FrankCopula}}) = (Symbol("corr"), Symbol("df"))
 _methods(::Type{Estimator{:FrankCopula}}) = ("fit_corr_param",)
 const _M_FrankCopula_fit_corr_param = _Method("FrankCopula", "fit_corr_param", :none, _NO_TYPES; call = :result, outputs = String["param"])
@@ -4449,8 +4391,6 @@ const EmpiricalCovariance = Estimator{:EmpiricalCovariance}
 (::Type{Estimator{:EmpiricalCovariance}})(; store_precision = _UNSET, assume_centered = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:EmpiricalCovariance}, (store_precision = store_precision, assume_centered = assume_centered, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:EmpiricalCovariance}}) = false
 _param_names(::Type{Estimator{:EmpiricalCovariance}}) = ("store_precision", "assume_centered", "numeric_mode", "device")
-const _A_EmpiricalCovariance = Dict{String,Tuple{Int64,Int64}}("location_" => (1, -1), "covariance_" => (2, -1), "precision_" => (2, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:EmpiricalCovariance}}) = _A_EmpiricalCovariance
 _attribute_names(::Type{Estimator{:EmpiricalCovariance}}) = (Symbol("location_"), Symbol("covariance_"), Symbol("precision_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:EmpiricalCovariance}}) = ("fit", "score", "mahalanobis", "error_norm", "get_precision")
 const _M_EmpiricalCovariance_fit = _Method("EmpiricalCovariance", "fit", :none, _NO_TYPES)
@@ -4492,8 +4432,6 @@ const ShrunkCovariance = Estimator{:ShrunkCovariance}
 (::Type{Estimator{:ShrunkCovariance}})(; store_precision = _UNSET, assume_centered = _UNSET, shrinkage = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ShrunkCovariance}, (store_precision = store_precision, assume_centered = assume_centered, shrinkage = shrinkage, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:ShrunkCovariance}}) = false
 _param_names(::Type{Estimator{:ShrunkCovariance}}) = ("store_precision", "assume_centered", "shrinkage", "numeric_mode", "device")
-const _A_ShrunkCovariance = Dict{String,Tuple{Int64,Int64}}("location_" => (1, -1), "covariance_" => (2, -1), "precision_" => (2, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:ShrunkCovariance}}) = _A_ShrunkCovariance
 _attribute_names(::Type{Estimator{:ShrunkCovariance}}) = (Symbol("location_"), Symbol("covariance_"), Symbol("precision_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:ShrunkCovariance}}) = ("fit", "score", "mahalanobis", "error_norm", "get_precision")
 const _M_ShrunkCovariance_fit = _Method("ShrunkCovariance", "fit", :none, _NO_TYPES)
@@ -4536,8 +4474,6 @@ const LedoitWolf = Estimator{:LedoitWolf}
 (::Type{Estimator{:LedoitWolf}})(; store_precision = _UNSET, assume_centered = _UNSET, block_size = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LedoitWolf}, (store_precision = store_precision, assume_centered = assume_centered, block_size = block_size, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:LedoitWolf}}) = false
 _param_names(::Type{Estimator{:LedoitWolf}}) = ("store_precision", "assume_centered", "block_size", "numeric_mode", "device")
-const _A_LedoitWolf = Dict{String,Tuple{Int64,Int64}}("location_" => (1, -1), "covariance_" => (2, -1), "precision_" => (2, -1), "shrinkage_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:LedoitWolf}}) = _A_LedoitWolf
 _attribute_names(::Type{Estimator{:LedoitWolf}}) = (Symbol("location_"), Symbol("covariance_"), Symbol("precision_"), Symbol("shrinkage_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LedoitWolf}}) = ("fit", "score", "mahalanobis", "error_norm", "get_precision")
 const _M_LedoitWolf_fit = _Method("LedoitWolf", "fit", :none, _NO_TYPES)
@@ -4579,8 +4515,6 @@ const OAS = Estimator{:OAS}
 (::Type{Estimator{:OAS}})(; store_precision = _UNSET, assume_centered = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:OAS}, (store_precision = store_precision, assume_centered = assume_centered, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:OAS}}) = false
 _param_names(::Type{Estimator{:OAS}}) = ("store_precision", "assume_centered", "numeric_mode", "device")
-const _A_OAS = Dict{String,Tuple{Int64,Int64}}("location_" => (1, -1), "covariance_" => (2, -1), "precision_" => (2, -1), "shrinkage_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:OAS}}) = _A_OAS
 _attribute_names(::Type{Estimator{:OAS}}) = (Symbol("location_"), Symbol("covariance_"), Symbol("precision_"), Symbol("shrinkage_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:OAS}}) = ("fit", "score", "mahalanobis", "error_norm", "get_precision")
 const _M_OAS_fit = _Method("OAS", "fit", :none, _NO_TYPES)
@@ -4611,10 +4545,8 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const BatchFeed = Estimator{:BatchFeed}
 (::Type{Estimator{:BatchFeed}})(; start_step = _UNSET, kwargs...) = _construct(Estimator{:BatchFeed}, (start_step = start_step,), kwargs)
 _model_file(::Type{Estimator{:BatchFeed}}) = false
-(::Type{Estimator{:BatchFeed}})(batches; start_step = _UNSET, kwargs...) = _construct_input(_construct(Estimator{:BatchFeed}, (start_step = start_step,), kwargs), "batches", batches)
+(::Type{Estimator{:BatchFeed}})(batches; start_step = _UNSET, kwargs...) = _construct(Estimator{:BatchFeed}, (start_step = start_step,), kwargs; block = _input_block("batches", batches), fits = true)
 _param_names(::Type{Estimator{:BatchFeed}}) = ("start_step",)
-const _A_BatchFeed = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:BatchFeed}}) = _A_BatchFeed
 _attribute_names(::Type{Estimator{:BatchFeed}}) = ()
 _methods(::Type{Estimator{:BatchFeed}}) = ("fit", "call")
 const _M_BatchFeed_fit = _Method("BatchFeed", "fit", :none, _NO_TYPES; rich = _Rich(String["batches"], Tuple{String,Vector{String},Bool,Bool}[("batches", String["I32"], false, false)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
@@ -4643,8 +4575,6 @@ const LearningRateTable = Estimator{:LearningRateTable}
 _model_file(::Type{Estimator{:LearningRateTable}}) = false
 _param_types(::Type{Estimator{:LearningRateTable}}) = _T_LearningRateTable
 _param_names(::Type{Estimator{:LearningRateTable}}) = ("rates", "start_step")
-const _A_LearningRateTable = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:LearningRateTable}}) = _A_LearningRateTable
 _attribute_names(::Type{Estimator{:LearningRateTable}}) = ()
 _methods(::Type{Estimator{:LearningRateTable}}) = ("call",)
 const _M_LearningRateTable_call = _Method("LearningRateTable", "call", :none, _NO_TYPES; call = :result, outputs = String["rate"])
@@ -4681,8 +4611,6 @@ const Coordinator = Estimator{:Coordinator}
 (::Type{Estimator{:Coordinator}})(; port, workers, logical_shards, steps, host = _UNSET, on_step = _UNSET, timeout = _UNSET, accept_timeout = _UNSET, max_gradient_bytes = _UNSET, chained = _UNSET, log_path = _UNSET, kwargs...) = _construct(Estimator{:Coordinator}, (port = port, workers = workers, logical_shards = logical_shards, steps = steps, host = host, on_step = on_step, timeout = timeout, accept_timeout = accept_timeout, max_gradient_bytes = max_gradient_bytes, chained = chained, log_path = log_path), kwargs)
 _model_file(::Type{Estimator{:Coordinator}}) = false
 _param_names(::Type{Estimator{:Coordinator}}) = ("port", "workers", "logical_shards", "steps", "host", "on_step", "timeout", "accept_timeout", "max_gradient_bytes", "chained", "log_path")
-const _A_Coordinator = Dict{String,Tuple{Int64,Int64}}("bound_port" => (0, 3))
-_attributes(::Type{Estimator{:Coordinator}}) = _A_Coordinator
 _attribute_names(::Type{Estimator{:Coordinator}}) = (Symbol("bound_port"),)
 _methods(::Type{Estimator{:Coordinator}}) = ("run", "drain_events")
 const _M_Coordinator_run = _Method("Coordinator", "run", :none, _NO_TYPES; call = :result, outputs = String["step", "losses", "state", "total_sha256", "protocol", "workers", "worker_states", "vendors", "timing_keys", "timing"])
@@ -4722,8 +4650,6 @@ _model_file(::Type{Estimator{:ParallelByteLanguageModelTrainer}}) = false
 _param_types(::Type{Estimator{:ParallelByteLanguageModelTrainer}}) = _T_ParallelByteLanguageModelTrainer
 _readings(::Type{Estimator{:ParallelByteLanguageModelTrainer}}) = Dict{String,String}("state" => "estimator")
 _param_names(::Type{Estimator{:ParallelByteLanguageModelTrainer}}) = ("state", "devices", "logical_shards", "pool_optimizer", "schedule")
-const _A_ParallelByteLanguageModelTrainer = Dict{String,Tuple{Int64,Int64}}("step_" => (0, 3), "logical_shards" => (0, 3), "pool_optimizer" => (0, -1), "devices" => (1, -1), "has_device_fold" => (0, -1))
-_attributes(::Type{Estimator{:ParallelByteLanguageModelTrainer}}) = _A_ParallelByteLanguageModelTrainer
 _attribute_names(::Type{Estimator{:ParallelByteLanguageModelTrainer}}) = (Symbol("step_"), Symbol("logical_shards"), Symbol("pool_optimizer"), Symbol("devices"), Symbol("has_device_fold"))
 _methods(::Type{Estimator{:ParallelByteLanguageModelTrainer}}) = ("train_step", "train_step_from", "state_dict", "export_raw", "set_lr", "export_gradients", "shard_gradient", "apply_gradient", "fold_reset", "shard_gradient_fold", "fold_add", "fold_export", "optimizer_ownership", "model_ownership", "checkpoint")
 const _M_ParallelByteLanguageModelTrainer_train_step = _Method("ParallelByteLanguageModelTrainer", "train_step", :none, _NO_TYPES; rich = _Rich(String["shards"], Tuple{String,Vector{String},Bool,Bool}[("shards", String["I32"], false, false)], false, Tuple{String,Symbol,String,String,Bool}[("losses", :data, "", "", false), ("completed_steps", :data, "", "", false), ("logical_shards", :data, "", "", false), ("reduction", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -4797,7 +4723,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `log_path` (default `nothing`): A file each committed event is appended to, one JSON line each.
 - `checkpoint_dir` (default `nothing`): The directory of the binary checkpoints (ckpt_<step>.blm).
 - `checkpoint_steps` (default `[]`): The committed steps after which a checkpoint is written (positive).
-- `expected_commits` (default `nothing`): Python's list of dicts as its JSON text (an adapter json-encodes it once, "json_text"; () / None: none): a list of {step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme}: a committed step that differs is refused (CrossVendorMismatch).
+- `expected_commits` (default `nothing`): The committed steps as JSON text (None: none): a list of {step, state / total_sha256 / state_sha256 / gradient_sha256 / losses_f32_hex / lr_f32_hex / hash_scheme}: a committed step that differs is refused (CrossVendorMismatch).
 - `retain_gradients` (default `false`): Keep each applied summed gradient in its event (total_bytes).
 - `hash_scheme` (default `"sha256.v1"`): How committed state and gradients are hashed. One of: "sha256.v1", "sliced-sha256-8.v2".
 
@@ -4816,8 +4742,7 @@ _model_file(::Type{Estimator{:Worker}}) = false
 _param_types(::Type{Estimator{:Worker}}) = _T_Worker
 _readings(::Type{Estimator{:Worker}}) = Dict{String,String}("state" => "estimator", "batches" => "estimator", "trainer" => "estimator", "lr_for_step" => "estimator")
 _param_names(::Type{Estimator{:Worker}}) = ("state", "shards", "batches", "address", "name", "device", "trainer", "connect_timeout", "timeout", "chained", "lr_for_step", "on_commit", "log_path", "checkpoint_dir", "checkpoint_steps", "expected_commits", "retain_gradients", "hash_scheme")
-const _A_Worker = Dict{String,Tuple{Int64,Int64}}("name" => (0, -1), "shards" => (1, -1), "chained" => (0, -1), "retain_gradients" => (0, -1))
-_attributes(::Type{Estimator{:Worker}}) = _A_Worker
+_tree_params(::Type{Estimator{:Worker}}) = ("address", "expected_commits",)
 _attribute_names(::Type{Estimator{:Worker}}) = (Symbol("name"), Symbol("shards"), Symbol("chained"), Symbol("retain_gradients"))
 _methods(::Type{Estimator{:Worker}}) = ("run", "drain_events")
 const _M_Worker_run = _Method("Worker", "run", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("committed", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -4864,8 +4789,6 @@ const CSP = Estimator{:CSP}
 _model_file(::Type{Estimator{:CSP}}) = false
 _param_types(::Type{Estimator{:CSP}}) = _T_CSP
 _param_names(::Type{Estimator{:CSP}}) = ("n_components", "reg", "log", "cov_est", "transform_into", "norm_trace", "cov_method_params", "rank", "component_order", "numeric_mode", "device")
-const _A_CSP = Dict{String,Tuple{Int64,Int64}}("filters_" => (2, -1), "patterns_" => (2, -1), "mean_" => (1, -1), "std_" => (1, -1), "eigenvalues_" => (1, -1), "rank_" => (0, 3), "classes_" => (1, -1))
-_attributes(::Type{Estimator{:CSP}}) = _A_CSP
 _attribute_names(::Type{Estimator{:CSP}}) = (Symbol("filters_"), Symbol("patterns_"), Symbol("mean_"), Symbol("std_"), Symbol("eigenvalues_"), Symbol("rank_"), Symbol("classes_"))
 _methods(::Type{Estimator{:CSP}}) = ("fit", "transform", "fit_transform", "inverse_transform")
 const _M_CSP_fit = _Method("CSP", "fit", :none, _NO_TYPES)
@@ -4911,8 +4834,6 @@ const SPoC = Estimator{:SPoC}
 _model_file(::Type{Estimator{:SPoC}}) = false
 _param_types(::Type{Estimator{:SPoC}}) = _T_SPoC
 _param_names(::Type{Estimator{:SPoC}}) = ("n_components", "reg", "log", "transform_into", "cov_method_params", "rank", "numeric_mode", "device")
-const _A_SPoC = Dict{String,Tuple{Int64,Int64}}("filters_" => (2, -1), "patterns_" => (2, -1), "mean_" => (1, -1), "std_" => (1, -1), "eigenvalues_" => (1, -1))
-_attributes(::Type{Estimator{:SPoC}}) = _A_SPoC
 _attribute_names(::Type{Estimator{:SPoC}}) = (Symbol("filters_"), Symbol("patterns_"), Symbol("mean_"), Symbol("std_"), Symbol("eigenvalues_"))
 _methods(::Type{Estimator{:SPoC}}) = ("fit", "transform", "fit_transform", "inverse_transform")
 const _M_SPoC_fit = _Method("SPoC", "fit", :none, _NO_TYPES)
@@ -4955,8 +4876,6 @@ const Xdawn = Estimator{:Xdawn}
 _model_file(::Type{Estimator{:Xdawn}}) = false
 _param_types(::Type{Estimator{:Xdawn}}) = _T_Xdawn
 _param_names(::Type{Estimator{:Xdawn}}) = ("nfilter", "classes", "estimator", "baseline_cov", "numeric_mode", "device")
-const _A_Xdawn = Dict{String,Tuple{Int64,Int64}}("filters_" => (2, -1), "patterns_" => (2, -1), "evokeds_" => (2, -1), "classes_" => (1, -1))
-_attributes(::Type{Estimator{:Xdawn}}) = _A_Xdawn
 _attribute_names(::Type{Estimator{:Xdawn}}) = (Symbol("filters_"), Symbol("patterns_"), Symbol("evokeds_"), Symbol("classes_"))
 _methods(::Type{Estimator{:Xdawn}}) = ("fit", "transform", "fit_transform")
 const _M_Xdawn_fit = _Method("Xdawn", "fit", :none, _NO_TYPES)
@@ -5011,8 +4930,6 @@ const DARTRegressor = Estimator{:DARTRegressor}
 (::Type{Estimator{:DARTRegressor}})(; n_estimators = _UNSET, learning_rate = _UNSET, num_leaves = _UNSET, max_depth = _UNSET, min_child_samples = _UNSET, reg_lambda = _UNSET, max_bin = _UNSET, drop_rate = _UNSET, max_drop = _UNSET, skip_drop = _UNSET, xgboost_dart_mode = _UNSET, uniform_drop = _UNSET, drop_seed = _UNSET, random_state = _UNSET, reg_alpha = _UNSET, max_delta_step = _UNSET, colsample_bytree = _UNSET, subsample = _UNSET, subsample_freq = _UNSET, feature_fraction_seed = _UNSET, bagging_seed = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:DARTRegressor}, (n_estimators = n_estimators, learning_rate = learning_rate, num_leaves = num_leaves, max_depth = max_depth, min_child_samples = min_child_samples, reg_lambda = reg_lambda, max_bin = max_bin, drop_rate = drop_rate, max_drop = max_drop, skip_drop = skip_drop, xgboost_dart_mode = xgboost_dart_mode, uniform_drop = uniform_drop, drop_seed = drop_seed, random_state = random_state, reg_alpha = reg_alpha, max_delta_step = max_delta_step, colsample_bytree = colsample_bytree, subsample = subsample, subsample_freq = subsample_freq, feature_fraction_seed = feature_fraction_seed, bagging_seed = bagging_seed, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:DARTRegressor}}) = false
 _param_names(::Type{Estimator{:DARTRegressor}}) = ("n_estimators", "learning_rate", "num_leaves", "max_depth", "min_child_samples", "reg_lambda", "max_bin", "drop_rate", "max_drop", "skip_drop", "xgboost_dart_mode", "uniform_drop", "drop_seed", "random_state", "reg_alpha", "max_delta_step", "colsample_bytree", "subsample", "subsample_freq", "feature_fraction_seed", "bagging_seed", "numeric_mode", "device")
-const _A_DARTRegressor = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "init_score_" => (0, -1), "tree_weights_" => (1, -1))
-_attributes(::Type{Estimator{:DARTRegressor}}) = _A_DARTRegressor
 _attribute_names(::Type{Estimator{:DARTRegressor}}) = (Symbol("n_features_in_"), Symbol("init_score_"), Symbol("tree_weights_"))
 _methods(::Type{Estimator{:DARTRegressor}}) = ("fit", "predict", "score")
 const _M_DARTRegressor_fit = _Method("DARTRegressor", "fit", :none, _NO_TYPES)
@@ -5069,8 +4986,6 @@ const DARTClassifier = Estimator{:DARTClassifier}
 (::Type{Estimator{:DARTClassifier}})(; n_estimators = _UNSET, learning_rate = _UNSET, num_leaves = _UNSET, max_depth = _UNSET, min_child_samples = _UNSET, reg_lambda = _UNSET, max_bin = _UNSET, drop_rate = _UNSET, max_drop = _UNSET, skip_drop = _UNSET, xgboost_dart_mode = _UNSET, uniform_drop = _UNSET, drop_seed = _UNSET, random_state = _UNSET, reg_alpha = _UNSET, max_delta_step = _UNSET, colsample_bytree = _UNSET, subsample = _UNSET, subsample_freq = _UNSET, feature_fraction_seed = _UNSET, bagging_seed = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:DARTClassifier}, (n_estimators = n_estimators, learning_rate = learning_rate, num_leaves = num_leaves, max_depth = max_depth, min_child_samples = min_child_samples, reg_lambda = reg_lambda, max_bin = max_bin, drop_rate = drop_rate, max_drop = max_drop, skip_drop = skip_drop, xgboost_dart_mode = xgboost_dart_mode, uniform_drop = uniform_drop, drop_seed = drop_seed, random_state = random_state, reg_alpha = reg_alpha, max_delta_step = max_delta_step, colsample_bytree = colsample_bytree, subsample = subsample, subsample_freq = subsample_freq, feature_fraction_seed = feature_fraction_seed, bagging_seed = bagging_seed, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:DARTClassifier}}) = false
 _param_names(::Type{Estimator{:DARTClassifier}}) = ("n_estimators", "learning_rate", "num_leaves", "max_depth", "min_child_samples", "reg_lambda", "max_bin", "drop_rate", "max_drop", "skip_drop", "xgboost_dart_mode", "uniform_drop", "drop_seed", "random_state", "reg_alpha", "max_delta_step", "colsample_bytree", "subsample", "subsample_freq", "feature_fraction_seed", "bagging_seed", "numeric_mode", "device")
-const _A_DARTClassifier = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "n_classes_" => (0, -1), "classes_" => (1, -1), "init_score_" => (1, -1), "tree_weights_" => (1, -1))
-_attributes(::Type{Estimator{:DARTClassifier}}) = _A_DARTClassifier
 _attribute_names(::Type{Estimator{:DARTClassifier}}) = (Symbol("n_features_in_"), Symbol("n_classes_"), Symbol("classes_"), Symbol("init_score_"), Symbol("tree_weights_"))
 _methods(::Type{Estimator{:DARTClassifier}}) = ("fit", "predict", "predict_proba", "decision_function", "score")
 const _M_DARTClassifier_fit = _Method("DARTClassifier", "fit", :none, _NO_TYPES)
@@ -5123,8 +5038,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const PCA = Estimator{:PCA}
 (::Type{Estimator{:PCA}})(; n_components = _UNSET, copy = _UNSET, whiten = _UNSET, svd_solver = _UNSET, tol = _UNSET, iterated_power = _UNSET, n_oversamples = _UNSET, power_iteration_normalizer = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:PCA}, (n_components = n_components, copy = copy, whiten = whiten, svd_solver = svd_solver, tol = tol, iterated_power = iterated_power, n_oversamples = n_oversamples, power_iteration_normalizer = power_iteration_normalizer, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
 _param_names(::Type{Estimator{:PCA}}) = ("n_components", "copy", "whiten", "svd_solver", "tol", "iterated_power", "n_oversamples", "power_iteration_normalizer", "random_state", "numeric_mode", "device")
-const _A_PCA = Dict{String,Tuple{Int64,Int64}}("input_copied_" => (0, -1), "components_" => (2, -1), "mean_" => (1, -1), "explained_variance_" => (1, -1), "explained_variance_ratio_" => (1, -1), "singular_values_" => (1, -1), "noise_variance_" => (0, -1), "n_components_" => (0, -1), "n_samples_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:PCA}}) = _A_PCA
 _attribute_names(::Type{Estimator{:PCA}}) = (Symbol("input_copied_"), Symbol("components_"), Symbol("mean_"), Symbol("explained_variance_"), Symbol("explained_variance_ratio_"), Symbol("singular_values_"), Symbol("noise_variance_"), Symbol("n_components_"), Symbol("n_samples_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:PCA}}) = ("fit", "transform", "fit_transform", "inverse_transform")
 const _M_PCA_fit = _Method("PCA", "fit", :none, _NO_TYPES)
@@ -5170,8 +5083,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const TruncatedSVD = Estimator{:TruncatedSVD}
 (::Type{Estimator{:TruncatedSVD}})(; n_components = _UNSET, algorithm = _UNSET, n_iter = _UNSET, n_oversamples = _UNSET, power_iteration_normalizer = _UNSET, random_state = _UNSET, tol = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:TruncatedSVD}, (n_components = n_components, algorithm = algorithm, n_iter = n_iter, n_oversamples = n_oversamples, power_iteration_normalizer = power_iteration_normalizer, random_state = random_state, tol = tol, numeric_mode = numeric_mode, device = device), kwargs)
 _param_names(::Type{Estimator{:TruncatedSVD}}) = ("n_components", "algorithm", "n_iter", "n_oversamples", "power_iteration_normalizer", "random_state", "tol", "numeric_mode", "device")
-const _A_TruncatedSVD = Dict{String,Tuple{Int64,Int64}}("input_copied_" => (0, -1), "components_" => (2, -1), "explained_variance_" => (1, -1), "explained_variance_ratio_" => (1, -1), "singular_values_" => (1, -1), "n_components_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:TruncatedSVD}}) = _A_TruncatedSVD
 _attribute_names(::Type{Estimator{:TruncatedSVD}}) = (Symbol("input_copied_"), Symbol("components_"), Symbol("explained_variance_"), Symbol("explained_variance_ratio_"), Symbol("singular_values_"), Symbol("n_components_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:TruncatedSVD}}) = ("fit", "transform", "fit_transform", "inverse_transform")
 const _M_TruncatedSVD_fit = _Method("TruncatedSVD", "fit", :none, _NO_TYPES)
@@ -5216,8 +5127,6 @@ const KernelDensity = Estimator{:KernelDensity}
 (::Type{Estimator{:KernelDensity}})(; bandwidth = _UNSET, algorithm = _UNSET, kernel = _UNSET, metric = _UNSET, atol = _UNSET, rtol = _UNSET, breadth_first = _UNSET, leaf_size = _UNSET, metric_params = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:KernelDensity}, (bandwidth = bandwidth, algorithm = algorithm, kernel = kernel, metric = metric, atol = atol, rtol = rtol, breadth_first = breadth_first, leaf_size = leaf_size, metric_params = metric_params, numeric_mode = numeric_mode, device = device), kwargs)
 _param_types(::Type{Estimator{:KernelDensity}}) = _T_KernelDensity
 _param_names(::Type{Estimator{:KernelDensity}}) = ("bandwidth", "algorithm", "kernel", "metric", "atol", "rtol", "breadth_first", "leaf_size", "metric_params", "numeric_mode", "device")
-const _A_KernelDensity = Dict{String,Tuple{Int64,Int64}}("n_samples_fit_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:KernelDensity}}) = _A_KernelDensity
 _attribute_names(::Type{Estimator{:KernelDensity}}) = (Symbol("n_samples_fit_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:KernelDensity}}) = ("fit", "score_samples", "score")
 const _M_KernelDensity_fit = _Method("KernelDensity", "fit", :none, _NO_TYPES)
@@ -5261,8 +5170,6 @@ const DBSCAN = Estimator{:DBSCAN}
 (::Type{Estimator{:DBSCAN}})(; eps = _UNSET, min_samples = _UNSET, metric = _UNSET, algorithm = _UNSET, max_mbytes_per_batch = _UNSET, max_iterations = _UNSET, prediction_data = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:DBSCAN}, (eps = eps, min_samples = min_samples, metric = metric, algorithm = algorithm, max_mbytes_per_batch = max_mbytes_per_batch, max_iterations = max_iterations, prediction_data = prediction_data, numeric_mode = numeric_mode, device = device), kwargs)
 _positions(::Type{Estimator{:DBSCAN}}) = ("core_sample_indices_",)
 _param_names(::Type{Estimator{:DBSCAN}}) = ("eps", "min_samples", "metric", "algorithm", "max_mbytes_per_batch", "max_iterations", "prediction_data", "numeric_mode", "device")
-const _A_DBSCAN = Dict{String,Tuple{Int64,Int64}}("labels_" => (1, -1), "core_sample_indices_" => (1, -1), "components_" => (2, -1), "n_iter_" => (0, 3), "n_samples_fit_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:DBSCAN}}) = _A_DBSCAN
 _attribute_names(::Type{Estimator{:DBSCAN}}) = (Symbol("labels_"), Symbol("core_sample_indices_"), Symbol("components_"), Symbol("n_iter_"), Symbol("n_samples_fit_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:DBSCAN}}) = ("fit", "fit_predict", "predict")
 const _M_DBSCAN_fit = _Method("DBSCAN", "fit", :none, _NO_TYPES)
@@ -5313,8 +5220,6 @@ const LinearDiscriminantAnalysis = Estimator{:LinearDiscriminantAnalysis}
 _model_file(::Type{Estimator{:LinearDiscriminantAnalysis}}) = false
 _param_types(::Type{Estimator{:LinearDiscriminantAnalysis}}) = _T_LinearDiscriminantAnalysis
 _param_names(::Type{Estimator{:LinearDiscriminantAnalysis}}) = ("solver", "shrinkage", "priors", "n_components", "store_covariance", "tol", "covariance_estimator", "device")
-const _A_LinearDiscriminantAnalysis = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "coef_" => (2, -1), "intercept_" => (1, -1), "means_" => (2, -1), "priors_" => (1, -1), "xbar_" => (1, -1), "scalings_" => (2, -1), "explained_variance_ratio_" => (1, -1), "covariance_" => (2, -1), "n_features_in_" => (0, -1), "numeric_mode_" => (0, -1), "_max_components" => (0, 3))
-_attributes(::Type{Estimator{:LinearDiscriminantAnalysis}}) = _A_LinearDiscriminantAnalysis
 _attribute_names(::Type{Estimator{:LinearDiscriminantAnalysis}}) = (Symbol("classes_"), Symbol("coef_"), Symbol("intercept_"), Symbol("means_"), Symbol("priors_"), Symbol("xbar_"), Symbol("scalings_"), Symbol("explained_variance_ratio_"), Symbol("covariance_"), Symbol("n_features_in_"), Symbol("numeric_mode_"), Symbol("_max_components"))
 _methods(::Type{Estimator{:LinearDiscriminantAnalysis}}) = ("fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "decision_function", "transform", "fit_transform", "score")
 const _M_LinearDiscriminantAnalysis_fit = _Method("LinearDiscriminantAnalysis", "fit", :none, _NO_TYPES)
@@ -5373,8 +5278,6 @@ const QuadraticDiscriminantAnalysis = Estimator{:QuadraticDiscriminantAnalysis}
 _model_file(::Type{Estimator{:QuadraticDiscriminantAnalysis}}) = false
 _param_types(::Type{Estimator{:QuadraticDiscriminantAnalysis}}) = _T_QuadraticDiscriminantAnalysis
 _param_names(::Type{Estimator{:QuadraticDiscriminantAnalysis}}) = ("solver", "shrinkage", "priors", "reg_param", "store_covariance", "tol", "covariance_estimator", "device")
-const _A_QuadraticDiscriminantAnalysis = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "means_" => (2, -1), "priors_" => (1, -1), "rotations_" => (3, -1), "scalings_" => (2, -1), "covariance_" => (3, -1), "n_features_in_" => (0, -1), "numeric_mode_" => (0, -1))
-_attributes(::Type{Estimator{:QuadraticDiscriminantAnalysis}}) = _A_QuadraticDiscriminantAnalysis
 _attribute_names(::Type{Estimator{:QuadraticDiscriminantAnalysis}}) = (Symbol("classes_"), Symbol("means_"), Symbol("priors_"), Symbol("rotations_"), Symbol("scalings_"), Symbol("covariance_"), Symbol("n_features_in_"), Symbol("numeric_mode_"))
 _methods(::Type{Estimator{:QuadraticDiscriminantAnalysis}}) = ("fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "decision_function", "score")
 const _M_QuadraticDiscriminantAnalysis_fit = _Method("QuadraticDiscriminantAnalysis", "fit", :none, _NO_TYPES)
@@ -5431,8 +5334,6 @@ const BaggingClassifier = Estimator{:BaggingClassifier}
 (::Type{Estimator{:BaggingClassifier}})(; estimator = _UNSET, n_estimators = _UNSET, max_samples = _UNSET, max_features = _UNSET, bootstrap = _UNSET, bootstrap_features = _UNSET, oob_score = _UNSET, warm_start = _UNSET, n_jobs = _UNSET, random_state = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:BaggingClassifier}, (estimator = estimator, n_estimators = n_estimators, max_samples = max_samples, max_features = max_features, bootstrap = bootstrap, bootstrap_features = bootstrap_features, oob_score = oob_score, warm_start = warm_start, n_jobs = n_jobs, random_state = random_state, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
 _readings(::Type{Estimator{:BaggingClassifier}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:BaggingClassifier}}) = ("estimator", "n_estimators", "max_samples", "max_features", "bootstrap", "bootstrap_features", "oob_score", "warm_start", "n_jobs", "random_state", "verbose", "numeric_mode", "device")
-const _A_BaggingClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_classes_" => (0, -1), "n_features_in_" => (0, -1), "oob_score_" => (0, -1), "oob_decision_function_" => (2, -1), "estimators_features_" => (-1, -1), "fit_loop_" => (1, -1))
-_attributes(::Type{Estimator{:BaggingClassifier}}) = _A_BaggingClassifier
 _attribute_names(::Type{Estimator{:BaggingClassifier}}) = (Symbol("classes_"), Symbol("n_classes_"), Symbol("n_features_in_"), Symbol("oob_score_"), Symbol("oob_decision_function_"), Symbol("estimators_features_"), Symbol("fit_loop_"))
 _methods(::Type{Estimator{:BaggingClassifier}}) = ("fit", "predict", "predict_proba", "score")
 const _M_BaggingClassifier_fit = _Method("BaggingClassifier", "fit", :none, _NO_TYPES)
@@ -5481,8 +5382,6 @@ const BaggingRegressor = Estimator{:BaggingRegressor}
 (::Type{Estimator{:BaggingRegressor}})(; estimator = _UNSET, n_estimators = _UNSET, max_samples = _UNSET, max_features = _UNSET, bootstrap = _UNSET, bootstrap_features = _UNSET, oob_score = _UNSET, warm_start = _UNSET, n_jobs = _UNSET, random_state = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:BaggingRegressor}, (estimator = estimator, n_estimators = n_estimators, max_samples = max_samples, max_features = max_features, bootstrap = bootstrap, bootstrap_features = bootstrap_features, oob_score = oob_score, warm_start = warm_start, n_jobs = n_jobs, random_state = random_state, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
 _readings(::Type{Estimator{:BaggingRegressor}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:BaggingRegressor}}) = ("estimator", "n_estimators", "max_samples", "max_features", "bootstrap", "bootstrap_features", "oob_score", "warm_start", "n_jobs", "random_state", "verbose", "numeric_mode", "device")
-const _A_BaggingRegressor = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "oob_score_" => (0, -1), "oob_prediction_" => (1, -1), "estimators_features_" => (-1, -1), "fit_loop_" => (1, -1))
-_attributes(::Type{Estimator{:BaggingRegressor}}) = _A_BaggingRegressor
 _attribute_names(::Type{Estimator{:BaggingRegressor}}) = (Symbol("n_features_in_"), Symbol("oob_score_"), Symbol("oob_prediction_"), Symbol("estimators_features_"), Symbol("fit_loop_"))
 _methods(::Type{Estimator{:BaggingRegressor}}) = ("fit", "predict", "score")
 const _M_BaggingRegressor_fit = _Method("BaggingRegressor", "fit", :none, _NO_TYPES)
@@ -5524,8 +5423,6 @@ const AdaBoostClassifier = Estimator{:AdaBoostClassifier}
 (::Type{Estimator{:AdaBoostClassifier}})(; estimator = _UNSET, n_estimators = _UNSET, learning_rate = _UNSET, algorithm = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:AdaBoostClassifier}, (estimator = estimator, n_estimators = n_estimators, learning_rate = learning_rate, algorithm = algorithm, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
 _readings(::Type{Estimator{:AdaBoostClassifier}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:AdaBoostClassifier}}) = ("estimator", "n_estimators", "learning_rate", "algorithm", "random_state", "numeric_mode", "device")
-const _A_AdaBoostClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_classes_" => (0, -1), "n_features_in_" => (0, -1), "estimator_weights_" => (1, -1), "estimator_errors_" => (1, -1), "fit_loop_" => (1, -1))
-_attributes(::Type{Estimator{:AdaBoostClassifier}}) = _A_AdaBoostClassifier
 _attribute_names(::Type{Estimator{:AdaBoostClassifier}}) = (Symbol("classes_"), Symbol("n_classes_"), Symbol("n_features_in_"), Symbol("estimator_weights_"), Symbol("estimator_errors_"), Symbol("fit_loop_"))
 _methods(::Type{Estimator{:AdaBoostClassifier}}) = ("fit", "decision_function", "predict_proba", "predict", "score")
 const _M_AdaBoostClassifier_fit = _Method("AdaBoostClassifier", "fit", :none, _NO_TYPES)
@@ -5569,8 +5466,6 @@ const AdaBoostRegressor = Estimator{:AdaBoostRegressor}
 (::Type{Estimator{:AdaBoostRegressor}})(; estimator = _UNSET, n_estimators = _UNSET, learning_rate = _UNSET, loss = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:AdaBoostRegressor}, (estimator = estimator, n_estimators = n_estimators, learning_rate = learning_rate, loss = loss, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
 _readings(::Type{Estimator{:AdaBoostRegressor}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:AdaBoostRegressor}}) = ("estimator", "n_estimators", "learning_rate", "loss", "random_state", "numeric_mode", "device")
-const _A_AdaBoostRegressor = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "estimator_weights_" => (1, -1), "estimator_errors_" => (1, -1), "fit_loop_" => (1, -1))
-_attributes(::Type{Estimator{:AdaBoostRegressor}}) = _A_AdaBoostRegressor
 _attribute_names(::Type{Estimator{:AdaBoostRegressor}}) = (Symbol("n_features_in_"), Symbol("estimator_weights_"), Symbol("estimator_errors_"), Symbol("fit_loop_"))
 _methods(::Type{Estimator{:AdaBoostRegressor}}) = ("fit", "predict", "score")
 const _M_AdaBoostRegressor_fit = _Method("AdaBoostRegressor", "fit", :none, _NO_TYPES)
@@ -5613,8 +5508,7 @@ const GridSearchCV = Estimator{:GridSearchCV}
 _param_types(::Type{Estimator{:GridSearchCV}}) = _T_GridSearchCV
 _readings(::Type{Estimator{:GridSearchCV}}) = Dict{String,String}("estimator" => "estimator", "param_grid" => "param_grid", "scoring" => "scorer", "cv" => "cv")
 _param_names(::Type{Estimator{:GridSearchCV}}) = ("estimator", "param_grid", "scoring", "n_jobs", "refit", "cv", "verbose", "pre_dispatch", "error_score", "return_train_score", "device")
-const _A_GridSearchCV = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1))
-_attributes(::Type{Estimator{:GridSearchCV}}) = _A_GridSearchCV
+_tree_params(::Type{Estimator{:GridSearchCV}}) = ("param_grid",)
 _attribute_names(::Type{Estimator{:GridSearchCV}}) = (Symbol("classes_"),)
 _methods(::Type{Estimator{:GridSearchCV}}) = ("fit", "predict", "predict_proba", "decision_function", "transform", "score")
 const _M_GridSearchCV_fit = _Method("GridSearchCV", "fit", :none, Dict{String,String}("groups" => "array|list|None"))
@@ -5665,8 +5559,7 @@ const RandomizedSearchCV = Estimator{:RandomizedSearchCV}
 _param_types(::Type{Estimator{:RandomizedSearchCV}}) = _T_RandomizedSearchCV
 _readings(::Type{Estimator{:RandomizedSearchCV}}) = Dict{String,String}("estimator" => "estimator", "param_distributions" => "param_grid", "scoring" => "scorer", "cv" => "cv")
 _param_names(::Type{Estimator{:RandomizedSearchCV}}) = ("estimator", "param_distributions", "n_iter", "scoring", "n_jobs", "refit", "cv", "verbose", "pre_dispatch", "random_state", "error_score", "return_train_score", "device")
-const _A_RandomizedSearchCV = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1))
-_attributes(::Type{Estimator{:RandomizedSearchCV}}) = _A_RandomizedSearchCV
+_tree_params(::Type{Estimator{:RandomizedSearchCV}}) = ("param_distributions",)
 _attribute_names(::Type{Estimator{:RandomizedSearchCV}}) = (Symbol("classes_"),)
 _methods(::Type{Estimator{:RandomizedSearchCV}}) = ("fit", "predict", "predict_proba", "decision_function", "transform", "score")
 const _M_RandomizedSearchCV_fit = _Method("RandomizedSearchCV", "fit", :none, Dict{String,String}("groups" => "array|list|None"))
@@ -5712,8 +5605,6 @@ const RFE = Estimator{:RFE}
 (::Type{Estimator{:RFE}})(; estimator, n_features_to_select = _UNSET, step = _UNSET, verbose = _UNSET, importance_getter = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RFE}, (estimator = estimator, n_features_to_select = n_features_to_select, step = step, verbose = verbose, importance_getter = importance_getter, device = device), kwargs)
 _readings(::Type{Estimator{:RFE}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:RFE}}) = ("estimator", "n_features_to_select", "step", "verbose", "importance_getter", "device")
-const _A_RFE = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, 3), "n_features_" => (0, 3), "support_" => (1, -1), "ranking_" => (1, 3), "numeric_mode_" => (0, -1))
-_attributes(::Type{Estimator{:RFE}}) = _A_RFE
 _attribute_names(::Type{Estimator{:RFE}}) = (Symbol("n_features_in_"), Symbol("n_features_"), Symbol("support_"), Symbol("ranking_"), Symbol("numeric_mode_"))
 _methods(::Type{Estimator{:RFE}}) = ("fit", "predict", "predict_proba", "decision_function", "score", "transform", "fit_transform", "get_support", "get_support_indices")
 const _M_RFE_fit = _Method("RFE", "fit", :none, _NO_TYPES)
@@ -5779,8 +5670,6 @@ _model_file(::Type{Estimator{:IterativeImputer}}) = false
 _param_types(::Type{Estimator{:IterativeImputer}}) = _T_IterativeImputer
 _readings(::Type{Estimator{:IterativeImputer}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:IterativeImputer}}) = ("estimator", "missing_values", "sample_posterior", "max_iter", "tol", "n_nearest_features", "initial_strategy", "fill_value", "imputation_order", "skip_complete", "min_value", "max_value", "verbose", "random_state", "add_indicator", "keep_empty_features", "device")
-const _A_IterativeImputer = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, 3), "n_iter_" => (0, 3), "n_features_with_missing_" => (0, 3), "initial_imputer_" => (-3, -1), "numeric_mode_" => (0, -1))
-_attributes(::Type{Estimator{:IterativeImputer}}) = _A_IterativeImputer
 _attribute_names(::Type{Estimator{:IterativeImputer}}) = (Symbol("n_features_in_"), Symbol("n_iter_"), Symbol("n_features_with_missing_"), Symbol("initial_imputer_"), Symbol("numeric_mode_"))
 _methods(::Type{Estimator{:IterativeImputer}}) = ("fit", "transform", "fit_transform")
 const _M_IterativeImputer_fit = _Method("IterativeImputer", "fit", :none, _NO_TYPES)
@@ -5822,8 +5711,6 @@ const VotingClassifier = Estimator{:VotingClassifier}
 _param_types(::Type{Estimator{:VotingClassifier}}) = _T_VotingClassifier
 _readings(::Type{Estimator{:VotingClassifier}}) = Dict{String,String}("estimators" => "estimator_list")
 _param_names(::Type{Estimator{:VotingClassifier}}) = ("estimators", "voting", "weights", "n_jobs", "flatten_transform", "verbose", "numeric_mode", "device")
-const _A_VotingClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_classes_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:VotingClassifier}}) = _A_VotingClassifier
 _attribute_names(::Type{Estimator{:VotingClassifier}}) = (Symbol("classes_"), Symbol("n_classes_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:VotingClassifier}}) = ("fit", "predict", "predict_proba", "score", "transform", "fit_transform")
 const _M_VotingClassifier_fit = _Method("VotingClassifier", "fit", :none, _NO_TYPES)
@@ -5867,8 +5754,6 @@ const VotingRegressor = Estimator{:VotingRegressor}
 _param_types(::Type{Estimator{:VotingRegressor}}) = _T_VotingRegressor
 _readings(::Type{Estimator{:VotingRegressor}}) = Dict{String,String}("estimators" => "estimator_list")
 _param_names(::Type{Estimator{:VotingRegressor}}) = ("estimators", "weights", "n_jobs", "verbose", "numeric_mode", "device")
-const _A_VotingRegressor = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:VotingRegressor}}) = _A_VotingRegressor
 _attribute_names(::Type{Estimator{:VotingRegressor}}) = (Symbol("n_features_in_"),)
 _methods(::Type{Estimator{:VotingRegressor}}) = ("fit", "predict", "score", "transform", "fit_transform")
 const _M_VotingRegressor_fit = _Method("VotingRegressor", "fit", :none, _NO_TYPES)
@@ -5913,8 +5798,6 @@ const StackingClassifier = Estimator{:StackingClassifier}
 (::Type{Estimator{:StackingClassifier}})(; estimators, final_estimator = _UNSET, cv = _UNSET, stack_method = _UNSET, n_jobs = _UNSET, passthrough = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:StackingClassifier}, (estimators = estimators, final_estimator = final_estimator, cv = cv, stack_method = stack_method, n_jobs = n_jobs, passthrough = passthrough, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
 _readings(::Type{Estimator{:StackingClassifier}}) = Dict{String,String}("estimators" => "estimator_list", "final_estimator" => "estimator", "cv" => "cv")
 _param_names(::Type{Estimator{:StackingClassifier}}) = ("estimators", "final_estimator", "cv", "stack_method", "n_jobs", "passthrough", "verbose", "numeric_mode", "device")
-const _A_StackingClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_features_in_" => (0, -1), "stack_method_" => (1, -1))
-_attributes(::Type{Estimator{:StackingClassifier}}) = _A_StackingClassifier
 _attribute_names(::Type{Estimator{:StackingClassifier}}) = (Symbol("classes_"), Symbol("n_features_in_"), Symbol("stack_method_"))
 _methods(::Type{Estimator{:StackingClassifier}}) = ("fit", "predict", "predict_proba", "score", "transform", "fit_transform")
 const _M_StackingClassifier_fit = _Method("StackingClassifier", "fit", :none, _NO_TYPES)
@@ -5959,8 +5842,6 @@ const StackingRegressor = Estimator{:StackingRegressor}
 (::Type{Estimator{:StackingRegressor}})(; estimators, final_estimator = _UNSET, cv = _UNSET, n_jobs = _UNSET, passthrough = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:StackingRegressor}, (estimators = estimators, final_estimator = final_estimator, cv = cv, n_jobs = n_jobs, passthrough = passthrough, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
 _readings(::Type{Estimator{:StackingRegressor}}) = Dict{String,String}("estimators" => "estimator_list", "final_estimator" => "estimator", "cv" => "cv")
 _param_names(::Type{Estimator{:StackingRegressor}}) = ("estimators", "final_estimator", "cv", "n_jobs", "passthrough", "verbose", "numeric_mode", "device")
-const _A_StackingRegressor = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "stack_method_" => (1, -1))
-_attributes(::Type{Estimator{:StackingRegressor}}) = _A_StackingRegressor
 _attribute_names(::Type{Estimator{:StackingRegressor}}) = (Symbol("n_features_in_"), Symbol("stack_method_"))
 _methods(::Type{Estimator{:StackingRegressor}}) = ("fit", "predict", "score", "transform", "fit_transform")
 const _M_StackingRegressor_fit = _Method("StackingRegressor", "fit", :none, _NO_TYPES)
@@ -6000,8 +5881,6 @@ const OneVsRestClassifier = Estimator{:OneVsRestClassifier}
 (::Type{Estimator{:OneVsRestClassifier}})(; estimator, n_jobs = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:OneVsRestClassifier}, (estimator = estimator, n_jobs = n_jobs, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
 _readings(::Type{Estimator{:OneVsRestClassifier}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:OneVsRestClassifier}}) = ("estimator", "n_jobs", "verbose", "numeric_mode", "device")
-const _A_OneVsRestClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:OneVsRestClassifier}}) = _A_OneVsRestClassifier
 _attribute_names(::Type{Estimator{:OneVsRestClassifier}}) = (Symbol("classes_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:OneVsRestClassifier}}) = ("fit", "predict", "predict_proba", "score")
 const _M_OneVsRestClassifier_fit = _Method("OneVsRestClassifier", "fit", :none, _NO_TYPES)
@@ -6041,8 +5920,6 @@ const CalibratedClassifierCV = Estimator{:CalibratedClassifierCV}
 (::Type{Estimator{:CalibratedClassifierCV}})(; estimator = _UNSET, method = _UNSET, cv = _UNSET, n_jobs = _UNSET, ensemble = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:CalibratedClassifierCV}, (estimator = estimator, method = method, cv = cv, n_jobs = n_jobs, ensemble = ensemble, numeric_mode = numeric_mode, device = device), kwargs)
 _readings(::Type{Estimator{:CalibratedClassifierCV}}) = Dict{String,String}("estimator" => "estimator", "cv" => "cv")
 _param_names(::Type{Estimator{:CalibratedClassifierCV}}) = ("estimator", "method", "cv", "n_jobs", "ensemble", "numeric_mode", "device")
-const _A_CalibratedClassifierCV = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:CalibratedClassifierCV}}) = _A_CalibratedClassifierCV
 _attribute_names(::Type{Estimator{:CalibratedClassifierCV}}) = (Symbol("classes_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:CalibratedClassifierCV}}) = ("fit", "predict", "predict_proba", "score")
 const _M_CalibratedClassifierCV_fit = _Method("CalibratedClassifierCV", "fit", :none, _NO_TYPES)
@@ -6078,8 +5955,6 @@ const MultiOutputRegressor = Estimator{:MultiOutputRegressor}
 (::Type{Estimator{:MultiOutputRegressor}})(; estimator, n_jobs = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:MultiOutputRegressor}, (estimator = estimator, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), kwargs)
 _readings(::Type{Estimator{:MultiOutputRegressor}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:MultiOutputRegressor}}) = ("estimator", "n_jobs", "numeric_mode", "device")
-const _A_MultiOutputRegressor = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:MultiOutputRegressor}}) = _A_MultiOutputRegressor
 _attribute_names(::Type{Estimator{:MultiOutputRegressor}}) = (Symbol("n_features_in_"),)
 _methods(::Type{Estimator{:MultiOutputRegressor}}) = ("fit", "predict", "score")
 const _M_MultiOutputRegressor_fit = _Method("MultiOutputRegressor", "fit", :none, _NO_TYPES)
@@ -6113,8 +5988,6 @@ const MultiOutputClassifier = Estimator{:MultiOutputClassifier}
 (::Type{Estimator{:MultiOutputClassifier}})(; estimator, n_jobs = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:MultiOutputClassifier}, (estimator = estimator, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), kwargs)
 _readings(::Type{Estimator{:MultiOutputClassifier}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:MultiOutputClassifier}}) = ("estimator", "n_jobs", "numeric_mode", "device")
-const _A_MultiOutputClassifier = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:MultiOutputClassifier}}) = _A_MultiOutputClassifier
 _attribute_names(::Type{Estimator{:MultiOutputClassifier}}) = (Symbol("n_features_in_"),)
 _methods(::Type{Estimator{:MultiOutputClassifier}}) = ("fit", "predict", "predict_proba", "score")
 const _M_MultiOutputClassifier_fit = _Method("MultiOutputClassifier", "fit", :none, _NO_TYPES)
@@ -6160,8 +6033,6 @@ const TreeExplainer = Estimator{:TreeExplainer}
 _param_types(::Type{Estimator{:TreeExplainer}}) = _T_TreeExplainer
 _readings(::Type{Estimator{:TreeExplainer}}) = Dict{String,String}("model" => "estimator")
 _param_names(::Type{Estimator{:TreeExplainer}}) = ("model", "data", "model_output", "feature_perturbation", "feature_names", "approximate", "link", "linearize_link", "numeric_mode", "device")
-const _A_TreeExplainer = Dict{String,Tuple{Int64,Int64}}("expected_value" => (1, -1), "n_outputs_" => (0, 3), "n_features_in_" => (0, 3))
-_attributes(::Type{Estimator{:TreeExplainer}}) = _A_TreeExplainer
 _attribute_names(::Type{Estimator{:TreeExplainer}}) = (Symbol("expected_value"), Symbol("n_outputs_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:TreeExplainer}}) = ("shap_values", "shap_interaction_values")
 const _M_TreeExplainer_shap_values = _Method("TreeExplainer", "shap_values", :none, _NO_TYPES; rich = _Rich(String["X", "y", "tree_limit", "approximate", "check_additivity"], Tuple{String,Vector{String},Bool,Bool}[("X", String["F32", "F64", "I32", "I64"], false, false)], false, Tuple{String,Symbol,String,String,Bool}[("shap_values", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -6199,8 +6070,6 @@ const KernelExplainer = Estimator{:KernelExplainer}
 _param_types(::Type{Estimator{:KernelExplainer}}) = _T_KernelExplainer
 _readings(::Type{Estimator{:KernelExplainer}}) = Dict{String,String}("model" => "estimator")
 _param_names(::Type{Estimator{:KernelExplainer}}) = ("model", "data", "link", "random_state", "numeric_mode", "device")
-const _A_KernelExplainer = Dict{String,Tuple{Int64,Int64}}("expected_value" => (1, -1), "n_outputs_" => (0, 3), "n_features_in_" => (0, 3))
-_attributes(::Type{Estimator{:KernelExplainer}}) = _A_KernelExplainer
 _attribute_names(::Type{Estimator{:KernelExplainer}}) = (Symbol("expected_value"), Symbol("n_outputs_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:KernelExplainer}}) = ("shap_values",)
 const _M_KernelExplainer_shap_values = _Method("KernelExplainer", "shap_values", :none, _NO_TYPES; rich = _Rich(String["X", "nsamples", "l1_reg"], Tuple{String,Vector{String},Bool,Bool}[("X", String["F32", "F64", "I32", "I64"], false, false)], false, Tuple{String,Symbol,String,String,Bool}[("shap_values", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -6235,8 +6104,6 @@ const PermutationExplainer = Estimator{:PermutationExplainer}
 _param_types(::Type{Estimator{:PermutationExplainer}}) = _T_PermutationExplainer
 _readings(::Type{Estimator{:PermutationExplainer}}) = Dict{String,String}("model" => "estimator")
 _param_names(::Type{Estimator{:PermutationExplainer}}) = ("model", "data", "random_state", "numeric_mode", "device")
-const _A_PermutationExplainer = Dict{String,Tuple{Int64,Int64}}("expected_value" => (1, -1), "n_outputs_" => (0, 3), "n_features_in_" => (0, 3))
-_attributes(::Type{Estimator{:PermutationExplainer}}) = _A_PermutationExplainer
 _attribute_names(::Type{Estimator{:PermutationExplainer}}) = (Symbol("expected_value"), Symbol("n_outputs_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:PermutationExplainer}}) = ("shap_values",)
 const _M_PermutationExplainer_shap_values = _Method("PermutationExplainer", "shap_values", :none, _NO_TYPES; rich = _Rich(String["X", "npermutations"], Tuple{String,Vector{String},Bool,Bool}[("X", String["F32", "F64", "I32", "I64"], false, false)], false, Tuple{String,Symbol,String,String,Bool}[("shap_values", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -6275,8 +6142,6 @@ const ImportedTreeModel = Estimator{:ImportedTreeModel}
 (::Type{Estimator{:ImportedTreeModel}})(; model_file = _UNSET, model_str = _UNSET, format = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ImportedTreeModel}, (model_file = model_file, model_str = model_str, format = format, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:ImportedTreeModel}}) = false
 _param_names(::Type{Estimator{:ImportedTreeModel}}) = ("model_file", "model_str", "format", "numeric_mode", "device")
-const _A_ImportedTreeModel = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, 3), "n_outputs_" => (0, 3), "n_trees_" => (0, 3), "n_iterations_" => (0, 3), "n_classes_" => (0, 3), "objective_" => (0, -1), "format_" => (0, -1), "feature_names" => (1, -1), "classes_" => (1, -1))
-_attributes(::Type{Estimator{:ImportedTreeModel}}) = _A_ImportedTreeModel
 _attribute_names(::Type{Estimator{:ImportedTreeModel}}) = (Symbol("n_features_in_"), Symbol("n_outputs_"), Symbol("n_trees_"), Symbol("n_iterations_"), Symbol("n_classes_"), Symbol("objective_"), Symbol("format_"), Symbol("feature_names"), Symbol("classes_"))
 _methods(::Type{Estimator{:ImportedTreeModel}}) = ("predict",)
 const _M_ImportedTreeModel_predict = _Method("ImportedTreeModel", "predict", :k, Dict{String,String}("iteration_range" => "tuple|list|None"))
@@ -6329,8 +6194,6 @@ const ExtraTreesClassifier = Estimator{:ExtraTreesClassifier}
 (::Type{Estimator{:ExtraTreesClassifier}})(; n_estimators = _UNSET, criterion = _UNSET, max_depth = _UNSET, min_samples_split = _UNSET, min_samples_leaf = _UNSET, min_weight_fraction_leaf = _UNSET, max_features = _UNSET, max_leaf_nodes = _UNSET, min_impurity_decrease = _UNSET, bootstrap = _UNSET, oob_score = _UNSET, n_jobs = _UNSET, random_state = _UNSET, verbose = _UNSET, warm_start = _UNSET, class_weight = _UNSET, ccp_alpha = _UNSET, max_samples = _UNSET, monotonic_cst = _UNSET, device = _UNSET, inference_engine = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:ExtraTreesClassifier}, (n_estimators = n_estimators, criterion = criterion, max_depth = max_depth, min_samples_split = min_samples_split, min_samples_leaf = min_samples_leaf, min_weight_fraction_leaf = min_weight_fraction_leaf, max_features = max_features, max_leaf_nodes = max_leaf_nodes, min_impurity_decrease = min_impurity_decrease, bootstrap = bootstrap, oob_score = oob_score, n_jobs = n_jobs, random_state = random_state, verbose = verbose, warm_start = warm_start, class_weight = class_weight, ccp_alpha = ccp_alpha, max_samples = max_samples, monotonic_cst = monotonic_cst, device = device, inference_engine = inference_engine, numeric_mode = numeric_mode), kwargs)
 _param_types(::Type{Estimator{:ExtraTreesClassifier}}) = _T_ExtraTreesClassifier
 _param_names(::Type{Estimator{:ExtraTreesClassifier}}) = ("n_estimators", "criterion", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "max_features", "max_leaf_nodes", "min_impurity_decrease", "bootstrap", "oob_score", "n_jobs", "random_state", "verbose", "warm_start", "class_weight", "ccp_alpha", "max_samples", "monotonic_cst", "device", "inference_engine", "numeric_mode")
-const _A_ExtraTreesClassifier = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "fit_loop_" => (1, -1), "inference_engine_" => (0, -1), "n_classes_" => (0, -1), "classes_" => (1, -1))
-_attributes(::Type{Estimator{:ExtraTreesClassifier}}) = _A_ExtraTreesClassifier
 _attribute_names(::Type{Estimator{:ExtraTreesClassifier}}) = (Symbol("n_features_in_"), Symbol("fit_loop_"), Symbol("inference_engine_"), Symbol("n_classes_"), Symbol("classes_"))
 _methods(::Type{Estimator{:ExtraTreesClassifier}}) = ("fit", "predict", "predict_proba", "score", "apply", "staged_predict", "predict_with_leaves")
 const _M_ExtraTreesClassifier_fit = _Method("ExtraTreesClassifier", "fit", :none, _NO_TYPES)
@@ -6390,8 +6253,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const ExtraTreesRegressor = Estimator{:ExtraTreesRegressor}
 (::Type{Estimator{:ExtraTreesRegressor}})(; n_estimators = _UNSET, criterion = _UNSET, max_depth = _UNSET, min_samples_split = _UNSET, min_samples_leaf = _UNSET, min_weight_fraction_leaf = _UNSET, max_features = _UNSET, max_leaf_nodes = _UNSET, min_impurity_decrease = _UNSET, bootstrap = _UNSET, oob_score = _UNSET, n_jobs = _UNSET, random_state = _UNSET, verbose = _UNSET, warm_start = _UNSET, ccp_alpha = _UNSET, max_samples = _UNSET, monotonic_cst = _UNSET, device = _UNSET, inference_engine = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:ExtraTreesRegressor}, (n_estimators = n_estimators, criterion = criterion, max_depth = max_depth, min_samples_split = min_samples_split, min_samples_leaf = min_samples_leaf, min_weight_fraction_leaf = min_weight_fraction_leaf, max_features = max_features, max_leaf_nodes = max_leaf_nodes, min_impurity_decrease = min_impurity_decrease, bootstrap = bootstrap, oob_score = oob_score, n_jobs = n_jobs, random_state = random_state, verbose = verbose, warm_start = warm_start, ccp_alpha = ccp_alpha, max_samples = max_samples, monotonic_cst = monotonic_cst, device = device, inference_engine = inference_engine, numeric_mode = numeric_mode), kwargs)
 _param_names(::Type{Estimator{:ExtraTreesRegressor}}) = ("n_estimators", "criterion", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "max_features", "max_leaf_nodes", "min_impurity_decrease", "bootstrap", "oob_score", "n_jobs", "random_state", "verbose", "warm_start", "ccp_alpha", "max_samples", "monotonic_cst", "device", "inference_engine", "numeric_mode")
-const _A_ExtraTreesRegressor = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "fit_loop_" => (1, -1), "inference_engine_" => (0, -1))
-_attributes(::Type{Estimator{:ExtraTreesRegressor}}) = _A_ExtraTreesRegressor
 _attribute_names(::Type{Estimator{:ExtraTreesRegressor}}) = (Symbol("n_features_in_"), Symbol("fit_loop_"), Symbol("inference_engine_"))
 _methods(::Type{Estimator{:ExtraTreesRegressor}}) = ("fit", "predict", "score", "apply", "staged_predict", "predict_with_leaves")
 const _M_ExtraTreesRegressor_fit = _Method("ExtraTreesRegressor", "fit", :none, _NO_TYPES)
@@ -6440,8 +6301,6 @@ const RealSHT = Estimator{:RealSHT}
 (::Type{Estimator{:RealSHT}})(; nlat, nlon, lmax = _UNSET, mmax = _UNSET, grid = _UNSET, norm = _UNSET, csphase = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RealSHT}, (nlat = nlat, nlon = nlon, lmax = lmax, mmax = mmax, grid = grid, norm = norm, csphase = csphase, device = device), kwargs)
 _model_file(::Type{Estimator{:RealSHT}}) = false
 _param_names(::Type{Estimator{:RealSHT}}) = ("nlat", "nlon", "lmax", "mmax", "grid", "norm", "csphase", "device")
-const _A_RealSHT = Dict{String,Tuple{Int64,Int64}}("nlat" => (0, 3), "nlon" => (0, 3), "lmax" => (0, 3), "mmax" => (0, 3), "csphase" => (0, -1), "norm" => (0, -1))
-_attributes(::Type{Estimator{:RealSHT}}) = _A_RealSHT
 _attribute_names(::Type{Estimator{:RealSHT}}) = (Symbol("nlat"), Symbol("nlon"), Symbol("lmax"), Symbol("mmax"), Symbol("csphase"), Symbol("norm"))
 _methods(::Type{Estimator{:RealSHT}}) = ()
 export RealSHT
@@ -6478,8 +6337,6 @@ const InverseRealSHT = Estimator{:InverseRealSHT}
 (::Type{Estimator{:InverseRealSHT}})(; nlat, nlon, lmax = _UNSET, mmax = _UNSET, grid = _UNSET, norm = _UNSET, csphase = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:InverseRealSHT}, (nlat = nlat, nlon = nlon, lmax = lmax, mmax = mmax, grid = grid, norm = norm, csphase = csphase, device = device), kwargs)
 _model_file(::Type{Estimator{:InverseRealSHT}}) = false
 _param_names(::Type{Estimator{:InverseRealSHT}}) = ("nlat", "nlon", "lmax", "mmax", "grid", "norm", "csphase", "device")
-const _A_InverseRealSHT = Dict{String,Tuple{Int64,Int64}}("nlat" => (0, 3), "nlon" => (0, 3), "lmax" => (0, 3), "mmax" => (0, 3), "csphase" => (0, -1), "norm" => (0, -1))
-_attributes(::Type{Estimator{:InverseRealSHT}}) = _A_InverseRealSHT
 _attribute_names(::Type{Estimator{:InverseRealSHT}}) = (Symbol("nlat"), Symbol("nlon"), Symbol("lmax"), Symbol("mmax"), Symbol("csphase"), Symbol("norm"))
 _methods(::Type{Estimator{:InverseRealSHT}}) = ("__call__",)
 const _M_InverseRealSHT___call__ = _Method("InverseRealSHT", "__call__", :k, _NO_TYPES; x_dtype = :C64)
@@ -6518,8 +6375,6 @@ const RealVectorSHT = Estimator{:RealVectorSHT}
 (::Type{Estimator{:RealVectorSHT}})(; nlat, nlon, lmax = _UNSET, mmax = _UNSET, grid = _UNSET, norm = _UNSET, csphase = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RealVectorSHT}, (nlat = nlat, nlon = nlon, lmax = lmax, mmax = mmax, grid = grid, norm = norm, csphase = csphase, device = device), kwargs)
 _model_file(::Type{Estimator{:RealVectorSHT}}) = false
 _param_names(::Type{Estimator{:RealVectorSHT}}) = ("nlat", "nlon", "lmax", "mmax", "grid", "norm", "csphase", "device")
-const _A_RealVectorSHT = Dict{String,Tuple{Int64,Int64}}("nlat" => (0, 3), "nlon" => (0, 3), "lmax" => (0, 3), "mmax" => (0, 3), "csphase" => (0, -1), "norm" => (0, -1))
-_attributes(::Type{Estimator{:RealVectorSHT}}) = _A_RealVectorSHT
 _attribute_names(::Type{Estimator{:RealVectorSHT}}) = (Symbol("nlat"), Symbol("nlon"), Symbol("lmax"), Symbol("mmax"), Symbol("csphase"), Symbol("norm"))
 _methods(::Type{Estimator{:RealVectorSHT}}) = ()
 export RealVectorSHT
@@ -6556,8 +6411,6 @@ const InverseRealVectorSHT = Estimator{:InverseRealVectorSHT}
 (::Type{Estimator{:InverseRealVectorSHT}})(; nlat, nlon, lmax = _UNSET, mmax = _UNSET, grid = _UNSET, norm = _UNSET, csphase = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:InverseRealVectorSHT}, (nlat = nlat, nlon = nlon, lmax = lmax, mmax = mmax, grid = grid, norm = norm, csphase = csphase, device = device), kwargs)
 _model_file(::Type{Estimator{:InverseRealVectorSHT}}) = false
 _param_names(::Type{Estimator{:InverseRealVectorSHT}}) = ("nlat", "nlon", "lmax", "mmax", "grid", "norm", "csphase", "device")
-const _A_InverseRealVectorSHT = Dict{String,Tuple{Int64,Int64}}("nlat" => (0, 3), "nlon" => (0, 3), "lmax" => (0, 3), "mmax" => (0, 3), "csphase" => (0, -1), "norm" => (0, -1))
-_attributes(::Type{Estimator{:InverseRealVectorSHT}}) = _A_InverseRealVectorSHT
 _attribute_names(::Type{Estimator{:InverseRealVectorSHT}}) = (Symbol("nlat"), Symbol("nlon"), Symbol("lmax"), Symbol("mmax"), Symbol("csphase"), Symbol("norm"))
 _methods(::Type{Estimator{:InverseRealVectorSHT}}) = ("__call__",)
 const _M_InverseRealVectorSHT___call__ = _Method("InverseRealVectorSHT", "__call__", :k, _NO_TYPES; x_dtype = :C64)
@@ -6614,8 +6467,6 @@ const ARIMA = Estimator{:ARIMA}
 (::Type{Estimator{:ARIMA}})(; order = _UNSET, seasonal_order = _UNSET, trend = _UNSET, method = _UNSET, maxiter = _UNSET, verbose = _UNSET, output_type = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ARIMA}, (order = order, seasonal_order = seasonal_order, trend = trend, method = method, maxiter = maxiter, verbose = verbose, output_type = output_type, numeric_mode = numeric_mode, device = device), kwargs)
 _param_types(::Type{Estimator{:ARIMA}}) = _T_ARIMA
 _param_names(::Type{Estimator{:ARIMA}}) = ("order", "seasonal_order", "trend", "method", "maxiter", "verbose", "output_type", "numeric_mode", "device")
-const _A_ARIMA = Dict{String,Tuple{Int64,Int64}}("params_" => (2, -1), "x_" => (2, -1), "x0_" => (2, -1), "llf_" => (1, -1), "n_iter_" => (1, -1), "retcode_" => (1, -1), "aic_" => (1, -1), "bic_" => (1, -1), "n_exog_" => (0, -1), "n_obs_" => (0, -1), "batch_size_" => (0, -1), "complexity_" => (0, -1), "fx_" => (1, -1), "mu_" => (1, -1), "beta_" => (2, -1), "ar_" => (2, -1), "ma_" => (2, -1), "sar_" => (2, -1), "sma_" => (2, -1), "sigma2_" => (1, -1), "k_" => (0, 3), "input_copied_" => (0, -1))
-_attributes(::Type{Estimator{:ARIMA}}) = _A_ARIMA
 _attribute_names(::Type{Estimator{:ARIMA}}) = (Symbol("params_"), Symbol("x_"), Symbol("x0_"), Symbol("llf_"), Symbol("n_iter_"), Symbol("retcode_"), Symbol("aic_"), Symbol("bic_"), Symbol("n_exog_"), Symbol("n_obs_"), Symbol("batch_size_"), Symbol("complexity_"), Symbol("fx_"), Symbol("mu_"), Symbol("beta_"), Symbol("ar_"), Symbol("ma_"), Symbol("sar_"), Symbol("sma_"), Symbol("sigma2_"), Symbol("k_"), Symbol("input_copied_"))
 _methods(::Type{Estimator{:ARIMA}}) = ("fit",)
 const _M_ARIMA_fit = _Method("ARIMA", "fit", :none, Dict{String,String}("exog" => "array"))
@@ -6658,8 +6509,6 @@ const ExponentialSmoothing = Estimator{:ExponentialSmoothing}
 (::Type{Estimator{:ExponentialSmoothing}})(; endog, seasonal = _UNSET, seasonal_periods = _UNSET, start_periods = _UNSET, ts_num = _UNSET, eps = _UNSET, initialization_method = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ExponentialSmoothing}, (endog = endog, seasonal = seasonal, seasonal_periods = seasonal_periods, start_periods = start_periods, ts_num = ts_num, eps = eps, initialization_method = initialization_method, device = device), kwargs)
 _param_types(::Type{Estimator{:ExponentialSmoothing}}) = _T_ExponentialSmoothing
 _param_names(::Type{Estimator{:ExponentialSmoothing}}) = ("endog", "seasonal", "seasonal_periods", "start_periods", "ts_num", "eps", "initialization_method", "device")
-const _A_ExponentialSmoothing = Dict{String,Tuple{Int64,Int64}}("level_" => (2, -1), "trend_" => (2, -1), "season_" => (2, -1), "sse_" => (1, -1), "alpha_" => (1, -1), "beta_" => (1, -1), "gamma_" => (1, -1), "n_iter_" => (1, -1), "criterion_" => (1, -1))
-_attributes(::Type{Estimator{:ExponentialSmoothing}}) = _A_ExponentialSmoothing
 _attribute_names(::Type{Estimator{:ExponentialSmoothing}}) = (Symbol("level_"), Symbol("trend_"), Symbol("season_"), Symbol("sse_"), Symbol("alpha_"), Symbol("beta_"), Symbol("gamma_"), Symbol("n_iter_"), Symbol("criterion_"))
 _methods(::Type{Estimator{:ExponentialSmoothing}}) = ("fit",)
 const _M_ExponentialSmoothing_fit = _Method("ExponentialSmoothing", "fit", :none, _NO_TYPES)
@@ -6718,8 +6567,6 @@ const RandomForestClassifier = Estimator{:RandomForestClassifier}
 (::Type{Estimator{:RandomForestClassifier}})(; n_estimators = _UNSET, criterion = _UNSET, max_depth = _UNSET, min_samples_split = _UNSET, min_samples_leaf = _UNSET, min_weight_fraction_leaf = _UNSET, max_features = _UNSET, max_leaf_nodes = _UNSET, min_impurity_decrease = _UNSET, bootstrap = _UNSET, oob_score = _UNSET, n_jobs = _UNSET, random_state = _UNSET, verbose = _UNSET, warm_start = _UNSET, class_weight = _UNSET, ccp_alpha = _UNSET, max_samples = _UNSET, monotonic_cst = _UNSET, max_leaves = _UNSET, n_bins = _UNSET, n_streams = _UNSET, max_batch_size = _UNSET, device = _UNSET, inference_engine = _UNSET, kwargs...) = _construct(Estimator{:RandomForestClassifier}, (n_estimators = n_estimators, criterion = criterion, max_depth = max_depth, min_samples_split = min_samples_split, min_samples_leaf = min_samples_leaf, min_weight_fraction_leaf = min_weight_fraction_leaf, max_features = max_features, max_leaf_nodes = max_leaf_nodes, min_impurity_decrease = min_impurity_decrease, bootstrap = bootstrap, oob_score = oob_score, n_jobs = n_jobs, random_state = random_state, verbose = verbose, warm_start = warm_start, class_weight = class_weight, ccp_alpha = ccp_alpha, max_samples = max_samples, monotonic_cst = monotonic_cst, max_leaves = max_leaves, n_bins = n_bins, n_streams = n_streams, max_batch_size = max_batch_size, device = device, inference_engine = inference_engine), kwargs)
 _param_types(::Type{Estimator{:RandomForestClassifier}}) = _T_RandomForestClassifier
 _param_names(::Type{Estimator{:RandomForestClassifier}}) = ("n_estimators", "criterion", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "max_features", "max_leaf_nodes", "min_impurity_decrease", "bootstrap", "oob_score", "n_jobs", "random_state", "verbose", "warm_start", "class_weight", "ccp_alpha", "max_samples", "monotonic_cst", "max_leaves", "n_bins", "n_streams", "max_batch_size", "device", "inference_engine")
-const _A_RandomForestClassifier = Dict{String,Tuple{Int64,Int64}}("fit_loop_" => (1, -1), "inference_engine_" => (0, -1), "n_features_in_" => (0, -1), "feature_importances_" => (1, -1), "n_classes_" => (0, -1), "classes_" => (1, -1), "oob_score_" => (0, -1), "oob_decision_function_" => (2, -1))
-_attributes(::Type{Estimator{:RandomForestClassifier}}) = _A_RandomForestClassifier
 _attribute_names(::Type{Estimator{:RandomForestClassifier}}) = (Symbol("fit_loop_"), Symbol("inference_engine_"), Symbol("n_features_in_"), Symbol("feature_importances_"), Symbol("n_classes_"), Symbol("classes_"), Symbol("oob_score_"), Symbol("oob_decision_function_"))
 _methods(::Type{Estimator{:RandomForestClassifier}}) = ("fit", "predict", "predict_proba", "score", "apply", "staged_predict", "predict_with_leaves")
 const _M_RandomForestClassifier_fit = _Method("RandomForestClassifier", "fit", :none, _NO_TYPES)
@@ -6785,8 +6632,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const RandomForestRegressor = Estimator{:RandomForestRegressor}
 (::Type{Estimator{:RandomForestRegressor}})(; n_estimators = _UNSET, criterion = _UNSET, max_depth = _UNSET, min_samples_split = _UNSET, min_samples_leaf = _UNSET, min_weight_fraction_leaf = _UNSET, max_features = _UNSET, max_leaf_nodes = _UNSET, min_impurity_decrease = _UNSET, bootstrap = _UNSET, oob_score = _UNSET, n_jobs = _UNSET, random_state = _UNSET, verbose = _UNSET, warm_start = _UNSET, ccp_alpha = _UNSET, max_samples = _UNSET, monotonic_cst = _UNSET, max_leaves = _UNSET, n_bins = _UNSET, n_streams = _UNSET, max_batch_size = _UNSET, device = _UNSET, inference_engine = _UNSET, kwargs...) = _construct(Estimator{:RandomForestRegressor}, (n_estimators = n_estimators, criterion = criterion, max_depth = max_depth, min_samples_split = min_samples_split, min_samples_leaf = min_samples_leaf, min_weight_fraction_leaf = min_weight_fraction_leaf, max_features = max_features, max_leaf_nodes = max_leaf_nodes, min_impurity_decrease = min_impurity_decrease, bootstrap = bootstrap, oob_score = oob_score, n_jobs = n_jobs, random_state = random_state, verbose = verbose, warm_start = warm_start, ccp_alpha = ccp_alpha, max_samples = max_samples, monotonic_cst = monotonic_cst, max_leaves = max_leaves, n_bins = n_bins, n_streams = n_streams, max_batch_size = max_batch_size, device = device, inference_engine = inference_engine), kwargs)
 _param_names(::Type{Estimator{:RandomForestRegressor}}) = ("n_estimators", "criterion", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "max_features", "max_leaf_nodes", "min_impurity_decrease", "bootstrap", "oob_score", "n_jobs", "random_state", "verbose", "warm_start", "ccp_alpha", "max_samples", "monotonic_cst", "max_leaves", "n_bins", "n_streams", "max_batch_size", "device", "inference_engine")
-const _A_RandomForestRegressor = Dict{String,Tuple{Int64,Int64}}("fit_loop_" => (1, -1), "inference_engine_" => (0, -1), "n_features_in_" => (0, -1), "feature_importances_" => (1, -1), "oob_score_" => (0, -1), "oob_prediction_" => (1, -1))
-_attributes(::Type{Estimator{:RandomForestRegressor}}) = _A_RandomForestRegressor
 _attribute_names(::Type{Estimator{:RandomForestRegressor}}) = (Symbol("fit_loop_"), Symbol("inference_engine_"), Symbol("n_features_in_"), Symbol("feature_importances_"), Symbol("oob_score_"), Symbol("oob_prediction_"))
 _methods(::Type{Estimator{:RandomForestRegressor}}) = ("fit", "predict", "score", "apply", "staged_predict", "predict_with_leaves")
 const _M_RandomForestRegressor_fit = _Method("RandomForestRegressor", "fit", :none, _NO_TYPES)
@@ -6838,8 +6683,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const OrderedRMSE = Estimator{:OrderedRMSE}
 (::Type{Estimator{:OrderedRMSE}})(; n_estimators = _UNSET, max_depth = _UNSET, learning_rate = _UNSET, l2_leaf_reg = _UNSET, border_count = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:OrderedRMSE}, (n_estimators = n_estimators, max_depth = max_depth, learning_rate = learning_rate, l2_leaf_reg = l2_leaf_reg, border_count = border_count, numeric_mode = numeric_mode, device = device), kwargs)
 _param_names(::Type{Estimator{:OrderedRMSE}}) = ("n_estimators", "max_depth", "learning_rate", "l2_leaf_reg", "border_count", "numeric_mode", "device")
-const _A_OrderedRMSE = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "feature_importances_" => (1, -1), "bias_" => (0, -1), "stopped_early_" => (0, -1), "best_iteration_" => (-4, -1), "boosting_type_" => (-4, -1), "fit_loop_" => (-4, -1), "learning_rate_" => (-4, -1), "loss_curve_" => (-4, -1), "test_loss_curve_" => (-4, -1), "model_" => (0, -1))
-_attributes(::Type{Estimator{:OrderedRMSE}}) = _A_OrderedRMSE
 _attribute_names(::Type{Estimator{:OrderedRMSE}}) = (Symbol("n_features_in_"), Symbol("feature_importances_"), Symbol("bias_"), Symbol("stopped_early_"), Symbol("best_iteration_"), Symbol("boosting_type_"), Symbol("fit_loop_"), Symbol("learning_rate_"), Symbol("loss_curve_"), Symbol("test_loss_curve_"), Symbol("model_"))
 _methods(::Type{Estimator{:OrderedRMSE}}) = ("fit", "predict", "predict_proba", "predict_classes", "get_tree_leaf_counts", "get_leaf_values")
 const _M_OrderedRMSE_fit = _Method("OrderedRMSE", "fit", :none, Dict{String,String}("permutation" => "array|list|None"))
@@ -6894,8 +6737,6 @@ _positions(::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}}) = ("best_iterati
 _position_params(::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}}) = ("sources",)
 _param_types(::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}}) = _T_ExperimentalTwoLevelFeatureFreq
 _param_names(::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}}) = ("sources", "learning_rate", "l2_leaf_reg", "random_state", "numeric_mode", "device")
-const _A_ExperimentalTwoLevelFeatureFreq = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "feature_importances_" => (1, -1), "bias_" => (0, -1), "best_iteration_" => (0, -1), "stopped_early_" => (0, -1), "boosting_type_" => (-4, -1), "fit_loop_" => (-4, -1), "learning_rate_" => (-4, -1), "loss_curve_" => (-4, -1), "test_loss_curve_" => (-4, -1), "model_" => (0, -1))
-_attributes(::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}}) = _A_ExperimentalTwoLevelFeatureFreq
 _attribute_names(::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}}) = (Symbol("n_features_in_"), Symbol("feature_importances_"), Symbol("bias_"), Symbol("best_iteration_"), Symbol("stopped_early_"), Symbol("boosting_type_"), Symbol("fit_loop_"), Symbol("learning_rate_"), Symbol("loss_curve_"), Symbol("test_loss_curve_"), Symbol("model_"))
 _methods(::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}}) = ("fit", "predict", "predict_proba", "predict_classes", "get_tree_leaf_counts", "get_leaf_values")
 const _M_ExperimentalTwoLevelFeatureFreq_fit = _Method("ExperimentalTwoLevelFeatureFreq", "fit", :none, _NO_TYPES)
@@ -6950,8 +6791,6 @@ const HostGBDT = Estimator{:HostGBDT}
 _model_file(::Type{Estimator{:HostGBDT}}) = false
 _param_types(::Type{Estimator{:HostGBDT}}) = _T_HostGBDT
 _param_names(::Type{Estimator{:HostGBDT}}) = ("loss", "text", "n_features_in", "approx_dim", "n_classes", "numeric_mode", "bias", "estimator", "category_map")
-const _A_HostGBDT = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "approx_dim_" => (0, -1), "n_classes_" => (0, -1), "bias_" => (0, -1), "model_" => (0, -1), "feature_importances_" => (1, -1), "n_trees" => (0, -1), "model_sha256" => (0, -1), "inference_engine" => (0, -1))
-_attributes(::Type{Estimator{:HostGBDT}}) = _A_HostGBDT
 _attribute_names(::Type{Estimator{:HostGBDT}}) = (Symbol("n_features_in_"), Symbol("approx_dim_"), Symbol("n_classes_"), Symbol("bias_"), Symbol("model_"), Symbol("feature_importances_"), Symbol("n_trees"), Symbol("model_sha256"), Symbol("inference_engine"))
 _methods(::Type{Estimator{:HostGBDT}}) = ("predict", "predict_proba")
 const _M_HostGBDT_predict = _Method("HostGBDT", "predict", :k, _NO_TYPES)
@@ -7008,8 +6847,6 @@ const VariogramModel = Estimator{:VariogramModel}
 (::Type{Estimator{:VariogramModel}})(; model = _UNSET, psill = _UNSET, range = _UNSET, nugget = _UNSET, nu = _UNSET, weight = _UNSET, loss = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:VariogramModel}, (model = model, psill = psill, range = range, nugget = nugget, nu = nu, weight = weight, loss = loss, device = device), kwargs)
 _model_file(::Type{Estimator{:VariogramModel}}) = false
 _param_names(::Type{Estimator{:VariogramModel}}) = ("model", "psill", "range", "nugget", "nu", "weight", "loss", "device")
-const _A_VariogramModel = Dict{String,Tuple{Int64,Int64}}("psill_" => (0, -1), "range_" => (0, -1), "nugget_" => (0, -1), "sill_" => (0, -1), "n_iter_" => (0, 3), "converged_" => (0, -1), "variogram_model_parameters_" => (1, -1))
-_attributes(::Type{Estimator{:VariogramModel}}) = _A_VariogramModel
 _attribute_names(::Type{Estimator{:VariogramModel}}) = (Symbol("psill_"), Symbol("range_"), Symbol("nugget_"), Symbol("sill_"), Symbol("n_iter_"), Symbol("converged_"), Symbol("variogram_model_parameters_"))
 _methods(::Type{Estimator{:VariogramModel}}) = ("fit", "variogram", "covariance")
 const _M_VariogramModel_fit = _Method("VariogramModel", "fit", :none, _NO_TYPES)
@@ -7069,8 +6906,6 @@ const SimpleKriging = Estimator{:SimpleKriging}
 _model_file(::Type{Estimator{:SimpleKriging}}) = false
 _param_types(::Type{Estimator{:SimpleKriging}}) = _T_SimpleKriging
 _param_names(::Type{Estimator{:SimpleKriging}}) = ("x", "y", "z", "mean", "variogram_model", "variogram_parameters", "variogram_function", "nlags", "weight", "anisotropy_scaling", "anisotropy_angle", "verbose", "enable_plotting", "enable_statistics", "coordinates_type", "exact_values", "pseudo_inv", "pseudo_inv_type", "device")
-const _A_SimpleKriging = Dict{String,Tuple{Int64,Int64}}("lags" => (1, -1), "semivariance" => (1, -1), "variogram_model_parameters" => (1, -1), "XCENTER" => (0, -1), "YCENTER" => (0, -1), "X_ADJUSTED" => (1, -1), "Y_ADJUSTED" => (1, -1), "Z" => (1, -1), "n_iter_" => (0, 3), "converged_" => (0, -1))
-_attributes(::Type{Estimator{:SimpleKriging}}) = _A_SimpleKriging
 _attribute_names(::Type{Estimator{:SimpleKriging}}) = (Symbol("lags"), Symbol("semivariance"), Symbol("variogram_model_parameters"), Symbol("XCENTER"), Symbol("YCENTER"), Symbol("X_ADJUSTED"), Symbol("Y_ADJUSTED"), Symbol("Z"), Symbol("n_iter_"), Symbol("converged_"))
 _methods(::Type{Estimator{:SimpleKriging}}) = ("fit",)
 const _M_SimpleKriging_fit = _Method("SimpleKriging", "fit", :none, _NO_TYPES)
@@ -7125,8 +6960,6 @@ const OrdinaryKriging = Estimator{:OrdinaryKriging}
 _model_file(::Type{Estimator{:OrdinaryKriging}}) = false
 _param_types(::Type{Estimator{:OrdinaryKriging}}) = _T_OrdinaryKriging
 _param_names(::Type{Estimator{:OrdinaryKriging}}) = ("x", "y", "z", "variogram_model", "variogram_parameters", "variogram_function", "nlags", "weight", "anisotropy_scaling", "anisotropy_angle", "verbose", "enable_plotting", "enable_statistics", "coordinates_type", "exact_values", "pseudo_inv", "pseudo_inv_type", "device")
-const _A_OrdinaryKriging = Dict{String,Tuple{Int64,Int64}}("lags" => (1, -1), "semivariance" => (1, -1), "variogram_model_parameters" => (1, -1), "XCENTER" => (0, -1), "YCENTER" => (0, -1), "X_ADJUSTED" => (1, -1), "Y_ADJUSTED" => (1, -1), "Z" => (1, -1), "n_iter_" => (0, 3), "converged_" => (0, -1))
-_attributes(::Type{Estimator{:OrdinaryKriging}}) = _A_OrdinaryKriging
 _attribute_names(::Type{Estimator{:OrdinaryKriging}}) = (Symbol("lags"), Symbol("semivariance"), Symbol("variogram_model_parameters"), Symbol("XCENTER"), Symbol("YCENTER"), Symbol("X_ADJUSTED"), Symbol("Y_ADJUSTED"), Symbol("Z"), Symbol("n_iter_"), Symbol("converged_"))
 _methods(::Type{Estimator{:OrdinaryKriging}}) = ("fit",)
 const _M_OrdinaryKriging_fit = _Method("OrdinaryKriging", "fit", :none, _NO_TYPES)
@@ -7186,8 +7019,6 @@ const UniversalKriging = Estimator{:UniversalKriging}
 _model_file(::Type{Estimator{:UniversalKriging}}) = false
 _param_types(::Type{Estimator{:UniversalKriging}}) = _T_UniversalKriging
 _param_names(::Type{Estimator{:UniversalKriging}}) = ("x", "y", "z", "variogram_model", "variogram_parameters", "variogram_function", "nlags", "weight", "anisotropy_scaling", "anisotropy_angle", "drift_terms", "point_drift", "external_drift", "external_drift_x", "external_drift_y", "specified_drift", "functional_drift", "verbose", "enable_plotting", "exact_values", "pseudo_inv", "pseudo_inv_type", "device")
-const _A_UniversalKriging = Dict{String,Tuple{Int64,Int64}}("lags" => (1, -1), "semivariance" => (1, -1), "variogram_model_parameters" => (1, -1), "XCENTER" => (0, -1), "YCENTER" => (0, -1), "X_ADJUSTED" => (1, -1), "Y_ADJUSTED" => (1, -1), "Z" => (1, -1), "n_iter_" => (0, 3), "converged_" => (0, -1))
-_attributes(::Type{Estimator{:UniversalKriging}}) = _A_UniversalKriging
 _attribute_names(::Type{Estimator{:UniversalKriging}}) = (Symbol("lags"), Symbol("semivariance"), Symbol("variogram_model_parameters"), Symbol("XCENTER"), Symbol("YCENTER"), Symbol("X_ADJUSTED"), Symbol("Y_ADJUSTED"), Symbol("Z"), Symbol("n_iter_"), Symbol("converged_"))
 _methods(::Type{Estimator{:UniversalKriging}}) = ("fit",)
 const _M_UniversalKriging_fit = _Method("UniversalKriging", "fit", :none, _NO_TYPES)
@@ -7245,8 +7076,6 @@ const OrdinaryKriging3D = Estimator{:OrdinaryKriging3D}
 _model_file(::Type{Estimator{:OrdinaryKriging3D}}) = false
 _param_types(::Type{Estimator{:OrdinaryKriging3D}}) = _T_OrdinaryKriging3D
 _param_names(::Type{Estimator{:OrdinaryKriging3D}}) = ("x", "y", "z", "val", "variogram_model", "variogram_parameters", "variogram_function", "nlags", "weight", "anisotropy_scaling_y", "anisotropy_scaling_z", "anisotropy_angle_x", "anisotropy_angle_y", "anisotropy_angle_z", "verbose", "enable_plotting", "exact_values", "pseudo_inv", "pseudo_inv_type", "device")
-const _A_OrdinaryKriging3D = Dict{String,Tuple{Int64,Int64}}("lags" => (1, -1), "semivariance" => (1, -1), "variogram_model_parameters" => (1, -1), "XCENTER" => (0, -1), "YCENTER" => (0, -1), "X_ADJUSTED" => (1, -1), "Y_ADJUSTED" => (1, -1), "Z_ADJUSTED" => (1, -1), "VALUES" => (1, -1), "n_iter_" => (0, 3), "converged_" => (0, -1))
-_attributes(::Type{Estimator{:OrdinaryKriging3D}}) = _A_OrdinaryKriging3D
 _attribute_names(::Type{Estimator{:OrdinaryKriging3D}}) = (Symbol("lags"), Symbol("semivariance"), Symbol("variogram_model_parameters"), Symbol("XCENTER"), Symbol("YCENTER"), Symbol("X_ADJUSTED"), Symbol("Y_ADJUSTED"), Symbol("Z_ADJUSTED"), Symbol("VALUES"), Symbol("n_iter_"), Symbol("converged_"))
 _methods(::Type{Estimator{:OrdinaryKriging3D}}) = ("fit",)
 const _M_OrdinaryKriging3D_fit = _Method("OrdinaryKriging3D", "fit", :none, _NO_TYPES)
@@ -7294,8 +7123,6 @@ const GaussianProcessRegressor = Estimator{:GaussianProcessRegressor}
 (::Type{Estimator{:GaussianProcessRegressor}})(; kernel = _UNSET, alpha = _UNSET, optimizer = _UNSET, n_restarts_optimizer = _UNSET, normalize_y = _UNSET, copy_X_train = _UNSET, n_targets = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GaussianProcessRegressor}, (kernel = kernel, alpha = alpha, optimizer = optimizer, n_restarts_optimizer = n_restarts_optimizer, normalize_y = normalize_y, copy_X_train = copy_X_train, n_targets = n_targets, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
 _readings(::Type{Estimator{:GaussianProcessRegressor}}) = Dict{String,String}("kernel" => "estimator")
 _param_names(::Type{Estimator{:GaussianProcessRegressor}}) = ("kernel", "alpha", "optimizer", "n_restarts_optimizer", "normalize_y", "copy_X_train", "n_targets", "random_state", "numeric_mode", "device")
-const _A_GaussianProcessRegressor = Dict{String,Tuple{Int64,Int64}}("X_train_" => (2, -1), "y_train_" => (1, -1), "L_" => (2, -1), "alpha_" => (1, -1), "log_marginal_likelihood_value_" => (0, -1), "info_" => (0, 3), "nb_" => (0, 3), "optimizer_runs_" => (2, -1), "n_features_in_" => (0, -1), "clamped_" => (1, -1), "n_clamped_" => (0, 3), "kernel_" => (-3, -1), "input_copied_" => (0, -1))
-_attributes(::Type{Estimator{:GaussianProcessRegressor}}) = _A_GaussianProcessRegressor
 _attribute_names(::Type{Estimator{:GaussianProcessRegressor}}) = (Symbol("X_train_"), Symbol("y_train_"), Symbol("L_"), Symbol("alpha_"), Symbol("log_marginal_likelihood_value_"), Symbol("info_"), Symbol("nb_"), Symbol("optimizer_runs_"), Symbol("n_features_in_"), Symbol("clamped_"), Symbol("n_clamped_"), Symbol("kernel_"), Symbol("input_copied_"))
 _methods(::Type{Estimator{:GaussianProcessRegressor}}) = ("fit", "predict", "predict_std", "predict_cov", "score")
 const _M_GaussianProcessRegressor_fit = _Method("GaussianProcessRegressor", "fit", :none, _NO_TYPES)
@@ -7353,8 +7180,6 @@ const GaussianProcessClassifier = Estimator{:GaussianProcessClassifier}
 (::Type{Estimator{:GaussianProcessClassifier}})(; kernel = _UNSET, optimizer = _UNSET, n_restarts_optimizer = _UNSET, max_iter_predict = _UNSET, warm_start = _UNSET, copy_X_train = _UNSET, random_state = _UNSET, multi_class = _UNSET, n_jobs = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GaussianProcessClassifier}, (kernel = kernel, optimizer = optimizer, n_restarts_optimizer = n_restarts_optimizer, max_iter_predict = max_iter_predict, warm_start = warm_start, copy_X_train = copy_X_train, random_state = random_state, multi_class = multi_class, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), kwargs)
 _readings(::Type{Estimator{:GaussianProcessClassifier}}) = Dict{String,String}("kernel" => "estimator")
 _param_names(::Type{Estimator{:GaussianProcessClassifier}}) = ("kernel", "optimizer", "n_restarts_optimizer", "max_iter_predict", "warm_start", "copy_X_train", "random_state", "multi_class", "n_jobs", "numeric_mode", "device")
-const _A_GaussianProcessClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_classes_" => (0, -1), "X_train_" => (2, -1), "log_marginal_likelihood_value_" => (0, -1), "n_iter_" => (1, 3), "nb_" => (0, 3), "n_features_in_" => (0, -1), "y_train_" => (1, -1), "L_" => (2, -1), "pi_" => (1, -1), "W_sr_" => (1, -1), "kernel_" => (-3, -1), "estimators_" => (-3, -1), "input_copied_" => (0, -1))
-_attributes(::Type{Estimator{:GaussianProcessClassifier}}) = _A_GaussianProcessClassifier
 _attribute_names(::Type{Estimator{:GaussianProcessClassifier}}) = (Symbol("classes_"), Symbol("n_classes_"), Symbol("X_train_"), Symbol("log_marginal_likelihood_value_"), Symbol("n_iter_"), Symbol("nb_"), Symbol("n_features_in_"), Symbol("y_train_"), Symbol("L_"), Symbol("pi_"), Symbol("W_sr_"), Symbol("kernel_"), Symbol("estimators_"), Symbol("input_copied_"))
 _methods(::Type{Estimator{:GaussianProcessClassifier}}) = ("fit", "predict", "predict_proba", "latent_mean_and_variance", "score")
 const _M_GaussianProcessClassifier_fit = _Method("GaussianProcessClassifier", "fit", :none, _NO_TYPES)
@@ -7394,8 +7219,6 @@ const ConstantKernel = Estimator{:ConstantKernel}
 _model_file(::Type{Estimator{:ConstantKernel}}) = false
 _param_types(::Type{Estimator{:ConstantKernel}}) = _T_ConstantKernel
 _param_names(::Type{Estimator{:ConstantKernel}}) = ("constant_value", "constant_value_bounds")
-const _A_ConstantKernel = Dict{String,Tuple{Int64,Int64}}("n_dims" => (0, 3), "theta" => (1, -1), "bounds" => (2, -1))
-_attributes(::Type{Estimator{:ConstantKernel}}) = _A_ConstantKernel
 _attribute_names(::Type{Estimator{:ConstantKernel}}) = (Symbol("n_dims"), Symbol("theta"), Symbol("bounds"))
 _methods(::Type{Estimator{:ConstantKernel}}) = ()
 export ConstantKernel
@@ -7425,8 +7248,6 @@ const WhiteKernel = Estimator{:WhiteKernel}
 _model_file(::Type{Estimator{:WhiteKernel}}) = false
 _param_types(::Type{Estimator{:WhiteKernel}}) = _T_WhiteKernel
 _param_names(::Type{Estimator{:WhiteKernel}}) = ("noise_level", "noise_level_bounds")
-const _A_WhiteKernel = Dict{String,Tuple{Int64,Int64}}("n_dims" => (0, 3), "theta" => (1, -1), "bounds" => (2, -1))
-_attributes(::Type{Estimator{:WhiteKernel}}) = _A_WhiteKernel
 _attribute_names(::Type{Estimator{:WhiteKernel}}) = (Symbol("n_dims"), Symbol("theta"), Symbol("bounds"))
 _methods(::Type{Estimator{:WhiteKernel}}) = ()
 export WhiteKernel
@@ -7456,8 +7277,6 @@ const RBF = Estimator{:RBF}
 _model_file(::Type{Estimator{:RBF}}) = false
 _param_types(::Type{Estimator{:RBF}}) = _T_RBF
 _param_names(::Type{Estimator{:RBF}}) = ("length_scale", "length_scale_bounds")
-const _A_RBF = Dict{String,Tuple{Int64,Int64}}("n_dims" => (0, 3), "theta" => (1, -1), "bounds" => (2, -1))
-_attributes(::Type{Estimator{:RBF}}) = _A_RBF
 _attribute_names(::Type{Estimator{:RBF}}) = (Symbol("n_dims"), Symbol("theta"), Symbol("bounds"))
 _methods(::Type{Estimator{:RBF}}) = ()
 export RBF
@@ -7488,8 +7307,6 @@ const Matern = Estimator{:Matern}
 _model_file(::Type{Estimator{:Matern}}) = false
 _param_types(::Type{Estimator{:Matern}}) = _T_Matern
 _param_names(::Type{Estimator{:Matern}}) = ("length_scale", "length_scale_bounds", "nu")
-const _A_Matern = Dict{String,Tuple{Int64,Int64}}("n_dims" => (0, 3), "theta" => (1, -1), "bounds" => (2, -1))
-_attributes(::Type{Estimator{:Matern}}) = _A_Matern
 _attribute_names(::Type{Estimator{:Matern}}) = (Symbol("n_dims"), Symbol("theta"), Symbol("bounds"))
 _methods(::Type{Estimator{:Matern}}) = ()
 export Matern
@@ -7519,8 +7336,6 @@ const TanimotoKernel = Estimator{:TanimotoKernel}
 _model_file(::Type{Estimator{:TanimotoKernel}}) = false
 _param_types(::Type{Estimator{:TanimotoKernel}}) = _T_TanimotoKernel
 _param_names(::Type{Estimator{:TanimotoKernel}}) = ("variance", "variance_bounds")
-const _A_TanimotoKernel = Dict{String,Tuple{Int64,Int64}}("n_dims" => (0, 3), "theta" => (1, -1), "bounds" => (2, -1))
-_attributes(::Type{Estimator{:TanimotoKernel}}) = _A_TanimotoKernel
 _attribute_names(::Type{Estimator{:TanimotoKernel}}) = (Symbol("n_dims"), Symbol("theta"), Symbol("bounds"))
 _methods(::Type{Estimator{:TanimotoKernel}}) = ()
 export TanimotoKernel
@@ -7550,8 +7365,6 @@ const MinMaxKernel = Estimator{:MinMaxKernel}
 _model_file(::Type{Estimator{:MinMaxKernel}}) = false
 _param_types(::Type{Estimator{:MinMaxKernel}}) = _T_MinMaxKernel
 _param_names(::Type{Estimator{:MinMaxKernel}}) = ("variance", "variance_bounds")
-const _A_MinMaxKernel = Dict{String,Tuple{Int64,Int64}}("n_dims" => (0, 3), "theta" => (1, -1), "bounds" => (2, -1))
-_attributes(::Type{Estimator{:MinMaxKernel}}) = _A_MinMaxKernel
 _attribute_names(::Type{Estimator{:MinMaxKernel}}) = (Symbol("n_dims"), Symbol("theta"), Symbol("bounds"))
 _methods(::Type{Estimator{:MinMaxKernel}}) = ()
 export MinMaxKernel
@@ -7580,8 +7393,6 @@ const Sum = Estimator{:Sum}
 _model_file(::Type{Estimator{:Sum}}) = false
 _readings(::Type{Estimator{:Sum}}) = Dict{String,String}("k1" => "estimator", "k2" => "estimator")
 _param_names(::Type{Estimator{:Sum}}) = ("k1", "k2")
-const _A_Sum = Dict{String,Tuple{Int64,Int64}}("n_dims" => (0, 3), "theta" => (1, -1), "bounds" => (2, -1))
-_attributes(::Type{Estimator{:Sum}}) = _A_Sum
 _attribute_names(::Type{Estimator{:Sum}}) = (Symbol("n_dims"), Symbol("theta"), Symbol("bounds"))
 _methods(::Type{Estimator{:Sum}}) = ()
 export Sum
@@ -7610,8 +7421,6 @@ const Product = Estimator{:Product}
 _model_file(::Type{Estimator{:Product}}) = false
 _readings(::Type{Estimator{:Product}}) = Dict{String,String}("k1" => "estimator", "k2" => "estimator")
 _param_names(::Type{Estimator{:Product}}) = ("k1", "k2")
-const _A_Product = Dict{String,Tuple{Int64,Int64}}("n_dims" => (0, 3), "theta" => (1, -1), "bounds" => (2, -1))
-_attributes(::Type{Estimator{:Product}}) = _A_Product
 _attribute_names(::Type{Estimator{:Product}}) = (Symbol("n_dims"), Symbol("theta"), Symbol("bounds"))
 _methods(::Type{Estimator{:Product}}) = ()
 export Product
@@ -7647,8 +7456,6 @@ const PageRank = Estimator{:PageRank}
 _model_file(::Type{Estimator{:PageRank}}) = false
 _param_types(::Type{Estimator{:PageRank}}) = _T_PageRank
 _param_names(::Type{Estimator{:PageRank}}) = ("alpha", "personalization", "max_iter", "tol", "nstart", "weight", "dangling", "numeric_mode", "device")
-const _A_PageRank = Dict{String,Tuple{Int64,Int64}}("pagerank_" => (1, -1), "n_iter_" => (0, 3))
-_attributes(::Type{Estimator{:PageRank}}) = _A_PageRank
 _attribute_names(::Type{Estimator{:PageRank}}) = (Symbol("pagerank_"), Symbol("n_iter_"))
 _methods(::Type{Estimator{:PageRank}}) = ("fit",)
 const _M_PageRank_fit = _Method("PageRank", "fit", :none, _NO_TYPES)
@@ -7684,8 +7491,6 @@ const Louvain = Estimator{:Louvain}
 (::Type{Estimator{:Louvain}})(; resolution = _UNSET, threshold = _UNSET, max_level = _UNSET, seed = _UNSET, label_order = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Louvain}, (resolution = resolution, threshold = threshold, max_level = max_level, seed = seed, label_order = label_order, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:Louvain}}) = false
 _param_names(::Type{Estimator{:Louvain}}) = ("resolution", "threshold", "max_level", "seed", "label_order", "numeric_mode", "device")
-const _A_Louvain = Dict{String,Tuple{Int64,Int64}}("labels_" => (1, -1), "n_communities_" => (0, 3), "modularity_" => (0, -1), "n_levels_" => (0, 3))
-_attributes(::Type{Estimator{:Louvain}}) = _A_Louvain
 _attribute_names(::Type{Estimator{:Louvain}}) = (Symbol("labels_"), Symbol("n_communities_"), Symbol("modularity_"), Symbol("n_levels_"))
 _methods(::Type{Estimator{:Louvain}}) = ("fit", "fit_predict")
 const _M_Louvain_fit = _Method("Louvain", "fit", :none, _NO_TYPES)
@@ -7725,8 +7530,6 @@ const Leiden = Estimator{:Leiden}
 (::Type{Estimator{:Leiden}})(; resolution = _UNSET, objective_function = _UNSET, n_iterations = _UNSET, random_state = _UNSET, label_order = _UNSET, directed = _UNSET, use_weights = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Leiden}, (resolution = resolution, objective_function = objective_function, n_iterations = n_iterations, random_state = random_state, label_order = label_order, directed = directed, use_weights = use_weights, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:Leiden}}) = false
 _param_names(::Type{Estimator{:Leiden}}) = ("resolution", "objective_function", "n_iterations", "random_state", "label_order", "directed", "use_weights", "numeric_mode", "device")
-const _A_Leiden = Dict{String,Tuple{Int64,Int64}}("labels_" => (1, -1), "n_communities_" => (0, 3), "quality_" => (0, -1), "n_iterations_" => (0, 3))
-_attributes(::Type{Estimator{:Leiden}}) = _A_Leiden
 _attribute_names(::Type{Estimator{:Leiden}}) = (Symbol("labels_"), Symbol("n_communities_"), Symbol("quality_"), Symbol("n_iterations_"))
 _methods(::Type{Estimator{:Leiden}}) = ("fit", "fit_predict")
 const _M_Leiden_fit = _Method("Leiden", "fit", :none, _NO_TYPES)
@@ -7760,8 +7563,6 @@ const PAGA = Estimator{:PAGA}
 (::Type{Estimator{:PAGA}})(; model = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:PAGA}, (model = model, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:PAGA}}) = false
 _param_names(::Type{Estimator{:PAGA}}) = ("model", "numeric_mode", "device")
-const _A_PAGA = Dict{String,Tuple{Int64,Int64}}("connectivities_" => (-1, -1), "connectivities_tree_" => (-1, -1), "group_sizes_" => (1, -1), "n_groups_" => (0, -1))
-_attributes(::Type{Estimator{:PAGA}}) = _A_PAGA
 _attribute_names(::Type{Estimator{:PAGA}}) = (Symbol("connectivities_"), Symbol("connectivities_tree_"), Symbol("group_sizes_"), Symbol("n_groups_"))
 _methods(::Type{Estimator{:PAGA}}) = ("fit",)
 const _M_PAGA_fit = _Method("PAGA", "fit", :none, _NO_TYPES)
@@ -7809,8 +7610,6 @@ const PhenoGraph = Estimator{:PhenoGraph}
 (::Type{Estimator{:PhenoGraph}})(; clustering_algo = _UNSET, k = _UNSET, directed = _UNSET, prune = _UNSET, min_cluster_size = _UNSET, jaccard = _UNSET, primary_metric = _UNSET, n_jobs = _UNSET, q_tol = _UNSET, louvain_time_limit = _UNSET, nn_method = _UNSET, partition_type = _UNSET, resolution_parameter = _UNSET, n_iterations = _UNSET, use_weights = _UNSET, seed = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:PhenoGraph}, (clustering_algo = clustering_algo, k = k, directed = directed, prune = prune, min_cluster_size = min_cluster_size, jaccard = jaccard, primary_metric = primary_metric, n_jobs = n_jobs, q_tol = q_tol, louvain_time_limit = louvain_time_limit, nn_method = nn_method, partition_type = partition_type, resolution_parameter = resolution_parameter, n_iterations = n_iterations, use_weights = use_weights, seed = seed, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:PhenoGraph}}) = false
 _param_names(::Type{Estimator{:PhenoGraph}}) = ("clustering_algo", "k", "directed", "prune", "min_cluster_size", "jaccard", "primary_metric", "n_jobs", "q_tol", "louvain_time_limit", "nn_method", "partition_type", "resolution_parameter", "n_iterations", "use_weights", "seed", "numeric_mode", "device")
-const _A_PhenoGraph = Dict{String,Tuple{Int64,Int64}}("labels_" => (1, -1), "n_communities_" => (0, 3), "Q_" => (0, -1), "n_iterations_" => (0, 3), "graph_" => (-1, -1))
-_attributes(::Type{Estimator{:PhenoGraph}}) = _A_PhenoGraph
 _attribute_names(::Type{Estimator{:PhenoGraph}}) = (Symbol("labels_"), Symbol("n_communities_"), Symbol("Q_"), Symbol("n_iterations_"), Symbol("graph_"))
 _methods(::Type{Estimator{:PhenoGraph}}) = ("fit", "fit_predict")
 const _M_PhenoGraph_fit = _Method("PhenoGraph", "fit", :none, _NO_TYPES)
@@ -7855,8 +7654,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const HDBSCAN = Estimator{:HDBSCAN}
 (::Type{Estimator{:HDBSCAN}})(; min_cluster_size = _UNSET, min_samples = _UNSET, cluster_selection_epsilon = _UNSET, max_cluster_size = _UNSET, metric = _UNSET, alpha = _UNSET, cluster_selection_method = _UNSET, allow_single_cluster = _UNSET, prediction_data = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:HDBSCAN}, (min_cluster_size = min_cluster_size, min_samples = min_samples, cluster_selection_epsilon = cluster_selection_epsilon, max_cluster_size = max_cluster_size, metric = metric, alpha = alpha, cluster_selection_method = cluster_selection_method, allow_single_cluster = allow_single_cluster, prediction_data = prediction_data, numeric_mode = numeric_mode, device = device), kwargs)
 _param_names(::Type{Estimator{:HDBSCAN}}) = ("min_cluster_size", "min_samples", "cluster_selection_epsilon", "max_cluster_size", "metric", "alpha", "cluster_selection_method", "allow_single_cluster", "prediction_data", "numeric_mode", "device")
-const _A_HDBSCAN = Dict{String,Tuple{Int64,Int64}}("labels_" => (1, -1), "core_distances_" => (1, -1), "probabilities_" => (1, -1), "n_clusters_" => (0, 3), "n_outliers_" => (0, 3), "n_boruvka_rounds_" => (0, 3), "n_condensed_clusters_" => (0, 3), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:HDBSCAN}}) = _A_HDBSCAN
 _attribute_names(::Type{Estimator{:HDBSCAN}}) = (Symbol("labels_"), Symbol("core_distances_"), Symbol("probabilities_"), Symbol("n_clusters_"), Symbol("n_outliers_"), Symbol("n_boruvka_rounds_"), Symbol("n_condensed_clusters_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:HDBSCAN}}) = ("fit", "fit_predict", "approximate_predict", "membership_vector", "all_points_membership_vectors")
 const _M_HDBSCAN_fit = _Method("HDBSCAN", "fit", :none, _NO_TYPES)
@@ -7909,8 +7706,6 @@ const AgglomerativeClustering = Estimator{:AgglomerativeClustering}
 _positions(::Type{Estimator{:AgglomerativeClustering}}) = ("children_",)
 _param_types(::Type{Estimator{:AgglomerativeClustering}}) = _T_AgglomerativeClustering
 _param_names(::Type{Estimator{:AgglomerativeClustering}}) = ("n_clusters", "metric", "connectivity", "linkage", "c", "memory", "compute_full_tree", "distance_threshold", "compute_distances", "prediction_data")
-const _A_AgglomerativeClustering = Dict{String,Tuple{Int64,Int64}}("labels_" => (1, -1), "children_" => (2, -1), "distances_" => (1, -1), "n_clusters_" => (0, 3), "n_boruvka_rounds_" => (0, 3), "n_connected_components_" => (0, 3), "n_leaves_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:AgglomerativeClustering}}) = _A_AgglomerativeClustering
 _attribute_names(::Type{Estimator{:AgglomerativeClustering}}) = (Symbol("labels_"), Symbol("children_"), Symbol("distances_"), Symbol("n_clusters_"), Symbol("n_boruvka_rounds_"), Symbol("n_connected_components_"), Symbol("n_leaves_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:AgglomerativeClustering}}) = ("fit", "fit_predict", "predict")
 const _M_AgglomerativeClustering_fit = _Method("AgglomerativeClustering", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "connectivity"], Tuple{String,Vector{String},Bool,Bool}[("connectivity", String["SPARSE"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
@@ -7955,8 +7750,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const IsolationForest = Estimator{:IsolationForest}
 (::Type{Estimator{:IsolationForest}})(; n_estimators = _UNSET, max_samples = _UNSET, max_depth = _UNSET, max_features = _UNSET, bootstrap = _UNSET, contamination = _UNSET, random_state = _UNSET, warm_start = _UNSET, n_jobs = _UNSET, verbose = _UNSET, output_type = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:IsolationForest}, (n_estimators = n_estimators, max_samples = max_samples, max_depth = max_depth, max_features = max_features, bootstrap = bootstrap, contamination = contamination, random_state = random_state, warm_start = warm_start, n_jobs = n_jobs, verbose = verbose, output_type = output_type, numeric_mode = numeric_mode, device = device), kwargs)
 _param_names(::Type{Estimator{:IsolationForest}}) = ("n_estimators", "max_samples", "max_depth", "max_features", "bootstrap", "contamination", "random_state", "warm_start", "n_jobs", "verbose", "output_type", "numeric_mode", "device")
-const _A_IsolationForest = Dict{String,Tuple{Int64,Int64}}("offset_" => (0, -1), "max_samples_" => (0, -1), "n_features_in_" => (0, -1), "fit_loop_" => (1, -1))
-_attributes(::Type{Estimator{:IsolationForest}}) = _A_IsolationForest
 _attribute_names(::Type{Estimator{:IsolationForest}}) = (Symbol("offset_"), Symbol("max_samples_"), Symbol("n_features_in_"), Symbol("fit_loop_"))
 _methods(::Type{Estimator{:IsolationForest}}) = ("fit", "score_samples", "decision_function", "predict", "fit_predict")
 const _M_IsolationForest_fit = _Method("IsolationForest", "fit", :none, _NO_TYPES)
@@ -8004,8 +7797,6 @@ const Nystroem = Estimator{:Nystroem}
 (::Type{Estimator{:Nystroem}})(; kernel = _UNSET, gamma = _UNSET, degree = _UNSET, coef0 = _UNSET, n_components = _UNSET, random_state = _UNSET, n_jobs = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:Nystroem}, (kernel = kernel, gamma = gamma, degree = degree, coef0 = coef0, n_components = n_components, random_state = random_state, n_jobs = n_jobs, numeric_mode = numeric_mode), kwargs)
 _positions(::Type{Estimator{:Nystroem}}) = ("component_indices_",)
 _param_names(::Type{Estimator{:Nystroem}}) = ("kernel", "gamma", "degree", "coef0", "n_components", "random_state", "n_jobs", "numeric_mode")
-const _A_Nystroem = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "component_indices_" => (1, -1), "normalization_" => (2, -1), "eigenvalues_" => (1, -1), "eigenvectors_" => (2, -1), "sweeps_" => (0, 3), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:Nystroem}}) = _A_Nystroem
 _attribute_names(::Type{Estimator{:Nystroem}}) = (Symbol("components_"), Symbol("component_indices_"), Symbol("normalization_"), Symbol("eigenvalues_"), Symbol("eigenvectors_"), Symbol("sweeps_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:Nystroem}}) = ("fit", "transform", "fit_transform")
 const _M_Nystroem_fit = _Method("Nystroem", "fit", :none, _NO_TYPES)
@@ -8042,8 +7833,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const RBFSampler = Estimator{:RBFSampler}
 (::Type{Estimator{:RBFSampler}})(; gamma = _UNSET, n_components = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:RBFSampler}, (gamma = gamma, n_components = n_components, random_state = random_state, numeric_mode = numeric_mode), kwargs)
 _param_names(::Type{Estimator{:RBFSampler}}) = ("gamma", "n_components", "random_state", "numeric_mode")
-const _A_RBFSampler = Dict{String,Tuple{Int64,Int64}}("random_weights_" => (2, -1), "random_offset_" => (1, -1), "sigma_" => (0, -1), "scale_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:RBFSampler}}) = _A_RBFSampler
 _attribute_names(::Type{Estimator{:RBFSampler}}) = (Symbol("random_weights_"), Symbol("random_offset_"), Symbol("sigma_"), Symbol("scale_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:RBFSampler}}) = ("fit", "transform", "fit_transform")
 const _M_RBFSampler_fit = _Method("RBFSampler", "fit", :none, _NO_TYPES)
@@ -8082,8 +7871,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const KernelRidge = Estimator{:KernelRidge}
 (::Type{Estimator{:KernelRidge}})(; alpha = _UNSET, kernel = _UNSET, gamma = _UNSET, degree = _UNSET, coef0 = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:KernelRidge}, (alpha = alpha, kernel = kernel, gamma = gamma, degree = degree, coef0 = coef0, numeric_mode = numeric_mode), kwargs)
 _param_names(::Type{Estimator{:KernelRidge}}) = ("alpha", "kernel", "gamma", "degree", "coef0", "numeric_mode")
-const _A_KernelRidge = Dict{String,Tuple{Int64,Int64}}("dual_coef_" => (2, -1), "X_fit_" => (2, -1), "info_" => (0, 3), "n_features_in_" => (0, -1), "n_targets_" => (0, -1))
-_attributes(::Type{Estimator{:KernelRidge}}) = _A_KernelRidge
 _attribute_names(::Type{Estimator{:KernelRidge}}) = (Symbol("dual_coef_"), Symbol("X_fit_"), Symbol("info_"), Symbol("n_features_in_"), Symbol("n_targets_"))
 _methods(::Type{Estimator{:KernelRidge}}) = ("fit", "predict", "score")
 const _M_KernelRidge_fit = _Method("KernelRidge", "fit", :none, _NO_TYPES)
@@ -8142,8 +7929,6 @@ const SVC = Estimator{:SVC}
 _positions(::Type{Estimator{:SVC}}) = ("support_",)
 _param_types(::Type{Estimator{:SVC}}) = _T_SVC
 _param_names(::Type{Estimator{:SVC}}) = ("C", "kernel", "degree", "gamma", "coef0", "tol", "cache_size", "max_iter", "nochange_steps", "verbose", "output_type", "random_state", "class_weight", "decision_function_shape", "probability", "break_ties", "numeric_mode")
-const _A_SVC = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "support_" => (1, -1), "support_vectors_" => (2, -1), "dual_coef_" => (2, -1), "intercept_" => (1, -1), "coef_" => (2, -1), "n_support_" => (1, -1), "n_iter_" => (1, -1), "probA_" => (1, -1), "probB_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:SVC}}) = _A_SVC
 _attribute_names(::Type{Estimator{:SVC}}) = (Symbol("classes_"), Symbol("support_"), Symbol("support_vectors_"), Symbol("dual_coef_"), Symbol("intercept_"), Symbol("coef_"), Symbol("n_support_"), Symbol("n_iter_"), Symbol("probA_"), Symbol("probB_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SVC}}) = ("fit", "decision_function", "predict", "predict_proba", "predict_log_proba", "score")
 const _M_SVC_fit = _Method("SVC", "fit", :none, _NO_TYPES)
@@ -8199,8 +7984,6 @@ const SVR = Estimator{:SVR}
 (::Type{Estimator{:SVR}})(; kernel = _UNSET, degree = _UNSET, gamma = _UNSET, coef0 = _UNSET, tol = _UNSET, C = _UNSET, epsilon = _UNSET, cache_size = _UNSET, verbose = _UNSET, max_iter = _UNSET, nochange_steps = _UNSET, output_type = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:SVR}, (kernel = kernel, degree = degree, gamma = gamma, coef0 = coef0, tol = tol, C = C, epsilon = epsilon, cache_size = cache_size, verbose = verbose, max_iter = max_iter, nochange_steps = nochange_steps, output_type = output_type, numeric_mode = numeric_mode), kwargs)
 _positions(::Type{Estimator{:SVR}}) = ("support_",)
 _param_names(::Type{Estimator{:SVR}}) = ("kernel", "degree", "gamma", "coef0", "tol", "C", "epsilon", "cache_size", "verbose", "max_iter", "nochange_steps", "output_type", "numeric_mode")
-const _A_SVR = Dict{String,Tuple{Int64,Int64}}("support_" => (1, -1), "support_vectors_" => (2, -1), "dual_coef_" => (2, -1), "intercept_" => (1, -1), "coef_" => (2, -1), "n_support_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:SVR}}) = _A_SVR
 _attribute_names(::Type{Estimator{:SVR}}) = (Symbol("support_"), Symbol("support_vectors_"), Symbol("dual_coef_"), Symbol("intercept_"), Symbol("coef_"), Symbol("n_support_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SVR}}) = ("fit", "predict", "score")
 const _M_SVR_fit = _Method("SVR", "fit", :none, _NO_TYPES)
@@ -8251,8 +8034,6 @@ const KMeans = Estimator{:KMeans}
 (::Type{Estimator{:KMeans}})(; n_clusters = _UNSET, init = _UNSET, n_init = _UNSET, max_iter = _UNSET, tol = _UNSET, random_state = _UNSET, init_centroids = _UNSET, metric = _UNSET, oversampling_factor = _UNSET, verbose = _UNSET, copy_x = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:KMeans}, (n_clusters = n_clusters, init = init, n_init = n_init, max_iter = max_iter, tol = tol, random_state = random_state, init_centroids = init_centroids, metric = metric, oversampling_factor = oversampling_factor, verbose = verbose, copy_x = copy_x, numeric_mode = numeric_mode, device = device), kwargs)
 _param_types(::Type{Estimator{:KMeans}}) = _T_KMeans
 _param_names(::Type{Estimator{:KMeans}}) = ("n_clusters", "init", "n_init", "max_iter", "tol", "random_state", "init_centroids", "metric", "oversampling_factor", "verbose", "copy_x", "numeric_mode", "device")
-const _A_KMeans = Dict{String,Tuple{Int64,Int64}}("cluster_centers_" => (2, -1), "labels_" => (1, -1), "inertia_" => (0, -1), "n_iter_" => (0, 3), "fit_loop_" => (1, -1), "sum_scale_" => (0, -1), "weight_scale_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:KMeans}}) = _A_KMeans
 _attribute_names(::Type{Estimator{:KMeans}}) = (Symbol("cluster_centers_"), Symbol("labels_"), Symbol("inertia_"), Symbol("n_iter_"), Symbol("fit_loop_"), Symbol("sum_scale_"), Symbol("weight_scale_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:KMeans}}) = ("fit", "predict", "fit_predict", "transform", "fit_transform", "score")
 const _M_KMeans_fit = _Method("KMeans", "fit", :none, _NO_TYPES)
@@ -8293,8 +8074,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const LinearRegression = Estimator{:LinearRegression}
 (::Type{Estimator{:LinearRegression}})(; fit_intercept = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LinearRegression}, (fit_intercept = fit_intercept, numeric_mode = numeric_mode, device = device), kwargs)
 _param_names(::Type{Estimator{:LinearRegression}}) = ("fit_intercept", "numeric_mode", "device")
-const _A_LinearRegression = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_features_in_" => (0, -1), "input_copied_" => (0, -1))
-_attributes(::Type{Estimator{:LinearRegression}}) = _A_LinearRegression
 _attribute_names(::Type{Estimator{:LinearRegression}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_features_in_"), Symbol("input_copied_"))
 _methods(::Type{Estimator{:LinearRegression}}) = ("fit", "predict", "score")
 const _M_LinearRegression_fit = _Method("LinearRegression", "fit", :none, _NO_TYPES)
@@ -8333,8 +8112,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const Ridge = Estimator{:Ridge}
 (::Type{Estimator{:Ridge}})(; alpha = _UNSET, solver = _UNSET, fit_intercept = _UNSET, normalize = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Ridge}, (alpha = alpha, solver = solver, fit_intercept = fit_intercept, normalize = normalize, numeric_mode = numeric_mode, device = device), kwargs)
 _param_names(::Type{Estimator{:Ridge}}) = ("alpha", "solver", "fit_intercept", "normalize", "numeric_mode", "device")
-const _A_Ridge = Dict{String,Tuple{Int64,Int64}}("coef_" => (2, -1), "intercept_" => (1, -1), "solver_" => (0, -1), "n_features_in_" => (0, -1), "input_copied_" => (0, -1))
-_attributes(::Type{Estimator{:Ridge}}) = _A_Ridge
 _attribute_names(::Type{Estimator{:Ridge}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("solver_"), Symbol("n_features_in_"), Symbol("input_copied_"))
 _methods(::Type{Estimator{:Ridge}}) = ("fit", "predict", "score")
 const _M_Ridge_fit = _Method("Ridge", "fit", :none, _NO_TYPES)
@@ -8386,8 +8163,6 @@ const LinearSVC = Estimator{:LinearSVC}
 _model_file(::Type{Estimator{:LinearSVC}}) = false
 _param_types(::Type{Estimator{:LinearSVC}}) = _T_LinearSVC
 _param_names(::Type{Estimator{:LinearSVC}}) = ("penalty", "loss", "C", "fit_intercept", "penalized_intercept", "class_weight", "tol", "max_iter", "linesearch_max_iter", "lbfgs_memory", "multi_class", "verbose", "numeric_mode")
-const _A_LinearSVC = Dict{String,Tuple{Int64,Int64}}("coef_" => (2, -1), "intercept_" => (1, -1), "n_iter_" => (0, -1), "objective_" => (0, -1), "retcode_" => (0, -1), "classes_" => (1, -1), "n_features_in_" => (0, -1), "input_copied_" => (0, -1))
-_attributes(::Type{Estimator{:LinearSVC}}) = _A_LinearSVC
 _attribute_names(::Type{Estimator{:LinearSVC}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("objective_"), Symbol("retcode_"), Symbol("classes_"), Symbol("n_features_in_"), Symbol("input_copied_"))
 _methods(::Type{Estimator{:LinearSVC}}) = ("fit", "decision_function", "predict", "score")
 const _M_LinearSVC_fit = _Method("LinearSVC", "fit", :none, _NO_TYPES)
@@ -8437,8 +8212,6 @@ const LinearSVR = Estimator{:LinearSVR}
 (::Type{Estimator{:LinearSVR}})(; epsilon = _UNSET, penalty = _UNSET, loss = _UNSET, C = _UNSET, fit_intercept = _UNSET, penalized_intercept = _UNSET, tol = _UNSET, max_iter = _UNSET, linesearch_max_iter = _UNSET, lbfgs_memory = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:LinearSVR}, (epsilon = epsilon, penalty = penalty, loss = loss, C = C, fit_intercept = fit_intercept, penalized_intercept = penalized_intercept, tol = tol, max_iter = max_iter, linesearch_max_iter = linesearch_max_iter, lbfgs_memory = lbfgs_memory, verbose = verbose, numeric_mode = numeric_mode), kwargs)
 _model_file(::Type{Estimator{:LinearSVR}}) = false
 _param_names(::Type{Estimator{:LinearSVR}}) = ("epsilon", "penalty", "loss", "C", "fit_intercept", "penalized_intercept", "tol", "max_iter", "linesearch_max_iter", "lbfgs_memory", "verbose", "numeric_mode")
-const _A_LinearSVR = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_iter_" => (0, -1), "objective_" => (0, -1), "retcode_" => (0, -1), "n_features_in_" => (0, -1), "input_copied_" => (0, -1))
-_attributes(::Type{Estimator{:LinearSVR}}) = _A_LinearSVR
 _attribute_names(::Type{Estimator{:LinearSVR}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("objective_"), Symbol("retcode_"), Symbol("n_features_in_"), Symbol("input_copied_"))
 _methods(::Type{Estimator{:LinearSVR}}) = ("fit", "predict", "score")
 const _M_LinearSVR_fit = _Method("LinearSVR", "fit", :none, _NO_TYPES)
@@ -8484,8 +8257,6 @@ const ByteLanguageModelConfig = Estimator{:ByteLanguageModelConfig}
 (::Type{Estimator{:ByteLanguageModelConfig}})(; batch = _UNSET, length = _UNSET, d_model = _UNSET, n_heads = _UNSET, n_kv = _UNSET, head_dim = _UNSET, intermediate = _UNSET, n_layers = _UNSET, vocab_size = _UNSET, chunked_lm_head_v2 = _UNSET, kwargs...) = _construct(Estimator{:ByteLanguageModelConfig}, (batch = batch, length = length, d_model = d_model, n_heads = n_heads, n_kv = n_kv, head_dim = head_dim, intermediate = intermediate, n_layers = n_layers, vocab_size = vocab_size, chunked_lm_head_v2 = chunked_lm_head_v2), kwargs)
 _model_file(::Type{Estimator{:ByteLanguageModelConfig}}) = false
 _param_names(::Type{Estimator{:ByteLanguageModelConfig}}) = ("batch", "length", "d_model", "n_heads", "n_kv", "head_dim", "intermediate", "n_layers", "vocab_size", "chunked_lm_head_v2")
-const _A_ByteLanguageModelConfig = Dict{String,Tuple{Int64,Int64}}("n_tensors" => (0, 3), "n_total" => (0, 3), "native_shape" => (1, -1), "profile" => (0, -1), "parameter_names" => (1, -1), "offsets" => (1, -1), "parameter_shapes" => (1, -1))
-_attributes(::Type{Estimator{:ByteLanguageModelConfig}}) = _A_ByteLanguageModelConfig
 _attribute_names(::Type{Estimator{:ByteLanguageModelConfig}}) = (Symbol("n_tensors"), Symbol("n_total"), Symbol("native_shape"), Symbol("profile"), Symbol("parameter_names"), Symbol("offsets"), Symbol("parameter_shapes"))
 _methods(::Type{Estimator{:ByteLanguageModelConfig}}) = ("to_dict", "parameter_registry")
 const _M_ByteLanguageModelConfig_to_dict = _Method("ByteLanguageModelConfig", "to_dict", :none, _NO_TYPES; call = :result, outputs = String["batch", "length", "d_model", "n_heads", "n_kv", "head_dim", "intermediate", "n_layers", "vocab_size", "chunked_lm_head_v2"])
@@ -8529,8 +8300,6 @@ const LanguageModelConfig = Estimator{:LanguageModelConfig}
 (::Type{Estimator{:LanguageModelConfig}})(; batch = _UNSET, length = _UNSET, d_model = _UNSET, n_heads = _UNSET, n_kv = _UNSET, head_dim = _UNSET, intermediate = _UNSET, n_layers = _UNSET, vocab_size = _UNSET, chunked_lm_head_v2 = _UNSET, kwargs...) = _construct(Estimator{:LanguageModelConfig}, (batch = batch, length = length, d_model = d_model, n_heads = n_heads, n_kv = n_kv, head_dim = head_dim, intermediate = intermediate, n_layers = n_layers, vocab_size = vocab_size, chunked_lm_head_v2 = chunked_lm_head_v2), kwargs)
 _model_file(::Type{Estimator{:LanguageModelConfig}}) = false
 _param_names(::Type{Estimator{:LanguageModelConfig}}) = ("batch", "length", "d_model", "n_heads", "n_kv", "head_dim", "intermediate", "n_layers", "vocab_size", "chunked_lm_head_v2")
-const _A_LanguageModelConfig = Dict{String,Tuple{Int64,Int64}}("n_tensors" => (0, 3), "n_total" => (0, 3), "native_shape" => (1, -1), "profile" => (0, -1), "parameter_names" => (1, -1), "offsets" => (1, -1), "parameter_shapes" => (1, -1))
-_attributes(::Type{Estimator{:LanguageModelConfig}}) = _A_LanguageModelConfig
 _attribute_names(::Type{Estimator{:LanguageModelConfig}}) = (Symbol("n_tensors"), Symbol("n_total"), Symbol("native_shape"), Symbol("profile"), Symbol("parameter_names"), Symbol("offsets"), Symbol("parameter_shapes"))
 _methods(::Type{Estimator{:LanguageModelConfig}}) = ("to_dict", "parameter_registry")
 const _M_LanguageModelConfig_to_dict = _Method("LanguageModelConfig", "to_dict", :none, _NO_TYPES; call = :result, outputs = String["batch", "length", "d_model", "n_heads", "n_kv", "head_dim", "intermediate", "n_layers", "vocab_size", "chunked_lm_head_v2"])
@@ -8568,13 +8337,11 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `data_schedule` (scalar): A copy of the data_schedule descriptor, as its canonical JSON text.
 """
 const SmallByteLanguageModelTrainer = Estimator{:SmallByteLanguageModelTrainer}
-(::Type{Estimator{:SmallByteLanguageModelTrainer}})(; parameters, data_schedule, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, shape = _UNSET, resident = _UNSET, step_result = _UNSET, device = _UNSET, kwargs...) = _deliver_named(_construct(Estimator{:SmallByteLanguageModelTrainer}, (parameters = (parameters isa AbstractDict || parameters isa NamedTuple) ? nothing : parameters, data_schedule = data_schedule, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, shape = shape, resident = resident, step_result = step_result, device = device), kwargs), _M_SmallByteLanguageModelTrainer_load_parameters, parameters)
+(::Type{Estimator{:SmallByteLanguageModelTrainer}})(; parameters, data_schedule, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, shape = _UNSET, resident = _UNSET, step_result = _UNSET, device = _UNSET, kwargs...) = (d_ = _delivered(parameters, "parameters"); _deliver!(_construct(Estimator{:SmallByteLanguageModelTrainer}, (parameters = d_[1], data_schedule = data_schedule, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, shape = shape, resident = resident, step_result = step_result, device = device), kwargs), _M_SmallByteLanguageModelTrainer_load_parameters, d_[2]))
 _model_file(::Type{Estimator{:SmallByteLanguageModelTrainer}}) = false
 _lent_params(::Type{Estimator{:SmallByteLanguageModelTrainer}}) = ("parameters",)
 _param_types(::Type{Estimator{:SmallByteLanguageModelTrainer}}) = _T_SmallByteLanguageModelTrainer
 _param_names(::Type{Estimator{:SmallByteLanguageModelTrainer}}) = ("parameters", "data_schedule", "lr", "betas", "eps", "weight_decay", "shape", "resident", "step_result", "device")
-const _A_SmallByteLanguageModelTrainer = Dict{String,Tuple{Int64,Int64}}("step_" => (0, 3), "parameters_" => (1, -1), "data_schedule" => (0, -1))
-_attributes(::Type{Estimator{:SmallByteLanguageModelTrainer}}) = _A_SmallByteLanguageModelTrainer
 _attribute_names(::Type{Estimator{:SmallByteLanguageModelTrainer}}) = (Symbol("step_"), Symbol("parameters_"), Symbol("data_schedule"))
 _methods(::Type{Estimator{:SmallByteLanguageModelTrainer}}) = ("train_step", "train_steps", "evaluate", "logits", "next_bytes", "export_state", "state_dict", "attention_stage_report", "run_metadata", "load_parameters", "load_state_dict", "save_checkpoint", "export_checkpoint", "export_checkpoint_binary")
 const _M_SmallByteLanguageModelTrainer_train_step = _Method("SmallByteLanguageModelTrainer", "train_step", :none, _NO_TYPES; call = :result, outputs = String["loss", "step", "completed_steps", "next_batch_index", "flags", "flat_gradients"], x_dtype = :given)
@@ -8636,13 +8403,11 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `data_schedule` (scalar): A copy of the data_schedule descriptor, as its canonical JSON text.
 """
 const LanguageModelTrainer = Estimator{:LanguageModelTrainer}
-(::Type{Estimator{:LanguageModelTrainer}})(; parameters, data_schedule, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, shape = _UNSET, resident = _UNSET, step_result = _UNSET, device = _UNSET, kwargs...) = _deliver_named(_construct(Estimator{:LanguageModelTrainer}, (parameters = (parameters isa AbstractDict || parameters isa NamedTuple) ? nothing : parameters, data_schedule = data_schedule, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, shape = shape, resident = resident, step_result = step_result, device = device), kwargs), _M_LanguageModelTrainer_load_parameters, parameters)
+(::Type{Estimator{:LanguageModelTrainer}})(; parameters, data_schedule, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, shape = _UNSET, resident = _UNSET, step_result = _UNSET, device = _UNSET, kwargs...) = (d_ = _delivered(parameters, "parameters"); _deliver!(_construct(Estimator{:LanguageModelTrainer}, (parameters = d_[1], data_schedule = data_schedule, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, shape = shape, resident = resident, step_result = step_result, device = device), kwargs), _M_LanguageModelTrainer_load_parameters, d_[2]))
 _model_file(::Type{Estimator{:LanguageModelTrainer}}) = false
 _lent_params(::Type{Estimator{:LanguageModelTrainer}}) = ("parameters",)
 _param_types(::Type{Estimator{:LanguageModelTrainer}}) = _T_LanguageModelTrainer
 _param_names(::Type{Estimator{:LanguageModelTrainer}}) = ("parameters", "data_schedule", "lr", "betas", "eps", "weight_decay", "shape", "resident", "step_result", "device")
-const _A_LanguageModelTrainer = Dict{String,Tuple{Int64,Int64}}("step_" => (0, 3), "parameters_" => (1, -1), "data_schedule" => (0, -1))
-_attributes(::Type{Estimator{:LanguageModelTrainer}}) = _A_LanguageModelTrainer
 _attribute_names(::Type{Estimator{:LanguageModelTrainer}}) = (Symbol("step_"), Symbol("parameters_"), Symbol("data_schedule"))
 _methods(::Type{Estimator{:LanguageModelTrainer}}) = ("train_step", "train_steps", "evaluate", "logits", "next_bytes", "export_state", "state_dict", "attention_stage_report", "run_metadata", "load_parameters", "load_state_dict", "save_checkpoint", "export_checkpoint", "export_checkpoint_binary")
 const _M_LanguageModelTrainer_train_step = _Method("LanguageModelTrainer", "train_step", :none, _NO_TYPES; call = :result, outputs = String["loss", "step", "completed_steps", "next_batch_index", "flags", "flat_gradients"], x_dtype = :given)
@@ -8735,13 +8500,11 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `shape` (scalar): The model dimensions, a ByteLanguageModelConfig (a new state the caller owns).
 """
 const LanguageModelInference = Estimator{:LanguageModelInference}
-(::Type{Estimator{:LanguageModelInference}})(; parameters, shape = _UNSET, threaded = _UNSET, threads = _UNSET, kwargs...) = _deliver_named(_construct(Estimator{:LanguageModelInference}, (parameters = (parameters isa AbstractDict || parameters isa NamedTuple) ? nothing : parameters, shape = shape, threaded = threaded, threads = threads), kwargs), _M_LanguageModelInference_load_parameters, parameters)
+(::Type{Estimator{:LanguageModelInference}})(; parameters, shape = _UNSET, threaded = _UNSET, threads = _UNSET, kwargs...) = (d_ = _delivered(parameters, "parameters"); _deliver!(_construct(Estimator{:LanguageModelInference}, (parameters = d_[1], shape = shape, threaded = threaded, threads = threads), kwargs), _M_LanguageModelInference_load_parameters, d_[2]))
 _model_file(::Type{Estimator{:LanguageModelInference}}) = false
 _lent_params(::Type{Estimator{:LanguageModelInference}}) = ("parameters",)
 _param_types(::Type{Estimator{:LanguageModelInference}}) = _T_LanguageModelInference
 _param_names(::Type{Estimator{:LanguageModelInference}}) = ("parameters", "shape", "threaded", "threads")
-const _A_LanguageModelInference = Dict{String,Tuple{Int64,Int64}}("profile" => (0, -1), "weight_format" => (0, -1), "shape" => (-3, -1))
-_attributes(::Type{Estimator{:LanguageModelInference}}) = _A_LanguageModelInference
 _attribute_names(::Type{Estimator{:LanguageModelInference}}) = (Symbol("profile"), Symbol("weight_format"), Symbol("shape"))
 _methods(::Type{Estimator{:LanguageModelInference}}) = ("logits", "loss_bits", "loss", "next_bytes", "parameters_sha256", "load_parameters")
 const _M_LanguageModelInference_logits = _Method("LanguageModelInference", "logits", :none, Dict{String,String}("lengths" => "list|None"); call = :result, outputs = String["logits"], x_dtype = :given)
@@ -8776,10 +8539,10 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 # Keywords
 - `plan` (required): What the model assembles from (models.plan_for's answer as a ModelPlan, or one built from its fields).
 - `weights` (required): The weights by checkpoint name: the arrays of load_state_dict, in the plan's checkpoint_names() order, float32.
-- `weight_format` (default `"float32"`): 'float32', 'bfloat16' or 'int8': the projection weights packed in that format (bf16 bits, or int8 codes with row exponents) and computed with as their unpacked float32 values; any other word is refused in the door's words.
+- `weight_format` (default `"float32"`): 'float32', 'bfloat16' or 'int8': the projection weights packed in that format (bf16 bits, or int8 codes with row exponents) and computed with as their unpacked float32 values; any other word is refused.
 - `max_positions` (default `nothing`): The position limit; None: the config's max_position_embeddings capped at 8192 for a transformer, no limit for a Mamba model.
 - `device` (default `nothing`): None (or 'auto'): this library's column; another column's device is refused naming the library that serves it. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
-- `numeric_profile` (default `nothing`): The number format of the matrix products: None, the inference default ('fixed15_v1' for a transformer model, 'fp32_v1' for a Mamba model); 'fixed15_v1' (int15 products; a transformer model only); 'fp32_v1' (every product in float32); a dict sets single parts over a preset, for example {'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'} (parts q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, lm_head, attn_scores, attn_context; read by core/numeric_profile_spec.mojo). The model's numeric_profile attribute reports the canonical form.
+- `numeric_profile` (default `nothing`): The number format of the matrix products: None, the inference default ('fixed15_v1' for a transformer model, 'fp32_v1' for a Mamba model); 'fixed15_v1' (int15 products; a transformer model only); 'fp32_v1' (every product in float32); a dict sets single parts over a preset, for example {'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'} (parts q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, lm_head, attn_scores, attn_context). The model's numeric_profile attribute reports the canonical form.
 
 # Methods
 `forward`, `Base.step`, `allocate_state`, `reset_state`, `generate`, `stream`, `generate_text`, `stream_text`, `resume_generation`, `state_dict`, `parameters`, `named_parameters`, `load_state_dict`, `check`, `blocks`
@@ -8801,14 +8564,12 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `config` (scalar): The configuration (JSON).
 """
 const CausalLM = Estimator{:CausalLM}
-(::Type{Estimator{:CausalLM}})(; weights, plan, weight_format = _UNSET, max_positions = _UNSET, device = _UNSET, numeric_profile = _UNSET, kwargs...) = _construct_with(_construct(Estimator{:CausalLM}, (plan = plan, weight_format = weight_format, max_positions = max_positions, device = device, numeric_profile = numeric_profile), kwargs), _M_CausalLM_load_state_dict, weights)
+(::Type{Estimator{:CausalLM}})(; weights, plan, weight_format = _UNSET, max_positions = _UNSET, device = _UNSET, numeric_profile = _UNSET, kwargs...) = _construct(Estimator{:CausalLM}, (plan = plan, weight_format = weight_format, max_positions = max_positions, device = device, numeric_profile = numeric_profile), kwargs; block = _named_block(weights))
 _model_file(::Type{Estimator{:CausalLM}}) = false
 _texts(::Type{Estimator{:CausalLM}}) = Dict{String,String}("plan" => "json", "unused_names" => "json", "config" => "json")
 _param_types(::Type{Estimator{:CausalLM}}) = _T_CausalLM
 _readings(::Type{Estimator{:CausalLM}}) = Dict{String,String}("plan" => "estimator", "weights" => "named_arrays")
 _param_names(::Type{Estimator{:CausalLM}}) = ("plan", "weights", "weight_format", "max_positions", "device", "numeric_profile")
-const _A_CausalLM = Dict{String,Tuple{Int64,Int64}}("kind" => (0, -1), "model_type" => (0, -1), "numeric_profile" => (0, -1), "device" => (0, -1), "weight_format" => (0, -1), "digest_" => (0, -1), "plan" => (0, -1), "d_model" => (0, -1), "vocab_size" => (0, -1), "n_layers" => (0, -1), "max_positions" => (0, -1), "norm_eps" => (0, -1), "unused_names" => (0, -1), "config" => (0, -1))
-_attributes(::Type{Estimator{:CausalLM}}) = _A_CausalLM
 _attribute_names(::Type{Estimator{:CausalLM}}) = (Symbol("kind"), Symbol("model_type"), Symbol("numeric_profile"), Symbol("device"), Symbol("weight_format"), Symbol("digest_"), Symbol("plan"), Symbol("d_model"), Symbol("vocab_size"), Symbol("n_layers"), Symbol("max_positions"), Symbol("norm_eps"), Symbol("unused_names"), Symbol("config"))
 _methods(::Type{Estimator{:CausalLM}}) = ("forward", "step", "allocate_state", "reset_state", "generate", "stream", "generate_text", "stream_text", "resume_generation", "state_dict", "parameters", "named_parameters", "load_state_dict", "check", "blocks")
 const _M_CausalLM_forward = _Method("CausalLM", "forward", :none, _NO_TYPES; rich = _Rich(String["ids", "state"], Tuple{String,Vector{String},Bool,Bool}[("ids", String["I32", "I64", "I8", "U8", "U32"], false, false)], false, Tuple{String,Symbol,String,String,Bool}[("logits", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -8891,14 +8652,12 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `config` (scalar): The configuration (JSON).
 """
 const ParallelCausalLM = Estimator{:ParallelCausalLM}
-(::Type{Estimator{:ParallelCausalLM}})(; weights, plan, layer_devices, kwargs...) = _construct_with(_construct(Estimator{:ParallelCausalLM}, (plan = plan, layer_devices = layer_devices), kwargs), _M_ParallelCausalLM_load_state_dict, weights)
+(::Type{Estimator{:ParallelCausalLM}})(; weights, plan, layer_devices, kwargs...) = _construct(Estimator{:ParallelCausalLM}, (plan = plan, layer_devices = layer_devices), kwargs; block = _named_block(weights))
 _model_file(::Type{Estimator{:ParallelCausalLM}}) = false
 _texts(::Type{Estimator{:ParallelCausalLM}}) = Dict{String,String}("plan" => "json", "unused_names" => "json", "config" => "json")
 _param_types(::Type{Estimator{:ParallelCausalLM}}) = _T_ParallelCausalLM
 _readings(::Type{Estimator{:ParallelCausalLM}}) = Dict{String,String}("plan" => "estimator", "weights" => "named_arrays")
 _param_names(::Type{Estimator{:ParallelCausalLM}}) = ("plan", "weights", "layer_devices")
-const _A_ParallelCausalLM = Dict{String,Tuple{Int64,Int64}}("kind" => (0, -1), "model_type" => (0, -1), "numeric_profile" => (0, -1), "device" => (0, -1), "weight_format" => (0, -1), "digest_" => (0, -1), "plan" => (0, -1), "d_model" => (0, -1), "vocab_size" => (0, -1), "n_layers" => (0, -1), "max_positions" => (0, -1), "norm_eps" => (0, -1), "unused_names" => (0, -1), "config" => (0, -1))
-_attributes(::Type{Estimator{:ParallelCausalLM}}) = _A_ParallelCausalLM
 _attribute_names(::Type{Estimator{:ParallelCausalLM}}) = (Symbol("kind"), Symbol("model_type"), Symbol("numeric_profile"), Symbol("device"), Symbol("weight_format"), Symbol("digest_"), Symbol("plan"), Symbol("d_model"), Symbol("vocab_size"), Symbol("n_layers"), Symbol("max_positions"), Symbol("norm_eps"), Symbol("unused_names"), Symbol("config"))
 _methods(::Type{Estimator{:ParallelCausalLM}}) = ("forward", "step", "allocate_state", "reset_state", "generate", "stream", "generate_text", "stream_text", "resume_generation", "state_dict", "parameters", "named_parameters", "load_state_dict", "check", "blocks")
 const _M_ParallelCausalLM_forward = _Method("ParallelCausalLM", "forward", :none, _NO_TYPES; rich = _Rich(String["ids", "state"], Tuple{String,Vector{String},Bool,Bool}[("ids", String["I32", "I64", "I8", "U8", "U32"], false, false)], false, Tuple{String,Symbol,String,String,Bool}[("logits", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -8964,13 +8723,11 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `n_layers` (scalar): len(layers).
 """
 const CausalLMState = Estimator{:CausalLMState}
-(::Type{Estimator{:CausalLMState}})(; layers, batch_size, max_tokens, owner = _UNSET, kwargs...) = _construct_with(_construct(Estimator{:CausalLMState}, (batch_size = batch_size, max_tokens = max_tokens, owner = owner), kwargs), _M_CausalLMState_load_layers, layers)
+(::Type{Estimator{:CausalLMState}})(; layers, batch_size, max_tokens, owner = _UNSET, kwargs...) = _construct(Estimator{:CausalLMState}, (batch_size = batch_size, max_tokens = max_tokens, owner = owner), kwargs; block = _named_block(layers))
 _model_file(::Type{Estimator{:CausalLMState}}) = false
 _param_types(::Type{Estimator{:CausalLMState}}) = _T_CausalLMState
 _readings(::Type{Estimator{:CausalLMState}}) = Dict{String,String}("layers" => "named_arrays", "owner" => "estimator")
 _param_names(::Type{Estimator{:CausalLMState}}) = ("batch_size", "max_tokens", "layers", "owner")
-const _A_CausalLMState = Dict{String,Tuple{Int64,Int64}}("batch_size" => (0, -1), "max_tokens" => (0, -1), "positions" => (0, -1), "n_layers" => (0, -1))
-_attributes(::Type{Estimator{:CausalLMState}}) = _A_CausalLMState
 _attribute_names(::Type{Estimator{:CausalLMState}}) = (Symbol("batch_size"), Symbol("max_tokens"), Symbol("positions"), Symbol("n_layers"))
 _methods(::Type{Estimator{:CausalLMState}}) = ("load_layers",)
 const _M_CausalLMState_load_layers = _Method("CausalLMState", "load_layers", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[("layers", String["F32", "I64", "I32"], false, true)], true, Tuple{String,Symbol,String,String,Bool}[("none", :none, "", "", false)], :core, false, Dict{String,String}()))
@@ -8991,8 +8748,6 @@ const GenerationStream = Estimator{:GenerationStream}
 (::Type{Estimator{:GenerationStream}})(; kwargs...) = _construct(Estimator{:GenerationStream}, NamedTuple(), kwargs)
 _model_file(::Type{Estimator{:GenerationStream}}) = false
 _param_names(::Type{Estimator{:GenerationStream}}) = ()
-const _A_GenerationStream = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:GenerationStream}}) = _A_GenerationStream
 _attribute_names(::Type{Estimator{:GenerationStream}}) = ()
 _methods(::Type{Estimator{:GenerationStream}}) = ("read", "info", "state_dict")
 const _M_GenerationStream_read = _Method("GenerationStream", "read", :none, _NO_TYPES; rich = _Rich(String["max_tokens"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("value", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -9025,8 +8780,7 @@ const Checkpoint = Estimator{:Checkpoint}
 (::Type{Estimator{:Checkpoint}})(; files, weight_map, root, kwargs...) = _construct(Estimator{:Checkpoint}, (files = files, weight_map = weight_map, root = root), kwargs)
 _model_file(::Type{Estimator{:Checkpoint}}) = false
 _param_names(::Type{Estimator{:Checkpoint}}) = ("files", "weight_map", "root")
-const _A_Checkpoint = Dict{String,Tuple{Int64,Int64}}("root" => (0, -1))
-_attributes(::Type{Estimator{:Checkpoint}}) = _A_Checkpoint
+_tree_params(::Type{Estimator{:Checkpoint}}) = ("files", "weight_map",)
 _attribute_names(::Type{Estimator{:Checkpoint}}) = (Symbol("root"),)
 _methods(::Type{Estimator{:Checkpoint}}) = ("names", "info", "read")
 const _M_Checkpoint_names = _Method("Checkpoint", "names", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("names", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -9057,8 +8811,6 @@ const SafetensorsFile = Estimator{:SafetensorsFile}
 (::Type{Estimator{:SafetensorsFile}})(; path, kwargs...) = _construct(Estimator{:SafetensorsFile}, (path = path,), kwargs)
 _model_file(::Type{Estimator{:SafetensorsFile}}) = false
 _param_names(::Type{Estimator{:SafetensorsFile}}) = ("path",)
-const _A_SafetensorsFile = Dict{String,Tuple{Int64,Int64}}("path" => (0, -1))
-_attributes(::Type{Estimator{:SafetensorsFile}}) = _A_SafetensorsFile
 _attribute_names(::Type{Estimator{:SafetensorsFile}}) = (Symbol("path"),)
 _methods(::Type{Estimator{:SafetensorsFile}}) = ("names", "info", "read")
 const _M_SafetensorsFile_names = _Method("SafetensorsFile", "names", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("names", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -9112,8 +8864,6 @@ _model_file(::Type{Estimator{:Tokenizer}}) = false
 _texts(::Type{Estimator{:Tokenizer}}) = Dict{String,String}("added" => "json")
 _param_types(::Type{Estimator{:Tokenizer}}) = _T_Tokenizer
 _param_names(::Type{Estimator{:Tokenizer}}) = ("tokens", "merges", "pattern", "added", "normalizer", "bos_ids", "eos_ids", "ignore_merges", "source", "device")
-const _A_Tokenizer = Dict{String,Tuple{Int64,Int64}}("pattern" => (0, -1), "normalizer" => (0, -1), "source" => (0, -1), "n_vocab" => (0, -1), "n_ranks" => (0, -1), "bos_token_id" => (0, -1), "eos_token_id" => (0, -1), "unicode_version" => (0, -1), "bos_ids" => (1, -1), "eos_ids" => (1, -1), "added" => (0, -1), "device" => (0, -1))
-_attributes(::Type{Estimator{:Tokenizer}}) = _A_Tokenizer
 _attribute_names(::Type{Estimator{:Tokenizer}}) = (Symbol("pattern"), Symbol("normalizer"), Symbol("source"), Symbol("n_vocab"), Symbol("n_ranks"), Symbol("bos_token_id"), Symbol("eos_token_id"), Symbol("unicode_version"), Symbol("bos_ids"), Symbol("eos_ids"), Symbol("added"), Symbol("device"))
 _methods(::Type{Estimator{:Tokenizer}}) = ("encode", "encode_bytes", "decode", "decode_bytes", "pretokenize")
 const _M_Tokenizer_encode = _Method("Tokenizer", "encode", :none, _NO_TYPES; rich = _Rich(String["data", "text", "add_special_tokens", "allow_special"], Tuple{String,Vector{String},Bool,Bool}[("data", String["U8"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("ids", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -9165,8 +8915,6 @@ const HFConfig = Estimator{:HFConfig}
 (::Type{Estimator{:HFConfig}})(; data, path = _UNSET, kwargs...) = _construct(Estimator{:HFConfig}, (data = data, path = path), kwargs)
 _model_file(::Type{Estimator{:HFConfig}}) = false
 _param_names(::Type{Estimator{:HFConfig}}) = ("data", "path")
-const _A_HFConfig = Dict{String,Tuple{Int64,Int64}}("model_type" => (0, -1), "path" => (0, -1))
-_attributes(::Type{Estimator{:HFConfig}}) = _A_HFConfig
 _attribute_names(::Type{Estimator{:HFConfig}}) = (Symbol("model_type"), Symbol("path"))
 _methods(::Type{Estimator{:HFConfig}}) = ("get", "getitem", "keys", "to_dict")
 const _M_HFConfig_get = _Method("HFConfig", "get", :none, Dict{String,String}("default" => "bool|int|float|str|None|list"); rich = _Rich(String["key", "default"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("value", :data, "", "json", false)], :core, false, Dict{String,String}()))
@@ -9253,8 +9001,6 @@ const ModelPlan = Estimator{:ModelPlan}
 _model_file(::Type{Estimator{:ModelPlan}}) = false
 _texts(::Type{Estimator{:ModelPlan}}) = Dict{String,String}("block_options" => "json", "block_kwargs" => "json", "layer_map" => "json", "config" => "json")
 _param_names(::Type{Estimator{:ModelPlan}}) = ("kind", "n_layers", "d_model", "n_heads", "n_kv_heads", "head_dim", "intermediate", "vocab_size", "tie_embeddings", "norm_eps", "max_position_embeddings", "embed_name", "norm_name", "head_name", "model_type", "block_options", "block_kwargs", "layer_map", "config", "family")
-const _A_ModelPlan = Dict{String,Tuple{Int64,Int64}}("kind" => (0, -1), "n_layers" => (0, -1), "d_model" => (0, -1), "n_heads" => (0, -1), "n_kv_heads" => (0, -1), "head_dim" => (0, -1), "intermediate" => (0, -1), "vocab_size" => (0, -1), "tie_embeddings" => (0, -1), "norm_eps" => (0, -1), "max_position_embeddings" => (0, -1), "embed_name" => (0, -1), "norm_name" => (0, -1), "head_name" => (0, -1), "model_type" => (0, -1), "block_options" => (0, -1), "block_kwargs" => (0, -1), "layer_map" => (0, -1), "config" => (0, -1))
-_attributes(::Type{Estimator{:ModelPlan}}) = _A_ModelPlan
 _attribute_names(::Type{Estimator{:ModelPlan}}) = (Symbol("kind"), Symbol("n_layers"), Symbol("d_model"), Symbol("n_heads"), Symbol("n_kv_heads"), Symbol("head_dim"), Symbol("intermediate"), Symbol("vocab_size"), Symbol("tie_embeddings"), Symbol("norm_eps"), Symbol("max_position_embeddings"), Symbol("embed_name"), Symbol("norm_name"), Symbol("head_name"), Symbol("model_type"), Symbol("block_options"), Symbol("block_kwargs"), Symbol("layer_map"), Symbol("config"))
 _methods(::Type{Estimator{:ModelPlan}}) = ("layer_weights", "checkpoint_names")
 const _M_ModelPlan_layer_weights = _Method("ModelPlan", "layer_weights", :none, _NO_TYPES; rich = _Rich(String["i"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("value", :data, "", "json", false)], :core, false, Dict{String,String}()))
@@ -9297,8 +9043,6 @@ const TensorInfo = Estimator{:TensorInfo}
 _model_file(::Type{Estimator{:TensorInfo}}) = false
 _param_types(::Type{Estimator{:TensorInfo}}) = _T_TensorInfo
 _param_names(::Type{Estimator{:TensorInfo}}) = ("name", "dtype", "shape", "begin", "end", "file")
-const _A_TensorInfo = Dict{String,Tuple{Int64,Int64}}("name" => (0, -1), "dtype" => (0, -1), "file" => (0, -1), "shape" => (1, -1), "begin" => (0, -1), "end" => (0, -1), "nbytes" => (0, -1), "size" => (0, -1))
-_attributes(::Type{Estimator{:TensorInfo}}) = _A_TensorInfo
 _attribute_names(::Type{Estimator{:TensorInfo}}) = (Symbol("name"), Symbol("dtype"), Symbol("file"), Symbol("shape"), Symbol("begin"), Symbol("end"), Symbol("nbytes"), Symbol("size"))
 _methods(::Type{Estimator{:TensorInfo}}) = ()
 export TensorInfo
@@ -9329,8 +9073,6 @@ const BpeTokenizer = Estimator{:BpeTokenizer}
 _model_file(::Type{Estimator{:BpeTokenizer}}) = false
 _texts(::Type{Estimator{:BpeTokenizer}}) = Dict{String,String}("identity" => "json")
 _param_names(::Type{Estimator{:BpeTokenizer}}) = ("ranks_file", "device")
-const _A_BpeTokenizer = Dict{String,Tuple{Int64,Int64}}("n_vocab" => (0, 3), "eot_token" => (0, 3), "vocabulary_source" => (0, -1), "identity" => (0, -1), "ENDOFTEXT" => (0, -1))
-_attributes(::Type{Estimator{:BpeTokenizer}}) = _A_BpeTokenizer
 _attribute_names(::Type{Estimator{:BpeTokenizer}}) = (Symbol("n_vocab"), Symbol("eot_token"), Symbol("vocabulary_source"), Symbol("identity"), Symbol("ENDOFTEXT"))
 _methods(::Type{Estimator{:BpeTokenizer}}) = ("encode_bytes", "encode", "encode_batch", "decode_bytes", "decode", "decode_bytes_batch", "decode_batch")
 const _M_BpeTokenizer_encode_bytes = _Method("BpeTokenizer", "encode_bytes", :none, _NO_TYPES; call = :result, outputs = String["ids"], x_dtype = :given, rich = _Rich(String["X", "allow_endoftext"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("ids", :data, "", "", false)], :U8, false, Dict{String,String}("data" => "X")))
@@ -9375,8 +9117,6 @@ const GPT2Tokenizer = Estimator{:GPT2Tokenizer}
 _model_file(::Type{Estimator{:GPT2Tokenizer}}) = false
 _texts(::Type{Estimator{:GPT2Tokenizer}}) = Dict{String,String}("identity" => "json")
 _param_names(::Type{Estimator{:GPT2Tokenizer}}) = ("ranks_file", "device")
-const _A_GPT2Tokenizer = Dict{String,Tuple{Int64,Int64}}("n_vocab" => (0, 3), "eot_token" => (0, 3), "vocabulary_source" => (0, -1), "identity" => (0, -1), "ENDOFTEXT" => (0, -1))
-_attributes(::Type{Estimator{:GPT2Tokenizer}}) = _A_GPT2Tokenizer
 _attribute_names(::Type{Estimator{:GPT2Tokenizer}}) = (Symbol("n_vocab"), Symbol("eot_token"), Symbol("vocabulary_source"), Symbol("identity"), Symbol("ENDOFTEXT"))
 _methods(::Type{Estimator{:GPT2Tokenizer}}) = ("encode_bytes", "encode", "encode_batch", "decode_bytes", "decode", "decode_bytes_batch", "decode_batch")
 const _M_GPT2Tokenizer_encode_bytes = _Method("GPT2Tokenizer", "encode_bytes", :none, _NO_TYPES; call = :result, outputs = String["ids"], x_dtype = :given, rich = _Rich(String["X", "allow_endoftext"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("ids", :data, "", "", false)], :U8, false, Dict{String,String}("data" => "X")))
@@ -9464,8 +9204,6 @@ const BpeVocabularyTrainer = Estimator{:BpeVocabularyTrainer}
 (::Type{Estimator{:BpeVocabularyTrainer}})(; vocab_size = _UNSET, min_frequency = _UNSET, backend = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:BpeVocabularyTrainer}, (vocab_size = vocab_size, min_frequency = min_frequency, backend = backend, device = device), kwargs)
 _model_file(::Type{Estimator{:BpeVocabularyTrainer}}) = false
 _param_names(::Type{Estimator{:BpeVocabularyTrainer}}) = ("vocab_size", "min_frequency", "backend", "device")
-const _A_BpeVocabularyTrainer = Dict{String,Tuple{Int64,Int64}}("vocab_size" => (0, 3), "min_frequency" => (0, 3))
-_attributes(::Type{Estimator{:BpeVocabularyTrainer}}) = _A_BpeVocabularyTrainer
 _attribute_names(::Type{Estimator{:BpeVocabularyTrainer}}) = (Symbol("vocab_size"), Symbol("min_frequency"))
 _methods(::Type{Estimator{:BpeVocabularyTrainer}}) = ("train",)
 const _M_BpeVocabularyTrainer_train = _Method("BpeVocabularyTrainer", "train", :none, _NO_TYPES; call = :result, outputs = String["vocabulary"], x_dtype = :given, rich = _Rich(String["X", "y"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("vocabulary", :state, "TrainedBpeVocabulary", "", false)], :U8, true, Dict{String,String}("documents" => "X")))
@@ -9504,8 +9242,6 @@ _texts(::Type{Estimator{:TrainedBpeVocabulary}}) = Dict{String,String}("identity
 _raggeds(::Type{Estimator{:TrainedBpeVocabulary}}) = ("tokens",)
 _param_types(::Type{Estimator{:TrainedBpeVocabulary}}) = _T_TrainedBpeVocabulary
 _param_names(::Type{Estimator{:TrainedBpeVocabulary}}) = ("tokens", "merges", "stats")
-const _A_TrainedBpeVocabulary = Dict{String,Tuple{Int64,Int64}}("n_tokens" => (0, 3), "n_ties_broken" => (0, -1), "tie_break" => (0, -1), "identity" => (0, -1), "tokens" => (1, -1), "merges" => (2, -1), "stats" => (0, -1))
-_attributes(::Type{Estimator{:TrainedBpeVocabulary}}) = _A_TrainedBpeVocabulary
 _attribute_names(::Type{Estimator{:TrainedBpeVocabulary}}) = (Symbol("n_tokens"), Symbol("n_ties_broken"), Symbol("tie_break"), Symbol("identity"), Symbol("tokens"), Symbol("merges"), Symbol("stats"))
 _methods(::Type{Estimator{:TrainedBpeVocabulary}}) = ("render_ranks", "render_tokenizer_json", "tokenizer")
 const _M_TrainedBpeVocabulary_render_ranks = _Method("TrainedBpeVocabulary", "render_ranks", :none, _NO_TYPES; call = :result, outputs = String["text"])
@@ -9542,8 +9278,6 @@ const TokenizedCorpus = Estimator{:TokenizedCorpus}
 _model_file(::Type{Estimator{:TokenizedCorpus}}) = false
 _texts(::Type{Estimator{:TokenizedCorpus}}) = Dict{String,String}("vocabulary" => "json", "manifest" => "json")
 _param_names(::Type{Estimator{:TokenizedCorpus}}) = ("tokens_dir", "vocabulary_path")
-const _A_TokenizedCorpus = Dict{String,Tuple{Int64,Int64}}("n_vocab" => (0, 3), "tokens_dir" => (0, -1), "vocabulary_path" => (0, -1), "vocabulary" => (0, -1), "manifest" => (0, -1))
-_attributes(::Type{Estimator{:TokenizedCorpus}}) = _A_TokenizedCorpus
 _attribute_names(::Type{Estimator{:TokenizedCorpus}}) = (Symbol("n_vocab"), Symbol("tokens_dir"), Symbol("vocabulary_path"), Symbol("vocabulary"), Symbol("manifest"))
 _methods(::Type{Estimator{:TokenizedCorpus}}) = ("tokenizer", "batches")
 const _M_TokenizedCorpus_tokenizer = _Method("TokenizedCorpus", "tokenizer", :none, _NO_TYPES; call = :result, outputs = String["tokenizer"], rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("tokenizer", :state, "BpeTokenizer", "", false)], :core, false, Dict{String,String}()))
@@ -9585,8 +9319,6 @@ const TokenBatches = Estimator{:TokenBatches}
 _model_file(::Type{Estimator{:TokenBatches}}) = false
 _texts(::Type{Estimator{:TokenBatches}}) = Dict{String,String}("vocabulary" => "json", "manifest" => "json")
 _param_names(::Type{Estimator{:TokenBatches}}) = ("tokens_dir", "batch", "length")
-const _A_TokenBatches = Dict{String,Tuple{Int64,Int64}}("vocabulary" => (0, -1), "batch" => (0, 3), "length" => (0, 3), "lo" => (0, 3), "hi" => (0, 3), "modulus" => (0, 3), "dir" => (0, -1), "manifest_sha256" => (0, -1), "sha256" => (0, -1), "manifest" => (0, -1), "ids_all" => (1, -1))
-_attributes(::Type{Estimator{:TokenBatches}}) = _A_TokenBatches
 _attribute_names(::Type{Estimator{:TokenBatches}}) = (Symbol("vocabulary"), Symbol("batch"), Symbol("length"), Symbol("lo"), Symbol("hi"), Symbol("modulus"), Symbol("dir"), Symbol("manifest_sha256"), Symbol("sha256"), Symbol("manifest"), Symbol("ids_all"))
 _methods(::Type{Estimator{:TokenBatches}}) = ("describe", "data_schedule")
 const _M_TokenBatches_describe = _Method("TokenBatches", "describe", :none, _NO_TYPES; call = :result, outputs = String["description"])
@@ -9633,8 +9365,6 @@ const LogisticRegression = Estimator{:LogisticRegression}
 (::Type{Estimator{:LogisticRegression}})(; penalty = _UNSET, tol = _UNSET, C = _UNSET, fit_intercept = _UNSET, class_weight = _UNSET, max_iter = _UNSET, linesearch_max_iter = _UNSET, l1_ratio = _UNSET, solver = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LogisticRegression}, (penalty = penalty, tol = tol, C = C, fit_intercept = fit_intercept, class_weight = class_weight, max_iter = max_iter, linesearch_max_iter = linesearch_max_iter, l1_ratio = l1_ratio, solver = solver, numeric_mode = numeric_mode, device = device), kwargs)
 _param_types(::Type{Estimator{:LogisticRegression}}) = _T_LogisticRegression
 _param_names(::Type{Estimator{:LogisticRegression}}) = ("penalty", "tol", "C", "fit_intercept", "class_weight", "max_iter", "linesearch_max_iter", "l1_ratio", "solver", "numeric_mode", "device")
-const _A_LogisticRegression = Dict{String,Tuple{Int64,Int64}}("coef_" => (2, -1), "intercept_" => (1, -1), "n_iter_" => (0, -1), "objective_" => (0, -1), "retcode_" => (0, -1), "classes_" => (1, -1), "n_features_in_" => (0, -1), "input_copied_" => (0, -1))
-_attributes(::Type{Estimator{:LogisticRegression}}) = _A_LogisticRegression
 _attribute_names(::Type{Estimator{:LogisticRegression}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("objective_"), Symbol("retcode_"), Symbol("classes_"), Symbol("n_features_in_"), Symbol("input_copied_"))
 _methods(::Type{Estimator{:LogisticRegression}}) = ("fit", "decision_function", "predict", "predict_proba", "predict_log_proba", "score")
 const _M_LogisticRegression_fit = _Method("LogisticRegression", "fit", :none, _NO_TYPES)
@@ -9689,8 +9419,6 @@ const QNRegressor = Estimator{:QNRegressor}
 (::Type{Estimator{:QNRegressor}})(; loss = _UNSET, fit_intercept = _UNSET, l1_strength = _UNSET, l2_strength = _UNSET, max_iter = _UNSET, tol = _UNSET, delta = _UNSET, linesearch_max_iter = _UNSET, lbfgs_memory = _UNSET, warm_start = _UNSET, penalty_normalized = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:QNRegressor}, (loss = loss, fit_intercept = fit_intercept, l1_strength = l1_strength, l2_strength = l2_strength, max_iter = max_iter, tol = tol, delta = delta, linesearch_max_iter = linesearch_max_iter, lbfgs_memory = lbfgs_memory, warm_start = warm_start, penalty_normalized = penalty_normalized, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:QNRegressor}}) = false
 _param_names(::Type{Estimator{:QNRegressor}}) = ("loss", "fit_intercept", "l1_strength", "l2_strength", "max_iter", "tol", "delta", "linesearch_max_iter", "lbfgs_memory", "warm_start", "penalty_normalized", "numeric_mode", "device")
-const _A_QNRegressor = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_iter_" => (0, -1), "objective_" => (0, -1), "retcode_" => (0, -1), "n_features_in_" => (0, -1), "input_copied_" => (0, -1))
-_attributes(::Type{Estimator{:QNRegressor}}) = _A_QNRegressor
 _attribute_names(::Type{Estimator{:QNRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("objective_"), Symbol("retcode_"), Symbol("n_features_in_"), Symbol("input_copied_"))
 _methods(::Type{Estimator{:QNRegressor}}) = ("fit", "predict", "score")
 const _M_QNRegressor_fit = _Method("QNRegressor", "fit", :none, _NO_TYPES)
@@ -9751,8 +9479,6 @@ const UMAP = Estimator{:UMAP}
 (::Type{Estimator{:UMAP}})(; n_neighbors = _UNSET, n_components = _UNSET, min_dist = _UNSET, spread = _UNSET, n_epochs = _UNSET, random_state = _UNSET, set_op_mix_ratio = _UNSET, local_connectivity = _UNSET, metric = _UNSET, init = _UNSET, learning_rate = _UNSET, repulsion_strength = _UNSET, negative_sample_rate = _UNSET, a = _UNSET, b = _UNSET, metric_kwds = _UNSET, target_n_neighbors = _UNSET, target_metric = _UNSET, target_weight = _UNSET, densmap = _UNSET, output_metric = _UNSET, neighbors = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:UMAP}, (n_neighbors = n_neighbors, n_components = n_components, min_dist = min_dist, spread = spread, n_epochs = n_epochs, random_state = random_state, set_op_mix_ratio = set_op_mix_ratio, local_connectivity = local_connectivity, metric = metric, init = init, learning_rate = learning_rate, repulsion_strength = repulsion_strength, negative_sample_rate = negative_sample_rate, a = a, b = b, metric_kwds = metric_kwds, target_n_neighbors = target_n_neighbors, target_metric = target_metric, target_weight = target_weight, densmap = densmap, output_metric = output_metric, neighbors = neighbors, numeric_mode = numeric_mode, device = device), kwargs)
 _param_types(::Type{Estimator{:UMAP}}) = _T_UMAP
 _param_names(::Type{Estimator{:UMAP}}) = ("n_neighbors", "n_components", "min_dist", "spread", "n_epochs", "random_state", "set_op_mix_ratio", "local_connectivity", "metric", "init", "learning_rate", "repulsion_strength", "negative_sample_rate", "a", "b", "metric_kwds", "target_n_neighbors", "target_metric", "target_weight", "densmap", "output_metric", "neighbors", "numeric_mode", "device")
-const _A_UMAP = Dict{String,Tuple{Int64,Int64}}("embedding_" => (2, -1), "a_" => (0, -1), "b_" => (0, -1), "_n_neighbors" => (0, 3), "n_features_in_" => (0, -1), "input_copied_" => (0, -1), "graph_" => (-1, -1))
-_attributes(::Type{Estimator{:UMAP}}) = _A_UMAP
 _attribute_names(::Type{Estimator{:UMAP}}) = (Symbol("embedding_"), Symbol("a_"), Symbol("b_"), Symbol("_n_neighbors"), Symbol("n_features_in_"), Symbol("input_copied_"), Symbol("graph_"))
 _methods(::Type{Estimator{:UMAP}}) = ("fit", "fit_transform", "transform")
 const _M_UMAP_fit = _Method("UMAP", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "graph"], Tuple{String,Vector{String},Bool,Bool}[("graph", String["SPARSE"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
@@ -9782,8 +9508,6 @@ const Gaussian = Estimator{:Gaussian}
 _model_file(::Type{Estimator{:Gaussian}}) = false
 _param_types(::Type{Estimator{:Gaussian}}) = _T_Gaussian
 _param_names(::Type{Estimator{:Gaussian}}) = ("link",)
-const _A_Gaussian = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:Gaussian}}) = _A_Gaussian
 _attribute_names(::Type{Estimator{:Gaussian}}) = ()
 _methods(::Type{Estimator{:Gaussian}}) = ()
 export Gaussian
@@ -9807,8 +9531,6 @@ const Binomial = Estimator{:Binomial}
 _model_file(::Type{Estimator{:Binomial}}) = false
 _param_types(::Type{Estimator{:Binomial}}) = _T_Binomial
 _param_names(::Type{Estimator{:Binomial}}) = ("link",)
-const _A_Binomial = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:Binomial}}) = _A_Binomial
 _attribute_names(::Type{Estimator{:Binomial}}) = ()
 _methods(::Type{Estimator{:Binomial}}) = ()
 export Binomial
@@ -9832,8 +9554,6 @@ const Poisson = Estimator{:Poisson}
 _model_file(::Type{Estimator{:Poisson}}) = false
 _param_types(::Type{Estimator{:Poisson}}) = _T_Poisson
 _param_names(::Type{Estimator{:Poisson}}) = ("link",)
-const _A_Poisson = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:Poisson}}) = _A_Poisson
 _attribute_names(::Type{Estimator{:Poisson}}) = ()
 _methods(::Type{Estimator{:Poisson}}) = ()
 export Poisson
@@ -9852,8 +9572,6 @@ const Independence = Estimator{:Independence}
 (::Type{Estimator{:Independence}})(; kwargs...) = _construct(Estimator{:Independence}, NamedTuple(), kwargs)
 _model_file(::Type{Estimator{:Independence}}) = false
 _param_names(::Type{Estimator{:Independence}}) = ()
-const _A_Independence = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:Independence}}) = _A_Independence
 _attribute_names(::Type{Estimator{:Independence}}) = ()
 _methods(::Type{Estimator{:Independence}}) = ()
 export Independence
@@ -9872,8 +9590,6 @@ const Exchangeable = Estimator{:Exchangeable}
 (::Type{Estimator{:Exchangeable}})(; kwargs...) = _construct(Estimator{:Exchangeable}, NamedTuple(), kwargs)
 _model_file(::Type{Estimator{:Exchangeable}}) = false
 _param_names(::Type{Estimator{:Exchangeable}}) = ()
-const _A_Exchangeable = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:Exchangeable}}) = _A_Exchangeable
 _attribute_names(::Type{Estimator{:Exchangeable}}) = ()
 _methods(::Type{Estimator{:Exchangeable}}) = ()
 export Exchangeable
@@ -9895,8 +9611,6 @@ const Autoregressive = Estimator{:Autoregressive}
 (::Type{Estimator{:Autoregressive}})(; grid = _UNSET, kwargs...) = _construct(Estimator{:Autoregressive}, (grid = grid,), kwargs)
 _model_file(::Type{Estimator{:Autoregressive}}) = false
 _param_names(::Type{Estimator{:Autoregressive}}) = ("grid",)
-const _A_Autoregressive = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:Autoregressive}}) = _A_Autoregressive
 _attribute_names(::Type{Estimator{:Autoregressive}}) = ()
 _methods(::Type{Estimator{:Autoregressive}}) = ()
 export Autoregressive
@@ -9943,8 +9657,6 @@ const GaussianMixture = Estimator{:GaussianMixture}
 (::Type{Estimator{:GaussianMixture}})(; n_components = _UNSET, covariance_type = _UNSET, tol = _UNSET, reg_covar = _UNSET, max_iter = _UNSET, init_params = _UNSET, random_state = _UNSET, n_init = _UNSET, warm_start = _UNSET, means_init = _UNSET, weights_init = _UNSET, precisions_init = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GaussianMixture}, (n_components = n_components, covariance_type = covariance_type, tol = tol, reg_covar = reg_covar, max_iter = max_iter, init_params = init_params, random_state = random_state, n_init = n_init, warm_start = warm_start, means_init = means_init, weights_init = weights_init, precisions_init = precisions_init, numeric_mode = numeric_mode, device = device), kwargs)
 _param_types(::Type{Estimator{:GaussianMixture}}) = _T_GaussianMixture
 _param_names(::Type{Estimator{:GaussianMixture}}) = ("n_components", "covariance_type", "tol", "reg_covar", "max_iter", "init_params", "random_state", "n_init", "warm_start", "means_init", "weights_init", "precisions_init", "numeric_mode", "device")
-const _A_GaussianMixture = Dict{String,Tuple{Int64,Int64}}("weights_" => (1, -1), "means_" => (2, -1), "covariances_" => (-2, -1), "precisions_cholesky_" => (-2, -1), "log_det_chol_" => (1, -1), "n_iter_" => (0, 3), "converged_" => (0, -1), "lower_bound_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:GaussianMixture}}) = _A_GaussianMixture
 _attribute_names(::Type{Estimator{:GaussianMixture}}) = (Symbol("weights_"), Symbol("means_"), Symbol("covariances_"), Symbol("precisions_cholesky_"), Symbol("log_det_chol_"), Symbol("n_iter_"), Symbol("converged_"), Symbol("lower_bound_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:GaussianMixture}}) = ("fit", "fit_predict", "predict", "predict_proba", "score_samples", "score", "bic", "aic")
 const _M_GaussianMixture_fit = _Method("GaussianMixture", "fit", :none, _NO_TYPES)
@@ -10022,8 +9734,6 @@ const MLPRegressor = Estimator{:MLPRegressor}
 _model_file(::Type{Estimator{:MLPRegressor}}) = false
 _param_types(::Type{Estimator{:MLPRegressor}}) = _T_MLPRegressor
 _param_names(::Type{Estimator{:MLPRegressor}}) = ("hidden_layer_sizes", "activation", "solver", "alpha", "batch_size", "learning_rate", "learning_rate_init", "power_t", "max_iter", "shuffle", "random_state", "tol", "verbose", "warm_start", "momentum", "nesterovs_momentum", "early_stopping", "validation_fraction", "beta_1", "beta_2", "epsilon", "n_iter_no_change", "max_fun", "numeric_mode", "device")
-const _A_MLPRegressor = Dict{String,Tuple{Int64,Int64}}("n_iter_" => (0, -1), "loss_" => (0, -1), "best_loss_" => (0, -1), "t_" => (0, -1), "loss_curve_" => (1, -1), "coefs_" => (-1, -1), "intercepts_" => (-1, -1), "n_layers_" => (0, -1), "out_activation_" => (0, -1), "fit_loop_" => (1, -1), "n_outputs_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:MLPRegressor}}) = _A_MLPRegressor
 _attribute_names(::Type{Estimator{:MLPRegressor}}) = (Symbol("n_iter_"), Symbol("loss_"), Symbol("best_loss_"), Symbol("t_"), Symbol("loss_curve_"), Symbol("coefs_"), Symbol("intercepts_"), Symbol("n_layers_"), Symbol("out_activation_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:MLPRegressor}}) = ("fit", "partial_fit", "predict", "score")
 const _M_MLPRegressor_fit = _Method("MLPRegressor", "fit", :none, _NO_TYPES)
@@ -10094,8 +9804,6 @@ const MLPClassifier = Estimator{:MLPClassifier}
 _model_file(::Type{Estimator{:MLPClassifier}}) = false
 _param_types(::Type{Estimator{:MLPClassifier}}) = _T_MLPClassifier
 _param_names(::Type{Estimator{:MLPClassifier}}) = ("hidden_layer_sizes", "activation", "solver", "alpha", "batch_size", "learning_rate", "learning_rate_init", "power_t", "max_iter", "shuffle", "random_state", "tol", "verbose", "warm_start", "momentum", "nesterovs_momentum", "early_stopping", "validation_fraction", "beta_1", "beta_2", "epsilon", "n_iter_no_change", "max_fun", "numeric_mode", "device")
-const _A_MLPClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_iter_" => (0, -1), "loss_" => (0, -1), "best_loss_" => (0, -1), "t_" => (0, -1), "loss_curve_" => (1, -1), "coefs_" => (-1, -1), "intercepts_" => (-1, -1), "n_layers_" => (0, -1), "out_activation_" => (0, -1), "fit_loop_" => (1, -1), "n_outputs_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:MLPClassifier}}) = _A_MLPClassifier
 _attribute_names(::Type{Estimator{:MLPClassifier}}) = (Symbol("classes_"), Symbol("n_iter_"), Symbol("loss_"), Symbol("best_loss_"), Symbol("t_"), Symbol("loss_curve_"), Symbol("coefs_"), Symbol("intercepts_"), Symbol("n_layers_"), Symbol("out_activation_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:MLPClassifier}}) = ("fit", "partial_fit", "predict", "predict_proba", "score")
 const _M_MLPClassifier_fit = _Method("MLPClassifier", "fit", :none, _NO_TYPES)
@@ -10142,8 +9850,6 @@ const GaussianNB = Estimator{:GaussianNB}
 _model_file(::Type{Estimator{:GaussianNB}}) = false
 _param_types(::Type{Estimator{:GaussianNB}}) = _T_GaussianNB
 _param_names(::Type{Estimator{:GaussianNB}}) = ("priors", "var_smoothing", "numeric_mode", "device")
-const _A_GaussianNB = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "class_count_" => (1, -1), "class_prior_" => (1, -1), "theta_" => (2, -1), "var_" => (2, -1), "epsilon_" => (0, -1), "n_features_in_" => (0, -1), "numeric_mode_" => (0, -1))
-_attributes(::Type{Estimator{:GaussianNB}}) = _A_GaussianNB
 _attribute_names(::Type{Estimator{:GaussianNB}}) = (Symbol("classes_"), Symbol("class_count_"), Symbol("class_prior_"), Symbol("theta_"), Symbol("var_"), Symbol("epsilon_"), Symbol("n_features_in_"), Symbol("numeric_mode_"))
 _methods(::Type{Estimator{:GaussianNB}}) = ("fit", "partial_fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
 const _M_GaussianNB_fit = _Method("GaussianNB", "fit", :none, _NO_TYPES)
@@ -10194,8 +9900,6 @@ const MultinomialNB = Estimator{:MultinomialNB}
 _model_file(::Type{Estimator{:MultinomialNB}}) = false
 _param_types(::Type{Estimator{:MultinomialNB}}) = _T_MultinomialNB
 _param_names(::Type{Estimator{:MultinomialNB}}) = ("alpha", "force_alpha", "fit_prior", "class_prior", "device")
-const _A_MultinomialNB = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "class_count_" => (1, -1), "class_log_prior_" => (1, -1), "feature_count_" => (2, -1), "feature_log_prob_" => (2, -1), "n_features_in_" => (0, -1), "numeric_mode_" => (0, -1))
-_attributes(::Type{Estimator{:MultinomialNB}}) = _A_MultinomialNB
 _attribute_names(::Type{Estimator{:MultinomialNB}}) = (Symbol("classes_"), Symbol("class_count_"), Symbol("class_log_prior_"), Symbol("feature_count_"), Symbol("feature_log_prob_"), Symbol("n_features_in_"), Symbol("numeric_mode_"))
 _methods(::Type{Estimator{:MultinomialNB}}) = ("fit", "partial_fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
 const _M_MultinomialNB_fit = _Method("MultinomialNB", "fit", :none, _NO_TYPES)
@@ -10247,8 +9951,6 @@ const BernoulliNB = Estimator{:BernoulliNB}
 _model_file(::Type{Estimator{:BernoulliNB}}) = false
 _param_types(::Type{Estimator{:BernoulliNB}}) = _T_BernoulliNB
 _param_names(::Type{Estimator{:BernoulliNB}}) = ("alpha", "force_alpha", "binarize", "fit_prior", "class_prior", "device")
-const _A_BernoulliNB = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "class_count_" => (1, -1), "class_log_prior_" => (1, -1), "feature_count_" => (2, -1), "feature_log_prob_" => (2, -1), "n_features_in_" => (0, -1), "numeric_mode_" => (0, -1))
-_attributes(::Type{Estimator{:BernoulliNB}}) = _A_BernoulliNB
 _attribute_names(::Type{Estimator{:BernoulliNB}}) = (Symbol("classes_"), Symbol("class_count_"), Symbol("class_log_prior_"), Symbol("feature_count_"), Symbol("feature_log_prob_"), Symbol("n_features_in_"), Symbol("numeric_mode_"))
 _methods(::Type{Estimator{:BernoulliNB}}) = ("fit", "partial_fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
 const _M_BernoulliNB_fit = _Method("BernoulliNB", "fit", :none, _NO_TYPES)
@@ -10300,8 +10002,6 @@ const ComplementNB = Estimator{:ComplementNB}
 _model_file(::Type{Estimator{:ComplementNB}}) = false
 _param_types(::Type{Estimator{:ComplementNB}}) = _T_ComplementNB
 _param_names(::Type{Estimator{:ComplementNB}}) = ("alpha", "force_alpha", "fit_prior", "class_prior", "norm", "device")
-const _A_ComplementNB = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "class_count_" => (1, -1), "class_log_prior_" => (1, -1), "feature_count_" => (2, -1), "feature_log_prob_" => (2, -1), "n_features_in_" => (0, -1), "numeric_mode_" => (0, -1))
-_attributes(::Type{Estimator{:ComplementNB}}) = _A_ComplementNB
 _attribute_names(::Type{Estimator{:ComplementNB}}) = (Symbol("classes_"), Symbol("class_count_"), Symbol("class_log_prior_"), Symbol("feature_count_"), Symbol("feature_log_prob_"), Symbol("n_features_in_"), Symbol("numeric_mode_"))
 _methods(::Type{Estimator{:ComplementNB}}) = ("fit", "partial_fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
 const _M_ComplementNB_fit = _Method("ComplementNB", "fit", :none, _NO_TYPES)
@@ -10354,8 +10054,6 @@ const CategoricalNB = Estimator{:CategoricalNB}
 _model_file(::Type{Estimator{:CategoricalNB}}) = false
 _param_types(::Type{Estimator{:CategoricalNB}}) = _T_CategoricalNB
 _param_names(::Type{Estimator{:CategoricalNB}}) = ("alpha", "force_alpha", "fit_prior", "class_prior", "min_categories", "device")
-const _A_CategoricalNB = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "class_count_" => (1, -1), "class_log_prior_" => (1, -1), "category_count_" => (-1, -1), "feature_log_prob_" => (-1, -1), "n_categories_" => (1, 3), "n_features_in_" => (0, -1), "numeric_mode_" => (0, -1))
-_attributes(::Type{Estimator{:CategoricalNB}}) = _A_CategoricalNB
 _attribute_names(::Type{Estimator{:CategoricalNB}}) = (Symbol("classes_"), Symbol("class_count_"), Symbol("class_log_prior_"), Symbol("category_count_"), Symbol("feature_log_prob_"), Symbol("n_categories_"), Symbol("n_features_in_"), Symbol("numeric_mode_"))
 _methods(::Type{Estimator{:CategoricalNB}}) = ("fit", "partial_fit", "predict", "predict_proba", "predict_log_proba", "predict_joint_log_proba", "score")
 const _M_CategoricalNB_fit = _Method("CategoricalNB", "fit", :none, _NO_TYPES)
@@ -10404,8 +10102,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const NearestNeighbors = Estimator{:NearestNeighbors}
 (::Type{Estimator{:NearestNeighbors}})(; n_neighbors = _UNSET, query_tile = _UNSET, radius = _UNSET, metric = _UNSET, algorithm = _UNSET, p = _UNSET, leaf_size = _UNSET, n_jobs = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:NearestNeighbors}, (n_neighbors = n_neighbors, query_tile = query_tile, radius = radius, metric = metric, algorithm = algorithm, p = p, leaf_size = leaf_size, n_jobs = n_jobs, device = device), kwargs)
 _param_names(::Type{Estimator{:NearestNeighbors}}) = ("n_neighbors", "query_tile", "radius", "metric", "algorithm", "p", "leaf_size", "n_jobs", "device")
-const _A_NearestNeighbors = Dict{String,Tuple{Int64,Int64}}("n_samples_fit_" => (0, -1), "n_features_in_" => (0, -1), "used_query_tile_" => (0, -1), "n_candidate_distances_" => (0, -1))
-_attributes(::Type{Estimator{:NearestNeighbors}}) = _A_NearestNeighbors
 _attribute_names(::Type{Estimator{:NearestNeighbors}}) = (Symbol("n_samples_fit_"), Symbol("n_features_in_"), Symbol("used_query_tile_"), Symbol("n_candidate_distances_"))
 _methods(::Type{Estimator{:NearestNeighbors}}) = ("fit",)
 const _M_NearestNeighbors_fit = _Method("NearestNeighbors", "fit", :none, _NO_TYPES)
@@ -10444,8 +10140,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const KNeighborsClassifier = Estimator{:KNeighborsClassifier}
 (::Type{Estimator{:KNeighborsClassifier}})(; n_neighbors = _UNSET, query_tile = _UNSET, weights = _UNSET, metric = _UNSET, algorithm = _UNSET, p = _UNSET, leaf_size = _UNSET, n_jobs = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:KNeighborsClassifier}, (n_neighbors = n_neighbors, query_tile = query_tile, weights = weights, metric = metric, algorithm = algorithm, p = p, leaf_size = leaf_size, n_jobs = n_jobs, device = device), kwargs)
 _param_names(::Type{Estimator{:KNeighborsClassifier}}) = ("n_neighbors", "query_tile", "weights", "metric", "algorithm", "p", "leaf_size", "n_jobs", "device")
-const _A_KNeighborsClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_samples_fit_" => (0, -1), "n_features_in_" => (0, -1), "used_query_tile_" => (0, -1), "n_candidate_distances_" => (0, -1), "outputs_2d_" => (0, -1))
-_attributes(::Type{Estimator{:KNeighborsClassifier}}) = _A_KNeighborsClassifier
 _attribute_names(::Type{Estimator{:KNeighborsClassifier}}) = (Symbol("classes_"), Symbol("n_samples_fit_"), Symbol("n_features_in_"), Symbol("used_query_tile_"), Symbol("n_candidate_distances_"), Symbol("outputs_2d_"))
 _methods(::Type{Estimator{:KNeighborsClassifier}}) = ("fit", "predict", "predict_proba", "score")
 const _M_KNeighborsClassifier_fit = _Method("KNeighborsClassifier", "fit", :none, _NO_TYPES)
@@ -10489,8 +10183,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const KNeighborsRegressor = Estimator{:KNeighborsRegressor}
 (::Type{Estimator{:KNeighborsRegressor}})(; n_neighbors = _UNSET, query_tile = _UNSET, weights = _UNSET, metric = _UNSET, algorithm = _UNSET, p = _UNSET, leaf_size = _UNSET, n_jobs = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:KNeighborsRegressor}, (n_neighbors = n_neighbors, query_tile = query_tile, weights = weights, metric = metric, algorithm = algorithm, p = p, leaf_size = leaf_size, n_jobs = n_jobs, device = device), kwargs)
 _param_names(::Type{Estimator{:KNeighborsRegressor}}) = ("n_neighbors", "query_tile", "weights", "metric", "algorithm", "p", "leaf_size", "n_jobs", "device")
-const _A_KNeighborsRegressor = Dict{String,Tuple{Int64,Int64}}("n_samples_fit_" => (0, -1), "n_features_in_" => (0, -1), "used_query_tile_" => (0, -1), "n_candidate_distances_" => (0, -1), "outputs_2d_" => (0, -1))
-_attributes(::Type{Estimator{:KNeighborsRegressor}}) = _A_KNeighborsRegressor
 _attribute_names(::Type{Estimator{:KNeighborsRegressor}}) = (Symbol("n_samples_fit_"), Symbol("n_features_in_"), Symbol("used_query_tile_"), Symbol("n_candidate_distances_"), Symbol("outputs_2d_"))
 _methods(::Type{Estimator{:KNeighborsRegressor}}) = ("fit", "predict", "score")
 const _M_KNeighborsRegressor_fit = _Method("KNeighborsRegressor", "fit", :none, _NO_TYPES)
@@ -10525,8 +10217,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const RadiusNeighbors = Estimator{:RadiusNeighbors}
 (::Type{Estimator{:RadiusNeighbors}})(; radius = _UNSET, metric = _UNSET, algorithm = _UNSET, p = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RadiusNeighbors}, (radius = radius, metric = metric, algorithm = algorithm, p = p, device = device), kwargs)
 _param_names(::Type{Estimator{:RadiusNeighbors}}) = ("radius", "metric", "algorithm", "p", "device")
-const _A_RadiusNeighbors = Dict{String,Tuple{Int64,Int64}}("n_samples_fit_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:RadiusNeighbors}}) = _A_RadiusNeighbors
 _attribute_names(::Type{Estimator{:RadiusNeighbors}}) = (Symbol("n_samples_fit_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:RadiusNeighbors}}) = ("fit",)
 const _M_RadiusNeighbors_fit = _Method("RadiusNeighbors", "fit", :none, _NO_TYPES)
@@ -10571,8 +10261,6 @@ _model_file(::Type{Estimator{:RadiusNeighborsClassifier}}) = false
 _answers(::Type{Estimator{:RadiusNeighborsClassifier}}) = Dict{String,Tuple}("effective_metric_params_" => (:dict_keys, String["p"]))
 _param_types(::Type{Estimator{:RadiusNeighborsClassifier}}) = _T_RadiusNeighborsClassifier
 _param_names(::Type{Estimator{:RadiusNeighborsClassifier}}) = ("radius", "weights", "algorithm", "leaf_size", "p", "metric", "outlier_label", "metric_params", "n_jobs", "device")
-const _A_RadiusNeighborsClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_samples_fit_" => (0, -1), "n_features_in_" => (0, -1), "effective_metric_" => (0, -1), "effective_metric_params_" => (1, -1), "outputs_2d_" => (0, -1), "outlier_label_" => (1, -1))
-_attributes(::Type{Estimator{:RadiusNeighborsClassifier}}) = _A_RadiusNeighborsClassifier
 _attribute_names(::Type{Estimator{:RadiusNeighborsClassifier}}) = (Symbol("classes_"), Symbol("n_samples_fit_"), Symbol("n_features_in_"), Symbol("effective_metric_"), Symbol("effective_metric_params_"), Symbol("outputs_2d_"), Symbol("outlier_label_"))
 _methods(::Type{Estimator{:RadiusNeighborsClassifier}}) = ("fit", "predict", "predict_proba", "score")
 const _M_RadiusNeighborsClassifier_fit = _Method("RadiusNeighborsClassifier", "fit", :none, _NO_TYPES)
@@ -10620,8 +10308,6 @@ _model_file(::Type{Estimator{:RadiusNeighborsRegressor}}) = false
 _answers(::Type{Estimator{:RadiusNeighborsRegressor}}) = Dict{String,Tuple}("effective_metric_params_" => (:dict_keys, String["p"]))
 _param_types(::Type{Estimator{:RadiusNeighborsRegressor}}) = _T_RadiusNeighborsRegressor
 _param_names(::Type{Estimator{:RadiusNeighborsRegressor}}) = ("radius", "weights", "algorithm", "leaf_size", "p", "metric", "metric_params", "n_jobs", "device")
-const _A_RadiusNeighborsRegressor = Dict{String,Tuple{Int64,Int64}}("n_samples_fit_" => (0, -1), "n_features_in_" => (0, -1), "effective_metric_" => (0, -1), "effective_metric_params_" => (1, -1), "outputs_2d_" => (0, -1))
-_attributes(::Type{Estimator{:RadiusNeighborsRegressor}}) = _A_RadiusNeighborsRegressor
 _attribute_names(::Type{Estimator{:RadiusNeighborsRegressor}}) = (Symbol("n_samples_fit_"), Symbol("n_features_in_"), Symbol("effective_metric_"), Symbol("effective_metric_params_"), Symbol("outputs_2d_"))
 _methods(::Type{Estimator{:RadiusNeighborsRegressor}}) = ("fit", "predict", "score")
 const _M_RadiusNeighborsRegressor_fit = _Method("RadiusNeighborsRegressor", "fit", :none, _NO_TYPES)
@@ -10668,8 +10354,6 @@ const IVFIndex = Estimator{:IVFIndex}
 (::Type{Estimator{:IVFIndex}})(; n_lists, n_probes, n_neighbors = _UNSET, kmeans_n_iters = _UNSET, metric = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:IVFIndex}, (n_lists = n_lists, n_probes = n_probes, n_neighbors = n_neighbors, kmeans_n_iters = kmeans_n_iters, metric = metric, random_state = random_state, device = device), kwargs)
 _positions(::Type{Estimator{:IVFIndex}}) = ("list_indices_",)
 _param_names(::Type{Estimator{:IVFIndex}}) = ("n_lists", "n_probes", "n_neighbors", "kmeans_n_iters", "metric", "random_state", "device")
-const _A_IVFIndex = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "centers_" => (2, -1), "center_norms_" => (1, -1), "list_offsets_" => (1, -1), "list_indices_" => (1, -1), "list_data_" => (2, -1), "n_rows_" => (0, 3), "n_lists_" => (0, 3), "metric_code_" => (0, 3), "n_candidates_" => (1, -1), "extend_labels_" => (1, -1))
-_attributes(::Type{Estimator{:IVFIndex}}) = _A_IVFIndex
 _attribute_names(::Type{Estimator{:IVFIndex}}) = (Symbol("n_features_in_"), Symbol("centers_"), Symbol("center_norms_"), Symbol("list_offsets_"), Symbol("list_indices_"), Symbol("list_data_"), Symbol("n_rows_"), Symbol("n_lists_"), Symbol("metric_code_"), Symbol("n_candidates_"), Symbol("extend_labels_"))
 _methods(::Type{Estimator{:IVFIndex}}) = ("fit", "extend")
 const _M_IVFIndex_fit = _Method("IVFIndex", "fit", :none, _NO_TYPES)
@@ -10795,8 +10479,6 @@ _model_file(::Type{Estimator{:NonlinearMixedEffects}}) = false
 _texts(::Type{Estimator{:NonlinearMixedEffects}}) = Dict{String,String}("nmtran_spec_" => "json")
 _param_types(::Type{Estimator{:NonlinearMixedEffects}}) = _T_NonlinearMixedEffects
 _param_names(::Type{Estimator{:NonlinearMixedEffects}}) = ("model", "method", "theta", "omega", "sigma", "eta", "eta_model", "error", "covariates", "max_iter", "tol", "max_inner_iter", "covariance", "covariance_matrix", "device", "n_burn", "n_exploratory", "n_smoothing", "exploratory_alpha", "smoothing_alpha", "simulated_annealing", "n_annealing", "annealing_factor", "n_chains", "n_kernel_iter", "target_acceptance", "rw_step", "rw_init", "optimization_iter", "optimization_tol", "n_fim_iter", "n_is_samples", "is_df", "seed", "theta_bounds", "theta_fixed", "covariate_bounds", "covariate_fixed", "omega_fixed", "sigma_fixed", "parameterization", "dose_parameters")
-const _A_NonlinearMixedEffects = Dict{String,Tuple{Int64,Int64}}("theta_" => (1, -1), "theta_se_" => (1, -1), "covariate_theta_" => (1, -1), "covariate_theta_se_" => (1, -1), "omega_" => (2, -1), "omega_se_" => (2, -1), "sigma_" => (1, -1), "sigma_se_" => (1, -1), "covariance_" => (2, -1), "correlation_" => (2, -1), "covariance_eigenvalues_" => (1, -1), "gradient_" => (1, -1), "eta_shrinkage_" => (1, -1), "eta_shrinkage_vr_" => (1, -1), "ebv_shrinkage_" => (1, -1), "ebv_shrinkage_vr_" => (1, -1), "eta_" => (2, -1), "subject_ids_" => (1, -1), "pred_" => (1, -1), "ipred_" => (1, -1), "iwres_" => (1, -1), "cwres_" => (1, -1), "covariance_lin_" => (2, -1), "se_lin_" => (1, -1), "cond_mean_eta_" => (2, -1), "cond_var_eta_" => (2, -1), "history_" => (2, -1), "covariance_message_" => (0, -1), "covariance_ok_" => (0, -1), "condition_number_" => (0, -1), "ofv_" => (0, -1), "loglik_" => (0, -1), "aic_" => (0, -1), "bic_" => (0, -1), "n_iter_" => (0, 3), "n_evaluations_" => (0, 3), "converged_" => (0, -1), "n_subjects_" => (0, 3), "n_observations_" => (0, 3), "eps_shrinkage_" => (0, -1), "eps_shrinkage_vr_" => (0, -1), "loglik_is_" => (0, -1), "loglik_lin_" => (0, -1), "ofv_lin_" => (0, -1), "covariance_lin_ok_" => (0, -1), "nm_theta_" => (1, -1), "nm_theta_se_" => (1, -1), "nm_omega_" => (2, -1), "nm_omega_se_" => (2, -1), "nm_sigma_" => (2, -1), "nm_sigma_se_" => (2, -1), "nm_parameter_names_" => (1, -1), "nm_bounds_message_" => (0, -1), "nmtran_spec_" => (0, -1))
-_attributes(::Type{Estimator{:NonlinearMixedEffects}}) = _A_NonlinearMixedEffects
 _attribute_names(::Type{Estimator{:NonlinearMixedEffects}}) = (Symbol("theta_"), Symbol("theta_se_"), Symbol("covariate_theta_"), Symbol("covariate_theta_se_"), Symbol("omega_"), Symbol("omega_se_"), Symbol("sigma_"), Symbol("sigma_se_"), Symbol("covariance_"), Symbol("correlation_"), Symbol("covariance_eigenvalues_"), Symbol("gradient_"), Symbol("eta_shrinkage_"), Symbol("eta_shrinkage_vr_"), Symbol("ebv_shrinkage_"), Symbol("ebv_shrinkage_vr_"), Symbol("eta_"), Symbol("subject_ids_"), Symbol("pred_"), Symbol("ipred_"), Symbol("iwres_"), Symbol("cwres_"), Symbol("covariance_lin_"), Symbol("se_lin_"), Symbol("cond_mean_eta_"), Symbol("cond_var_eta_"), Symbol("history_"), Symbol("covariance_message_"), Symbol("covariance_ok_"), Symbol("condition_number_"), Symbol("ofv_"), Symbol("loglik_"), Symbol("aic_"), Symbol("bic_"), Symbol("n_iter_"), Symbol("n_evaluations_"), Symbol("converged_"), Symbol("n_subjects_"), Symbol("n_observations_"), Symbol("eps_shrinkage_"), Symbol("eps_shrinkage_vr_"), Symbol("loglik_is_"), Symbol("loglik_lin_"), Symbol("ofv_lin_"), Symbol("covariance_lin_ok_"), Symbol("nm_theta_"), Symbol("nm_theta_se_"), Symbol("nm_omega_"), Symbol("nm_omega_se_"), Symbol("nm_sigma_"), Symbol("nm_sigma_se_"), Symbol("nm_parameter_names_"), Symbol("nm_bounds_message_"), Symbol("nmtran_spec_"))
 _methods(::Type{Estimator{:NonlinearMixedEffects}}) = ("fit", "predict", "simulate", "to_nmtran")
 const _M_NonlinearMixedEffects_fit = _Method("NonlinearMixedEffects", "fit", :none, Dict{String,String}("AMT" => "array|None", "EVID" => "array|None", "MDV" => "array|None", "RATE" => "array|None", "CMT" => "array|None", "SS" => "array|None", "II" => "array|None", "ADDL" => "array|None", "COV" => "array|None"))
@@ -10844,16 +10526,14 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `d_model` (scalar): Model dimension, read from norm.weight.
 - `d_inner` (scalar): 2 * d_model.
 - `dt_rank` (scalar): ceil(d_model / 16).
-- `weight_format` (scalar): The weights' format (the C path takes float32 arrays).
+- `weight_format` (scalar): The weights' format, given as float32 arrays.
 """
 const Mamba1Block = Estimator{:Mamba1Block}
-(::Type{Estimator{:Mamba1Block}})(; weights, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct_with(_construct(Estimator{:Mamba1Block}, (numeric_mode = numeric_mode, device = device), kwargs), _M_Mamba1Block_load_state_dict, weights)
+(::Type{Estimator{:Mamba1Block}})(; weights, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Mamba1Block}, (numeric_mode = numeric_mode, device = device), kwargs; block = _named_block(weights))
 _model_file(::Type{Estimator{:Mamba1Block}}) = false
 _param_types(::Type{Estimator{:Mamba1Block}}) = _T_Mamba1Block
 _readings(::Type{Estimator{:Mamba1Block}}) = Dict{String,String}("weights" => "named_arrays")
 _param_names(::Type{Estimator{:Mamba1Block}}) = ("weights", "numeric_mode", "device")
-const _A_Mamba1Block = Dict{String,Tuple{Int64,Int64}}("d_model" => (0, 3), "d_inner" => (0, 3), "dt_rank" => (0, 3), "weight_format" => (0, -1))
-_attributes(::Type{Estimator{:Mamba1Block}}) = _A_Mamba1Block
 _attribute_names(::Type{Estimator{:Mamba1Block}}) = (Symbol("d_model"), Symbol("d_inner"), Symbol("dt_rank"), Symbol("weight_format"))
 _methods(::Type{Estimator{:Mamba1Block}}) = ("backward", "state_dict", "parameters", "named_parameters", "load_state_dict", "allocate_state", "decode_session")
 const _M_Mamba1Block_backward = _Method("Mamba1Block", "backward", :none, _NO_TYPES; call = :result, outputs = String["x", "norm.weight", "in_proj.weight", "conv1d.weight", "conv1d.bias", "x_proj.weight", "dt_proj.weight", "dt_proj.bias", "A_log", "D", "out_proj.weight"])
@@ -10895,13 +10575,11 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `weight_format` (scalar): The weights' format.
 """
 const Mamba2Block = Estimator{:Mamba2Block}
-(::Type{Estimator{:Mamba2Block}})(; weights, dt_limit = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct_with(_construct(Estimator{:Mamba2Block}, (dt_limit = dt_limit, numeric_mode = numeric_mode, device = device), kwargs), _M_Mamba2Block_load_state_dict, weights)
+(::Type{Estimator{:Mamba2Block}})(; weights, dt_limit = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Mamba2Block}, (dt_limit = dt_limit, numeric_mode = numeric_mode, device = device), kwargs; block = _named_block(weights))
 _model_file(::Type{Estimator{:Mamba2Block}}) = false
 _param_types(::Type{Estimator{:Mamba2Block}}) = _T_Mamba2Block
 _readings(::Type{Estimator{:Mamba2Block}}) = Dict{String,String}("weights" => "named_arrays")
 _param_names(::Type{Estimator{:Mamba2Block}}) = ("weights", "dt_limit", "numeric_mode", "device")
-const _A_Mamba2Block = Dict{String,Tuple{Int64,Int64}}("d_model" => (0, 3), "h_last_" => (1, -1), "weight_format" => (0, -1))
-_attributes(::Type{Estimator{:Mamba2Block}}) = _A_Mamba2Block
 _attribute_names(::Type{Estimator{:Mamba2Block}}) = (Symbol("d_model"), Symbol("h_last_"), Symbol("weight_format"))
 _methods(::Type{Estimator{:Mamba2Block}}) = ("backward", "state_dict", "parameters", "named_parameters", "load_state_dict", "allocate_state", "decode_session")
 const _M_Mamba2Block_backward = _Method("Mamba2Block", "backward", :none, _NO_TYPES; call = :result, outputs = String["x", "block_norm.weight", "in_proj.weight", "conv1d.weight", "conv1d.bias", "dt_bias", "A_log", "D", "norm.weight", "out_proj.weight"])
@@ -10945,13 +10623,11 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `weight_format` (scalar): The weights' format.
 """
 const Mamba3Block = Estimator{:Mamba3Block}
-(::Type{Estimator{:Mamba3Block}})(; weights, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct_with(_construct(Estimator{:Mamba3Block}, (numeric_mode = numeric_mode, device = device), kwargs), _M_Mamba3Block_load_state_dict, weights)
+(::Type{Estimator{:Mamba3Block}})(; weights, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Mamba3Block}, (numeric_mode = numeric_mode, device = device), kwargs; block = _named_block(weights))
 _model_file(::Type{Estimator{:Mamba3Block}}) = false
 _param_types(::Type{Estimator{:Mamba3Block}}) = _T_Mamba3Block
 _readings(::Type{Estimator{:Mamba3Block}}) = Dict{String,String}("weights" => "named_arrays")
 _param_names(::Type{Estimator{:Mamba3Block}}) = ("weights", "numeric_mode", "device")
-const _A_Mamba3Block = Dict{String,Tuple{Int64,Int64}}("d_model" => (0, 3), "h_last_" => (1, -1), "k_last_" => (1, -1), "v_last_" => (1, -1), "theta_last_" => (1, -1), "weight_format" => (0, -1))
-_attributes(::Type{Estimator{:Mamba3Block}}) = _A_Mamba3Block
 _attribute_names(::Type{Estimator{:Mamba3Block}}) = (Symbol("d_model"), Symbol("h_last_"), Symbol("k_last_"), Symbol("v_last_"), Symbol("theta_last_"), Symbol("weight_format"))
 _methods(::Type{Estimator{:Mamba3Block}}) = ("backward", "state_dict", "parameters", "named_parameters", "load_state_dict", "allocate_state", "decode_session", "session_info")
 const _M_Mamba3Block_backward = _Method("Mamba3Block", "backward", :none, _NO_TYPES; call = :result, outputs = String["x", "block_norm.weight", "in_proj.weight", "dt_bias", "B_norm.weight", "C_norm.weight", "B_bias", "C_bias", "D", "out_proj.weight"])
@@ -11013,13 +10689,11 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `intermediate` (scalar): MLP intermediate size, read from gate_proj.weight (up_proj.weight when ungated).
 """
 const TransformerBlock = Estimator{:TransformerBlock}
-(::Type{Estimator{:TransformerBlock}})(; weights, n_heads, n_kv_heads = _UNSET, head_dim = _UNSET, window = _UNSET, rope_theta = _UNSET, rope_scaling = _UNSET, rope_dim = _UNSET, max_positions = _UNSET, qkv_bias = _UNSET, o_bias = _UNSET, norm = _UNSET, norm_eps = _UNSET, norm_bias = _UNSET, mlp = _UNSET, mlp_bias = _UNSET, qk_norm = _UNSET, attn_softcap = _UNSET, numeric_profile = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct_with(_construct(Estimator{:TransformerBlock}, (n_heads = n_heads, n_kv_heads = n_kv_heads, head_dim = head_dim, window = window, rope_theta = rope_theta, rope_scaling = rope_scaling, rope_dim = rope_dim, max_positions = max_positions, qkv_bias = qkv_bias, o_bias = o_bias, norm = norm, norm_eps = norm_eps, norm_bias = norm_bias, mlp = mlp, mlp_bias = mlp_bias, qk_norm = qk_norm, attn_softcap = attn_softcap, numeric_profile = numeric_profile, numeric_mode = numeric_mode, device = device), kwargs), _M_TransformerBlock_load_state_dict, weights)
+(::Type{Estimator{:TransformerBlock}})(; weights, n_heads, n_kv_heads = _UNSET, head_dim = _UNSET, window = _UNSET, rope_theta = _UNSET, rope_scaling = _UNSET, rope_dim = _UNSET, max_positions = _UNSET, qkv_bias = _UNSET, o_bias = _UNSET, norm = _UNSET, norm_eps = _UNSET, norm_bias = _UNSET, mlp = _UNSET, mlp_bias = _UNSET, qk_norm = _UNSET, attn_softcap = _UNSET, numeric_profile = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:TransformerBlock}, (n_heads = n_heads, n_kv_heads = n_kv_heads, head_dim = head_dim, window = window, rope_theta = rope_theta, rope_scaling = rope_scaling, rope_dim = rope_dim, max_positions = max_positions, qkv_bias = qkv_bias, o_bias = o_bias, norm = norm, norm_eps = norm_eps, norm_bias = norm_bias, mlp = mlp, mlp_bias = mlp_bias, qk_norm = qk_norm, attn_softcap = attn_softcap, numeric_profile = numeric_profile, numeric_mode = numeric_mode, device = device), kwargs; block = _named_block(weights))
 _model_file(::Type{Estimator{:TransformerBlock}}) = false
 _param_types(::Type{Estimator{:TransformerBlock}}) = _T_TransformerBlock
 _readings(::Type{Estimator{:TransformerBlock}}) = Dict{String,String}("weights" => "named_arrays")
 _param_names(::Type{Estimator{:TransformerBlock}}) = ("weights", "n_heads", "n_kv_heads", "head_dim", "window", "rope_theta", "rope_scaling", "rope_dim", "max_positions", "qkv_bias", "o_bias", "norm", "norm_eps", "norm_bias", "mlp", "mlp_bias", "qk_norm", "attn_softcap", "numeric_profile", "numeric_mode", "device")
-const _A_TransformerBlock = Dict{String,Tuple{Int64,Int64}}("d_model" => (0, 3), "n_kv_heads_" => (0, 3), "head_dim_" => (0, 3), "intermediate" => (0, 3))
-_attributes(::Type{Estimator{:TransformerBlock}}) = _A_TransformerBlock
 _attribute_names(::Type{Estimator{:TransformerBlock}}) = (Symbol("d_model"), Symbol("n_kv_heads_"), Symbol("head_dim_"), Symbol("intermediate"))
 _methods(::Type{Estimator{:TransformerBlock}}) = ("backward", "state_dict", "parameters", "named_parameters", "load_state_dict", "allocate_state", "decode_session")
 const _M_TransformerBlock_backward = _Method("TransformerBlock", "backward", :none, _NO_TYPES; call = :result, outputs = String["x", "input_layernorm.weight", "post_attention_layernorm.weight", "q_proj.weight", "k_proj.weight", "v_proj.weight", "o_proj.weight", "gate_proj.weight", "up_proj.weight", "down_proj.weight"])
@@ -11061,8 +10735,6 @@ const Mamba1DecodeSession = Estimator{:Mamba1DecodeSession}
 _model_file(::Type{Estimator{:Mamba1DecodeSession}}) = false
 _readings(::Type{Estimator{:Mamba1DecodeSession}}) = Dict{String,String}("block" => "estimator", "state" => "estimator")
 _param_names(::Type{Estimator{:Mamba1DecodeSession}}) = ("block", "state")
-const _A_Mamba1DecodeSession = Dict{String,Tuple{Int64,Int64}}("state" => (0, -1), "is_open" => (0, -1))
-_attributes(::Type{Estimator{:Mamba1DecodeSession}}) = _A_Mamba1DecodeSession
 _attribute_names(::Type{Estimator{:Mamba1DecodeSession}}) = (Symbol("state"), Symbol("is_open"))
 _methods(::Type{Estimator{:Mamba1DecodeSession}}) = ()
 export Mamba1DecodeSession
@@ -11090,8 +10762,6 @@ const Mamba2DecodeSession = Estimator{:Mamba2DecodeSession}
 _model_file(::Type{Estimator{:Mamba2DecodeSession}}) = false
 _readings(::Type{Estimator{:Mamba2DecodeSession}}) = Dict{String,String}("block" => "estimator", "state" => "estimator")
 _param_names(::Type{Estimator{:Mamba2DecodeSession}}) = ("block", "state")
-const _A_Mamba2DecodeSession = Dict{String,Tuple{Int64,Int64}}("state" => (0, -1), "is_open" => (0, -1))
-_attributes(::Type{Estimator{:Mamba2DecodeSession}}) = _A_Mamba2DecodeSession
 _attribute_names(::Type{Estimator{:Mamba2DecodeSession}}) = (Symbol("state"), Symbol("is_open"))
 _methods(::Type{Estimator{:Mamba2DecodeSession}}) = ()
 export Mamba2DecodeSession
@@ -11119,8 +10789,6 @@ const Mamba3DecodeSession = Estimator{:Mamba3DecodeSession}
 _model_file(::Type{Estimator{:Mamba3DecodeSession}}) = false
 _readings(::Type{Estimator{:Mamba3DecodeSession}}) = Dict{String,String}("block" => "estimator", "state" => "estimator")
 _param_names(::Type{Estimator{:Mamba3DecodeSession}}) = ("block", "state")
-const _A_Mamba3DecodeSession = Dict{String,Tuple{Int64,Int64}}("state" => (0, -1), "is_open" => (0, -1))
-_attributes(::Type{Estimator{:Mamba3DecodeSession}}) = _A_Mamba3DecodeSession
 _attribute_names(::Type{Estimator{:Mamba3DecodeSession}}) = (Symbol("state"), Symbol("is_open"))
 _methods(::Type{Estimator{:Mamba3DecodeSession}}) = ()
 export Mamba3DecodeSession
@@ -11148,8 +10816,6 @@ const TransformerDecodeSession = Estimator{:TransformerDecodeSession}
 _model_file(::Type{Estimator{:TransformerDecodeSession}}) = false
 _readings(::Type{Estimator{:TransformerDecodeSession}}) = Dict{String,String}("block" => "estimator", "state" => "estimator")
 _param_names(::Type{Estimator{:TransformerDecodeSession}}) = ("block", "state")
-const _A_TransformerDecodeSession = Dict{String,Tuple{Int64,Int64}}("state" => (0, -1), "is_open" => (0, -1))
-_attributes(::Type{Estimator{:TransformerDecodeSession}}) = _A_TransformerDecodeSession
 _attribute_names(::Type{Estimator{:TransformerDecodeSession}}) = (Symbol("state"), Symbol("is_open"))
 _methods(::Type{Estimator{:TransformerDecodeSession}}) = ()
 export TransformerDecodeSession
@@ -11185,8 +10851,6 @@ const Mamba1State = Estimator{:Mamba1State}
 _model_file(::Type{Estimator{:Mamba1State}}) = false
 _param_types(::Type{Estimator{:Mamba1State}}) = _T_Mamba1State
 _param_names(::Type{Estimator{:Mamba1State}}) = ("conv_window", "h", "profile_id", "absolute_position", "affine_boundary", "affine_a", "affine_b")
-const _A_Mamba1State = Dict{String,Tuple{Int64,Int64}}("conv_window" => (1, -1), "h" => (1, -1), "profile_id" => (0, 3), "absolute_position" => (0, 3))
-_attributes(::Type{Estimator{:Mamba1State}}) = _A_Mamba1State
 _attribute_names(::Type{Estimator{:Mamba1State}}) = (Symbol("conv_window"), Symbol("h"), Symbol("profile_id"), Symbol("absolute_position"))
 _methods(::Type{Estimator{:Mamba1State}}) = ()
 export Mamba1State
@@ -11221,8 +10885,6 @@ const Mamba2State = Estimator{:Mamba2State}
 _model_file(::Type{Estimator{:Mamba2State}}) = false
 _param_types(::Type{Estimator{:Mamba2State}}) = _T_Mamba2State
 _param_names(::Type{Estimator{:Mamba2State}}) = ("conv_window", "h", "buffer_xbc", "buffer_dtraw", "buffered_tokens")
-const _A_Mamba2State = Dict{String,Tuple{Int64,Int64}}("conv_window" => (1, -1), "h" => (1, -1), "buffer_xbc" => (1, -1), "buffer_dtraw" => (1, -1), "buffered_tokens" => (0, 3))
-_attributes(::Type{Estimator{:Mamba2State}}) = _A_Mamba2State
 _attribute_names(::Type{Estimator{:Mamba2State}}) = (Symbol("conv_window"), Symbol("h"), Symbol("buffer_xbc"), Symbol("buffer_dtraw"), Symbol("buffered_tokens"))
 _methods(::Type{Estimator{:Mamba2State}}) = ()
 export Mamba2State
@@ -11271,8 +10933,6 @@ const Mamba3State = Estimator{:Mamba3State}
 _model_file(::Type{Estimator{:Mamba3State}}) = false
 _param_types(::Type{Estimator{:Mamba3State}}) = _T_Mamba3State
 _param_names(::Type{Estimator{:Mamba3State}}) = ("theta", "h", "buffer_qrot", "buffer_krot", "buffer_v", "buffer_dt", "buffer_sig", "buffer_adt", "pending_k", "pending_v", "buffered_tokens", "pending")
-const _A_Mamba3State = Dict{String,Tuple{Int64,Int64}}("theta" => (1, -1), "h" => (1, -1), "buffer_qrot" => (1, -1), "buffer_krot" => (1, -1), "buffer_v" => (1, -1), "buffer_dt" => (1, -1), "buffer_sig" => (1, -1), "buffer_adt" => (1, -1), "pending_k" => (1, -1), "pending_v" => (1, -1), "buffered_tokens" => (0, 3), "pending" => (0, -1))
-_attributes(::Type{Estimator{:Mamba3State}}) = _A_Mamba3State
 _attribute_names(::Type{Estimator{:Mamba3State}}) = (Symbol("theta"), Symbol("h"), Symbol("buffer_qrot"), Symbol("buffer_krot"), Symbol("buffer_v"), Symbol("buffer_dt"), Symbol("buffer_sig"), Symbol("buffer_adt"), Symbol("pending_k"), Symbol("pending_v"), Symbol("buffered_tokens"), Symbol("pending"))
 _methods(::Type{Estimator{:Mamba3State}}) = ("set_input_states",)
 const _M_Mamba3State_set_input_states = _Method("Mamba3State", "set_input_states", :none, _NO_TYPES; rich = _Rich(String["theta", "h", "k", "v"], Tuple{String,Vector{String},Bool,Bool}[("theta", String["F32"], false, false), ("h", String["F32"], false, false), ("k", String["F32"], false, false), ("v", String["F32"], false, false)], false, Tuple{String,Symbol,String,String,Bool}[("set_input_states", :self, "", "", false)], :core, false, Dict{String,String}()))
@@ -11316,8 +10976,6 @@ const TransformerState = Estimator{:TransformerState}
 _model_file(::Type{Estimator{:TransformerState}}) = false
 _param_types(::Type{Estimator{:TransformerState}}) = _T_TransformerState
 _param_names(::Type{Estimator{:TransformerState}}) = ("batch_size", "n_kv_heads", "head_dim", "max_tokens", "k_cache", "v_cache", "cached_tokens", "window")
-const _A_TransformerState = Dict{String,Tuple{Int64,Int64}}("k_cache" => (1, -1), "v_cache" => (1, -1), "batch_size" => (0, 3), "cached_tokens" => (0, 3), "max_tokens" => (0, 3), "n_kv_heads" => (0, 3), "head_dim" => (0, 3), "window" => (0, 3), "capacity" => (0, 3))
-_attributes(::Type{Estimator{:TransformerState}}) = _A_TransformerState
 _attribute_names(::Type{Estimator{:TransformerState}}) = (Symbol("k_cache"), Symbol("v_cache"), Symbol("batch_size"), Symbol("cached_tokens"), Symbol("max_tokens"), Symbol("n_kv_heads"), Symbol("head_dim"), Symbol("window"), Symbol("capacity"))
 _methods(::Type{Estimator{:TransformerState}}) = ("keys", "values")
 const _M_TransformerState_keys = _Method("TransformerState", "keys", :none, _NO_TYPES; call = :result, outputs = String["keys"])
@@ -11367,8 +11025,6 @@ const Conv2d = Estimator{:Conv2d}
 _model_file(::Type{Estimator{:Conv2d}}) = false
 _param_types(::Type{Estimator{:Conv2d}}) = _T_Conv2d
 _param_names(::Type{Estimator{:Conv2d}}) = ("in_channels", "out_channels", "kernel_size", "stride", "padding", "dilation", "groups", "bias", "padding_mode", "random_state", "input_shape", "numeric_mode", "device")
-const _A_Conv2d = Dict{String,Tuple{Int64,Int64}}("weight_" => (2, -1), "bias_" => (1, -1), "grad_weight_" => (2, -1), "grad_bias_" => (1, -1), "in_channels" => (0, -1), "out_channels" => (0, -1), "groups" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:Conv2d}}) = _A_Conv2d
 _attribute_names(::Type{Estimator{:Conv2d}}) = (Symbol("weight_"), Symbol("bias_"), Symbol("grad_weight_"), Symbol("grad_bias_"), Symbol("in_channels"), Symbol("out_channels"), Symbol("groups"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:Conv2d}}) = ("forward", "backward", "transform", "fit", "set_weights", "state_dict", "parameters", "named_parameters", "load_state_dict", "pin_weights", "unpin_weights", "forward_tensor", "backward_tensor")
 const _M_Conv2d_forward = _Method("Conv2d", "forward", :none, _NO_TYPES; rich = _Rich(String["x"], Tuple{String,Vector{String},Bool,Bool}[("x", String["F32"], false, false)], false, Tuple{String,Symbol,String,String,Bool}[("y", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -11441,8 +11097,6 @@ const Conv1d = Estimator{:Conv1d}
 _model_file(::Type{Estimator{:Conv1d}}) = false
 _param_types(::Type{Estimator{:Conv1d}}) = _T_Conv1d
 _param_names(::Type{Estimator{:Conv1d}}) = ("in_channels", "out_channels", "kernel_size", "stride", "padding", "dilation", "groups", "bias", "padding_mode", "random_state", "input_shape", "numeric_mode", "device")
-const _A_Conv1d = Dict{String,Tuple{Int64,Int64}}("weight_" => (2, -1), "weight1d_" => (2, -1), "bias_" => (1, -1), "grad_weight_" => (2, -1), "grad_bias_" => (1, -1), "in_channels" => (0, -1), "out_channels" => (0, -1), "groups" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:Conv1d}}) = _A_Conv1d
 _attribute_names(::Type{Estimator{:Conv1d}}) = (Symbol("weight_"), Symbol("weight1d_"), Symbol("bias_"), Symbol("grad_weight_"), Symbol("grad_bias_"), Symbol("in_channels"), Symbol("out_channels"), Symbol("groups"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:Conv1d}}) = ("forward", "backward", "transform", "fit", "set_weights", "state_dict", "parameters", "named_parameters", "load_state_dict", "pin_weights", "unpin_weights", "forward_tensor", "backward_tensor")
 const _M_Conv1d_forward = _Method("Conv1d", "forward", :none, _NO_TYPES; rich = _Rich(String["x"], Tuple{String,Vector{String},Bool,Bool}[("x", String["F32"], false, false)], false, Tuple{String,Symbol,String,String,Bool}[("y", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -11503,8 +11157,6 @@ const MaxPool2d = Estimator{:MaxPool2d}
 _model_file(::Type{Estimator{:MaxPool2d}}) = false
 _param_types(::Type{Estimator{:MaxPool2d}}) = _T_MaxPool2d
 _param_names(::Type{Estimator{:MaxPool2d}}) = ("kernel_size", "stride", "padding", "dilation", "ceil_mode", "count_include_pad", "input_shape", "numeric_mode", "device")
-const _A_MaxPool2d = Dict{String,Tuple{Int64,Int64}}("indices_" => (2, -1))
-_attributes(::Type{Estimator{:MaxPool2d}}) = _A_MaxPool2d
 _attribute_names(::Type{Estimator{:MaxPool2d}}) = (Symbol("indices_"),)
 _methods(::Type{Estimator{:MaxPool2d}}) = ("forward", "backward", "forward_tensor", "backward_tensor", "transform", "fit")
 const _M_MaxPool2d_forward = _Method("MaxPool2d", "forward", :none, _NO_TYPES; rich = _Rich(String["x"], Tuple{String,Vector{String},Bool,Bool}[("x", String["F32"], false, false)], false, Tuple{String,Symbol,String,String,Bool}[("y", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -11548,8 +11200,6 @@ const AvgPool2d = Estimator{:AvgPool2d}
 _model_file(::Type{Estimator{:AvgPool2d}}) = false
 _param_types(::Type{Estimator{:AvgPool2d}}) = _T_AvgPool2d
 _param_names(::Type{Estimator{:AvgPool2d}}) = ("kernel_size", "stride", "padding", "ceil_mode", "count_include_pad", "divisor_override", "input_shape", "numeric_mode", "device")
-const _A_AvgPool2d = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:AvgPool2d}}) = _A_AvgPool2d
 _attribute_names(::Type{Estimator{:AvgPool2d}}) = ()
 _methods(::Type{Estimator{:AvgPool2d}}) = ("forward", "backward", "forward_tensor", "backward_tensor", "transform", "fit")
 const _M_AvgPool2d_forward = _Method("AvgPool2d", "forward", :none, _NO_TYPES; rich = _Rich(String["x"], Tuple{String,Vector{String},Bool,Bool}[("x", String["F32"], false, false)], false, Tuple{String,Symbol,String,String,Bool}[("y", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -11595,8 +11245,6 @@ const MaxPool1d = Estimator{:MaxPool1d}
 _model_file(::Type{Estimator{:MaxPool1d}}) = false
 _param_types(::Type{Estimator{:MaxPool1d}}) = _T_MaxPool1d
 _param_names(::Type{Estimator{:MaxPool1d}}) = ("kernel_size", "stride", "padding", "dilation", "ceil_mode", "input_shape", "numeric_mode", "device")
-const _A_MaxPool1d = Dict{String,Tuple{Int64,Int64}}("indices_" => (2, -1))
-_attributes(::Type{Estimator{:MaxPool1d}}) = _A_MaxPool1d
 _attribute_names(::Type{Estimator{:MaxPool1d}}) = (Symbol("indices_"),)
 _methods(::Type{Estimator{:MaxPool1d}}) = ("forward", "backward", "forward_tensor", "backward_tensor", "transform", "fit")
 const _M_MaxPool1d_forward = _Method("MaxPool1d", "forward", :none, _NO_TYPES; rich = _Rich(String["x"], Tuple{String,Vector{String},Bool,Bool}[("x", String["F32"], false, false)], false, Tuple{String,Symbol,String,String,Bool}[("y", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -11639,8 +11287,6 @@ const AvgPool1d = Estimator{:AvgPool1d}
 _model_file(::Type{Estimator{:AvgPool1d}}) = false
 _param_types(::Type{Estimator{:AvgPool1d}}) = _T_AvgPool1d
 _param_names(::Type{Estimator{:AvgPool1d}}) = ("kernel_size", "stride", "padding", "ceil_mode", "count_include_pad", "input_shape", "numeric_mode", "device")
-const _A_AvgPool1d = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:AvgPool1d}}) = _A_AvgPool1d
 _attribute_names(::Type{Estimator{:AvgPool1d}}) = ()
 _methods(::Type{Estimator{:AvgPool1d}}) = ("forward", "backward", "forward_tensor", "backward_tensor", "transform", "fit")
 const _M_AvgPool1d_forward = _Method("AvgPool1d", "forward", :none, _NO_TYPES; rich = _Rich(String["x"], Tuple{String,Vector{String},Bool,Bool}[("x", String["F32"], false, false)], false, Tuple{String,Symbol,String,String,Bool}[("y", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -11694,8 +11340,6 @@ const BatchNorm2d = Estimator{:BatchNorm2d}
 _model_file(::Type{Estimator{:BatchNorm2d}}) = false
 _param_types(::Type{Estimator{:BatchNorm2d}}) = _T_BatchNorm2d
 _param_names(::Type{Estimator{:BatchNorm2d}}) = ("num_features", "eps", "momentum", "affine", "track_running_stats", "input_shape", "numeric_mode", "device")
-const _A_BatchNorm2d = Dict{String,Tuple{Int64,Int64}}("weight_" => (1, -1), "bias_" => (1, -1), "running_mean_" => (1, -1), "running_var_" => (1, -1), "grad_weight_" => (1, -1), "grad_bias_" => (1, -1), "num_features" => (0, -1), "num_batches_tracked_" => (0, -1), "training" => (0, -1))
-_attributes(::Type{Estimator{:BatchNorm2d}}) = _A_BatchNorm2d
 _attribute_names(::Type{Estimator{:BatchNorm2d}}) = (Symbol("weight_"), Symbol("bias_"), Symbol("running_mean_"), Symbol("running_var_"), Symbol("grad_weight_"), Symbol("grad_bias_"), Symbol("num_features"), Symbol("num_batches_tracked_"), Symbol("training"))
 _methods(::Type{Estimator{:BatchNorm2d}}) = ("train", "eval", "forward", "backward", "forward_tensor", "backward_tensor", "transform", "fit", "state_dict", "parameters", "named_parameters", "load_state_dict")
 const _M_BatchNorm2d_train = _Method("BatchNorm2d", "train", :none, _NO_TYPES; rich = _Rich(String["mode"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("self", :self, "", "", false)], :core, false, Dict{String,String}()))
@@ -11761,8 +11405,6 @@ const BatchNorm1d = Estimator{:BatchNorm1d}
 _model_file(::Type{Estimator{:BatchNorm1d}}) = false
 _param_types(::Type{Estimator{:BatchNorm1d}}) = _T_BatchNorm1d
 _param_names(::Type{Estimator{:BatchNorm1d}}) = ("num_features", "eps", "momentum", "affine", "track_running_stats", "input_shape", "numeric_mode", "device")
-const _A_BatchNorm1d = Dict{String,Tuple{Int64,Int64}}("weight_" => (1, -1), "bias_" => (1, -1), "running_mean_" => (1, -1), "running_var_" => (1, -1), "grad_weight_" => (1, -1), "grad_bias_" => (1, -1), "num_features" => (0, -1), "num_batches_tracked_" => (0, -1), "training" => (0, -1))
-_attributes(::Type{Estimator{:BatchNorm1d}}) = _A_BatchNorm1d
 _attribute_names(::Type{Estimator{:BatchNorm1d}}) = (Symbol("weight_"), Symbol("bias_"), Symbol("running_mean_"), Symbol("running_var_"), Symbol("grad_weight_"), Symbol("grad_bias_"), Symbol("num_features"), Symbol("num_batches_tracked_"), Symbol("training"))
 _methods(::Type{Estimator{:BatchNorm1d}}) = ("train", "eval", "forward", "backward", "forward_tensor", "backward_tensor", "transform", "fit", "state_dict", "parameters", "named_parameters", "load_state_dict")
 const _M_BatchNorm1d_train = _Method("BatchNorm1d", "train", :none, _NO_TYPES; rich = _Rich(String["mode"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("self", :self, "", "", false)], :core, false, Dict{String,String}()))
@@ -11820,8 +11462,6 @@ const Dropout2d = Estimator{:Dropout2d}
 _model_file(::Type{Estimator{:Dropout2d}}) = false
 _param_types(::Type{Estimator{:Dropout2d}}) = _T_Dropout2d
 _param_names(::Type{Estimator{:Dropout2d}}) = ("p", "random_state", "input_shape", "numeric_mode", "device")
-const _A_Dropout2d = Dict{String,Tuple{Int64,Int64}}("mask_" => (2, -1), "p" => (0, -1), "calls_" => (0, -1), "training" => (0, -1))
-_attributes(::Type{Estimator{:Dropout2d}}) = _A_Dropout2d
 _attribute_names(::Type{Estimator{:Dropout2d}}) = (Symbol("mask_"), Symbol("p"), Symbol("calls_"), Symbol("training"))
 _methods(::Type{Estimator{:Dropout2d}}) = ("train", "eval", "forward", "backward", "forward_tensor", "backward_tensor", "transform", "fit")
 const _M_Dropout2d_train = _Method("Dropout2d", "train", :none, _NO_TYPES; rich = _Rich(String["mode"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("self", :self, "", "", false)], :core, false, Dict{String,String}()))
@@ -11860,15 +11500,13 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 `forward`, `backward`, `forward`, `backward`, `transform`, `fit`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
-- `indices_` (scalar): None: an average pool keeps no winners (Python's _AdaptivePool.indices_ answers None for the average kind, bindings/xcnn_pool_native_door.mojo xcnn_adaptive_indices).
+- `indices_` (scalar): None: an average pool keeps no winners.
 """
 const AdaptiveAvgPool2d = Estimator{:AdaptiveAvgPool2d}
 (::Type{Estimator{:AdaptiveAvgPool2d}})(; output_size = _UNSET, input_shape = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:AdaptiveAvgPool2d}, (output_size = output_size, input_shape = input_shape, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:AdaptiveAvgPool2d}}) = false
 _param_types(::Type{Estimator{:AdaptiveAvgPool2d}}) = _T_AdaptiveAvgPool2d
 _param_names(::Type{Estimator{:AdaptiveAvgPool2d}}) = ("output_size", "input_shape", "numeric_mode", "device")
-const _A_AdaptiveAvgPool2d = Dict{String,Tuple{Int64,Int64}}("indices_" => (-4, -1))
-_attributes(::Type{Estimator{:AdaptiveAvgPool2d}}) = _A_AdaptiveAvgPool2d
 _attribute_names(::Type{Estimator{:AdaptiveAvgPool2d}}) = (Symbol("indices_"),)
 _methods(::Type{Estimator{:AdaptiveAvgPool2d}}) = ("forward", "backward", "forward_tensor", "backward_tensor", "transform", "fit")
 const _M_AdaptiveAvgPool2d_forward = _Method("AdaptiveAvgPool2d", "forward", :none, _NO_TYPES; rich = _Rich(String["x"], Tuple{String,Vector{String},Bool,Bool}[("x", String["F32"], false, false)], false, Tuple{String,Symbol,String,String,Bool}[("y", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -11910,8 +11548,6 @@ const AdaptiveMaxPool2d = Estimator{:AdaptiveMaxPool2d}
 _model_file(::Type{Estimator{:AdaptiveMaxPool2d}}) = false
 _param_types(::Type{Estimator{:AdaptiveMaxPool2d}}) = _T_AdaptiveMaxPool2d
 _param_names(::Type{Estimator{:AdaptiveMaxPool2d}}) = ("output_size", "input_shape", "numeric_mode", "device")
-const _A_AdaptiveMaxPool2d = Dict{String,Tuple{Int64,Int64}}("indices_" => (2, -1))
-_attributes(::Type{Estimator{:AdaptiveMaxPool2d}}) = _A_AdaptiveMaxPool2d
 _attribute_names(::Type{Estimator{:AdaptiveMaxPool2d}}) = (Symbol("indices_"),)
 _methods(::Type{Estimator{:AdaptiveMaxPool2d}}) = ("forward", "backward", "forward_tensor", "backward_tensor", "transform", "fit")
 const _M_AdaptiveMaxPool2d_forward = _Method("AdaptiveMaxPool2d", "forward", :none, _NO_TYPES; rich = _Rich(String["x"], Tuple{String,Vector{String},Bool,Bool}[("x", String["F32"], false, false)], false, Tuple{String,Symbol,String,String,Bool}[("y", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -11974,8 +11610,6 @@ const BasicBlock = Estimator{:BasicBlock}
 _model_file(::Type{Estimator{:BasicBlock}}) = false
 _param_types(::Type{Estimator{:BasicBlock}}) = _T_BasicBlock
 _param_names(::Type{Estimator{:BasicBlock}}) = ("inplanes", "planes", "stride", "downsample", "random_state", "input_shape", "numeric_mode", "device")
-const _A_BasicBlock = Dict{String,Tuple{Int64,Int64}}("inplanes" => (0, -1), "planes" => (0, -1), "training" => (0, -1), "conv1.weight_" => (2, -1), "bn1.weight_" => (1, -1), "bn1.bias_" => (1, -1), "bn1.running_mean_" => (1, -1), "bn1.running_var_" => (1, -1), "conv2.weight_" => (2, -1), "bn2.weight_" => (1, -1), "bn2.bias_" => (1, -1), "bn2.running_mean_" => (1, -1), "bn2.running_var_" => (1, -1), "downsample.0.weight_" => (2, -1), "downsample.1.weight_" => (1, -1), "downsample.1.bias_" => (1, -1), "downsample.1.running_mean_" => (1, -1), "downsample.1.running_var_" => (1, -1))
-_attributes(::Type{Estimator{:BasicBlock}}) = _A_BasicBlock
 _attribute_names(::Type{Estimator{:BasicBlock}}) = (Symbol("inplanes"), Symbol("planes"), Symbol("training"), Symbol("conv1.weight_"), Symbol("bn1.weight_"), Symbol("bn1.bias_"), Symbol("bn1.running_mean_"), Symbol("bn1.running_var_"), Symbol("conv2.weight_"), Symbol("bn2.weight_"), Symbol("bn2.bias_"), Symbol("bn2.running_mean_"), Symbol("bn2.running_var_"), Symbol("downsample.0.weight_"), Symbol("downsample.1.weight_"), Symbol("downsample.1.bias_"), Symbol("downsample.1.running_mean_"), Symbol("downsample.1.running_var_"))
 _methods(::Type{Estimator{:BasicBlock}}) = ("train", "eval", "forward", "backward", "forward_tensor", "backward_tensor", "parameters", "named_parameters", "state_dict", "load_state_dict", "transform", "fit")
 const _M_BasicBlock_train = _Method("BasicBlock", "train", :none, _NO_TYPES; rich = _Rich(String["mode"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("self", :self, "", "", false)], :core, false, Dict{String,String}()))
@@ -12023,8 +11657,6 @@ const Generator = Estimator{:Generator}
 (::Type{Estimator{:Generator}})(; seed, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Generator}, (seed = seed, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:Generator}}) = false
 _param_names(::Type{Estimator{:Generator}}) = ("seed", "numeric_mode", "device")
-const _A_Generator = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:Generator}}) = _A_Generator
 _attribute_names(::Type{Estimator{:Generator}}) = ()
 _methods(::Type{Estimator{:Generator}}) = ("state_dict", "next_stream")
 const _M_Generator_state_dict = _Method("Generator", "state_dict", :none, _NO_TYPES; call = :result, outputs = String["seed", "counter"])
@@ -12068,8 +11700,6 @@ const GCNConv = Estimator{:GCNConv}
 (::Type{Estimator{:GCNConv}})(; in_channels, out_channels, improved = _UNSET, add_self_loops = _UNSET, normalize = _UNSET, bias = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, cached = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GCNConv}, (in_channels = in_channels, out_channels = out_channels, improved = improved, add_self_loops = add_self_loops, normalize = normalize, bias = bias, random_state = random_state, numeric_mode = numeric_mode, cached = cached, device = device), kwargs)
 _model_file(::Type{Estimator{:GCNConv}}) = false
 _param_names(::Type{Estimator{:GCNConv}}) = ("in_channels", "out_channels", "improved", "add_self_loops", "normalize", "bias", "random_state", "numeric_mode", "cached", "device")
-const _A_GCNConv = Dict{String,Tuple{Int64,Int64}}("weight_" => (2, -1), "bias_" => (1, -1), "grad_weight_" => (2, -1), "grad_bias_" => (1, -1), "in_channels" => (0, -1), "out_channels" => (0, -1), "cached" => (0, -1))
-_attributes(::Type{Estimator{:GCNConv}}) = _A_GCNConv
 _attribute_names(::Type{Estimator{:GCNConv}}) = (Symbol("weight_"), Symbol("bias_"), Symbol("grad_weight_"), Symbol("grad_bias_"), Symbol("in_channels"), Symbol("out_channels"), Symbol("cached"))
 _methods(::Type{Estimator{:GCNConv}}) = ("forward", "backward", "state_dict", "parameters", "named_parameters", "load_state_dict", "set_cached")
 const _M_GCNConv_forward = _Method("GCNConv", "forward", :none, _NO_TYPES; rich = _Rich(String["x", "edge_index", "edge_weight"], Tuple{String,Vector{String},Bool,Bool}[("x", String["F32"], false, false), ("edge_index", String["I64", "I32", "I8", "U8", "U32", "F32", "F64"], false, false), ("edge_weight", String["F32"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("out", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -12130,8 +11760,6 @@ const SAGEConv = Estimator{:SAGEConv}
 (::Type{Estimator{:SAGEConv}})(; in_channels, out_channels, aggr = _UNSET, normalize = _UNSET, root_weight = _UNSET, bias = _UNSET, project = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, cached = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SAGEConv}, (in_channels = in_channels, out_channels = out_channels, aggr = aggr, normalize = normalize, root_weight = root_weight, bias = bias, project = project, random_state = random_state, numeric_mode = numeric_mode, cached = cached, device = device), kwargs)
 _model_file(::Type{Estimator{:SAGEConv}}) = false
 _param_names(::Type{Estimator{:SAGEConv}}) = ("in_channels", "out_channels", "aggr", "normalize", "root_weight", "bias", "project", "random_state", "numeric_mode", "cached", "device")
-const _A_SAGEConv = Dict{String,Tuple{Int64,Int64}}("lin_l.weight_" => (2, -1), "lin_l.bias_" => (1, -1), "lin_l.grad_weight_" => (2, -1), "lin_l.grad_bias_" => (1, -1), "weight_r_" => (2, -1), "grad_weight_r_" => (2, -1), "lin.weight_" => (2, -1), "lin.bias_" => (1, -1), "lin.grad_weight_" => (2, -1), "lin.grad_bias_" => (1, -1), "in_channels" => (0, -1), "out_channels" => (0, -1), "cached" => (0, -1))
-_attributes(::Type{Estimator{:SAGEConv}}) = _A_SAGEConv
 _attribute_names(::Type{Estimator{:SAGEConv}}) = (Symbol("lin_l.weight_"), Symbol("lin_l.bias_"), Symbol("lin_l.grad_weight_"), Symbol("lin_l.grad_bias_"), Symbol("weight_r_"), Symbol("grad_weight_r_"), Symbol("lin.weight_"), Symbol("lin.bias_"), Symbol("lin.grad_weight_"), Symbol("lin.grad_bias_"), Symbol("in_channels"), Symbol("out_channels"), Symbol("cached"))
 _methods(::Type{Estimator{:SAGEConv}}) = ("forward", "backward", "state_dict", "parameters", "named_parameters", "load_state_dict", "set_cached")
 const _M_SAGEConv_forward = _Method("SAGEConv", "forward", :none, _NO_TYPES; rich = _Rich(String["x", "edge_index"], Tuple{String,Vector{String},Bool,Bool}[("x", String["F32"], false, false), ("edge_index", String["I64", "I32", "I8", "U8", "U32", "F32", "F64"], false, false)], false, Tuple{String,Symbol,String,String,Bool}[("out", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -12190,8 +11818,6 @@ const MoEBlock = Estimator{:MoEBlock}
 (::Type{Estimator{:MoEBlock}})(; hidden_size, intermediate_size, num_experts = _UNSET, top_k = _UNSET, norm_topk_prob = _UNSET, hidden_act = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:MoEBlock}, (hidden_size = hidden_size, intermediate_size = intermediate_size, num_experts = num_experts, top_k = top_k, norm_topk_prob = norm_topk_prob, hidden_act = hidden_act, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:MoEBlock}}) = false
 _param_names(::Type{Estimator{:MoEBlock}}) = ("hidden_size", "intermediate_size", "num_experts", "top_k", "norm_topk_prob", "hidden_act", "random_state", "numeric_mode", "device")
-const _A_MoEBlock = Dict{String,Tuple{Int64,Int64}}("router" => (2, -1), "gate_up_proj" => (3, -1), "down_proj" => (3, -1), "router_logits_" => (2, -1), "selected_experts_" => (2, -1), "routing_weights_" => (2, -1), "router_grad_" => (2, -1), "gate_up_proj_grad_" => (3, -1), "down_proj_grad_" => (3, -1), "D" => (0, -1), "F" => (0, -1), "E" => (0, -1), "k" => (0, -1))
-_attributes(::Type{Estimator{:MoEBlock}}) = _A_MoEBlock
 _attribute_names(::Type{Estimator{:MoEBlock}}) = (Symbol("router"), Symbol("gate_up_proj"), Symbol("down_proj"), Symbol("router_logits_"), Symbol("selected_experts_"), Symbol("routing_weights_"), Symbol("router_grad_"), Symbol("gate_up_proj_grad_"), Symbol("down_proj_grad_"), Symbol("D"), Symbol("F"), Symbol("E"), Symbol("k"))
 _methods(::Type{Estimator{:MoEBlock}}) = ("forward", "backward", "load_state_dict", "set_weights", "to_device", "forward_tensor", "backward_tensor")
 const _M_MoEBlock_forward = _Method("MoEBlock", "forward", :d, _NO_TYPES)
@@ -12244,8 +11870,6 @@ const Embedding = Estimator{:Embedding}
 (::Type{Estimator{:Embedding}})(; num_embeddings, embedding_dim, padding_idx = _UNSET, max_norm = _UNSET, norm_type = _UNSET, scale_grad_by_freq = _UNSET, sparse = _UNSET, weight = _UNSET, plan = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Embedding}, (num_embeddings = num_embeddings, embedding_dim = embedding_dim, padding_idx = padding_idx, max_norm = max_norm, norm_type = norm_type, scale_grad_by_freq = scale_grad_by_freq, sparse = sparse, weight = weight, plan = plan, numeric_mode = numeric_mode, device = device), kwargs)
 _param_types(::Type{Estimator{:Embedding}}) = _T_Embedding
 _param_names(::Type{Estimator{:Embedding}}) = ("num_embeddings", "embedding_dim", "padding_idx", "max_norm", "norm_type", "scale_grad_by_freq", "sparse", "weight", "plan", "numeric_mode", "device")
-const _A_Embedding = Dict{String,Tuple{Int64,Int64}}("weight" => (2, -1), "num_embeddings" => (0, -1), "embedding_dim" => (0, -1), "padding_idx" => (0, -1))
-_attributes(::Type{Estimator{:Embedding}}) = _A_Embedding
 _attribute_names(::Type{Estimator{:Embedding}}) = (Symbol("weight"), Symbol("num_embeddings"), Symbol("embedding_dim"), Symbol("padding_idx"))
 _methods(::Type{Estimator{:Embedding}}) = ("forward", "backward", "set_weights", "to_device")
 const _M_Embedding_forward = _Method("Embedding", "forward", :none, _NO_TYPES; rich = _Rich(String["ids", "device"], Tuple{String,Vector{String},Bool,Bool}[("ids", String["I64", "I32", "I8", "U8", "U32", "F32", "F64"], false, false)], false, Tuple{String,Symbol,String,String,Bool}[("y", :data, "", "", false), ("tensor", :tensor, "", "", false)], :core, false, Dict{String,String}()))
@@ -12292,8 +11916,6 @@ const Conv3d = Estimator{:Conv3d}
 _model_file(::Type{Estimator{:Conv3d}}) = false
 _param_types(::Type{Estimator{:Conv3d}}) = _T_Conv3d
 _param_names(::Type{Estimator{:Conv3d}}) = ("in_channels", "out_channels", "kernel_size", "stride", "padding", "dilation", "groups", "bias", "padding_mode")
-const _A_Conv3d = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:Conv3d}}) = _A_Conv3d
 _attribute_names(::Type{Estimator{:Conv3d}}) = ()
 _methods(::Type{Estimator{:Conv3d}}) = ()
 export Conv3d
@@ -12326,8 +11948,6 @@ const ConvTranspose2d = Estimator{:ConvTranspose2d}
 _model_file(::Type{Estimator{:ConvTranspose2d}}) = false
 _param_types(::Type{Estimator{:ConvTranspose2d}}) = _T_ConvTranspose2d
 _param_names(::Type{Estimator{:ConvTranspose2d}}) = ("in_channels", "out_channels", "kernel_size", "stride", "padding", "output_padding", "groups", "bias", "dilation", "padding_mode")
-const _A_ConvTranspose2d = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:ConvTranspose2d}}) = _A_ConvTranspose2d
 _attribute_names(::Type{Estimator{:ConvTranspose2d}}) = ()
 _methods(::Type{Estimator{:ConvTranspose2d}}) = ()
 export ConvTranspose2d
@@ -12360,8 +11980,6 @@ const ConvTranspose3d = Estimator{:ConvTranspose3d}
 _model_file(::Type{Estimator{:ConvTranspose3d}}) = false
 _param_types(::Type{Estimator{:ConvTranspose3d}}) = _T_ConvTranspose3d
 _param_names(::Type{Estimator{:ConvTranspose3d}}) = ("in_channels", "out_channels", "kernel_size", "stride", "padding", "output_padding", "groups", "bias", "dilation", "padding_mode")
-const _A_ConvTranspose3d = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:ConvTranspose3d}}) = _A_ConvTranspose3d
 _attribute_names(::Type{Estimator{:ConvTranspose3d}}) = ()
 _methods(::Type{Estimator{:ConvTranspose3d}}) = ()
 export ConvTranspose3d
@@ -12389,8 +12007,6 @@ const Upsample = Estimator{:Upsample}
 _model_file(::Type{Estimator{:Upsample}}) = false
 _param_types(::Type{Estimator{:Upsample}}) = _T_Upsample
 _param_names(::Type{Estimator{:Upsample}}) = ("size", "scale_factor", "mode", "align_corners", "recompute_scale_factor")
-const _A_Upsample = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:Upsample}}) = _A_Upsample
 _attribute_names(::Type{Estimator{:Upsample}}) = ()
 _methods(::Type{Estimator{:Upsample}}) = ()
 export Upsample
@@ -12418,8 +12034,6 @@ const AFNO2D = Estimator{:AFNO2D}
 _model_file(::Type{Estimator{:AFNO2D}}) = false
 _param_types(::Type{Estimator{:AFNO2D}}) = _T_AFNO2D
 _param_names(::Type{Estimator{:AFNO2D}}) = ("hidden_size", "num_blocks", "sparsity_threshold", "hard_thresholding_fraction", "hidden_size_factor")
-const _A_AFNO2D = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:AFNO2D}}) = _A_AFNO2D
 _attribute_names(::Type{Estimator{:AFNO2D}}) = ()
 _methods(::Type{Estimator{:AFNO2D}}) = ()
 export AFNO2D
@@ -12455,8 +12069,6 @@ const LayerNorm = Estimator{:LayerNorm}
 _model_file(::Type{Estimator{:LayerNorm}}) = false
 _param_types(::Type{Estimator{:LayerNorm}}) = _T_LayerNorm
 _param_names(::Type{Estimator{:LayerNorm}}) = ("normalized_shape", "eps", "elementwise_affine", "bias", "numeric_mode", "device")
-const _A_LayerNorm = Dict{String,Tuple{Int64,Int64}}("weight" => (1, -1), "bias" => (1, -1), "weight_grad" => (1, -1), "bias_grad" => (1, -1), "eps" => (0, -1))
-_attributes(::Type{Estimator{:LayerNorm}}) = _A_LayerNorm
 _attribute_names(::Type{Estimator{:LayerNorm}}) = (Symbol("weight"), Symbol("bias"), Symbol("weight_grad"), Symbol("bias_grad"), Symbol("eps"))
 _methods(::Type{Estimator{:LayerNorm}}) = ("forward", "backward", "to_device", "forward_tensor", "backward_tensor")
 const _M_LayerNorm_forward = _Method("LayerNorm", "forward", :d, _NO_TYPES)
@@ -12519,15 +12131,13 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (scalar): As constructed.
 """
 const SGD = Estimator{:SGD}
-(::Type{Estimator{:SGD}})(; params, lr = _UNSET, momentum = _UNSET, dampening = _UNSET, weight_decay = _UNSET, nesterov = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _bind_held(_construct(Estimator{:SGD}, (lr = lr, momentum = momentum, dampening = dampening, weight_decay = weight_decay, nesterov = nesterov, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device), kwargs), _M_SGD_bind_params, params, 1)
+(::Type{Estimator{:SGD}})(; params, lr = _UNSET, momentum = _UNSET, dampening = _UNSET, weight_decay = _UNSET, nesterov = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SGD}, (lr = lr, momentum = momentum, dampening = dampening, weight_decay = weight_decay, nesterov = nesterov, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 _model_file(::Type{Estimator{:SGD}}) = false
 (::Type{Estimator{:SGD}})(params; lr = _UNSET, momentum = _UNSET, dampening = _UNSET, weight_decay = _UNSET, nesterov = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = SGD(; params = params, lr = lr, momentum = momentum, dampening = dampening, weight_decay = weight_decay, nesterov = nesterov, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device, kwargs...)
 _answers(::Type{Estimator{:SGD}}) = Dict{String,Tuple}("momentum" => (:param,), "dampening" => (:param,), "weight_decay" => (:param,), "nesterov" => (:param,), "maximize" => (:param,), "accumulation_steps" => (:param,), "numeric_mode" => (:param,), "device" => (:param,))
 _param_types(::Type{Estimator{:SGD}}) = _T_SGD
 _readings(::Type{Estimator{:SGD}}) = Dict{String,String}("params" => "held_arrays", "lr_schedule" => "estimator")
 _param_names(::Type{Estimator{:SGD}}) = ("params", "lr", "momentum", "dampening", "weight_decay", "nesterov", "lr_schedule", "accumulation_steps", "maximize", "resident", "numeric_mode", "device")
-const _A_SGD = Dict{String,Tuple{Int64,Int64}}("t" => (0, -1), "lr" => (0, -1), "lr_" => (0, -1), "total_norm_" => (0, -1), "clip_coef_" => (0, -1), "packed_" => (0, -1), "resident_" => (0, -1), "n_total" => (0, -1), "exp_avg" => (1, -1), "exp_avg_sq" => (1, -1), "buf_initialized" => (1, -1), "lr_schedule" => (0, -1), "momentum" => (0, -1), "dampening" => (0, -1), "weight_decay" => (0, -1), "nesterov" => (0, -1), "maximize" => (0, -1), "accumulation_steps" => (0, -1), "numeric_mode" => (0, -1), "device" => (0, -1))
-_attributes(::Type{Estimator{:SGD}}) = _A_SGD
 _attribute_names(::Type{Estimator{:SGD}}) = (Symbol("t"), Symbol("lr"), Symbol("lr_"), Symbol("total_norm_"), Symbol("clip_coef_"), Symbol("packed_"), Symbol("resident_"), Symbol("n_total"), Symbol("exp_avg"), Symbol("exp_avg_sq"), Symbol("buf_initialized"), Symbol("lr_schedule"), Symbol("momentum"), Symbol("dampening"), Symbol("weight_decay"), Symbol("nesterov"), Symbol("maximize"), Symbol("accumulation_steps"), Symbol("numeric_mode"), Symbol("device"))
 _methods(::Type{Estimator{:SGD}}) = ("state_dict", "load_state_dict", "params_resident_available", "grads_to_device", "set_lr", "set_lr_schedule", "set_t", "set_exp_avg", "set_exp_avg_sq", "param_device")
 const _M_SGD_state_dict = _Method("SGD", "state_dict", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("state", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -12598,15 +12208,13 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (scalar): As constructed.
 """
 const Adam = Estimator{:Adam}
-(::Type{Estimator{:Adam}})(; params, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _bind_held(_construct(Estimator{:Adam}, (lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device), kwargs), _M_Adam_bind_params, params, 1)
+(::Type{Estimator{:Adam}})(; params, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Adam}, (lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 _model_file(::Type{Estimator{:Adam}}) = false
 (::Type{Estimator{:Adam}})(params; lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = Adam(; params = params, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device, kwargs...)
 _answers(::Type{Estimator{:Adam}}) = Dict{String,Tuple}("betas" => (:param,), "eps" => (:param,), "weight_decay" => (:param,), "maximize" => (:param,), "accumulation_steps" => (:param,), "numeric_mode" => (:param,), "device" => (:param,))
 _param_types(::Type{Estimator{:Adam}}) = _T_Adam
 _readings(::Type{Estimator{:Adam}}) = Dict{String,String}("params" => "held_arrays", "lr_schedule" => "estimator")
 _param_names(::Type{Estimator{:Adam}}) = ("params", "lr", "betas", "eps", "weight_decay", "lr_schedule", "accumulation_steps", "maximize", "resident", "numeric_mode", "device")
-const _A_Adam = Dict{String,Tuple{Int64,Int64}}("t" => (0, -1), "lr" => (0, -1), "lr_" => (0, -1), "total_norm_" => (0, -1), "clip_coef_" => (0, -1), "packed_" => (0, -1), "resident_" => (0, -1), "n_total" => (0, -1), "exp_avg" => (1, -1), "exp_avg_sq" => (1, -1), "buf_initialized" => (1, -1), "lr_schedule" => (0, -1), "betas" => (0, -1), "eps" => (0, -1), "weight_decay" => (0, -1), "maximize" => (0, -1), "accumulation_steps" => (0, -1), "numeric_mode" => (0, -1), "device" => (0, -1))
-_attributes(::Type{Estimator{:Adam}}) = _A_Adam
 _attribute_names(::Type{Estimator{:Adam}}) = (Symbol("t"), Symbol("lr"), Symbol("lr_"), Symbol("total_norm_"), Symbol("clip_coef_"), Symbol("packed_"), Symbol("resident_"), Symbol("n_total"), Symbol("exp_avg"), Symbol("exp_avg_sq"), Symbol("buf_initialized"), Symbol("lr_schedule"), Symbol("betas"), Symbol("eps"), Symbol("weight_decay"), Symbol("maximize"), Symbol("accumulation_steps"), Symbol("numeric_mode"), Symbol("device"))
 _methods(::Type{Estimator{:Adam}}) = ("state_dict", "load_state_dict", "params_resident_available", "grads_to_device", "set_lr", "set_lr_schedule", "set_t", "set_exp_avg", "set_exp_avg_sq", "param_device")
 const _M_Adam_state_dict = _Method("Adam", "state_dict", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("state", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -12677,15 +12285,13 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `device` (scalar): As constructed.
 """
 const AdamW = Estimator{:AdamW}
-(::Type{Estimator{:AdamW}})(; params, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _bind_held(_construct(Estimator{:AdamW}, (lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device), kwargs), _M_AdamW_bind_params, params, 1)
+(::Type{Estimator{:AdamW}})(; params, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:AdamW}, (lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 _model_file(::Type{Estimator{:AdamW}}) = false
 (::Type{Estimator{:AdamW}})(params; lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = AdamW(; params = params, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device, kwargs...)
 _answers(::Type{Estimator{:AdamW}}) = Dict{String,Tuple}("betas" => (:param,), "eps" => (:param,), "weight_decay" => (:param,), "maximize" => (:param,), "accumulation_steps" => (:param,), "numeric_mode" => (:param,), "device" => (:param,))
 _param_types(::Type{Estimator{:AdamW}}) = _T_AdamW
 _readings(::Type{Estimator{:AdamW}}) = Dict{String,String}("params" => "held_arrays", "lr_schedule" => "estimator")
 _param_names(::Type{Estimator{:AdamW}}) = ("params", "lr", "betas", "eps", "weight_decay", "lr_schedule", "accumulation_steps", "maximize", "resident", "numeric_mode", "device")
-const _A_AdamW = Dict{String,Tuple{Int64,Int64}}("t" => (0, -1), "lr" => (0, -1), "lr_" => (0, -1), "total_norm_" => (0, -1), "clip_coef_" => (0, -1), "packed_" => (0, -1), "resident_" => (0, -1), "n_total" => (0, -1), "exp_avg" => (1, -1), "exp_avg_sq" => (1, -1), "buf_initialized" => (1, -1), "lr_schedule" => (0, -1), "betas" => (0, -1), "eps" => (0, -1), "weight_decay" => (0, -1), "maximize" => (0, -1), "accumulation_steps" => (0, -1), "numeric_mode" => (0, -1), "device" => (0, -1))
-_attributes(::Type{Estimator{:AdamW}}) = _A_AdamW
 _attribute_names(::Type{Estimator{:AdamW}}) = (Symbol("t"), Symbol("lr"), Symbol("lr_"), Symbol("total_norm_"), Symbol("clip_coef_"), Symbol("packed_"), Symbol("resident_"), Symbol("n_total"), Symbol("exp_avg"), Symbol("exp_avg_sq"), Symbol("buf_initialized"), Symbol("lr_schedule"), Symbol("betas"), Symbol("eps"), Symbol("weight_decay"), Symbol("maximize"), Symbol("accumulation_steps"), Symbol("numeric_mode"), Symbol("device"))
 _methods(::Type{Estimator{:AdamW}}) = ("state_dict", "load_state_dict", "params_resident_available", "grads_to_device", "set_lr", "set_lr_schedule", "set_t", "set_exp_avg", "set_exp_avg_sq", "param_device")
 const _M_AdamW_state_dict = _Method("AdamW", "state_dict", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("state", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -12742,14 +12348,12 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `n_total` (scalar): Floats over all parameters.
 """
 const RMSprop = Estimator{:RMSprop}
-(::Type{Estimator{:RMSprop}})(; params, lr = _UNSET, alpha = _UNSET, eps = _UNSET, weight_decay = _UNSET, momentum = _UNSET, centered = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _bind_held(_construct(Estimator{:RMSprop}, (lr = lr, alpha = alpha, eps = eps, weight_decay = weight_decay, momentum = momentum, centered = centered, numeric_mode = numeric_mode, device = device), kwargs), _M_RMSprop_bind_params, params, 0)
+(::Type{Estimator{:RMSprop}})(; params, lr = _UNSET, alpha = _UNSET, eps = _UNSET, weight_decay = _UNSET, momentum = _UNSET, centered = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RMSprop}, (lr = lr, alpha = alpha, eps = eps, weight_decay = weight_decay, momentum = momentum, centered = centered, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 _model_file(::Type{Estimator{:RMSprop}}) = false
 (::Type{Estimator{:RMSprop}})(params; lr = _UNSET, alpha = _UNSET, eps = _UNSET, weight_decay = _UNSET, momentum = _UNSET, centered = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = RMSprop(; params = params, lr = lr, alpha = alpha, eps = eps, weight_decay = weight_decay, momentum = momentum, centered = centered, numeric_mode = numeric_mode, device = device, kwargs...)
 _param_types(::Type{Estimator{:RMSprop}}) = _T_RMSprop
 _readings(::Type{Estimator{:RMSprop}}) = Dict{String,String}("params" => "held_arrays")
 _param_names(::Type{Estimator{:RMSprop}}) = ("params", "lr", "alpha", "eps", "weight_decay", "momentum", "centered", "numeric_mode", "device")
-const _A_RMSprop = Dict{String,Tuple{Int64,Int64}}("t" => (0, -1), "lr" => (0, -1), "resident_" => (0, -1), "square_avg" => (1, -1), "state" => (-1, -1), "lr_schedule" => (0, -1), "n_total" => (0, -1))
-_attributes(::Type{Estimator{:RMSprop}}) = _A_RMSprop
 _attribute_names(::Type{Estimator{:RMSprop}}) = (Symbol("t"), Symbol("lr"), Symbol("resident_"), Symbol("square_avg"), Symbol("state"), Symbol("lr_schedule"), Symbol("n_total"))
 _methods(::Type{Estimator{:RMSprop}}) = ("state_dict", "load_state_dict", "set_lr", "set_lr_schedule", "set_t", "set_state")
 const _M_RMSprop_state_dict = _Method("RMSprop", "state_dict", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("state", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -12796,14 +12400,12 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `lr_schedule` (scalar): The schedule set, or None.
 """
 const Adagrad = Estimator{:Adagrad}
-(::Type{Estimator{:Adagrad}})(; params, lr = _UNSET, lr_decay = _UNSET, weight_decay = _UNSET, initial_accumulator_value = _UNSET, eps = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _bind_held(_construct(Estimator{:Adagrad}, (lr = lr, lr_decay = lr_decay, weight_decay = weight_decay, initial_accumulator_value = initial_accumulator_value, eps = eps, numeric_mode = numeric_mode, device = device), kwargs), _M_Adagrad_bind_params, params, 0)
+(::Type{Estimator{:Adagrad}})(; params, lr = _UNSET, lr_decay = _UNSET, weight_decay = _UNSET, initial_accumulator_value = _UNSET, eps = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Adagrad}, (lr = lr, lr_decay = lr_decay, weight_decay = weight_decay, initial_accumulator_value = initial_accumulator_value, eps = eps, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 _model_file(::Type{Estimator{:Adagrad}}) = false
 (::Type{Estimator{:Adagrad}})(params; lr = _UNSET, lr_decay = _UNSET, weight_decay = _UNSET, initial_accumulator_value = _UNSET, eps = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = Adagrad(; params = params, lr = lr, lr_decay = lr_decay, weight_decay = weight_decay, initial_accumulator_value = initial_accumulator_value, eps = eps, numeric_mode = numeric_mode, device = device, kwargs...)
 _param_types(::Type{Estimator{:Adagrad}}) = _T_Adagrad
 _readings(::Type{Estimator{:Adagrad}}) = Dict{String,String}("params" => "held_arrays")
 _param_names(::Type{Estimator{:Adagrad}}) = ("params", "lr", "lr_decay", "weight_decay", "initial_accumulator_value", "eps", "numeric_mode", "device")
-const _A_Adagrad = Dict{String,Tuple{Int64,Int64}}("t" => (0, -1), "lr" => (0, -1), "resident_" => (0, -1), "sum" => (1, -1), "state" => (-1, -1), "lr_schedule" => (0, -1))
-_attributes(::Type{Estimator{:Adagrad}}) = _A_Adagrad
 _attribute_names(::Type{Estimator{:Adagrad}}) = (Symbol("t"), Symbol("lr"), Symbol("resident_"), Symbol("sum"), Symbol("state"), Symbol("lr_schedule"))
 _methods(::Type{Estimator{:Adagrad}}) = ("state_dict", "load_state_dict", "set_lr", "set_lr_schedule", "set_t", "set_state")
 const _M_Adagrad_state_dict = _Method("Adagrad", "state_dict", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("state", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -12848,14 +12450,12 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `lr_schedule` (scalar): The schedule set, or None.
 """
 const Lion = Estimator{:Lion}
-(::Type{Estimator{:Lion}})(; params, lr = _UNSET, betas = _UNSET, weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _bind_held(_construct(Estimator{:Lion}, (lr = lr, betas = betas, weight_decay = weight_decay, numeric_mode = numeric_mode, device = device), kwargs), _M_Lion_bind_params, params, 0)
+(::Type{Estimator{:Lion}})(; params, lr = _UNSET, betas = _UNSET, weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Lion}, (lr = lr, betas = betas, weight_decay = weight_decay, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 _model_file(::Type{Estimator{:Lion}}) = false
 (::Type{Estimator{:Lion}})(params; lr = _UNSET, betas = _UNSET, weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = Lion(; params = params, lr = lr, betas = betas, weight_decay = weight_decay, numeric_mode = numeric_mode, device = device, kwargs...)
 _param_types(::Type{Estimator{:Lion}}) = _T_Lion
 _readings(::Type{Estimator{:Lion}}) = Dict{String,String}("params" => "held_arrays")
 _param_names(::Type{Estimator{:Lion}}) = ("params", "lr", "betas", "weight_decay", "numeric_mode", "device")
-const _A_Lion = Dict{String,Tuple{Int64,Int64}}("t" => (0, -1), "lr" => (0, -1), "resident_" => (0, -1), "exp_avg" => (1, -1), "state" => (-1, -1), "lr_schedule" => (0, -1))
-_attributes(::Type{Estimator{:Lion}}) = _A_Lion
 _attribute_names(::Type{Estimator{:Lion}}) = (Symbol("t"), Symbol("lr"), Symbol("resident_"), Symbol("exp_avg"), Symbol("state"), Symbol("lr_schedule"))
 _methods(::Type{Estimator{:Lion}}) = ("state_dict", "load_state_dict", "set_lr", "set_lr_schedule", "set_t", "set_state")
 const _M_Lion_state_dict = _Method("Lion", "state_dict", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("state", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -12902,14 +12502,12 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `lr_schedule` (scalar): The schedule set, or None.
 """
 const Adafactor = Estimator{:Adafactor}
-(::Type{Estimator{:Adafactor}})(; params, lr = _UNSET, beta2_decay = _UNSET, eps = _UNSET, d = _UNSET, weight_decay = _UNSET, maximize = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _bind_held(_construct(Estimator{:Adafactor}, (lr = lr, beta2_decay = beta2_decay, eps = eps, d = d, weight_decay = weight_decay, maximize = maximize, numeric_mode = numeric_mode, device = device), kwargs), _M_Adafactor_bind_params, params, 0)
+(::Type{Estimator{:Adafactor}})(; params, lr = _UNSET, beta2_decay = _UNSET, eps = _UNSET, d = _UNSET, weight_decay = _UNSET, maximize = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Adafactor}, (lr = lr, beta2_decay = beta2_decay, eps = eps, d = d, weight_decay = weight_decay, maximize = maximize, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 _model_file(::Type{Estimator{:Adafactor}}) = false
 (::Type{Estimator{:Adafactor}})(params; lr = _UNSET, beta2_decay = _UNSET, eps = _UNSET, d = _UNSET, weight_decay = _UNSET, maximize = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = Adafactor(; params = params, lr = lr, beta2_decay = beta2_decay, eps = eps, d = d, weight_decay = weight_decay, maximize = maximize, numeric_mode = numeric_mode, device = device, kwargs...)
 _param_types(::Type{Estimator{:Adafactor}}) = _T_Adafactor
 _readings(::Type{Estimator{:Adafactor}}) = Dict{String,String}("params" => "held_arrays")
 _param_names(::Type{Estimator{:Adafactor}}) = ("params", "lr", "beta2_decay", "eps", "d", "weight_decay", "maximize", "numeric_mode", "device")
-const _A_Adafactor = Dict{String,Tuple{Int64,Int64}}("t" => (0, -1), "lr" => (0, -1), "resident_" => (0, -1), "state" => (-1, -1), "lr_schedule" => (0, -1))
-_attributes(::Type{Estimator{:Adafactor}}) = _A_Adafactor
 _attribute_names(::Type{Estimator{:Adafactor}}) = (Symbol("t"), Symbol("lr"), Symbol("resident_"), Symbol("state"), Symbol("lr_schedule"))
 _methods(::Type{Estimator{:Adafactor}}) = ("set_lr", "set_lr_schedule", "set_t", "state_dict", "state_items")
 const _M_Adafactor_set_lr = _Method("Adafactor", "set_lr", :none, _NO_TYPES; rich = _Rich(String["value"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("none", :none, "", "", false)], :core, false, Dict{String,String}()))
@@ -12957,14 +12555,12 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `lr_schedule` (scalar): The schedule set, or None.
 """
 const LAMB = Estimator{:LAMB}
-(::Type{Estimator{:LAMB}})(; params, lr = _UNSET, bias_correction = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, grad_averaging = _UNSET, max_grad_norm = _UNSET, trust_clip = _UNSET, always_adapt = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _bind_held(_construct(Estimator{:LAMB}, (lr = lr, bias_correction = bias_correction, betas = betas, eps = eps, weight_decay = weight_decay, grad_averaging = grad_averaging, max_grad_norm = max_grad_norm, trust_clip = trust_clip, always_adapt = always_adapt, numeric_mode = numeric_mode, device = device), kwargs), _M_LAMB_bind_params, params, 0)
+(::Type{Estimator{:LAMB}})(; params, lr = _UNSET, bias_correction = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, grad_averaging = _UNSET, max_grad_norm = _UNSET, trust_clip = _UNSET, always_adapt = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LAMB}, (lr = lr, bias_correction = bias_correction, betas = betas, eps = eps, weight_decay = weight_decay, grad_averaging = grad_averaging, max_grad_norm = max_grad_norm, trust_clip = trust_clip, always_adapt = always_adapt, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 _model_file(::Type{Estimator{:LAMB}}) = false
 (::Type{Estimator{:LAMB}})(params; lr = _UNSET, bias_correction = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, grad_averaging = _UNSET, max_grad_norm = _UNSET, trust_clip = _UNSET, always_adapt = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = LAMB(; params = params, lr = lr, bias_correction = bias_correction, betas = betas, eps = eps, weight_decay = weight_decay, grad_averaging = grad_averaging, max_grad_norm = max_grad_norm, trust_clip = trust_clip, always_adapt = always_adapt, numeric_mode = numeric_mode, device = device, kwargs...)
 _param_types(::Type{Estimator{:LAMB}}) = _T_LAMB
 _readings(::Type{Estimator{:LAMB}}) = Dict{String,String}("params" => "held_arrays")
 _param_names(::Type{Estimator{:LAMB}}) = ("params", "lr", "bias_correction", "betas", "eps", "weight_decay", "grad_averaging", "max_grad_norm", "trust_clip", "always_adapt", "numeric_mode", "device")
-const _A_LAMB = Dict{String,Tuple{Int64,Int64}}("t" => (0, -1), "lr" => (0, -1), "resident_" => (0, -1), "flags" => (0, -1), "state" => (-1, -1), "lr_schedule" => (0, -1))
-_attributes(::Type{Estimator{:LAMB}}) = _A_LAMB
 _attribute_names(::Type{Estimator{:LAMB}}) = (Symbol("t"), Symbol("lr"), Symbol("resident_"), Symbol("flags"), Symbol("state"), Symbol("lr_schedule"))
 _methods(::Type{Estimator{:LAMB}}) = ("state_dict", "load_state_dict", "set_lr", "set_lr_schedule", "set_t", "set_flags", "set_state")
 const _M_LAMB_state_dict = _Method("LAMB", "state_dict", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("state", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -13011,14 +12607,12 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `lr_schedule` (scalar): The schedule set, or None.
 """
 const Adamax = Estimator{:Adamax}
-(::Type{Estimator{:Adamax}})(; params, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _bind_held(_construct(Estimator{:Adamax}, (lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, numeric_mode = numeric_mode, device = device), kwargs), _M_Adamax_bind_params, params, 0)
+(::Type{Estimator{:Adamax}})(; params, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Adamax}, (lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 _model_file(::Type{Estimator{:Adamax}}) = false
 (::Type{Estimator{:Adamax}})(params; lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = Adamax(; params = params, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, numeric_mode = numeric_mode, device = device, kwargs...)
 _param_types(::Type{Estimator{:Adamax}}) = _T_Adamax
 _readings(::Type{Estimator{:Adamax}}) = Dict{String,String}("params" => "held_arrays")
 _param_names(::Type{Estimator{:Adamax}}) = ("params", "lr", "betas", "eps", "weight_decay", "numeric_mode", "device")
-const _A_Adamax = Dict{String,Tuple{Int64,Int64}}("t" => (0, -1), "lr" => (0, -1), "resident_" => (0, -1), "state" => (-1, -1), "lr_schedule" => (0, -1))
-_attributes(::Type{Estimator{:Adamax}}) = _A_Adamax
 _attribute_names(::Type{Estimator{:Adamax}}) = (Symbol("t"), Symbol("lr"), Symbol("resident_"), Symbol("state"), Symbol("lr_schedule"))
 _methods(::Type{Estimator{:Adamax}}) = ("state_dict", "load_state_dict", "set_lr", "set_lr_schedule", "set_t", "set_state")
 const _M_Adamax_state_dict = _Method("Adamax", "state_dict", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("state", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -13065,14 +12659,12 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `lr_schedule` (scalar): The schedule set, or None.
 """
 const NAdam = Estimator{:NAdam}
-(::Type{Estimator{:NAdam}})(; params, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, momentum_decay = _UNSET, decoupled_weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _bind_held(_construct(Estimator{:NAdam}, (lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, momentum_decay = momentum_decay, decoupled_weight_decay = decoupled_weight_decay, numeric_mode = numeric_mode, device = device), kwargs), _M_NAdam_bind_params, params, 0)
+(::Type{Estimator{:NAdam}})(; params, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, momentum_decay = _UNSET, decoupled_weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:NAdam}, (lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, momentum_decay = momentum_decay, decoupled_weight_decay = decoupled_weight_decay, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 _model_file(::Type{Estimator{:NAdam}}) = false
 (::Type{Estimator{:NAdam}})(params; lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, momentum_decay = _UNSET, decoupled_weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = NAdam(; params = params, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, momentum_decay = momentum_decay, decoupled_weight_decay = decoupled_weight_decay, numeric_mode = numeric_mode, device = device, kwargs...)
 _param_types(::Type{Estimator{:NAdam}}) = _T_NAdam
 _readings(::Type{Estimator{:NAdam}}) = Dict{String,String}("params" => "held_arrays")
 _param_names(::Type{Estimator{:NAdam}}) = ("params", "lr", "betas", "eps", "weight_decay", "momentum_decay", "decoupled_weight_decay", "numeric_mode", "device")
-const _A_NAdam = Dict{String,Tuple{Int64,Int64}}("t" => (0, -1), "lr" => (0, -1), "resident_" => (0, -1), "state" => (-1, -1), "lr_schedule" => (0, -1))
-_attributes(::Type{Estimator{:NAdam}}) = _A_NAdam
 _attribute_names(::Type{Estimator{:NAdam}}) = (Symbol("t"), Symbol("lr"), Symbol("resident_"), Symbol("state"), Symbol("lr_schedule"))
 _methods(::Type{Estimator{:NAdam}}) = ("state_dict", "load_state_dict", "set_lr", "set_lr_schedule", "set_t", "set_state")
 const _M_NAdam_state_dict = _Method("NAdam", "state_dict", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("state", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -13122,8 +12714,6 @@ const ParamGroup = Estimator{:ParamGroup}
 _model_file(::Type{Estimator{:ParamGroup}}) = false
 _param_types(::Type{Estimator{:ParamGroup}}) = _T_ParamGroup
 _param_names(::Type{Estimator{:ParamGroup}}) = ("params", "layers", "lr", "weight_decay", "momentum", "dampening", "nesterov", "betas", "beta1", "beta2", "eps", "alpha", "centered", "lr_decay", "initial_accumulator_value")
-const _A_ParamGroup = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:ParamGroup}}) = _A_ParamGroup
 _attribute_names(::Type{Estimator{:ParamGroup}}) = ()
 _methods(::Type{Estimator{:ParamGroup}}) = ()
 export ParamGroup
@@ -13155,8 +12745,6 @@ const StepLR = Estimator{:StepLR}
 _model_file(::Type{Estimator{:StepLR}}) = false
 _answers(::Type{Estimator{:StepLR}}) = Dict{String,Tuple}("device" => (:param,))
 _param_names(::Type{Estimator{:StepLR}}) = ("base_lr", "step_size", "gamma", "device")
-const _A_StepLR = Dict{String,Tuple{Int64,Int64}}("base_lr" => (0, -1), "step_size" => (0, 3), "gamma" => (0, -1), "device" => (0, -1))
-_attributes(::Type{Estimator{:StepLR}}) = _A_StepLR
 _attribute_names(::Type{Estimator{:StepLR}}) = (Symbol("base_lr"), Symbol("step_size"), Symbol("gamma"), Symbol("device"))
 _methods(::Type{Estimator{:StepLR}}) = ()
 export StepLR
@@ -13186,8 +12774,6 @@ const ExponentialLR = Estimator{:ExponentialLR}
 _model_file(::Type{Estimator{:ExponentialLR}}) = false
 _answers(::Type{Estimator{:ExponentialLR}}) = Dict{String,Tuple}("device" => (:param,))
 _param_names(::Type{Estimator{:ExponentialLR}}) = ("base_lr", "gamma", "device")
-const _A_ExponentialLR = Dict{String,Tuple{Int64,Int64}}("base_lr" => (0, -1), "gamma" => (0, -1), "device" => (0, -1))
-_attributes(::Type{Estimator{:ExponentialLR}}) = _A_ExponentialLR
 _attribute_names(::Type{Estimator{:ExponentialLR}}) = (Symbol("base_lr"), Symbol("gamma"), Symbol("device"))
 _methods(::Type{Estimator{:ExponentialLR}}) = ()
 export ExponentialLR
@@ -13227,8 +12813,6 @@ const OneCycleLR = Estimator{:OneCycleLR}
 _model_file(::Type{Estimator{:OneCycleLR}}) = false
 _answers(::Type{Estimator{:OneCycleLR}}) = Dict{String,Tuple}("device" => (:param,))
 _param_names(::Type{Estimator{:OneCycleLR}}) = ("max_lr", "total_steps", "pct_start", "anneal_strategy", "div_factor", "final_div_factor", "three_phase", "device")
-const _A_OneCycleLR = Dict{String,Tuple{Int64,Int64}}("max_lr" => (0, -1), "total_steps" => (0, 3), "pct_start" => (0, -1), "anneal_strategy" => (0, -1), "div_factor" => (0, -1), "final_div_factor" => (0, -1), "three_phase" => (0, -1), "device" => (0, -1))
-_attributes(::Type{Estimator{:OneCycleLR}}) = _A_OneCycleLR
 _attribute_names(::Type{Estimator{:OneCycleLR}}) = (Symbol("max_lr"), Symbol("total_steps"), Symbol("pct_start"), Symbol("anneal_strategy"), Symbol("div_factor"), Symbol("final_div_factor"), Symbol("three_phase"), Symbol("device"))
 _methods(::Type{Estimator{:OneCycleLR}}) = ()
 export OneCycleLR
@@ -13263,8 +12847,6 @@ const ConstantLR = Estimator{:ConstantLR}
 _model_file(::Type{Estimator{:ConstantLR}}) = false
 _answers(::Type{Estimator{:ConstantLR}}) = Dict{String,Tuple}("kind" => (:class_value, "constant"), "device" => (:param,))
 _param_names(::Type{Estimator{:ConstantLR}}) = ("peak_lr", "warmup_steps", "total_steps", "min_lr", "device")
-const _A_ConstantLR = Dict{String,Tuple{Int64,Int64}}("peak_lr" => (0, -1), "warmup_steps" => (0, 3), "total_steps" => (0, 3), "min_lr" => (0, -1), "kind" => (0, -1), "device" => (0, -1))
-_attributes(::Type{Estimator{:ConstantLR}}) = _A_ConstantLR
 _attribute_names(::Type{Estimator{:ConstantLR}}) = (Symbol("peak_lr"), Symbol("warmup_steps"), Symbol("total_steps"), Symbol("min_lr"), Symbol("kind"), Symbol("device"))
 _methods(::Type{Estimator{:ConstantLR}}) = ("config",)
 const _M_ConstantLR_config = _Method("ConstantLR", "config", :none, _NO_TYPES; call = :result, outputs = String["peak_lr", "warmup_steps", "total_steps", "min_lr"])
@@ -13301,8 +12883,6 @@ const WarmupLinearLR = Estimator{:WarmupLinearLR}
 _model_file(::Type{Estimator{:WarmupLinearLR}}) = false
 _answers(::Type{Estimator{:WarmupLinearLR}}) = Dict{String,Tuple}("kind" => (:class_value, "linear"), "device" => (:param,))
 _param_names(::Type{Estimator{:WarmupLinearLR}}) = ("peak_lr", "warmup_steps", "total_steps", "min_lr", "device")
-const _A_WarmupLinearLR = Dict{String,Tuple{Int64,Int64}}("peak_lr" => (0, -1), "warmup_steps" => (0, 3), "total_steps" => (0, 3), "min_lr" => (0, -1), "kind" => (0, -1), "device" => (0, -1))
-_attributes(::Type{Estimator{:WarmupLinearLR}}) = _A_WarmupLinearLR
 _attribute_names(::Type{Estimator{:WarmupLinearLR}}) = (Symbol("peak_lr"), Symbol("warmup_steps"), Symbol("total_steps"), Symbol("min_lr"), Symbol("kind"), Symbol("device"))
 _methods(::Type{Estimator{:WarmupLinearLR}}) = ("config",)
 const _M_WarmupLinearLR_config = _Method("WarmupLinearLR", "config", :none, _NO_TYPES; call = :result, outputs = String["peak_lr", "warmup_steps", "total_steps", "min_lr"])
@@ -13339,8 +12919,6 @@ const WarmupCosineLR = Estimator{:WarmupCosineLR}
 _model_file(::Type{Estimator{:WarmupCosineLR}}) = false
 _answers(::Type{Estimator{:WarmupCosineLR}}) = Dict{String,Tuple}("kind" => (:class_value, "cosine"), "device" => (:param,))
 _param_names(::Type{Estimator{:WarmupCosineLR}}) = ("peak_lr", "warmup_steps", "total_steps", "min_lr", "device")
-const _A_WarmupCosineLR = Dict{String,Tuple{Int64,Int64}}("peak_lr" => (0, -1), "warmup_steps" => (0, 3), "total_steps" => (0, 3), "min_lr" => (0, -1), "kind" => (0, -1), "device" => (0, -1))
-_attributes(::Type{Estimator{:WarmupCosineLR}}) = _A_WarmupCosineLR
 _attribute_names(::Type{Estimator{:WarmupCosineLR}}) = (Symbol("peak_lr"), Symbol("warmup_steps"), Symbol("total_steps"), Symbol("min_lr"), Symbol("kind"), Symbol("device"))
 _methods(::Type{Estimator{:WarmupCosineLR}}) = ("config",)
 const _M_WarmupCosineLR_config = _Method("WarmupCosineLR", "config", :none, _NO_TYPES; call = :result, outputs = String["peak_lr", "warmup_steps", "total_steps", "min_lr"])
@@ -13433,8 +13011,6 @@ const SCVI = Estimator{:SCVI}
 (::Type{Estimator{:SCVI}})(; n_hidden = _UNSET, n_latent = _UNSET, n_layers = _UNSET, dropout_rate = _UNSET, dispersion = _UNSET, gene_likelihood = _UNSET, latent_distribution = _UNSET, use_observed_lib_size = _UNSET, encode_covariates = _UNSET, deeply_inject_covariates = _UNSET, use_batch_norm = _UNSET, use_layer_norm = _UNSET, max_epochs = _UNSET, batch_size = _UNSET, train_size = _UNSET, validation_size = _UNSET, shuffle_set_split = _UNSET, early_stopping = _UNSET, early_stopping_patience = _UNSET, early_stopping_min_delta = _UNSET, check_val_every_n_epoch = _UNSET, lr = _UNSET, weight_decay = _UNSET, eps = _UNSET, n_epochs_kl_warmup = _UNSET, n_steps_kl_warmup = _UNSET, max_kl_weight = _UNSET, min_kl_weight = _UNSET, warm_start = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SCVI}, (n_hidden = n_hidden, n_latent = n_latent, n_layers = n_layers, dropout_rate = dropout_rate, dispersion = dispersion, gene_likelihood = gene_likelihood, latent_distribution = latent_distribution, use_observed_lib_size = use_observed_lib_size, encode_covariates = encode_covariates, deeply_inject_covariates = deeply_inject_covariates, use_batch_norm = use_batch_norm, use_layer_norm = use_layer_norm, max_epochs = max_epochs, batch_size = batch_size, train_size = train_size, validation_size = validation_size, shuffle_set_split = shuffle_set_split, early_stopping = early_stopping, early_stopping_patience = early_stopping_patience, early_stopping_min_delta = early_stopping_min_delta, check_val_every_n_epoch = check_val_every_n_epoch, lr = lr, weight_decay = weight_decay, eps = eps, n_epochs_kl_warmup = n_epochs_kl_warmup, n_steps_kl_warmup = n_steps_kl_warmup, max_kl_weight = max_kl_weight, min_kl_weight = min_kl_weight, warm_start = warm_start, random_state = random_state, device = device), kwargs)
 _model_file(::Type{Estimator{:SCVI}}) = false
 _param_names(::Type{Estimator{:SCVI}}) = ("n_hidden", "n_latent", "n_layers", "dropout_rate", "dispersion", "gene_likelihood", "latent_distribution", "use_observed_lib_size", "encode_covariates", "deeply_inject_covariates", "use_batch_norm", "use_layer_norm", "max_epochs", "batch_size", "train_size", "validation_size", "shuffle_set_split", "early_stopping", "early_stopping_patience", "early_stopping_min_delta", "check_val_every_n_epoch", "lr", "weight_decay", "eps", "n_epochs_kl_warmup", "n_steps_kl_warmup", "max_kl_weight", "min_kl_weight", "warm_start", "random_state", "device")
-const _A_SCVI = Dict{String,Tuple{Int64,Int64}}("params_" => (1, -1), "n_genes_" => (0, 3), "n_batch_" => (0, 3), "n_labels_" => (0, 3), "n_epochs_" => (0, 3), "n_features_in_" => (0, 3), "loss_curve_" => (1, -1), "validation_curve_" => (1, -1))
-_attributes(::Type{Estimator{:SCVI}}) = _A_SCVI
 _attribute_names(::Type{Estimator{:SCVI}}) = (Symbol("params_"), Symbol("n_genes_"), Symbol("n_batch_"), Symbol("n_labels_"), Symbol("n_epochs_"), Symbol("n_features_in_"), Symbol("loss_curve_"), Symbol("validation_curve_"))
 _methods(::Type{Estimator{:SCVI}}) = ("fit", "fit_transform", "get_latent_representation", "get_normalized_expression", "posterior_predictive_sample", "get_elbo", "get_reconstruction_error", "get_marginal_ll", "get_state", "set_state", "save")
 const _M_SCVI_fit = _Method("SCVI", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "batch", "labels"], Tuple{String,Vector{String},Bool,Bool}[("batch", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false), ("labels", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
@@ -13503,8 +13079,6 @@ const Sequential = Estimator{:Sequential}
 (::Type{Estimator{:Sequential}})(; numeric_mode = _UNSET, input_shape = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Sequential}, (numeric_mode = numeric_mode, input_shape = input_shape, device = device), kwargs)
 _param_types(::Type{Estimator{:Sequential}}) = _T_Sequential
 _param_names(::Type{Estimator{:Sequential}}) = ("numeric_mode", "input_shape", "device")
-const _A_Sequential = Dict{String,Tuple{Int64,Int64}}("params_" => (1, -1), "loss_curve_" => (1, -1), "optimizer_m_" => (1, -1), "optimizer_v_" => (1, -1), "optimizer_w_" => (1, -1), "classes_" => (1, -1), "fit_loop_" => (1, -1), "n_iter_" => (0, 3), "n_features_in_" => (0, 3), "n_outputs_" => (0, 3), "epochs_run_" => (0, 3), "best_epoch_" => (0, 3), "validation_loss_curve_" => (1, -1))
-_attributes(::Type{Estimator{:Sequential}}) = _A_Sequential
 _attribute_names(::Type{Estimator{:Sequential}}) = (Symbol("params_"), Symbol("loss_curve_"), Symbol("optimizer_m_"), Symbol("optimizer_v_"), Symbol("optimizer_w_"), Symbol("classes_"), Symbol("fit_loop_"), Symbol("n_iter_"), Symbol("n_features_in_"), Symbol("n_outputs_"), Symbol("epochs_run_"), Symbol("best_epoch_"), Symbol("validation_loss_curve_"))
 _methods(::Type{Estimator{:Sequential}}) = ("residual_block", "parallel", "gated", "transformer_encoder", "transformer_decoder", "layers", "fit", "predict", "predict_proba", "train_step", "train_steps", "loss_and_grads", "apply_gradients", "forward", "evaluate", "next_tokens", "predict_labels", "state_dict", "load_state_dict", "load_registry", "parameters", "named_parameters", "to", "save_checkpoint", "sliding_window_inference")
 const _M_Sequential_residual_block = _Method("Sequential", "residual_block", :none, _NO_TYPES; rich = _Rich(String["body", "shortcut"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("self", :self, "", "", false)], :core, false, Dict{String,String}()))
@@ -13622,8 +13196,6 @@ const Session = Estimator{:Session}
 (::Type{Estimator{:Session}})(; record = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Session}, (record = record, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:Session}}) = false
 _param_names(::Type{Estimator{:Session}}) = ("record", "numeric_mode", "device")
-const _A_Session = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:Session}}) = _A_Session
 _attribute_names(::Type{Estimator{:Session}}) = ()
 _methods(::Type{Estimator{:Session}}) = ("reset", "free", "gradient_report", "execution_profile_begin", "execution_profile_end", "profile_reset", "profile_report", "tensor", "ids", "state", "shape", "numpy", "scalar", "full", "copy", "detach", "matmul", "add", "sub", "mul", "div", "relu", "sigmoid", "tanh", "exp", "log", "sqrt", "scale", "transpose", "permute", "reshape", "flatten", "squeeze", "unsqueeze", "sum", "mean", "max", "softmax", "log_softmax", "concat", "split", "take", "conv2d", "max_pool2d", "avg_pool2d", "erf", "gelu", "softplus", "silu", "leaky_relu", "elu", "hard_sigmoid", "hard_swish", "clip", "abs", "floor", "ceil", "round", "sin", "cos", "sign", "reciprocal", "pow", "pow_scalar", "minimum", "maximum", "equal", "not_equal", "greater", "greater_equal", "less", "less_equal", "logical_not", "logical_and", "logical_or", "expand", "argmax", "pad", "any", "all", "cumsum", "index", "linear", "layer_norm", "dropout", "rms_norm", "rotary", "mamba_block", "mamba_step", "attention_block", "attention_step", "small_mlp", "lm_head_loss", "lstm", "gru", "rnn", "conv_block", "conv_linear", "lm_embedding", "lm_rows", "lm_pick", "lm_alive", "permutation", "gather_rows", "embedding", "mse", "mae", "huber", "bce_with_logits", "cross_entropy", "accuracy", "log_loss", "roc_auc", "backward", "grad", "grad_tensor", "vjp", "jvp", "hvp", "capture", "run", "scan", "checkpoint", "load_control", "load_training", "load_program", "load_partitioned", "load_distributed", "load_state", "load_weights", "zero_grad", "optimizer", "step", "scheduler_step", "learning_rate", "optimizer_state", "load_optimizer_state", "attention", "param_group_optimizer", "learning_rates", "optimizer_state_dict", "load_optimizer_state_dict", "scatter_add", "segment_sum", "segment_mean", "segment_max", "custom_op", "custom", "interpolate", "pixel_shuffle", "pixel_unshuffle", "conv1d", "conv3d", "conv_transpose1d", "conv_transpose2d", "conv_transpose3d", "max_pool1d", "avg_pool1d", "max_pool3d", "avg_pool3d", "adaptive_avg_pool1d", "adaptive_avg_pool2d", "adaptive_avg_pool3d", "adaptive_max_pool1d", "adaptive_max_pool2d", "sequence_mask", "topk", "gather", "logsumexp", "flip", "einsum", "stack", "slice", "index_select", "roll", "tile", "repeat", "repeat_interleave", "tril", "triu", "masked_fill", "clamp", "logical_xor", "one_hot", "min", "argmin", "var", "std", "sort", "argsort", "cumprod", "cummax", "cummin", "scatter", "scatter_reduce", "neg", "square", "rsqrt", "arange", "eye", "scatter_nd", "non_max_suppression", "lgamma", "digamma", "randn_like", "nb_log_prob", "zinb_log_prob", "poisson_log_prob", "gamma_sample", "poisson_sample", "fft", "ifft", "rfft", "irfft", "fftn", "ifftn", "rfftn", "irfftn", "fft2", "ifft2", "rfft2", "irfft2", "afno2d", "batch_norm", "group_norm", "instance_norm", "prelu", "mish", "multi_head_attention", "positional_encoding", "smooth_l1_loss", "nll_loss", "kl_div", "binary_cross_entropy_with_logits", "ctc_loss", "selective_scan", "ssd_scan", "trapezoid_scan", "nn_conv", "dmpnn", "mesh_block")
 const _M_Session_reset = _Method("Session", "reset", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("reset", :array, "", "", false)], :core, false, Dict{String,String}()))
@@ -14129,8 +13701,6 @@ const Program = Estimator{:Program}
 _model_file(::Type{Estimator{:Program}}) = false
 _answers(::Type{Estimator{:Program}}) = Dict{String,Tuple}("input_shapes" => (:json_of, _M_Program_describe), "input_kinds" => (:json_of, _M_Program_describe), "output_shapes" => (:json_of, _M_Program_describe), "params" => (:json_of, _M_Program_describe))
 _param_names(::Type{Estimator{:Program}}) = ()
-const _A_Program = Dict{String,Tuple{Int64,Int64}}("loss_curve_" => (1, -1), "n_iter_" => (0, -1))
-_attributes(::Type{Estimator{:Program}}) = _A_Program
 _attribute_names(::Type{Estimator{:Program}}) = (Symbol("loss_curve_"), Symbol("n_iter_"))
 _methods(::Type{Estimator{:Program}}) = ("run", "inspect", "profile", "run_if", "run_dynamic", "vjp_if", "vjp_while", "while_loop", "decode", "fit", "fit_if", "partition", "distribute", "save_control", "save_training", "save", "free", "describe")
 const _M_Program_run = _Method("Program", "run", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[("arrays", String["F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("outputs", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -14185,8 +13755,6 @@ const ImportedProgram = Estimator{:ImportedProgram}
 _model_file(::Type{Estimator{:ImportedProgram}}) = false
 _answers(::Type{Estimator{:ImportedProgram}}) = Dict{String,Tuple}("inputs" => (:json_of, _M_ImportedProgram_io), "outputs" => (:json_of, _M_ImportedProgram_io))
 _param_names(::Type{Estimator{:ImportedProgram}}) = ()
-const _A_ImportedProgram = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:ImportedProgram}}) = _A_ImportedProgram
 _attribute_names(::Type{Estimator{:ImportedProgram}}) = ()
 _methods(::Type{Estimator{:ImportedProgram}}) = ("run", "save", "free", "io")
 const _M_ImportedProgram_run = _Method("ImportedProgram", "run", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[("arrays", String["F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32"], false, true)], true, Tuple{String,Symbol,String,String,Bool}[("outputs", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -14221,8 +13789,6 @@ const GraphIR = Estimator{:GraphIR}
 _model_file(::Type{Estimator{:GraphIR}}) = false
 _texts(::Type{Estimator{:GraphIR}}) = Dict{String,String}("inputs" => "json", "outputs" => "json", "nodes" => "json", "initializers" => "json")
 _param_names(::Type{Estimator{:GraphIR}}) = ()
-const _A_GraphIR = Dict{String,Tuple{Int64,Int64}}("opset" => (0, -1), "inputs" => (0, -1), "outputs" => (0, -1), "nodes" => (0, -1), "initializers" => (0, -1), "source" => (0, -1))
-_attributes(::Type{Estimator{:GraphIR}}) = _A_GraphIR
 _attribute_names(::Type{Estimator{:GraphIR}}) = (Symbol("opset"), Symbol("inputs"), Symbol("outputs"), Symbol("nodes"), Symbol("initializers"), Symbol("source"))
 _methods(::Type{Estimator{:GraphIR}}) = ("data_bytes",)
 const _M_GraphIR_data_bytes = _Method("GraphIR", "data_bytes", :none, _NO_TYPES; rich = _Rich(String["buffer", "start", "stop"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("data", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -14243,8 +13809,6 @@ const DistributedProgram = Estimator{:DistributedProgram}
 (::Type{Estimator{:DistributedProgram}})(; kwargs...) = _construct(Estimator{:DistributedProgram}, NamedTuple(), kwargs)
 _model_file(::Type{Estimator{:DistributedProgram}}) = false
 _param_names(::Type{Estimator{:DistributedProgram}}) = ()
-const _A_DistributedProgram = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:DistributedProgram}}) = _A_DistributedProgram
 _attribute_names(::Type{Estimator{:DistributedProgram}}) = ()
 _methods(::Type{Estimator{:DistributedProgram}}) = ("fit", "run", "state", "residency", "save")
 const _M_DistributedProgram_fit = _Method("DistributedProgram", "fit", :none, _NO_TYPES; rich = _Rich(String["targets"], Tuple{String,Vector{String},Bool,Bool}[("targets", String["F32", "F64", "I32", "I64"], true, false), ("arrays", String["F32", "F64", "I32", "I64", "U8"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("loss_curve", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -14273,8 +13837,6 @@ const PartitionedProgram = Estimator{:PartitionedProgram}
 (::Type{Estimator{:PartitionedProgram}})(; kwargs...) = _construct(Estimator{:PartitionedProgram}, NamedTuple(), kwargs)
 _model_file(::Type{Estimator{:PartitionedProgram}}) = false
 _param_names(::Type{Estimator{:PartitionedProgram}}) = ()
-const _A_PartitionedProgram = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:PartitionedProgram}}) = _A_PartitionedProgram
 _attribute_names(::Type{Estimator{:PartitionedProgram}}) = ()
 _methods(::Type{Estimator{:PartitionedProgram}}) = ("fit", "run", "state", "residency", "save", "profile")
 const _M_PartitionedProgram_fit = _Method("PartitionedProgram", "fit", :none, _NO_TYPES; rich = _Rich(String["targets"], Tuple{String,Vector{String},Bool,Bool}[("targets", String["F32", "F64", "I32", "I64"], true, false), ("arrays", String["F32", "F64", "I32", "I64", "U8"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("loss_curve", :data, "", "", false)], :core, false, Dict{String,String}()))
@@ -14324,8 +13886,6 @@ const BatchSource = Estimator{:BatchSource}
 _model_file(::Type{Estimator{:BatchSource}}) = false
 _param_types(::Type{Estimator{:BatchSource}}) = _T_BatchSource
 _param_names(::Type{Estimator{:BatchSource}}) = ("path", "batch_size", "inputs", "target", "shuffle", "seed", "bucket_batches")
-const _A_BatchSource = Dict{String,Tuple{Int64,Int64}}("n_records" => (0, -1), "n_batches" => (0, -1), "n_features" => (0, -1), "max_length" => (0, -1), "target_width" => (0, -1), "sealed" => (0, -1))
-_attributes(::Type{Estimator{:BatchSource}}) = _A_BatchSource
 _attribute_names(::Type{Estimator{:BatchSource}}) = (Symbol("n_records"), Symbol("n_batches"), Symbol("n_features"), Symbol("max_length"), Symbol("target_width"), Symbol("sealed"))
 _methods(::Type{Estimator{:BatchSource}}) = ("state_dict", "load_state_dict", "next_records")
 const _M_BatchSource_state_dict = _Method("BatchSource", "state_dict", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,String,Bool}[("state", :data, "", "json", false)], :core, false, Dict{String,String}()))
@@ -14355,8 +13915,6 @@ const UserObjective = Estimator{:UserObjective}
 _model_file(::Type{Estimator{:UserObjective}}) = false
 _param_types(::Type{Estimator{:UserObjective}}) = _T_UserObjective
 _param_names(::Type{Estimator{:UserObjective}}) = ("program",)
-const _A_UserObjective = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:UserObjective}}) = _A_UserObjective
 _attribute_names(::Type{Estimator{:UserObjective}}) = ()
 _methods(::Type{Estimator{:UserObjective}}) = ()
 export UserObjective
@@ -14370,7 +13928,7 @@ Predict with a fitted forest whose trees are held across several GPUs. The fores
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
 # Keywords
-- `estimator` (required): A fitted RandomForest or ExtraTrees estimator with inference_engine='parallel_groves' in the identical numeric mode (its state handle).
+- `estimator` (required): A fitted RandomForest or ExtraTrees estimator with inference_engine='parallel_groves' (its state handle).
 - `devices` (default `[0, 1]`): Distinct GPU indices, at most 64.
 
 # Methods
@@ -14387,8 +13945,6 @@ _model_file(::Type{Estimator{:ParallelForestPredictor}}) = false
 _param_types(::Type{Estimator{:ParallelForestPredictor}}) = _T_ParallelForestPredictor
 _readings(::Type{Estimator{:ParallelForestPredictor}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:ParallelForestPredictor}}) = ("estimator", "devices")
-const _A_ParallelForestPredictor = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "n_estimators_" => (0, 3), "classes_" => (1, -1))
-_attributes(::Type{Estimator{:ParallelForestPredictor}}) = _A_ParallelForestPredictor
 _attribute_names(::Type{Estimator{:ParallelForestPredictor}}) = (Symbol("n_features_in_"), Symbol("n_estimators_"), Symbol("classes_"))
 _methods(::Type{Estimator{:ParallelForestPredictor}}) = ("predict", "predict_proba")
 const _M_ParallelForestPredictor_predict = _Method("ParallelForestPredictor", "predict", :one, _NO_TYPES)
@@ -14406,7 +13962,7 @@ Answer neighbor and density queries of one fitted neighbors or KernelDensity est
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
 # Keywords
-- `estimator` (required): A NearestNeighbors, RadiusNeighbors, KNeighborsClassifier, KNeighborsRegressor or KernelDensity in the identical numeric mode (its state handle, kept alive by the holder).
+- `estimator` (required): A NearestNeighbors, RadiusNeighbors, KNeighborsClassifier, KNeighborsRegressor or KernelDensity (its state handle, kept alive by the holder).
 - `devices` (default `[0]`): Distinct device indices; each answers row blocks.
 - `rows_per_shard` (default `128`): Number of query rows sent to a device at a time.
 
@@ -14422,8 +13978,6 @@ _model_file(::Type{Estimator{:ParallelQueries}}) = false
 _param_types(::Type{Estimator{:ParallelQueries}}) = _T_ParallelQueries
 _readings(::Type{Estimator{:ParallelQueries}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:ParallelQueries}}) = ("estimator", "devices", "rows_per_shard")
-const _A_ParallelQueries = Dict{String,Tuple{Int64,Int64}}("last_shards_" => (2, -1))
-_attributes(::Type{Estimator{:ParallelQueries}}) = _A_ParallelQueries
 _attribute_names(::Type{Estimator{:ParallelQueries}}) = (Symbol("last_shards_"),)
 _methods(::Type{Estimator{:ParallelQueries}}) = ("query",)
 const _M_ParallelQueries_query = _Method("ParallelQueries", "query", :none, _NO_TYPES; call = :result, outputs = String["distances", "indices", "indptr", "values"], positions = String["indices"])
@@ -14439,7 +13993,7 @@ Exact k-nearest-neighbor search, predictions and probabilities of a fitted brute
 A keyword you do not pass keeps the default shown below; `nothing` is Python's None.
 
 # Keywords
-- `estimator` (required): A NearestNeighbors, KNeighborsClassifier or KNeighborsRegressor with algorithm='auto' or 'brute' in the identical numeric mode (its state handle, kept alive by the holder).
+- `estimator` (required): A NearestNeighbors, KNeighborsClassifier or KNeighborsRegressor with algorithm='auto' or 'brute' (its state handle, kept alive by the holder).
 - `devices` (default `[0]`): Distinct device indices.
 - `reference_rows_per_shard` (default `nothing`): Fitted (reference) rows per block; None splits them evenly over the devices. Each device holds only its blocks.
 - `query_rows_per_shard` (default `128`): Number of query rows answered per block.
@@ -14456,8 +14010,6 @@ _model_file(::Type{Estimator{:ReferenceShardedNeighbors}}) = false
 _param_types(::Type{Estimator{:ReferenceShardedNeighbors}}) = _T_ReferenceShardedNeighbors
 _readings(::Type{Estimator{:ReferenceShardedNeighbors}}) = Dict{String,String}("estimator" => "estimator")
 _param_names(::Type{Estimator{:ReferenceShardedNeighbors}}) = ("estimator", "devices", "reference_rows_per_shard", "query_rows_per_shard")
-const _A_ReferenceShardedNeighbors = Dict{String,Tuple{Int64,Int64}}("last_shards_" => (2, -1))
-_attributes(::Type{Estimator{:ReferenceShardedNeighbors}}) = _A_ReferenceShardedNeighbors
 _attribute_names(::Type{Estimator{:ReferenceShardedNeighbors}}) = (Symbol("last_shards_"),)
 _methods(::Type{Estimator{:ReferenceShardedNeighbors}}) = ("predict", "predict_proba")
 const _M_ReferenceShardedNeighbors_predict = _Method("ReferenceShardedNeighbors", "predict", :one, _NO_TYPES)
@@ -14483,8 +14035,6 @@ const DistributedIVFIndex = Estimator{:DistributedIVFIndex}
 (::Type{Estimator{:DistributedIVFIndex}})(; kwargs...) = _construct(Estimator{:DistributedIVFIndex}, NamedTuple(), kwargs)
 _model_file(::Type{Estimator{:DistributedIVFIndex}}) = false
 _param_names(::Type{Estimator{:DistributedIVFIndex}}) = ()
-const _A_DistributedIVFIndex = Dict{String,Tuple{Int64,Int64}}("n_candidates_" => (1, -1))
-_attributes(::Type{Estimator{:DistributedIVFIndex}}) = _A_DistributedIVFIndex
 _attribute_names(::Type{Estimator{:DistributedIVFIndex}}) = (Symbol("n_candidates_"),)
 _methods(::Type{Estimator{:DistributedIVFIndex}}) = ("search",)
 const _M_DistributedIVFIndex_search = _Method("DistributedIVFIndex", "search", :k, _NO_TYPES; call = :result, outputs = String["distances", "indices"], positions = String["indices"])
@@ -14542,8 +14092,6 @@ const PLSCanonical = Estimator{:PLSCanonical}
 (::Type{Estimator{:PLSCanonical}})(; n_components = _UNSET, scale = _UNSET, algorithm = _UNSET, max_iter = _UNSET, tol = _UNSET, copy = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:PLSCanonical}, (n_components = n_components, scale = scale, algorithm = algorithm, max_iter = max_iter, tol = tol, copy = copy, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:PLSCanonical}}) = false
 _param_names(::Type{Estimator{:PLSCanonical}}) = ("n_components", "scale", "algorithm", "max_iter", "tol", "copy", "numeric_mode", "device")
-const _A_PLSCanonical = Dict{String,Tuple{Int64,Int64}}("coef_" => (2, -1), "intercept_" => (1, -1), "x_weights_" => (2, -1), "y_weights_" => (2, -1), "x_loadings_" => (2, -1), "y_loadings_" => (2, -1), "x_rotations_" => (2, -1), "y_rotations_" => (2, -1), "n_iter_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:PLSCanonical}}) = _A_PLSCanonical
 _attribute_names(::Type{Estimator{:PLSCanonical}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("x_weights_"), Symbol("y_weights_"), Symbol("x_loadings_"), Symbol("y_loadings_"), Symbol("x_rotations_"), Symbol("y_rotations_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:PLSCanonical}}) = ("fit", "score", "fit_transform")
 const _M_PLSCanonical_fit = _Method("PLSCanonical", "fit", :none, _NO_TYPES)
@@ -14589,8 +14137,6 @@ const CCA = Estimator{:CCA}
 (::Type{Estimator{:CCA}})(; n_components = _UNSET, scale = _UNSET, max_iter = _UNSET, tol = _UNSET, copy = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:CCA}, (n_components = n_components, scale = scale, max_iter = max_iter, tol = tol, copy = copy, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:CCA}}) = false
 _param_names(::Type{Estimator{:CCA}}) = ("n_components", "scale", "max_iter", "tol", "copy", "numeric_mode", "device")
-const _A_CCA = Dict{String,Tuple{Int64,Int64}}("coef_" => (2, -1), "intercept_" => (1, -1), "x_weights_" => (2, -1), "y_weights_" => (2, -1), "x_loadings_" => (2, -1), "y_loadings_" => (2, -1), "x_rotations_" => (2, -1), "y_rotations_" => (2, -1), "n_iter_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:CCA}}) = _A_CCA
 _attribute_names(::Type{Estimator{:CCA}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("x_weights_"), Symbol("y_weights_"), Symbol("x_loadings_"), Symbol("y_loadings_"), Symbol("x_rotations_"), Symbol("y_rotations_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:CCA}}) = ("fit", "score", "fit_transform")
 const _M_CCA_fit = _Method("CCA", "fit", :none, _NO_TYPES)
@@ -14632,8 +14178,6 @@ const RobustScaler = Estimator{:RobustScaler}
 _model_file(::Type{Estimator{:RobustScaler}}) = false
 _param_types(::Type{Estimator{:RobustScaler}}) = _T_RobustScaler
 _param_names(::Type{Estimator{:RobustScaler}}) = ("with_centering", "with_scaling", "quantile_range", "copy", "unit_variance", "numeric_mode", "device")
-const _A_RobustScaler = Dict{String,Tuple{Int64,Int64}}("numeric_mode_" => (0, -1), "n_features_in_" => (0, -1), "center_" => (1, -1), "scale_" => (1, -1))
-_attributes(::Type{Estimator{:RobustScaler}}) = _A_RobustScaler
 _attribute_names(::Type{Estimator{:RobustScaler}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("center_"), Symbol("scale_"))
 _methods(::Type{Estimator{:RobustScaler}}) = ("fit", "transform", "fit_transform")
 const _M_RobustScaler_fit = _Method("RobustScaler", "fit", :none, _NO_TYPES)
@@ -14670,8 +14214,6 @@ const MaxAbsScaler = Estimator{:MaxAbsScaler}
 (::Type{Estimator{:MaxAbsScaler}})(; copy = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:MaxAbsScaler}, (copy = copy, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:MaxAbsScaler}}) = false
 _param_names(::Type{Estimator{:MaxAbsScaler}}) = ("copy", "numeric_mode", "device")
-const _A_MaxAbsScaler = Dict{String,Tuple{Int64,Int64}}("numeric_mode_" => (0, -1), "n_features_in_" => (0, -1), "n_samples_seen_" => (0, -1), "max_abs_" => (1, -1), "scale_" => (1, -1))
-_attributes(::Type{Estimator{:MaxAbsScaler}}) = _A_MaxAbsScaler
 _attribute_names(::Type{Estimator{:MaxAbsScaler}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("n_samples_seen_"), Symbol("max_abs_"), Symbol("scale_"))
 _methods(::Type{Estimator{:MaxAbsScaler}}) = ("fit", "transform", "fit_transform")
 const _M_MaxAbsScaler_fit = _Method("MaxAbsScaler", "fit", :none, _NO_TYPES)
@@ -14705,8 +14247,6 @@ const Binarizer = Estimator{:Binarizer}
 (::Type{Estimator{:Binarizer}})(; threshold = _UNSET, copy = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Binarizer}, (threshold = threshold, copy = copy, device = device), kwargs)
 _model_file(::Type{Estimator{:Binarizer}}) = false
 _param_names(::Type{Estimator{:Binarizer}}) = ("threshold", "copy", "device")
-const _A_Binarizer = Dict{String,Tuple{Int64,Int64}}("numeric_mode_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:Binarizer}}) = _A_Binarizer
 _attribute_names(::Type{Estimator{:Binarizer}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:Binarizer}}) = ("fit", "fit_transform")
 const _M_Binarizer_fit = _Method("Binarizer", "fit", :none, _NO_TYPES)
@@ -14738,8 +14278,6 @@ const Normalizer = Estimator{:Normalizer}
 (::Type{Estimator{:Normalizer}})(; norm = _UNSET, copy = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Normalizer}, (norm = norm, copy = copy, device = device), kwargs)
 _model_file(::Type{Estimator{:Normalizer}}) = false
 _param_names(::Type{Estimator{:Normalizer}}) = ("norm", "copy", "device")
-const _A_Normalizer = Dict{String,Tuple{Int64,Int64}}("numeric_mode_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:Normalizer}}) = _A_Normalizer
 _attribute_names(::Type{Estimator{:Normalizer}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:Normalizer}}) = ("fit", "fit_transform")
 const _M_Normalizer_fit = _Method("Normalizer", "fit", :none, _NO_TYPES)
@@ -14777,8 +14315,6 @@ const PolynomialFeatures = Estimator{:PolynomialFeatures}
 _model_file(::Type{Estimator{:PolynomialFeatures}}) = false
 _param_types(::Type{Estimator{:PolynomialFeatures}}) = _T_PolynomialFeatures
 _param_names(::Type{Estimator{:PolynomialFeatures}}) = ("degree", "interaction_only", "include_bias", "order", "device")
-const _A_PolynomialFeatures = Dict{String,Tuple{Int64,Int64}}("numeric_mode_" => (0, -1), "n_features_in_" => (0, -1), "n_output_features_" => (0, -1), "powers_" => (2, -1))
-_attributes(::Type{Estimator{:PolynomialFeatures}}) = _A_PolynomialFeatures
 _attribute_names(::Type{Estimator{:PolynomialFeatures}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("n_output_features_"), Symbol("powers_"))
 _methods(::Type{Estimator{:PolynomialFeatures}}) = ("fit", "transform", "fit_transform")
 const _M_PolynomialFeatures_fit = _Method("PolynomialFeatures", "fit", :none, _NO_TYPES)
@@ -14819,8 +14355,6 @@ const QuantileTransformer = Estimator{:QuantileTransformer}
 (::Type{Estimator{:QuantileTransformer}})(; n_quantiles = _UNSET, output_distribution = _UNSET, ignore_implicit_zeros = _UNSET, subsample = _UNSET, random_state = _UNSET, copy = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:QuantileTransformer}, (n_quantiles = n_quantiles, output_distribution = output_distribution, ignore_implicit_zeros = ignore_implicit_zeros, subsample = subsample, random_state = random_state, copy = copy, device = device), kwargs)
 _model_file(::Type{Estimator{:QuantileTransformer}}) = false
 _param_names(::Type{Estimator{:QuantileTransformer}}) = ("n_quantiles", "output_distribution", "ignore_implicit_zeros", "subsample", "random_state", "copy", "device")
-const _A_QuantileTransformer = Dict{String,Tuple{Int64,Int64}}("numeric_mode_" => (0, -1), "n_features_in_" => (0, -1), "n_quantiles_" => (0, -1), "quantiles_" => (2, -1), "references_" => (1, -1))
-_attributes(::Type{Estimator{:QuantileTransformer}}) = _A_QuantileTransformer
 _attribute_names(::Type{Estimator{:QuantileTransformer}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("n_quantiles_"), Symbol("quantiles_"), Symbol("references_"))
 _methods(::Type{Estimator{:QuantileTransformer}}) = ("fit", "transform", "fit_transform", "inverse_transform")
 const _M_QuantileTransformer_fit = _Method("QuantileTransformer", "fit", :none, _NO_TYPES)
@@ -14858,8 +14392,6 @@ const PowerTransformer = Estimator{:PowerTransformer}
 (::Type{Estimator{:PowerTransformer}})(; method = _UNSET, standardize = _UNSET, copy = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:PowerTransformer}, (method = method, standardize = standardize, copy = copy, device = device), kwargs)
 _model_file(::Type{Estimator{:PowerTransformer}}) = false
 _param_names(::Type{Estimator{:PowerTransformer}}) = ("method", "standardize", "copy", "device")
-const _A_PowerTransformer = Dict{String,Tuple{Int64,Int64}}("numeric_mode_" => (0, -1), "n_features_in_" => (0, -1), "lambdas_" => (1, -1))
-_attributes(::Type{Estimator{:PowerTransformer}}) = _A_PowerTransformer
 _attribute_names(::Type{Estimator{:PowerTransformer}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("lambdas_"))
 _methods(::Type{Estimator{:PowerTransformer}}) = ("fit", "transform", "fit_transform", "inverse_transform")
 const _M_PowerTransformer_fit = _Method("PowerTransformer", "fit", :none, _NO_TYPES)
@@ -14900,8 +14432,6 @@ const SimpleImputer = Estimator{:SimpleImputer}
 (::Type{Estimator{:SimpleImputer}})(; missing_values = _UNSET, strategy = _UNSET, fill_value = _UNSET, copy = _UNSET, add_indicator = _UNSET, keep_empty_features = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SimpleImputer}, (missing_values = missing_values, strategy = strategy, fill_value = fill_value, copy = copy, add_indicator = add_indicator, keep_empty_features = keep_empty_features, device = device), kwargs)
 _model_file(::Type{Estimator{:SimpleImputer}}) = false
 _param_names(::Type{Estimator{:SimpleImputer}}) = ("missing_values", "strategy", "fill_value", "copy", "add_indicator", "keep_empty_features", "device")
-const _A_SimpleImputer = Dict{String,Tuple{Int64,Int64}}("numeric_mode_" => (0, -1), "n_features_in_" => (0, -1), "statistics_" => (1, -1))
-_attributes(::Type{Estimator{:SimpleImputer}}) = _A_SimpleImputer
 _attribute_names(::Type{Estimator{:SimpleImputer}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("statistics_"))
 _methods(::Type{Estimator{:SimpleImputer}}) = ("fit", "transform", "fit_transform")
 const _M_SimpleImputer_fit = _Method("SimpleImputer", "fit", :none, _NO_TYPES)
@@ -14944,8 +14474,6 @@ const KBinsDiscretizer = Estimator{:KBinsDiscretizer}
 _model_file(::Type{Estimator{:KBinsDiscretizer}}) = false
 _param_types(::Type{Estimator{:KBinsDiscretizer}}) = _T_KBinsDiscretizer
 _param_names(::Type{Estimator{:KBinsDiscretizer}}) = ("n_bins", "encode", "strategy", "quantile_method", "dtype", "subsample", "random_state", "device")
-const _A_KBinsDiscretizer = Dict{String,Tuple{Int64,Int64}}("numeric_mode_" => (0, -1), "n_features_in_" => (0, -1), "n_bins_" => (1, -1), "bin_edges_" => (-1, -1))
-_attributes(::Type{Estimator{:KBinsDiscretizer}}) = _A_KBinsDiscretizer
 _attribute_names(::Type{Estimator{:KBinsDiscretizer}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("n_bins_"), Symbol("bin_edges_"))
 _methods(::Type{Estimator{:KBinsDiscretizer}}) = ("fit", "transform", "fit_transform", "inverse_transform")
 const _M_KBinsDiscretizer_fit = _Method("KBinsDiscretizer", "fit", :none, _NO_TYPES)
@@ -14991,8 +14519,6 @@ const SplineTransformer = Estimator{:SplineTransformer}
 _model_file(::Type{Estimator{:SplineTransformer}}) = false
 _param_types(::Type{Estimator{:SplineTransformer}}) = _T_SplineTransformer
 _param_names(::Type{Estimator{:SplineTransformer}}) = ("n_knots", "degree", "knots", "extrapolation", "include_bias", "order", "handle_missing", "sparse_output", "device")
-const _A_SplineTransformer = Dict{String,Tuple{Int64,Int64}}("numeric_mode_" => (0, -1), "n_features_in_" => (0, -1), "n_features_out_" => (0, -1), "bsplines_" => (-1, -1))
-_attributes(::Type{Estimator{:SplineTransformer}}) = _A_SplineTransformer
 _attribute_names(::Type{Estimator{:SplineTransformer}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("n_features_out_"), Symbol("bsplines_"))
 _methods(::Type{Estimator{:SplineTransformer}}) = ("fit", "transform", "fit_transform")
 const _M_SplineTransformer_fit = _Method("SplineTransformer", "fit", :none, _NO_TYPES)
@@ -15034,8 +14560,6 @@ const OrdinalEncoder = Estimator{:OrdinalEncoder}
 _model_file(::Type{Estimator{:OrdinalEncoder}}) = false
 _param_types(::Type{Estimator{:OrdinalEncoder}}) = _T_OrdinalEncoder
 _param_names(::Type{Estimator{:OrdinalEncoder}}) = ("categories", "dtype", "handle_unknown", "unknown_value", "encoded_missing_value", "min_frequency", "max_categories", "device")
-const _A_OrdinalEncoder = Dict{String,Tuple{Int64,Int64}}("numeric_mode_" => (0, -1), "n_features_in_" => (0, -1), "categories_" => (-1, -1))
-_attributes(::Type{Estimator{:OrdinalEncoder}}) = _A_OrdinalEncoder
 _attribute_names(::Type{Estimator{:OrdinalEncoder}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("categories_"))
 _methods(::Type{Estimator{:OrdinalEncoder}}) = ("fit", "transform", "fit_transform", "inverse_transform")
 const _M_OrdinalEncoder_fit = _Method("OrdinalEncoder", "fit", :none, _NO_TYPES)
@@ -15079,11 +14603,8 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const OneHotEncoder = Estimator{:OneHotEncoder}
 (::Type{Estimator{:OneHotEncoder}})(; categories = _UNSET, drop = _UNSET, sparse_output = _UNSET, dtype = _UNSET, handle_unknown = _UNSET, min_frequency = _UNSET, max_categories = _UNSET, feature_name_combiner = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:OneHotEncoder}, (categories = categories, drop = drop, sparse_output = sparse_output, dtype = dtype, handle_unknown = handle_unknown, min_frequency = min_frequency, max_categories = max_categories, feature_name_combiner = feature_name_combiner, device = device), kwargs)
 _model_file(::Type{Estimator{:OneHotEncoder}}) = false
-_answers(::Type{Estimator{:OneHotEncoder}}) = Dict{String,Tuple}("drop_idx_" => (:none_sentinel, Int64(-1)))
 _param_types(::Type{Estimator{:OneHotEncoder}}) = _T_OneHotEncoder
 _param_names(::Type{Estimator{:OneHotEncoder}}) = ("categories", "drop", "sparse_output", "dtype", "handle_unknown", "min_frequency", "max_categories", "feature_name_combiner", "device")
-const _A_OneHotEncoder = Dict{String,Tuple{Int64,Int64}}("numeric_mode_" => (0, -1), "n_features_in_" => (0, -1), "categories_" => (-1, -1), "drop_idx_" => (1, -1))
-_attributes(::Type{Estimator{:OneHotEncoder}}) = _A_OneHotEncoder
 _attribute_names(::Type{Estimator{:OneHotEncoder}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("categories_"), Symbol("drop_idx_"))
 _methods(::Type{Estimator{:OneHotEncoder}}) = ("fit", "transform", "fit_transform", "inverse_transform")
 const _M_OneHotEncoder_fit = _Method("OneHotEncoder", "fit", :none, _NO_TYPES)
@@ -15130,8 +14651,6 @@ const TargetEncoder = Estimator{:TargetEncoder}
 _model_file(::Type{Estimator{:TargetEncoder}}) = false
 _param_types(::Type{Estimator{:TargetEncoder}}) = _T_TargetEncoder
 _param_names(::Type{Estimator{:TargetEncoder}}) = ("categories", "target_type", "smooth", "cv", "shuffle", "random_state", "device")
-const _A_TargetEncoder = Dict{String,Tuple{Int64,Int64}}("numeric_mode_" => (0, -1), "n_features_in_" => (0, -1), "classes_" => (1, -1), "target_type_" => (0, -1), "target_mean_" => (1, -1), "categories_" => (-1, -1), "encodings_" => (-1, -1))
-_attributes(::Type{Estimator{:TargetEncoder}}) = _A_TargetEncoder
 _attribute_names(::Type{Estimator{:TargetEncoder}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("classes_"), Symbol("target_type_"), Symbol("target_mean_"), Symbol("categories_"), Symbol("encodings_"))
 _methods(::Type{Estimator{:TargetEncoder}}) = ("fit", "transform", "fit_transform")
 const _M_TargetEncoder_fit = _Method("TargetEncoder", "fit", :none, _NO_TYPES)
@@ -15164,8 +14683,6 @@ const Log1pTransformer = Estimator{:Log1pTransformer}
 (::Type{Estimator{:Log1pTransformer}})(; base = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Log1pTransformer}, (base = base, device = device), kwargs)
 _model_file(::Type{Estimator{:Log1pTransformer}}) = false
 _param_names(::Type{Estimator{:Log1pTransformer}}) = ("base", "device")
-const _A_Log1pTransformer = Dict{String,Tuple{Int64,Int64}}("numeric_mode_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:Log1pTransformer}}) = _A_Log1pTransformer
 _attribute_names(::Type{Estimator{:Log1pTransformer}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:Log1pTransformer}}) = ("fit", "transform", "fit_transform")
 const _M_Log1pTransformer_fit = _Method("Log1pTransformer", "fit", :none, _NO_TYPES; sparse_out = true)
@@ -15198,8 +14715,6 @@ const ArcsinhTransformer = Estimator{:ArcsinhTransformer}
 (::Type{Estimator{:ArcsinhTransformer}})(; cofactor = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ArcsinhTransformer}, (cofactor = cofactor, device = device), kwargs)
 _model_file(::Type{Estimator{:ArcsinhTransformer}}) = false
 _param_names(::Type{Estimator{:ArcsinhTransformer}}) = ("cofactor", "device")
-const _A_ArcsinhTransformer = Dict{String,Tuple{Int64,Int64}}("numeric_mode_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:ArcsinhTransformer}}) = _A_ArcsinhTransformer
 _attribute_names(::Type{Estimator{:ArcsinhTransformer}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:ArcsinhTransformer}}) = ("fit", "transform", "fit_transform", "inverse_transform")
 const _M_ArcsinhTransformer_fit = _Method("ArcsinhTransformer", "fit", :none, _NO_TYPES; sparse_out = true)
@@ -15242,8 +14757,6 @@ _position_params(::Type{Estimator{:TotalCountNormalizer}}) = ("columns",)
 _model_file(::Type{Estimator{:TotalCountNormalizer}}) = false
 _param_types(::Type{Estimator{:TotalCountNormalizer}}) = _T_TotalCountNormalizer
 _param_names(::Type{Estimator{:TotalCountNormalizer}}) = ("target_sum", "columns", "exclude_highly_expressed", "max_fraction", "device")
-const _A_TotalCountNormalizer = Dict{String,Tuple{Int64,Int64}}("numeric_mode_" => (0, -1), "n_features_in_" => (0, -1), "target_sum_" => (0, -1), "excluded_" => (1, -1))
-_attributes(::Type{Estimator{:TotalCountNormalizer}}) = _A_TotalCountNormalizer
 _attribute_names(::Type{Estimator{:TotalCountNormalizer}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("target_sum_"), Symbol("excluded_"))
 _methods(::Type{Estimator{:TotalCountNormalizer}}) = ("fit", "transform", "fit_transform")
 const _M_TotalCountNormalizer_fit = _Method("TotalCountNormalizer", "fit", :none, _NO_TYPES; sparse_out = true)
@@ -15282,8 +14795,6 @@ const ClippedStandardScaler = Estimator{:ClippedStandardScaler}
 (::Type{Estimator{:ClippedStandardScaler}})(; zero_center = _UNSET, max_value = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ClippedStandardScaler}, (zero_center = zero_center, max_value = max_value, device = device), kwargs)
 _model_file(::Type{Estimator{:ClippedStandardScaler}}) = false
 _param_names(::Type{Estimator{:ClippedStandardScaler}}) = ("zero_center", "max_value", "device")
-const _A_ClippedStandardScaler = Dict{String,Tuple{Int64,Int64}}("numeric_mode_" => (0, -1), "n_features_in_" => (0, -1), "n_samples_seen_" => (0, -1), "mean_" => (1, -1), "scale_" => (1, -1), "std_" => (1, -1), "var_" => (1, -1))
-_attributes(::Type{Estimator{:ClippedStandardScaler}}) = _A_ClippedStandardScaler
 _attribute_names(::Type{Estimator{:ClippedStandardScaler}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("n_samples_seen_"), Symbol("mean_"), Symbol("scale_"), Symbol("std_"), Symbol("var_"))
 _methods(::Type{Estimator{:ClippedStandardScaler}}) = ("fit", "transform", "fit_transform")
 const _M_ClippedStandardScaler_fit = _Method("ClippedStandardScaler", "fit", :none, _NO_TYPES; sparse_out = true)
@@ -15320,8 +14831,6 @@ const RegressOut = Estimator{:RegressOut}
 (::Type{Estimator{:RegressOut}})(; device = _UNSET, kwargs...) = _construct(Estimator{:RegressOut}, (device = device,), kwargs)
 _model_file(::Type{Estimator{:RegressOut}}) = false
 _param_names(::Type{Estimator{:RegressOut}}) = ("device",)
-const _A_RegressOut = Dict{String,Tuple{Int64,Int64}}("numeric_mode_" => (0, -1), "n_features_in_" => (0, -1), "n_covariates_" => (0, -1), "covariate_mean_" => (1, -1), "covariate_scale_" => (1, -1), "mean_" => (1, -1), "coef_" => (2, -1))
-_attributes(::Type{Estimator{:RegressOut}}) = _A_RegressOut
 _attribute_names(::Type{Estimator{:RegressOut}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("n_covariates_"), Symbol("covariate_mean_"), Symbol("covariate_scale_"), Symbol("mean_"), Symbol("coef_"))
 _methods(::Type{Estimator{:RegressOut}}) = ("fit", "transform", "fit_transform")
 const _M_RegressOut_fit = _Method("RegressOut", "fit", :none, _NO_TYPES)
@@ -15370,8 +14879,6 @@ const HighlyVariableGenes = Estimator{:HighlyVariableGenes}
 (::Type{Estimator{:HighlyVariableGenes}})(; flavor = _UNSET, n_top_genes = _UNSET, min_mean = _UNSET, max_mean = _UNSET, min_disp = _UNSET, max_disp = _UNSET, span = _UNSET, n_bins = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:HighlyVariableGenes}, (flavor = flavor, n_top_genes = n_top_genes, min_mean = min_mean, max_mean = max_mean, min_disp = min_disp, max_disp = max_disp, span = span, n_bins = n_bins, device = device), kwargs)
 _model_file(::Type{Estimator{:HighlyVariableGenes}}) = false
 _param_names(::Type{Estimator{:HighlyVariableGenes}}) = ("flavor", "n_top_genes", "min_mean", "max_mean", "min_disp", "max_disp", "span", "n_bins", "device")
-const _A_HighlyVariableGenes = Dict{String,Tuple{Int64,Int64}}("numeric_mode_" => (0, -1), "n_features_in_" => (0, -1), "n_highly_variable_" => (0, -1), "means_" => (1, -1), "dispersions_" => (1, -1), "dispersions_norm_" => (1, -1), "variances_" => (1, -1), "variances_norm_" => (1, -1), "highly_variable_rank_" => (1, -1), "highly_variable_" => (1, 2), "highly_variable_nbatches_" => (1, 2))
-_attributes(::Type{Estimator{:HighlyVariableGenes}}) = _A_HighlyVariableGenes
 _attribute_names(::Type{Estimator{:HighlyVariableGenes}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("n_highly_variable_"), Symbol("means_"), Symbol("dispersions_"), Symbol("dispersions_norm_"), Symbol("variances_"), Symbol("variances_norm_"), Symbol("highly_variable_rank_"), Symbol("highly_variable_"), Symbol("highly_variable_nbatches_"))
 _methods(::Type{Estimator{:HighlyVariableGenes}}) = ("fit", "transform", "fit_transform")
 const _M_HighlyVariableGenes_fit = _Method("HighlyVariableGenes", "fit", :none, _NO_TYPES)
@@ -15403,8 +14910,6 @@ const LabelEncoder = Estimator{:LabelEncoder}
 (::Type{Estimator{:LabelEncoder}})(; device = _UNSET, kwargs...) = _construct(Estimator{:LabelEncoder}, (device = device,), kwargs)
 _model_file(::Type{Estimator{:LabelEncoder}}) = false
 _param_names(::Type{Estimator{:LabelEncoder}}) = ("device",)
-const _A_LabelEncoder = Dict{String,Tuple{Int64,Int64}}("numeric_mode_" => (0, -1), "classes_" => (1, -1))
-_attributes(::Type{Estimator{:LabelEncoder}}) = _A_LabelEncoder
 _attribute_names(::Type{Estimator{:LabelEncoder}}) = (Symbol("numeric_mode_"), Symbol("classes_"))
 _methods(::Type{Estimator{:LabelEncoder}}) = ("fit", "transform", "fit_transform")
 const _M_LabelEncoder_fit = _Method("LabelEncoder", "fit", :none, _NO_TYPES)
@@ -15440,8 +14945,6 @@ const LabelBinarizer = Estimator{:LabelBinarizer}
 (::Type{Estimator{:LabelBinarizer}})(; neg_label = _UNSET, pos_label = _UNSET, sparse_output = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LabelBinarizer}, (neg_label = neg_label, pos_label = pos_label, sparse_output = sparse_output, device = device), kwargs)
 _model_file(::Type{Estimator{:LabelBinarizer}}) = false
 _param_names(::Type{Estimator{:LabelBinarizer}}) = ("neg_label", "pos_label", "sparse_output", "device")
-const _A_LabelBinarizer = Dict{String,Tuple{Int64,Int64}}("numeric_mode_" => (0, -1), "classes_" => (1, -1), "y_type_" => (0, -1))
-_attributes(::Type{Estimator{:LabelBinarizer}}) = _A_LabelBinarizer
 _attribute_names(::Type{Estimator{:LabelBinarizer}}) = (Symbol("numeric_mode_"), Symbol("classes_"), Symbol("y_type_"))
 _methods(::Type{Estimator{:LabelBinarizer}}) = ("fit", "transform", "fit_transform")
 const _M_LabelBinarizer_fit = _Method("LabelBinarizer", "fit", :none, _NO_TYPES)
@@ -15477,8 +14980,6 @@ const MultiLabelBinarizer = Estimator{:MultiLabelBinarizer}
 _model_file(::Type{Estimator{:MultiLabelBinarizer}}) = false
 _param_types(::Type{Estimator{:MultiLabelBinarizer}}) = _T_MultiLabelBinarizer
 _param_names(::Type{Estimator{:MultiLabelBinarizer}}) = ("classes", "sparse_output", "device")
-const _A_MultiLabelBinarizer = Dict{String,Tuple{Int64,Int64}}("numeric_mode_" => (0, -1), "classes_" => (1, -1))
-_attributes(::Type{Estimator{:MultiLabelBinarizer}}) = _A_MultiLabelBinarizer
 _attribute_names(::Type{Estimator{:MultiLabelBinarizer}}) = (Symbol("numeric_mode_"), Symbol("classes_"))
 _methods(::Type{Estimator{:MultiLabelBinarizer}}) = ("fit", "transform", "fit_transform", "inverse_transform")
 const _M_MultiLabelBinarizer_fit = _Method("MultiLabelBinarizer", "fit", :none, _NO_TYPES)
@@ -15536,8 +15037,6 @@ _positions(::Type{Estimator{:Scrublet}}) = ("doublet_parents_",)
 _model_file(::Type{Estimator{:Scrublet}}) = false
 _param_types(::Type{Estimator{:Scrublet}}) = _T_Scrublet
 _param_names(::Type{Estimator{:Scrublet}}) = ("sim_doublet_ratio", "n_neighbors", "expected_doublet_rate", "stdev_doublet_rate", "n_prin_comps", "gene_mask", "log_transform", "threshold", "random_state", "device")
-const _A_Scrublet = Dict{String,Tuple{Int64,Int64}}("numeric_mode_" => (0, -1), "n_features_in_" => (0, -1), "threshold_" => (0, -1), "detected_doublet_rate_" => (0, -1), "detectable_doublet_fraction_" => (0, -1), "overall_doublet_rate_" => (0, -1), "n_neighbors_" => (0, 3), "doublet_scores_" => (1, -1), "doublet_errors_" => (1, -1), "doublet_scores_sim_" => (1, -1), "doublet_errors_sim_" => (1, -1), "z_scores_" => (1, -1), "doublet_parents_" => (2, -1), "predicted_doublets_" => (1, 2))
-_attributes(::Type{Estimator{:Scrublet}}) = _A_Scrublet
 _attribute_names(::Type{Estimator{:Scrublet}}) = (Symbol("numeric_mode_"), Symbol("n_features_in_"), Symbol("threshold_"), Symbol("detected_doublet_rate_"), Symbol("detectable_doublet_fraction_"), Symbol("overall_doublet_rate_"), Symbol("n_neighbors_"), Symbol("doublet_scores_"), Symbol("doublet_errors_"), Symbol("doublet_scores_sim_"), Symbol("doublet_errors_sim_"), Symbol("z_scores_"), Symbol("doublet_parents_"), Symbol("predicted_doublets_"))
 _methods(::Type{Estimator{:Scrublet}}) = ("fit", "fit_predict")
 const _M_Scrublet_fit = _Method("Scrublet", "fit", :none, _NO_TYPES)
@@ -15565,8 +15064,6 @@ const RandomStream = Estimator{:RandomStream}
 (::Type{Estimator{:RandomStream}})(; seed = _UNSET, stream = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RandomStream}, (seed = seed, stream = stream, device = device), kwargs)
 _model_file(::Type{Estimator{:RandomStream}}) = false
 _param_names(::Type{Estimator{:RandomStream}}) = ("seed", "stream", "device")
-const _A_RandomStream = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:RandomStream}}) = _A_RandomStream
 _attribute_names(::Type{Estimator{:RandomStream}}) = ()
 _methods(::Type{Estimator{:RandomStream}}) = ("state_dict",)
 const _M_RandomStream_state_dict = _Method("RandomStream", "state_dict", :none, _NO_TYPES; call = :result, outputs = String["seed", "stream", "counter"])
@@ -15598,8 +15095,6 @@ const Sobol = Estimator{:Sobol}
 (::Type{Estimator{:Sobol}})(; d, scramble = _UNSET, bits = _UNSET, optimization = _UNSET, seed = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Sobol}, (d = d, scramble = scramble, bits = bits, optimization = optimization, seed = seed, device = device), kwargs)
 _model_file(::Type{Estimator{:Sobol}}) = false
 _param_names(::Type{Estimator{:Sobol}}) = ("d", "scramble", "bits", "optimization", "seed", "device")
-const _A_Sobol = Dict{String,Tuple{Int64,Int64}}("num_generated" => (0, 3))
-_attributes(::Type{Estimator{:Sobol}}) = _A_Sobol
 _attribute_names(::Type{Estimator{:Sobol}}) = (Symbol("num_generated"),)
 _methods(::Type{Estimator{:Sobol}}) = ("reset",)
 const _M_Sobol_reset = _Method("Sobol", "reset", :none, _NO_TYPES; call = :result, outputs = String["num_generated"])
@@ -15630,8 +15125,6 @@ const Halton = Estimator{:Halton}
 (::Type{Estimator{:Halton}})(; d, scramble = _UNSET, optimization = _UNSET, seed = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Halton}, (d = d, scramble = scramble, optimization = optimization, seed = seed, device = device), kwargs)
 _model_file(::Type{Estimator{:Halton}}) = false
 _param_names(::Type{Estimator{:Halton}}) = ("d", "scramble", "optimization", "seed", "device")
-const _A_Halton = Dict{String,Tuple{Int64,Int64}}("num_generated" => (0, 3))
-_attributes(::Type{Estimator{:Halton}}) = _A_Halton
 _attribute_names(::Type{Estimator{:Halton}}) = (Symbol("num_generated"),)
 _methods(::Type{Estimator{:Halton}}) = ("reset",)
 const _M_Halton_reset = _Method("Halton", "reset", :none, _NO_TYPES; call = :result, outputs = String["num_generated"])
@@ -15666,8 +15159,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const StandardScaler = Estimator{:StandardScaler}
 (::Type{Estimator{:StandardScaler}})(; copy = _UNSET, with_mean = _UNSET, with_std = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:StandardScaler}, (copy = copy, with_mean = with_mean, with_std = with_std, numeric_mode = numeric_mode, device = device), kwargs)
 _param_names(::Type{Estimator{:StandardScaler}}) = ("copy", "with_mean", "with_std", "numeric_mode", "device")
-const _A_StandardScaler = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "mean_" => (1, -1), "var_" => (1, -1), "scale_" => (1, -1), "n_samples_seen_" => (0, 3), "numeric_mode_" => (0, -1))
-_attributes(::Type{Estimator{:StandardScaler}}) = _A_StandardScaler
 _attribute_names(::Type{Estimator{:StandardScaler}}) = (Symbol("n_features_in_"), Symbol("mean_"), Symbol("var_"), Symbol("scale_"), Symbol("n_samples_seen_"), Symbol("numeric_mode_"))
 _methods(::Type{Estimator{:StandardScaler}}) = ("fit", "fit_transform", "partial_fit")
 const _M_StandardScaler_fit = _Method("StandardScaler", "fit", :none, _NO_TYPES)
@@ -15712,8 +15203,6 @@ const MinMaxScaler = Estimator{:MinMaxScaler}
 (::Type{Estimator{:MinMaxScaler}})(; feature_range = _UNSET, copy = _UNSET, clip = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:MinMaxScaler}, (feature_range = feature_range, copy = copy, clip = clip, numeric_mode = numeric_mode, device = device), kwargs)
 _param_types(::Type{Estimator{:MinMaxScaler}}) = _T_MinMaxScaler
 _param_names(::Type{Estimator{:MinMaxScaler}}) = ("feature_range", "copy", "clip", "numeric_mode", "device")
-const _A_MinMaxScaler = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "n_samples_seen_" => (0, -1), "data_min_" => (1, -1), "data_max_" => (1, -1), "data_range_" => (1, -1), "scale_" => (1, -1), "min_" => (1, -1), "clip_" => (0, -1), "feature_range_" => (1, -1), "numeric_mode_" => (0, -1))
-_attributes(::Type{Estimator{:MinMaxScaler}}) = _A_MinMaxScaler
 _attribute_names(::Type{Estimator{:MinMaxScaler}}) = (Symbol("n_features_in_"), Symbol("n_samples_seen_"), Symbol("data_min_"), Symbol("data_max_"), Symbol("data_range_"), Symbol("scale_"), Symbol("min_"), Symbol("clip_"), Symbol("feature_range_"), Symbol("numeric_mode_"))
 _methods(::Type{Estimator{:MinMaxScaler}}) = ("fit", "transform", "fit_transform", "inverse_transform", "partial_fit")
 const _M_MinMaxScaler_fit = _Method("MinMaxScaler", "fit", :none, _NO_TYPES)
@@ -15767,8 +15256,6 @@ const make_scorer = Estimator{:make_scorer}
 _model_file(::Type{Estimator{:make_scorer}}) = false
 _param_types(::Type{Estimator{:make_scorer}}) = _T_make_scorer
 _param_names(::Type{Estimator{:make_scorer}}) = ("score_func", "response_method", "greater_is_better", "average", "multi_class", "normalize", "k", "zero_division", "beta", "pos_label", "numeric_mode", "sample_weight", "labels", "multioutput", "alpha", "power", "force_finite", "scale_by_half", "adjusted", "weights", "replace_undefined_by")
-const _A_make_scorer = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:make_scorer}}) = _A_make_scorer
 _attribute_names(::Type{Estimator{:make_scorer}}) = ()
 _methods(::Type{Estimator{:make_scorer}}) = ()
 export make_scorer
@@ -15796,8 +15283,6 @@ const VarianceThreshold = Estimator{:VarianceThreshold}
 (::Type{Estimator{:VarianceThreshold}})(; threshold = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:VarianceThreshold}, (threshold = threshold, device = device), kwargs)
 _model_file(::Type{Estimator{:VarianceThreshold}}) = false
 _param_names(::Type{Estimator{:VarianceThreshold}}) = ("threshold", "device")
-const _A_VarianceThreshold = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "numeric_mode_" => (0, -1), "variances_" => (1, -1))
-_attributes(::Type{Estimator{:VarianceThreshold}}) = _A_VarianceThreshold
 _attribute_names(::Type{Estimator{:VarianceThreshold}}) = (Symbol("n_features_in_"), Symbol("numeric_mode_"), Symbol("variances_"))
 _methods(::Type{Estimator{:VarianceThreshold}}) = ("fit", "transform", "fit_transform")
 const _M_VarianceThreshold_fit = _Method("VarianceThreshold", "fit", :none, _NO_TYPES)
@@ -15833,8 +15318,6 @@ const SelectKBest = Estimator{:SelectKBest}
 (::Type{Estimator{:SelectKBest}})(; score_func = _UNSET, k = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SelectKBest}, (score_func = score_func, k = k, device = device), kwargs)
 _model_file(::Type{Estimator{:SelectKBest}}) = false
 _param_names(::Type{Estimator{:SelectKBest}}) = ("score_func", "k", "device")
-const _A_SelectKBest = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "numeric_mode_" => (0, -1), "scores_" => (1, -1), "pvalues_" => (1, -1))
-_attributes(::Type{Estimator{:SelectKBest}}) = _A_SelectKBest
 _attribute_names(::Type{Estimator{:SelectKBest}}) = (Symbol("n_features_in_"), Symbol("numeric_mode_"), Symbol("scores_"), Symbol("pvalues_"))
 _methods(::Type{Estimator{:SelectKBest}}) = ("fit", "transform", "fit_transform")
 const _M_SelectKBest_fit = _Method("SelectKBest", "fit", :none, _NO_TYPES)
@@ -15883,8 +15366,6 @@ const ParticleFilter = Estimator{:ParticleFilter}
 _model_file(::Type{Estimator{:ParticleFilter}}) = false
 _readings(::Type{Estimator{:ParticleFilter}}) = Dict{String,String}("model" => "estimator")
 _param_names(::Type{Estimator{:ParticleFilter}}) = ("model", "N", "resampling", "ESSrmin", "auxiliary", "store_history", "verbose", "qmc", "collect", "random_state", "device")
-const _A_ParticleFilter = Dict{String,Tuple{Int64,Int64}}("logLt_" => (1, -1), "logLts_" => (2, -1), "ESSs_" => (2, -1), "rs_flags_" => (2, -1), "means_" => (2, -1), "vars_" => (2, -1), "X_" => (2, -1), "lw_" => (2, -1))
-_attributes(::Type{Estimator{:ParticleFilter}}) = _A_ParticleFilter
 _attribute_names(::Type{Estimator{:ParticleFilter}}) = (Symbol("logLt_"), Symbol("logLts_"), Symbol("ESSs_"), Symbol("rs_flags_"), Symbol("means_"), Symbol("vars_"), Symbol("X_"), Symbol("lw_"))
 _methods(::Type{Estimator{:ParticleFilter}}) = ("filter",)
 const _M_ParticleFilter_filter = _Method("ParticleFilter", "filter", :none, _NO_TYPES)
@@ -15911,8 +15392,6 @@ const LinearGauss = Estimator{:LinearGauss}
 (::Type{Estimator{:LinearGauss}})(; sigmaX = _UNSET, sigmaY = _UNSET, rho = _UNSET, sigma0 = _UNSET, kwargs...) = _construct(Estimator{:LinearGauss}, (sigmaX = sigmaX, sigmaY = sigmaY, rho = rho, sigma0 = sigma0), kwargs)
 _model_file(::Type{Estimator{:LinearGauss}}) = false
 _param_names(::Type{Estimator{:LinearGauss}}) = ("sigmaX", "sigmaY", "rho", "sigma0")
-const _A_LinearGauss = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:LinearGauss}}) = _A_LinearGauss
 _attribute_names(::Type{Estimator{:LinearGauss}}) = ()
 _methods(::Type{Estimator{:LinearGauss}}) = ()
 export LinearGauss
@@ -15941,8 +15420,6 @@ const MVLinearGauss = Estimator{:MVLinearGauss}
 _model_file(::Type{Estimator{:MVLinearGauss}}) = false
 _param_types(::Type{Estimator{:MVLinearGauss}}) = _T_MVLinearGauss
 _param_names(::Type{Estimator{:MVLinearGauss}}) = ("F", "G", "covX", "covY", "mu0", "cov0")
-const _A_MVLinearGauss = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:MVLinearGauss}}) = _A_MVLinearGauss
 _attribute_names(::Type{Estimator{:MVLinearGauss}}) = ()
 _methods(::Type{Estimator{:MVLinearGauss}}) = ()
 export MVLinearGauss
@@ -15966,8 +15443,6 @@ const StochVol = Estimator{:StochVol}
 (::Type{Estimator{:StochVol}})(; mu = _UNSET, rho = _UNSET, sigma = _UNSET, kwargs...) = _construct(Estimator{:StochVol}, (mu = mu, rho = rho, sigma = sigma), kwargs)
 _model_file(::Type{Estimator{:StochVol}}) = false
 _param_names(::Type{Estimator{:StochVol}}) = ("mu", "rho", "sigma")
-const _A_StochVol = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:StochVol}}) = _A_StochVol
 _attribute_names(::Type{Estimator{:StochVol}}) = ()
 _methods(::Type{Estimator{:StochVol}}) = ()
 export StochVol
@@ -15996,8 +15471,6 @@ const BearingsOnly = Estimator{:BearingsOnly}
 _model_file(::Type{Estimator{:BearingsOnly}}) = false
 _param_types(::Type{Estimator{:BearingsOnly}}) = _T_BearingsOnly
 _param_names(::Type{Estimator{:BearingsOnly}}) = ("sigmaX", "sigmaY", "dt", "x0", "sigma0", "sensor")
-const _A_BearingsOnly = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:BearingsOnly}}) = _A_BearingsOnly
 _attribute_names(::Type{Estimator{:BearingsOnly}}) = ()
 _methods(::Type{Estimator{:BearingsOnly}}) = ()
 export BearingsOnly
@@ -16025,8 +15498,6 @@ _model_file(::Type{Estimator{:UserStateSpace}}) = false
 _param_types(::Type{Estimator{:UserStateSpace}}) = _T_UserStateSpace
 _readings(::Type{Estimator{:UserStateSpace}}) = Dict{String,String}("transition" => "program", "observation" => "program")
 _param_names(::Type{Estimator{:UserStateSpace}}) = ("transition", "observation", "mu0", "cov0")
-const _A_UserStateSpace = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:UserStateSpace}}) = _A_UserStateSpace
 _attribute_names(::Type{Estimator{:UserStateSpace}}) = ()
 _methods(::Type{Estimator{:UserStateSpace}}) = ()
 export UserStateSpace
@@ -16086,8 +15557,6 @@ _model_file(::Type{Estimator{:LSTMRegressor}}) = false
 _param_types(::Type{Estimator{:LSTMRegressor}}) = _T_LSTMRegressor
 _readings(::Type{Estimator{:LSTMRegressor}}) = Dict{String,String}("lr_schedule" => "hook")
 _param_names(::Type{Estimator{:LSTMRegressor}}) = ("hidden_size", "num_layers", "optimizer", "learning_rate", "batch_size", "max_epochs", "shuffle", "random_state", "optimizer_options", "nonlinearity", "numeric_mode", "predict_chunk", "lr_schedule", "output", "bidirectional", "dropout", "bias", "clip_grad_norm", "class_weight", "early_stopping", "validation_fraction", "n_iter_no_change", "tol", "warm_start", "device")
-const _A_LSTMRegressor = Dict{String,Tuple{Int64,Int64}}("n_iter_" => (0, -1), "n_timesteps_" => (0, -1), "params_" => (1, -1), "loss_curve_" => (1, -1), "validation_loss_" => (1, -1), "best_epoch_" => (0, 3), "fit_loop_" => (1, -1), "n_outputs_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:LSTMRegressor}}) = _A_LSTMRegressor
 _attribute_names(::Type{Estimator{:LSTMRegressor}}) = (Symbol("n_iter_"), Symbol("n_timesteps_"), Symbol("params_"), Symbol("loss_curve_"), Symbol("validation_loss_"), Symbol("best_epoch_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LSTMRegressor}}) = ("fit", "partial_fit", "state_dict")
 const _M_LSTMRegressor_fit = _Method("LSTMRegressor", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "validation_data", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
@@ -16154,8 +15623,6 @@ _model_file(::Type{Estimator{:LSTMClassifier}}) = false
 _param_types(::Type{Estimator{:LSTMClassifier}}) = _T_LSTMClassifier
 _readings(::Type{Estimator{:LSTMClassifier}}) = Dict{String,String}("lr_schedule" => "hook")
 _param_names(::Type{Estimator{:LSTMClassifier}}) = ("hidden_size", "num_layers", "optimizer", "learning_rate", "batch_size", "max_epochs", "shuffle", "random_state", "optimizer_options", "nonlinearity", "numeric_mode", "predict_chunk", "lr_schedule", "output", "bidirectional", "dropout", "bias", "clip_grad_norm", "class_weight", "early_stopping", "validation_fraction", "n_iter_no_change", "tol", "warm_start", "device")
-const _A_LSTMClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_iter_" => (0, -1), "n_timesteps_" => (0, -1), "params_" => (1, -1), "loss_curve_" => (1, -1), "validation_loss_" => (1, -1), "best_epoch_" => (0, 3), "fit_loop_" => (1, -1), "n_outputs_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:LSTMClassifier}}) = _A_LSTMClassifier
 _attribute_names(::Type{Estimator{:LSTMClassifier}}) = (Symbol("classes_"), Symbol("n_iter_"), Symbol("n_timesteps_"), Symbol("params_"), Symbol("loss_curve_"), Symbol("validation_loss_"), Symbol("best_epoch_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LSTMClassifier}}) = ("fit", "partial_fit", "state_dict")
 const _M_LSTMClassifier_fit = _Method("LSTMClassifier", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "validation_data", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
@@ -16221,8 +15688,6 @@ _model_file(::Type{Estimator{:GRURegressor}}) = false
 _param_types(::Type{Estimator{:GRURegressor}}) = _T_GRURegressor
 _readings(::Type{Estimator{:GRURegressor}}) = Dict{String,String}("lr_schedule" => "hook")
 _param_names(::Type{Estimator{:GRURegressor}}) = ("hidden_size", "num_layers", "optimizer", "learning_rate", "batch_size", "max_epochs", "shuffle", "random_state", "optimizer_options", "nonlinearity", "numeric_mode", "predict_chunk", "lr_schedule", "output", "bidirectional", "dropout", "bias", "clip_grad_norm", "class_weight", "early_stopping", "validation_fraction", "n_iter_no_change", "tol", "warm_start", "device")
-const _A_GRURegressor = Dict{String,Tuple{Int64,Int64}}("n_iter_" => (0, -1), "n_timesteps_" => (0, -1), "params_" => (1, -1), "loss_curve_" => (1, -1), "validation_loss_" => (1, -1), "best_epoch_" => (0, 3), "fit_loop_" => (1, -1), "n_outputs_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:GRURegressor}}) = _A_GRURegressor
 _attribute_names(::Type{Estimator{:GRURegressor}}) = (Symbol("n_iter_"), Symbol("n_timesteps_"), Symbol("params_"), Symbol("loss_curve_"), Symbol("validation_loss_"), Symbol("best_epoch_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:GRURegressor}}) = ("fit", "partial_fit", "state_dict")
 const _M_GRURegressor_fit = _Method("GRURegressor", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "validation_data", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
@@ -16289,8 +15754,6 @@ _model_file(::Type{Estimator{:GRUClassifier}}) = false
 _param_types(::Type{Estimator{:GRUClassifier}}) = _T_GRUClassifier
 _readings(::Type{Estimator{:GRUClassifier}}) = Dict{String,String}("lr_schedule" => "hook")
 _param_names(::Type{Estimator{:GRUClassifier}}) = ("hidden_size", "num_layers", "optimizer", "learning_rate", "batch_size", "max_epochs", "shuffle", "random_state", "optimizer_options", "nonlinearity", "numeric_mode", "predict_chunk", "lr_schedule", "output", "bidirectional", "dropout", "bias", "clip_grad_norm", "class_weight", "early_stopping", "validation_fraction", "n_iter_no_change", "tol", "warm_start", "device")
-const _A_GRUClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_iter_" => (0, -1), "n_timesteps_" => (0, -1), "params_" => (1, -1), "loss_curve_" => (1, -1), "validation_loss_" => (1, -1), "best_epoch_" => (0, 3), "fit_loop_" => (1, -1), "n_outputs_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:GRUClassifier}}) = _A_GRUClassifier
 _attribute_names(::Type{Estimator{:GRUClassifier}}) = (Symbol("classes_"), Symbol("n_iter_"), Symbol("n_timesteps_"), Symbol("params_"), Symbol("loss_curve_"), Symbol("validation_loss_"), Symbol("best_epoch_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:GRUClassifier}}) = ("fit", "partial_fit", "state_dict")
 const _M_GRUClassifier_fit = _Method("GRUClassifier", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "validation_data", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
@@ -16356,8 +15819,6 @@ _model_file(::Type{Estimator{:RNNRegressor}}) = false
 _param_types(::Type{Estimator{:RNNRegressor}}) = _T_RNNRegressor
 _readings(::Type{Estimator{:RNNRegressor}}) = Dict{String,String}("lr_schedule" => "hook")
 _param_names(::Type{Estimator{:RNNRegressor}}) = ("hidden_size", "num_layers", "optimizer", "learning_rate", "batch_size", "max_epochs", "shuffle", "random_state", "optimizer_options", "nonlinearity", "numeric_mode", "predict_chunk", "lr_schedule", "output", "bidirectional", "dropout", "bias", "clip_grad_norm", "class_weight", "early_stopping", "validation_fraction", "n_iter_no_change", "tol", "warm_start", "device")
-const _A_RNNRegressor = Dict{String,Tuple{Int64,Int64}}("n_iter_" => (0, -1), "n_timesteps_" => (0, -1), "params_" => (1, -1), "loss_curve_" => (1, -1), "validation_loss_" => (1, -1), "best_epoch_" => (0, 3), "fit_loop_" => (1, -1), "n_outputs_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:RNNRegressor}}) = _A_RNNRegressor
 _attribute_names(::Type{Estimator{:RNNRegressor}}) = (Symbol("n_iter_"), Symbol("n_timesteps_"), Symbol("params_"), Symbol("loss_curve_"), Symbol("validation_loss_"), Symbol("best_epoch_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:RNNRegressor}}) = ("fit", "partial_fit", "state_dict")
 const _M_RNNRegressor_fit = _Method("RNNRegressor", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "validation_data", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
@@ -16424,8 +15885,6 @@ _model_file(::Type{Estimator{:RNNClassifier}}) = false
 _param_types(::Type{Estimator{:RNNClassifier}}) = _T_RNNClassifier
 _readings(::Type{Estimator{:RNNClassifier}}) = Dict{String,String}("lr_schedule" => "hook")
 _param_names(::Type{Estimator{:RNNClassifier}}) = ("hidden_size", "num_layers", "optimizer", "learning_rate", "batch_size", "max_epochs", "shuffle", "random_state", "optimizer_options", "nonlinearity", "numeric_mode", "predict_chunk", "lr_schedule", "output", "bidirectional", "dropout", "bias", "clip_grad_norm", "class_weight", "early_stopping", "validation_fraction", "n_iter_no_change", "tol", "warm_start", "device")
-const _A_RNNClassifier = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "n_iter_" => (0, -1), "n_timesteps_" => (0, -1), "params_" => (1, -1), "loss_curve_" => (1, -1), "validation_loss_" => (1, -1), "best_epoch_" => (0, 3), "fit_loop_" => (1, -1), "n_outputs_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:RNNClassifier}}) = _A_RNNClassifier
 _attribute_names(::Type{Estimator{:RNNClassifier}}) = (Symbol("classes_"), Symbol("n_iter_"), Symbol("n_timesteps_"), Symbol("params_"), Symbol("loss_curve_"), Symbol("validation_loss_"), Symbol("best_epoch_"), Symbol("fit_loop_"), Symbol("n_outputs_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:RNNClassifier}}) = ("fit", "partial_fit", "state_dict")
 const _M_RNNClassifier_fit = _Method("RNNClassifier", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "validation_data", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,String,Bool}[("fit", :self, "", "", false)], :core, false, Dict{String,String}()))
@@ -16486,8 +15945,6 @@ const SGDClassifier = Estimator{:SGDClassifier}
 _model_file(::Type{Estimator{:SGDClassifier}}) = false
 _param_types(::Type{Estimator{:SGDClassifier}}) = _T_SGDClassifier
 _param_names(::Type{Estimator{:SGDClassifier}}) = ("loss", "penalty", "alpha", "l1_ratio", "fit_intercept", "max_iter", "tol", "shuffle", "epsilon", "random_state", "learning_rate", "eta0", "power_t", "early_stopping", "n_iter_no_change", "class_weight", "average", "warm_start", "batch_size", "verbose", "n_jobs", "numeric_mode", "device")
-const _A_SGDClassifier = Dict{String,Tuple{Int64,Int64}}("coef_" => (2, -1), "intercept_" => (1, -1), "n_iter_" => (0, -1), "t_" => (0, -1), "fit_loop_" => (1, -1), "classes_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:SGDClassifier}}) = _A_SGDClassifier
 _attribute_names(::Type{Estimator{:SGDClassifier}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("t_"), Symbol("fit_loop_"), Symbol("classes_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SGDClassifier}}) = ("fit", "decision_function", "predict", "predict_proba", "score")
 const _M_SGDClassifier_fit = _Method("SGDClassifier", "fit", :none, _NO_TYPES)
@@ -16547,8 +16004,6 @@ const SGDRegressor = Estimator{:SGDRegressor}
 (::Type{Estimator{:SGDRegressor}})(; loss = _UNSET, penalty = _UNSET, alpha = _UNSET, l1_ratio = _UNSET, fit_intercept = _UNSET, max_iter = _UNSET, tol = _UNSET, shuffle = _UNSET, epsilon = _UNSET, random_state = _UNSET, learning_rate = _UNSET, eta0 = _UNSET, power_t = _UNSET, early_stopping = _UNSET, n_iter_no_change = _UNSET, average = _UNSET, warm_start = _UNSET, batch_size = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SGDRegressor}, (loss = loss, penalty = penalty, alpha = alpha, l1_ratio = l1_ratio, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, shuffle = shuffle, epsilon = epsilon, random_state = random_state, learning_rate = learning_rate, eta0 = eta0, power_t = power_t, early_stopping = early_stopping, n_iter_no_change = n_iter_no_change, average = average, warm_start = warm_start, batch_size = batch_size, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:SGDRegressor}}) = false
 _param_names(::Type{Estimator{:SGDRegressor}}) = ("loss", "penalty", "alpha", "l1_ratio", "fit_intercept", "max_iter", "tol", "shuffle", "epsilon", "random_state", "learning_rate", "eta0", "power_t", "early_stopping", "n_iter_no_change", "average", "warm_start", "batch_size", "verbose", "numeric_mode", "device")
-const _A_SGDRegressor = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (1, -1), "n_iter_" => (0, -1), "t_" => (0, -1), "fit_loop_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:SGDRegressor}}) = _A_SGDRegressor
 _attribute_names(::Type{Estimator{:SGDRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("t_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SGDRegressor}}) = ("fit", "predict", "score")
 const _M_SGDRegressor_fit = _Method("SGDRegressor", "fit", :none, _NO_TYPES)
@@ -16605,8 +16060,6 @@ const Perceptron = Estimator{:Perceptron}
 _model_file(::Type{Estimator{:Perceptron}}) = false
 _param_types(::Type{Estimator{:Perceptron}}) = _T_Perceptron
 _param_names(::Type{Estimator{:Perceptron}}) = ("penalty", "alpha", "l1_ratio", "fit_intercept", "max_iter", "tol", "shuffle", "verbose", "eta0", "n_jobs", "random_state", "early_stopping", "validation_fraction", "n_iter_no_change", "class_weight", "warm_start", "batch_size", "numeric_mode", "device")
-const _A_Perceptron = Dict{String,Tuple{Int64,Int64}}("coef_" => (2, -1), "intercept_" => (1, -1), "n_iter_" => (0, -1), "t_" => (0, -1), "fit_loop_" => (1, -1), "classes_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:Perceptron}}) = _A_Perceptron
 _attribute_names(::Type{Estimator{:Perceptron}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("t_"), Symbol("fit_loop_"), Symbol("classes_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:Perceptron}}) = ("fit", "decision_function", "predict", "score")
 const _M_Perceptron_fit = _Method("Perceptron", "fit", :none, _NO_TYPES)
@@ -16664,8 +16117,6 @@ const PassiveAggressiveClassifier = Estimator{:PassiveAggressiveClassifier}
 _model_file(::Type{Estimator{:PassiveAggressiveClassifier}}) = false
 _param_types(::Type{Estimator{:PassiveAggressiveClassifier}}) = _T_PassiveAggressiveClassifier
 _param_names(::Type{Estimator{:PassiveAggressiveClassifier}}) = ("C", "fit_intercept", "max_iter", "tol", "early_stopping", "validation_fraction", "n_iter_no_change", "shuffle", "verbose", "loss", "n_jobs", "random_state", "warm_start", "class_weight", "average", "batch_size", "numeric_mode", "device")
-const _A_PassiveAggressiveClassifier = Dict{String,Tuple{Int64,Int64}}("coef_" => (2, -1), "intercept_" => (1, -1), "n_iter_" => (0, -1), "t_" => (0, -1), "fit_loop_" => (1, -1), "classes_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:PassiveAggressiveClassifier}}) = _A_PassiveAggressiveClassifier
 _attribute_names(::Type{Estimator{:PassiveAggressiveClassifier}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("t_"), Symbol("fit_loop_"), Symbol("classes_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:PassiveAggressiveClassifier}}) = ("fit", "decision_function", "predict", "score")
 const _M_PassiveAggressiveClassifier_fit = _Method("PassiveAggressiveClassifier", "fit", :none, _NO_TYPES)
@@ -16719,8 +16170,6 @@ const PassiveAggressiveRegressor = Estimator{:PassiveAggressiveRegressor}
 (::Type{Estimator{:PassiveAggressiveRegressor}})(; C = _UNSET, fit_intercept = _UNSET, max_iter = _UNSET, tol = _UNSET, early_stopping = _UNSET, validation_fraction = _UNSET, n_iter_no_change = _UNSET, shuffle = _UNSET, verbose = _UNSET, loss = _UNSET, epsilon = _UNSET, random_state = _UNSET, warm_start = _UNSET, average = _UNSET, batch_size = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:PassiveAggressiveRegressor}, (C = C, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, early_stopping = early_stopping, validation_fraction = validation_fraction, n_iter_no_change = n_iter_no_change, shuffle = shuffle, verbose = verbose, loss = loss, epsilon = epsilon, random_state = random_state, warm_start = warm_start, average = average, batch_size = batch_size, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:PassiveAggressiveRegressor}}) = false
 _param_names(::Type{Estimator{:PassiveAggressiveRegressor}}) = ("C", "fit_intercept", "max_iter", "tol", "early_stopping", "validation_fraction", "n_iter_no_change", "shuffle", "verbose", "loss", "epsilon", "random_state", "warm_start", "average", "batch_size", "numeric_mode", "device")
-const _A_PassiveAggressiveRegressor = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (1, -1), "n_iter_" => (0, -1), "t_" => (0, -1), "fit_loop_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:PassiveAggressiveRegressor}}) = _A_PassiveAggressiveRegressor
 _attribute_names(::Type{Estimator{:PassiveAggressiveRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("t_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:PassiveAggressiveRegressor}}) = ("fit", "predict", "score")
 const _M_PassiveAggressiveRegressor_fit = _Method("PassiveAggressiveRegressor", "fit", :none, _NO_TYPES)
@@ -16769,8 +16218,6 @@ const SGDOneClassSVM = Estimator{:SGDOneClassSVM}
 (::Type{Estimator{:SGDOneClassSVM}})(; nu = _UNSET, fit_intercept = _UNSET, max_iter = _UNSET, tol = _UNSET, shuffle = _UNSET, verbose = _UNSET, random_state = _UNSET, learning_rate = _UNSET, eta0 = _UNSET, power_t = _UNSET, warm_start = _UNSET, average = _UNSET, batch_size = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:SGDOneClassSVM}, (nu = nu, fit_intercept = fit_intercept, max_iter = max_iter, tol = tol, shuffle = shuffle, verbose = verbose, random_state = random_state, learning_rate = learning_rate, eta0 = eta0, power_t = power_t, warm_start = warm_start, average = average, batch_size = batch_size, numeric_mode = numeric_mode), kwargs)
 _model_file(::Type{Estimator{:SGDOneClassSVM}}) = false
 _param_names(::Type{Estimator{:SGDOneClassSVM}}) = ("nu", "fit_intercept", "max_iter", "tol", "shuffle", "verbose", "random_state", "learning_rate", "eta0", "power_t", "warm_start", "average", "batch_size", "numeric_mode")
-const _A_SGDOneClassSVM = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "offset_" => (1, -1), "n_iter_" => (0, -1), "t_" => (0, -1), "fit_loop_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:SGDOneClassSVM}}) = _A_SGDOneClassSVM
 _attribute_names(::Type{Estimator{:SGDOneClassSVM}}) = (Symbol("coef_"), Symbol("offset_"), Symbol("n_iter_"), Symbol("t_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SGDOneClassSVM}}) = ("fit", "decision_function", "score_samples", "predict")
 const _M_SGDOneClassSVM_fit = _Method("SGDOneClassSVM", "fit", :none, _NO_TYPES)
@@ -16808,8 +16255,6 @@ const Pelt = Estimator{:Pelt}
 (::Type{Estimator{:Pelt}})(; model = _UNSET, custom_cost = _UNSET, min_size = _UNSET, jump = _UNSET, params = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Pelt}, (model = model, custom_cost = custom_cost, min_size = min_size, jump = jump, params = params, device = device), kwargs)
 _model_file(::Type{Estimator{:Pelt}}) = false
 _param_names(::Type{Estimator{:Pelt}}) = ("model", "custom_cost", "min_size", "jump", "params", "device")
-const _A_Pelt = Dict{String,Tuple{Int64,Int64}}("_signal" => (2, -1))
-_attributes(::Type{Estimator{:Pelt}}) = _A_Pelt
 _attribute_names(::Type{Estimator{:Pelt}}) = (Symbol("_signal"),)
 _methods(::Type{Estimator{:Pelt}}) = ("fit",)
 const _M_Pelt_fit = _Method("Pelt", "fit", :none, _NO_TYPES; x_dtype = :given)
@@ -16841,11 +16286,9 @@ The model is made from `data` (a matrix, or a Vector for one signal) at construc
 """
 const WaveletPacket = Estimator{:WaveletPacket}
 (::Type{Estimator{:WaveletPacket}})(; wavelet, mode = _UNSET, maxlevel = _UNSET, axis = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:WaveletPacket}, (wavelet = wavelet, mode = mode, maxlevel = maxlevel, axis = axis, device = device), kwargs)
-(::Type{Estimator{:WaveletPacket}})(data; wavelet, mode = _UNSET, maxlevel = _UNSET, axis = _UNSET, device = _UNSET, kwargs...) = _fit!(_construct(Estimator{:WaveletPacket}, (wavelet = wavelet, mode = mode, maxlevel = maxlevel, axis = axis, device = device), kwargs), _M_WaveletPacket_fit, data isa AbstractVector ? reshape(data, 1, :) : data, nothing, nothing, NamedTuple())
+(::Type{Estimator{:WaveletPacket}})(data; wavelet, mode = _UNSET, maxlevel = _UNSET, axis = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:WaveletPacket}, (wavelet = wavelet, mode = mode, maxlevel = maxlevel, axis = axis, device = device), kwargs; x = data, fits = true)
 _model_file(::Type{Estimator{:WaveletPacket}}) = false
 _param_names(::Type{Estimator{:WaveletPacket}}) = ("wavelet", "mode", "maxlevel", "axis", "device")
-const _A_WaveletPacket = Dict{String,Tuple{Int64,Int64}}("maxlevel" => (0, 3), "data" => (2, -1))
-_attributes(::Type{Estimator{:WaveletPacket}}) = _A_WaveletPacket
 _attribute_names(::Type{Estimator{:WaveletPacket}}) = (Symbol("maxlevel"), Symbol("data"))
 _methods(::Type{Estimator{:WaveletPacket}}) = ("fit", "__getitem__")
 const _M_WaveletPacket_fit = _Method("WaveletPacket", "fit", :none, _NO_TYPES)
@@ -16895,8 +16338,6 @@ const SpectralClustering = Estimator{:SpectralClustering}
 (::Type{Estimator{:SpectralClustering}})(; n_clusters = _UNSET, n_components = _UNSET, random_state = _UNSET, n_neighbors = _UNSET, n_init = _UNSET, eigen_tol = _UNSET, affinity = _UNSET, assign_labels = _UNSET, eigen_solver = _UNSET, gamma = _UNSET, degree = _UNSET, coef0 = _UNSET, kernel_params = _UNSET, n_jobs = _UNSET, verbose = _UNSET, prediction_data = _UNSET, kwargs...) = _construct(Estimator{:SpectralClustering}, (n_clusters = n_clusters, n_components = n_components, random_state = random_state, n_neighbors = n_neighbors, n_init = n_init, eigen_tol = eigen_tol, affinity = affinity, assign_labels = assign_labels, eigen_solver = eigen_solver, gamma = gamma, degree = degree, coef0 = coef0, kernel_params = kernel_params, n_jobs = n_jobs, verbose = verbose, prediction_data = prediction_data), kwargs)
 _param_types(::Type{Estimator{:SpectralClustering}}) = _T_SpectralClustering
 _param_names(::Type{Estimator{:SpectralClustering}}) = ("n_clusters", "n_components", "random_state", "n_neighbors", "n_init", "eigen_tol", "affinity", "assign_labels", "eigen_solver", "gamma", "degree", "coef0", "kernel_params", "n_jobs", "verbose", "prediction_data")
-const _A_SpectralClustering = Dict{String,Tuple{Int64,Int64}}("labels_" => (1, -1), "embedding_" => (2, -1), "n_components_" => (0, 3), "n_iter_assign_" => (0, 3), "affinity_matrix_" => (2, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:SpectralClustering}}) = _A_SpectralClustering
 _attribute_names(::Type{Estimator{:SpectralClustering}}) = (Symbol("labels_"), Symbol("embedding_"), Symbol("n_components_"), Symbol("n_iter_assign_"), Symbol("affinity_matrix_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SpectralClustering}}) = ("fit", "fit_predict", "predict")
 const _M_SpectralClustering_fit = _Method("SpectralClustering", "fit", :none, _NO_TYPES)
@@ -16939,8 +16380,6 @@ const SpectralEmbedding = Estimator{:SpectralEmbedding}
 (::Type{Estimator{:SpectralEmbedding}})(; n_components = _UNSET, affinity = _UNSET, random_state = _UNSET, n_neighbors = _UNSET, gamma = _UNSET, eigen_solver = _UNSET, eigen_tol = _UNSET, n_jobs = _UNSET, verbose = _UNSET, kwargs...) = _construct(Estimator{:SpectralEmbedding}, (n_components = n_components, affinity = affinity, random_state = random_state, n_neighbors = n_neighbors, gamma = gamma, eigen_solver = eigen_solver, eigen_tol = eigen_tol, n_jobs = n_jobs, verbose = verbose), kwargs)
 _model_file(::Type{Estimator{:SpectralEmbedding}}) = false
 _param_names(::Type{Estimator{:SpectralEmbedding}}) = ("n_components", "affinity", "random_state", "n_neighbors", "gamma", "eigen_solver", "eigen_tol", "n_jobs", "verbose")
-const _A_SpectralEmbedding = Dict{String,Tuple{Int64,Int64}}("embedding_" => (2, -1), "affinity_matrix_" => (2, -1), "n_neighbors_" => (0, 3), "gamma_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:SpectralEmbedding}}) = _A_SpectralEmbedding
 _attribute_names(::Type{Estimator{:SpectralEmbedding}}) = (Symbol("embedding_"), Symbol("affinity_matrix_"), Symbol("n_neighbors_"), Symbol("gamma_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SpectralEmbedding}}) = ("fit", "fit_transform")
 const _M_SpectralEmbedding_fit = _Method("SpectralEmbedding", "fit", :none, _NO_TYPES)
@@ -16972,8 +16411,6 @@ const DiffusionMap = Estimator{:DiffusionMap}
 (::Type{Estimator{:DiffusionMap}})(; n_comps = _UNSET, random_state = _UNSET, kwargs...) = _construct(Estimator{:DiffusionMap}, (n_comps = n_comps, random_state = random_state), kwargs)
 _model_file(::Type{Estimator{:DiffusionMap}}) = false
 _param_names(::Type{Estimator{:DiffusionMap}}) = ("n_comps", "random_state")
-const _A_DiffusionMap = Dict{String,Tuple{Int64,Int64}}("embedding_" => (2, -1), "eigenvalues_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:DiffusionMap}}) = _A_DiffusionMap
 _attribute_names(::Type{Estimator{:DiffusionMap}}) = (Symbol("embedding_"), Symbol("eigenvalues_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:DiffusionMap}}) = ("fit", "fit_transform")
 const _M_DiffusionMap_fit = _Method("DiffusionMap", "fit", :none, _NO_TYPES)
@@ -17002,8 +16439,6 @@ const KFold = Estimator{:KFold}
 (::Type{Estimator{:KFold}})(; n_splits = _UNSET, shuffle = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:KFold}, (n_splits = n_splits, shuffle = shuffle, random_state = random_state, device = device), kwargs)
 _model_file(::Type{Estimator{:KFold}}) = false
 _param_names(::Type{Estimator{:KFold}}) = ("n_splits", "shuffle", "random_state", "device")
-const _A_KFold = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:KFold}}) = _A_KFold
 _attribute_names(::Type{Estimator{:KFold}}) = ()
 _methods(::Type{Estimator{:KFold}}) = ()
 export KFold
@@ -17028,8 +16463,6 @@ const StratifiedKFold = Estimator{:StratifiedKFold}
 (::Type{Estimator{:StratifiedKFold}})(; n_splits = _UNSET, shuffle = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:StratifiedKFold}, (n_splits = n_splits, shuffle = shuffle, random_state = random_state, device = device), kwargs)
 _model_file(::Type{Estimator{:StratifiedKFold}}) = false
 _param_names(::Type{Estimator{:StratifiedKFold}}) = ("n_splits", "shuffle", "random_state", "device")
-const _A_StratifiedKFold = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:StratifiedKFold}}) = _A_StratifiedKFold
 _attribute_names(::Type{Estimator{:StratifiedKFold}}) = ()
 _methods(::Type{Estimator{:StratifiedKFold}}) = ()
 export StratifiedKFold
@@ -17054,8 +16487,6 @@ const GroupKFold = Estimator{:GroupKFold}
 (::Type{Estimator{:GroupKFold}})(; n_splits = _UNSET, shuffle = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GroupKFold}, (n_splits = n_splits, shuffle = shuffle, random_state = random_state, device = device), kwargs)
 _model_file(::Type{Estimator{:GroupKFold}}) = false
 _param_names(::Type{Estimator{:GroupKFold}}) = ("n_splits", "shuffle", "random_state", "device")
-const _A_GroupKFold = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:GroupKFold}}) = _A_GroupKFold
 _attribute_names(::Type{Estimator{:GroupKFold}}) = ()
 _methods(::Type{Estimator{:GroupKFold}}) = ()
 export GroupKFold
@@ -17080,8 +16511,6 @@ const StratifiedGroupKFold = Estimator{:StratifiedGroupKFold}
 (::Type{Estimator{:StratifiedGroupKFold}})(; n_splits = _UNSET, shuffle = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:StratifiedGroupKFold}, (n_splits = n_splits, shuffle = shuffle, random_state = random_state, device = device), kwargs)
 _model_file(::Type{Estimator{:StratifiedGroupKFold}}) = false
 _param_names(::Type{Estimator{:StratifiedGroupKFold}}) = ("n_splits", "shuffle", "random_state", "device")
-const _A_StratifiedGroupKFold = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:StratifiedGroupKFold}}) = _A_StratifiedGroupKFold
 _attribute_names(::Type{Estimator{:StratifiedGroupKFold}}) = ()
 _methods(::Type{Estimator{:StratifiedGroupKFold}}) = ()
 export StratifiedGroupKFold
@@ -17107,8 +16536,6 @@ const TimeSeriesSplit = Estimator{:TimeSeriesSplit}
 (::Type{Estimator{:TimeSeriesSplit}})(; n_splits = _UNSET, max_train_size = _UNSET, test_size = _UNSET, gap = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:TimeSeriesSplit}, (n_splits = n_splits, max_train_size = max_train_size, test_size = test_size, gap = gap, device = device), kwargs)
 _model_file(::Type{Estimator{:TimeSeriesSplit}}) = false
 _param_names(::Type{Estimator{:TimeSeriesSplit}}) = ("n_splits", "max_train_size", "test_size", "gap", "device")
-const _A_TimeSeriesSplit = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:TimeSeriesSplit}}) = _A_TimeSeriesSplit
 _attribute_names(::Type{Estimator{:TimeSeriesSplit}}) = ()
 _methods(::Type{Estimator{:TimeSeriesSplit}}) = ()
 export TimeSeriesSplit
@@ -17130,8 +16557,6 @@ const LeaveOneOut = Estimator{:LeaveOneOut}
 (::Type{Estimator{:LeaveOneOut}})(; device = _UNSET, kwargs...) = _construct(Estimator{:LeaveOneOut}, (device = device,), kwargs)
 _model_file(::Type{Estimator{:LeaveOneOut}}) = false
 _param_names(::Type{Estimator{:LeaveOneOut}}) = ("device",)
-const _A_LeaveOneOut = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:LeaveOneOut}}) = _A_LeaveOneOut
 _attribute_names(::Type{Estimator{:LeaveOneOut}}) = ()
 _methods(::Type{Estimator{:LeaveOneOut}}) = ()
 export LeaveOneOut
@@ -17154,8 +16579,6 @@ const LeavePOut = Estimator{:LeavePOut}
 (::Type{Estimator{:LeavePOut}})(; p, device = _UNSET, kwargs...) = _construct(Estimator{:LeavePOut}, (p = p, device = device), kwargs)
 _model_file(::Type{Estimator{:LeavePOut}}) = false
 _param_names(::Type{Estimator{:LeavePOut}}) = ("p", "device")
-const _A_LeavePOut = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:LeavePOut}}) = _A_LeavePOut
 _attribute_names(::Type{Estimator{:LeavePOut}}) = ()
 _methods(::Type{Estimator{:LeavePOut}}) = ()
 export LeavePOut
@@ -17177,8 +16600,6 @@ const LeaveOneGroupOut = Estimator{:LeaveOneGroupOut}
 (::Type{Estimator{:LeaveOneGroupOut}})(; device = _UNSET, kwargs...) = _construct(Estimator{:LeaveOneGroupOut}, (device = device,), kwargs)
 _model_file(::Type{Estimator{:LeaveOneGroupOut}}) = false
 _param_names(::Type{Estimator{:LeaveOneGroupOut}}) = ("device",)
-const _A_LeaveOneGroupOut = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:LeaveOneGroupOut}}) = _A_LeaveOneGroupOut
 _attribute_names(::Type{Estimator{:LeaveOneGroupOut}}) = ()
 _methods(::Type{Estimator{:LeaveOneGroupOut}}) = ()
 export LeaveOneGroupOut
@@ -17201,8 +16622,6 @@ const LeavePGroupsOut = Estimator{:LeavePGroupsOut}
 (::Type{Estimator{:LeavePGroupsOut}})(; n_groups, device = _UNSET, kwargs...) = _construct(Estimator{:LeavePGroupsOut}, (n_groups = n_groups, device = device), kwargs)
 _model_file(::Type{Estimator{:LeavePGroupsOut}}) = false
 _param_names(::Type{Estimator{:LeavePGroupsOut}}) = ("n_groups", "device")
-const _A_LeavePGroupsOut = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:LeavePGroupsOut}}) = _A_LeavePGroupsOut
 _attribute_names(::Type{Estimator{:LeavePGroupsOut}}) = ()
 _methods(::Type{Estimator{:LeavePGroupsOut}}) = ()
 export LeavePGroupsOut
@@ -17227,8 +16646,6 @@ const PredefinedSplit = Estimator{:PredefinedSplit}
 _model_file(::Type{Estimator{:PredefinedSplit}}) = false
 _param_types(::Type{Estimator{:PredefinedSplit}}) = _T_PredefinedSplit
 _param_names(::Type{Estimator{:PredefinedSplit}}) = ("test_fold", "device")
-const _A_PredefinedSplit = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:PredefinedSplit}}) = _A_PredefinedSplit
 _attribute_names(::Type{Estimator{:PredefinedSplit}}) = ()
 _methods(::Type{Estimator{:PredefinedSplit}}) = ()
 export PredefinedSplit
@@ -17254,8 +16671,6 @@ const ShuffleSplit = Estimator{:ShuffleSplit}
 (::Type{Estimator{:ShuffleSplit}})(; n_splits = _UNSET, test_size = _UNSET, train_size = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ShuffleSplit}, (n_splits = n_splits, test_size = test_size, train_size = train_size, random_state = random_state, device = device), kwargs)
 _model_file(::Type{Estimator{:ShuffleSplit}}) = false
 _param_names(::Type{Estimator{:ShuffleSplit}}) = ("n_splits", "test_size", "train_size", "random_state", "device")
-const _A_ShuffleSplit = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:ShuffleSplit}}) = _A_ShuffleSplit
 _attribute_names(::Type{Estimator{:ShuffleSplit}}) = ()
 _methods(::Type{Estimator{:ShuffleSplit}}) = ()
 export ShuffleSplit
@@ -17281,8 +16696,6 @@ const GroupShuffleSplit = Estimator{:GroupShuffleSplit}
 (::Type{Estimator{:GroupShuffleSplit}})(; n_splits = _UNSET, test_size = _UNSET, train_size = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GroupShuffleSplit}, (n_splits = n_splits, test_size = test_size, train_size = train_size, random_state = random_state, device = device), kwargs)
 _model_file(::Type{Estimator{:GroupShuffleSplit}}) = false
 _param_names(::Type{Estimator{:GroupShuffleSplit}}) = ("n_splits", "test_size", "train_size", "random_state", "device")
-const _A_GroupShuffleSplit = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:GroupShuffleSplit}}) = _A_GroupShuffleSplit
 _attribute_names(::Type{Estimator{:GroupShuffleSplit}}) = ()
 _methods(::Type{Estimator{:GroupShuffleSplit}}) = ()
 export GroupShuffleSplit
@@ -17308,8 +16721,6 @@ const StratifiedShuffleSplit = Estimator{:StratifiedShuffleSplit}
 (::Type{Estimator{:StratifiedShuffleSplit}})(; n_splits = _UNSET, test_size = _UNSET, train_size = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:StratifiedShuffleSplit}, (n_splits = n_splits, test_size = test_size, train_size = train_size, random_state = random_state, device = device), kwargs)
 _model_file(::Type{Estimator{:StratifiedShuffleSplit}}) = false
 _param_names(::Type{Estimator{:StratifiedShuffleSplit}}) = ("n_splits", "test_size", "train_size", "random_state", "device")
-const _A_StratifiedShuffleSplit = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:StratifiedShuffleSplit}}) = _A_StratifiedShuffleSplit
 _attribute_names(::Type{Estimator{:StratifiedShuffleSplit}}) = ()
 _methods(::Type{Estimator{:StratifiedShuffleSplit}}) = ()
 export StratifiedShuffleSplit
@@ -17334,8 +16745,6 @@ const RepeatedKFold = Estimator{:RepeatedKFold}
 (::Type{Estimator{:RepeatedKFold}})(; n_splits = _UNSET, n_repeats = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RepeatedKFold}, (n_splits = n_splits, n_repeats = n_repeats, random_state = random_state, device = device), kwargs)
 _model_file(::Type{Estimator{:RepeatedKFold}}) = false
 _param_names(::Type{Estimator{:RepeatedKFold}}) = ("n_splits", "n_repeats", "random_state", "device")
-const _A_RepeatedKFold = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:RepeatedKFold}}) = _A_RepeatedKFold
 _attribute_names(::Type{Estimator{:RepeatedKFold}}) = ()
 _methods(::Type{Estimator{:RepeatedKFold}}) = ()
 export RepeatedKFold
@@ -17360,8 +16769,6 @@ const RepeatedStratifiedKFold = Estimator{:RepeatedStratifiedKFold}
 (::Type{Estimator{:RepeatedStratifiedKFold}})(; n_splits = _UNSET, n_repeats = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RepeatedStratifiedKFold}, (n_splits = n_splits, n_repeats = n_repeats, random_state = random_state, device = device), kwargs)
 _model_file(::Type{Estimator{:RepeatedStratifiedKFold}}) = false
 _param_names(::Type{Estimator{:RepeatedStratifiedKFold}}) = ("n_splits", "n_repeats", "random_state", "device")
-const _A_RepeatedStratifiedKFold = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:RepeatedStratifiedKFold}}) = _A_RepeatedStratifiedKFold
 _attribute_names(::Type{Estimator{:RepeatedStratifiedKFold}}) = ()
 _methods(::Type{Estimator{:RepeatedStratifiedKFold}}) = ()
 export RepeatedStratifiedKFold
@@ -17386,8 +16793,7 @@ _model_file(::Type{Estimator{:ParameterGrid}}) = false
 _param_types(::Type{Estimator{:ParameterGrid}}) = _T_ParameterGrid
 _readings(::Type{Estimator{:ParameterGrid}}) = Dict{String,String}("param_grid" => "param_grid")
 _param_names(::Type{Estimator{:ParameterGrid}}) = ("param_grid",)
-const _A_ParameterGrid = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:ParameterGrid}}) = _A_ParameterGrid
+_tree_params(::Type{Estimator{:ParameterGrid}}) = ("param_grid",)
 _attribute_names(::Type{Estimator{:ParameterGrid}}) = ()
 _methods(::Type{Estimator{:ParameterGrid}}) = ("__len__", "__iter__", "__getitem__")
 const _M_ParameterGrid___len__ = _Method("ParameterGrid", "__len__", :none, _NO_TYPES)
@@ -17422,8 +16828,7 @@ _model_file(::Type{Estimator{:ParameterSampler}}) = false
 _param_types(::Type{Estimator{:ParameterSampler}}) = _T_ParameterSampler
 _readings(::Type{Estimator{:ParameterSampler}}) = Dict{String,String}("param_distributions" => "param_grid")
 _param_names(::Type{Estimator{:ParameterSampler}}) = ("param_distributions", "n_iter", "random_state")
-const _A_ParameterSampler = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:ParameterSampler}}) = _A_ParameterSampler
+_tree_params(::Type{Estimator{:ParameterSampler}}) = ("param_distributions",)
 _attribute_names(::Type{Estimator{:ParameterSampler}}) = ()
 _methods(::Type{Estimator{:ParameterSampler}}) = ("__len__", "__iter__")
 const _M_ParameterSampler___len__ = _Method("ParameterSampler", "__len__", :none, _NO_TYPES)
@@ -17452,8 +16857,6 @@ const PermutationMethod = Estimator{:PermutationMethod}
 (::Type{Estimator{:PermutationMethod}})(; n_resamples = _UNSET, batch = _UNSET, random_state = _UNSET, rng = _UNSET, kwargs...) = _construct(Estimator{:PermutationMethod}, (n_resamples = n_resamples, batch = batch, random_state = random_state, rng = rng), kwargs)
 _model_file(::Type{Estimator{:PermutationMethod}}) = false
 _param_names(::Type{Estimator{:PermutationMethod}}) = ("n_resamples", "batch", "random_state", "rng")
-const _A_PermutationMethod = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:PermutationMethod}}) = _A_PermutationMethod
 _attribute_names(::Type{Estimator{:PermutationMethod}}) = ()
 _methods(::Type{Estimator{:PermutationMethod}}) = ()
 export PermutationMethod
@@ -17478,8 +16881,6 @@ const MonteCarloMethod = Estimator{:MonteCarloMethod}
 (::Type{Estimator{:MonteCarloMethod}})(; n_resamples = _UNSET, batch = _UNSET, rvs = _UNSET, rng = _UNSET, kwargs...) = _construct(Estimator{:MonteCarloMethod}, (n_resamples = n_resamples, batch = batch, rvs = rvs, rng = rng), kwargs)
 _model_file(::Type{Estimator{:MonteCarloMethod}}) = false
 _param_names(::Type{Estimator{:MonteCarloMethod}}) = ("n_resamples", "batch", "rvs", "rng")
-const _A_MonteCarloMethod = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:MonteCarloMethod}}) = _A_MonteCarloMethod
 _attribute_names(::Type{Estimator{:MonteCarloMethod}}) = ()
 _methods(::Type{Estimator{:MonteCarloMethod}}) = ()
 export MonteCarloMethod
@@ -17515,8 +16916,6 @@ const KalmanFilter = Estimator{:KalmanFilter}
 _model_file(::Type{Estimator{:KalmanFilter}}) = false
 _param_types(::Type{Estimator{:KalmanFilter}}) = _T_KalmanFilter
 _param_names(::Type{Estimator{:KalmanFilter}}) = ("transition_matrices", "observation_matrices", "transition_covariance", "observation_covariance", "transition_offsets", "observation_offsets", "initial_state_mean", "initial_state_covariance", "random_state", "em_vars", "n_dim_state", "n_dim_obs", "device")
-const _A_KalmanFilter = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:KalmanFilter}}) = _A_KalmanFilter
 _attribute_names(::Type{Estimator{:KalmanFilter}}) = ()
 _methods(::Type{Estimator{:KalmanFilter}}) = ("filter", "smooth", "loglikelihood")
 const _M_KalmanFilter_filter = _Method("KalmanFilter", "filter", :none, _NO_TYPES; call = :result, outputs = String["filtered_state_means", "filtered_state_covariances"])
@@ -17555,8 +16954,6 @@ const ExtendedKalmanFilter = Estimator{:ExtendedKalmanFilter}
 _model_file(::Type{Estimator{:ExtendedKalmanFilter}}) = false
 _param_types(::Type{Estimator{:ExtendedKalmanFilter}}) = _T_ExtendedKalmanFilter
 _param_names(::Type{Estimator{:ExtendedKalmanFilter}}) = ("transition_model", "observation_model", "dt", "sensor_position", "transition_covariance", "observation_covariance", "initial_state_mean", "initial_state_covariance", "square_root", "device")
-const _A_ExtendedKalmanFilter = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:ExtendedKalmanFilter}}) = _A_ExtendedKalmanFilter
 _attribute_names(::Type{Estimator{:ExtendedKalmanFilter}}) = ()
 _methods(::Type{Estimator{:ExtendedKalmanFilter}}) = ("filter", "loglikelihood")
 const _M_ExtendedKalmanFilter_filter = _Method("ExtendedKalmanFilter", "filter", :none, _NO_TYPES; call = :result, outputs = String["filtered_state_means", "filtered_state_covariances"])
@@ -17598,8 +16995,6 @@ const UnscentedKalmanFilter = Estimator{:UnscentedKalmanFilter}
 _model_file(::Type{Estimator{:UnscentedKalmanFilter}}) = false
 _param_types(::Type{Estimator{:UnscentedKalmanFilter}}) = _T_UnscentedKalmanFilter
 _param_names(::Type{Estimator{:UnscentedKalmanFilter}}) = ("transition_model", "observation_model", "dt", "sensor_position", "transition_covariance", "observation_covariance", "initial_state_mean", "initial_state_covariance", "square_root", "alpha", "beta", "kappa", "transition_functions", "observation_functions", "device")
-const _A_UnscentedKalmanFilter = Dict{String,Tuple{Int64,Int64}}()
-_attributes(::Type{Estimator{:UnscentedKalmanFilter}}) = _A_UnscentedKalmanFilter
 _attribute_names(::Type{Estimator{:UnscentedKalmanFilter}}) = ()
 _methods(::Type{Estimator{:UnscentedKalmanFilter}}) = ("filter", "loglikelihood")
 const _M_UnscentedKalmanFilter_filter = _Method("UnscentedKalmanFilter", "filter", :none, _NO_TYPES; call = :result, outputs = String["filtered_state_means", "filtered_state_covariances"])
@@ -17640,8 +17035,6 @@ const RandomSurvivalForest = Estimator{:RandomSurvivalForest}
 (::Type{Estimator{:RandomSurvivalForest}})(; n_estimators = _UNSET, max_depth = _UNSET, min_samples_split = _UNSET, min_samples_leaf = _UNSET, max_features = _UNSET, bootstrap = _UNSET, max_samples = _UNSET, random_state = _UNSET, n_bins = _UNSET, max_leaf_nodes = _UNSET, min_impurity_decrease = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RandomSurvivalForest}, (n_estimators = n_estimators, max_depth = max_depth, min_samples_split = min_samples_split, min_samples_leaf = min_samples_leaf, max_features = max_features, bootstrap = bootstrap, max_samples = max_samples, random_state = random_state, n_bins = n_bins, max_leaf_nodes = max_leaf_nodes, min_impurity_decrease = min_impurity_decrease, device = device), kwargs)
 _model_file(::Type{Estimator{:RandomSurvivalForest}}) = false
 _param_names(::Type{Estimator{:RandomSurvivalForest}}) = ("n_estimators", "max_depth", "min_samples_split", "min_samples_leaf", "max_features", "bootstrap", "max_samples", "random_state", "n_bins", "max_leaf_nodes", "min_impurity_decrease", "device")
-const _A_RandomSurvivalForest = Dict{String,Tuple{Int64,Int64}}("unique_times_" => (1, -1), "n_features_in_" => (0, 3))
-_attributes(::Type{Estimator{:RandomSurvivalForest}}) = _A_RandomSurvivalForest
 _attribute_names(::Type{Estimator{:RandomSurvivalForest}}) = (Symbol("unique_times_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:RandomSurvivalForest}}) = ("fit", "predict")
 const _M_RandomSurvivalForest_fit = _Method("RandomSurvivalForest", "fit", :none, _NO_TYPES)
@@ -17694,8 +17087,6 @@ const DecisionTreeClassifier = Estimator{:DecisionTreeClassifier}
 (::Type{Estimator{:DecisionTreeClassifier}})(; criterion = _UNSET, splitter = _UNSET, max_depth = _UNSET, min_samples_split = _UNSET, min_samples_leaf = _UNSET, min_weight_fraction_leaf = _UNSET, max_features = _UNSET, random_state = _UNSET, max_leaf_nodes = _UNSET, min_impurity_decrease = _UNSET, class_weight = _UNSET, ccp_alpha = _UNSET, monotonic_cst = _UNSET, n_bins = _UNSET, device = _UNSET, inference_engine = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:DecisionTreeClassifier}, (criterion = criterion, splitter = splitter, max_depth = max_depth, min_samples_split = min_samples_split, min_samples_leaf = min_samples_leaf, min_weight_fraction_leaf = min_weight_fraction_leaf, max_features = max_features, random_state = random_state, max_leaf_nodes = max_leaf_nodes, min_impurity_decrease = min_impurity_decrease, class_weight = class_weight, ccp_alpha = ccp_alpha, monotonic_cst = monotonic_cst, n_bins = n_bins, device = device, inference_engine = inference_engine, numeric_mode = numeric_mode), kwargs)
 _param_types(::Type{Estimator{:DecisionTreeClassifier}}) = _T_DecisionTreeClassifier
 _param_names(::Type{Estimator{:DecisionTreeClassifier}}) = ("criterion", "splitter", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "max_features", "random_state", "max_leaf_nodes", "min_impurity_decrease", "class_weight", "ccp_alpha", "monotonic_cst", "n_bins", "device", "inference_engine", "numeric_mode")
-const _A_DecisionTreeClassifier = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "n_classes_" => (0, -1), "classes_" => (1, -1), "fit_loop_" => (1, -1), "inference_engine_" => (0, -1), "feature_importances_" => (1, -1), "oob_score_" => (0, -1), "oob_decision_function_" => (2, -1))
-_attributes(::Type{Estimator{:DecisionTreeClassifier}}) = _A_DecisionTreeClassifier
 _attribute_names(::Type{Estimator{:DecisionTreeClassifier}}) = (Symbol("n_features_in_"), Symbol("n_classes_"), Symbol("classes_"), Symbol("fit_loop_"), Symbol("inference_engine_"), Symbol("feature_importances_"), Symbol("oob_score_"), Symbol("oob_decision_function_"))
 _methods(::Type{Estimator{:DecisionTreeClassifier}}) = ("fit", "predict", "predict_proba", "score", "apply", "staged_predict", "predict_with_leaves")
 const _M_DecisionTreeClassifier_fit = _Method("DecisionTreeClassifier", "fit", :none, _NO_TYPES)
@@ -17753,8 +17144,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const DecisionTreeRegressor = Estimator{:DecisionTreeRegressor}
 (::Type{Estimator{:DecisionTreeRegressor}})(; criterion = _UNSET, splitter = _UNSET, max_depth = _UNSET, min_samples_split = _UNSET, min_samples_leaf = _UNSET, min_weight_fraction_leaf = _UNSET, max_features = _UNSET, random_state = _UNSET, max_leaf_nodes = _UNSET, min_impurity_decrease = _UNSET, ccp_alpha = _UNSET, monotonic_cst = _UNSET, n_bins = _UNSET, device = _UNSET, inference_engine = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:DecisionTreeRegressor}, (criterion = criterion, splitter = splitter, max_depth = max_depth, min_samples_split = min_samples_split, min_samples_leaf = min_samples_leaf, min_weight_fraction_leaf = min_weight_fraction_leaf, max_features = max_features, random_state = random_state, max_leaf_nodes = max_leaf_nodes, min_impurity_decrease = min_impurity_decrease, ccp_alpha = ccp_alpha, monotonic_cst = monotonic_cst, n_bins = n_bins, device = device, inference_engine = inference_engine, numeric_mode = numeric_mode), kwargs)
 _param_names(::Type{Estimator{:DecisionTreeRegressor}}) = ("criterion", "splitter", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "max_features", "random_state", "max_leaf_nodes", "min_impurity_decrease", "ccp_alpha", "monotonic_cst", "n_bins", "device", "inference_engine", "numeric_mode")
-const _A_DecisionTreeRegressor = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "fit_loop_" => (1, -1), "inference_engine_" => (0, -1), "feature_importances_" => (1, -1), "oob_score_" => (0, -1), "oob_prediction_" => (1, -1))
-_attributes(::Type{Estimator{:DecisionTreeRegressor}}) = _A_DecisionTreeRegressor
 _attribute_names(::Type{Estimator{:DecisionTreeRegressor}}) = (Symbol("n_features_in_"), Symbol("fit_loop_"), Symbol("inference_engine_"), Symbol("feature_importances_"), Symbol("oob_score_"), Symbol("oob_prediction_"))
 _methods(::Type{Estimator{:DecisionTreeRegressor}}) = ("fit", "predict", "score", "apply", "staged_predict", "predict_with_leaves")
 const _M_DecisionTreeRegressor_fit = _Method("DecisionTreeRegressor", "fit", :none, _NO_TYPES)
@@ -17807,8 +17196,6 @@ const RandomTreesEmbedding = Estimator{:RandomTreesEmbedding}
 (::Type{Estimator{:RandomTreesEmbedding}})(; n_estimators = _UNSET, max_depth = _UNSET, min_samples_split = _UNSET, min_samples_leaf = _UNSET, min_weight_fraction_leaf = _UNSET, max_leaf_nodes = _UNSET, min_impurity_decrease = _UNSET, sparse_output = _UNSET, n_jobs = _UNSET, random_state = _UNSET, verbose = _UNSET, warm_start = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RandomTreesEmbedding}, (n_estimators = n_estimators, max_depth = max_depth, min_samples_split = min_samples_split, min_samples_leaf = min_samples_leaf, min_weight_fraction_leaf = min_weight_fraction_leaf, max_leaf_nodes = max_leaf_nodes, min_impurity_decrease = min_impurity_decrease, sparse_output = sparse_output, n_jobs = n_jobs, random_state = random_state, verbose = verbose, warm_start = warm_start, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:RandomTreesEmbedding}}) = false
 _param_names(::Type{Estimator{:RandomTreesEmbedding}}) = ("n_estimators", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "max_leaf_nodes", "min_impurity_decrease", "sparse_output", "n_jobs", "random_state", "verbose", "warm_start", "numeric_mode", "device")
-const _A_RandomTreesEmbedding = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "n_trees_" => (0, 3), "n_output_features_" => (0, 3), "forest_" => (-3, -1))
-_attributes(::Type{Estimator{:RandomTreesEmbedding}}) = _A_RandomTreesEmbedding
 _attribute_names(::Type{Estimator{:RandomTreesEmbedding}}) = (Symbol("n_features_in_"), Symbol("n_trees_"), Symbol("n_output_features_"), Symbol("forest_"))
 _methods(::Type{Estimator{:RandomTreesEmbedding}}) = ("fit", "transform", "fit_transform", "apply")
 const _M_RandomTreesEmbedding_fit = _Method("RandomTreesEmbedding", "fit", :none, _NO_TYPES)
@@ -17862,8 +17249,6 @@ _model_file(::Type{Estimator{:HostForest}}) = false
 _answers(::Type{Estimator{:HostForest}}) = Dict{String,Tuple}("estimator" => (:param,), "device" => (:param,), "inference_engine" => (:param,))
 _param_types(::Type{Estimator{:HostForest}}) = _T_HostForest
 _param_names(::Type{Estimator{:HostForest}}) = ("estimator", "offsets", "colid", "quesval", "left_child", "leaves", "n_features", "n_trees", "num_outputs", "classes", "device", "inference_engine")
-const _A_HostForest = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1), "n_trees" => (0, 3), "model_sha256" => (0, -1), "classes_" => (1, -1), "n_classes_" => (0, -1), "estimator" => (0, -1), "device" => (0, -1), "inference_engine" => (0, -1))
-_attributes(::Type{Estimator{:HostForest}}) = _A_HostForest
 _attribute_names(::Type{Estimator{:HostForest}}) = (Symbol("n_features_in_"), Symbol("n_trees"), Symbol("model_sha256"), Symbol("classes_"), Symbol("n_classes_"), Symbol("estimator"), Symbol("device"), Symbol("inference_engine"))
 _methods(::Type{Estimator{:HostForest}}) = ("predict", "predict_proba")
 const _M_HostForest_predict = _Method("HostForest", "predict", :one, _NO_TYPES)
@@ -17917,8 +17302,6 @@ const TSNE = Estimator{:TSNE}
 _model_file(::Type{Estimator{:TSNE}}) = false
 _param_types(::Type{Estimator{:TSNE}}) = _T_TSNE
 _param_names(::Type{Estimator{:TSNE}}) = ("n_components", "perplexity", "early_exaggeration", "learning_rate", "max_iter", "init", "random_state", "post_exaggeration_learning_rate_factor", "verbose", "n_jobs", "device", "numeric_mode")
-const _A_TSNE = Dict{String,Tuple{Int64,Int64}}("embedding_" => (2, -1), "kl_divergence_" => (0, -1), "learning_rate_" => (0, -1), "n_iter_" => (0, -1), "fit_loop_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:TSNE}}) = _A_TSNE
 _attribute_names(::Type{Estimator{:TSNE}}) = (Symbol("embedding_"), Symbol("kl_divergence_"), Symbol("learning_rate_"), Symbol("n_iter_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:TSNE}}) = ("fit", "fit_transform")
 const _M_TSNE_fit = _Method("TSNE", "fit", :none, _NO_TYPES)
@@ -17969,8 +17352,6 @@ const MiniBatchKMeans = Estimator{:MiniBatchKMeans}
 _model_file(::Type{Estimator{:MiniBatchKMeans}}) = false
 _param_types(::Type{Estimator{:MiniBatchKMeans}}) = _T_MiniBatchKMeans
 _param_names(::Type{Estimator{:MiniBatchKMeans}}) = ("n_clusters", "init", "max_iter", "batch_size", "verbose", "compute_labels", "random_state", "tol", "max_no_improvement", "init_size", "n_init", "reassignment_ratio", "numeric_mode", "device")
-const _A_MiniBatchKMeans = Dict{String,Tuple{Int64,Int64}}("cluster_centers_" => (2, -1), "counts_" => (1, -1), "labels_" => (1, -1), "inertia_" => (0, -1), "n_steps_" => (0, 3), "n_iter_" => (0, 3), "fit_loop_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:MiniBatchKMeans}}) = _A_MiniBatchKMeans
 _attribute_names(::Type{Estimator{:MiniBatchKMeans}}) = (Symbol("cluster_centers_"), Symbol("counts_"), Symbol("labels_"), Symbol("inertia_"), Symbol("n_steps_"), Symbol("n_iter_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:MiniBatchKMeans}}) = ("fit", "partial_fit", "fit_predict", "fit_transform", "predict", "transform", "score")
 const _M_MiniBatchKMeans_fit = _Method("MiniBatchKMeans", "fit", :none, _NO_TYPES)
@@ -18024,8 +17405,6 @@ const BisectingKMeans = Estimator{:BisectingKMeans}
 (::Type{Estimator{:BisectingKMeans}})(; n_clusters = _UNSET, init = _UNSET, n_init = _UNSET, random_state = _UNSET, max_iter = _UNSET, verbose = _UNSET, tol = _UNSET, copy_x = _UNSET, algorithm = _UNSET, bisecting_strategy = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:BisectingKMeans}, (n_clusters = n_clusters, init = init, n_init = n_init, random_state = random_state, max_iter = max_iter, verbose = verbose, tol = tol, copy_x = copy_x, algorithm = algorithm, bisecting_strategy = bisecting_strategy, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:BisectingKMeans}}) = false
 _param_names(::Type{Estimator{:BisectingKMeans}}) = ("n_clusters", "init", "n_init", "random_state", "max_iter", "verbose", "tol", "copy_x", "algorithm", "bisecting_strategy", "numeric_mode", "device")
-const _A_BisectingKMeans = Dict{String,Tuple{Int64,Int64}}("cluster_centers_" => (2, -1), "labels_" => (1, -1), "inertia_" => (0, -1), "tree_nodes_" => (2, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:BisectingKMeans}}) = _A_BisectingKMeans
 _attribute_names(::Type{Estimator{:BisectingKMeans}}) = (Symbol("cluster_centers_"), Symbol("labels_"), Symbol("inertia_"), Symbol("tree_nodes_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:BisectingKMeans}}) = ("fit", "fit_predict", "fit_transform", "predict", "transform", "score")
 const _M_BisectingKMeans_fit = _Method("BisectingKMeans", "fit", :none, _NO_TYPES)
@@ -18076,8 +17455,6 @@ const MeanShift = Estimator{:MeanShift}
 _model_file(::Type{Estimator{:MeanShift}}) = false
 _param_types(::Type{Estimator{:MeanShift}}) = _T_MeanShift
 _param_names(::Type{Estimator{:MeanShift}}) = ("bandwidth", "seeds", "bin_seeding", "min_bin_freq", "cluster_all", "n_jobs", "max_iter", "numeric_mode", "device")
-const _A_MeanShift = Dict{String,Tuple{Int64,Int64}}("cluster_centers_" => (2, -1), "labels_" => (1, -1), "bandwidth_" => (0, -1), "n_iter_" => (0, 3), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:MeanShift}}) = _A_MeanShift
 _attribute_names(::Type{Estimator{:MeanShift}}) = (Symbol("cluster_centers_"), Symbol("labels_"), Symbol("bandwidth_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:MeanShift}}) = ("fit", "fit_predict", "predict")
 const _M_MeanShift_fit = _Method("MeanShift", "fit", :none, _NO_TYPES)
@@ -18132,8 +17509,6 @@ _positions(::Type{Estimator{:OPTICS}}) = ("ordering_", "predecessor_",)
 _model_file(::Type{Estimator{:OPTICS}}) = false
 _param_types(::Type{Estimator{:OPTICS}}) = _T_OPTICS
 _param_names(::Type{Estimator{:OPTICS}}) = ("min_samples", "max_eps", "metric", "p", "metric_params", "cluster_method", "eps", "xi", "predecessor_correction", "min_cluster_size", "algorithm", "leaf_size", "memory", "n_jobs", "numeric_mode", "device")
-const _A_OPTICS = Dict{String,Tuple{Int64,Int64}}("labels_" => (1, -1), "core_distances_" => (1, -1), "reachability_" => (1, -1), "ordering_" => (1, -1), "predecessor_" => (1, -1), "cluster_hierarchy_" => (2, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:OPTICS}}) = _A_OPTICS
 _attribute_names(::Type{Estimator{:OPTICS}}) = (Symbol("labels_"), Symbol("core_distances_"), Symbol("reachability_"), Symbol("ordering_"), Symbol("predecessor_"), Symbol("cluster_hierarchy_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:OPTICS}}) = ("fit", "fit_predict")
 const _M_OPTICS_fit = _Method("OPTICS", "fit", :none, _NO_TYPES)
@@ -18180,8 +17555,6 @@ _positions(::Type{Estimator{:AffinityPropagation}}) = ("cluster_centers_indices_
 _model_file(::Type{Estimator{:AffinityPropagation}}) = false
 _param_types(::Type{Estimator{:AffinityPropagation}}) = _T_AffinityPropagation
 _param_names(::Type{Estimator{:AffinityPropagation}}) = ("damping", "max_iter", "convergence_iter", "copy", "preference", "affinity", "verbose", "random_state", "numeric_mode", "device")
-const _A_AffinityPropagation = Dict{String,Tuple{Int64,Int64}}("cluster_centers_" => (2, -1), "cluster_centers_indices_" => (1, -1), "labels_" => (1, -1), "affinity_matrix_" => (2, -1), "message_diag_" => (1, -1), "n_iter_" => (0, 3), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:AffinityPropagation}}) = _A_AffinityPropagation
 _attribute_names(::Type{Estimator{:AffinityPropagation}}) = (Symbol("cluster_centers_"), Symbol("cluster_centers_indices_"), Symbol("labels_"), Symbol("affinity_matrix_"), Symbol("message_diag_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:AffinityPropagation}}) = ("fit", "fit_predict", "predict")
 const _M_AffinityPropagation_fit = _Method("AffinityPropagation", "fit", :none, _NO_TYPES)
@@ -18248,8 +17621,6 @@ const BayesianGaussianMixture = Estimator{:BayesianGaussianMixture}
 _model_file(::Type{Estimator{:BayesianGaussianMixture}}) = false
 _param_types(::Type{Estimator{:BayesianGaussianMixture}}) = _T_BayesianGaussianMixture
 _param_names(::Type{Estimator{:BayesianGaussianMixture}}) = ("n_components", "covariance_type", "tol", "reg_covar", "max_iter", "n_init", "init_params", "weight_concentration_prior_type", "weight_concentration_prior", "mean_precision_prior", "mean_prior", "degrees_of_freedom_prior", "covariance_prior", "random_state", "warm_start", "verbose", "verbose_interval", "numeric_mode", "device")
-const _A_BayesianGaussianMixture = Dict{String,Tuple{Int64,Int64}}("weights_" => (1, -1), "means_" => (2, -1), "mean_precision_" => (1, -1), "mean_prior_" => (1, -1), "weight_concentration_prior_" => (0, -1), "mean_precision_prior_" => (0, -1), "degrees_of_freedom_prior_" => (0, -1), "covariances_" => (3, -1), "precisions_cholesky_" => (3, -1), "weight_concentration_" => (2, -1), "degrees_of_freedom_" => (1, -1), "covariance_prior_" => (2, -1), "lower_bound_" => (0, -1), "n_iter_" => (0, 3), "converged_" => (0, -1), "labels_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:BayesianGaussianMixture}}) = _A_BayesianGaussianMixture
 _attribute_names(::Type{Estimator{:BayesianGaussianMixture}}) = (Symbol("weights_"), Symbol("means_"), Symbol("mean_precision_"), Symbol("mean_prior_"), Symbol("weight_concentration_prior_"), Symbol("mean_precision_prior_"), Symbol("degrees_of_freedom_prior_"), Symbol("covariances_"), Symbol("precisions_cholesky_"), Symbol("weight_concentration_"), Symbol("degrees_of_freedom_"), Symbol("covariance_prior_"), Symbol("lower_bound_"), Symbol("n_iter_"), Symbol("converged_"), Symbol("labels_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:BayesianGaussianMixture}}) = ("fit", "fit_predict", "predict", "predict_proba", "score_samples", "score")
 const _M_BayesianGaussianMixture_fit = _Method("BayesianGaussianMixture", "fit", :none, _NO_TYPES)
@@ -18309,8 +17680,6 @@ const Harmony = Estimator{:Harmony}
 _model_file(::Type{Estimator{:Harmony}}) = false
 _param_types(::Type{Estimator{:Harmony}}) = _T_Harmony
 _param_names(::Type{Estimator{:Harmony}}) = ("n_clusters", "theta", "sigma", "lamb", "alpha", "tau", "block_size", "max_iter_harmony", "max_iter_kmeans", "epsilon_cluster", "epsilon_harmony", "reference_values", "random_state", "numeric_mode", "device")
-const _A_Harmony = Dict{String,Tuple{Int64,Int64}}("embedding_" => (2, -1), "R_" => (2, -1), "cluster_centers_" => (2, -1), "objective_" => (1, -1), "n_iter_" => (0, 3), "converged_" => (0, -1), "n_clusters_" => (0, 3), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:Harmony}}) = _A_Harmony
 _attribute_names(::Type{Estimator{:Harmony}}) = (Symbol("embedding_"), Symbol("R_"), Symbol("cluster_centers_"), Symbol("objective_"), Symbol("n_iter_"), Symbol("converged_"), Symbol("n_clusters_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:Harmony}}) = ("fit", "fit_transform")
 const _M_Harmony_fit = _Method("Harmony", "fit", :none, _NO_TYPES)
@@ -18364,8 +17733,6 @@ _positions(::Type{Estimator{:SelfOrganizingMap}}) = ("cluster_labels_",)
 _model_file(::Type{Estimator{:SelfOrganizingMap}}) = false
 _param_types(::Type{Estimator{:SelfOrganizingMap}}) = _T_SelfOrganizingMap
 _param_names(::Type{Estimator{:SelfOrganizingMap}}) = ("xdim", "ydim", "rlen", "mst", "alpha", "radius", "distf", "neighborhood", "training", "init", "initf", "map", "codes", "importance", "seed", "random_state", "numeric_mode", "device")
-const _A_SelfOrganizingMap = Dict{String,Tuple{Int64,Int64}}("codes_" => (2, -1), "cluster_labels_" => (1, -1), "labels_" => (1, -1), "distances_" => (1, -1), "radius_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:SelfOrganizingMap}}) = _A_SelfOrganizingMap
 _attribute_names(::Type{Estimator{:SelfOrganizingMap}}) = (Symbol("codes_"), Symbol("cluster_labels_"), Symbol("labels_"), Symbol("distances_"), Symbol("radius_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SelfOrganizingMap}}) = ("fit", "fit_predict", "predict")
 const _M_SelfOrganizingMap_fit = _Method("SelfOrganizingMap", "fit", :none, _NO_TYPES)
@@ -18431,8 +17798,6 @@ _positions(::Type{Estimator{:FlowSOM}}) = ("cluster_labels_",)
 _model_file(::Type{Estimator{:FlowSOM}}) = false
 _param_types(::Type{Estimator{:FlowSOM}}) = _T_FlowSOM
 _param_names(::Type{Estimator{:FlowSOM}}) = ("n_clusters", "xdim", "ydim", "rlen", "mst", "alpha", "radius", "distf", "neighborhood", "training", "init", "initf", "codes", "importance", "K", "H", "resample_proportion", "linkage", "seed", "random_state", "numeric_mode", "device")
-const _A_FlowSOM = Dict{String,Tuple{Int64,Int64}}("codes_" => (2, -1), "cluster_labels_" => (1, -1), "distances_" => (1, -1), "metaclustering_" => (1, -1), "metacluster_labels_" => (1, -1), "labels_" => (1, -1), "consensus_matrix_" => (2, -1), "mst_edges_" => (2, -1), "mst_lengths_" => (1, -1), "radius_" => (0, -1), "n_clusters_" => (0, 3), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:FlowSOM}}) = _A_FlowSOM
 _attribute_names(::Type{Estimator{:FlowSOM}}) = (Symbol("codes_"), Symbol("cluster_labels_"), Symbol("distances_"), Symbol("metaclustering_"), Symbol("metacluster_labels_"), Symbol("labels_"), Symbol("consensus_matrix_"), Symbol("mst_edges_"), Symbol("mst_lengths_"), Symbol("radius_"), Symbol("n_clusters_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:FlowSOM}}) = ("fit", "fit_predict", "predict")
 const _M_FlowSOM_fit = _Method("FlowSOM", "fit", :none, _NO_TYPES)
@@ -18478,8 +17843,6 @@ const IncrementalPCA = Estimator{:IncrementalPCA}
 (::Type{Estimator{:IncrementalPCA}})(; n_components = _UNSET, whiten = _UNSET, copy = _UNSET, batch_size = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:IncrementalPCA}, (n_components = n_components, whiten = whiten, copy = copy, batch_size = batch_size, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:IncrementalPCA}}) = false
 _param_names(::Type{Estimator{:IncrementalPCA}}) = ("n_components", "whiten", "copy", "batch_size", "numeric_mode", "device")
-const _A_IncrementalPCA = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "singular_values_" => (1, -1), "mean_" => (1, -1), "var_" => (1, -1), "explained_variance_" => (1, -1), "explained_variance_ratio_" => (1, -1), "n_components_" => (0, -1), "n_samples_seen_" => (0, -1), "noise_variance_" => (0, -1), "batch_size_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:IncrementalPCA}}) = _A_IncrementalPCA
 _attribute_names(::Type{Estimator{:IncrementalPCA}}) = (Symbol("components_"), Symbol("singular_values_"), Symbol("mean_"), Symbol("var_"), Symbol("explained_variance_"), Symbol("explained_variance_ratio_"), Symbol("n_components_"), Symbol("n_samples_seen_"), Symbol("noise_variance_"), Symbol("batch_size_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:IncrementalPCA}}) = ("fit", "partial_fit", "transform", "fit_transform", "inverse_transform")
 const _M_IncrementalPCA_fit = _Method("IncrementalPCA", "fit", :none, _NO_TYPES)
@@ -18532,8 +17895,6 @@ const NMF = Estimator{:NMF}
 (::Type{Estimator{:NMF}})(; n_components = _UNSET, init = _UNSET, solver = _UNSET, beta_loss = _UNSET, tol = _UNSET, max_iter = _UNSET, random_state = _UNSET, alpha_W = _UNSET, alpha_H = _UNSET, l1_ratio = _UNSET, verbose = _UNSET, shuffle = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:NMF}, (n_components = n_components, init = init, solver = solver, beta_loss = beta_loss, tol = tol, max_iter = max_iter, random_state = random_state, alpha_W = alpha_W, alpha_H = alpha_H, l1_ratio = l1_ratio, verbose = verbose, shuffle = shuffle, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:NMF}}) = false
 _param_names(::Type{Estimator{:NMF}}) = ("n_components", "init", "solver", "beta_loss", "tol", "max_iter", "random_state", "alpha_W", "alpha_H", "l1_ratio", "verbose", "shuffle", "numeric_mode", "device")
-const _A_NMF = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "n_components_" => (0, -1), "n_iter_" => (0, -1), "reconstruction_err_" => (0, -1), "fit_loop_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:NMF}}) = _A_NMF
 _attribute_names(::Type{Estimator{:NMF}}) = (Symbol("components_"), Symbol("n_components_"), Symbol("n_iter_"), Symbol("reconstruction_err_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:NMF}}) = ("fit", "transform", "inverse_transform")
 const _M_NMF_fit = _Method("NMF", "fit", :none, Dict{String,String}("W" => "array|None", "H" => "array|None"))
@@ -18572,8 +17933,6 @@ const GaussianRandomProjection = Estimator{:GaussianRandomProjection}
 (::Type{Estimator{:GaussianRandomProjection}})(; n_components = _UNSET, eps = _UNSET, compute_inverse_components = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GaussianRandomProjection}, (n_components = n_components, eps = eps, compute_inverse_components = compute_inverse_components, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:GaussianRandomProjection}}) = false
 _param_names(::Type{Estimator{:GaussianRandomProjection}}) = ("n_components", "eps", "compute_inverse_components", "random_state", "numeric_mode", "device")
-const _A_GaussianRandomProjection = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "inverse_components_" => (2, -1), "n_components_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:GaussianRandomProjection}}) = _A_GaussianRandomProjection
 _attribute_names(::Type{Estimator{:GaussianRandomProjection}}) = (Symbol("components_"), Symbol("inverse_components_"), Symbol("n_components_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:GaussianRandomProjection}}) = ("fit", "transform", "fit_transform", "inverse_transform")
 const _M_GaussianRandomProjection_fit = _Method("GaussianRandomProjection", "fit", :none, _NO_TYPES)
@@ -18617,8 +17976,6 @@ const SparseRandomProjection = Estimator{:SparseRandomProjection}
 (::Type{Estimator{:SparseRandomProjection}})(; n_components = _UNSET, density = _UNSET, eps = _UNSET, dense_output = _UNSET, compute_inverse_components = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SparseRandomProjection}, (n_components = n_components, density = density, eps = eps, dense_output = dense_output, compute_inverse_components = compute_inverse_components, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:SparseRandomProjection}}) = false
 _param_names(::Type{Estimator{:SparseRandomProjection}}) = ("n_components", "density", "eps", "dense_output", "compute_inverse_components", "random_state", "numeric_mode", "device")
-const _A_SparseRandomProjection = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "inverse_components_" => (2, -1), "n_components_" => (0, -1), "density_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:SparseRandomProjection}}) = _A_SparseRandomProjection
 _attribute_names(::Type{Estimator{:SparseRandomProjection}}) = (Symbol("components_"), Symbol("inverse_components_"), Symbol("n_components_"), Symbol("density_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SparseRandomProjection}}) = ("fit", "transform", "fit_transform", "inverse_transform")
 const _M_SparseRandomProjection_fit = _Method("SparseRandomProjection", "fit", :none, _NO_TYPES)
@@ -18670,8 +18027,6 @@ const FastICA = Estimator{:FastICA}
 _model_file(::Type{Estimator{:FastICA}}) = false
 _param_types(::Type{Estimator{:FastICA}}) = _T_FastICA
 _param_names(::Type{Estimator{:FastICA}}) = ("n_components", "algorithm", "whiten", "fun", "fun_args", "max_iter", "tol", "w_init", "whiten_solver", "random_state", "numeric_mode", "device")
-const _A_FastICA = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "mixing_" => (2, -1), "whitening_" => (2, -1), "mean_" => (1, -1), "n_iter_" => (0, -1), "fit_loop_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:FastICA}}) = _A_FastICA
 _attribute_names(::Type{Estimator{:FastICA}}) = (Symbol("components_"), Symbol("mixing_"), Symbol("whitening_"), Symbol("mean_"), Symbol("n_iter_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:FastICA}}) = ("fit", "fit_transform")
 const _M_FastICA_fit = _Method("FastICA", "fit", :none, _NO_TYPES)
@@ -18718,8 +18073,6 @@ const FactorAnalysis = Estimator{:FactorAnalysis}
 _model_file(::Type{Estimator{:FactorAnalysis}}) = false
 _param_types(::Type{Estimator{:FactorAnalysis}}) = _T_FactorAnalysis
 _param_names(::Type{Estimator{:FactorAnalysis}}) = ("n_components", "tol", "copy", "max_iter", "noise_variance_init", "svd_method", "iterated_power", "rotation", "random_state", "numeric_mode", "device")
-const _A_FactorAnalysis = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "noise_variance_" => (1, -1), "mean_" => (1, -1), "n_iter_" => (0, -1), "loglike_" => (1, -1), "fit_loop_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:FactorAnalysis}}) = _A_FactorAnalysis
 _attribute_names(::Type{Estimator{:FactorAnalysis}}) = (Symbol("components_"), Symbol("noise_variance_"), Symbol("mean_"), Symbol("n_iter_"), Symbol("loglike_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:FactorAnalysis}}) = ("fit", "fit_transform", "transform", "score_samples", "score", "get_covariance", "get_precision")
 const _M_FactorAnalysis_fit = _Method("FactorAnalysis", "fit", :none, _NO_TYPES)
@@ -18782,8 +18135,6 @@ const DictionaryLearning = Estimator{:DictionaryLearning}
 _model_file(::Type{Estimator{:DictionaryLearning}}) = false
 _param_types(::Type{Estimator{:DictionaryLearning}}) = _T_DictionaryLearning
 _param_names(::Type{Estimator{:DictionaryLearning}}) = ("n_components", "alpha", "max_iter", "tol", "fit_algorithm", "transform_algorithm", "transform_n_nonzero_coefs", "transform_alpha", "n_jobs", "code_init", "dict_init", "callback", "verbose", "split_sign", "random_state", "positive_code", "positive_dict", "transform_max_iter", "numeric_mode", "device")
-const _A_DictionaryLearning = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "error_" => (1, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:DictionaryLearning}}) = _A_DictionaryLearning
 _attribute_names(::Type{Estimator{:DictionaryLearning}}) = (Symbol("components_"), Symbol("error_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:DictionaryLearning}}) = ("fit", "fit_transform", "transform", "inverse_transform")
 const _M_DictionaryLearning_fit = _Method("DictionaryLearning", "fit", :none, _NO_TYPES)
@@ -18842,8 +18193,6 @@ const MiniBatchDictionaryLearning = Estimator{:MiniBatchDictionaryLearning}
 _model_file(::Type{Estimator{:MiniBatchDictionaryLearning}}) = false
 _param_types(::Type{Estimator{:MiniBatchDictionaryLearning}}) = _T_MiniBatchDictionaryLearning
 _param_names(::Type{Estimator{:MiniBatchDictionaryLearning}}) = ("n_components", "alpha", "max_iter", "fit_algorithm", "n_jobs", "batch_size", "shuffle", "dict_init", "transform_algorithm", "transform_n_nonzero_coefs", "transform_alpha", "verbose", "split_sign", "random_state", "positive_code", "positive_dict", "transform_max_iter", "callback", "tol", "max_no_improvement", "numeric_mode", "device")
-const _A_MiniBatchDictionaryLearning = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "n_iter_" => (0, -1), "n_steps_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:MiniBatchDictionaryLearning}}) = _A_MiniBatchDictionaryLearning
 _attribute_names(::Type{Estimator{:MiniBatchDictionaryLearning}}) = (Symbol("components_"), Symbol("n_iter_"), Symbol("n_steps_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:MiniBatchDictionaryLearning}}) = ("fit", "fit_transform", "transform", "inverse_transform")
 const _M_MiniBatchDictionaryLearning_fit = _Method("MiniBatchDictionaryLearning", "fit", :none, _NO_TYPES)
@@ -18889,8 +18238,6 @@ const SparseCoder = Estimator{:SparseCoder}
 _model_file(::Type{Estimator{:SparseCoder}}) = false
 _param_types(::Type{Estimator{:SparseCoder}}) = _T_SparseCoder
 _param_names(::Type{Estimator{:SparseCoder}}) = ("dictionary", "transform_algorithm", "transform_n_nonzero_coefs", "transform_alpha", "split_sign", "n_jobs", "positive_code", "transform_max_iter", "numeric_mode", "device")
-const _A_SparseCoder = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "n_components_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:SparseCoder}}) = _A_SparseCoder
 _attribute_names(::Type{Estimator{:SparseCoder}}) = (Symbol("components_"), Symbol("n_components_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SparseCoder}}) = ("fit", "fit_transform", "transform", "inverse_transform")
 const _M_SparseCoder_fit = _Method("SparseCoder", "fit", :none, _NO_TYPES)
@@ -18942,8 +18289,6 @@ const SparsePCA = Estimator{:SparsePCA}
 _model_file(::Type{Estimator{:SparsePCA}}) = false
 _param_types(::Type{Estimator{:SparsePCA}}) = _T_SparsePCA
 _param_names(::Type{Estimator{:SparsePCA}}) = ("n_components", "alpha", "ridge_alpha", "max_iter", "tol", "method", "n_jobs", "U_init", "V_init", "verbose", "random_state", "numeric_mode", "device")
-const _A_SparsePCA = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "mean_" => (1, -1), "n_components_" => (0, -1), "n_iter_" => (0, -1), "error_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:SparsePCA}}) = _A_SparsePCA
 _attribute_names(::Type{Estimator{:SparsePCA}}) = (Symbol("components_"), Symbol("mean_"), Symbol("n_components_"), Symbol("n_iter_"), Symbol("error_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SparsePCA}}) = ("fit", "fit_transform", "transform", "inverse_transform")
 const _M_SparsePCA_fit = _Method("SparsePCA", "fit", :none, _NO_TYPES)
@@ -18968,7 +18313,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `alpha` (default `1`): Sparsity penalty.
 - `ridge_alpha` (default `0.01`): Ridge shrinkage of the transform.
 - `max_iter` (default `1000`): Maximum number of passes over the data.
-- `callback` (default `nothing`): Accepted; never called (the Python door never reads it).
+- `callback` (default `nothing`): Accepted and not used.
 - `batch_size` (default `3`): Features per mini-batch.
 - `verbose` (default `false`): Accepted for scikit-learn compatibility; ignored.
 - `shuffle` (default `true`): Shuffle before batching.
@@ -18994,8 +18339,6 @@ const MiniBatchSparsePCA = Estimator{:MiniBatchSparsePCA}
 (::Type{Estimator{:MiniBatchSparsePCA}})(; n_components = _UNSET, alpha = _UNSET, ridge_alpha = _UNSET, max_iter = _UNSET, callback = _UNSET, batch_size = _UNSET, verbose = _UNSET, shuffle = _UNSET, n_jobs = _UNSET, method = _UNSET, random_state = _UNSET, tol = _UNSET, max_no_improvement = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:MiniBatchSparsePCA}, (n_components = n_components, alpha = alpha, ridge_alpha = ridge_alpha, max_iter = max_iter, callback = callback, batch_size = batch_size, verbose = verbose, shuffle = shuffle, n_jobs = n_jobs, method = method, random_state = random_state, tol = tol, max_no_improvement = max_no_improvement, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:MiniBatchSparsePCA}}) = false
 _param_names(::Type{Estimator{:MiniBatchSparsePCA}}) = ("n_components", "alpha", "ridge_alpha", "max_iter", "callback", "batch_size", "verbose", "shuffle", "n_jobs", "method", "random_state", "tol", "max_no_improvement", "numeric_mode", "device")
-const _A_MiniBatchSparsePCA = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "mean_" => (1, -1), "n_components_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:MiniBatchSparsePCA}}) = _A_MiniBatchSparsePCA
 _attribute_names(::Type{Estimator{:MiniBatchSparsePCA}}) = (Symbol("components_"), Symbol("mean_"), Symbol("n_components_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:MiniBatchSparsePCA}}) = ("fit", "fit_transform", "transform", "inverse_transform")
 const _M_MiniBatchSparsePCA_fit = _Method("MiniBatchSparsePCA", "fit", :none, _NO_TYPES)
@@ -19041,8 +18384,6 @@ const MinCovDet = Estimator{:MinCovDet}
 (::Type{Estimator{:MinCovDet}})(; store_precision = _UNSET, assume_centered = _UNSET, support_fraction = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:MinCovDet}, (store_precision = store_precision, assume_centered = assume_centered, support_fraction = support_fraction, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:MinCovDet}}) = false
 _param_names(::Type{Estimator{:MinCovDet}}) = ("store_precision", "assume_centered", "support_fraction", "random_state", "numeric_mode", "device")
-const _A_MinCovDet = Dict{String,Tuple{Int64,Int64}}("location_" => (1, -1), "precision_" => (2, -1), "raw_location_" => (1, -1), "raw_covariance_" => (2, -1), "covariance_" => (2, -1), "dist_" => (1, -1), "raw_support_" => (1, -1), "support_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:MinCovDet}}) = _A_MinCovDet
 _attribute_names(::Type{Estimator{:MinCovDet}}) = (Symbol("location_"), Symbol("precision_"), Symbol("raw_location_"), Symbol("raw_covariance_"), Symbol("covariance_"), Symbol("dist_"), Symbol("raw_support_"), Symbol("support_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:MinCovDet}}) = ("fit", "score", "mahalanobis", "get_precision")
 const _M_MinCovDet_fit = _Method("MinCovDet", "fit", :none, _NO_TYPES)
@@ -19090,8 +18431,6 @@ const EllipticEnvelope = Estimator{:EllipticEnvelope}
 (::Type{Estimator{:EllipticEnvelope}})(; store_precision = _UNSET, assume_centered = _UNSET, support_fraction = _UNSET, contamination = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:EllipticEnvelope}, (store_precision = store_precision, assume_centered = assume_centered, support_fraction = support_fraction, contamination = contamination, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:EllipticEnvelope}}) = false
 _param_names(::Type{Estimator{:EllipticEnvelope}}) = ("store_precision", "assume_centered", "support_fraction", "contamination", "random_state", "numeric_mode", "device")
-const _A_EllipticEnvelope = Dict{String,Tuple{Int64,Int64}}("location_" => (1, -1), "precision_" => (2, -1), "raw_location_" => (1, -1), "raw_covariance_" => (2, -1), "covariance_" => (2, -1), "dist_" => (1, -1), "raw_support_" => (1, -1), "support_" => (1, -1), "offset_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:EllipticEnvelope}}) = _A_EllipticEnvelope
 _attribute_names(::Type{Estimator{:EllipticEnvelope}}) = (Symbol("location_"), Symbol("precision_"), Symbol("raw_location_"), Symbol("raw_covariance_"), Symbol("covariance_"), Symbol("dist_"), Symbol("raw_support_"), Symbol("support_"), Symbol("offset_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:EllipticEnvelope}}) = ("fit", "predict", "fit_predict", "decision_function", "score_samples", "mahalanobis", "get_precision")
 const _M_EllipticEnvelope_fit = _Method("EllipticEnvelope", "fit", :none, _NO_TYPES)
@@ -19154,8 +18493,6 @@ const LatentDirichletAllocation = Estimator{:LatentDirichletAllocation}
 (::Type{Estimator{:LatentDirichletAllocation}})(; n_components = _UNSET, doc_topic_prior = _UNSET, topic_word_prior = _UNSET, learning_method = _UNSET, learning_decay = _UNSET, learning_offset = _UNSET, max_iter = _UNSET, batch_size = _UNSET, evaluate_every = _UNSET, total_samples = _UNSET, perp_tol = _UNSET, mean_change_tol = _UNSET, max_doc_update_iter = _UNSET, n_jobs = _UNSET, verbose = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LatentDirichletAllocation}, (n_components = n_components, doc_topic_prior = doc_topic_prior, topic_word_prior = topic_word_prior, learning_method = learning_method, learning_decay = learning_decay, learning_offset = learning_offset, max_iter = max_iter, batch_size = batch_size, evaluate_every = evaluate_every, total_samples = total_samples, perp_tol = perp_tol, mean_change_tol = mean_change_tol, max_doc_update_iter = max_doc_update_iter, n_jobs = n_jobs, verbose = verbose, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:LatentDirichletAllocation}}) = false
 _param_names(::Type{Estimator{:LatentDirichletAllocation}}) = ("n_components", "doc_topic_prior", "topic_word_prior", "learning_method", "learning_decay", "learning_offset", "max_iter", "batch_size", "evaluate_every", "total_samples", "perp_tol", "mean_change_tol", "max_doc_update_iter", "n_jobs", "verbose", "random_state", "numeric_mode", "device")
-const _A_LatentDirichletAllocation = Dict{String,Tuple{Int64,Int64}}("components_" => (2, -1), "exp_dirichlet_component_" => (2, -1), "n_iter_" => (0, -1), "n_batch_iter_" => (0, -1), "bound_" => (0, -1), "doc_topic_prior_" => (0, -1), "topic_word_prior_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:LatentDirichletAllocation}}) = _A_LatentDirichletAllocation
 _attribute_names(::Type{Estimator{:LatentDirichletAllocation}}) = (Symbol("components_"), Symbol("exp_dirichlet_component_"), Symbol("n_iter_"), Symbol("n_batch_iter_"), Symbol("bound_"), Symbol("doc_topic_prior_"), Symbol("topic_word_prior_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LatentDirichletAllocation}}) = ("fit", "partial_fit", "transform", "fit_transform", "score")
 const _M_LatentDirichletAllocation_fit = _Method("LatentDirichletAllocation", "fit", :none, _NO_TYPES)
@@ -19208,8 +18545,6 @@ const Isomap = Estimator{:Isomap}
 _model_file(::Type{Estimator{:Isomap}}) = false
 _param_types(::Type{Estimator{:Isomap}}) = _T_Isomap
 _param_names(::Type{Estimator{:Isomap}}) = ("n_neighbors", "radius", "n_components", "eigen_solver", "tol", "max_iter", "path_method", "neighbors_algorithm", "n_jobs", "metric", "p", "metric_params", "numeric_mode", "device")
-const _A_Isomap = Dict{String,Tuple{Int64,Int64}}("embedding_" => (2, -1), "dist_matrix_" => (2, -1), "n_connected_components_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:Isomap}}) = _A_Isomap
 _attribute_names(::Type{Estimator{:Isomap}}) = (Symbol("embedding_"), Symbol("dist_matrix_"), Symbol("n_connected_components_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:Isomap}}) = ("fit", "fit_transform", "transform", "reconstruction_error")
 const _M_Isomap_fit = _Method("Isomap", "fit", :none, _NO_TYPES)
@@ -19257,8 +18592,6 @@ const LocallyLinearEmbedding = Estimator{:LocallyLinearEmbedding}
 (::Type{Estimator{:LocallyLinearEmbedding}})(; n_neighbors = _UNSET, n_components = _UNSET, reg = _UNSET, eigen_solver = _UNSET, tol = _UNSET, max_iter = _UNSET, method = _UNSET, hessian_tol = _UNSET, modified_tol = _UNSET, neighbors_algorithm = _UNSET, random_state = _UNSET, n_jobs = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LocallyLinearEmbedding}, (n_neighbors = n_neighbors, n_components = n_components, reg = reg, eigen_solver = eigen_solver, tol = tol, max_iter = max_iter, method = method, hessian_tol = hessian_tol, modified_tol = modified_tol, neighbors_algorithm = neighbors_algorithm, random_state = random_state, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:LocallyLinearEmbedding}}) = false
 _param_names(::Type{Estimator{:LocallyLinearEmbedding}}) = ("n_neighbors", "n_components", "reg", "eigen_solver", "tol", "max_iter", "method", "hessian_tol", "modified_tol", "neighbors_algorithm", "random_state", "n_jobs", "numeric_mode", "device")
-const _A_LocallyLinearEmbedding = Dict{String,Tuple{Int64,Int64}}("embedding_" => (2, -1), "reconstruction_error_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:LocallyLinearEmbedding}}) = _A_LocallyLinearEmbedding
 _attribute_names(::Type{Estimator{:LocallyLinearEmbedding}}) = (Symbol("embedding_"), Symbol("reconstruction_error_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LocallyLinearEmbedding}}) = ("fit", "fit_transform", "transform")
 const _M_LocallyLinearEmbedding_fit = _Method("LocallyLinearEmbedding", "fit", :none, _NO_TYPES)
@@ -19298,8 +18631,6 @@ const ClassicalMDS = Estimator{:ClassicalMDS}
 _model_file(::Type{Estimator{:ClassicalMDS}}) = false
 _param_types(::Type{Estimator{:ClassicalMDS}}) = _T_ClassicalMDS
 _param_names(::Type{Estimator{:ClassicalMDS}}) = ("n_components", "metric", "metric_params", "numeric_mode", "device")
-const _A_ClassicalMDS = Dict{String,Tuple{Int64,Int64}}("dissimilarity_matrix_" => (2, -1), "eigenvalues_" => (1, -1), "embedding_" => (2, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:ClassicalMDS}}) = _A_ClassicalMDS
 _attribute_names(::Type{Estimator{:ClassicalMDS}}) = (Symbol("dissimilarity_matrix_"), Symbol("eigenvalues_"), Symbol("embedding_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:ClassicalMDS}}) = ("fit", "fit_transform")
 const _M_ClassicalMDS_fit = _Method("ClassicalMDS", "fit", :none, _NO_TYPES)
@@ -19339,8 +18670,6 @@ const PoissonRegressor = Estimator{:PoissonRegressor}
 (::Type{Estimator{:PoissonRegressor}})(; alpha = _UNSET, fit_intercept = _UNSET, solver = _UNSET, max_iter = _UNSET, tol = _UNSET, warm_start = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:PoissonRegressor}, (alpha = alpha, fit_intercept = fit_intercept, solver = solver, max_iter = max_iter, tol = tol, warm_start = warm_start, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:PoissonRegressor}}) = false
 _param_names(::Type{Estimator{:PoissonRegressor}}) = ("alpha", "fit_intercept", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device")
-const _A_PoissonRegressor = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:PoissonRegressor}}) = _A_PoissonRegressor
 _attribute_names(::Type{Estimator{:PoissonRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:PoissonRegressor}}) = ("fit", "predict", "score")
 const _M_PoissonRegressor_fit = _Method("PoissonRegressor", "fit", :none, _NO_TYPES)
@@ -19382,8 +18711,6 @@ const GammaRegressor = Estimator{:GammaRegressor}
 (::Type{Estimator{:GammaRegressor}})(; alpha = _UNSET, fit_intercept = _UNSET, solver = _UNSET, max_iter = _UNSET, tol = _UNSET, warm_start = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:GammaRegressor}, (alpha = alpha, fit_intercept = fit_intercept, solver = solver, max_iter = max_iter, tol = tol, warm_start = warm_start, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:GammaRegressor}}) = false
 _param_names(::Type{Estimator{:GammaRegressor}}) = ("alpha", "fit_intercept", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device")
-const _A_GammaRegressor = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:GammaRegressor}}) = _A_GammaRegressor
 _attribute_names(::Type{Estimator{:GammaRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:GammaRegressor}}) = ("fit", "predict", "score")
 const _M_GammaRegressor_fit = _Method("GammaRegressor", "fit", :none, _NO_TYPES)
@@ -19427,8 +18754,6 @@ const TweedieRegressor = Estimator{:TweedieRegressor}
 (::Type{Estimator{:TweedieRegressor}})(; power = _UNSET, alpha = _UNSET, fit_intercept = _UNSET, link = _UNSET, solver = _UNSET, max_iter = _UNSET, tol = _UNSET, warm_start = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:TweedieRegressor}, (power = power, alpha = alpha, fit_intercept = fit_intercept, link = link, solver = solver, max_iter = max_iter, tol = tol, warm_start = warm_start, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:TweedieRegressor}}) = false
 _param_names(::Type{Estimator{:TweedieRegressor}}) = ("power", "alpha", "fit_intercept", "link", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device")
-const _A_TweedieRegressor = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:TweedieRegressor}}) = _A_TweedieRegressor
 _attribute_names(::Type{Estimator{:TweedieRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:TweedieRegressor}}) = ("fit", "predict", "score")
 const _M_TweedieRegressor_fit = _Method("TweedieRegressor", "fit", :none, _NO_TYPES)
@@ -19471,8 +18796,6 @@ const HuberRegressor = Estimator{:HuberRegressor}
 (::Type{Estimator{:HuberRegressor}})(; epsilon = _UNSET, max_iter = _UNSET, alpha = _UNSET, warm_start = _UNSET, fit_intercept = _UNSET, tol = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:HuberRegressor}, (epsilon = epsilon, max_iter = max_iter, alpha = alpha, warm_start = warm_start, fit_intercept = fit_intercept, tol = tol, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:HuberRegressor}}) = false
 _param_names(::Type{Estimator{:HuberRegressor}}) = ("epsilon", "max_iter", "alpha", "warm_start", "fit_intercept", "tol", "numeric_mode", "device")
-const _A_HuberRegressor = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "scale_" => (0, -1), "n_iter_" => (0, -1), "outliers_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:HuberRegressor}}) = _A_HuberRegressor
 _attribute_names(::Type{Estimator{:HuberRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("scale_"), Symbol("n_iter_"), Symbol("outliers_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:HuberRegressor}}) = ("fit", "predict", "score")
 const _M_HuberRegressor_fit = _Method("HuberRegressor", "fit", :none, _NO_TYPES)
@@ -19524,8 +18847,6 @@ const BayesianRidge = Estimator{:BayesianRidge}
 (::Type{Estimator{:BayesianRidge}})(; max_iter = _UNSET, tol = _UNSET, alpha_1 = _UNSET, alpha_2 = _UNSET, lambda_1 = _UNSET, lambda_2 = _UNSET, alpha_init = _UNSET, lambda_init = _UNSET, compute_score = _UNSET, fit_intercept = _UNSET, copy_X = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:BayesianRidge}, (max_iter = max_iter, tol = tol, alpha_1 = alpha_1, alpha_2 = alpha_2, lambda_1 = lambda_1, lambda_2 = lambda_2, alpha_init = alpha_init, lambda_init = lambda_init, compute_score = compute_score, fit_intercept = fit_intercept, copy_X = copy_X, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:BayesianRidge}}) = false
 _param_names(::Type{Estimator{:BayesianRidge}}) = ("max_iter", "tol", "alpha_1", "alpha_2", "lambda_1", "lambda_2", "alpha_init", "lambda_init", "compute_score", "fit_intercept", "copy_X", "verbose", "numeric_mode", "device")
-const _A_BayesianRidge = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "alpha_" => (0, -1), "lambda_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1), "X_offset_" => (1, -1), "sigma_" => (2, -1), "X_scale_" => (1, -1))
-_attributes(::Type{Estimator{:BayesianRidge}}) = _A_BayesianRidge
 _attribute_names(::Type{Estimator{:BayesianRidge}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("alpha_"), Symbol("lambda_"), Symbol("n_iter_"), Symbol("n_features_in_"), Symbol("X_offset_"), Symbol("sigma_"), Symbol("X_scale_"))
 _methods(::Type{Estimator{:BayesianRidge}}) = ("fit", "predict_std", "score")
 const _M_BayesianRidge_fit = _Method("BayesianRidge", "fit", :none, _NO_TYPES)
@@ -19576,8 +18897,6 @@ const ARDRegression = Estimator{:ARDRegression}
 (::Type{Estimator{:ARDRegression}})(; max_iter = _UNSET, tol = _UNSET, alpha_1 = _UNSET, alpha_2 = _UNSET, lambda_1 = _UNSET, lambda_2 = _UNSET, compute_score = _UNSET, threshold_lambda = _UNSET, fit_intercept = _UNSET, copy_X = _UNSET, verbose = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ARDRegression}, (max_iter = max_iter, tol = tol, alpha_1 = alpha_1, alpha_2 = alpha_2, lambda_1 = lambda_1, lambda_2 = lambda_2, compute_score = compute_score, threshold_lambda = threshold_lambda, fit_intercept = fit_intercept, copy_X = copy_X, verbose = verbose, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:ARDRegression}}) = false
 _param_names(::Type{Estimator{:ARDRegression}}) = ("max_iter", "tol", "alpha_1", "alpha_2", "lambda_1", "lambda_2", "compute_score", "threshold_lambda", "fit_intercept", "copy_X", "verbose", "numeric_mode", "device")
-const _A_ARDRegression = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "alpha_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1), "lambda_" => (1, -1), "sigma_" => (2, -1), "X_offset_" => (1, -1), "X_scale_" => (1, -1))
-_attributes(::Type{Estimator{:ARDRegression}}) = _A_ARDRegression
 _attribute_names(::Type{Estimator{:ARDRegression}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("alpha_"), Symbol("n_iter_"), Symbol("n_features_in_"), Symbol("lambda_"), Symbol("sigma_"), Symbol("X_offset_"), Symbol("X_scale_"))
 _methods(::Type{Estimator{:ARDRegression}}) = ("fit", "predict", "score")
 const _M_ARDRegression_fit = _Method("ARDRegression", "fit", :none, _NO_TYPES)
@@ -19623,8 +18942,6 @@ const Lars = Estimator{:Lars}
 (::Type{Estimator{:Lars}})(; fit_intercept = _UNSET, verbose = _UNSET, precompute = _UNSET, n_nonzero_coefs = _UNSET, eps = _UNSET, copy_X = _UNSET, fit_path = _UNSET, jitter = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Lars}, (fit_intercept = fit_intercept, verbose = verbose, precompute = precompute, n_nonzero_coefs = n_nonzero_coefs, eps = eps, copy_X = copy_X, fit_path = fit_path, jitter = jitter, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:Lars}}) = false
 _param_names(::Type{Estimator{:Lars}}) = ("fit_intercept", "verbose", "precompute", "n_nonzero_coefs", "eps", "copy_X", "fit_path", "jitter", "random_state", "numeric_mode", "device")
-const _A_Lars = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_iter_" => (0, -1), "alpha_" => (0, -1), "n_features_in_" => (0, -1), "active_" => (1, -1))
-_attributes(::Type{Estimator{:Lars}}) = _A_Lars
 _attribute_names(::Type{Estimator{:Lars}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("alpha_"), Symbol("n_features_in_"), Symbol("active_"))
 _methods(::Type{Estimator{:Lars}}) = ("fit", "predict", "score")
 const _M_Lars_fit = _Method("Lars", "fit", :none, _NO_TYPES)
@@ -19672,8 +18989,6 @@ const LassoLars = Estimator{:LassoLars}
 (::Type{Estimator{:LassoLars}})(; alpha = _UNSET, fit_intercept = _UNSET, verbose = _UNSET, precompute = _UNSET, max_iter = _UNSET, eps = _UNSET, copy_X = _UNSET, fit_path = _UNSET, positive = _UNSET, jitter = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LassoLars}, (alpha = alpha, fit_intercept = fit_intercept, verbose = verbose, precompute = precompute, max_iter = max_iter, eps = eps, copy_X = copy_X, fit_path = fit_path, positive = positive, jitter = jitter, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:LassoLars}}) = false
 _param_names(::Type{Estimator{:LassoLars}}) = ("alpha", "fit_intercept", "verbose", "precompute", "max_iter", "eps", "copy_X", "fit_path", "positive", "jitter", "random_state", "numeric_mode", "device")
-const _A_LassoLars = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_iter_" => (0, -1), "alpha_" => (0, -1), "n_features_in_" => (0, -1), "active_" => (1, -1))
-_attributes(::Type{Estimator{:LassoLars}}) = _A_LassoLars
 _attribute_names(::Type{Estimator{:LassoLars}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("alpha_"), Symbol("n_features_in_"), Symbol("active_"))
 _methods(::Type{Estimator{:LassoLars}}) = ("fit", "predict", "score")
 const _M_LassoLars_fit = _Method("LassoLars", "fit", :none, _NO_TYPES)
@@ -19717,8 +19032,6 @@ const QuantileRegressor = Estimator{:QuantileRegressor}
 _model_file(::Type{Estimator{:QuantileRegressor}}) = false
 _param_types(::Type{Estimator{:QuantileRegressor}}) = _T_QuantileRegressor
 _param_names(::Type{Estimator{:QuantileRegressor}}) = ("quantile", "alpha", "fit_intercept", "solver", "solver_options", "max_iter", "tol", "numeric_mode", "device")
-const _A_QuantileRegressor = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:QuantileRegressor}}) = _A_QuantileRegressor
 _attribute_names(::Type{Estimator{:QuantileRegressor}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("n_iter_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:QuantileRegressor}}) = ("fit", "predict", "score")
 const _M_QuantileRegressor_fit = _Method("QuantileRegressor", "fit", :none, _NO_TYPES)
@@ -19764,8 +19077,6 @@ const RidgeClassifier = Estimator{:RidgeClassifier}
 _model_file(::Type{Estimator{:RidgeClassifier}}) = false
 _param_types(::Type{Estimator{:RidgeClassifier}}) = _T_RidgeClassifier
 _param_names(::Type{Estimator{:RidgeClassifier}}) = ("alpha", "fit_intercept", "copy_X", "max_iter", "tol", "class_weight", "solver", "positive", "random_state", "numeric_mode", "device")
-const _A_RidgeClassifier = Dict{String,Tuple{Int64,Int64}}("coef_" => (2, -1), "intercept_" => (1, -1), "classes_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:RidgeClassifier}}) = _A_RidgeClassifier
 _attribute_names(::Type{Estimator{:RidgeClassifier}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("classes_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:RidgeClassifier}}) = ("fit", "decision_function", "predict", "score")
 const _M_RidgeClassifier_fit = _Method("RidgeClassifier", "fit", :none, _NO_TYPES)
@@ -19813,8 +19124,6 @@ const RidgeCV = Estimator{:RidgeCV}
 _model_file(::Type{Estimator{:RidgeCV}}) = false
 _param_types(::Type{Estimator{:RidgeCV}}) = _T_RidgeCV
 _param_names(::Type{Estimator{:RidgeCV}}) = ("alphas", "fit_intercept", "scoring", "cv", "gcv_mode", "store_cv_results", "alpha_per_target", "numeric_mode", "device")
-const _A_RidgeCV = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "alpha_" => (0, -1), "best_score_" => (0, -1), "n_features_in_" => (0, -1), "cv_results_" => (1, -1))
-_attributes(::Type{Estimator{:RidgeCV}}) = _A_RidgeCV
 _attribute_names(::Type{Estimator{:RidgeCV}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("alpha_"), Symbol("best_score_"), Symbol("n_features_in_"), Symbol("cv_results_"))
 _methods(::Type{Estimator{:RidgeCV}}) = ("fit", "predict", "score")
 const _M_RidgeCV_fit = _Method("RidgeCV", "fit", :none, _NO_TYPES)
@@ -19868,8 +19177,6 @@ const LassoCV = Estimator{:LassoCV}
 _model_file(::Type{Estimator{:LassoCV}}) = false
 _param_types(::Type{Estimator{:LassoCV}}) = _T_LassoCV
 _param_names(::Type{Estimator{:LassoCV}}) = ("eps", "n_alphas", "alphas", "fit_intercept", "precompute", "max_iter", "tol", "copy_X", "cv", "verbose", "n_jobs", "positive", "random_state", "selection", "numeric_mode", "device")
-const _A_LassoCV = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "alpha_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1), "alphas_" => (1, -1), "mse_path_" => (2, -1))
-_attributes(::Type{Estimator{:LassoCV}}) = _A_LassoCV
 _attribute_names(::Type{Estimator{:LassoCV}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("alpha_"), Symbol("n_iter_"), Symbol("n_features_in_"), Symbol("alphas_"), Symbol("mse_path_"))
 _methods(::Type{Estimator{:LassoCV}}) = ("fit", "predict", "score")
 const _M_LassoCV_fit = _Method("LassoCV", "fit", :none, _NO_TYPES)
@@ -19925,8 +19232,6 @@ const ElasticNetCV = Estimator{:ElasticNetCV}
 _model_file(::Type{Estimator{:ElasticNetCV}}) = false
 _param_types(::Type{Estimator{:ElasticNetCV}}) = _T_ElasticNetCV
 _param_names(::Type{Estimator{:ElasticNetCV}}) = ("l1_ratio", "eps", "n_alphas", "alphas", "fit_intercept", "precompute", "max_iter", "tol", "cv", "copy_X", "verbose", "n_jobs", "positive", "random_state", "selection", "numeric_mode", "device")
-const _A_ElasticNetCV = Dict{String,Tuple{Int64,Int64}}("coef_" => (1, -1), "intercept_" => (0, -1), "alpha_" => (0, -1), "l1_ratio_" => (0, -1), "n_iter_" => (0, -1), "n_features_in_" => (0, -1), "alphas_" => (2, -1), "mse_path_" => (3, -1))
-_attributes(::Type{Estimator{:ElasticNetCV}}) = _A_ElasticNetCV
 _attribute_names(::Type{Estimator{:ElasticNetCV}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("alpha_"), Symbol("l1_ratio_"), Symbol("n_iter_"), Symbol("n_features_in_"), Symbol("alphas_"), Symbol("mse_path_"))
 _methods(::Type{Estimator{:ElasticNetCV}}) = ("fit", "predict", "score")
 const _M_ElasticNetCV_fit = _Method("ElasticNetCV", "fit", :none, _NO_TYPES)
@@ -19983,8 +19288,6 @@ const LogisticRegressionCV = Estimator{:LogisticRegressionCV}
 _model_file(::Type{Estimator{:LogisticRegressionCV}}) = false
 _param_types(::Type{Estimator{:LogisticRegressionCV}}) = _T_LogisticRegressionCV
 _param_names(::Type{Estimator{:LogisticRegressionCV}}) = ("Cs", "fit_intercept", "cv", "dual", "penalty", "scoring", "solver", "tol", "max_iter", "class_weight", "n_jobs", "verbose", "refit", "intercept_scaling", "random_state", "l1_ratios", "numeric_mode", "device")
-const _A_LogisticRegressionCV = Dict{String,Tuple{Int64,Int64}}("coef_" => (2, -1), "intercept_" => (1, -1), "C_" => (1, -1), "n_iter_" => (0, -1), "classes_" => (1, -1), "n_features_in_" => (0, -1), "scores_" => (2, -1), "Cs_" => (1, -1))
-_attributes(::Type{Estimator{:LogisticRegressionCV}}) = _A_LogisticRegressionCV
 _attribute_names(::Type{Estimator{:LogisticRegressionCV}}) = (Symbol("coef_"), Symbol("intercept_"), Symbol("C_"), Symbol("n_iter_"), Symbol("classes_"), Symbol("n_features_in_"), Symbol("scores_"), Symbol("Cs_"))
 _methods(::Type{Estimator{:LogisticRegressionCV}}) = ("fit", "decision_function", "predict", "predict_proba", "score")
 const _M_LogisticRegressionCV_fit = _Method("LogisticRegressionCV", "fit", :none, _NO_TYPES)
@@ -20028,8 +19331,6 @@ const IsotonicRegression = Estimator{:IsotonicRegression}
 (::Type{Estimator{:IsotonicRegression}})(; y_min = _UNSET, y_max = _UNSET, increasing = _UNSET, out_of_bounds = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:IsotonicRegression}, (y_min = y_min, y_max = y_max, increasing = increasing, out_of_bounds = out_of_bounds, numeric_mode = numeric_mode), kwargs)
 _model_file(::Type{Estimator{:IsotonicRegression}}) = false
 _param_names(::Type{Estimator{:IsotonicRegression}}) = ("y_min", "y_max", "increasing", "out_of_bounds", "numeric_mode")
-const _A_IsotonicRegression = Dict{String,Tuple{Int64,Int64}}("increasing_" => (0, -1), "X_min_" => (0, -1), "X_max_" => (0, -1), "n_features_in_" => (0, -1), "X_thresholds_" => (1, -1), "y_thresholds_" => (1, -1))
-_attributes(::Type{Estimator{:IsotonicRegression}}) = _A_IsotonicRegression
 _attribute_names(::Type{Estimator{:IsotonicRegression}}) = (Symbol("increasing_"), Symbol("X_min_"), Symbol("X_max_"), Symbol("n_features_in_"), Symbol("X_thresholds_"), Symbol("y_thresholds_"))
 _methods(::Type{Estimator{:IsotonicRegression}}) = ("fit", "predict", "transform", "fit_transform", "score")
 const _M_IsotonicRegression_fit = _Method("IsotonicRegression", "fit", :none, _NO_TYPES)
@@ -20074,8 +19375,6 @@ const NearestCentroid = Estimator{:NearestCentroid}
 _model_file(::Type{Estimator{:NearestCentroid}}) = false
 _param_types(::Type{Estimator{:NearestCentroid}}) = _T_NearestCentroid
 _param_names(::Type{Estimator{:NearestCentroid}}) = ("metric", "shrink_threshold", "priors", "device")
-const _A_NearestCentroid = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "centroids_" => (2, -1), "deviations_" => (2, -1), "within_class_std_dev_" => (1, -1), "class_prior_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:NearestCentroid}}) = _A_NearestCentroid
 _attribute_names(::Type{Estimator{:NearestCentroid}}) = (Symbol("classes_"), Symbol("centroids_"), Symbol("deviations_"), Symbol("within_class_std_dev_"), Symbol("class_prior_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:NearestCentroid}}) = ("fit", "predict", "decision_function", "predict_proba", "predict_log_proba", "score")
 const _M_NearestCentroid_fit = _Method("NearestCentroid", "fit", :none, _NO_TYPES)
@@ -20127,8 +19426,6 @@ const LocalOutlierFactor = Estimator{:LocalOutlierFactor}
 _model_file(::Type{Estimator{:LocalOutlierFactor}}) = false
 _param_types(::Type{Estimator{:LocalOutlierFactor}}) = _T_LocalOutlierFactor
 _param_names(::Type{Estimator{:LocalOutlierFactor}}) = ("n_neighbors", "algorithm", "leaf_size", "metric", "p", "metric_params", "contamination", "novelty", "n_jobs", "device")
-const _A_LocalOutlierFactor = Dict{String,Tuple{Int64,Int64}}("negative_outlier_factor_" => (1, -1), "offset_" => (0, -1), "n_neighbors_" => (0, -1), "n_samples_fit_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:LocalOutlierFactor}}) = _A_LocalOutlierFactor
 _attribute_names(::Type{Estimator{:LocalOutlierFactor}}) = (Symbol("negative_outlier_factor_"), Symbol("offset_"), Symbol("n_neighbors_"), Symbol("n_samples_fit_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LocalOutlierFactor}}) = ("fit", "fit_predict", "predict", "decision_function", "score_samples")
 const _M_LocalOutlierFactor_fit = _Method("LocalOutlierFactor", "fit", :none, _NO_TYPES)
@@ -20181,8 +19478,6 @@ const OneClassSVM = Estimator{:OneClassSVM}
 _positions(::Type{Estimator{:OneClassSVM}}) = ("support_",)
 _model_file(::Type{Estimator{:OneClassSVM}}) = false
 _param_names(::Type{Estimator{:OneClassSVM}}) = ("kernel", "degree", "gamma", "coef0", "tol", "nu", "shrinking", "cache_size", "verbose", "max_iter", "numeric_mode")
-const _A_OneClassSVM = Dict{String,Tuple{Int64,Int64}}("support_" => (1, -1), "support_vectors_" => (2, -1), "dual_coef_" => (2, -1), "intercept_" => (1, -1), "offset_" => (0, -1), "n_iter_" => (0, 3), "fit_status_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:OneClassSVM}}) = _A_OneClassSVM
 _attribute_names(::Type{Estimator{:OneClassSVM}}) = (Symbol("support_"), Symbol("support_vectors_"), Symbol("dual_coef_"), Symbol("intercept_"), Symbol("offset_"), Symbol("n_iter_"), Symbol("fit_status_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:OneClassSVM}}) = ("fit", "fit_predict", "predict", "decision_function", "score_samples")
 const _M_OneClassSVM_fit = _Method("OneClassSVM", "fit", :none, _NO_TYPES)
@@ -20237,8 +19532,6 @@ const KernelPCA = Estimator{:KernelPCA}
 _model_file(::Type{Estimator{:KernelPCA}}) = false
 _param_types(::Type{Estimator{:KernelPCA}}) = _T_KernelPCA
 _param_names(::Type{Estimator{:KernelPCA}}) = ("n_components", "kernel", "gamma", "degree", "coef0", "kernel_params", "alpha", "fit_inverse_transform", "eigen_solver", "tol", "max_iter", "iterated_power", "remove_zero_eig", "random_state", "copy_X", "n_jobs", "numeric_mode")
-const _A_KernelPCA = Dict{String,Tuple{Int64,Int64}}("eigenvalues_" => (1, -1), "eigenvectors_" => (2, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:KernelPCA}}) = _A_KernelPCA
 _attribute_names(::Type{Estimator{:KernelPCA}}) = (Symbol("eigenvalues_"), Symbol("eigenvectors_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:KernelPCA}}) = ("fit", "fit_transform", "transform")
 const _M_KernelPCA_fit = _Method("KernelPCA", "fit", :none, _NO_TYPES)
@@ -20261,7 +19554,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `degree` (default `2`): Degree of the polynomial kernel.
 - `coef0` (default `0`): Constant term of the polynomial kernel.
 - `n_components` (default `100`): Dimension of the output feature space.
-- `random_state` (default `nothing`): Seed of the hash draws; None is seed 0 on the C path (the Python adapter draws one from NumPy's global random state).
+- `random_state` (default `nothing`): Seed of the hash draws; None: seed 0.
 
 # Methods
 `fit!`, `fit_transform!`, `transform`
@@ -20275,8 +19568,6 @@ const PolynomialCountSketch = Estimator{:PolynomialCountSketch}
 (::Type{Estimator{:PolynomialCountSketch}})(; gamma = _UNSET, degree = _UNSET, coef0 = _UNSET, n_components = _UNSET, random_state = _UNSET, kwargs...) = _construct(Estimator{:PolynomialCountSketch}, (gamma = gamma, degree = degree, coef0 = coef0, n_components = n_components, random_state = random_state), kwargs)
 _model_file(::Type{Estimator{:PolynomialCountSketch}}) = false
 _param_names(::Type{Estimator{:PolynomialCountSketch}}) = ("gamma", "degree", "coef0", "n_components", "random_state")
-const _A_PolynomialCountSketch = Dict{String,Tuple{Int64,Int64}}("indexHash_" => (2, -1), "bitHash_" => (2, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:PolynomialCountSketch}}) = _A_PolynomialCountSketch
 _attribute_names(::Type{Estimator{:PolynomialCountSketch}}) = (Symbol("indexHash_"), Symbol("bitHash_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:PolynomialCountSketch}}) = ("fit", "fit_transform", "transform")
 const _M_PolynomialCountSketch_fit = _Method("PolynomialCountSketch", "fit", :none, _NO_TYPES)
@@ -20310,8 +19601,6 @@ const AdditiveChi2Sampler = Estimator{:AdditiveChi2Sampler}
 (::Type{Estimator{:AdditiveChi2Sampler}})(; sample_steps = _UNSET, sample_interval = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:AdditiveChi2Sampler}, (sample_steps = sample_steps, sample_interval = sample_interval, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:AdditiveChi2Sampler}}) = false
 _param_names(::Type{Estimator{:AdditiveChi2Sampler}}) = ("sample_steps", "sample_interval", "numeric_mode", "device")
-const _A_AdditiveChi2Sampler = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:AdditiveChi2Sampler}}) = _A_AdditiveChi2Sampler
 _attribute_names(::Type{Estimator{:AdditiveChi2Sampler}}) = (Symbol("n_features_in_"),)
 _methods(::Type{Estimator{:AdditiveChi2Sampler}}) = ("fit", "fit_transform", "transform")
 const _M_AdditiveChi2Sampler_fit = _Method("AdditiveChi2Sampler", "fit", :none, _NO_TYPES)
@@ -20332,7 +19621,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 # Keywords
 - `skewedness` (default `1.0`): The kernel's skewedness parameter.
 - `n_components` (default `100`): Dimension of the output feature space.
-- `random_state` (default `nothing`): Seed of the random weights; None is seed 0 on the C path (the Python adapter draws one from NumPy's global random state).
+- `random_state` (default `nothing`): Seed of the random weights; None: seed 0.
 - `numeric_mode` (default `nothing`): Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded library runs one of them (mojolearn_column()).
 - `device` (default `nothing`): Where the map runs: None uses this installation's device. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
@@ -20348,8 +19637,6 @@ const SkewedChi2Sampler = Estimator{:SkewedChi2Sampler}
 (::Type{Estimator{:SkewedChi2Sampler}})(; skewedness = _UNSET, n_components = _UNSET, random_state = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SkewedChi2Sampler}, (skewedness = skewedness, n_components = n_components, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:SkewedChi2Sampler}}) = false
 _param_names(::Type{Estimator{:SkewedChi2Sampler}}) = ("skewedness", "n_components", "random_state", "numeric_mode", "device")
-const _A_SkewedChi2Sampler = Dict{String,Tuple{Int64,Int64}}("random_weights_" => (2, -1), "random_offset_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:SkewedChi2Sampler}}) = _A_SkewedChi2Sampler
 _attribute_names(::Type{Estimator{:SkewedChi2Sampler}}) = (Symbol("random_weights_"), Symbol("random_offset_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SkewedChi2Sampler}}) = ("fit", "fit_transform", "transform")
 const _M_SkewedChi2Sampler_fit = _Method("SkewedChi2Sampler", "fit", :none, _NO_TYPES)
@@ -20393,8 +19680,6 @@ const LabelPropagation = Estimator{:LabelPropagation}
 (::Type{Estimator{:LabelPropagation}})(; kernel = _UNSET, gamma = _UNSET, n_neighbors = _UNSET, max_iter = _UNSET, tol = _UNSET, n_jobs = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LabelPropagation}, (kernel = kernel, gamma = gamma, n_neighbors = n_neighbors, max_iter = max_iter, tol = tol, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:LabelPropagation}}) = false
 _param_names(::Type{Estimator{:LabelPropagation}}) = ("kernel", "gamma", "n_neighbors", "max_iter", "tol", "n_jobs", "numeric_mode", "device")
-const _A_LabelPropagation = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "X_" => (2, -1), "label_distributions_" => (2, -1), "transduction_" => (1, -1), "n_iter_" => (0, 3), "fit_loop_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:LabelPropagation}}) = _A_LabelPropagation
 _attribute_names(::Type{Estimator{:LabelPropagation}}) = (Symbol("classes_"), Symbol("X_"), Symbol("label_distributions_"), Symbol("transduction_"), Symbol("n_iter_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LabelPropagation}}) = ("fit", "predict", "predict_proba", "score")
 const _M_LabelPropagation_fit = _Method("LabelPropagation", "fit", :none, _NO_TYPES)
@@ -20441,8 +19726,6 @@ const LabelSpreading = Estimator{:LabelSpreading}
 (::Type{Estimator{:LabelSpreading}})(; kernel = _UNSET, gamma = _UNSET, n_neighbors = _UNSET, alpha = _UNSET, max_iter = _UNSET, tol = _UNSET, n_jobs = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LabelSpreading}, (kernel = kernel, gamma = gamma, n_neighbors = n_neighbors, alpha = alpha, max_iter = max_iter, tol = tol, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device), kwargs)
 _model_file(::Type{Estimator{:LabelSpreading}}) = false
 _param_names(::Type{Estimator{:LabelSpreading}}) = ("kernel", "gamma", "n_neighbors", "alpha", "max_iter", "tol", "n_jobs", "numeric_mode", "device")
-const _A_LabelSpreading = Dict{String,Tuple{Int64,Int64}}("classes_" => (1, -1), "X_" => (2, -1), "label_distributions_" => (2, -1), "transduction_" => (1, -1), "n_iter_" => (0, 3), "fit_loop_" => (1, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:LabelSpreading}}) = _A_LabelSpreading
 _attribute_names(::Type{Estimator{:LabelSpreading}}) = (Symbol("classes_"), Symbol("X_"), Symbol("label_distributions_"), Symbol("transduction_"), Symbol("n_iter_"), Symbol("fit_loop_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:LabelSpreading}}) = ("fit", "predict", "predict_proba", "score")
 const _M_LabelSpreading_fit = _Method("LabelSpreading", "fit", :none, _NO_TYPES)
@@ -20482,8 +19765,6 @@ const KNNImputer = Estimator{:KNNImputer}
 (::Type{Estimator{:KNNImputer}})(; missing_values = _UNSET, n_neighbors = _UNSET, weights = _UNSET, metric = _UNSET, copy = _UNSET, add_indicator = _UNSET, keep_empty_features = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:KNNImputer}, (missing_values = missing_values, n_neighbors = n_neighbors, weights = weights, metric = metric, copy = copy, add_indicator = add_indicator, keep_empty_features = keep_empty_features, device = device), kwargs)
 _model_file(::Type{Estimator{:KNNImputer}}) = false
 _param_names(::Type{Estimator{:KNNImputer}}) = ("missing_values", "n_neighbors", "weights", "metric", "copy", "add_indicator", "keep_empty_features", "device")
-const _A_KNNImputer = Dict{String,Tuple{Int64,Int64}}("n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:KNNImputer}}) = _A_KNNImputer
 _attribute_names(::Type{Estimator{:KNNImputer}}) = (Symbol("n_features_in_"),)
 _methods(::Type{Estimator{:KNNImputer}}) = ("fit", "fit_transform", "transform")
 const _M_KNNImputer_fit = _Method("KNNImputer", "fit", :none, _NO_TYPES)
@@ -20528,8 +19809,6 @@ const SVGP = Estimator{:SVGP}
 _model_file(::Type{Estimator{:SVGP}}) = false
 _param_types(::Type{Estimator{:SVGP}}) = _T_SVGP
 _param_names(::Type{Estimator{:SVGP}}) = ("n_inducing", "inducing_points", "kernel_variance", "lengthscale", "noise_variance", "jitter", "numeric_mode", "device")
-const _A_SVGP = Dict{String,Tuple{Int64,Int64}}("Z_" => (2, -1), "q_mu_" => (1, -1), "q_sqrt_" => (2, -1), "elbo_" => (0, -1), "precision_" => (0, -1), "n_features_in_" => (0, -1))
-_attributes(::Type{Estimator{:SVGP}}) = _A_SVGP
 _attribute_names(::Type{Estimator{:SVGP}}) = (Symbol("Z_"), Symbol("q_mu_"), Symbol("q_sqrt_"), Symbol("elbo_"), Symbol("precision_"), Symbol("n_features_in_"))
 _methods(::Type{Estimator{:SVGP}}) = ("fit", "predict", "predict_f", "predict_y", "score")
 const _M_SVGP_fit = _Method("SVGP", "fit", :none, _NO_TYPES)
@@ -20548,4 +19827,4 @@ export SVGP
 const _METHODS = _Method[_M_IVFPQIndex_fit, _M_IVFSQIndex_fit, _M_IVFRaBitQIndex_fit, _M_CagraIndex_fit, _M_CoxTimeVaryingFitter_fit, _M_CoxTimeVaryingFitter_predict_partial_hazard, _M_CoxTimeVaryingFitter_predict_log_partial_hazard, _M_ComBat_fit, _M_ComBat_fit_transform, _M_ComBat_transform, _M_LogisticRegressionPropensityModel_fit, _M_LogisticRegressionPropensityModel_predict, _M_LogisticRegressionPropensityModel_fit_predict, _M_ElasticNet_fit, _M_ElasticNet_predict, _M_ElasticNet_score, _M_Lasso_fit, _M_Lasso_predict, _M_Lasso_score, _M_Cholesky_fit, _M_Cholesky_solve, _M_CNNClassifier_fit, _M_CNNClassifier_predict, _M_CNNClassifier_predict_proba, _M_SplitConformalRegressor_fit, _M_SplitConformalRegressor_conformalize, _M_SplitConformalRegressor_predict_interval, _M_SplitConformalRegressor_predict, _M_SplitConformalClassifier_fit, _M_SplitConformalClassifier_conformalize, _M_SplitConformalClassifier_predict_set, _M_SplitConformalClassifier_predict, _M_CrossConformalRegressor_fit_conformalize, _M_CrossConformalRegressor_predict_interval, _M_CrossConformalRegressor_predict, _M_ConformalizedQuantileRegressor_fit, _M_ConformalizedQuantileRegressor_conformalize, _M_ConformalizedQuantileRegressor_predict_interval, _M_ConformalizedQuantileRegressor_predict, _M_GaussianCopula_fit_corr_param, _M_StudentTCopula_fit_corr_param, _M_ClaytonCopula_fit_corr_param, _M_GumbelCopula_fit_corr_param, _M_FrankCopula_fit_corr_param, _M_EmpiricalCovariance_fit, _M_EmpiricalCovariance_score, _M_EmpiricalCovariance_mahalanobis, _M_EmpiricalCovariance_error_norm, _M_EmpiricalCovariance_get_precision, _M_ShrunkCovariance_fit, _M_ShrunkCovariance_score, _M_ShrunkCovariance_mahalanobis, _M_ShrunkCovariance_error_norm, _M_ShrunkCovariance_get_precision, _M_LedoitWolf_fit, _M_LedoitWolf_score, _M_LedoitWolf_mahalanobis, _M_LedoitWolf_error_norm, _M_LedoitWolf_get_precision, _M_OAS_fit, _M_OAS_score, _M_OAS_mahalanobis, _M_OAS_error_norm, _M_OAS_get_precision, _M_BatchFeed_fit, _M_BatchFeed_call, _M_LearningRateTable_call, _M_Coordinator_run, _M_Coordinator_drain_events, _M_ParallelByteLanguageModelTrainer_train_step, _M_ParallelByteLanguageModelTrainer_train_step_from, _M_ParallelByteLanguageModelTrainer_state_dict, _M_ParallelByteLanguageModelTrainer_export_raw, _M_ParallelByteLanguageModelTrainer_set_lr, _M_ParallelByteLanguageModelTrainer_export_gradients, _M_ParallelByteLanguageModelTrainer_shard_gradient, _M_ParallelByteLanguageModelTrainer_apply_gradient, _M_ParallelByteLanguageModelTrainer_fold_reset, _M_ParallelByteLanguageModelTrainer_shard_gradient_fold, _M_ParallelByteLanguageModelTrainer_fold_add, _M_ParallelByteLanguageModelTrainer_fold_export, _M_ParallelByteLanguageModelTrainer_optimizer_ownership, _M_ParallelByteLanguageModelTrainer_model_ownership, _M_ParallelByteLanguageModelTrainer_checkpoint, _M_Worker_run, _M_Worker_drain_events, _M_CSP_fit, _M_CSP_transform, _M_CSP_fit_transform, _M_CSP_inverse_transform, _M_SPoC_fit, _M_SPoC_transform, _M_SPoC_fit_transform, _M_SPoC_inverse_transform, _M_Xdawn_fit, _M_Xdawn_transform, _M_Xdawn_fit_transform, _M_DARTRegressor_fit, _M_DARTRegressor_predict, _M_DARTRegressor_score, _M_DARTClassifier_fit, _M_DARTClassifier_predict, _M_DARTClassifier_predict_proba, _M_DARTClassifier_decision_function, _M_DARTClassifier_score, _M_PCA_fit, _M_PCA_transform, _M_PCA_fit_transform, _M_PCA_inverse_transform, _M_TruncatedSVD_fit, _M_TruncatedSVD_transform, _M_TruncatedSVD_fit_transform, _M_TruncatedSVD_inverse_transform, _M_KernelDensity_fit, _M_KernelDensity_score_samples, _M_KernelDensity_score, _M_DBSCAN_fit, _M_DBSCAN_fit_predict, _M_DBSCAN_predict, _M_LinearDiscriminantAnalysis_fit, _M_LinearDiscriminantAnalysis_predict, _M_LinearDiscriminantAnalysis_predict_proba, _M_LinearDiscriminantAnalysis_predict_log_proba, _M_LinearDiscriminantAnalysis_predict_joint_log_proba, _M_LinearDiscriminantAnalysis_decision_function, _M_LinearDiscriminantAnalysis_transform, _M_LinearDiscriminantAnalysis_fit_transform, _M_LinearDiscriminantAnalysis_score, _M_QuadraticDiscriminantAnalysis_fit, _M_QuadraticDiscriminantAnalysis_predict, _M_QuadraticDiscriminantAnalysis_predict_proba, _M_QuadraticDiscriminantAnalysis_predict_log_proba, _M_QuadraticDiscriminantAnalysis_predict_joint_log_proba, _M_QuadraticDiscriminantAnalysis_decision_function, _M_QuadraticDiscriminantAnalysis_score, _M_BaggingClassifier_fit, _M_BaggingClassifier_predict, _M_BaggingClassifier_predict_proba, _M_BaggingClassifier_score, _M_BaggingRegressor_fit, _M_BaggingRegressor_predict, _M_BaggingRegressor_score, _M_AdaBoostClassifier_fit, _M_AdaBoostClassifier_decision_function, _M_AdaBoostClassifier_predict_proba, _M_AdaBoostClassifier_predict, _M_AdaBoostClassifier_score, _M_AdaBoostRegressor_fit, _M_AdaBoostRegressor_predict, _M_AdaBoostRegressor_score, _M_GridSearchCV_fit, _M_GridSearchCV_predict, _M_GridSearchCV_predict_proba, _M_GridSearchCV_decision_function, _M_GridSearchCV_transform, _M_GridSearchCV_score, _M_RandomizedSearchCV_fit, _M_RandomizedSearchCV_predict, _M_RandomizedSearchCV_predict_proba, _M_RandomizedSearchCV_decision_function, _M_RandomizedSearchCV_transform, _M_RandomizedSearchCV_score, _M_RFE_fit, _M_RFE_predict, _M_RFE_predict_proba, _M_RFE_decision_function, _M_RFE_score, _M_RFE_transform, _M_RFE_fit_transform, _M_RFE_get_support, _M_RFE_get_support_indices, _M_IterativeImputer_fit, _M_IterativeImputer_transform, _M_IterativeImputer_fit_transform, _M_VotingClassifier_fit, _M_VotingClassifier_predict, _M_VotingClassifier_predict_proba, _M_VotingClassifier_score, _M_VotingClassifier_transform, _M_VotingClassifier_fit_transform, _M_VotingRegressor_fit, _M_VotingRegressor_predict, _M_VotingRegressor_score, _M_VotingRegressor_transform, _M_VotingRegressor_fit_transform, _M_StackingClassifier_fit, _M_StackingClassifier_predict, _M_StackingClassifier_predict_proba, _M_StackingClassifier_score, _M_StackingClassifier_transform, _M_StackingClassifier_fit_transform, _M_StackingRegressor_fit, _M_StackingRegressor_predict, _M_StackingRegressor_score, _M_StackingRegressor_transform, _M_StackingRegressor_fit_transform, _M_OneVsRestClassifier_fit, _M_OneVsRestClassifier_predict, _M_OneVsRestClassifier_predict_proba, _M_OneVsRestClassifier_score, _M_CalibratedClassifierCV_fit, _M_CalibratedClassifierCV_predict, _M_CalibratedClassifierCV_predict_proba, _M_CalibratedClassifierCV_score, _M_MultiOutputRegressor_fit, _M_MultiOutputRegressor_predict, _M_MultiOutputRegressor_score, _M_MultiOutputClassifier_fit, _M_MultiOutputClassifier_predict, _M_MultiOutputClassifier_predict_proba, _M_MultiOutputClassifier_score, _M_TreeExplainer_shap_values, _M_TreeExplainer_shap_interaction_values, _M_KernelExplainer_shap_values, _M_PermutationExplainer_shap_values, _M_ImportedTreeModel_predict, _M_ExtraTreesClassifier_fit, _M_ExtraTreesClassifier_predict, _M_ExtraTreesClassifier_predict_proba, _M_ExtraTreesClassifier_score, _M_ExtraTreesClassifier_apply, _M_ExtraTreesClassifier_staged_predict, _M_ExtraTreesClassifier_predict_with_leaves, _M_ExtraTreesRegressor_fit, _M_ExtraTreesRegressor_predict, _M_ExtraTreesRegressor_score, _M_ExtraTreesRegressor_apply, _M_ExtraTreesRegressor_staged_predict, _M_ExtraTreesRegressor_predict_with_leaves, _M_InverseRealSHT___call__, _M_InverseRealVectorSHT___call__, _M_ARIMA_fit, _M_ExponentialSmoothing_fit, _M_RandomForestClassifier_fit, _M_RandomForestClassifier_predict, _M_RandomForestClassifier_predict_proba, _M_RandomForestClassifier_score, _M_RandomForestClassifier_apply, _M_RandomForestClassifier_staged_predict, _M_RandomForestClassifier_predict_with_leaves, _M_RandomForestRegressor_fit, _M_RandomForestRegressor_predict, _M_RandomForestRegressor_score, _M_RandomForestRegressor_apply, _M_RandomForestRegressor_staged_predict, _M_RandomForestRegressor_predict_with_leaves, _M_OrderedRMSE_fit, _M_OrderedRMSE_predict, _M_OrderedRMSE_predict_proba, _M_OrderedRMSE_predict_classes, _M_OrderedRMSE_get_tree_leaf_counts, _M_OrderedRMSE_get_leaf_values, _M_ExperimentalTwoLevelFeatureFreq_fit, _M_ExperimentalTwoLevelFeatureFreq_predict, _M_ExperimentalTwoLevelFeatureFreq_predict_proba, _M_ExperimentalTwoLevelFeatureFreq_predict_classes, _M_ExperimentalTwoLevelFeatureFreq_get_tree_leaf_counts, _M_ExperimentalTwoLevelFeatureFreq_get_leaf_values, _M_HostGBDT_predict, _M_HostGBDT_predict_proba, _M_VariogramModel_fit, _M_VariogramModel_variogram, _M_VariogramModel_covariance, _M_SimpleKriging_fit, _M_OrdinaryKriging_fit, _M_UniversalKriging_fit, _M_OrdinaryKriging3D_fit, _M_GaussianProcessRegressor_fit, _M_GaussianProcessRegressor_predict, _M_GaussianProcessRegressor_predict_std, _M_GaussianProcessRegressor_predict_cov, _M_GaussianProcessRegressor_score, _M_GaussianProcessClassifier_fit, _M_GaussianProcessClassifier_predict, _M_GaussianProcessClassifier_predict_proba, _M_GaussianProcessClassifier_latent_mean_and_variance, _M_GaussianProcessClassifier_score, _M_PageRank_fit, _M_Louvain_fit, _M_Louvain_fit_predict, _M_Leiden_fit, _M_Leiden_fit_predict, _M_PAGA_fit, _M_PhenoGraph_fit, _M_PhenoGraph_fit_predict, _M_HDBSCAN_fit, _M_HDBSCAN_fit_predict, _M_HDBSCAN_approximate_predict, _M_HDBSCAN_membership_vector, _M_HDBSCAN_all_points_membership_vectors, _M_AgglomerativeClustering_fit, _M_AgglomerativeClustering_fit_predict, _M_AgglomerativeClustering_predict, _M_IsolationForest_fit, _M_IsolationForest_score_samples, _M_IsolationForest_decision_function, _M_IsolationForest_predict, _M_IsolationForest_fit_predict, _M_Nystroem_fit, _M_Nystroem_transform, _M_Nystroem_fit_transform, _M_RBFSampler_fit, _M_RBFSampler_transform, _M_RBFSampler_fit_transform, _M_KernelRidge_fit, _M_KernelRidge_predict, _M_KernelRidge_score, _M_SVC_fit, _M_SVC_decision_function, _M_SVC_predict, _M_SVC_predict_proba, _M_SVC_predict_log_proba, _M_SVC_score, _M_SVR_fit, _M_SVR_predict, _M_SVR_score, _M_KMeans_fit, _M_KMeans_predict, _M_KMeans_fit_predict, _M_KMeans_transform, _M_KMeans_fit_transform, _M_KMeans_score, _M_LinearRegression_fit, _M_LinearRegression_predict, _M_LinearRegression_score, _M_Ridge_fit, _M_Ridge_predict, _M_Ridge_score, _M_LinearSVC_fit, _M_LinearSVC_decision_function, _M_LinearSVC_predict, _M_LinearSVC_score, _M_LinearSVR_fit, _M_LinearSVR_predict, _M_LinearSVR_score, _M_ByteLanguageModelConfig_to_dict, _M_ByteLanguageModelConfig_parameter_registry, _M_LanguageModelConfig_to_dict, _M_LanguageModelConfig_parameter_registry, _M_SmallByteLanguageModelTrainer_train_step, _M_SmallByteLanguageModelTrainer_train_steps, _M_SmallByteLanguageModelTrainer_evaluate, _M_SmallByteLanguageModelTrainer_logits, _M_SmallByteLanguageModelTrainer_next_bytes, _M_SmallByteLanguageModelTrainer_export_state, _M_SmallByteLanguageModelTrainer_state_dict, _M_SmallByteLanguageModelTrainer_attention_stage_report, _M_SmallByteLanguageModelTrainer_run_metadata, _M_SmallByteLanguageModelTrainer_load_parameters, _M_SmallByteLanguageModelTrainer_load_state_dict, _M_SmallByteLanguageModelTrainer_save_checkpoint, _M_SmallByteLanguageModelTrainer_export_checkpoint, _M_SmallByteLanguageModelTrainer_export_checkpoint_binary, _M_LanguageModelTrainer_train_step, _M_LanguageModelTrainer_train_steps, _M_LanguageModelTrainer_evaluate, _M_LanguageModelTrainer_logits, _M_LanguageModelTrainer_next_bytes, _M_LanguageModelTrainer_export_state, _M_LanguageModelTrainer_state_dict, _M_LanguageModelTrainer_attention_stage_report, _M_LanguageModelTrainer_run_metadata, _M_LanguageModelTrainer_load_parameters, _M_LanguageModelTrainer_load_state_dict, _M_LanguageModelTrainer_save_checkpoint, _M_LanguageModelTrainer_export_checkpoint, _M_LanguageModelTrainer_export_checkpoint_binary, _M_LanguageModelInference_logits, _M_LanguageModelInference_loss_bits, _M_LanguageModelInference_loss, _M_LanguageModelInference_next_bytes, _M_LanguageModelInference_parameters_sha256, _M_LanguageModelInference_load_parameters, _M_CausalLM_forward, _M_CausalLM_step, _M_CausalLM_allocate_state, _M_CausalLM_reset_state, _M_CausalLM_generate, _M_CausalLM_stream, _M_CausalLM_generate_text, _M_CausalLM_stream_text, _M_CausalLM_resume_generation, _M_CausalLM_state_dict, _M_CausalLM_parameters, _M_CausalLM_named_parameters, _M_CausalLM_load_state_dict, _M_CausalLM_check, _M_CausalLM_blocks, _M_ParallelCausalLM_forward, _M_ParallelCausalLM_step, _M_ParallelCausalLM_allocate_state, _M_ParallelCausalLM_reset_state, _M_ParallelCausalLM_generate, _M_ParallelCausalLM_stream, _M_ParallelCausalLM_generate_text, _M_ParallelCausalLM_stream_text, _M_ParallelCausalLM_resume_generation, _M_ParallelCausalLM_state_dict, _M_ParallelCausalLM_parameters, _M_ParallelCausalLM_named_parameters, _M_ParallelCausalLM_load_state_dict, _M_ParallelCausalLM_check, _M_ParallelCausalLM_blocks, _M_CausalLMState_load_layers, _M_GenerationStream_read, _M_GenerationStream_info, _M_GenerationStream_state_dict, _M_Checkpoint_names, _M_Checkpoint_info, _M_Checkpoint_read, _M_SafetensorsFile_names, _M_SafetensorsFile_info, _M_SafetensorsFile_read, _M_Tokenizer_encode, _M_Tokenizer_encode_bytes, _M_Tokenizer_decode, _M_Tokenizer_decode_bytes, _M_Tokenizer_pretokenize, _M_HFConfig_get, _M_HFConfig_getitem, _M_HFConfig_keys, _M_HFConfig_to_dict, _M_ModelPlan_layer_weights, _M_ModelPlan_checkpoint_names, _M_BpeTokenizer_encode_bytes, _M_BpeTokenizer_encode, _M_BpeTokenizer_encode_batch, _M_BpeTokenizer_decode_bytes, _M_BpeTokenizer_decode, _M_BpeTokenizer_decode_bytes_batch, _M_BpeTokenizer_decode_batch, _M_GPT2Tokenizer_encode_bytes, _M_GPT2Tokenizer_encode, _M_GPT2Tokenizer_encode_batch, _M_GPT2Tokenizer_decode_bytes, _M_GPT2Tokenizer_decode, _M_GPT2Tokenizer_decode_bytes_batch, _M_GPT2Tokenizer_decode_batch, _M_BpeVocabularyTrainer_train, _M_TrainedBpeVocabulary_render_ranks, _M_TrainedBpeVocabulary_render_tokenizer_json, _M_TrainedBpeVocabulary_tokenizer, _M_TokenizedCorpus_tokenizer, _M_TokenizedCorpus_batches, _M_TokenBatches_describe, _M_TokenBatches_data_schedule, _M_LogisticRegression_fit, _M_LogisticRegression_decision_function, _M_LogisticRegression_predict, _M_LogisticRegression_predict_proba, _M_LogisticRegression_predict_log_proba, _M_LogisticRegression_score, _M_QNRegressor_fit, _M_QNRegressor_predict, _M_QNRegressor_score, _M_UMAP_fit, _M_UMAP_fit_transform, _M_UMAP_transform, _M_GaussianMixture_fit, _M_GaussianMixture_fit_predict, _M_GaussianMixture_predict, _M_GaussianMixture_predict_proba, _M_GaussianMixture_score_samples, _M_GaussianMixture_score, _M_GaussianMixture_bic, _M_GaussianMixture_aic, _M_MLPRegressor_fit, _M_MLPRegressor_partial_fit, _M_MLPRegressor_predict, _M_MLPRegressor_score, _M_MLPClassifier_fit, _M_MLPClassifier_partial_fit, _M_MLPClassifier_predict, _M_MLPClassifier_predict_proba, _M_MLPClassifier_score, _M_GaussianNB_fit, _M_GaussianNB_partial_fit, _M_GaussianNB_predict, _M_GaussianNB_predict_proba, _M_GaussianNB_predict_log_proba, _M_GaussianNB_predict_joint_log_proba, _M_GaussianNB_score, _M_MultinomialNB_fit, _M_MultinomialNB_partial_fit, _M_MultinomialNB_predict, _M_MultinomialNB_predict_proba, _M_MultinomialNB_predict_log_proba, _M_MultinomialNB_predict_joint_log_proba, _M_MultinomialNB_score, _M_BernoulliNB_fit, _M_BernoulliNB_partial_fit, _M_BernoulliNB_predict, _M_BernoulliNB_predict_proba, _M_BernoulliNB_predict_log_proba, _M_BernoulliNB_predict_joint_log_proba, _M_BernoulliNB_score, _M_ComplementNB_fit, _M_ComplementNB_partial_fit, _M_ComplementNB_predict, _M_ComplementNB_predict_proba, _M_ComplementNB_predict_log_proba, _M_ComplementNB_predict_joint_log_proba, _M_ComplementNB_score, _M_CategoricalNB_fit, _M_CategoricalNB_partial_fit, _M_CategoricalNB_predict, _M_CategoricalNB_predict_proba, _M_CategoricalNB_predict_log_proba, _M_CategoricalNB_predict_joint_log_proba, _M_CategoricalNB_score, _M_NearestNeighbors_fit, _M_KNeighborsClassifier_fit, _M_KNeighborsClassifier_predict, _M_KNeighborsClassifier_predict_proba, _M_KNeighborsClassifier_score, _M_KNeighborsRegressor_fit, _M_KNeighborsRegressor_predict, _M_KNeighborsRegressor_score, _M_RadiusNeighbors_fit, _M_RadiusNeighborsClassifier_fit, _M_RadiusNeighborsClassifier_predict, _M_RadiusNeighborsClassifier_predict_proba, _M_RadiusNeighborsClassifier_score, _M_RadiusNeighborsRegressor_fit, _M_RadiusNeighborsRegressor_predict, _M_RadiusNeighborsRegressor_score, _M_IVFIndex_fit, _M_IVFIndex_extend, _M_NonlinearMixedEffects_fit, _M_NonlinearMixedEffects_predict, _M_NonlinearMixedEffects_simulate, _M_NonlinearMixedEffects_to_nmtran, _M_Mamba1Block_backward, _M_Mamba1Block_state_dict, _M_Mamba1Block_parameters, _M_Mamba1Block_named_parameters, _M_Mamba1Block_load_state_dict, _M_Mamba1Block_allocate_state, _M_Mamba1Block_decode_session, _M_Mamba2Block_backward, _M_Mamba2Block_state_dict, _M_Mamba2Block_parameters, _M_Mamba2Block_named_parameters, _M_Mamba2Block_load_state_dict, _M_Mamba2Block_allocate_state, _M_Mamba2Block_decode_session, _M_Mamba3Block_backward, _M_Mamba3Block_state_dict, _M_Mamba3Block_parameters, _M_Mamba3Block_named_parameters, _M_Mamba3Block_load_state_dict, _M_Mamba3Block_allocate_state, _M_Mamba3Block_decode_session, _M_Mamba3Block_session_info, _M_TransformerBlock_backward, _M_TransformerBlock_state_dict, _M_TransformerBlock_parameters, _M_TransformerBlock_named_parameters, _M_TransformerBlock_load_state_dict, _M_TransformerBlock_allocate_state, _M_TransformerBlock_decode_session, _M_Mamba3State_set_input_states, _M_TransformerState_keys, _M_TransformerState_values, _M_Conv2d_forward, _M_Conv2d_backward, _M_Conv2d_transform, _M_Conv2d_fit, _M_Conv2d_set_weights, _M_Conv2d_state_dict, _M_Conv2d_parameters, _M_Conv2d_named_parameters, _M_Conv2d_load_state_dict, _M_Conv2d_pin_weights, _M_Conv2d_unpin_weights, _M_Conv2d_forward_tensor, _M_Conv2d_backward_tensor, _M_Conv1d_forward, _M_Conv1d_backward, _M_Conv1d_transform, _M_Conv1d_fit, _M_Conv1d_set_weights, _M_Conv1d_state_dict, _M_Conv1d_parameters, _M_Conv1d_named_parameters, _M_Conv1d_load_state_dict, _M_Conv1d_pin_weights, _M_Conv1d_unpin_weights, _M_Conv1d_forward_tensor, _M_Conv1d_backward_tensor, _M_MaxPool2d_forward, _M_MaxPool2d_backward, _M_MaxPool2d_forward_tensor, _M_MaxPool2d_backward_tensor, _M_MaxPool2d_transform, _M_MaxPool2d_fit, _M_AvgPool2d_forward, _M_AvgPool2d_backward, _M_AvgPool2d_forward_tensor, _M_AvgPool2d_backward_tensor, _M_AvgPool2d_transform, _M_AvgPool2d_fit, _M_MaxPool1d_forward, _M_MaxPool1d_backward, _M_MaxPool1d_forward_tensor, _M_MaxPool1d_backward_tensor, _M_MaxPool1d_transform, _M_MaxPool1d_fit, _M_AvgPool1d_forward, _M_AvgPool1d_backward, _M_AvgPool1d_forward_tensor, _M_AvgPool1d_backward_tensor, _M_AvgPool1d_transform, _M_AvgPool1d_fit, _M_BatchNorm2d_train, _M_BatchNorm2d_eval, _M_BatchNorm2d_forward, _M_BatchNorm2d_backward, _M_BatchNorm2d_forward_tensor, _M_BatchNorm2d_backward_tensor, _M_BatchNorm2d_transform, _M_BatchNorm2d_fit, _M_BatchNorm2d_state_dict, _M_BatchNorm2d_parameters, _M_BatchNorm2d_named_parameters, _M_BatchNorm2d_load_state_dict, _M_BatchNorm1d_train, _M_BatchNorm1d_eval, _M_BatchNorm1d_forward, _M_BatchNorm1d_backward, _M_BatchNorm1d_forward_tensor, _M_BatchNorm1d_backward_tensor, _M_BatchNorm1d_transform, _M_BatchNorm1d_fit, _M_BatchNorm1d_state_dict, _M_BatchNorm1d_parameters, _M_BatchNorm1d_named_parameters, _M_BatchNorm1d_load_state_dict, _M_Dropout2d_train, _M_Dropout2d_eval, _M_Dropout2d_forward, _M_Dropout2d_backward, _M_Dropout2d_forward_tensor, _M_Dropout2d_backward_tensor, _M_Dropout2d_transform, _M_Dropout2d_fit, _M_AdaptiveAvgPool2d_forward, _M_AdaptiveAvgPool2d_backward, _M_AdaptiveAvgPool2d_forward_tensor, _M_AdaptiveAvgPool2d_backward_tensor, _M_AdaptiveAvgPool2d_transform, _M_AdaptiveAvgPool2d_fit, _M_AdaptiveMaxPool2d_forward, _M_AdaptiveMaxPool2d_backward, _M_AdaptiveMaxPool2d_forward_tensor, _M_AdaptiveMaxPool2d_backward_tensor, _M_AdaptiveMaxPool2d_transform, _M_AdaptiveMaxPool2d_fit, _M_BasicBlock_train, _M_BasicBlock_eval, _M_BasicBlock_forward, _M_BasicBlock_backward, _M_BasicBlock_forward_tensor, _M_BasicBlock_backward_tensor, _M_BasicBlock_parameters, _M_BasicBlock_named_parameters, _M_BasicBlock_state_dict, _M_BasicBlock_load_state_dict, _M_BasicBlock_transform, _M_BasicBlock_fit, _M_Generator_state_dict, _M_Generator_next_stream, _M_GCNConv_forward, _M_GCNConv_backward, _M_GCNConv_state_dict, _M_GCNConv_parameters, _M_GCNConv_named_parameters, _M_GCNConv_load_state_dict, _M_GCNConv_set_cached, _M_SAGEConv_forward, _M_SAGEConv_backward, _M_SAGEConv_state_dict, _M_SAGEConv_parameters, _M_SAGEConv_named_parameters, _M_SAGEConv_load_state_dict, _M_SAGEConv_set_cached, _M_MoEBlock_forward, _M_MoEBlock_backward, _M_MoEBlock_load_state_dict, _M_MoEBlock_set_weights, _M_MoEBlock_to_device, _M_MoEBlock_forward_tensor, _M_MoEBlock_backward_tensor, _M_Embedding_forward, _M_Embedding_backward, _M_Embedding_set_weights, _M_Embedding_to_device, _M_LayerNorm_forward, _M_LayerNorm_backward, _M_LayerNorm_to_device, _M_LayerNorm_forward_tensor, _M_LayerNorm_backward_tensor, _M_SGD_state_dict, _M_SGD_load_state_dict, _M_SGD_params_resident_available, _M_SGD_grads_to_device, _M_SGD_set_lr, _M_SGD_set_lr_schedule, _M_SGD_set_t, _M_SGD_set_exp_avg, _M_SGD_set_exp_avg_sq, _M_SGD_param_device, _M_Adam_state_dict, _M_Adam_load_state_dict, _M_Adam_params_resident_available, _M_Adam_grads_to_device, _M_Adam_set_lr, _M_Adam_set_lr_schedule, _M_Adam_set_t, _M_Adam_set_exp_avg, _M_Adam_set_exp_avg_sq, _M_Adam_param_device, _M_AdamW_state_dict, _M_AdamW_load_state_dict, _M_AdamW_params_resident_available, _M_AdamW_grads_to_device, _M_AdamW_set_lr, _M_AdamW_set_lr_schedule, _M_AdamW_set_t, _M_AdamW_set_exp_avg, _M_AdamW_set_exp_avg_sq, _M_AdamW_param_device, _M_RMSprop_state_dict, _M_RMSprop_load_state_dict, _M_RMSprop_set_lr, _M_RMSprop_set_lr_schedule, _M_RMSprop_set_t, _M_RMSprop_set_state, _M_Adagrad_state_dict, _M_Adagrad_load_state_dict, _M_Adagrad_set_lr, _M_Adagrad_set_lr_schedule, _M_Adagrad_set_t, _M_Adagrad_set_state, _M_Lion_state_dict, _M_Lion_load_state_dict, _M_Lion_set_lr, _M_Lion_set_lr_schedule, _M_Lion_set_t, _M_Lion_set_state, _M_Adafactor_set_lr, _M_Adafactor_set_lr_schedule, _M_Adafactor_set_t, _M_Adafactor_state_dict, _M_Adafactor_state_items, _M_LAMB_state_dict, _M_LAMB_load_state_dict, _M_LAMB_set_lr, _M_LAMB_set_lr_schedule, _M_LAMB_set_t, _M_LAMB_set_flags, _M_LAMB_set_state, _M_Adamax_state_dict, _M_Adamax_load_state_dict, _M_Adamax_set_lr, _M_Adamax_set_lr_schedule, _M_Adamax_set_t, _M_Adamax_set_state, _M_NAdam_state_dict, _M_NAdam_load_state_dict, _M_NAdam_set_lr, _M_NAdam_set_lr_schedule, _M_NAdam_set_t, _M_NAdam_set_state, _M_ConstantLR_config, _M_WarmupLinearLR_config, _M_WarmupCosineLR_config, _M_SCVI_fit, _M_SCVI_fit_transform, _M_SCVI_get_latent_representation, _M_SCVI_get_normalized_expression, _M_SCVI_posterior_predictive_sample, _M_SCVI_get_elbo, _M_SCVI_get_reconstruction_error, _M_SCVI_get_marginal_ll, _M_SCVI_get_state, _M_SCVI_set_state, _M_SCVI_save, _M_Sequential_residual_block, _M_Sequential_parallel, _M_Sequential_gated, _M_Sequential_transformer_encoder, _M_Sequential_transformer_decoder, _M_Sequential_layers, _M_Sequential_fit, _M_Sequential_predict, _M_Sequential_predict_proba, _M_Sequential_train_step, _M_Sequential_train_steps, _M_Sequential_loss_and_grads, _M_Sequential_apply_gradients, _M_Sequential_forward, _M_Sequential_evaluate, _M_Sequential_next_tokens, _M_Sequential_predict_labels, _M_Sequential_state_dict, _M_Sequential_load_state_dict, _M_Sequential_load_registry, _M_Sequential_parameters, _M_Sequential_named_parameters, _M_Sequential_to, _M_Sequential_save_checkpoint, _M_Sequential_sliding_window_inference, _M_Session_reset, _M_Session_free, _M_Session_gradient_report, _M_Session_execution_profile_begin, _M_Session_execution_profile_end, _M_Session_profile_reset, _M_Session_profile_report, _M_Session_tensor, _M_Session_ids, _M_Session_state, _M_Session_shape, _M_Session_numpy, _M_Session_scalar, _M_Session_full, _M_Session_copy, _M_Session_detach, _M_Session_matmul, _M_Session_add, _M_Session_sub, _M_Session_mul, _M_Session_div, _M_Session_relu, _M_Session_sigmoid, _M_Session_tanh, _M_Session_exp, _M_Session_log, _M_Session_sqrt, _M_Session_scale, _M_Session_transpose, _M_Session_permute, _M_Session_reshape, _M_Session_flatten, _M_Session_squeeze, _M_Session_unsqueeze, _M_Session_sum, _M_Session_mean, _M_Session_max, _M_Session_softmax, _M_Session_log_softmax, _M_Session_concat, _M_Session_split, _M_Session_take, _M_Session_conv2d, _M_Session_max_pool2d, _M_Session_avg_pool2d, _M_Session_erf, _M_Session_gelu, _M_Session_softplus, _M_Session_silu, _M_Session_leaky_relu, _M_Session_elu, _M_Session_hard_sigmoid, _M_Session_hard_swish, _M_Session_clip, _M_Session_abs, _M_Session_floor, _M_Session_ceil, _M_Session_round, _M_Session_sin, _M_Session_cos, _M_Session_sign, _M_Session_reciprocal, _M_Session_pow, _M_Session_pow_scalar, _M_Session_minimum, _M_Session_maximum, _M_Session_equal, _M_Session_not_equal, _M_Session_greater, _M_Session_greater_equal, _M_Session_less, _M_Session_less_equal, _M_Session_logical_not, _M_Session_logical_and, _M_Session_logical_or, _M_Session_expand, _M_Session_argmax, _M_Session_pad, _M_Session_any, _M_Session_all, _M_Session_cumsum, _M_Session_index, _M_Session_linear, _M_Session_layer_norm, _M_Session_dropout, _M_Session_rms_norm, _M_Session_rotary, _M_Session_mamba_block, _M_Session_mamba_step, _M_Session_attention_block, _M_Session_attention_step, _M_Session_small_mlp, _M_Session_lm_head_loss, _M_Session_lstm, _M_Session_gru, _M_Session_rnn, _M_Session_conv_block, _M_Session_conv_linear, _M_Session_lm_embedding, _M_Session_lm_rows, _M_Session_lm_pick, _M_Session_lm_alive, _M_Session_permutation, _M_Session_gather_rows, _M_Session_embedding, _M_Session_mse, _M_Session_mae, _M_Session_huber, _M_Session_bce_with_logits, _M_Session_cross_entropy, _M_Session_accuracy, _M_Session_log_loss, _M_Session_roc_auc, _M_Session_backward, _M_Session_grad, _M_Session_grad_tensor, _M_Session_vjp, _M_Session_jvp, _M_Session_hvp, _M_Session_capture, _M_Session_run, _M_Session_scan, _M_Session_checkpoint, _M_Session_load_control, _M_Session_load_training, _M_Session_load_program, _M_Session_load_partitioned, _M_Session_load_distributed, _M_Session_load_state, _M_Session_load_weights, _M_Session_zero_grad, _M_Session_optimizer, _M_Session_step, _M_Session_scheduler_step, _M_Session_learning_rate, _M_Session_optimizer_state, _M_Session_load_optimizer_state, _M_Session_attention, _M_Session_param_group_optimizer, _M_Session_learning_rates, _M_Session_optimizer_state_dict, _M_Session_load_optimizer_state_dict, _M_Session_scatter_add, _M_Session_segment_sum, _M_Session_segment_mean, _M_Session_segment_max, _M_Session_custom_op, _M_Session_custom, _M_Session_interpolate, _M_Session_pixel_shuffle, _M_Session_pixel_unshuffle, _M_Session_conv1d, _M_Session_conv3d, _M_Session_conv_transpose1d, _M_Session_conv_transpose2d, _M_Session_conv_transpose3d, _M_Session_max_pool1d, _M_Session_avg_pool1d, _M_Session_max_pool3d, _M_Session_avg_pool3d, _M_Session_adaptive_avg_pool1d, _M_Session_adaptive_avg_pool2d, _M_Session_adaptive_avg_pool3d, _M_Session_adaptive_max_pool1d, _M_Session_adaptive_max_pool2d, _M_Session_sequence_mask, _M_Session_topk, _M_Session_gather, _M_Session_logsumexp, _M_Session_flip, _M_Session_einsum, _M_Session_stack, _M_Session_slice, _M_Session_index_select, _M_Session_roll, _M_Session_tile, _M_Session_repeat, _M_Session_repeat_interleave, _M_Session_tril, _M_Session_triu, _M_Session_masked_fill, _M_Session_clamp, _M_Session_logical_xor, _M_Session_one_hot, _M_Session_min, _M_Session_argmin, _M_Session_var, _M_Session_std, _M_Session_sort, _M_Session_argsort, _M_Session_cumprod, _M_Session_cummax, _M_Session_cummin, _M_Session_scatter, _M_Session_scatter_reduce, _M_Session_neg, _M_Session_square, _M_Session_rsqrt, _M_Session_arange, _M_Session_eye, _M_Session_scatter_nd, _M_Session_non_max_suppression, _M_Session_lgamma, _M_Session_digamma, _M_Session_randn_like, _M_Session_nb_log_prob, _M_Session_zinb_log_prob, _M_Session_poisson_log_prob, _M_Session_gamma_sample, _M_Session_poisson_sample, _M_Session_fft, _M_Session_ifft, _M_Session_rfft, _M_Session_irfft, _M_Session_fftn, _M_Session_ifftn, _M_Session_rfftn, _M_Session_irfftn, _M_Session_fft2, _M_Session_ifft2, _M_Session_rfft2, _M_Session_irfft2, _M_Session_afno2d, _M_Session_batch_norm, _M_Session_group_norm, _M_Session_instance_norm, _M_Session_prelu, _M_Session_mish, _M_Session_multi_head_attention, _M_Session_positional_encoding, _M_Session_smooth_l1_loss, _M_Session_nll_loss, _M_Session_kl_div, _M_Session_binary_cross_entropy_with_logits, _M_Session_ctc_loss, _M_Session_selective_scan, _M_Session_ssd_scan, _M_Session_trapezoid_scan, _M_Session_nn_conv, _M_Session_dmpnn, _M_Session_mesh_block, _M_Program_run, _M_Program_inspect, _M_Program_profile, _M_Program_run_if, _M_Program_run_dynamic, _M_Program_vjp_if, _M_Program_vjp_while, _M_Program_while_loop, _M_Program_decode, _M_Program_fit, _M_Program_fit_if, _M_Program_partition, _M_Program_distribute, _M_Program_save_control, _M_Program_save_training, _M_Program_save, _M_Program_free, _M_Program_describe, _M_ImportedProgram_run, _M_ImportedProgram_save, _M_ImportedProgram_free, _M_ImportedProgram_io, _M_GraphIR_data_bytes, _M_DistributedProgram_fit, _M_DistributedProgram_run, _M_DistributedProgram_state, _M_DistributedProgram_residency, _M_DistributedProgram_save, _M_PartitionedProgram_fit, _M_PartitionedProgram_run, _M_PartitionedProgram_state, _M_PartitionedProgram_residency, _M_PartitionedProgram_save, _M_PartitionedProgram_profile, _M_BatchSource_state_dict, _M_BatchSource_load_state_dict, _M_BatchSource_next_records, _M_ParallelForestPredictor_predict, _M_ParallelForestPredictor_predict_proba, _M_ParallelQueries_query, _M_ReferenceShardedNeighbors_predict, _M_ReferenceShardedNeighbors_predict_proba, _M_DistributedIVFIndex_search, _M_PLSCanonical_fit, _M_PLSCanonical_score, _M_PLSCanonical_fit_transform, _M_CCA_fit, _M_CCA_score, _M_CCA_fit_transform, _M_RobustScaler_fit, _M_RobustScaler_transform, _M_RobustScaler_fit_transform, _M_MaxAbsScaler_fit, _M_MaxAbsScaler_transform, _M_MaxAbsScaler_fit_transform, _M_Binarizer_fit, _M_Binarizer_fit_transform, _M_Normalizer_fit, _M_Normalizer_fit_transform, _M_PolynomialFeatures_fit, _M_PolynomialFeatures_transform, _M_PolynomialFeatures_fit_transform, _M_QuantileTransformer_fit, _M_QuantileTransformer_transform, _M_QuantileTransformer_fit_transform, _M_QuantileTransformer_inverse_transform, _M_PowerTransformer_fit, _M_PowerTransformer_transform, _M_PowerTransformer_fit_transform, _M_PowerTransformer_inverse_transform, _M_SimpleImputer_fit, _M_SimpleImputer_transform, _M_SimpleImputer_fit_transform, _M_KBinsDiscretizer_fit, _M_KBinsDiscretizer_transform, _M_KBinsDiscretizer_fit_transform, _M_KBinsDiscretizer_inverse_transform, _M_SplineTransformer_fit, _M_SplineTransformer_transform, _M_SplineTransformer_fit_transform, _M_OrdinalEncoder_fit, _M_OrdinalEncoder_transform, _M_OrdinalEncoder_fit_transform, _M_OrdinalEncoder_inverse_transform, _M_OneHotEncoder_fit, _M_OneHotEncoder_transform, _M_OneHotEncoder_fit_transform, _M_OneHotEncoder_inverse_transform, _M_TargetEncoder_fit, _M_TargetEncoder_transform, _M_TargetEncoder_fit_transform, _M_Log1pTransformer_fit, _M_Log1pTransformer_transform, _M_Log1pTransformer_fit_transform, _M_ArcsinhTransformer_fit, _M_ArcsinhTransformer_transform, _M_ArcsinhTransformer_fit_transform, _M_ArcsinhTransformer_inverse_transform, _M_TotalCountNormalizer_fit, _M_TotalCountNormalizer_transform, _M_TotalCountNormalizer_fit_transform, _M_ClippedStandardScaler_fit, _M_ClippedStandardScaler_transform, _M_ClippedStandardScaler_fit_transform, _M_RegressOut_fit, _M_RegressOut_transform, _M_RegressOut_fit_transform, _M_HighlyVariableGenes_fit, _M_HighlyVariableGenes_transform, _M_HighlyVariableGenes_fit_transform, _M_LabelEncoder_fit, _M_LabelEncoder_transform, _M_LabelEncoder_fit_transform, _M_LabelBinarizer_fit, _M_LabelBinarizer_transform, _M_LabelBinarizer_fit_transform, _M_MultiLabelBinarizer_fit, _M_MultiLabelBinarizer_transform, _M_MultiLabelBinarizer_fit_transform, _M_MultiLabelBinarizer_inverse_transform, _M_Scrublet_fit, _M_Scrublet_fit_predict, _M_RandomStream_state_dict, _M_Sobol_reset, _M_Halton_reset, _M_StandardScaler_fit, _M_StandardScaler_fit_transform, _M_StandardScaler_partial_fit, _M_MinMaxScaler_fit, _M_MinMaxScaler_transform, _M_MinMaxScaler_fit_transform, _M_MinMaxScaler_inverse_transform, _M_MinMaxScaler_partial_fit, _M_VarianceThreshold_fit, _M_VarianceThreshold_transform, _M_VarianceThreshold_fit_transform, _M_SelectKBest_fit, _M_SelectKBest_transform, _M_SelectKBest_fit_transform, _M_ParticleFilter_filter, _M_LSTMRegressor_fit, _M_LSTMRegressor_partial_fit, _M_LSTMRegressor_state_dict, _M_LSTMClassifier_fit, _M_LSTMClassifier_partial_fit, _M_LSTMClassifier_state_dict, _M_GRURegressor_fit, _M_GRURegressor_partial_fit, _M_GRURegressor_state_dict, _M_GRUClassifier_fit, _M_GRUClassifier_partial_fit, _M_GRUClassifier_state_dict, _M_RNNRegressor_fit, _M_RNNRegressor_partial_fit, _M_RNNRegressor_state_dict, _M_RNNClassifier_fit, _M_RNNClassifier_partial_fit, _M_RNNClassifier_state_dict, _M_SGDClassifier_fit, _M_SGDClassifier_decision_function, _M_SGDClassifier_predict, _M_SGDClassifier_predict_proba, _M_SGDClassifier_score, _M_SGDRegressor_fit, _M_SGDRegressor_predict, _M_SGDRegressor_score, _M_Perceptron_fit, _M_Perceptron_decision_function, _M_Perceptron_predict, _M_Perceptron_score, _M_PassiveAggressiveClassifier_fit, _M_PassiveAggressiveClassifier_decision_function, _M_PassiveAggressiveClassifier_predict, _M_PassiveAggressiveClassifier_score, _M_PassiveAggressiveRegressor_fit, _M_PassiveAggressiveRegressor_predict, _M_PassiveAggressiveRegressor_score, _M_SGDOneClassSVM_fit, _M_SGDOneClassSVM_decision_function, _M_SGDOneClassSVM_score_samples, _M_SGDOneClassSVM_predict, _M_Pelt_fit, _M_WaveletPacket_fit, _M_WaveletPacket___getitem__, _M_SpectralClustering_fit, _M_SpectralClustering_fit_predict, _M_SpectralClustering_predict, _M_SpectralEmbedding_fit, _M_SpectralEmbedding_fit_transform, _M_DiffusionMap_fit, _M_DiffusionMap_fit_transform, _M_ParameterGrid___len__, _M_ParameterGrid___iter__, _M_ParameterGrid___getitem__, _M_ParameterSampler___len__, _M_ParameterSampler___iter__, _M_KalmanFilter_filter, _M_KalmanFilter_smooth, _M_KalmanFilter_loglikelihood, _M_ExtendedKalmanFilter_filter, _M_ExtendedKalmanFilter_loglikelihood, _M_UnscentedKalmanFilter_filter, _M_UnscentedKalmanFilter_loglikelihood, _M_RandomSurvivalForest_fit, _M_RandomSurvivalForest_predict, _M_DecisionTreeClassifier_fit, _M_DecisionTreeClassifier_predict, _M_DecisionTreeClassifier_predict_proba, _M_DecisionTreeClassifier_score, _M_DecisionTreeClassifier_apply, _M_DecisionTreeClassifier_staged_predict, _M_DecisionTreeClassifier_predict_with_leaves, _M_DecisionTreeRegressor_fit, _M_DecisionTreeRegressor_predict, _M_DecisionTreeRegressor_score, _M_DecisionTreeRegressor_apply, _M_DecisionTreeRegressor_staged_predict, _M_DecisionTreeRegressor_predict_with_leaves, _M_RandomTreesEmbedding_fit, _M_RandomTreesEmbedding_transform, _M_RandomTreesEmbedding_fit_transform, _M_RandomTreesEmbedding_apply, _M_HostForest_predict, _M_HostForest_predict_proba, _M_TSNE_fit, _M_TSNE_fit_transform, _M_MiniBatchKMeans_fit, _M_MiniBatchKMeans_partial_fit, _M_MiniBatchKMeans_fit_predict, _M_MiniBatchKMeans_fit_transform, _M_MiniBatchKMeans_predict, _M_MiniBatchKMeans_transform, _M_MiniBatchKMeans_score, _M_BisectingKMeans_fit, _M_BisectingKMeans_fit_predict, _M_BisectingKMeans_fit_transform, _M_BisectingKMeans_predict, _M_BisectingKMeans_transform, _M_BisectingKMeans_score, _M_MeanShift_fit, _M_MeanShift_fit_predict, _M_MeanShift_predict, _M_OPTICS_fit, _M_OPTICS_fit_predict, _M_AffinityPropagation_fit, _M_AffinityPropagation_fit_predict, _M_AffinityPropagation_predict, _M_BayesianGaussianMixture_fit, _M_BayesianGaussianMixture_fit_predict, _M_BayesianGaussianMixture_predict, _M_BayesianGaussianMixture_predict_proba, _M_BayesianGaussianMixture_score_samples, _M_BayesianGaussianMixture_score, _M_Harmony_fit, _M_Harmony_fit_transform, _M_SelfOrganizingMap_fit, _M_SelfOrganizingMap_fit_predict, _M_SelfOrganizingMap_predict, _M_FlowSOM_fit, _M_FlowSOM_fit_predict, _M_FlowSOM_predict, _M_IncrementalPCA_fit, _M_IncrementalPCA_partial_fit, _M_IncrementalPCA_transform, _M_IncrementalPCA_fit_transform, _M_IncrementalPCA_inverse_transform, _M_NMF_fit, _M_NMF_transform, _M_NMF_inverse_transform, _M_GaussianRandomProjection_fit, _M_GaussianRandomProjection_transform, _M_GaussianRandomProjection_fit_transform, _M_GaussianRandomProjection_inverse_transform, _M_SparseRandomProjection_fit, _M_SparseRandomProjection_transform, _M_SparseRandomProjection_fit_transform, _M_SparseRandomProjection_inverse_transform, _M_FastICA_fit, _M_FastICA_fit_transform, _M_FactorAnalysis_fit, _M_FactorAnalysis_fit_transform, _M_FactorAnalysis_transform, _M_FactorAnalysis_score_samples, _M_FactorAnalysis_score, _M_FactorAnalysis_get_covariance, _M_FactorAnalysis_get_precision, _M_DictionaryLearning_fit, _M_DictionaryLearning_fit_transform, _M_DictionaryLearning_transform, _M_DictionaryLearning_inverse_transform, _M_MiniBatchDictionaryLearning_fit, _M_MiniBatchDictionaryLearning_fit_transform, _M_MiniBatchDictionaryLearning_transform, _M_MiniBatchDictionaryLearning_inverse_transform, _M_SparseCoder_fit, _M_SparseCoder_fit_transform, _M_SparseCoder_transform, _M_SparseCoder_inverse_transform, _M_SparsePCA_fit, _M_SparsePCA_fit_transform, _M_SparsePCA_transform, _M_SparsePCA_inverse_transform, _M_MiniBatchSparsePCA_fit, _M_MiniBatchSparsePCA_fit_transform, _M_MiniBatchSparsePCA_transform, _M_MiniBatchSparsePCA_inverse_transform, _M_MinCovDet_fit, _M_MinCovDet_score, _M_MinCovDet_mahalanobis, _M_MinCovDet_get_precision, _M_EllipticEnvelope_fit, _M_EllipticEnvelope_predict, _M_EllipticEnvelope_fit_predict, _M_EllipticEnvelope_decision_function, _M_EllipticEnvelope_score_samples, _M_EllipticEnvelope_mahalanobis, _M_EllipticEnvelope_get_precision, _M_LatentDirichletAllocation_fit, _M_LatentDirichletAllocation_partial_fit, _M_LatentDirichletAllocation_transform, _M_LatentDirichletAllocation_fit_transform, _M_LatentDirichletAllocation_score, _M_Isomap_fit, _M_Isomap_fit_transform, _M_Isomap_transform, _M_Isomap_reconstruction_error, _M_LocallyLinearEmbedding_fit, _M_LocallyLinearEmbedding_fit_transform, _M_LocallyLinearEmbedding_transform, _M_ClassicalMDS_fit, _M_ClassicalMDS_fit_transform, _M_PoissonRegressor_fit, _M_PoissonRegressor_predict, _M_PoissonRegressor_score, _M_GammaRegressor_fit, _M_GammaRegressor_predict, _M_GammaRegressor_score, _M_TweedieRegressor_fit, _M_TweedieRegressor_predict, _M_TweedieRegressor_score, _M_HuberRegressor_fit, _M_HuberRegressor_predict, _M_HuberRegressor_score, _M_BayesianRidge_fit, _M_BayesianRidge_predict_std, _M_BayesianRidge_score, _M_ARDRegression_fit, _M_ARDRegression_predict, _M_ARDRegression_score, _M_Lars_fit, _M_Lars_predict, _M_Lars_score, _M_LassoLars_fit, _M_LassoLars_predict, _M_LassoLars_score, _M_QuantileRegressor_fit, _M_QuantileRegressor_predict, _M_QuantileRegressor_score, _M_RidgeClassifier_fit, _M_RidgeClassifier_decision_function, _M_RidgeClassifier_predict, _M_RidgeClassifier_score, _M_RidgeCV_fit, _M_RidgeCV_predict, _M_RidgeCV_score, _M_LassoCV_fit, _M_LassoCV_predict, _M_LassoCV_score, _M_ElasticNetCV_fit, _M_ElasticNetCV_predict, _M_ElasticNetCV_score, _M_LogisticRegressionCV_fit, _M_LogisticRegressionCV_decision_function, _M_LogisticRegressionCV_predict, _M_LogisticRegressionCV_predict_proba, _M_LogisticRegressionCV_score, _M_IsotonicRegression_fit, _M_IsotonicRegression_predict, _M_IsotonicRegression_transform, _M_IsotonicRegression_fit_transform, _M_IsotonicRegression_score, _M_NearestCentroid_fit, _M_NearestCentroid_predict, _M_NearestCentroid_decision_function, _M_NearestCentroid_predict_proba, _M_NearestCentroid_predict_log_proba, _M_NearestCentroid_score, _M_LocalOutlierFactor_fit, _M_LocalOutlierFactor_fit_predict, _M_LocalOutlierFactor_predict, _M_LocalOutlierFactor_decision_function, _M_LocalOutlierFactor_score_samples, _M_OneClassSVM_fit, _M_OneClassSVM_fit_predict, _M_OneClassSVM_predict, _M_OneClassSVM_decision_function, _M_OneClassSVM_score_samples, _M_KernelPCA_fit, _M_KernelPCA_fit_transform, _M_KernelPCA_transform, _M_PolynomialCountSketch_fit, _M_PolynomialCountSketch_fit_transform, _M_PolynomialCountSketch_transform, _M_AdditiveChi2Sampler_fit, _M_AdditiveChi2Sampler_fit_transform, _M_AdditiveChi2Sampler_transform, _M_SkewedChi2Sampler_fit, _M_SkewedChi2Sampler_fit_transform, _M_SkewedChi2Sampler_transform, _M_LabelPropagation_fit, _M_LabelPropagation_predict, _M_LabelPropagation_predict_proba, _M_LabelPropagation_score, _M_LabelSpreading_fit, _M_LabelSpreading_predict, _M_LabelSpreading_predict_proba, _M_LabelSpreading_score, _M_KNNImputer_fit, _M_KNNImputer_fit_transform, _M_KNNImputer_transform, _M_SVGP_fit, _M_SVGP_predict, _M_SVGP_predict_f, _M_SVGP_predict_y, _M_SVGP_score]
 # the model fields the name rule kept attributes off (MODEL_FIELDS); src/Mojolearn.jl compares them with
 # the runtime's struct when the package is compiled, so an attribute never hides behind a new field
-const _GENERATED_MODEL_FIELDS = (:handle, :family, :mask, :session, :params, :label_dtype, :y_matrix, :fitted, :text_classes, :state_lock, :grid, :lent, :held,)
+const _GENERATED_MODEL_FIELDS = (:handle, :family, :mask, :session, :params, :fitted, :state_lock, :grid, :lent, :held,)

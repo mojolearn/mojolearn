@@ -5,8 +5,8 @@ function varargout = propagate_orbits(varargin)
 %     r0: an array (F32).
 %     v0: an array (F32).
 %     t_eval: an array (F32).
-%     method: 'RK45', 'RK4', 'leapfrog' or 'yoshida4' (read by the entry: astro/astro_run.mojo astro_method) (str, default "RK45").
-%     force_model: 'two_body', 'j2', 'drag' or 'j2_drag' (astro/astro_run.mojo astro_force) (str, default "two_body").
+%     method: The integrator: 'RK45', 'RK4', 'leapfrog' or 'yoshida4' (str, default "RK45").
+%     force_model: The force model: 'two_body', 'j2', 'drag' or 'j2_drag' (str, default "two_body").
 %     t0: The time of r0, v0 (s) (float, default 0.0).
 %     dt: The fixed step (s) of 'RK4', 'leapfrog' and 'yoshida4', positive; None for 'RK45' (float 9, given-flag float 16) (float|None, default null).
 %     rtol: RK45's relative tolerance, positive (float, default 0.001).

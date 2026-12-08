@@ -5,7 +5,7 @@ function varargout = ballistic_trajectory(varargin)
 %     r0: an array (F32).
 %     v0: an array (F32).
 %     t_eval: an array (F32).
-%     method: 'RK45', 'RK4', 'leapfrog' or 'yoshida4' (astro/astro_run.mojo astro_method) (str, default "RK45").
+%     method: The integrator: 'RK45', 'RK4', 'leapfrog' or 'yoshida4' (str, default "RK45").
 %     t0: The time of r0, v0 (s) (float, default 0.0).
 %     dt: The fixed step (s) of 'RK4', 'leapfrog' and 'yoshida4', positive; None for 'RK45' (float|None, default null).
 %     rtol: RK45's relative tolerance, positive (float, default 0.001).

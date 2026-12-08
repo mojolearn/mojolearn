@@ -12,7 +12,7 @@ from mojo_api.member import (
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
 
 #: The schema the cases were generated from (the manifest's; mojolearn_core_schema_hash of the core).
-comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 807385705447266470
+comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 61188136920747874
 
 
 def _numbers(values: List[Float64]) -> List[Float64]:
@@ -7996,6 +7996,23 @@ def _function_143() raises -> Int:
     akeys_c1.append(String("b"))
     arrays_c1.append(FunctionArray.f32(a_c1_1^, 2, 2))
     _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("mojolearn.linalg.matmul: transpose_a=True with transpose_b=True is refused. mojolearn.identical.gemm.fp32.v1 has exactly three operations (contract section 0.1: OP_NN, OP_NT, OP_TN) and a.T @ b.T is not one of them. This function will not materialize a transpose to fake a fourth. If you want it, write the identity yourself:\n    np.ascontiguousarray(np.asarray(matmul(b, a)).T)\nwhich is (b @ a).T == a.T @ b.T, runs as OP_NN, and leaves the extra step visible in your source where you can price it."), String("linalg.matmul case 1 (bindings/linalg_ops_lowbit_door.mojo:406-414 lin_matmul_op (both transposes refused))"))
+    replayed += 1
+    var keys_c2 = List[String]()
+    var values_c2 = List[SchemaValue]()
+    var akeys_c2 = List[String]()
+    var arrays_c2 = List[FunctionArray]()
+    keys_c2.append(String("identical"))
+    values_c2.append(named_bool(False))
+    var a_c2_0: List[Float64] = [1.0, 2.0, 3.0, 4.0]
+    akeys_c2.append(String("a"))
+    arrays_c2.append(FunctionArray.f64(a_c2_0^, 2, 2))
+    var a_c2_1: List[Float64] = [5.0, 6.0, 7.0, 8.0]
+    akeys_c2.append(String("b"))
+    arrays_c2.append(FunctionArray.f64(a_c2_1^, 2, 2))
+    var out_c2 = function_call(fid, keys_c2, values_c2, akeys_c2, arrays_c2)
+    var want_c2_0: List[Float64] = [19.0, 22.0, 43.0, 50.0]
+    _expect(out_c2, String("product"), want_c2_0, 0.0, String("linalg.matmul case 2 ([[1,2],[3,4]] @ [[5,6],[7,8]] in float64)"))
+    _twice(out_c2, function_call(fid, keys_c2, values_c2, akeys_c2, arrays_c2), String("linalg.matmul case 2 ([[1,2],[3,4]] @ [[5,6],[7,8]] in float64)"))
     replayed += 1
     return replayed
 
@@ -18033,6 +18050,26 @@ def _function_357() raises -> Int:
     arrays_c1.append(FunctionArray.i32(a_c1_1^, 1, 0))
     _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("NotImplementedError: cross_entropy reduction='none' has no backward"), String("cross_entropy case 1 (bindings/training_cross_entropy_native_door.mojo:100 (reduction='none' with return_grad))"))
     replayed += 1
+    var keys_c2 = List[String]()
+    var values_c2 = List[SchemaValue]()
+    var akeys_c2 = List[String]()
+    var arrays_c2 = List[FunctionArray]()
+    keys_c2.append(String("reduction"))
+    values_c2.append(named_text(String("mean")))
+    var a_c2_0: List[Float32] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    akeys_c2.append(String("logits"))
+    arrays_c2.append(FunctionArray.f32(a_c2_0^, 2, 3))
+    var a_c2_1: List[Int32] = [0, 2]
+    akeys_c2.append(String("targets"))
+    arrays_c2.append(FunctionArray.i32(a_c2_1^, 2, 0))
+    var a_c2_2: List[Float32] = [1.0, 2.0, 3.0]
+    akeys_c2.append(String("weight"))
+    arrays_c2.append(FunctionArray.f32(a_c2_2^, 3, 0))
+    var out_c2 = function_call(fid, keys_c2, values_c2, akeys_c2, arrays_c2)
+    var want_c2_0: List[Float64] = [1.0986122886681098]
+    _expect(out_c2, String("loss"), want_c2_0, 1e-06, String("cross_entropy case 2 (torch cross_entropy(weight=[1,2,3]) over zero logits: (1 + 3) log 3 / (1 + 3) = log 3)"))
+    _twice(out_c2, function_call(fid, keys_c2, values_c2, akeys_c2, arrays_c2), String("cross_entropy case 2 (torch cross_entropy(weight=[1,2,3]) over zero logits: (1 + 3) log 3 / (1 + 3) = log 3)"))
+    replayed += 1
     return replayed
 
 
@@ -21857,6 +21894,24 @@ def _function_436() raises -> Int:
     akeys_c1.append(String("data"))
     arrays_c1.append(FunctionArray.f64(a_c1_1^, 2, 0))
     _refused(fid, keys_c1, values_c1, akeys_c1, arrays_c1, String("mojolearn bootstrap(paired=False): statistic 'mean' is refused by name: the unpaired bootstrap's two-sample statistic is 'diff_means' (a one-sample statistic has no pairing; pearson needs pairs)"), String("resample.bootstrap case 1 (bindings/linalg_ops_resample_door.mojo:248-250 (the unpaired arm's statistic by name; data=(x, y), paired=False))"))
+    replayed += 1
+    var keys_c2 = List[String]()
+    var values_c2 = List[SchemaValue]()
+    var akeys_c2 = List[String]()
+    var arrays_c2 = List[FunctionArray]()
+    keys_c2.append(String("statistic"))
+    values_c2.append(named_text(String("pearson")))
+    keys_c2.append(String("method"))
+    values_c2.append(named_text(String("BCa")))
+    keys_c2.append(String("n_resamples"))
+    values_c2.append(named_int(9))
+    var a_c2_0: List[Float64] = [1.0, 2.0, 2.0, 2.0, 3.0, 2.0]
+    akeys_c2.append(String("data"))
+    arrays_c2.append(FunctionArray.f64(a_c2_0^, 3, 2))
+    var out_c2 = function_call(fid, keys_c2, values_c2, akeys_c2, arrays_c2)
+    var want_c2_0: List[Float64] = [nan[DType.float64]()]
+    _expect(out_c2, String("point_estimate"), want_c2_0, 0.0, String("resample.bootstrap case 2 (SciPy: pearsonr over a constant column is NaN (the canonical NaN))"))
+    _twice(out_c2, function_call(fid, keys_c2, values_c2, akeys_c2, arrays_c2), String("resample.bootstrap case 2 (SciPy: pearsonr over a constant column is NaN (the canonical NaN))"))
     replayed += 1
     return replayed
 

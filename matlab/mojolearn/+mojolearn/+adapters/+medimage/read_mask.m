@@ -1,8 +1,8 @@
 function varargout = read_mask(varargin)
-%READ_MASK  Read a label map as 2-D slices: a NIfTI file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.
+%READ_MASK  Read a label map as 2-D slices: a volume file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.
 %   [array, affine, spacing, orientation, slice_axis, format, header, files, dtype] = mojolearn.adapters.medimage.read_mask(source, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     source: A NIfTI file or a DICOM series, as for read_image (str|list, required).
+%     source: A volume file or a DICOM series, as for read_image (str|list, required).
 %     slice_axis: As for read_image; use the same value as for the images (int, default 2).
 %   Outputs, in this order: array, affine, spacing, orientation, slice_axis, format, header, files, dtype
 %

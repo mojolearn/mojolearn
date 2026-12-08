@@ -12,8 +12,8 @@ standard_bins(pos = NULL, dim = 2, latlon = FALSE, mesh_type = "unstructured", f
 \item{latlon}{Must be False (default FALSE).}
 \item{mesh_type}{Only 'unstructured' (default "unstructured").}
 \item{field_shape}{Must be None (default NULL).}
-\item{max_dist}{Largest edge; None is a third of the diagonal of the points' bounding box. Given goes to float word 4 (flat 16), the value to float 5 (flat 17); checked by the entry (geo_bins_check_max_dist) (default NULL).}
-\item{bin_no}{Number of bins (Python's int() of the value); None is GSTools' Sturges rule ceil(2 log2(n_points) + 1). Checked by the entry (geo_bins_check_bin_no) (default NULL).}
+\item{max_dist}{Largest edge; None is a third of the diagonal of the points' bounding box (default NULL).}
+\item{bin_no}{Number of bins (the value truncated to an integer); None is GSTools' Sturges rule ceil(2 log2(n_points) + 1) (default NULL).}
 \item{device}{Where the computation runs: None uses this library's column (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

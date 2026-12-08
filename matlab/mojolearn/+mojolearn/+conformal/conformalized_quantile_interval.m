@@ -7,7 +7,7 @@ function varargout = conformalized_quantile_interval(varargin)
 %     y_conformalize: an array (F64).
 %     y_pred_low_conformalize: an array (F64).
 %     y_pred_high_conformalize: an array (F64).
-%     confidence_level: One level, strictly between 0 and 1 (checked by the entry in the door's words) (float|int|bool, default 0.9).
+%     confidence_level: One level, strictly between 0 and 1 (float|int|bool, default 0.9).
 %     symmetric_correction: True: one correction on both ends; False: each end its own (bool, default false).
 %     allow_infinite_bounds: True: infinite bounds when the level needs more rows than were given; False: the largest score (bool, default false).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
