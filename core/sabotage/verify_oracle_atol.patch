@@ -1,0 +1,13 @@
+diff --git a/core/core_verify.mojo b/core/core_verify.mojo
+index abd7db6f99..565602e648 100644
+--- a/core/core_verify.mojo
++++ b/core/core_verify.mojo
+@@ -842,7 +842,7 @@ def _expect_check(lane: VerifyLane, kept: List[ResultArray]) raises:
+                 got = Float64(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[i]))
+             else:
+                 got = Float64(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[i]))
+-            if abs(got - lane.expect_values[i]) > lane.expect_atol:
++            if abs(got - lane.expect_values[i]) >= lane.expect_atol:  # SABOTAGE faults-verify-oracle-atol (lane core-verify-commands, 2026-12-07): the oracle's comparison inclusive (an exact answer refused)
+                 raise Error("ValueError: " + _WORDS + lane.name + ": its answer '" + kept[k].name + "'[" + String(i)
+                     + "] is " + String(got) + ", the oracle says " + String(lane.expect_values[i]) + " (atol "
+                     + String(lane.expect_atol) + ")")
