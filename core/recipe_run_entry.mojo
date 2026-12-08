@@ -53,6 +53,7 @@ own loops are over the recipe's steps, outputs and bytes, once per verify. No st
 """
 from std.ffi import OwnedDLHandle, external_call, c_int
 from std.os import getenv, remove
+from std.os.path import exists
 from std.sys.info import CompilationTarget
 from std.memory import unsafe_memcpy, bitcast
 from core.native_descriptor_abi import NativeDescriptorError
@@ -2125,6 +2126,10 @@ def verify_recipe_text(recipe_arg: String, against_arg: String, record_out: Stri
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if not result_only:
             lib = _library_path(library)
+            # the directory's CPU library may be absent (a GPU-only directory): then this column alone, as an install
+            # with one device; a library named by `library` is asked whatever (its absence is that side's NOT RUN)
+            if library.byte_length() == 0 and lib.byte_length() > 0 and not exists(lib):
+                lib = String("")
     if lib.byte_length() > 0:
         labels.append(String("cpu"))
     labels.append(_side())

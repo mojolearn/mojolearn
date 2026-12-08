@@ -120,16 +120,30 @@ def case_sequential(case, arrays, models, put):
         model = getattr(model, layer[0])(*layer[1:])
     model = model.compile(**case["compile"])
     recipe_path = os.path.join(models, case["id"] + ".recipe.json")
-    # the recipe the core writes (recipe(): the model, the fit keywords, the data beside it by its SHA-256): the
-    # specification the training below follows
-    public("recipe")(model, X, y, fit_params=case["fit"], X_test=X_test, path=recipe_path)
+    # the recipe the core writes (recipe(): the model, the fit keywords, the data beside it by its SHA-256, the method
+    # and the parameters to compare): the specification the core's runner trains from
+    public("recipe")(model, X, y, fit_params=case["fit"], X_test=X_test, method="predict_proba", parameters=True,
+                     path=recipe_path)
     with open(recipe_path) as f:
         put("recipe", digest(f.read()))  # the recipe's text as the core wrote it
-    model.fit(X, y, **case["fit"])
-    put("params", digest(model.params_))
-    put("predict_proba", digest(model.predict_proba(X_test)))
+    # lane recipe-core: the core's runner (verify_recipe) builds, trains and answers the recipe step by step on this
+    # library's column, writes its record, and saves the trained model (save=) for verify_model; this runner reads
+    # the report's values (every one the core's) and sequences no training call itself
     path = os.path.join(models, case["id"] + ".ckpt")
-    model.save_checkpoint(path)
+    report = text_of(public("verify_recipe")(recipe_path, record_out=os.path.join(models, case["id"] + ".record.json"),
+                                             save=path))
+    if report.get("exit") not in (0, 4) or "results" not in report:
+        raise RuntimeError("verify_recipe answered exit %r: %s" % (report.get("exit"), report.get("reason")))
+    side = list(report["results"].values())[-1]
+    if not side.get("ran"):
+        raise RuntimeError("verify_recipe did not run: %s" % side.get("reason"))
+    outputs = {o["name"]: o for o in side["outputs"]}
+    put("digest", outputs["digest"]["value"])
+    put("params", ",".join(o["sha256"] for o in side["outputs"] if o["name"].startswith("param:")))
+    put("predict_proba", outputs["predict_proba"]["sha256"])
+    # the record's verdict in the evidence's word (IDENTICAL is the core's MATCH; any other verdict is shown as it is)
+    verdict = report["verdict"]["verdict"]
+    put("recipe_verdict", "MATCH" if verdict == "IDENTICAL" else verdict)
     report = verify(path)
     put("sidecar_output", report["outputs"][0]["digest"])
     put("verify", report["comparison"]["verdict"])
