@@ -2071,6 +2071,12 @@ def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, fina
     if p.reads == SCHEMA_CV:
         # an int (the fold count, checked as a number), a splitter (an ESTIMATOR of role splitter), a spelling the
         # parameter lists ('prefit'); explicit folds come through mojolearn_estimator_folds (never a value)
+        if (value.kind == SCHEMA_VALUE_FLOAT and SCHEMA_VALUE_FLOAT < len(p.kind_texts)
+                and p.kind_texts[SCHEMA_VALUE_FLOAT].byte_length() > 0):
+            # lane leftovers-b (parity-large-a doubt): a float where the class takes an int only (TargetEncoder
+            # cv=5.0), refused in the parameter's words as origin/main's door refused it (prep_encode_native_door.mojo
+            # :2512 at fit_transform; here at the parameter's own stage)
+            return _refuse(validate, schema_format_at(p.kind_texts[SCHEMA_VALUE_FLOAT], value, e, finals, at))
         if _is_number(value) and value.kind != SCHEMA_VALUE_BOOL:
             if validate:
                 var range_on = p.range_when < 0 or _cond(e, p.range_when, finals, at)
