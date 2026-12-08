@@ -19,27 +19,26 @@ package mojolearn where
   -- dlopen / dlsym (glibc before 2.34 keeps them in libdl; macOS accepts the flag)
   moreLinkArgs := #["-ldl", "-lpthread"]
 
-@[default_target]
-lean_lib Mojolearn where
-  roots := #[`Mojolearn]
-
-lean_lib MojolearnTests where
-  globs := #[.submodules `Tests]
-
-/-- The one C file of the adapter, compiled against Lean's headers and the core's header. -/
-target mojolearn_lean.o pkg : FilePath := do
+/-- The one C file of the adapter, compiled against Lean's headers and the core's header (Lake 4.29: a custom target
+linked through `moreLinkObjs`; `extern_lib` is deprecated). Building it needs no core library: the core is opened with
+dlopen at run time. -/
+target mojolearn_lean_o pkg : FilePath := do
   let oFile := pkg.buildDir / "c" / "mojolearn_lean.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "mojolearn_lean.c"
   let capi := pkg.dir / ".." / "capi"
   let weakArgs := #["-I", (← getLeanIncludeDir).toString, "-I", capi.toString]
   buildO oFile srcJob weakArgs #["-fPIC", "-O2", "-std=c11", "-D_GNU_SOURCE"] "cc" getLeanTrace
 
-extern_lib libmojolearn_lean pkg := do
-  let o ← mojolearn_lean.o.fetch
-  let name := nameToStaticLib "mojolearn_lean"
-  buildStaticLib (pkg.nativeLibDir / name) #[o]
+@[default_target]
+lean_lib Mojolearn where
+  roots := #[`Mojolearn]
+  moreLinkObjs := #[mojolearn_lean_o]
 
-/-- `lake test`: the adapter's tests against the built core library (MOJOLEARN_LIB_DIR). -/
+lean_lib MojolearnTests where
+  globs := #[.submodules `Tests]
+
+/-- `lake test`: the adapter's tests against the built core library (MOJOLEARN_LIB_DIR, opened at run time). -/
 @[test_driver]
 lean_exe tests where
   root := `Tests.Main
+  -- (the C object comes with the Mojolearn library it imports: Lake 4.29 links an imported library's moreLinkObjs)
