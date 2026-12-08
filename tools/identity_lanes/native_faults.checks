@@ -976,7 +976,7 @@ checks/native_tests/model_verify_compare.mojo	autograd/sabotage/custom_evidence_
 # file read, every column); read_image, read_mask, read_pairs of a NIfTI file. Caught by test_nifti_scaled_read.
 # C smoke: none (function_conformance_core_formats.json holds one_hot cases and the readers' refusals)
 checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/nifti_scl_inter.patch
-# faults-core-formats-dicom-slice-order: medimg/formats_dicom.mojo:631 dicom_series orders the slices by descending
+# faults-core-formats-dicom-slice-order: medimg/formats_dicom.mojo:716 dicom_series orders the slices by descending
 # slice_indicator; read_image, read_mask, read_pairs of a DICOM series. Caught by test_dicom_series_read_write.
 # C smoke: none
 checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/dicom_slice_order.patch
@@ -995,12 +995,30 @@ checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/parrec_rescale.p
 # faults-formats2-scale-intercept: medimg/formats_scale.mojo:441 a uint store's intercept one below the minimum
 # (write_nifti / write_mask). Caught by test_write_scaling
 checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/scale_intercept.patch
-# faults-formats2-dicom-rle-order: medimg/formats_dicom.mojo:329 RLE segments least significant byte first. Caught by
+# faults-formats2-dicom-rle-order: medimg/formats_dicom.mojo:314 RLE segments least significant byte first. Caught by
 # test_dicom_rle_deflated
 checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/dicom_rle_order.patch
 # faults-formats2-orient-qfac: medimg/formats_orient.mojo:187 set_qform's qfac flips for a right-handed R. Caught by
 # test_qform_words
 checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/orient_qfac.patch
+# ---- dicom-jpeg (lane dicom-jpeg, 2026-12-07: the JPEG-family DICOM transfer syntaxes but JPEG 2000, Mojo decoders
+# medimg/jpeg_{base,dct,lossless,ls,frames}.mojo). Host decodes at the read (every column). C smoke: none (the file
+# functions carry verify_none: the native check is the lane)
+# faults-dicom-jpeg-extend: medimg/jpeg_base.mojo:88 EXTEND gives a negative difference one too low (the shared base).
+# Caught by test_jpeg_baseline_and_extended, test_jpeg_lossless, test_dicom_jpeg_series
+checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/jpeg_extend.patch
+# faults-dicom-jpeg-idct-row: medimg/jpeg_dct.mojo:183 the IDCT row pass's second output takes tmp11 - tmp2. Caught by
+# test_jpeg_baseline_and_extended, test_dicom_jpeg_series
+checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/jpeg_idct_row.patch
+# faults-dicom-jpeg-lossless-initial: medimg/jpeg_lossless.mojo:85 the first prediction 2^(P - Pt - 2). Caught by
+# test_jpeg_lossless
+checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/jpeg_lossless_initial.patch
+# faults-dicom-jpeg-ls-med: medimg/jpeg_ls.mojo:249 the median edge detector predicts min(Ra, Rb) below an edge. Caught
+# by test_jpeg_ls
+checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/jpeg_ls_med.patch
+# faults-dicom-jpeg-frames-bot: medimg/jpeg_frames.mojo:104 a Basic Offset Table frame takes the next frame's first
+# fragment. Caught by test_encapsulated_frames
+checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/jpeg_frames_bot.patch
 # ---- recipe-core (lane recipe-core, 2026-12-07: verify_recipe, the recipe runner in core)
 # faults-recipe-numpy-rotation: randstreams/numpy_pcg64.mojo:184 NumpyRng.next64 rotates XSL-RR by the state's top 7
 # bits (host: every recipe's generated data); verify_recipe. Caught by test_raw_words (and every data_sha256 test).

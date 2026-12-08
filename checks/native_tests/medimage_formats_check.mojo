@@ -26,7 +26,14 @@ labels 1000 .. 1011 into uint8 are an intercept of 1000 (SlopeInter's _iu2iu); l
 float32 slope of 300 / 255. RLE Lossless: two PackBits segments, most significant byte first; a Deflated series is
 written deflated. The qform of diag(-2, 3, 4) has qfac -1 and the quaternion (0, 1, 0).
 Fault arms: medimg/sabotage/mgh_centre.patch, analyze_origin.patch, parrec_rescale.patch, scale_intercept.patch,
-dicom_rle_order.patch, orient_qfac.patch (each fails its test below)."""
+dicom_rle_order.patch, orient_qfac.patch (each fails its test below).
+
+LANE DICOM-JPEG (2026-12-07): hand-derived JPEG Baseline and 12-bit Extended frames (libjpeg's islow IDCT), a JPEG
+Lossless frame (predictor 1) and a JPEG-LS frame (run, run interruption, regular samples), each decoded and compared
+with the values its derivation gives (the note above `_jseg`); the encapsulated frame split with and without a Basic
+Offset Table; a JPEG Baseline series read and written back Explicit VR Little Endian; a JPEG 2000 file refused by
+name. Fault arms: medimg/sabotage/jpeg_extend.patch, jpeg_idct_row.patch, jpeg_lossless_initial.patch,
+jpeg_ls_med.patch, jpeg_frames_bot.patch."""
 from std.testing import TestSuite
 from std.os import getenv, remove, listdir, rmdir
 from std.ffi import external_call
@@ -41,6 +48,7 @@ from medimg.formats_nifti import nifti_open, nifti_volume, nifti_fill, NII_INT16
 from medimg.formats_load import mi_open_volume
 from medimg.formats_write import mi_write_labels
 from medimg.formats_orient import mi_axcodes, mi_qform_words
+from medimg.jpeg_frames import jpeg_decode_frame, encap_frame_spans, encap_frame_bytes
 from medimg.formats_dicom import (
     dicom_open, dicom_series, dicom_volume, dicom_fill, dicom_write, dicom_text, dicom_us, dicom_has, T_ROWS,
     T_COLUMNS, T_BITS_ALLOCATED, T_PIXEL_DATA, T_IMAGE_TYPE, T_SERIES_DESCRIPTION, T_SOURCE_IMAGE_SEQUENCE,
@@ -646,6 +654,294 @@ def test_dicom_rle_deflated() raises:
     _drop(b)
     _drop(c)
     _drop(d)
+    try:
+        rmdir(target)
+        rmdir(root)
+    except:
+        pass
+
+
+# ---- lane dicom-jpeg
+#
+# Every fixture below is derived by hand (nothing downloaded or generated):
+# JPEG BASELINE (8 x 8, one component, quantization all 1, DC table: one code "0" -> size 8 (12-bit: size 13); AC
+#   table: "0" -> run 0 / size 7, "10" -> EOB): DC -224 (8-bit) or 8000 (12-bit), the coefficient (0, 1) 64, EOB.
+#   The scan's bits are DC "0" + the difference's bits, AC "0" + 1000000, EOB "10", padded with ones:
+#   8-bit 0 00011111 0 1000000 10 11111 = 0F A0 5F; 12-bit 0 1111101000000 0 1000000 10 = 7D 01 02.
+#   jpeg_idct_islow of DC D and AC C at (0, 1) gives every row the same eight samples: centre + ((8192 D + C k + 32768)
+#   >> 16) for k = 11363, 9633, 6437, 2260, -2260, -6437, -9633, -11363 (the odd part's tmp3, tmp2, tmp1, tmp0 of
+#   a lone ws[1] = C << PASS1_BITS; the even part 8192 D << PASS1_BITS; the row descale 2^-(16 + PASS1_BITS)):
+#   8-bit (centre 128) 111 109 106 102 98 94 91 89; 12-bit (centre 2048, D 8000) 3059 3057 3054 3050 3046 3042 3039
+#   3037.
+# JPEG LOSSLESS (P 16, 2 x 3, predictor 1, Pt 0; DC table "0" -> 1, "10" -> 2, "110" -> 15): samples 300 .. 305;
+#   differences 300 - 32768 = -32468 (size 15, bits 000000100101011), 1, 1, 3 (Rb of the row start), 1, 1:
+#   110 000000100101011 0 1 0 1 10 11 0 1 0 1 + 11 = C0 4A D6 D7.
+# JPEG-LS (P 8, 2 x 2 [[0, 5], [3, 4]], NEAR 0, defaults T1 3 T2 7 T3 21 RESET 64, A 4 N 1): line 1 a run of one
+#   ("1", RUNindex 1), the interruption "0" with J[1] = 0 bits, the sample 5 (RItype 1, TEMP 4, k 2, EMErrval 9:
+#   00 1 01); line 2 sample 3 regular (gradients (5, 0, 0): context (2, 0, 0), MED 0, k 2, MErrval 6: 0 1 10) and
+#   sample 4 regular (gradients (0, 5, -3): context (0, 2, -2), MED max(3, 5) = 5, k 2, error -1, MErrval 1: 1 01):
+#   1000101 0110 101 + 00 = 8A D4.
+
+
+def _jseg(mut out: List[UInt8], marker: Int, var body: List[UInt8]):
+    """One JPEG marker segment: 0xFF, the marker, the big-endian length, the body."""
+    out.append(UInt8(0xFF))
+    out.append(UInt8(marker))
+    var n = len(body) + 2
+    out.append(UInt8(n >> 8))
+    out.append(UInt8(n & 255))
+    out.extend(body^)
+
+
+def _jhuff(table: Int, counts: List[Int], values: List[Int]) -> List[UInt8]:
+    """A DHT table: its class / slot byte, the sixteen counts (`counts[l - 1]`), the values."""
+    var out = List[UInt8]()
+    out.append(UInt8(table))
+    for l in range(16):
+        out.append(UInt8(counts[l] if l < len(counts) else 0))
+    for k in range(len(values)):
+        out.append(UInt8(values[k]))
+    return out^
+
+
+def _jpeg_dct(precision: Int, dc_size: Int, scan: List[UInt8]) -> List[UInt8]:
+    """The 8 x 8 baseline (8-bit) or extended (12-bit) frame of the fixture note."""
+    var out: List[UInt8] = [0xFF, 0xD8]
+    var dqt = List[UInt8](length=65, fill=UInt8(1))
+    dqt[0] = 0
+    _jseg(out, 0xDB, dqt^)
+    var sof: List[UInt8] = [UInt8(precision), 0, 8, 0, 8, 1, 1, 0x11, 0]
+    _jseg(out, 0xC0 if precision == 8 else 0xC1, sof^)
+    var dc_counts: List[Int] = [1]
+    var dc_values: List[Int] = [dc_size]
+    var ac_counts: List[Int] = [1, 1]
+    var ac_values: List[Int] = [0x07, 0x00]
+    var dht = _jhuff(0x00, dc_counts, dc_values)
+    dht.extend(_jhuff(0x10, ac_counts, ac_values))
+    _jseg(out, 0xC4, dht^)
+    var sos: List[UInt8] = [1, 1, 0x00, 0, 63, 0]
+    _jseg(out, 0xDA, sos^)
+    out.extend(scan.copy())
+    out.append(UInt8(0xFF))
+    out.append(UInt8(0xD9))
+    return out^
+
+
+def _jpeg_lossless() -> List[UInt8]:
+    var out: List[UInt8] = [0xFF, 0xD8]
+    var sof: List[UInt8] = [16, 0, 2, 0, 3, 1, 1, 0x11, 0]
+    _jseg(out, 0xC3, sof^)
+    var counts: List[Int] = [1, 1, 1]
+    var values: List[Int] = [1, 2, 15]
+    _jseg(out, 0xC4, _jhuff(0x00, counts, values))
+    var sos: List[UInt8] = [1, 1, 0x00, 1, 0, 0]
+    _jseg(out, 0xDA, sos^)
+    var scan: List[UInt8] = [0xC0, 0x4A, 0xD6, 0xD7, 0xFF, 0xD9]
+    out.extend(scan^)
+    return out^
+
+
+def _jpeg_ls() -> List[UInt8]:
+    var out: List[UInt8] = [0xFF, 0xD8]
+    var sof: List[UInt8] = [8, 0, 2, 0, 2, 1, 1, 0x11, 0]
+    _jseg(out, 0xF7, sof^)
+    var sos: List[UInt8] = [1, 1, 0, 0, 0, 0]
+    _jseg(out, 0xDA, sos^)
+    var scan: List[UInt8] = [0x8A, 0xD4, 0xFF, 0xD9]
+    out.extend(scan^)
+    return out^
+
+
+def _decoded(var frame: List[UInt8], rows: Int, cols: Int, item: Int) raises -> List[Int]:
+    """The frame decoded (jpeg_decode_frame) and read back as numbers."""
+    var dst = List[UInt8](length=rows * cols * item, fill=UInt8(0))
+    jpeg_decode_frame(Int(frame.unsafe_ptr()), len(frame), rows, cols, 1, item, String("MONOCHROME2"),
+                      Int(dst.unsafe_ptr()), String("fixture"))
+    _ = frame.unsafe_ptr()
+    var out = List[Int]()
+    for i in range(rows * cols):
+        out.append(Int(dst[item * i]) | ((Int(dst[item * i + 1]) << 8) if item == 2 else 0))
+    return out^
+
+
+def _baseline_scan() -> List[UInt8]:
+    var scan: List[UInt8] = [0x0F, 0xA0, 0x5F]
+    return scan^
+
+
+def test_jpeg_baseline_and_extended() raises:
+    var row8: List[Int] = [111, 109, 106, 102, 98, 94, 91, 89]
+    var got = _decoded(_jpeg_dct(8, 8, _baseline_scan()), 8, 8, 1)
+    for i in range(64):
+        _require(got[i] == row8[i % 8], "baseline 8-bit: libjpeg's islow IDCT of DC -224 and AC (0, 1) 64")
+    var scan12: List[UInt8] = [0x7D, 0x01, 0x02]
+    var row12: List[Int] = [3059, 3057, 3054, 3050, 3046, 3042, 3039, 3037]
+    var got12 = _decoded(_jpeg_dct(12, 13, scan12), 8, 8, 2)
+    for i in range(64):
+        _require(got12[i] == row12[i % 8], "extended 12-bit: PASS1_BITS 1, centre 2048")
+
+
+def test_jpeg_lossless() raises:
+    var got = _decoded(_jpeg_lossless(), 2, 3, 2)
+    for i in range(6):
+        _require(got[i] == 300 + i, "lossless Process 14: predictor 1, the first sample from 2^15, row starts from Rb")
+
+
+def test_jpeg_ls() raises:
+    var want: List[Int] = [0, 5, 3, 4]
+    var got = _decoded(_jpeg_ls(), 2, 2, 1)
+    for i in range(4):
+        _require(got[i] == want[i], "JPEG-LS: run, run interruption and two regular samples")
+
+
+def _item(mut out: List[UInt8], var data: List[UInt8]):
+    mi_append_u16(out, 0xFFFE)
+    mi_append_u16(out, 0xE000)
+    mi_append_u32(out, len(data))
+    out.extend(data^)
+
+
+def test_encapsulated_frames() raises:
+    var f0: List[UInt8] = [0xFF, 0xD8, 0x01, 0x02]
+    var f1: List[UInt8] = [0x03, 0x04, 0xFF, 0xD9]
+    var f2: List[UInt8] = [0xFF, 0xD8, 0xFF, 0xD9]
+    # with a Basic Offset Table: frame 0 the first two fragments (item offsets 0, 12), frame 1 the third (24)
+    var bot = List[UInt8]()
+    mi_append_u32(bot, 0)
+    mi_append_u32(bot, 24)
+    var value = List[UInt8]()
+    _item(value, bot^)
+    _item(value, f0.copy())
+    _item(value, f1.copy())
+    _item(value, f2.copy())
+    mi_append_u16(value, 0xFFFE)
+    mi_append_u16(value, 0xE0DD)
+    mi_append_u32(value, 0)
+    var spans = encap_frame_spans(Int(value.unsafe_ptr()), 0, len(value), 2, True, String("fixture"))
+    _require(len(spans) == 2 and len(spans[0]) == 4 and spans[0][0] == 24 and spans[0][2] == 36,
+             "the offset table's frame 0 holds the first two fragments")
+    _require(len(spans[1]) == 2 and spans[1][0] == 48 and spans[1][1] == 4, "frame 1 the third")
+    var joined = encap_frame_bytes(Int(value.unsafe_ptr()), spans[0])
+    _require(len(joined) == 8 and joined[0] == 0xFF and joined[7] == 0xD9, "a frame's fragments joined in order")
+    # without one: the frames end at the fragments ending with EOI
+    var plain = List[UInt8]()
+    _item(plain, List[UInt8]())
+    _item(plain, f0^)
+    _item(plain, f1^)
+    _item(plain, f2^)
+    mi_append_u16(plain, 0xFFFE)
+    mi_append_u16(plain, 0xE0DD)
+    mi_append_u32(plain, 0)
+    var by_eoi = encap_frame_spans(Int(plain.unsafe_ptr()), 0, len(plain), 2, True, String("fixture"))
+    _require(len(by_eoi) == 2 and len(by_eoi[0]) == 4 and by_eoi[0][0] == 16 and by_eoi[1][0] == 40,
+             "without an offset table JPEG frames end at EOI")
+    _ = value.unsafe_ptr()
+    _ = plain.unsafe_ptr()
+
+
+def _encap_pixels(var frame: List[UInt8]) -> List[UInt8]:
+    """The encapsulated Pixel Data element of one frame: an empty offset table, one fragment, the delimiter."""
+    if len(frame) % 2 == 1:
+        frame.append(UInt8(0))
+    var out = List[UInt8]()
+    mi_append_u16(out, 0x7FE0)
+    mi_append_u16(out, 0x0010)
+    out.append(UInt8(79))  # "OB"
+    out.append(UInt8(66))
+    mi_append_u16(out, 0)
+    mi_append_u32(out, 0xFFFFFFFF)
+    _item(out, List[UInt8]())
+    _item(out, frame^)
+    mi_append_u16(out, 0xFFFE)
+    mi_append_u16(out, 0xE0DD)
+    mi_append_u32(out, 0)
+    return out^
+
+
+def _jpeg_slice(z: Int, instance: String, ts: String, var pixel_element: List[UInt8]) raises -> List[UInt8]:
+    """A DICOM Part 10 slice of 8 x 8 unsigned 8-bit pixels in transfer syntax `ts` (its Pixel Data element given),
+    position (0, 0, z), orientation (1, 0, 0, 0, 1, 0), spacing (0.5, 0.5), thickness 2."""
+    var meta = List[UInt8]()
+    var version: List[UInt8] = [0, 1]
+    _el(meta, 0x0002, 0x0001, "OB", version^)
+    _el(meta, 0x0002, 0x0002, "UI", mi_text_bytes("1.2.840.10008.5.1.4.1.1.7"))
+    _el(meta, 0x0002, 0x0003, "UI", mi_text_bytes(instance))
+    _el(meta, 0x0002, 0x0010, "UI", mi_text_bytes(ts))
+    var head = List[UInt8](length=128, fill=UInt8(0))
+    head.extend(mi_text_bytes("DICM"))
+    var length = List[UInt8]()
+    mi_append_u32(length, len(meta))
+    _el(head, 0x0002, 0x0000, "UL", length^)
+    head.extend(meta^)
+    _el(head, 0x0008, 0x0008, "CS", mi_text_bytes("ORIGINAL\\PRIMARY"))
+    _el(head, 0x0008, 0x0016, "UI", mi_text_bytes("1.2.840.10008.5.1.4.1.1.7"))
+    _el(head, 0x0008, 0x0018, "UI", mi_text_bytes(instance))
+    _el(head, 0x0018, 0x0050, "DS", mi_text_bytes("2"))
+    _el(head, 0x0020, 0x000E, "UI", mi_text_bytes("1.2.3.7"))
+    _el(head, 0x0020, 0x0011, "IS", mi_text_bytes("1"))
+    _el(head, 0x0020, 0x0032, "DS", mi_text_bytes("0\\0\\" + String(z)))
+    _el(head, 0x0020, 0x0037, "DS", mi_text_bytes("1\\0\\0\\0\\1\\0"))
+    _el(head, 0x0028, 0x0002, "US", _us(1))
+    _el(head, 0x0028, 0x0004, "CS", mi_text_bytes("MONOCHROME2"))
+    _el(head, 0x0028, 0x0010, "US", _us(8))
+    _el(head, 0x0028, 0x0011, "US", _us(8))
+    _el(head, 0x0028, 0x0030, "DS", mi_text_bytes("0.5\\0.5"))
+    _el(head, 0x0028, 0x0100, "US", _us(8))
+    _el(head, 0x0028, 0x0101, "US", _us(8))
+    _el(head, 0x0028, 0x0102, "US", _us(7))
+    _el(head, 0x0028, 0x0103, "US", _us(0))
+    head.extend(pixel_element^)
+    return head^
+
+
+def test_dicom_jpeg_series() raises:
+    var root = _base("jpeg")
+    mi_make_dirs(root)
+    var a = mi_join(root, "a.dcm")
+    var b = mi_join(root, "b.dcm")
+    var ts = String("1.2.840.10008.1.2.4.50")
+    mi_write_file(a, _jpeg_slice(2, "1.2.3.7.10", ts, _encap_pixels(_jpeg_dct(8, 8, _baseline_scan()))))
+    mi_write_file(b, _jpeg_slice(0, "1.2.3.7.11", ts, _encap_pixels(_jpeg_dct(8, 8, _baseline_scan()))))
+    var paths: List[String] = [a.copy(), b.copy()]
+    var series = dicom_series(paths)
+    var v = dicom_volume(series, False)
+    _require(v.shape[0] == 2 and v.shape[1] == 8 and v.shape[2] == 8 and v.dtype_name == "uint8",
+             "a two-slice 8 x 8 JPEG Baseline series reads as (2, 8, 8) uint8")
+    var out = List[Int64](length=v.count(), fill=Int64(0))
+    dicom_fill(series, v, Int(out.unsafe_ptr()))
+    var row8: List[Int] = [111, 109, 106, 102, 98, 94, 91, 89]
+    for i in range(128):
+        _require(out[i] == Int64(row8[i % 8]), "each JPEG slice decoded once at the read")
+    var labels = List[Int32](length=128, fill=Int32(0))
+    for i in range(128):
+        labels[i] = Int32(i % 5)
+    var shape: List[Int] = [2, 8, 8]
+    var target = mi_join(root, "out")
+    var written = dicom_write(Int(labels.unsafe_ptr()), 2, shape, v.files, v.voxel_shape, target,
+                              String("Mojolearn segmentation"))
+    var w = dicom_open(written[0])
+    _require(w.ts == "1.2.840.10008.1.2.1", "a JPEG source is written Explicit VR Little Endian")
+    var again = dicom_series(written)
+    var av = dicom_volume(again, False)
+    var aout = List[Int64](length=av.count(), fill=Int64(0))
+    dicom_fill(again, av, Int(aout.unsafe_ptr()))
+    for i in range(128):
+        _require(aout[i] == Int64(i % 5), "the labels written over a JPEG series read back")
+    # JPEG 2000 is refused by name
+    var j2k = mi_join(root, "j2k.dcm")
+    mi_write_file(j2k, _jpeg_slice(0, "1.2.3.7.12", String("1.2.840.10008.1.2.4.90"),
+                                   _encap_pixels(_jpeg_ls())))
+    var refused = False
+    try:
+        _ = dicom_open(j2k)
+    except error:
+        refused = String(error).find("JPEG 2000 codec is not included") >= 0
+    _require(refused, "a JPEG 2000 file is refused by name")
+    for k in range(len(written)):
+        _drop(written[k])
+    _drop(a)
+    _drop(b)
+    _drop(j2k)
     try:
         rmdir(target)
         rmdir(root)
