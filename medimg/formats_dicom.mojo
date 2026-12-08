@@ -686,10 +686,10 @@ def dicom_fill(series: DicomSeries, v: MiVolume, dst: Int):
 # ---- write_dicom
 
 
-def _decimal_of_hex(hex: String, digits: Int) -> String:
-    """The decimal text of the integer whose big-endian hex digits are the first `digits` of `hex`."""
+def _decimal_of_hex(digest: String, digits: Int) -> String:
+    """The decimal text of the integer whose big-endian hex digits are the first `digits` of `digest`."""
     var limbs = List[UInt64]()  # 32-bit limbs, most significant first
-    var b = hex.as_bytes()
+    var b = digest.as_bytes()
     var word = UInt64(0)
     var count = 0
     for k in range(digits):  # small-loop(at most 32 hex digits)
