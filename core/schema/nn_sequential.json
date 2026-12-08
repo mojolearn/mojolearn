@@ -488,7 +488,13 @@
           {"name": "full", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list", "doc": "'poisson_nll': add the Stirling term."},
           {"name": "margin", "type": "ignored", "default": 1.0, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list", "doc": "'hinge_embedding' and 'multi_margin': the margin."},
           {"name": "ignore_index", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list", "doc": "'cross_entropy', 'nll', 'token_cross_entropy': the label that adds nothing."},
-          {"name": "p", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list", "doc": "'multi_margin': 1 or 2."}]},
+          {"name": "p", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list", "doc": "'multi_margin': 1 or 2."},
+          {"name": "autocast", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list", "doc": "Mixed-precision training (fast mode): None, 'float16' or 'bfloat16', as torch.autocast. Linear layers compute in that dtype from cast inputs and weights with float32 accumulation; every other layer runs as autocast runs it; parameters, optimizer state and the loss stay float32."},
+          {"name": "grad_scaler", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list", "doc": "Scale the loss and skip steps with non-finite gradients, as torch.amp.GradScaler (fast mode; sgd, momentum, adam, adamw, rmsprop, adagrad and adamax)."},
+          {"name": "init_scale", "type": "ignored", "default": 65536.0, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list", "doc": "grad_scaler: the starting loss scale."},
+          {"name": "growth_factor", "type": "ignored", "default": 2.0, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list", "doc": "grad_scaler: the factor the scale grows by after growth_interval finite steps (> 1)."},
+          {"name": "backoff_factor", "type": "ignored", "default": 0.5, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list", "doc": "grad_scaler: the factor the scale shrinks by after a step with non-finite gradients (< 1)."},
+          {"name": "growth_interval", "type": "ignored", "default": 2000, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list", "doc": "grad_scaler: consecutive finite steps before the scale grows."}]},
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"], "output": "self",
          "note": "lane NN2a2: X and y are None with source= (a streamed fit); the fit's keyword arrays are its array block (C54, WIRE_WAVE1_CONTRACT.md A3.1(b)): lengths, target_lengths, graph (the edge index) and graph_weight (Python's graph tuple, python_tuple_keyword), then validation_data's items (variadic: X, y and, with lengths, the validation lengths).",
          "python_tuple_keyword": {"graph": ["graph", "graph_weight"]},
@@ -674,7 +680,8 @@
         {"name": "n_outputs_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of model outputs."},
         {"name": "epochs_run_", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Epochs executed by the last fit (with validation_data and restore_best_weights it can exceed n_iter_)."},
         {"name": "best_epoch_", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The best absolute epoch of the last validated fit (-1: none)."},
-        {"name": "validation_loss_curve_", "block": "FAMILY+8", "shape": "[k]", "dtype": "F32", "doc": "Every validation loss of the last validated fit."}
+        {"name": "validation_loss_curve_", "block": "FAMILY+8", "shape": "[k]", "dtype": "F32", "doc": "Every validation loss of the last validated fit."},
+        {"name": "grad_scaler_state_", "block": "FAMILY+9", "shape": "[5]", "dtype": "F64", "doc": "With grad_scaler: GradScaler.state_dict()'s values after the last fit or step: scale, growth_factor, backoff_factor, growth_interval and the growth tracker."}
       ]
     },
     {

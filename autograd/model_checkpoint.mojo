@@ -80,7 +80,11 @@ comptime BP = UnsafePointer[UInt8, MutUntrackedOrigin]
 # Version 4 (lane stream-fits, 2026-11-25): the state words grew a batch source part (FIT_STATE_WORDS, autograd/
 # model.mojo FS_SOURCE: a streamed fit's consumed position and the source's binding words), and centered RMSprop's
 # third optimizer state buffer follows the loss curve in the floats. Version 3 files are refused by name.
-comptime SEQ_RECORD_VERSION = 4
+# Version 5 (lane mixed-precision, 2026-12-07): the state words grew the GradScaler part (FIT_STATE_WORDS, autograd/
+# model.mojo FS_AMP: scale, growth tracker, skipped steps), and the floats may carry compile's mixed-precision words
+# (autograd/amp_words.mojo NN_AMP_MARK) after the loss words. Version 4 files are refused by name (no users yet, no
+# upgrade path).
+comptime SEQ_RECORD_VERSION = 5
 # Session record version 2 (lane fable-finalize, 2026-11-25): a fourth per-parameter integer says whether the
 # optimizer keeps a third state buffer for the parameter (centered RMSprop's gradient average), and those buffers
 # follow the per-parameter scalars in the extension's floats, in parameter order. Version 1 refused such an

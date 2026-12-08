@@ -22,6 +22,7 @@ from autograd.nn_optim import NN_OPT_ADAFACTOR, NN_OPT_LAMB, NN_SCHED_ARGS
 from autograd.nn_optim import NN_TRAIN_MARK, NN_TRAIN_WORDS, nn_train_admit  # lane p090n-optim
 from autograd.nn_pgseq import PgSeqTable, pgseq_table  # nn-blocks-pgseq
 from autograd.nn_losses3_ops import NN_LOSS_MARK, NN_LOSS_WORDS, nn_loss_admit  # lane p090n-loss2
+from autograd.amp_words import AmpConfig, NN_AMP_MARK, NN_AMP_WORDS, nn_amp_admit  # lane mixed-precision
 from autograd.cast_ops import gather_labels
 from autograd.profile import ag_profile_on, ag_profile_reset, ag_profile_report
 from autograd.sliding_window import SWI_MARK, model_sliding_window_native  # nn-3d-infer
@@ -150,6 +151,25 @@ def model_fit_setup(prog: List[Int], ip: List[Int], fp: List[Float64]) raises ->
         token_mask = fp[groups_at + 3] == 1.0
         groups_at += NN_LOSS_WORDS
         grouped = len(fp) > groups_at
+    # lane mixed-precision: compile's autocast and GradScaler words (autograd/amp.mojo NN_AMP_MARK) may follow the loss
+    # words, before the groups'; admitted here as compile admits them (one compare a fit when absent)
+    var amp = AmpConfig()
+    if grouped and len(fp) >= groups_at + NN_AMP_WORDS and fp[groups_at] == Float64(NN_AMP_MARK):
+        var kind_f = fp[groups_at + 1]
+        if not (kind_f == 0.0 or kind_f == 1.0 or kind_f == 2.0) or (
+            fp[groups_at + 2] != 0.0 and fp[groups_at + 2] != 1.0
+        ):
+            raise Error("ValueError: the mixed-precision words must be a dtype code 0 .. 2 and a 0 / 1 scaler word")
+        amp.kind = Int(kind_f)
+        amp.scaler = fp[groups_at + 2] == 1.0
+        nn_amp_admit(amp.kind, amp.scaler, fp[groups_at + 3], fp[groups_at + 4], fp[groups_at + 5], fp[groups_at + 6])
+        if amp.scaler:
+            amp.init_scale = Float32(fp[groups_at + 3])
+            amp.growth_factor = Float32(fp[groups_at + 4])
+            amp.backoff_factor = Float32(fp[groups_at + 5])
+            amp.growth_interval = Int(fp[groups_at + 6])
+        groups_at += NN_AMP_WORDS
+        grouped = len(fp) > groups_at
     for i in range(FIT_FLOATS, table_end):  # driver-loop: admitted native model scalar words
         table.append(Float32(fp[i]))
     var spec = parse_model(prog, table)
@@ -176,6 +196,7 @@ def model_fit_setup(prog: List[Int], ip: List[Int], fp: List[Float64]) raises ->
     cfg.ignore_index = ignore_index  # lane p090n-loss2 (-100 and 1 when absent)
     cfg.margin_p = margin_p
     cfg.token_ignore = token_mask  # the masked LM head form, decided once a fit by what compile was asked
+    cfg.amp = amp  # lane mixed-precision (off when absent)
     if ip[3] == NN_OPT_ADAFACTOR:
         var run = 0
         for i in range(spec.n_layers()):  # driver-loop: parameter shapes, once per fit

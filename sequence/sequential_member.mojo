@@ -162,6 +162,7 @@ from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
 from sequence.neural_model_dispatch import MODEL_IMPORT_PARAMS, MODEL_EXPORT_PARAMS
 from sequence.perf3_seq_resident_words import seq_resident_token, seq_resident_owner_died
 from sequence.sequential_checkpoint_run import _quote
+from autograd.model import FS_AMP  # lane mixed-precision: the scaler's training-state words
 from sequence.sequential_member_args import (
     SeqArray, seq_array, seq_array_key, seq_cast_kind, seq_array_cast_in, seq_array_dims_into, seq_array_f32_into,
     seq_array_i32_into, seq_value_kind, seq_value_none, seq_value_int, seq_value_float, seq_value_truthy,
@@ -184,6 +185,8 @@ from autograd.sequential_compile_admit import (
     SEQ_LOSS_MULTI_MARGIN, SEQ_LOSS_TOKEN_CROSS_ENTROPY, SEQ_LOSS_CTC, SEQ_LOSS_DICE, SEQ_LOSS_DICE_CE, SEQ_LM_FORM,
     SEQ_LM_DIMS, SEQ_LM_WORDS, seq_compile_groups_decode,
 )
+from autograd.sequential_compile_admit import seq_compile_amp_at  # lane mixed-precision
+from autograd.amp_words import NN_AMP_MARK, NN_AMP_WORDS
 
 comptime _NAME = "Sequential"
 comptime _CHUNK = 256
@@ -229,7 +232,10 @@ comptime _BLOCK_W = MEMBER_BLOCK_FAMILY + 5
 comptime _BLOCK_LOOP_MS = MEMBER_BLOCK_FAMILY + 6
 comptime _BLOCK_LAYERS = MEMBER_BLOCK_FAMILY + 7
 comptime _BLOCK_VAL_CURVE = MEMBER_BLOCK_FAMILY + 8
-comptime _BLOCKS = 10
+# lane mixed-precision: grad_scaler_state_, torch's GradScaler.state_dict() values as float64 [scale, growth_factor,
+# backoff_factor, growth_interval, _growth_tracker] of the last fit or step compiled with grad_scaler=True
+comptime _BLOCK_AMP = MEMBER_BLOCK_FAMILY + 9
+comptime _BLOCKS = 11
 #: the IMPORT block of a model file's bytes (mojolearn_model_load)
 comptime SEQ_BLOCK_CHECKPOINT = MEMBER_BLOCK_FAMILY + 32
 # ---- the admit methods' queries (module note)
@@ -329,6 +335,8 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
     var loop_ms: List[Float64]
     var scalars: List[Float64]
     var layer_words: List[Float64]
+    # lane mixed-precision: the grad_scaler_state_ block's words (filled at its export)
+    var amp_out: List[Float64]
     # the resident weight block (module note): `token` names the current params; `named` a predict named it
     var token: Int
     var named: Bool
@@ -398,6 +406,7 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
         self.loop_ms = List[Float64]()
         self.scalars = List[Float64]()
         self.layer_words = List[Float64]()
+        self.amp_out = List[Float64]()
         self.token = 0
         self.named = False
         self.session_token = 0
@@ -437,7 +446,8 @@ struct SeqMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[SeqMemberStore, "MojolearnSequentialMemberStoreV2", 2]  # V2 (leftovers3): lm_dims
+# V2 (leftovers3): lm_dims; V3 (lane mixed-precision): amp_out
+comptime _STORE = SharedSlot[SeqMemberStore, "MojolearnSequentialMemberStoreV3", 3]
 comptime _SlotP = MutPointer[SeqMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -628,6 +638,11 @@ def _fit_scalars_into(slot: _SlotP) raises:
         slot[].fit_scal.append(Float64(NN_LOSS_MARK))
         for k in range(NN_LOSS_WORDS - 1):  # small-loop(3: the loss words)
             slot[].fit_scal.append(c[SEQ_C_LOSS_WORDS + 1 + k])
+    # lane mixed-precision: compile's autocast and GradScaler words (autograd/amp_words.mojo NN_AMP_MARK), when stored
+    var amp_at = seq_compile_amp_at(c)
+    if amp_at >= 0:
+        for k in range(NN_AMP_WORDS):  # small-loop(7: the mixed-precision words)
+            slot[].fit_scal.append(c[amp_at + k])
     for k in range(len(slot[].groups)):  # driver-loop: over a loaded model's group words (model structure)
         slot[].fit_scal.append(slot[].groups[k])
 
@@ -2665,6 +2680,10 @@ def _save_words(slot: _SlotP, export: Bool, target: Int, batch: Int, shuffle: Bo
         fp.append(Float64(NN_LOSS_MARK))
         for k in range(NN_LOSS_WORDS - 1):  # small-loop(3: the loss words)
             fp.append(c[SEQ_C_LOSS_WORDS + 1 + k])
+    var amp_at = seq_compile_amp_at(c)  # lane mixed-precision: saved where the fit reads them
+    if amp_at >= 0:
+        for k in range(NN_AMP_WORDS):  # small-loop(7: the mixed-precision words)
+            fp.append(c[amp_at + k])
     for k in range(len(slot[].groups)):  # driver-loop: over a loaded model's group words
         fp.append(slot[].groups[k])
 
@@ -2908,6 +2927,11 @@ def _load_checkpoint_into(slot: _SlotP, ck: Checkpoint, name: String) raises:
         for k in range(NN_LOSS_WORDS - 1):  # small-loop(3: the loss words)
             c[SEQ_C_LOSS_WORDS + 1 + k] = fp[at + 1 + k]
         at += NN_LOSS_WORDS
+    # lane mixed-precision: the mixed-precision words follow compile's words (seq_compile_amp_at), as compile stores
+    if len(fp) >= at + NN_AMP_WORDS and fp[at] == Float64(NN_AMP_MARK):
+        for k in range(NN_AMP_WORDS):  # small-loop(7: the mixed-precision words)
+            c.append(fp[at + k])
+        at += NN_AMP_WORDS
     var groups = List[Float64]()
     for k in range(at, len(fp)):  # driver-loop: over the saved group words (once per load)
         groups.append(fp[k])
@@ -3284,6 +3308,20 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif block == _BLOCK_LOOP_MS:
         slot[].loop_ms = fit_loop_ms_words(slot[].loop)
         call[].dst = MemberMatrix(Int(slot[].loop_ms.unsafe_ptr()), 1, len(slot[].loop_ms), MEMBER_F64)
+    elif block == _BLOCK_AMP:
+        # lane mixed-precision: the scaler's state from the training state (autograd/model.mojo FS_AMP) and
+        # compile's factors (the session's state settles first, as every other read of the state does)
+        _settle(slot, _entry(call))
+        var amp_at = seq_compile_amp_at(slot[].compiled)
+        if (amp_at < 0 or slot[].compiled[amp_at + 2] != 1.0 or len(slot[].fit_state) != FIT_STATE_WORDS
+                or slot[].fit_state[FS_AMP] != 1):
+            raise Error("AttributeError: 'Sequential' object has no attribute 'grad_scaler_state_' (compile with "
+                + "grad_scaler=True and fit or train_step first)")
+        ref c = slot[].compiled
+        ref s = slot[].fit_state
+        slot[].amp_out = [Float64(bitcast[DType.float32](UInt32(s[FS_AMP + 1] & Int64(0xFFFFFFFF)))),
+                          c[amp_at + 4], c[amp_at + 5], c[amp_at + 6], Float64(s[FS_AMP + 2])]
+        call[].dst = MemberMatrix(Int(slot[].amp_out.unsafe_ptr()), 1, len(slot[].amp_out), MEMBER_F64)
     else:
         raise Error("member ABI: a Sequential member has no block " + String(block))
     call[].block = block
