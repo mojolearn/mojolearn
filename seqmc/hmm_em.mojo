@@ -25,7 +25,8 @@ strict `<`, after the M-step of the same iteration; the refusal names the lowest
 Typed Mojo only; no Python, no allocation, no launch.
 """
 from seqmc.arith import F32P, I32P, ml, ad, sb, dv, lg, mx, tree_sum, LOG_2PI
-from seqmc.streams import seq_uniform, seq_stream, SEQ_EMISSION
+from seqmc.streams import seq_uniform, seq_stream, SEQ_EMISSION, SEQ_INIT, SEQ_MOVE, SEQ_PURPOSES
+from randstreams.stream import rs_stream, rs_gamma_at, rs_gamma_consts
 from seqmc.hmm import EMIT_CATEGORICAL, col_start, col_trans, col_post, col_emit
 
 #: the `params` / `init_params` letters as bits: s, t, then e (categorical) or m and c (Gaussian)
@@ -126,6 +127,31 @@ def _normalize(v: F32P, n: Int, scratch: F32P):
         v[i] = dv(v[i], total)
 
 
+#: Lane design-choices (decision 6): the streams of hmmlearn's random start (BaseHMM._init's two Dirichlet draws).
+#: An HMM fit uses unit 0's SEQ_EMISSION stream for the categorical emission start; these are unit 1's (no HMM has a
+#: second unit), so no existing draw moves
+comptime HMM_STREAM_START = UInt64(1 * SEQ_PURPOSES + SEQ_INIT)
+comptime HMM_STREAM_TRANS = UInt64(1 * SEQ_PURPOSES + SEQ_MOVE)
+
+
+@always_inline
+def _dirichlet_draw(v: F32P, n: Int, alpha: Float32, seed: UInt64, stream: UInt64, first: UInt64, scratch: F32P):
+    """A Dirichlet(alpha, ..., alpha) row: NumPy RandomState.dirichlet's rule (one Gamma(alpha, 1) draw per cell,
+    the row divided by its sum) with randstreams' gamma draw `first + i` of `stream` (randstreams/stream.mojo
+    `rs_gamma_at`, the boost below shape 1), not NumPy's MT19937 sequence: a sequential Mersenne stream cannot give the
+    same bits on every vendor and thread. The sum is the family's tree. A row whose draws all flush to zero (alpha
+    1/K, K large: float32 underflow, where NumPy's float64 does not) is the uniform row instead of 0 / 0."""
+    var s = rs_stream(seed, stream)
+    var dc = rs_gamma_consts(alpha)
+    for i in range(n):  # small-loop(a K-sized row)
+        v[i] = rs_gamma_at(s, first + UInt64(i), alpha, Float32(1.0), dc[0], dc[1])
+        scratch[i] = v[i]
+    var total = tree_sum(scratch, n)
+    for i in range(n):  # small-loop(a K-sized row)
+        v[i] = dv(v[i], total) if total > Float32(0.0) else alpha
+    return
+
+
 @always_inline
 def _dirichlet_row(v: F32P, counts: F32P, n: Int, prior: Float32, scratch: F32P):
     """hmmlearn's MAP update of a probability row: max(prior - 1 + counts, 0), normalized."""
@@ -207,11 +233,13 @@ def hmm_init_body(j: Int, kind: Int, k: Int, dm: Int, n: Int, iflags: Int, seed:
     var emit = prm + prm_emit(k, dm)
     var vr = prm + prm_var(k, dm)
     var u = dv(Float32(1.0), Float32(k))
-    if (iflags & HMM_P_START) != 0:
-        pi[j] = u
+    # lane design-choices (decision 6): hmmlearn's BaseHMM._init draws startprob_ ~ Dirichlet(1/K, ..., 1/K) and each
+    # transmat_ row ~ Dirichlet(1/K, ...) from random_state (was: uniform 1/K). Same rule, Mojolearn's stream
+    # (`_dirichlet_draw`): state 0 draws the start row, state j its transition row
+    if (iflags & HMM_P_START) != 0 and j == 0:
+        _dirichlet_draw(pi, k, u, seed, HMM_STREAM_START, 0, scr)
     if (iflags & HMM_P_TRANS) != 0:
-        for i in range(k):  # small-loop(successor states)
-            a[j * k + i] = u
+        _dirichlet_draw(a + j * k, k, u, seed, HMM_STREAM_TRANS, UInt64(j * k), scr)
     if kind == EMIT_CATEGORICAL:
         if (iflags & HMM_P_EMIT) != 0:
             for m in range(dm):  # small-loop(symbols)
