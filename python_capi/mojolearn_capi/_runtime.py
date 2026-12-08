@@ -2345,15 +2345,38 @@ def _keyed(result, output, keys):
 _BUNCH_CLASSES = {}
 
 
-def _bunch_class(name, fields):
+def _bunch_class(name, fields, methods=None):
     """Lane wiring-core (G08 W3): the tuple-bunch class of `name` over `fields` (a namedtuple whose instances also
-    take other attributes), made once per name."""
+    take other attributes), made once per name. Lane old-python-core r2 F4: `methods` (the python_bunch "methods"
+    form) are laid on the class when it is made, each ONE call of a core function (`_bunch_method`)."""
     cls = _BUNCH_CLASSES.get((name, fields))
     if cls is None:
         base = collections.namedtuple(name, fields)
-        cls = type(name, (base,), {"__slots__": ("__dict__",)})
+        body = {"__slots__": ("__dict__",)}
+        for method, spec in (methods or {}).items():
+            body[method] = _bunch_method(method, spec)
+        cls = type(name, (base,), body)
         _BUNCH_CLASSES[(name, fields)] = cls
     return cls
+
+
+def _bunch_method(method, spec):
+    """Lane old-python-core r2 F4: a tuple-bunch method that is ONE call of the core function spec["function"] over
+    the bunch's own fields spec["arrays"] (lent as its first arrays, in order) and the arguments spec["carry"] the
+    call that made the bunch was given (kept as `_<name>`; an argument left at its default is not kept, so the
+    function's own default applies): TtestResult.confidence_interval(confidence_level=0.95) is
+    ttest_confidence_interval(df, standard_error, estimate, confidence_level, alternative=...), as the old
+    bindings/mojolearn/_stats.py:129 answered it. Nothing is computed here; only its caller pays."""
+    arrays = tuple(spec.get("arrays", ()))
+    carry = tuple(spec.get("carry", ()))
+
+    def call(self, *args, **kwargs):
+        kept = {k: self.__dict__["_" + k] for k in carry if "_" + k in self.__dict__}
+        kept.update(kwargs)
+        return _function_named(spec["function"])(*[getattr(self, a) for a in arrays], *args, **kept)
+    call.__name__ = method
+    call.__doc__ = "One call of the core's %s over this result's %s." % (spec["function"], ", ".join(arrays))
+    return call
 
 
 def _per_key(fn, data, var_names, path, others):
@@ -5675,11 +5698,11 @@ def _warning_class(category):
         return RuntimeWarning
     if category == 3:
         module = sys.modules.get("sklearn.exceptions")
+        return getattr(module, "UndefinedMetricWarning", UndefinedMetricWarning)
     if category == 4:
         # (lane old-python-core r2 F1: MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION, scikit-learn's class when imported)
         module = sys.modules.get("sklearn.exceptions")
         return getattr(module, "DataConversionWarning", DataConversionWarning)
-        return getattr(module, "UndefinedMetricWarning", UndefinedMetricWarning)
     return UserWarning
 
 
@@ -6169,11 +6192,19 @@ def _function_call(f, arrays, values, outs=()):
         # (KstestResult): a tuple of the named fields, every output also an attribute, `_asdict()`; layout only
         values_by = {names[k]: (outputs[k].item() if getattr(outputs[k], "ndim", 1) == 0 else outputs[k])
                      for k in range(no)}
-        cls = _bunch_class(bunch["name"], tuple(bunch["tuple"]))
+        methods = bunch.get("methods")
+        cls = _bunch_class(bunch["name"], tuple(bunch["tuple"]), methods)
         obj = cls(*[values_by.get(n) for n in bunch["tuple"]])
         for n, v in values_by.items():
             if n not in bunch["tuple"]:
                 object.__setattr__(obj, n, v)
+        if methods:
+            # (lane old-python-core r2 F4) the call's own arguments a method passes again (TtestResult's
+            # `_alternative`, scipy's private name), kept only when given: a few compares per call, no copy
+            carried = {k for spec in methods.values() for k in spec.get("carry", ())}
+            for key, v, dflt in values:
+                if key in carried and v is not dflt:
+                    object.__setattr__(obj, "_" + key, v)
         return obj
     zipped = f.fn_forms.get("python_zip")
     if zipped:
