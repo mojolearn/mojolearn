@@ -1502,8 +1502,9 @@ def _config_pair(slot: _SlotP, which: Int) raises -> MemberMatrix:
     var names: List[String] = ["kernel_size", "stride", "dilation", "padding"]
     if kind == NN_CNN_CONV2D or kind == NN_CNN_CONV1D:
         if which == 3:
-            ref c = slot[].conv
-            slot[].scalars = [Float64(c.pads[0]), Float64(c.pads[2])]  # (top, left): the old door's tuple
+            var top = Float64(slot[].conv.pads[0])
+            var left = Float64(slot[].conv.pads[2])
+            slot[].scalars = [top, left]  # (top, left): the old door's tuple
             return MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 2, MEMBER_F64)
         slot[].scalars = _scalars(slot)
         var at = 2 if which == 0 else (4 if which == 1 else 10)  # kh kw | sh sw | dh dw (module note)
@@ -1530,13 +1531,14 @@ def _shape_of(slot: _SlotP, index: Int) raises -> MemberMatrix:
     var kind = slot[].kind
     var dims = List[Int]()
     if kind == NN_CNN_CONV2D or kind == NN_CNN_CONV1D:
-        ref c = slot[].conv
+        var outc = slot[].conv.outc
+        var per_group = slot[].conv.inc // slot[].conv.groups
         if index == -1:
-            dims = [c.outc, c.inc // c.groups, c.kw]
+            dims = [outc, per_group, slot[].conv.kw]
         elif index == 0 or index == 2:
-            dims = [c.outc, c.inc // c.groups, c.kh, c.kw]
+            dims = [outc, per_group, slot[].conv.kh, slot[].conv.kw]
         else:
-            dims = [c.outc]
+            dims = [outc]
     elif kind >= NN_CNN_MAXPOOL2D and kind <= NN_CNN_AVGPOOL1D:
         dims = slot[].pool.idx_shape.copy()
     elif kind == NN_CNN_ADAPTIVE_AVG or kind == NN_CNN_ADAPTIVE_MAX:
