@@ -138,11 +138,16 @@ def member_host_named_state(index: Int, keys: List[String], values: List[SchemaV
     ref e = schema_estimator_ref(index)[]
     if not e.tree_params:
         return _named_state(index, keys, values)
+    # lane audit-move-c (CARE): the copy of the given values below only when a "json_text" param is GIVEN a value
+    # (`member_param_json_texts` rewrites given values only); a construction that leaves it at its default copies nothing
     var has_json = False
     for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per construction)
         if e.params[j].json_text:
-            has_json = True
-            break
+            for k in range(len(keys)):  # small-loop(the given values: a json_text param's name tested)
+                if keys[k] == e.params[j].name:
+                    has_json = True
+            if has_json:
+                break
     var has_tree = False
     for k in range(len(values)):  # small-loop(the given values, once per construction)
         if values[k].kind == SCHEMA_VALUE_TREE:

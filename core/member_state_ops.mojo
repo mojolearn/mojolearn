@@ -77,7 +77,7 @@ from core.member_host_params import member_host_nested_clones
 from core.member_host_params import (
     member_host_apply_pending, member_host_pending_drop, member_host_lift_groups, member_host_free_minted,
 )
-from core.member_param_tree import tree_nested_of
+from core.member_param_tree import tree_nested_of, SCHEMA_VALUE_TREE
 from core.member_state_table import member_state_keep_owned
 from core.member_schema_types import SchemaEstimator
 from core.member_families import MEMBER_FAMILY_CAUSAL
@@ -194,6 +194,14 @@ def _named_lifted(e: SchemaEstimator, index: Int, keys: List[String], values: Li
     on a refusal). An estimator without such a param (`tree_params` False) is made from the values as given. Once per
     construction."""
     if not e.tree_params:
+        return member_host_named_state(index, keys, values)
+    # lane audit-move-c (CARE): `member_host_lift_groups` rewrites TREE values only, so the copy of every given value
+    # (arrays included) is made only when one is a TREE; one kind compare per value otherwise
+    var has_tree = False
+    for k in range(len(values)):  # small-loop(the given values, once per construction)
+        if values[k].kind == SCHEMA_VALUE_TREE:
+            has_tree = True
+    if not has_tree:
         return member_host_named_state(index, keys, values)
     var lifted = values.copy()
     member_host_lift_groups(e.params, keys, lifted, minted)
