@@ -301,16 +301,27 @@ struct CausalStateWords(Copyable, Movable):
         self.positions_loaded = False
 
 
-def causal_state_admit(model: CausalModelWords, state: CausalStateWords, batch: Int, length: Int) raises:
-    """The state check of a forward of `length` tokens for `batch` rows:
-    the door's four refusals in their order."""
-    if state.model_generation != model.generation:
+def causal_state_refusals(model: CausalModelWords, same_model: Bool, usable: Bool, state_batch: Int,
+                          state_layers: Int, positions: Int, capacity: Int, batch: Int, length: Int) raises:
+    """The state check of a forward of `length` tokens for `batch` rows: the
+    door's four refusals in their order. ONE BODY (lane causal-door,
+    2026-12-07) for the state owner's check below, the door's uncaptured
+    state (bindings/causal_lm_public_door.mojo `_state`) and the C library's
+    model record (transformer/causal_lm_core.mojo `causal_core_admit`)."""
+    if not same_model:
         raise Error("CausalLM: state belongs to another model")
-    if not state.usable:
+    if not usable:
         raise Error("CausalLM: state lost after a failed call; reset or restore it")
-    if state.batch != batch or state.layers != model.layers:
+    if state_batch != batch or state_layers != model.layers:
         raise Error("CausalLM: state batch/layer counts disagree with model and input")
-    causal_positions_admit(model, True, state.positions, state.capacity, length)
+    causal_positions_admit(model, True, positions, capacity, length)
+
+
+def causal_state_admit(model: CausalModelWords, state: CausalStateWords, batch: Int, length: Int) raises:
+    """The state check of a forward of `length` tokens for `batch` rows on the
+    state owner's words (`causal_state_refusals`)."""
+    causal_state_refusals(model, state.model_generation == model.generation, state.usable, state.batch,
+                          state.layers, state.positions, state.capacity, batch, length)
 
 
 def causal_state_buffer_contiguous(buffer: CausalBufferWords) raises:

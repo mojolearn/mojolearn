@@ -1,7 +1,7 @@
 diff --git a/transformer/causal_lm_core.mojo b/transformer/causal_lm_core.mojo
 --- a/transformer/causal_lm_core.mojo
 +++ b/transformer/causal_lm_core.mojo
-@@ -1145,7 +1145,7 @@
+@@ -1241,7 +1241,7 @@
                              + ")")
              var count = len(st.layers[i].pieces[k])
              if count > 0:

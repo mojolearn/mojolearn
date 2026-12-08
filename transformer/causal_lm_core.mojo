@@ -92,10 +92,20 @@ from core.generation_buffers_impl import generation_ids_into
 from core.generation_policy_impl import GenerationSamplingScratch
 from core.causal_layer_run import CAUSAL_LAYER_TRANSFORMER, CAUSAL_LAYER_MAMBA1, CAUSAL_LAYER_MAMBA2
 from core.causal_owner import (
-    causal_positions_admit, CausalModelWords, CausalLeaseWord, causal_lease_take, causal_lease_release,
+    causal_positions_admit, causal_state_refusals, CausalModelWords, CausalLeaseWord, causal_lease_take,
+    causal_lease_release, causal_generation_next,
     CAUSAL_LEASE_TAKEN,
 )
-from core.causal_lm_entry_table_sessions import CAUSAL_SESSION_PROGRAM_READ, CAUSAL_SESSION_PROGRAM_RELEASE
+from core.causal_lm_entry_table_sessions import (
+    CAUSAL_SESSION_PROGRAM_READ, CAUSAL_SESSION_PROGRAM_RELEASE, CAUSAL_SESSION_DECODE_CREATE,
+    CAUSAL_SESSION_DECODE_CLOSE, CAUSAL_SESSION_LM_CREATE, CAUSAL_SESSION_LM_FORWARD, CAUSAL_SESSION_LM_CLOSE,
+)
+from core.device_route import VENDOR_CUDA
+from transformer.causal_route_core import (
+    CAUSAL_CORE_ROUTE_LOCAL, CAUSAL_CORE_ROUTE_RESIDENT, CAUSAL_CORE_ROUTE_PLACED, causal_core_route_rule,
+    causal_resident_open_layer, causal_resident_open_head, causal_resident_group_words, causal_resident_load,
+    causal_resident_export,
+)
 from autograd.block_step_ops import OPS_ATTN_STEP, OPS_M1_STEP, OPS_M2_STEP
 from transformer.causal_session_entry import causal_sessions_transformer_v1
 from mamba.causal_session_entry import causal_sessions_mamba_v1
@@ -115,17 +125,20 @@ from core.import_formats_table import (
 )
 from transformer.causal_host_decode_run import (
     CausalHostDecodeCalls, CausalHostDecodeLayer, CausalHostDecodePlan, causal_host_decode_run,
-    causal_lm_decode_done,
+    causal_lm_decode_done, CausalHeadCall,
 )
 from transformer.causal_lm_public_impl import (
     causal_lm_pick_step, causal_lm_tokens_row_major, causal_lm_join_continuation, causal_lm_drop_eos,
-    causal_lm_utf8_cut,
+    causal_lm_utf8_cut, causal_lm_row_flags_put, causal_lm_row_flags_take, causal_lm_last_ids,
 )
 from transformer.hf_config_plan import CausalLayerEntry, causal_layer_weights, causal_checkpoint_names
 from transformer.safetensors_core import StCheckpoint, StTensor, st_checkpoint_open, st_checkpoint_index, st_checkpoint_read, st_checkpoint_close
 from transformer.causal_lm_construct_impl import causal_lm_check_finite
 from transformer.causal_options_core import causal_options_admit
-from transformer.causal_read_core import causal_program_forwards, causal_program_failure
+from transformer.causal_read_core import (
+    causal_program_forwards, causal_program_failure, causal_program_head, causal_program_layer,
+    causal_program_mamba1_admit, causal_program_read_words, causal_program_reply_words, CausalProgramReply,
+)
 from transformer.causal_checkpoint_hash import (
     CausalCheckpointHashInput, CausalCheckpointItem, causal_checkpoint_checksum, causal_py_bool, causal_py_ints,
     causal_py_bools, causal_py_shape, causal_py_options,
@@ -190,6 +203,35 @@ def _slot_ptr(layers: List[NNBlockSlot], i: Int) -> _SlotPtr:
     return _SlotPtr(unsafe_from_address=Int(layers.unsafe_ptr()) + i * size_of[NNBlockSlot]())
 
 
+struct CausalResidentSet(Movable):
+    """THE RESIDENT ROUTE'S SESSIONS (lane causal-routes; the door's `CausalSessionHandles` + its kept key): the model
+    session and one decode session per layer of the transformer image (core/causal_lm_entry_table_sessions.mojo),
+    opened for one (batch, capacity), the weights uploaded at the open. The call lists are kept here and rewritten in
+    place, so a forward on a kept set allocates nothing: `group` the grouped call's words (its last word the length),
+    `group_a` its [ids, logits], `a` / `w` one layer call's lists."""
+    var primary: Int
+    var layers: List[Int]
+    var batch: Int
+    var capacity: Int
+    var group: List[Int]
+    var group_a: List[Int]
+    var a: List[Int]
+    var w: List[Int]
+
+    def __init__(out self):
+        self.primary = 0
+        self.layers = List[Int]()
+        self.batch = 0
+        self.capacity = 0
+        self.group = List[Int]()
+        self.group_a = List[Int]()
+        self.a = List[Int]()
+        self.w = List[Int]()
+
+    def live(self) -> Bool:
+        return self.primary != 0 or len(self.layers) > 0
+
+
 # ---------------------------------------------------------------- the model
 
 
@@ -249,6 +291,16 @@ struct CausalCoreModel(Movable):
     #: (`device_plan_retarget`), so every context its Mamba entries take (`neural_ctx` / `process_ctx`) is the
     #: owner's. A Transformer layer is placed by its block session.
     var owners: List[Int]
+    #: lane causal-routes: a ParallelCausalLM (set at its placement, `causal_core_place`); the forward route word
+    #: (transformer/causal_route_core.mojo CAUSAL_CORE_ROUTE_*: the door's rule, resolved once per build and placement);
+    #: the build's generation word (core/causal_owner.mojo `causal_generation_next`: a state's kept forward plan names
+    #: the build it was made for); the resident session set kept for the resident route (its handles; empty: none),
+    #: taken and given back under `program_lease`, the model's ONE lease (the door's: its resident sessions and its
+    #: decode program are kept under the same lease word)
+    var placed: Bool
+    var route: Int
+    var generation: Int
+    var resident: CausalResidentSet
 
     def __init__(out self):
         self.kind = NNB_TRANSFORMER
@@ -289,6 +341,10 @@ struct CausalCoreModel(Movable):
         self.head_hi = List[Int8]()
         self.head_lo = List[Int8]()
         self.head_ex = List[Int32]()
+        self.placed = False
+        self.route = CAUSAL_CORE_ROUTE_LOCAL
+        self.generation = 0
+        self.resident = CausalResidentSet()
 
     def head_address(self) -> Int:
         if self.tied:
@@ -309,11 +365,34 @@ struct CausalCoreModel(Movable):
         return w^
 
 
+def causal_core_route_of(m: CausalCoreModel) -> Int:
+    """THE DOOR'S ROUTE RULE on this model (transformer/causal_route_core.mojo `causal_core_route_rule`): the words the
+    door's owner build reads from its entry registry are this library's facts: the resident session image is linked on
+    every GPU column for a Transformer (the door admits "resident" for a requested GPU Transformer), its vendor is the
+    column's; a ParallelCausalLM is placed. Once per build and per placement, never per call."""
+    var w = m.words()
+    w.head_packed = m.head_packed
+    w.parallel = m.placed
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        w.resident = m.kind == NNB_TRANSFORMER
+        w.resident_cuda = MEMBER_ROUTE_VENDOR == VENDOR_CUDA
+    return causal_core_route_rule(w)
+
+
+def causal_core_place(mut m: CausalCoreModel):
+    """A ParallelCausalLM (transformer/causal_member.mojo `_parallel_place`, after its owners are kept): placed, and
+    its route resolved again (the door's parallel route comes first)."""
+    m.placed = True
+    m.route = causal_core_route_of(m)
+
+
 def causal_core_close(mut m: CausalCoreModel):
-    """A GPU column's block sessions and its kept decode program closed (the model's free, or a reload)."""
+    """A GPU column's block sessions, its kept resident sessions and its kept decode program closed (the model's free,
+    or a reload)."""
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         for i in range(len(m.layers)):  # driver-loop: over the model's layers (its free)
             _transformer_session_close(_slot_ptr(m.layers, i))
+        _resident_close(m.resident)
         _program_release(m.program_family, m.program)
         m.program = 0
 
@@ -953,6 +1032,10 @@ def causal_core_build(p: CausalPlanView, var tensors: Dict[String, CausalTensor]
             _quantize15(m.v, m.d, m.head_address(), m.head_hi, m.head_lo, m.head_ex)
             m.head_packed = True
     m.unused = unused^
+    # lane causal-routes: this build's generation word (a state's kept forward plan is valid for one build) and its
+    # forward route (the door's rule; a ParallelCausalLM resolves it again at its placement)
+    m.generation = causal_generation_next()
+    m.route = causal_core_route_of(m)
     return m^
 
 
@@ -1002,6 +1085,8 @@ struct CausalCoreState(Movable):
     var usable: Bool
     var owner: Int
     var layers: List[NNBlockSlot]
+    #: lane causal-routes: the local route's kept forward plan (the engine's plumbing: `CausalForwardPlan`)
+    var plan: CausalForwardPlan
 
     def __init__(out self):
         self.batch = 0
@@ -1010,6 +1095,7 @@ struct CausalCoreState(Movable):
         self.usable = True
         self.owner = 0
         self.layers = List[NNBlockSlot]()
+        self.plan = CausalForwardPlan()
 
 
 def causal_core_allocate(m: CausalCoreModel, b: Int, cap: Int) raises -> CausalCoreState:
@@ -1029,14 +1115,10 @@ def causal_core_allocate(m: CausalCoreModel, b: Int, cap: Int) raises -> CausalC
 
 
 def causal_core_admit(m: CausalCoreModel, st: CausalCoreState, b: Int, l: Int) raises:
-    """The state check of a forward (`_state` :915-940, core/causal_owner.mojo `causal_state_admit`'s refusals)."""
-    if st.owner != m.model_id:
-        raise Error("CausalLM: state belongs to another model")
-    if not st.usable:
-        raise Error("CausalLM: state lost after a failed call; reset or restore it")
-    if st.batch != b or len(st.layers) != m.n_layers:
-        raise Error("CausalLM: state batch/layer counts disagree with model and input")
-    causal_positions_admit(m.words(), True, st.positions, st.capacity, l)
+    """The state check of a forward (`_state` :915-940): ONE BODY with the door, core/causal_owner.mojo
+    `causal_state_refusals` (lane causal-door)."""
+    causal_state_refusals(m.words(), st.owner == m.model_id, st.usable, st.batch, len(st.layers), st.positions,
+                          st.capacity, b, l)
 
 
 def causal_core_reset(m: CausalCoreModel, mut st: CausalCoreState) raises:
@@ -1047,6 +1129,7 @@ def causal_core_reset(m: CausalCoreModel, mut st: CausalCoreState) raises:
     swap(st.layers, fresh.layers)
     st.positions = 0
     st.usable = True
+    st.plan.generation = 0  # the plan named the old pieces' addresses (rewritten per call, rebuilt here all the same)
 
 
 # ---------------------------------------------------------------- the layer state's named arrays (lane lm3c)
@@ -1209,37 +1292,159 @@ def causal_core_ids(x: MemberMatrix, vocab: Int, step: Bool, mut ids: List[Int32
 # ---------------------------------------------------------------- forward and step
 
 
-struct CausalScratch(Movable):
-    """The activations of one forward, reused across its layers."""
+struct CausalForwardPlan(Movable):
+    """THE ENGINE'S PLUMBING FOR THE LOCAL ROUTE (lane causal-routes; the door's engine,
+    transformer/native_generation_engine.mojo `NativeGenerationModel`: kept layer descriptors whose token words are
+    rewritten in place, two kept activation workspaces): one state's forward requests for one (batch, length) of one
+    model build, kept BY THE STATE across calls (a C caller's step loop builds them once). Built by NN3's
+    `_carried_lists` (the layouts the door's `_causal_layer_run_owned` and the engine send); per call only the input /
+    output addresses, the state's pieces, the length and the counter words are rewritten (`_carried_rewrite`), the
+    head's output pointed at the caller's logits (`CausalHeadCall.target`). Nothing is allocated per call once the
+    plan stands (before: three lists per layer, two activation buffers and the head's lists per call)."""
+    var generation: Int    # the model build it serves (`CausalCoreModel.generation`; 0: none)
+    var b: Int
+    var l: Int
     var x_a: List[Float32]
     var x_b: List[Float32]
     var hn: List[Float32]
+    var hi: List[Int8]
+    var lo: List[Int8]
+    var ex: List[Int32]
+    var emb_a: List[Int]
+    var emb_w: List[Int]
+    var addresses: List[List[Int]]
+    var words: List[List[Int]]
+    var floats: List[List[Float64]]
+    var head: CausalHeadCall
 
-    def __init__(out self, n: Int, normalize: Bool):
-        # CARE (audit-lm): the normed activations are only written when the model has a final norm; without one the
-        # head reads x directly, so hn is one word (the old core zero-filled n words per call for nothing).
-        self.x_a = List[Float32](length=max(n, 1), fill=Float32(0))
-        self.x_b = List[Float32](length=max(n, 1), fill=Float32(0))
-        self.hn = List[Float32](length=max(n, 1) if normalize else 1, fill=Float32(0))
+    def __init__(out self):
+        self.generation = 0
+        self.b = 0
+        self.l = 0
+        self.x_a = List[Float32]()
+        self.x_b = List[Float32]()
+        self.hn = List[Float32]()
+        self.hi = List[Int8]()
+        self.lo = List[Int8]()
+        self.ex = List[Int32]()
+        self.emb_a = List[Int]()
+        self.emb_w = List[Int]()
+        self.addresses = List[List[Int]]()
+        self.words = List[List[Int]]()
+        self.floats = List[List[Float64]]()
+        self.head = CausalHeadCall(entry_ref_unresolved(), entry_ref_unresolved(), False, False, 0.0, 0, 0, 0, 0, 0,
+                                   0, 0, 0, 0, 0, 0)
+
+
+def _plan_build(m: CausalCoreModel, st: CausalCoreState, mut plan: CausalForwardPlan, b: Int, l: Int) raises:
+    """The plan for (b, l) of this build: the workspaces (`CausalScratch`'s, now kept; the normed activations only
+    with a final norm, audit-lm) and every layer's request (`_carried_lists`, once)."""
+    var n = b * l
+    var d = m.d
+    plan.x_a = List[Float32](length=max(n * d, 1), fill=Float32(0))
+    plan.x_b = List[Float32](length=max(n * d, 1), fill=Float32(0))
+    plan.hn = List[Float32](length=max(n * d, 1) if m.has_norm else 1, fill=Float32(0))
+    plan.hi = List[Int8]()
+    plan.lo = List[Int8]()
+    plan.ex = List[Int32]()
+    if m.head_packed:
+        plan.hi = List[Int8](length=max(n * d, 1), fill=Int8(0))
+        plan.lo = List[Int8](length=max(n * d, 1), fill=Int8(0))
+        plan.ex = List[Int32](length=max(n, 1), fill=Int32(0))
+    plan.emb_a = [0, Int(m.embed.unsafe_ptr()), 0]
+    plan.emb_w = [n, m.v, d]
+    plan.addresses = List[List[Int]](capacity=m.n_layers)
+    plan.words = List[List[Int]](capacity=m.n_layers)
+    plan.floats = List[List[Float64]](capacity=m.n_layers)
+    for i in range(m.n_layers):  # driver-loop: over the model's layers (once per plan)
+        var blk = _slot_ptr(m.layers, i)
+        var addresses = List[Int]()
+        var words = List[Int]()
+        var floats = List[Float64]()
+        _carried_lists(blk, blk, _slot_ptr(st.layers, i), 0, 0, b, l, False, addresses, words, floats)
+        plan.addresses.append(addresses^)
+        plan.words.append(words^)
+        plan.floats.append(floats^)
+    # the norm and the head: ONE BODY with the door's head and the typed decode loop (`CausalHeadCall`; the fixed15
+    # head quantizes the activations and runs the int15 GEMM over the planes made at the build); its output is pointed
+    # at each call's logits
+    plan.head = CausalHeadCall(_prim_entry(), _lin_entry() if m.head_packed else entry_ref_unresolved(), m.has_norm,
+                               m.head_packed, m.norm_eps, d, m.v, Int(m.norm.unsafe_ptr()) if m.has_norm else 0,
+                               m.head_address(), 0, Int(plan.hi.unsafe_ptr()), Int(plan.lo.unsafe_ptr()),
+                               Int(plan.ex.unsafe_ptr()), Int(m.head_hi.unsafe_ptr()), Int(m.head_lo.unsafe_ptr()),
+                               Int(m.head_ex.unsafe_ptr()))
+    plan.generation = m.generation
+    plan.b = b
+    plan.l = l
+
+
+def _carried_rewrite(kind: Int, blk: _SlotPtr, ls: _SlotPtr, mut a: List[Int], mut w: List[Int], x: Int, y: Int,
+                     b: Int, l: Int):
+    """The token words of one kept layer request (the engine's in-place rewrite): in NN3's `_carried_lists` layout
+    (a Transformer: x, nine weights, k, v, y, ...; words [handle on a GPU column], b, l, d, heads, kv heads, head dim,
+    intermediate, capacity, cached, window, ...; a Mamba layer: x, its base weights, the state's pieces, y, a Mamba-2
+    report; words b, l, d, a Mamba-2 buffered count) the input and output, the state's pieces and counters, the
+    length. A Mamba-2 report is asked of its owner again (one length compare: it is resized only when the batch
+    changes, and another state's call may have resized it)."""
+    a[0] = x
+    if kind == NNB_TRANSFORMER:
+        comptime tw = 0 if MEMBER_ROUTE_COLUMN_HOST else 1
+        a[10] = Int(ls[].pieces[0].unsafe_ptr())
+        a[11] = Int(ls[].pieces[1].unsafe_ptr())
+        a[12] = y
+        w[tw + 1] = l
+        w[tw + 7] = ls[].max_tokens
+        w[tw + 8] = ls[].cached
+        return
+    var base = _base_count(kind)
+    var pieces = len(ls[].pieces)
+    for k in range(pieces):  # small-loop(the state's pieces)
+        a[1 + base + k] = Int(ls[].pieces[k].unsafe_ptr())
+    a[1 + base + pieces] = y
+    w[1] = l
+    if kind == NNB_MAMBA2:
+        a[2 + base + pieces] = _report(blk, 0, b * blk[].nheads * 64 * 128)
+        w[3] = ls[].buffered
 
 
 def causal_core_forward(mut m: CausalCoreModel, mut st: CausalCoreState, ids: List[Int32], b: Int, l: Int,
                         logits: Int) raises:
-    """forward(ids, state) / step(ids, state): (B, L, V) logits into `logits` (`_run_prepared` + `_run_snapshot`).
-    A failure marks the state unusable (the door's failure branch :2446-2449)."""
+    """forward(ids, state) / step(ids, state): (B, L, V) logits into `logits` (the door's `_run` / `_run_prepared`).
+    The route is the model's (`m.route`, resolved once at its build: transformer/causal_route_core.mojo): the resident
+    session program, or the layer walk (local, or placed on each layer's owner). A failure marks the state unusable
+    (the door's failure branch :2446-2449)."""
     causal_core_admit(m, st, b, l)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if m.route == CAUSAL_CORE_ROUTE_RESIDENT:
+            _resident_forward(m, st, ids, b, l, logits)
+            return
+    # the state's own plan, by address (no temporary plan per call: its head lists would be two allocations)
+    var plan = MutPointer[CausalForwardPlan, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=st.plan)))
+    _forward_walk(m, st, plan[], ids, b, l, logits)
+
+
+def _forward_walk(mut m: CausalCoreModel, mut st: CausalCoreState, mut plan: CausalForwardPlan, ids: List[Int32],
+                  b: Int, l: Int, logits: Int) raises:
+    """THE LOCAL AND PLACED ROUTES: the engine's walk (`NativeGenerationModel._forward`, the door's per-layer
+    `_run_snapshot` in the same calls): the zero-filled embedding, every layer into the zero-filled other workspace, the
+    norm and the head; the state's plan kept across calls (`CausalForwardPlan`)."""
     var n = b * l
     var d = m.d
     var v = m.v
-    var scratch = CausalScratch(n * d, m.has_norm)
+    if plan.generation != m.generation or plan.b != b or plan.l != l or len(plan.addresses) != m.n_layers:
+        _plan_build(m, st, plan, b, l)  # once per (build, b, l) of this state
     var prim = _prim_entry()
+    var device_mamba = False
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        device_mamba = m.kind != NNB_TRANSFORMER
     try:
         var no_floats = List[Float64]()
-        var x = Int(scratch.x_a.unsafe_ptr())
-        var y = Int(scratch.x_b.unsafe_ptr())
-        var emb_addresses: List[Int] = [x, Int(m.embed.unsafe_ptr()), Int(ids.unsafe_ptr())]
-        var emb_words: List[Int] = [n, v, d]
-        _ = entry_ref_call(prim, CAUSAL_PRIM_EMBED_FORWARD, emb_addresses, emb_words, no_floats)
+        var x = Int(plan.x_a.unsafe_ptr())
+        var y = Int(plan.x_b.unsafe_ptr())
+        unsafe_memset_zero(f32_ptr(x), n * d)
+        plan.emb_a[0] = x
+        plan.emb_a[2] = Int(ids.unsafe_ptr())
+        _ = entry_ref_call(prim, CAUSAL_PRIM_EMBED_FORWARD, plan.emb_a, plan.emb_w, no_floats)
         # a ParallelCausalLM with Mamba layers off the process device: one held plan for the layers of this forward,
         # pointed at each layer's owner by a word compare (leftovers2: no plan enter / exit, lock or log per layer)
         var hold = DevicePlanHold()
@@ -1249,51 +1454,294 @@ def causal_core_forward(mut m: CausalCoreModel, mut st: CausalCoreState, ids: Li
             for i in range(m.n_layers):  # driver-loop: over the model's layers
                 var blk = _slot_ptr(m.layers, i)
                 var ls = _slot_ptr(st.layers, i)
-                var addresses = List[Int]()
-                var words = List[Int]()
-                var floats = List[Float64]()
-                _carried_lists(blk, blk, ls, x, y, b, l, False, addresses, words, floats)
+                if not device_mamba:
+                    unsafe_memset_zero(f32_ptr(y), n * d)  # the engine's zero-filled next workspace
+                _carried_rewrite(m.kind, blk, ls, plan.addresses[i], plan.words[i], x, y, b, l)
                 if hold.slot >= 0:
                     device_plan_retarget(hold, m.owners[i])
-                _carried_run(blk, blk, ls, False, addresses, words, floats, l)
+                _carried_run(blk, blk, ls, False, plan.addresses[i], plan.words[i], plan.floats[i], l)
                 var t = x
                 x = y
                 y = t
         finally:
             device_plan_release(hold)
-        var hn = x
+        # the norm and the head (`CausalHeadCall`, kept by the plan; the typed loop's zero fills)
+        var hn = Int(plan.hn.unsafe_ptr()) if m.has_norm else x
         if m.has_norm:
-            hn = Int(scratch.hn.unsafe_ptr())
-            var na: List[Int] = [hn, x, Int(m.norm.unsafe_ptr())]
-            var nw: List[Int] = [n, d]
-            var nf: List[Float64] = [m.norm_eps]
-            _ = entry_ref_call(prim, CAUSAL_PRIM_NORM_FORWARD, na, nw, nf)
+            unsafe_memset_zero(f32_ptr(hn), n * d)
         unsafe_memset_zero(f32_ptr(logits), n * v)
-        var lw: List[Int] = [n, v, d]
-        if not m.head_packed:
-            var la: List[Int] = [logits, hn, m.head_address()]
-            _ = entry_ref_call(prim, CAUSAL_PRIM_LINEAR_FORWARD, la, lw, no_floats)
-        else:
-            # the fixed15 head (`_causal_model_head_prepared` :1680-1697): the activations quantized, the int15 GEMM
-            var hi = List[Int8](length=max(n * d, 1), fill=Int8(0))
-            var lo = List[Int8](length=max(n * d, 1), fill=Int8(0))
-            var ex = List[Int32](length=max(n, 1), fill=Int32(0))
-            var lin = _lin_entry()
-            var qa: List[Int] = [Int(hi.unsafe_ptr()), Int(lo.unsafe_ptr()), Int(ex.unsafe_ptr()), hn]
-            var qw: List[Int] = [n, d]
-            _ = entry_ref_call(lin, CAUSAL_LIN_QUANTIZE_INT15, qa, qw, no_floats)
-            var ga: List[Int] = [logits, Int(hi.unsafe_ptr()), Int(lo.unsafe_ptr()), Int(ex.unsafe_ptr()),
-                                 Int(m.head_hi.unsafe_ptr()), Int(m.head_lo.unsafe_ptr()), Int(m.head_ex.unsafe_ptr())]
-            _ = entry_ref_call(lin, CAUSAL_LIN_GEMM_INT15, ga, lw, no_floats)
-            _ = len(hi)
-            _ = len(lo)
-            _ = len(ex)
+        if m.head_packed:
+            unsafe_memset_zero(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=Int(plan.hi.unsafe_ptr())),
+                               n * d)
+            unsafe_memset_zero(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=Int(plan.lo.unsafe_ptr())),
+                               n * d)
+            unsafe_memset_zero(i32_ptr(Int(plan.ex.unsafe_ptr())), n)
+        plan.head.target(logits)
+        plan.head.run[_CoreDecodeCalls](n, x, hn)
         st.positions += l
-        _ = len(scratch.x_a)
         _ = len(ids)
     except error:
         st.usable = False
         raise error^
+
+
+# ---------------------------------------------------------------- the resident route (lane causal-routes)
+
+
+def _resident_entry() -> EntryRef:
+    """The transformer image's session entry (the door's CAUSAL_SESSIONS_TRANSFORMER family), linked into a GPU
+    library and called directly (no table lookup); the decode program's entry of family 0."""
+    return _program_entry(0)
+
+
+def _resident_close(mut rs: CausalResidentSet):
+    """Close the model session, then every layer session (the door's `CausalSessionHandles.close` order); best effort
+    (a free and an error path report nothing)."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var entry = _resident_entry()
+        var none = List[Int]()
+        var no_floats = List[Float64]()
+        if rs.primary != 0:
+            try:
+                var words: List[Int] = [rs.primary]
+                _ = entry_ref_call(entry, CAUSAL_SESSION_LM_CLOSE, none, words, no_floats)
+            except:
+                pass
+        for i in range(len(rs.layers)):  # driver-loop: over layer decode sessions
+            try:
+                var words: List[Int] = [rs.layers[i]]
+                _ = entry_ref_call(entry, CAUSAL_SESSION_DECODE_CLOSE, none, words, no_floats)
+            except:
+                pass
+    rs.primary = 0
+    rs.layers = List[Int]()
+    rs.batch = 0
+    rs.capacity = 0
+
+
+def _resident_open(m: CausalCoreModel, st: CausalCoreState, b: Int) raises -> CausalResidentSet:
+    """The door's `_resident_open_all`: the model session, one decode session per layer opened on its weights and the
+    state's caches (weights and caches copied to the device here, once per set), then the model session on the
+    embedding, the norm and the head. The open of each is ONE BODY with the door (transformer/causal_route_core.mojo).
+    A failure closes what was opened."""
+    var entry = _resident_entry()
+    var rs = CausalResidentSet()
+    rs.batch = b
+    rs.capacity = st.capacity
+    var none = List[Int]()
+    var no_floats = List[Float64]()
+    try:
+        rs.primary = entry_ref_call(entry, CAUSAL_SESSION_LM_CREATE, none, none, no_floats)
+        for i in range(m.n_layers):  # driver-loop: over model layers
+            var blk = _slot_ptr(m.layers, i)
+            var ls = _slot_ptr(st.layers, i)
+            # per layer its own mask decides its open (lane fixed15-parts-native): a layer with planes opens on them
+            var layer15 = blk[].parts != 0
+            # the door's `_transformer_arg_words` layout: x, the nine weights (0 for a projection on planes), k, v, y,
+            # the eleven optional weights, the seven plane triples on planes
+            var a = List[Int](capacity=45)
+            a.append(0)
+            for j in range(9):  # small-loop(the block's base weights)
+                a.append(0 if (layer15 and j >= 2 and _plane(blk, j - 2)) else _w(blk, j))
+            a.append(Int(ls[].pieces[0].unsafe_ptr()))
+            a.append(Int(ls[].pieces[1].unsafe_ptr()))
+            a.append(0)
+            for j in range(11):  # small-loop(the eleven optional weights; 0 absent)
+                a.append(_w(blk, 9 + j))
+            if layer15:
+                for j in range(7):  # small-loop(the seven projections' plane triples)
+                    if _plane(blk, j):
+                        a.append(Int(blk[].planes_hi[j].unsafe_ptr()))
+                        a.append(Int(blk[].planes_lo[j].unsafe_ptr()))
+                        a.append(Int(blk[].planes_ex[j].unsafe_ptr()))
+                    else:
+                        a.append(0)
+                        a.append(0)
+                        a.append(0)
+            # the door's `_transformer_param_words`: b, l, d, heads, kv heads, head dim, intermediate, capacity,
+            # cached, window, the 17 option words, the parts mask on planes
+            var p: List[Int] = [b, 0, blk[].d_model, blk[].n_heads, blk[].n_kv_heads, blk[].head_dim,
+                                blk[].intermediate, ls[].max_tokens, ls[].cached, blk[].window]
+            for j in range(len(blk[].tail)):  # small-loop(the block's option words)
+                p.append(blk[].tail[j])
+            if layer15:
+                p.append(blk[].parts)
+            var handle = entry_ref_call(entry, CAUSAL_SESSION_DECODE_CREATE, none, none, no_floats)
+            rs.layers.append(handle)
+            causal_resident_open_layer[_CoreDecodeCalls](entry, handle, a, p, layer15)
+        var top: List[Int] = [Int(m.embed.unsafe_ptr()), Int(m.norm.unsafe_ptr()) if m.has_norm else 0]
+        if m.head_packed:
+            top.append(Int(m.head_hi.unsafe_ptr()))
+            top.append(Int(m.head_lo.unsafe_ptr()))
+            top.append(Int(m.head_ex.unsafe_ptr()))
+        else:
+            top.append(0 if m.tied else Int(m.head.unsafe_ptr()))
+        causal_resident_open_head[_CoreDecodeCalls](entry, rs.primary, top, b, m.v, m.d, m.norm_eps, m.head_packed)
+    except error:
+        _resident_close(rs)
+        raise error^
+    var length: List[Int] = [0]
+    rs.group = causal_resident_group_words(rs.primary, rs.layers, length)
+    rs.group_a = [0, 0]
+    rs.a = List[Int](capacity=2)
+    rs.w = List[Int](capacity=2)
+    return rs^
+
+
+def _resident_load(mut rs: CausalResidentSet, st: CausalCoreState) raises:
+    """A kept set takes this state's caches (the door's `_resident_load_states`: DECODE_LOAD per layer, the weights
+    stay where they are). No allocation: the set's own lists."""
+    var entry = _resident_entry()
+    for i in range(len(rs.layers)):  # driver-loop: over layer decode sessions
+        causal_resident_load[_CoreDecodeCalls](entry, rs.layers[i], Int(st.layers[i].pieces[0].unsafe_ptr()),
+                                               Int(st.layers[i].pieces[1].unsafe_ptr()), st.layers[i].cached, rs.a,
+                                               rs.w)
+
+
+def _resident_export(mut rs: CausalResidentSet, st: CausalCoreState) raises:
+    """Every layer session's device caches into the state's host caches (the door's `_resident_export_states`:
+    DECODE_EXPORT per layer)."""
+    var entry = _resident_entry()
+    for i in range(len(rs.layers)):  # driver-loop: over layer decode sessions
+        causal_resident_export[_CoreDecodeCalls](entry, rs.layers[i], Int(st.layers[i].pieces[0].unsafe_ptr()),
+                                                 Int(st.layers[i].pieces[1].unsafe_ptr()), rs.a, rs.w)
+
+
+def _resident_acquire(mut m: CausalCoreModel, st: CausalCoreState, b: Int, persist: Bool) raises -> CausalResidentSet:
+    """The set for this call (the door's `_resident_forward` before its run): with the lease, the kept set when it was
+    opened for this batch and capacity (it takes the state's caches: `_resident_load`), else the kept set closed and a
+    new one opened; without the lease (another holder runs), a private set, closed by the caller at the end."""
+    if persist and m.resident.live():
+        if m.resident.batch == b and m.resident.capacity == st.capacity:
+            var rs = CausalResidentSet()
+            swap(rs, m.resident)
+            try:
+                _resident_load(rs, st)
+            except error:
+                _resident_close(rs)
+                raise error^
+            return rs^
+        _resident_close(m.resident)
+    return _resident_open(m, st, b)
+
+
+def _resident_forward(mut m: CausalCoreModel, mut st: CausalCoreState, ids: List[Int32], b: Int, l: Int,
+                      logits: Int) raises:
+    """THE RESIDENT ROUTE (the door's `_resident_forward` :1817): the set for this call (`_resident_acquire`), one
+    grouped LM_FORWARD (embedding, every layer, norm and head on the device, the logits into `logits`), every layer's
+    caches exported into the state, the cache counter published on every layer and the positions advanced; the set
+    kept for the next call when this call held the lease, else closed. A failure closes the set, gives the lease back
+    and marks the state unusable (the door's failure branch)."""
+    var lease = CausalLeaseWord(unsafe_from_address=Int(m.program_lease.unsafe_ptr()))
+    var persist = causal_lease_take(lease) == CAUSAL_LEASE_TAKEN
+    var rs = CausalResidentSet()
+    try:
+        rs = _resident_acquire(m, st, b, persist)
+        unsafe_memset_zero(f32_ptr(logits), b * l * m.v)
+        rs.group_a[0] = Int(ids.unsafe_ptr())
+        rs.group_a[1] = logits
+        rs.group[len(rs.group) - 1] = l
+        var no_floats = List[Float64]()
+        var cached = entry_ref_call(_resident_entry(), CAUSAL_SESSION_LM_FORWARD, rs.group_a, rs.group, no_floats)
+        _resident_export(rs, st)
+        for i in range(m.n_layers):  # driver-loop: over the model's layers (the counter published on each)
+            st.layers[i].cached = cached
+        st.positions += l
+        _ = len(ids)
+    except error:
+        _resident_close(rs)
+        if persist:
+            _ = causal_lease_release(lease)
+        st.usable = False
+        raise error^
+    if persist:
+        swap(m.resident, rs)
+        _ = causal_lease_release(lease)
+    else:
+        _resident_close(rs)
+
+
+def _read_resident(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: Int, mut tokens: List[Int32]) raises -> Int:
+    """A READ ON THE RESIDENT ROUTE (the door's `_read` per-token loop over `_run_prepared` with a read plan: a GPU
+    Transformer read the decode program does not serve, i.e. policy-0 sampling): the set taken once per read (the
+    state's caches loaded once), per token one grouped LM_FORWARD and the door's host pick (`causal_lm_pick_step`)
+    into the half of a two-row buffer the committed tokens are not in, the caches exported ONCE when the read ends (the
+    door's deferred export, `_legacy_resident_finish`), the set kept or closed as the forward's.
+    CARE: per token nothing is allocated, looked up, uploaded or copied: the logits buffer and the token rows are made
+    once per read, the call lists live in the set (the door: one Array per token extent, a kept session set, uploads
+    skipped after the first token)."""
+    var b = s.batch()
+    var v = m.v
+    var l = s.current_length
+    var cap = s.state.capacity
+    var positions = s.state.positions
+    var logits = List[Float32](length=max(1, b * l * v), fill=Float32(0))  # the prompt extent; a token's is smaller
+    var rows = List[Int32](length=2 * b, fill=Int32(0))
+    var sampling = GenerationSamplingScratch()
+    sampling.use_f32_policy = s.sampling_policy == 1
+    var lease = CausalLeaseWord(unsafe_from_address=Int(m.program_lease.unsafe_ptr()))
+    var persist = causal_lease_take(lease) == CAUSAL_LEASE_TAKEN
+    var rs = CausalResidentSet()
+    var wrote = 0
+    var committed = -1
+    var cached = -1
+    var ids_address = Int(s.current.unsafe_ptr())
+    try:
+        rs = _resident_acquire(m, s.state, b, persist)
+        var entry = _resident_entry()
+        var no_floats = List[Float64]()
+        rs.group_a[1] = Int(logits.unsafe_ptr())
+        while wrote < capacity and not s.done():  # driver-loop: over decode steps, one model forward each
+            # the read plan's position check, before the forward (`LegacyGenerationReadPlan.positions`)
+            if l < 0 or positions < 0:
+                raise Error("CausalLM: negative sequence position")
+            if m.limited and positions + l > m.max_positions:
+                raise Error("CausalLM: max_tokens or sequence exceeds max_positions")
+            if positions + l > cap:
+                raise Error("CausalLM: sequence exceeds allocated state capacity")
+            rs.group_a[0] = ids_address
+            rs.group[len(rs.group) - 1] = l
+            cached = entry_ref_call(entry, CAUSAL_SESSION_LM_FORWARD, rs.group_a, rs.group, no_floats)
+            positions += l
+            var half = 1 if committed == 0 else 0
+            var dst = Int(rows.unsafe_ptr()) + half * b * 4
+            causal_lm_pick_step(f32_ptr(Int(logits.unsafe_ptr())), i32_ptr(dst), b, l, v, s.finished, s.lengths,
+                                s.eos, s.pad, s.greedy, s.temperature, s.top_k, s.top_p, s.seed, s.produced, tokens,
+                                sampling)
+            committed = half
+            ids_address = dst
+            l = 1
+            s.produced += 1
+            wrote += 1
+        _resident_export(rs, s.state)
+    except error:
+        try:
+            _resident_export(rs, s.state)  # the door's cancel: the deferred caches home before the sessions close
+        except:
+            pass
+        _resident_close(rs)
+        if persist:
+            _ = causal_lease_release(lease)
+        s.state.usable = False
+        raise error^
+    if persist:
+        swap(m.resident, rs)
+        _ = causal_lease_release(lease)
+    else:
+        _resident_close(rs)
+    if cached >= 0:
+        for i in range(m.n_layers):  # driver-loop: over the model's layers (the counter published once per read)
+            s.state.layers[i].cached = cached
+    s.state.positions = positions
+    if committed >= 0:
+        var current = List[Int32](length=b, fill=Int32(0))
+        for r in range(b):  # small-loop(the batch rows, once per read)
+            current[r] = rows[committed * b + r]
+        s.current = current^
+        s.current_length = 1
+    _ = len(logits)
+    _ = len(rows)
+    return wrote
 
 
 # ---------------------------------------------------------------- the decode loop's calls
@@ -1512,104 +1960,88 @@ def _read_program(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: Int
     var record = List[Int32](length=max(1, n) * b, fill=Int32(0))
     var fin = List[Int32](length=b, fill=Int32(0))
     var lens = List[Int32](length=b, fill=Int32(0))
-    for r in range(b):  # small-loop(the batch rows: the row words, once per read)
-        fin[r] = Int32(1 if s.finished[r] else 0)
-        lens[r] = Int32(s.lengths[r])
-    var a: List[Int] = [Int(m.embed.unsafe_ptr()), Int(m.norm.unsafe_ptr()) if m.has_norm else 0,
-                        0 if m.head_packed else m.head_address(), Int(s.current.unsafe_ptr()),
-                        Int(record.unsafe_ptr()), Int(fin.unsafe_ptr()), Int(lens.unsafe_ptr())]
-    for i in range(len(s.eos)):  # small-loop(the stream's end ids: argument words)
-        a.append(s.eos[i])
-    if m.head_packed:
-        a.append(3)
-        a.append(Int(m.head_hi.unsafe_ptr()))
-        a.append(Int(m.head_lo.unsafe_ptr()))
-        a.append(Int(m.head_ex.unsafe_ptr()))
-    else:
-        a.append(0)
-    var f: List[Float64] = [m.norm_eps if m.has_norm else 0.0, Float64(s.temperature), s.top_p]
+    causal_lm_row_flags_put(s.finished, s.lengths, i32_ptr(Int(fin.unsafe_ptr())), i32_ptr(Int(lens.unsafe_ptr())))
+    # ONE BODY (lane causal-door): the descriptor's layout is transformer/causal_read_core.mojo's, the door's too;
+    # this function passes the records' words
+    var a = List[Int]()
+    var f = List[Float64]()
+    causal_program_head(a, f, Int(m.embed.unsafe_ptr()), Int(m.norm.unsafe_ptr()) if m.has_norm else 0,
+                        m.head_address(), Int(s.current.unsafe_ptr()), Int(record.unsafe_ptr()),
+                        Int(fin.unsafe_ptr()), Int(lens.unsafe_ptr()), s.eos, m.head_packed,
+                        Int(m.head_hi.unsafe_ptr()), Int(m.head_lo.unsafe_ptr()), Int(m.head_ex.unsafe_ptr()),
+                        m.norm_eps, s.temperature, s.top_p)
+    # one set of section lists for the whole read, cleared per layer (the door made five per layer)
+    var ints = List[Int](capacity=32)
+    var weights = List[Int](capacity=20)
+    var planes = List[Int](capacity=22)
+    var pieces = List[Int](capacity=4)
+    var words = List[Int](capacity=1)
     for i in range(m.n_layers):  # driver-loop: over the model's layers (the read descriptor, once per read)
         var blk = _slot_ptr(m.layers, i)
         var ls = _slot_ptr(s.state.layers, i)
+        ints.clear()
+        weights.clear()
+        planes.clear()
+        pieces.clear()
+        words.clear()
         if m.kind == NNB_TRANSFORMER:
-            a.append(OPS_ATTN_STEP)
-            var tail_count = len(blk[].tail)
-            a.append(8 + tail_count)
-            a.append(b)
-            a.append(blk[].d_model)
-            a.append(blk[].n_heads)
-            a.append(blk[].n_kv_heads)
-            a.append(blk[].head_dim)
-            a.append(blk[].intermediate)
-            a.append(cap)
-            a.append(blk[].window)
-            for j in range(tail_count):  # small-loop(the block's option words)
-                a.append(blk[].tail[j])
+            ints.append(b)
+            ints.append(blk[].d_model)
+            ints.append(blk[].n_heads)
+            ints.append(blk[].n_kv_heads)
+            ints.append(blk[].head_dim)
+            ints.append(blk[].intermediate)
+            ints.append(cap)
+            ints.append(blk[].window)
+            for j in range(len(blk[].tail)):  # small-loop(the block's option words)
+                ints.append(blk[].tail[j])
             var fixed15 = blk[].parts != 0
-            a.append(20)
             for j in range(9):  # small-loop(the block's base weights; a planed projection sends 0)
-                a.append(0 if (fixed15 and j >= 2 and _plane(blk, j - 2)) else _w(blk, j))
+                weights.append(0 if (fixed15 and j >= 2 and _plane(blk, j - 2)) else _w(blk, j))
             for j in range(11):  # small-loop(the eleven optional weights; 0 absent)
-                a.append(_w(blk, 9 + j))
+                weights.append(_w(blk, 9 + j))
             if fixed15:
-                a.append(22)
-                a.append(blk[].parts)
+                planes.append(blk[].parts)
                 for j in range(7):  # small-loop(the seven projections' plane triples)
                     if _plane(blk, j):
-                        a.append(Int(blk[].planes_hi[j].unsafe_ptr()))
-                        a.append(Int(blk[].planes_lo[j].unsafe_ptr()))
-                        a.append(Int(blk[].planes_ex[j].unsafe_ptr()))
+                        planes.append(Int(blk[].planes_hi[j].unsafe_ptr()))
+                        planes.append(Int(blk[].planes_lo[j].unsafe_ptr()))
+                        planes.append(Int(blk[].planes_ex[j].unsafe_ptr()))
                     else:
-                        a.append(0)
-                        a.append(0)
-                        a.append(0)
-            else:
-                a.append(0)
-            a.append(2)
-            a.append(Int(ls[].pieces[0].unsafe_ptr()))
-            a.append(Int(ls[].pieces[1].unsafe_ptr()))
-            a.append(1)
-            a.append(ls[].cached)
-            a.append(0)
+                        planes.append(0)
+                        planes.append(0)
+                        planes.append(0)
+            pieces.append(Int(ls[].pieces[0].unsafe_ptr()))
+            pieces.append(Int(ls[].pieces[1].unsafe_ptr()))
+            words.append(ls[].cached)
+            causal_program_layer(a, OPS_ATTN_STEP, ints, weights, planes, pieces, words, 0)
         else:
             var mamba1 = m.kind == NNB_MAMBA1
-            if mamba1 and (ls[].profile_id != 1 or not ls[].usable):
-                raise Error("CausalLM: incompatible or failed Mamba1 state profile")
-            a.append(OPS_M1_STEP if mamba1 else OPS_M2_STEP)
-            a.append(2)
-            a.append(b)
-            a.append(m.d)
-            var base = _base_count(m.kind)
-            a.append(base)
-            for j in range(base):  # small-loop(the block's weights)
-                a.append(_w(blk, j))
-            a.append(0)
-            a.append(len(ls[].pieces))
-            for k in range(len(ls[].pieces)):  # small-loop(the state's pieces)
-                a.append(Int(ls[].pieces[k].unsafe_ptr()))
             if mamba1:
-                a.append(0)
-                a.append(0)
-            else:
+                causal_program_mamba1_admit(ls[].profile_id, ls[].usable)
+            ints.append(b)
+            ints.append(m.d)
+            for j in range(_base_count(m.kind)):  # small-loop(the block's weights)
+                weights.append(_w(blk, j))
+            for k in range(len(ls[].pieces)):  # small-loop(the state's pieces)
+                pieces.append(Int(ls[].pieces[k].unsafe_ptr()))
+            var report = 0
+            if not mamba1:
                 f.append(blk[].dt_lo)
                 f.append(blk[].dt_hi)
-                a.append(1)
-                a.append(ls[].buffered)
-                a.append(1)
-                a.append(_report(blk, 0, b * blk[].nheads * 64 * 128))
-    var p: List[Int] = [b, m.v, m.d, m.n_layers, len(s.eos), s.pad, 1 if s.greedy else 0, s.top_k,
-                        Int(s.seed & UInt64(0xFFFFFFFF)), Int(s.seed >> 32), length, max(0, n), s.produced]
+                words.append(ls[].buffered)
+                report = _report(blk, 0, b * blk[].nheads * 64 * 128)
+            causal_program_layer(a, OPS_M1_STEP if mamba1 else OPS_M2_STEP, ints, weights, planes, pieces, words,
+                                 report)
     var family = 0 if m.kind == NNB_TRANSFORMER else 1
     var entry = _program_entry(family)
-    var reply_words = 5 + 2 * m.n_layers
+    var reply_words = causal_program_reply_words(m.n_layers)
     var reply = List[Int](length=reply_words, fill=0)
     var lease = CausalLeaseWord(unsafe_from_address=Int(m.program_lease.unsafe_ptr()))
     var persist = causal_lease_take(lease) == CAUSAL_LEASE_TAKEN
     var held = m.program if (persist and m.program_family == family) else 0
-    var read_words: List[Int] = [held, Int(reply.unsafe_ptr()), reply_words]
-    for i in range(len(p)):  # small-loop(the descriptor's thirteen words)
-        read_words.append(p[i])
-    var ret = List[Int]()
+    var read_words = causal_program_read_words(held, Int(reply.unsafe_ptr()), reply_words, b, m.v, m.d, m.n_layers,
+                                               len(s.eos), s.pad, s.greedy, s.top_k, s.seed, length, n, s.produced)
     try:
         var served = entry_ref_call(entry, CAUSAL_SESSION_PROGRAM_READ, a, read_words, f)
         if served != held:
@@ -1620,8 +2052,6 @@ def _read_program(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: Int
                 m.program_family = family
             else:
                 _program_release(family, served)
-        for i in range(reply[0]):  # small-loop(the result words: no data)
-            ret.append(reply[1 + i])
     except error:
         s.usable = False
         s.state.usable = False
@@ -1632,32 +2062,27 @@ def _read_program(mut m: CausalCoreModel, mut s: CausalCoreStream, capacity: Int
         raise error^
     if persist:
         _ = causal_lease_release(lease)
-    var wrote = ret[0]
-    var forwards = ret[1]
-    var bad = ret[2]
-    var alive = ret[3] != 0
-    var at = 4
+    var ret = CausalProgramReply(reply)
+    var wrote = ret.wrote
+    var forwards = ret.forwards
+    var bad = ret.bad
+    var alive = ret.alive
     for i in range(m.n_layers):  # driver-loop: over the model's layers (the counters back into the state)
         if m.kind == NNB_TRANSFORMER:
-            s.state.layers[i].cached = ret[at]
-            at += 1
+            s.state.layers[i].cached = ret.counter(reply)
         elif m.kind == NNB_MAMBA2:
-            s.state.layers[i].buffered = ret[at]
-            at += 1
+            s.state.layers[i].buffered = ret.counter(reply)
         else:
             s.state.layers[i].position = s.state.layers[i].position + length + forwards - 1
     if forwards > 0:
         s.state.positions = positions + length + forwards - 1
-    for r in range(b):  # small-loop(the batch rows)
-        s.finished[r] = fin[r] != 0
-        s.lengths[r] = Int(lens[r])
+    causal_lm_row_flags_take(i32_ptr(Int(fin.unsafe_ptr())), i32_ptr(Int(lens.unsafe_ptr())), s.finished, s.lengths)
     s.produced += wrote
     if wrote > 0:
         for k in range(wrote * b):  # small-loop(the committed token record, token-major: the read's output)
             tokens.append(record[k])
-        var current = List[Int32](capacity=b)
-        for r in range(b):  # small-loop(the batch rows: the last committed pick)
-            current.append(record[(wrote - 1) * b + r])
+        var current = List[Int32](length=b, fill=Int32(0))
+        causal_lm_last_ids(i32_ptr(Int(record.unsafe_ptr())), i32_ptr(Int(current.unsafe_ptr())), b, wrote)
         s.current = current^
         s.current_length = 1
     var failure = causal_program_failure(bad, alive, wrote, capacity, n, m.limited, positions, length, forwards,
@@ -1700,29 +2125,25 @@ def causal_core_read(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int
             var served = _read_program(m, s, capacity, tokens)
             s.busy = False
             return served
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if m.route == CAUSAL_CORE_ROUTE_RESIDENT:
+                # lane causal-routes: a resident model's read the program does not serve runs the resident route per
+                # token (the door's `_read_typed` declines a resident candidate; its per-token loop runs
+                # `_resident_forward` with the read's kept sessions)
+                var wrote = _read_resident(m, s, capacity, tokens)
+                s.busy = False
+                return wrote
         plan.kind = m.layer_kind
         plan.b = b
         plan.d = m.d
         plan.v = m.v
         plan.l = l0
-        var d = m.d
         var device_mamba = False
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             device_mamba = m.kind != NNB_TRANSFORMER
-        var span = b * l0
-        plan.x_a = List[Float32](unsafe_uninit_length=max(1, span * d))
-        plan.x_b = List[Float32](unsafe_uninit_length=max(1, span * d))
-        plan.hn = List[Float32](unsafe_uninit_length=max(1, span * d))
-        plan.logits = List[Float32](unsafe_uninit_length=max(1, span * m.v))
-        if m.head_packed:
-            plan.hi = List[Int8](unsafe_uninit_length=max(1, span * d))
-            plan.lo = List[Int8](unsafe_uninit_length=max(1, span * d))
-            plan.ex = List[Int32](unsafe_uninit_length=max(1, span))
-        else:
-            plan.hi = List[Int8](length=1, fill=0)
-            plan.lo = List[Int8](length=1, fill=0)
-            plan.ex = List[Int32](length=1, fill=0)
-        plan.tokens2 = List[Int32](length=2 * b, fill=0)
+        # the read's scratch: ONE BODY with the door's `_read_typed` (`CausalHostDecodePlan.scratch`)
+        plan.packed = m.head_packed
+        plan.scratch()
         var reports = List[List[Float32]]()
         for i in range(m.n_layers):  # driver-loop: over the model's layers, once per read
             var blk = _slot_ptr(m.layers, i)

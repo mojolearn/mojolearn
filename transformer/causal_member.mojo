@@ -101,7 +101,7 @@ from transformer.causal_lm_core import (
     causal_core_close, causal_core_allocate, causal_core_reset, causal_core_ids, causal_core_forward,
     causal_core_read, causal_core_read_ids, causal_core_generate, causal_stream_new, causal_stream_info_json,
     causal_core_digest, causal_core_state_dict, causal_stream_snapshot, causal_stream_resume, causal_text_chunk,
-    causal_text_ids,
+    causal_text_ids, causal_core_place,
 )
 from transformer.hf_tokenizer_core import (
     HfTokenizer, hf_tok_release, hf_tok_from_pretrained, hf_tok_encode, hf_tok_decode, hf_tok_decode_bytes,
@@ -813,6 +813,9 @@ def _parallel_place(mut m: CausalCoreModel, devices: List[Int]) raises:
         else:
             for i in range(len(devices)):  # driver-loop: over the model's layers (structure), once per construction
                 m.layers[i].device = devices[i]
+    # lane causal-routes: a ParallelCausalLM is placed; its route resolved again (the door's parallel route comes first:
+    # never the resident program, which opens every layer on the process device)
+    causal_core_place(m)
 
 
 def _heap_model(var m: CausalCoreModel) -> Int:
