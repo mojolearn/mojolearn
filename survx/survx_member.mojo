@@ -94,7 +94,7 @@ from survival.surv_member_words import (
 )
 from survival.survival_member import (
     SurvFitBlocks, SurvCoxInputs, surv_cox_admit_data, surv_cox_fit, surv_penalties, surv_matrix, surv_durations,
-    surv_events, surv_weights, surv_alpha_check, surv_options, surv_export, surv_import,
+    SurvCoxRun, surv_cox_fit_causes, surv_cox_pack, surv_events, surv_weights, surv_alpha_check, surv_options, surv_export, surv_import,
     surv_label_repr, SURV_COX_BLOCKS, SURV_COX_OWN_BLOCKS, SURV_COX_SCALARS, SURV_COX_B_PARAMS, SURV_COX_B_SE,
     SURV_COX_B_MEAN, SURV_COX_B_BASE_TIMES, SURV_COX_B_BASE_HAZARD, SURV_COX_B_BASE_CUMULATIVE, SURV_COX_B_TIMELINE,
     SURV_COX_B_STRATA_TEXT, SURV_COX_S_N, SURV_COX_S_P, SURV_COX_S_CINDEX, SURV_SUMMARY_COLUMNS, SURV_RESULT_BLOCK,
@@ -698,16 +698,30 @@ def _cs_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var base_times = List[Float64]()
     var u_count = 0
     var models = List[SurvFitBlocks]()
-    for c in range(k_count):  # driver-loop: over the causes (a handful), each fit parallel inside
-        var named = who + " (cause " + String(survx_cause_code(causes[c])) + ")"
-        inp.who = named.copy()
-        var flags = indicator_eq(ev.ptr(), n, causes[c])
-        var fit = SurvFitBlocks()
-        try:
-            fit = surv_cox_fit(inp, call[].on_cpu(), call[].route.second, Int(flags.unsafe_ptr()))
-        except error:
-            raise Error(String(error).replace("CoxPHFitter", named))
-        _ = len(flags)
+    # lane design-choices (decision 2; care-survival design choice 1): the causes' fits as ONE request of one table
+    # (survival/survival_member.mojo `surv_cox_fit_causes`): on a GPU column x, the durations, the weights and the
+    # entry times go up once, only each cause's event flags per cause. Was one `surv_cox_fit` per cause, each uploading
+    # the whole table. The refusals keep their words: the refused cause is named, and the causes before it are checked
+    # first, as the loop did
+    var flags = List[List[Float64]]()
+    var flag_addresses = List[Int]()
+    for c in range(k_count):  # small-loop(the causes: a handful; each flag list is one parallel pass)
+        flags.append(indicator_eq(ev.ptr(), n, causes[c]))
+        flag_addresses.append(Int(flags[c].unsafe_ptr()))
+    var runs = List[SurvCoxRun]()
+    try:
+        surv_cox_fit_causes(inp, call[].on_cpu(), call[].route.second, flag_addresses, runs)
+    except error:
+        for c in range(len(runs)):  # small-loop(the causes that ran before the refused one)
+            if runs[c].failed():
+                raise Error(String(error).replace("CoxPHFitter", who + " (cause " + String(survx_cause_code(causes[c]))
+                    + ")"))
+            var before = surv_cox_pack(inp, runs[c])
+            cs_check_fitted(before.ptr(SURV_COX_B_PARAMS), before.ptr(SURV_COX_B_SE), p, who)
+        raise error^
+    _ = len(flags)  # read in place by the request above
+    for c in range(k_count):  # driver-loop: over the causes (a handful): each cause's PACK and blocks
+        var fit = surv_cox_pack(inp, runs[c])
         cs_check_fitted(fit.ptr(SURV_COX_B_PARAMS), fit.ptr(SURV_COX_B_SE), p, who)
         for j in range(p):  # small-loop(p: the cause's coefficients)
             params[c * p + j] = fit.ptr(SURV_COX_B_PARAMS)[j]

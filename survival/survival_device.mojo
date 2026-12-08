@@ -65,8 +65,9 @@ from survival.run import (
     LogrankRequest, RUN_LOGRANK,
     CoxFitRequest, CoxPredictRequest, MetricRequest, WordReader, RUN_COX_FIT, RUN_COX_PREDICT, RUN_PAIRS, RUN_AUC,
     RUN_BRIER, COX_OUT_LL_NULL, COX_OUT_CINDEX, COX_OUT_EVENTS, COX_OUT_TIMES, check_moments, naive_variance,
-    unpack_triangle, publish_fit, fp,
+    unpack_triangle, publish_fit, fp, RUN_COX_FIT_MANY, COX_OUT_FAILED, COX_OUT_TV_CINDEX,
 )
+from survival.cox_tv_device import cox_tv_concordance_on
 
 #: Threads per block of every launch.
 comptime SURV_TPB = 256
@@ -1169,17 +1170,64 @@ def _dev_tree(ctx: DeviceContext, order: IP32, risk: WP64, stride: Int, col: Int
 
 
 def cox_fit_device(r: CoxFitRequest) raises:
-    """RUN of a Cox fit on the device (survival/run.mojo `cox_fit_host`, step for step)."""
+    """RUN of a Cox fit on the device (survival/run.mojo `cox_fit_host`, step for step): its inputs uploaded once,
+    then `_cox_fit_on`."""
     var ctx = process_ctx[SURV_DEVCTX_SLOT]()
     var n = r.n
-    var p = r.p
-    var k = r.k
-    var x = surv_up_w(ctx, r.x, n * p)
+    var x = surv_up_w(ctx, r.x, n * r.p)
     var t = surv_up_w(ctx, r.t, n)
     var e = surv_up_w(ctx, r.e, n)
     var w = surv_up_w(ctx, r.w, n)
     var codes = surv_up_i(ctx, r.codes, n if r.has_strata else 1)
     var ent = surv_up_w(ctx, r.entry, n if r.has_entry else 1)
+    _cox_fit_on(ctx, r, x, t, e, w, codes, ent)
+    _ = x^
+    _ = t^
+    _ = e^
+    _ = w^
+    _ = codes^
+    _ = ent^
+
+
+def cox_fit_device_many(fits: List[CoxFitRequest]) raises:
+    """Lane design-choices (decision 2; care-survival design choice 1): the fits of one table that differ only in
+    their events (CauseSpecificCoxFitter's causes; survival/run.mojo RUN_COX_FIT_MANY). x, t, w, the codes and the
+    entry times are uploaded ONCE and every fit runs on those device buffers; only a fit's n event words go up per
+    fit. Was one whole upload of the table per cause. A refused fit is marked COX_OUT_FAILED and its refusal raised
+    (the fits after it do not run, as before)."""
+    if len(fits) == 0:
+        return
+    var ctx = process_ctx[SURV_DEVCTX_SLOT]()
+    ref r0 = fits[0]
+    var n = r0.n
+    var x = surv_up_w(ctx, r0.x, n * r0.p)
+    var t = surv_up_w(ctx, r0.t, n)
+    var w = surv_up_w(ctx, r0.w, n)
+    var codes = surv_up_i(ctx, r0.codes, n if r0.has_strata else 1)
+    var ent = surv_up_w(ctx, r0.entry, n if r0.has_entry else 1)
+    for i in range(len(fits)):  # driver-loop: over the fits (the causes: a handful), each parallel inside
+        var e = surv_up_w(ctx, fits[i].e, n)
+        try:
+            _cox_fit_on(ctx, fits[i], x, t, e, w, codes, ent)
+        except error:
+            fp(fits[i].out_scalars)[COX_OUT_FAILED] = 1.0
+            raise error^
+        _ = e^
+    _ = x^
+    _ = t^
+    _ = w^
+    _ = codes^
+    _ = ent^
+
+
+def _cox_fit_on(ctx: DeviceContext, r: CoxFitRequest, mut x: DeviceBuffer[DType.uint64],
+                mut t: DeviceBuffer[DType.uint64], mut e: DeviceBuffer[DType.uint64],
+                mut w: DeviceBuffer[DType.uint64], mut codes: DeviceBuffer[DType.int32],
+                mut ent: DeviceBuffer[DType.uint64]) raises:
+    """One Cox fit on inputs already on the device (read only: a RUN_COX_FIT_MANY request's fits share them)."""
+    var n = r.n
+    var p = r.p
+    var k = r.k
     # the moments: the column sums, the squared deviations, their sums
     var scratch = Scratch(ctx, chunk_count(n) * p, chunk_count(n))
     var mean = surv_new_w(ctx, p)
@@ -1329,12 +1377,20 @@ def cox_fit_device(r: CoxFitRequest) raises:
                    Int(counts.unsafe_ptr()))
     out[COX_OUT_CINDEX] = counts[0] / counts[1] if counts[1] > 0.0 else 0.0
     out[COX_OUT_LL_NULL] = steps.evaluate(List[Float64](length=p, fill=0.0), r.ties).loglik
-    _ = x^
-    _ = t^
-    _ = e^
-    _ = w^
-    _ = codes^
-    _ = ent^
+    if r.tv_concordance:
+        # lane design-choices (decision 2; care-survival design choice 2): CoxTimeVaryingFitter's start-stop
+        # concordance of the fitted model (params_ = beta / std, centred by the mean: biomed `_tv_fit`'s words) on
+        # the table this fit uploaded (x, start = the entry times, stop = t, the events, the strata): no second upload
+        var mo = fp(r.out_mean)
+        var bo = fp(r.out_beta)
+        var so = fp(r.out_std)
+        var tv_mean = List[Float64](length=max(p, 1), fill=0.0)
+        var tv_params = List[Float64](length=max(p, 1), fill=0.0)
+        for j in range(p):  # small-loop(p: params_ = beta / std, as biomed `_tv_fit` computes it)
+            tv_mean[j] = mo[j]
+            tv_params[j] = bo[j] / so[j]
+        out[COX_OUT_TV_CINDEX] = cox_tv_concordance_on(ctx, x, ent, t, e, codes, r.has_strata, n, p, tv_mean,
+                                                       tv_params)
     _ = mean^
     _ = std^
     _ = rows^
@@ -2113,6 +2169,8 @@ def run_device(address: Int, count: Int) raises:
     var op = reader.op()
     if op == RUN_COX_FIT:
         cox_fit_device(CoxFitRequest.read(reader))
+    elif op == RUN_COX_FIT_MANY:
+        cox_fit_device_many(CoxFitRequest.read_many(reader))
     elif op == RUN_COX_PREDICT:
         cox_predict_device(CoxPredictRequest.read(reader))
     elif op == RUN_PAIRS or op == RUN_AUC or op == RUN_BRIER:

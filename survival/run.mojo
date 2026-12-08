@@ -46,6 +46,10 @@ comptime RUN_LOGRANK = 6
 #: the Kaplan-Meier fit and a fitted curve's read (lane gpu-owed, 2026-12-02: their device column)
 comptime RUN_KM_FIT = 7
 comptime RUN_KM_AT = 8
+#: lane design-choices (decision 2): several Cox fits of ONE table that differ only in their events (the causes of a
+#: CauseSpecificCoxFitter): [op, count, count CoxFitRequest field lists]. The device column uploads the shared inputs
+#: (x, t, w, the codes, the entry times) once and only each fit's events per fit
+comptime RUN_COX_FIT_MANY = 9
 
 #: KmFitRequest's scalar outputs
 comptime KM_OUT_ROWS = 0
@@ -64,7 +68,13 @@ comptime COX_OUT_EVENTS = 3
 comptime COX_OUT_ITERATIONS = 4
 comptime COX_OUT_CONVERGED = 5
 comptime COX_OUT_TIMES = 6
-comptime COX_OUT_WORDS = 8
+#: lane design-choices (decision 2): 1.0 on the fit of a RUN_COX_FIT_MANY request that raised (the fits after it did
+#: not run), so the caller names the refused fit (a cause) as the one-fit-per-request path did
+comptime COX_OUT_FAILED = 7
+#: lane design-choices (decision 2): the start-stop concordance of a CoxTimeVaryingFitter fit, computed at the end of
+#: the DEVICE fit on the buffers the fit uploaded (`tv_concordance`); the host column computes it after the fit
+comptime COX_OUT_TV_CINDEX = 8
+comptime COX_OUT_WORDS = 9
 
 
 struct Words(Movable):
@@ -160,6 +170,10 @@ struct CoxFitRequest(Copyable, Movable):
     var out_cumulative: Int
     var out_survival: Int
     var out_scalars: Int
+    # lane design-choices (decision 2): a CoxTimeVaryingFitter fit (t the stop times, entry the start times): the
+    # device fit also writes the start-stop concordance of its fitted model (COX_OUT_TV_CINDEX) from the buffers it
+    # uploaded, so the table is not uploaded a second time for it. The host column ignores it
+    var tv_concordance: Bool
 
     def __init__(out self):
         self.n = 0
@@ -198,9 +212,15 @@ struct CoxFitRequest(Copyable, Movable):
         self.out_cumulative = 0
         self.out_survival = 0
         self.out_scalars = 0
+        self.tv_concordance = False
 
     def write(self) -> Words:
         var w = Words(RUN_COX_FIT)
+        self.put_fields(w)
+        return w^
+
+    def put_fields(self, mut w: Words):
+        """The request's field words (after the op word; RUN_COX_FIT_MANY lists several)."""
         w.put(self.n)
         w.put(self.p)
         w.put(self.k)
@@ -237,6 +257,15 @@ struct CoxFitRequest(Copyable, Movable):
         w.put(self.out_cumulative)
         w.put(self.out_survival)
         w.put(self.out_scalars)
+        w.putb(self.tv_concordance)
+
+    @staticmethod
+    def write_many(requests: List[CoxFitRequest]) -> Words:
+        """One RUN_COX_FIT_MANY request of fits sharing x, t, w, the codes and the entry times (decision 2)."""
+        var w = Words(RUN_COX_FIT_MANY)
+        w.put(len(requests))
+        for i in range(len(requests)):  # small-loop(the fits: a handful of causes)
+            requests[i].put_fields(w)
         return w^
 
     @staticmethod
@@ -278,7 +307,24 @@ struct CoxFitRequest(Copyable, Movable):
         q.out_cumulative = r.int()
         q.out_survival = r.int()
         q.out_scalars = r.int()
+        q.tv_concordance = r.flag()
         return q^
+
+    @staticmethod
+    def read_many(mut r: WordReader) raises -> List[CoxFitRequest]:
+        """The fits of a RUN_COX_FIT_MANY request; refused unless every fit shares the first one's table (n, p, k,
+        x, t, w, the codes, the entry times): the device column uploads those once."""
+        var count = r.int()
+        var fits = List[CoxFitRequest]()
+        for i in range(count):  # small-loop(the fits: a handful of causes)
+            var q = CoxFitRequest.read(r)
+            if i > 0 and (q.n != fits[0].n or q.p != fits[0].p or q.k != fits[0].k or q.x != fits[0].x
+                    or q.t != fits[0].t or q.w != fits[0].w or q.codes != fits[0].codes
+                    or q.has_strata != fits[0].has_strata or q.has_entry != fits[0].has_entry
+                    or (q.has_entry and q.entry != fits[0].entry)):
+                raise Error("RuntimeError: survival request: the fits of one RUN_COX_FIT_MANY request share one table")
+            fits.append(q^)
+        return fits^
 
     def options(self) -> CoxOptions:
         return CoxOptions(self.ties, self.l1_ratio, self.step_size, self.precision, self.r_precision, self.max_steps,
@@ -1085,6 +1131,16 @@ def run_host(address: Int, count: Int) raises:
     var op = reader.op()
     if op == RUN_COX_FIT:
         cox_fit_host(CoxFitRequest.read(reader))
+    elif op == RUN_COX_FIT_MANY:
+        # lane design-choices (decision 2): the host column reads the caller's arrays in place, so the fits run one
+        # after another as before; a refused fit is marked (COX_OUT_FAILED) for the caller to name it
+        var fits = CoxFitRequest.read_many(reader)
+        for i in range(len(fits)):  # driver-loop: over the fits (the causes: a handful), each parallel inside
+            try:
+                cox_fit_host(fits[i])
+            except error:
+                fp(fits[i].out_scalars)[COX_OUT_FAILED] = 1.0
+                raise error^
     elif op == RUN_COX_PREDICT:
         cox_predict_host(CoxPredictRequest.read(reader))
     elif op == RUN_PAIRS or op == RUN_AUC or op == RUN_BRIER:

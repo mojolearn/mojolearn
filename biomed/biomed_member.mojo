@@ -64,19 +64,16 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from survival.common import F64P, tasks_for
 from survival.cox import COX_EFRON, COX_BRESLOW, COX_PARTIAL_HAZARD, COX_LOG_PARTIAL_HAZARD
-from survival.run import run_host
+from survival.run import run_host, COX_OUT_TV_CINDEX
 from survival.native_abi import SURVIVAL_OP_DEVICE_RUN
 from survival.cox_tv import (
     CoxTvRoles, CoxTvOptions, CoxTvPlan, CoxTvFit, cox_tv_table, cox_tv_finish, cox_tv_eta_host,
     cox_tv_concordance_host, cox_tv_predict_request, COX_TV_NO_COLUMN,
 )
-from survival.cox_tv_device import cox_tv_concordance_device
+# lane design-choices (decision 2): `cox_tv_concordance_device` is no longer imported here; the device fit writes the
+# start-stop concordance (COX_OUT_TV_CINDEX)
 from combat.combat_work import CombatSpec
 from combat.combat import CombatModel, combat_fit, combat_transform, COMBAT_SCALAR_WORDS
-from std.sys.compile import is_defined
-
-#: the CPU column's own define (tools/ops/capi_build.sh --target host): device arms are compiled out there
-comptime _CPU_COLUMN = is_defined["MOJOLEARN_COLUMN_CPU"]()
 
 comptime BIOMED_KIND_COX_TV = 0
 comptime BIOMED_KIND_COMBAT = 1
@@ -282,19 +279,19 @@ def _tv_fit(slot: _SlotPtr, call: _CallPtr) raises:
         var words: List[Int] = [plan.address()]
         var counts: List[Int] = [plan.count()]
         _ = entry_ref_call(call[].route.entry, SURVIVAL_OP_DEVICE_RUN, words, counts, List[Float64]())
-    var p = plan.table.p
-    var params_std = List[Float64](length=max(p, 1), fill=0.0)
-    for j in range(p):  # small-loop(p: params_ = beta / std, as the summary computes it)
-        params_std[j] = plan.beta[j] / plan.std[j]
     var concordance: Float64
     if host:
+        var p = plan.table.p
+        var params_std = List[Float64](length=max(p, 1), fill=0.0)
+        for j in range(p):  # small-loop(p: params_ = beta / std, as the summary computes it)
+            params_std[j] = plan.beta[j] / plan.std[j]
         var eta = cox_tv_eta_host(plan.table, plan.mean, params_std)
         concordance = cox_tv_concordance_host(plan.table, eta)
     else:
-        comptime if _CPU_COLUMN:  # the CPU library has no accelerator target: the device arm is not instantiated
-            raise Error("RuntimeError: mojolearn core: the CPU column holds no device path")
-        else:
-            concordance = cox_tv_concordance_device(plan.table, plan.mean, params_std)
+        # lane design-choices (decision 2; care-survival design choice 2): the device fit computed the start-stop
+        # concordance on the table it uploaded (survival/survival_device.mojo `_cox_fit_on`, `tv_concordance`); was a
+        # second upload of the whole table here (`cox_tv_concordance_device`)
+        concordance = plan.scalars[COX_OUT_TV_CINDEX]
     var fit = cox_tv_finish(plan, concordance)
     _tv_blocks(slot, fit)
 
