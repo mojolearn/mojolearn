@@ -606,13 +606,14 @@ def _given_spelling(record: MemberSchemaRecord, a: SchemaAttribute, view: Member
         code = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=first)[])
     else:
         return String("")
-    if code < 0 or code >= len(a.texts):
-        return String("")
+    # (a code outside the texts: the member kept no code for a metric of its own route, the fingerprint metrics of the
+    # radius kinds (parity-large-a doubt): the caller's text is the effective metric, as origin/main answered it)
+    var coded = code >= 0 and code < len(a.texts)
     for k in range(len(record.keys)):  # small-loop(the state's named values)
         if record.keys[k] != a.spelling_of:
             continue
         ref given = record.values[k]
-        if given.kind != SCHEMA_VALUE_TEXT or given.text.lower() != a.texts[code]:
+        if given.kind != SCHEMA_VALUE_TEXT or (coded and given.text.lower() != a.texts[code]):
             return String("")
         return given.text.copy()
     return String("")
