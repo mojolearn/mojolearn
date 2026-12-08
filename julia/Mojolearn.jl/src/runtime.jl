@@ -2906,17 +2906,20 @@ mutable struct _Function
     handles::Dict{String,Tuple{Int64,String}}
     # lane wiring-core (G09 W4): output of state handles => its families output (cross_validate's estimator)
     families::Dict{String,String}
+    # lane wiring-core (G05 W3): the split_ends outputs whose marks are CSR offsets (a leading 0)
+    split_offsets::Vector{String}
 end
 _Function(path, types; lists = String[], named = String[], positions = String[], position_params = String[],
           dst_of = Dict{String,String}(), follows = Dict{String,String}(), by_key = String[],
           splits = Tuple{String,String,Int}[], split_ends = String[], bools = String[],
-          handles = Dict{String,Tuple{Int64,String}}(), families = Dict{String,String}()) =
+          handles = Dict{String,Tuple{Int64,String}}(), families = Dict{String,String}(),
+          split_offsets = String[]) =
     _Function(path, types, -1, String[], Int64[], false, "mojolearn: the package is not loaded",
               String[x for x in lists], String[x for x in named], String[x for x in positions],
               String[x for x in position_params], Dict{String,String}(dst_of), Dict{String,String}(follows),
               String[x for x in by_key], Tuple{String,String,Int}[x for x in splits],
               String[x for x in split_ends], String[x for x in bools], Dict{String,Tuple{Int64,String}}(handles),
-              Dict{String,String}(families))
+              Dict{String,String}(families), String[x for x in split_offsets])
 
 # lane wiring-core (parity-main G18 W4): a handle a function answers as the caller's own model when it is the one given
 # as that param, `nothing` for 0, else a NEW model of the class the core names (the caller owns it)
@@ -2952,7 +2955,10 @@ function _split_outputs(f::_Function, names::Vector{String}, outputs::Vector)
         (i === nothing || j === nothing || outputs[i] === nothing) && continue
         flat, at, parts = vec(outputs[i]), 0, Any[]
         ends = name in f.split_ends  # (lane wiring-core: each item's END, not its length)
-        for n in vec(outputs[j])
+        marks = vec(outputs[j])
+        # (lane wiring-core: CSR offsets, a leading 0 then each item's end: butina_clustering's members)
+        ends && name in f.split_offsets && (marks = marks[2:end])
+        for n in marks
             len = ends ? Int(n) - at : Int(n) - minus
             push!(parts, view(flat, at+1:at+len))
             at += len

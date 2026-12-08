@@ -1066,7 +1066,8 @@ def function_forms_r(f):
         out += ", splits = list(%s)" % ", ".join(
             "list(out = %s, by = %s, minus = %d, ends = %s)" % (
                 json.dumps(o["name"]), json.dumps(o["container_form"]["split_by"]), int(o.get("split_minus", 0) or 0),
-                "TRUE" if o.get("split_ends") else "FALSE")
+                json.dumps("offsets") if o.get("split_ends") == "offsets" else
+                ("TRUE" if o.get("split_ends") else "FALSE"))
             for o in splits)
     return out
 

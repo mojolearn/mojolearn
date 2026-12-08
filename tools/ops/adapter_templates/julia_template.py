@@ -1176,6 +1176,9 @@ def function_slot(f):
         if ends:
             # lane wiring-core: the split_by output holds each item's END (cross_validate's indices, default_folds)
             kws.append("split_ends = %s" % jl_strings(ends))
+        offsets = [o["name"] for o in f["outputs"] if o.get("split_ends") == "offsets"]
+        if offsets:
+            kws.append("split_offsets = %s" % jl_strings(offsets))
     if f["bool_outputs"]:
         # lane wiring-core (parity-main G14 W3): a scalar I64 flag answered as a Bool (has_fused, is_packed)
         kws.append("bools = %s" % jl_strings(f["bool_outputs"]))

@@ -90,7 +90,7 @@ PROTOCOLS = {"len": "__len__", "iter": "__iter__", "getitem": "__getitem__", "ca
 # lane wiring-core: a function output's manifest-only Python forms (tools/ops/gen_function_schema.py OUTPUT_KEYS), read
 # by the runtime's `_function_call` (layout only), and the function's own ("python_zip")
 FUNCTION_OUTPUT_FORMS = ("split_ends", "state_family", "python_in", "python_fields", "none_when_result",
-                         "result_word", "optional", "given_param", "handle_family", "text")
+                         "result_word", "optional", "given_param", "handle_family", "text", "python_nested")
 FUNCTION_FORMS = ("python_zip",)
 # the operations whose call passes y (capi/mojolearn_core.h ABI 10: SCORE's y; a TRANSFORM's labels; a label
 # transformer's methods of y)

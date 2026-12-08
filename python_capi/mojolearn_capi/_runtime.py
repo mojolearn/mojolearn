@@ -2862,7 +2862,10 @@ def _split_by(flat, lengths, minus=0, ends=False):
     wiring-core, "split_ends") the output holds each item's END instead (cross_validate's indices, default_folds).
     Views, no copy."""
     out, at = [], 0
-    for n in (lengths.tolist() if hasattr(lengths, "tolist") else list(lengths)):
+    marks = lengths.tolist() if hasattr(lengths, "tolist") else list(lengths)
+    if ends == "offsets":
+        marks = marks[1:]  # (CSR offsets: a leading 0, then each item's end: butina_clustering)
+    for n in marks:
         n = int(n) - at if ends else int(n) - int(minus or 0)
         out.append(flat[at:at + n])
         at += n
@@ -5230,8 +5233,12 @@ def _function_call(f, arrays, values, outs=()):
             if k is None or outputs[k] is None:
                 continue
             if split_by is not None and split_by in by:
+                se = f.forms.get(name, {}).get("split_ends")
                 outputs[k] = _split_by(outputs[k], outputs[by[split_by]], minus,
-                                       ends=bool(f.forms.get(name, {}).get("split_ends")))
+                                       ends="offsets" if se == "offsets" else bool(se))
+                if f.forms.get(name, {}).get("python_nested") == "tuple":
+                    # lane wiring-core (G05 W3): Python's tuple of tuples of ints (butina_clustering's clusters)
+                    outputs[k] = tuple(tuple(int(x) for x in part) for part in outputs[k])
                 cut.add(by[split_by])
             else:
                 outputs[k] = _contain(outputs[k], container, itypes, rows)

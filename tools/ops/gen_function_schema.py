@@ -244,7 +244,7 @@ OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "
                # output that is the handle the caller passed as this param answers the caller's own object
                # (check_cv / get_scorer, G18 W4)
                "split_ends", "state_family", "python_in", "python_fields", "none_when_result", "result_word",
-               "optional", "given_param",
+               "optional", "given_param", "python_nested",
                # lane wiring-core (G18 W4): the member family (a MEMBER_FAMILY_ suffix) of the state handle a scalar I64
                # output answers (check_cv's splitter, get_scorer's specification): the adapter answers its object (0:
                # None); with given_param, the caller's own object when the handle is the one it gave
@@ -591,8 +591,12 @@ def check_function(gen, f):
             if "split_minus" in o and (not gen._is_int(o["split_minus"]) or "split_by" not in o):
                 gen.problem(w, "split_minus is an int, with split_by")
             # lane wiring-core (manifest only)
-            if "split_ends" in o and (o["split_ends"] is not True or "split_by" not in o or "split_minus" in o):
-                gen.problem(w, "split_ends takes true, with split_by and no split_minus")
+            if "split_ends" in o and (o["split_ends"] not in (True, "offsets") or "split_by" not in o
+                                      or "split_minus" in o):
+                gen.problem(w, "split_ends takes true (each item's end) or \"offsets\" (a leading 0, then each "
+                               "item's end: CSR offsets), with split_by and no split_minus")
+            if "python_nested" in o and (o["python_nested"] != "tuple" or "split_by" not in o):
+                gen.problem(w, "python_nested takes \"tuple\" (Python's tuple of tuples of ints), with split_by")
             if "state_family" in o and (o["state_family"] not in outs or o["state_family"] == o.get("name")
                                         or o.get("dtype") != "I64"):
                 gen.problem(w, "state_family names another output (the families) of an I64 output of handles")
@@ -1909,7 +1913,7 @@ def manifest_output(f, o):
     for key in ("container", "item_types", "container_rows", "split_by", "split_minus",
                 # lane wiring-core (manifest only)
                 "split_ends", "state_family", "python_in", "python_fields", "none_when_result", "result_word",
-                "optional", "given_param"):
+                "optional", "given_param", "python_nested"):
         if key in o:
             out[key] = list(o[key]) if isinstance(o[key], list) else o[key]
     if "handle_of" in o:

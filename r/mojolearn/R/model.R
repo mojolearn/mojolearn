@@ -2031,8 +2031,12 @@ print.mojolearn_model <- function(x, ...) {
     if (is.null(flat) || is.null(by)) next
     at <- 0
     parts <- list()
-    for (n in as.vector(by)) {
-      len <- if (isTRUE(sp$ends)) n - at else n - sp$minus
+    marks <- as.vector(by)
+    # (CSR offsets: a leading 0, then each item's end: butina_clustering)
+    if (identical(sp$ends, "offsets")) marks <- marks[-1L]
+    is_ends <- isTRUE(sp$ends) || identical(sp$ends, "offsets")
+    for (n in marks) {
+      len <- if (is_ends) n - at else n - sp$minus
       parts[[length(parts) + 1L]] <- if (len > 0) flat[(at + 1):(at + len)] else flat[0]
       at <- at + len
     }

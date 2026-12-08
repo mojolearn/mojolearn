@@ -5,6 +5,7 @@
   "functions": [
     {
       "name": "read_smiles",
+      "python_result": "namespace",
       "python": "bindings/mojolearn/chem.py",
       "doc": "Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers).",
       "signature": ["smiles"],
@@ -154,7 +155,7 @@
         {"name": "reordering", "type": "number", "default": false, "pack": {"int": 3}, "min": {"value": 0, "inclusive": true, "text": "TypeError: butina_clustering: reordering must be True or False"}, "max": {"value": 1, "inclusive": true, "text": "TypeError: butina_clustering: reordering must be True or False"}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "bool|int", "doc": "Only False is supported; True is refused."}
       ],
       "outputs": [
-        {"name": "members", "kind": "array", "dtype": "I64", "shape": "[n]", "pack": {"address": 2}, "doc": "The row indices, cluster by cluster, each cluster's centroid first."},
+        {"name": "members", "kind": "array", "dtype": "I64", "shape": "[n]", "pack": {"address": 2}, "split_by": "offsets", "split_ends": "offsets", "python_nested": "tuple", "doc": "The row indices, cluster by cluster, each cluster's centroid first (Python: a tuple of tuples, one per cluster, cut by offsets)."},
         {"name": "offsets", "kind": "data", "dtype": "I64", "pack": {"address": 3}, "bound": "n + 1", "count": {"output": "counts", "at": 0}, "doc": "Cluster c is members[offsets[c]:offsets[c + 1]] (Python's tuple of tuples)."},
         {"name": "counts", "kind": "scalar", "dtype": "I64", "pack": {"address": 12}, "elements": 1, "hidden": true, "doc": "The offsets' count: the clusters plus one."}
       ],
