@@ -905,6 +905,11 @@ def _transformer_config(mut blk: NNBlockSlot, dm: Int, gate_rows: Int, up_rows: 
     var hd = Int(w[4]) if w[5] != 0.0 else dm // nh
     if nh < 1 or nkv < 1 or hd < 1 or dm != nh * hd:
         raise Error("CausalLM: d_model must equal n_heads * head_dim, all positive")
+    # The rest of the old block-state check (bindings/transformer_public_native_door.mojo:402-405
+    # `_transformer_configuration`), in its words: grouped-query heads divide n_heads, head_dim is even (also when
+    # rope_dim is given apart from it), and n_heads * head_dim fits int32. Once per load.
+    if nh % nkv != 0 or hd % 2 != 0 or nh > 2147483647 // hd:
+        raise Error("Transformer configuration has invalid attention/MLP dimensions")
     var norm_code = Int(w[13])
     var mk = Int(w[16])
     var gated = mk == 0 or mk == 3 or mk == 4
