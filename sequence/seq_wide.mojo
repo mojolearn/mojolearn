@@ -2568,8 +2568,12 @@ struct WidePlan(Copyable, Movable):
     var ids: Bool
     var state: List[Int]
     var num_ids: Int
+    # lane audit-wide: per layer batch_norm's momentum as the user's binary64 (`_dec64` of the description's float32
+    # word), once per plan (0 for every other layer)
+    var mom: List[Float64]
 
     def __init__(out self):
+        self.mom = List[Float64]()
         self.n = 0
         self.kinds = List[Int]()
         self.in_count = List[Int]()
@@ -2710,6 +2714,30 @@ def _xa(spec: ModelSpec, i: Int, k: Int) -> Int:
     return spec.xargs[SPEC2_ARGS * i + k]
 
 
+def _dec64(m: Float32) -> Float64:
+    """The binary64 the user wrote for a word the description keeps in float32 (batch_norm's momentum: its a1 holds
+    the float32's bits, autograd/model_blocks.mojo bn_momentum): the shortest decimal of at most 9 significant digits
+    that rounds to m, as the nearest binary64 (PyTorch keeps the Python float: 0.1, not 0.100000001490116). lane
+    audit-wide: a float64 model's running statistics used the float32 word widened. A word outside (1e-22, 1) is
+    widened as it is. Host integer and binary64 arithmetic (powers of ten exact to 10^22, one correctly rounded
+    division), no libm: the same word on every column. Once per plan and batch_norm layer."""
+    var v = Float64(m)
+    if not (v > 1.0e-22 and v < 1.0):
+        return v
+    var p = 1.0
+    while v * p < 1.0:  # small-loop(the decimal exponent of a word in (1e-22, 1): at most 22)
+        p *= 10.0
+    var q = p
+    for _ in range(9):  # small-loop(significant digits, at most 9)
+        if q > 1.0e22:
+            break
+        var c = Float64(Int(v * q + 0.5)) / q
+        if Float32(c) == m:
+            return c
+        q *= 10.0
+    return v
+
+
 def seq_wide_plan(spec: ModelSpec, scal: List[Float64], dtype: Int) raises -> WidePlan:
     """The plan of a parsed description for a model of `dtype`, refusing by name a layer with no wide form (before
     anything is read or uploaded). `scal`: the description's one float per layer as the user passed it."""
@@ -2745,6 +2773,7 @@ def seq_wide_plan(spec: ModelSpec, scal: List[Float64], dtype: Int) raises -> Wi
         plan.bias.append(spec.arg1[i] if k == LAYER_LINEAR else 0)
         plan.farg.append(scal[i] if i < len(scal) else Float64(spec.farg[i]))
         plan.src.append(spec.arg0[i] if k == LAYER_RESIDUAL else -2)
+        plan.mom.append(_dec64(bn_momentum(spec.xargs, i)) if k == LAYER_BATCH_NORM else 0.0)
     plan.D = spec.n_inputs
     plan.O = spec.out_features()
     plan.NP = spec.n_params
@@ -3360,7 +3389,7 @@ def _forward2[S: DType, A: DType, DEV: Bool](
         st.i2 = B
         st.i3 = 1 if train else 0
         st.f0 = wide_word[A](plan.farg[i])
-        st.f1 = wide_word[A](Float64(bn_momentum(spec.xargs, i)))
+        st.f1 = wide_word[A](plan.mom[i])  # lane audit-wide: the user's binary64 momentum, not its float32 word
         rt.launch[S, A, W_BN_STATS](st, C, B * R * C)
         a.p1 = _bp(par)
         a.p2 = _bp(par + C * ES)
