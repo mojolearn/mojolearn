@@ -1,0 +1,12 @@
+diff --git a/metrics/host/cluster_entry_host.mojo b/metrics/host/cluster_entry_host.mojo
+--- a/metrics/host/cluster_entry_host.mojo
++++ b/metrics/host/cluster_entry_host.mojo
+@@ -87,7 +87,7 @@
+     elif operation == CLUSTER_OP_COMPLETENESS:
+         dst[0] = host_homogeneity_score(yp, yt, n, lower, upper)
+     elif operation == CLUSTER_OP_V_MEASURE:
+-        dst[0] = host_v_measure(yt, yp, n, lower, upper, beta)
++        dst[0] = host_v_measure(yt, yp, n, lower, upper, beta + 1.0)  # SABOTAGE coverage-c-v-measure-beta (lane coverage, 2026-12-08): v_measure_score weighs completeness with beta + 1, CPU column only
+     else:
+         raise Error("metrics cluster ops: unknown operation " + String(operation))
+     return 1
