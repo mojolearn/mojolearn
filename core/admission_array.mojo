@@ -419,19 +419,44 @@ def admission_datetime_f64_ns(x: Float64, per: Int64, mut ns: Int64) -> Bool:
     apart, so the whole part stays exact (a double of nanoseconds near today is past 2**53): ns = floor(x) * per +
     the fraction (x - floor(x), exact in float64) times per, rounded to the nearest nanosecond with a half up (C's
     llround of a non-negative value, the R glue's). NaN is NaT. False when the value is outside int64 nanoseconds
-    (or infinite): the caller refuses it in words."""
+    (INT64_MIN + 1 .. INT64_MAX, exactly) or infinite: the caller refuses it in words."""
     if x != x:
         ns = _NAT
         return True
-    var limit = (Float64(9.2e18) - Float64(Int(per))) / Float64(Int(per))  # room for the rounded fraction's tick
-    if not (x > -limit and x < limit):
-        return False
+    # lane audit-core: the bound is int64 itself (INT64_MIN + 1 .. INT64_MAX; INT64_MIN is NaT), checked exactly. The
+    # old bound (|ns| < 9.2e18, the R glue's +-9.2e9 s) refused valid times near 2262 in words saying "outside int64",
+    # and divided by `per` for every element; now one multiply and one compare per element, the exact integer test
+    # only for a value within one tick of the edge.
+    if not (x >= Float64(-9223372036854775808.0) and x < Float64(9223372036854775808.0)):
+        return False  # infinite, or no int64 tick count
+    var p = Int(per)
+    var pf = Float64(p)
     var whole = floor(x)
-    var part = (x - whole) * Float64(Int(per))
+    var part = (x - whole) * pf
     var rounded = floor(part)
     if part - rounded >= 0.5:
         rounded += 1.0
-    ns = Int64(Int(whole)) * per + Int64(Int(rounded))
+    var w = Int(whole)
+    var r = Int(rounded) if rounded < pf else p  # 0 .. per
+    var approx = whole * pf
+    if approx > Float64(-9.2e18) and approx + pf < Float64(9.2e18):
+        ns = Int64(w * p + r)  # far from the edge: no overflow
+        return True
+    var hi = 9223372036854775807 // p  # edge path only
+    if w > hi or w < -hi - 1:
+        return False
+    if w >= 0:
+        if r > 9223372036854775807 - w * p:
+            return False
+        ns = Int64(w * p + r)
+        return True
+    if w >= -hi:
+        ns = Int64(w * p + r)  # w * p >= -INT64_MAX: above NaT
+        return True
+    var base = (w + 1) * p  # w == -hi - 1: (w + 1) * p >= -INT64_MAX
+    if r - p < -9223372036854775807 - base:
+        return False  # would reach INT64_MIN (NaT) or below
+    ns = Int64(base + (r - p))
     return True
 
 

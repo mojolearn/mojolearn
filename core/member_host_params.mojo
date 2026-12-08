@@ -1237,11 +1237,29 @@ def member_host_class(record: MemberSchemaRecord) raises -> String:
 def member_host_state_register(plan: MemberPlan, state: Int, record: MemberSchemaRecord) raises -> Int:
     """The state-table handle of an in-process member state (module section above): minted ONCE per owner; the owner
     keeps it and unregisters it before its own FREE. The entry holds a copy of `record` (the class, schema index, role
-    and mask the readers check: fixed at construction; whether it is fitted is read from the live state at each
-    resolution) and the member's own `state` word, never its ownership."""
+    and mask the readers check; whether it is fitted is read from the live state at each resolution; the owner
+    re-points it with `member_host_state_refresh` after a set_params or a fit) and the member's own `state` word, never its ownership."""
     if state == 0:
         raise Error("ValueError: mojolearn: a freed member state cannot be passed as an estimator")
     return member_state_mint(plan.copy(), state, record.copy())
+
+
+def member_host_state_refresh(handle: Int, plan: MemberPlan, state: Int, record: MemberSchemaRecord) raises:
+    """lane audit-core: a registration re-pointed at its owner's CURRENT plan, state word and record, the handle kept
+    (a holder that kept it still reaches the owner). `member_host_set_params` makes the state AGAIN (the old state word
+    is freed) and a fit (`member_host_apply_pending`) writes the record: without this the entry named a freed state (a
+    use after free at the next resolution) or an old record. The owner calls it after each method that changes its
+    plan, state or record, when it is registered (0: not registered, nothing done). Once per such method, never per
+    call that passes the value."""
+    if handle <= 0:
+        return
+    if state == 0:
+        raise Error("ValueError: mojolearn: a freed member state cannot be passed as an estimator")
+    var entry = member_state_find(handle)
+    entry[].family = plan.family
+    entry[].state = state
+    entry[].plan = plan.copy()
+    entry[].record = record.copy()
 
 
 def member_host_state_unregister(handle: Int):
