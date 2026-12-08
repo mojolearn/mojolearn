@@ -1006,25 +1006,34 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
                     adtypes[i] = MOJOLEARN_DTYPE_F64 | layout;
                 }
             } else if (!strcmp(form, "datetime") && TYPEOF(data) == REALSXP) {
-                /* R's POSIXct SECONDS since 1970 (R/model.R hands them as R holds them, lane AUDIT-W2-GEN) into int64
-                 * NANOSECONDS: whole seconds and the fraction apart, so the seconds stay exact (a double of nanoseconds
-                 * near today is past 2^53); NA / NaN is NaT (INT64_MIN) */
-                int64_t *ticks = (int64_t *)ml_alloc((int64_t)(m > 0 ? m : 1), sizeof(int64_t));
-                const double *rv = REAL(data);  /* taken once (REAL() is a call into R per use) */
-                for (R_xlen_t k = 0; k < m; k++) {  /* one conversion of the times */
-                    double x = rv[k];
-                    if (ISNAN(x)) {
-                        ticks[k] = INT64_MIN;
-                    } else if (x > -9.2e9 && x < 9.2e9) {  /* inside int64 nanoseconds (about +-292 years) */
-                        double s = floor(x);
-                        ticks[k] = (int64_t)s * 1000000000LL + (int64_t)llround((x - s) * 1e9);
-                    } else {
-                        Rf_error("mojolearn: %s: a date-time outside int64 nanoseconds (element %lld)", akeys[i],
-                                 (long long)k + 1);
-                    }
+                /* adapters5 (core-asks CA-1): R's POSIXct SECONDS since 1970 by pointer as ONE strided descriptor of
+                 * MOJOLEARN_DTYPE_DATETIME_F64, unit 7 ('s'), count 1, in R's column-major order at any rank when
+                 * R/model.R says so (its third word), else C order; the core converts once to int64 nanoseconds
+                 * (core/admission_array.mojo admission_datetime_f64_ns: whole seconds and the fraction apart, NaN
+                 * NaT, outside int64 refused in words). Deleted: this glue's per-element conversion and its buffer.
+                 * The descriptor lives in R_alloc memory until the .Call returns (after the call). */
+                int colmajor = Rf_asLogical(VECTOR_ELT(a, 2)) == TRUE;
+                int64_t ext[8] = {0, 0, 0, 0, 0, 0, 0, 0}, str[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+                int64_t step = (int64_t)sizeof(double);
+                for (int64_t k = 0; k < aranks[i]; k++) {  /* small-loop(the array's axes) */
+                    int64_t ax = colmajor ? k : aranks[i] - 1 - k;
+                    ext[ax] = extents[ax];
+                    str[ax] = step;
+                    step *= extents[ax] > 0 ? extents[ax] : 1;
                 }
-                adata[i] = ticks;
-                adtypes[i] = MOJOLEARN_DTYPE_DATETIME_NS | layout;
+                mojolearn_strided *d = (mojolearn_strided *)ml_alloc(1, sizeof(mojolearn_strided));
+                memset(d, 0, sizeof(mojolearn_strided));
+                d->data = (const void *)REAL(data);
+                d->dtype = MOJOLEARN_DTYPE_DATETIME_F64;
+                d->rank = aranks[i];
+                d->unit = 7;
+                d->count = 1;
+                d->extent0 = ext[0]; d->extent1 = ext[1]; d->extent2 = ext[2]; d->extent3 = ext[3];
+                d->extent4 = ext[4]; d->extent5 = ext[5]; d->extent6 = ext[6]; d->extent7 = ext[7];
+                d->stride0 = str[0]; d->stride1 = str[1]; d->stride2 = str[2]; d->stride3 = str[3];
+                d->stride4 = str[4]; d->stride5 = str[5]; d->stride6 = str[6]; d->stride7 = str[7];
+                adata[i] = (const void *)d;
+                adtypes[i] = MOJOLEARN_LAYOUT_STRIDED;
             } else {
                 Rf_error("mojolearn: %s: an array of form '%s' does not hold that R type", akeys[i], form);
             }
