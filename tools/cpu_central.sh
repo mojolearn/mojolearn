@@ -23,6 +23,11 @@
 #                                              of all of them share one memory ledger on the box and WAIT for memory,
 #                                              never skipped). Lanes may call this on a box that is up. With two boxes
 #                                              up it goes to the one with fewer active checks per slot (CPC_BOX pins).
+#   tools/cpu_central.sh build <sha> [--targets T,..] [--modes M,..] [--version V] [--no-pack] [--cap MIN]
+#                                              ORCHESTRATOR ONLY. THE RELEASE BUILD (lane old-python-release, 2026-12-08):
+#                                              seeds <sha> and queues tools/ops/capi_release_build_job.sh (every Linux
+#                                              column x mode of the C library, then the Python adapter's wheels packed,
+#                                              audited and smoked); prints the job id; `summary <id>` reads it
 #   tools/cpu_central.sh status [<id>]         the pods, their leases and queues; or one job
 #   tools/cpu_central.sh log <id> [N]          last N lines (default 40) of a job's log
 #   tools/cpu_central.sh summary <id>          the job's SUMMARY.md on the box (the same lines tools/box_persist.py fetch gets),
@@ -278,6 +283,43 @@ check)
     [ -z "$hits" ] || tag=$(basename "$(dirname "$(ls -t $hits | head -n 1)")")
     echo "$id"
     say "queued $id on $CPC_KEY: ${sha:0:10} $suite${tag:+; results tag $tag (tools/box_persist.py fetch --tag $tag)}; decide on: tools/cpu_central.sh summary $id (its last line RESULT ...; exit 0 only when green)"
+    ;;
+build)
+    # THE RELEASE BUILD of the C library and the Python adapter's Linux wheels (lane old-python-release, 2026-12-08):
+    # tools/ops/capi_release_build_job.sh on the box, persisted to R2 like a check. ORCHESTRATOR ONLY (it is the
+    # release's build: tools/release_capi.py build calls it).
+    [ "${MOJOLEARN_ORCHESTRATOR:-0}" = 1 ] || die "build is the release's: MOJOLEARN_ORCHESTRATOR=1 (tools/release_capi.py build)"
+    sha_in=${1:?build <sha> [--targets T,..] [--modes M,..] [--version V] [--no-pack] [--cap MIN]}; shift
+    jenv=(); cap=$NVC_CAP_MIN
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --targets) [[ "${2:-}" =~ ^[a-z0-9_,]+$ ]] || die "--targets host,sm_80,sm_89,gfx942"; jenv+=(--env "CAPI_TARGETS=$2"); shift 2 ;;
+            --modes) [[ "${2:-}" =~ ^[a-z,]+$ ]] || die "--modes identical,fast"; jenv+=(--env "CAPI_MODES=$2"); shift 2 ;;
+            --version) [[ "${2:-}" =~ ^[0-9A-Za-z.]+$ ]] || die "--version X.Y.Z"; jenv+=(--env "CAPI_VERSION=$2"); shift 2 ;;
+            --no-pack) jenv+=(--env "CAPI_PACK=0"); shift ;;
+            --cap) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--cap MIN"; cap=$2; shift 2 ;;
+            *) die "build <sha> [--targets T,..] [--modes M,..] [--version V] [--no-pack] [--cap MIN]: unexpected '$1'" ;;
+        esac
+    done
+    sha=$(git -C "$ROOT" rev-parse --verify -q "$sha_in^{commit}") || die "no commit $sha_in in this checkout (fetch it first)"
+    choose_box
+    need_box
+    t0=$(date +%s)
+    until mkdir "$NVC_HOME/seed.lock" 2> /dev/null; do
+        [ $(( $(date +%s) - t0 )) -lt 600 ] || die "another job holds $NVC_HOME/seed.lock for 10 minutes"
+        sleep 2
+    done
+    trap 'rmdir "$NVC_HOME/seed.lock" 2> /dev/null; rm -rf "$TMPD"' EXIT
+    "$DEVPOD" seed "$CPC_KEY" "$sha" "$CPC_HOME_BOX/src" > "$TMPD/seed.log" 2>&1 || { cat "$TMPD/seed.log" >&2; die "could not seed $sha on the box"; }
+    rmdir "$NVC_HOME/seed.lock" 2> /dev/null || true
+    id=$(central_submit "$CPC_LANE" --cap "$cap" --note "capi build ${sha:0:10}" --env "CAPI_SHA=$sha" \
+        ${jenv[@]+"${jenv[@]}"} tools/ops/capi_release_build_job.sh)
+    tag=''
+    hits=$(grep -lF "$id	$CPC_LANE	" "${MOJOLEARN_PERSIST_HOME:-$HOME/mojolearn-evidence/box-persist}"/*/job.txt 2> /dev/null || true)
+    # shellcheck disable=SC2086
+    [ -z "$hits" ] || tag=$(basename "$(dirname "$(ls -t $hits | head -n 1)")")
+    echo "$id"
+    say "queued $id on $CPC_KEY: capi build ${sha:0:10}${tag:+; results tag $tag (tools/box_persist.py fetch --tag $tag)}; decide on: tools/cpu_central.sh summary $id"
     ;;
 status)
     if [ -n "${1:-}" ]; then job_id "$1"; need_box; box "$NVQ status $(sq "$JOB_N")" < /dev/null; exit; fi

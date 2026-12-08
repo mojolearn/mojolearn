@@ -4,6 +4,7 @@
 # tools/ops/core_only_build.sh; one library per column and mode: lane CAPI-DEVICES, ABI 7).
 #
 #   tools/ops/capi_build.sh [--target host|metal|sm_80|sm_89|gfx942] [--mode identical|fast] [--print-flags]
+#                           [--compile-check] [--no-generate]
 #
 #   target host (default): the CPU column, identical only (-D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1),
 #       build/capi/libmojolearn_core.{dylib,so}
@@ -36,12 +37,17 @@ check=0
 # of a column's flags for a program that compiles the core into itself (the Mojo adapter's runner,
 # tools/ops/xlang_identity.py), so its column is the C library's of the same target and mode
 print_flags=0
+# --no-generate: the caller already wrote the two generated sources below once for this tree (the release's box job,
+# tools/ops/capi_release_build_job.sh, builds every column at once in ONE tree: two builds writing the same generated
+# file at the same moment could stage a half-written one)
+generate=1
 while [ $# -gt 0 ]; do
     case "$1" in
         --target) target=${2:?--target needs host, metal, sm_80, sm_89 or gfx942}; shift 2 ;;
         --mode) mode=${2:?--mode needs identical or fast}; shift 2 ;;
         --compile-check) check=1; shift ;;
         --print-flags) print_flags=1; shift ;;
+        --no-generate) generate=0; shift ;;
         *) echo "capi_build: unknown argument '$1' (--target T --mode M)" >&2; exit 2 ;;
     esac
 done
@@ -97,8 +103,10 @@ out="$PWD/build/capi/$name.$ext"
 # Unicode class and NFC tables of the tokenizers (gitignored, from the pinned unicodedata; tools/generated_sources.py
 # proves them) and the model catalog the core embeds (transformer/model_catalog_data.mojo, written by tools/ops/embed_model_catalog.py). Both
 # are serial by nature (one small file each, seconds): no cores are rented for them.
-sh tokenizer/tools/gen_unicode_table.sh || { echo "capi_build: tokenizer/tools/gen_unicode_table.sh failed"; exit 1; }
-python3 tools/ops/embed_model_catalog.py || { echo "capi_build: tools/ops/embed_model_catalog.py failed"; exit 1; }
+if [ "$generate" = 1 ]; then
+    sh tokenizer/tools/gen_unicode_table.sh || { echo "capi_build: tokenizer/tools/gen_unicode_table.sh failed"; exit 1; }
+    python3 tools/ops/embed_model_catalog.py || { echo "capi_build: tools/ops/embed_model_catalog.py failed"; exit 1; }
+fi
 stage_dir=$(mktemp -d)
 trap 'rm -rf "$stage_dir"' EXIT
 python3 - "$stage_dir" "$root" <<'PY'
