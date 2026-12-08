@@ -703,7 +703,9 @@ def _sweep_b_fixture(which: Int) raises:
         _answers(member, [1.0], 0, MEMBER_OP_PREDICT, 1, MEMBER_F32, name)
     elif which == 1:
         _answers(member, List[Float64](length=13, fill=0.0), 0, MEMBER_OP_PREDICT, 1, MEMBER_I32, name)
-        _answers(member, List[Float64](length=13, fill=0.0), 0, MEMBER_OP_DECISION, 1, MEMBER_F32, name)
+        # decision_function answers float64: lane parity-main G13 (e151d08a61, origin/main _iforest_impl.py:231-251,
+        # on purpose); lane native-fix 2026-12-08 moved the expectation from float32
+        _answers(member, List[Float64](length=13, fill=0.0), 0, MEMBER_OP_DECISION, 1, MEMBER_F64, name)
     elif which == 2:
         # MiniBatchKMeans with four clusters
         var words: List[Float64] = [0.0, 4.0, 0.0, 1.0, 10.0, 0.0, 0.0, 16.0, -1.0, 0.0, 0.01]
