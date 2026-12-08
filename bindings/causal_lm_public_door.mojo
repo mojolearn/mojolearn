@@ -82,6 +82,10 @@ from transformer.causal_read_core import (
     causal_program_forwards, causal_program_failure, causal_program_head, causal_program_layer,
     causal_program_mamba1_admit, causal_program_read_words, causal_program_reply_words, CausalProgramReply,
 )
+from transformer.causal_route_core import (
+    CAUSAL_CORE_ROUTE_LOCAL, CAUSAL_CORE_ROUTE_RESIDENT, causal_core_route_rule, causal_resident_layer,
+    causal_resident_group, causal_resident_open_layer, causal_resident_open_head,
+)
 from std.math import isfinite
 from std.sys.compile import is_defined
 
@@ -1807,7 +1811,10 @@ def _resident_forward_ok(mut mods: NativeModules, words: CausalModelWords, model
     # the kind, the final norm, the resident entries and the packed head's
     # vendor, read before from the model record and its entry registry on
     # every public forward); the per-layer profile half reads the state.
-    if not causal_resident_candidate(words):
+    # ONE RULE (lane causal-routes): the core model's route rule (transformer/causal_route_core.mojo
+    # `causal_core_route_rule`, which the C library's CausalLM resolves once per build); every caller here has already
+    # sent a parallel model to the parallel door, so RESIDENT is exactly the former candidate test.
+    if causal_core_route_rule(words) != CAUSAL_CORE_ROUTE_RESIDENT:
         return False
     # TOMBSTONE: MOJOLEARN_CAUSAL_LM_RESIDENT_FORWARD_OFF (old path no faster: NV L40S 2 cells, median 1.00) deleted 2026-11-24 by lane/ab-outcome-2; code recoverable at 1e8aa88da1.
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_CAUSAL_LM_RESIDENT_FORWARD_OFF.ab-outcome-2.patch
@@ -2568,12 +2575,12 @@ def _session_call(e: PythonObject, family: Int, operation: Int, addresses: List[
 
 def _resident_layer_call(e: PythonObject, lm: PythonObject, index: Int, operation: Int, addresses: List[Int],
     scalars: List[Int]) raises -> Int:
-    # One layer decode session's operation, by its handle in the owner.
+    # One layer decode session's operation, by its handle in the owner: ONE BODY with the C library's resident route
+    # (transformer/causal_route_core.mojo `causal_resident_layer`; the door's table call releases the GIL as
+    # `_session_call_ref` did).
     var owner = lm.downcast_value_ptr[CausalSessionHandles]()
-    var words: List[Int] = [owner[].layers[index]]
-    for i in range(len(scalars)):  # driver-loop: admitted session scalar span
-        words.append(scalars[i])
-    var result = _session_call_ref(owner[].entry, operation, addresses, words, List[Float64]())
+    var result = causal_resident_layer[_CausalDoorDecodeCalls](owner[].entry, owner[].layers[index], operation,
+                                                               addresses, scalars)
     _ = lm
     return result
 
@@ -2581,14 +2588,11 @@ def _resident_layer_call(e: PythonObject, lm: PythonObject, index: Int, operatio
 def _resident_group(e: PythonObject, lm: PythonObject, operation: Int, addresses: List[Int],
     scalars: List[Int]) raises -> Int:
     # The model session and every layer session in one grouped call
-    # (LM_RUN, LM_FORWARD): words [model, n, layer handles..., scalars...].
+    # (LM_RUN, LM_FORWARD): words [model, n, layer handles..., scalars...]. ONE BODY with the C library's resident
+    # route (transformer/causal_route_core.mojo `causal_resident_group`).
     var owner = lm.downcast_value_ptr[CausalSessionHandles]()
-    var words: List[Int] = [owner[].primary, len(owner[].layers)]
-    for i in range(len(owner[].layers)):  # driver-loop: over layer decode sessions
-        words.append(owner[].layers[i])
-    for i in range(len(scalars)):  # driver-loop: admitted session scalar span
-        words.append(scalars[i])
-    var result = _session_call_ref(owner[].entry, operation, addresses, words, List[Float64]())
+    var result = causal_resident_group[_CausalDoorDecodeCalls](owner[].entry, owner[].primary, owner[].layers,
+                                                               operation, addresses, scalars)
     _ = lm
     return result
 
@@ -2635,20 +2639,13 @@ def _resident_open_all(mut mods: NativeModules,
             # decides its open; `int15` is the head's.
             var layer15 = blk["_int15"] is not None
             var a = _transformer_arg_words(model, blk, st, PythonObject(None), PythonObject(None), b, l, layer15, keep)
-            var open_a = List[Int]()
-            for j in range(1, 12):  # driver-loop: over layer argument spans
-                open_a.append(a[j])
-            for j in range(13, len(a)):  # driver-loop: over layer argument spans
-                open_a.append(a[j])
             var ss = _session_call_ref(owner[].entry, CAUSAL_SESSION_DECODE_CREATE, List[Int](), List[Int](), List[Float64]())
             owner[].layers.append(ss)
             var p = _transformer_param_words(blk, st, b, l, layer15)
-            var open_p: List[Int] = [ss]
-            for j in range(len(p)):  # driver-loop: over layer shape parameters
-                if j != 1:
-                    open_p.append(p[j])
-            _ = _session_call_ref(owner[].entry, CAUSAL_SESSION_DECODE_OPEN15 if layer15 else CAUSAL_SESSION_DECODE_OPEN,
-                open_a, open_p, List[Float64]())
+            # ONE BODY with the C library's resident route (transformer/causal_route_core.mojo
+            # `causal_resident_open_layer`: the open's slice of these layouts and its call); the door's views (its
+            # Arrays' addresses, no copy) go in as they are
+            causal_resident_open_layer[_CausalDoorDecodeCalls](owner[].entry, ss, a, p, layer15)
             mods.released()
         # A model without a final norm passes 0 (admitted only under
         # MOJOLEARN_IDN_LM_RESIDENT_GENERATE; see `_resident_norm_ok`).
@@ -2658,9 +2655,9 @@ def _resident_open_all(mut mods: NativeModules,
                 top.append(_weight_addr(model._head_int15[i], keep))
         else:
             top.append(0 if model._head is model._embed else _weight_addr(model._head, keep))
-        var tp: List[Int] = [owner[].primary, b, Int(py=model.vocab_size), Int(py=model.d_model)]
-        _ = _session_call_ref(owner[].entry, CAUSAL_SESSION_LM_OPEN15 if int15 else CAUSAL_SESSION_LM_OPEN,
-            top, tp, [Float64(py=model.norm_eps)])
+        # ONE BODY with the C library's resident route (`causal_resident_open_head`)
+        causal_resident_open_head[_CausalDoorDecodeCalls](owner[].entry, owner[].primary, top, b,
+            Int(py=model.vocab_size), Int(py=model.d_model), Float64(py=model.norm_eps), int15)
         mods.released()
     except error:
         mods.released()
@@ -3606,7 +3603,8 @@ def _read_typed(mut mods: NativeModules, mut s: GenerationHandle, capacity: Int,
     var model_held = s.model_held
     var state_held = s.state_held
     var words = model_held.downcast_value_ptr[CausalModelOwner]()[].words.copy()
-    if words.parallel or causal_resident_candidate(words):
+    if causal_core_route_rule(words) != CAUSAL_CORE_ROUTE_LOCAL:
+        # the parallel door's or the resident program's model (ONE RULE with the core: lane causal-routes)
         return _TYPED_DECLINED
     if words.kind != CAUSAL_LAYER_TRANSFORMER and words.kind != CAUSAL_LAYER_MAMBA1 and words.kind != CAUSAL_LAYER_MAMBA2:
         return _TYPED_DECLINED
