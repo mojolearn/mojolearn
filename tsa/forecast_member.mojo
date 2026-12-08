@@ -438,6 +438,9 @@ def _fit_major(slot: _SlotP, call: _CallP) raises:
         if call[].x.rows != batch * n_obs:
             raise Error("ValueError: " + String(_A) + "dimensions mismatch, the regressors and y differ in rows")
         n_exog = call[].x.cols
+        if n_exog < 1:  # the door's words (bindings/tsa_arima_native_door.mojo:147); once per fit
+            raise Error("ValueError: " + String(_A_DOOR) + "exog has no regressor columns, shape ("
+                + String(call[].x.rows) + ", 0)")
     if not arima_route_fits(call[].route):
         raise Error("AttributeError: the ARIMA binding has no arima_fit")
     _release_resident(slot)
@@ -502,6 +505,9 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         if call[].x.rows != n_obs:
             raise Error("ValueError: " + String(_A) + "dimensions mismatch, the regressors and y differ in rows")
         n_exog = call[].x.cols
+        if n_exog < 1:  # the door's words (bindings/tsa_arima_native_door.mojo:147); once per fit
+            raise Error("ValueError: " + String(_A_DOOR) + "exog has no regressor columns, shape ("
+                + String(call[].x.rows) + ", 0)")
     if not arima_route_fits(call[].route):
         raise Error("AttributeError: the ARIMA binding has no arima_fit")
     _release_resident(slot)
