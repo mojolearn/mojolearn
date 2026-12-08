@@ -155,6 +155,19 @@ def sparse_given(view: MemberMatrix) -> Bool:
 def sparse_desc_read(address: Int, rows: Int, cols: Int, est: String) raises -> SparseDesc:
     """Step 1: the descriptor at `address` read and refused in words; `rows` x `cols` the call's shape (a descriptor
     of another shape is refused). Twelve loads, once per public call."""
+    return _desc_read(address, rows, cols, est, True)
+
+
+def sparse_dst_desc_read(address: Int, rows: Int, cols: Int, est: String) raises -> SparseDesc:
+    """A SAME output's dst descriptor (`sparse_same_open` / `_close`): as `sparse_desc_read`, except that its pointers
+    and indices may be NULL (the caller keeps X's structure, which is the result's; lane rt-seq: the X reader refused
+    them, so the documented values-only dst, smoke cfcc7709c5 sparse's CSC Log1pTransformer, could not be used)."""
+    return _desc_read(address, rows, cols, est, False)
+
+
+def _desc_read(address: Int, rows: Int, cols: Int, est: String, structure: Bool) raises -> SparseDesc:
+    """The one body of `sparse_desc_read` (`structure` True: its pointers and indices are required) and
+    `sparse_dst_desc_read` (False)."""
     if address == 0:
         raise Error("TypeError: mojolearn core C API: a sparse X is one host mojolearn_sparse descriptor (twelve int64 "
             + "words: layout, rows, cols, nnz, data, its dtype, indices, its dtype, pointers, their dtype, flags, 0)")
@@ -200,7 +213,7 @@ def sparse_desc_read(address: Int, rows: Int, cols: Int, est: String) raises -> 
             d.data_dtype != MEMBER_I64):
         raise Error("TypeError: mojolearn core: " + est + " X's data are float32, float64, int32 or int64 (dtype "
             + String(d.data_dtype) + " given)")
-    if (d.pointers == 0 and d.pointer_count() > 0) or (d.nnz > 0 and d.indices == 0):
+    if structure and ((d.pointers == 0 and d.pointer_count() > 0) or (d.nnz > 0 and d.indices == 0)):
         raise Error("TypeError: mojolearn core C API: a sparse X names its pointers and indices arrays (NULL given)")
     return d^
 
@@ -679,7 +692,7 @@ def sparse_same_open(x: SparseDesc, held: SparseCsr32, dst_address: Int, est: St
     if dst_address == 0:
         raise Error("TypeError: mojolearn core C API: " + est + " of a sparse X returns a sparse matrix with the "
             + "structure of X: pass a mojolearn_sparse dst (MOJOLEARN_LAYOUT_SPARSE) whose data holds nnz values")
-    var dst = sparse_desc_read(dst_address, x.rows, x.cols, est)
+    var dst = sparse_dst_desc_read(dst_address, x.rows, x.cols, est)
     if dst.layout != x.layout or dst.nnz != x.nnz:
         raise Error("ValueError: mojolearn core C API: " + est + "'s sparse result has the layout and the "
             + String(x.nnz) + " stored entries of X (the dst descriptor says layout " + String(dst.layout) + ", "
@@ -745,7 +758,7 @@ def sparse_same_close(x: SparseDesc, held: SparseCsr32, dst_address: Int, view: 
     """After the member wrote `view` (`sparse_same_open`): the values into the caller's dst in X's order and the
     dst's dtype (nothing when the member wrote the caller's float32 data itself), then X's structure into the dst's
     pointers and indices when it names them (their dtypes and base as the dst says). Once per call."""
-    var dst = sparse_desc_read(dst_address, x.rows, x.cols, est)
+    var dst = sparse_dst_desc_read(dst_address, x.rows, x.cols, est)
     if view.data != dst.data:
         var pos = Int(held.pos.unsafe_ptr()) if held.positions() else 0
         if dst.data_dtype == MEMBER_F64:
