@@ -577,6 +577,9 @@ def param_plan(p):
         "bytes": bool(p.get("bytes")),
         "tuple_texts": tuple_texts(p),
         "tuple_items_given": bool(p.get("tuple_items")),
+        # lane parity-wiring (round 2): an array param the core keeps as a named value (INTEGERS / ARRAY / TEXTS, as
+        # the language's list holds it: ints exact, numbers, texts); every runtime's value encoder sends it as such
+        "named_value": bool(p.get("named_value")),
     })
 
 

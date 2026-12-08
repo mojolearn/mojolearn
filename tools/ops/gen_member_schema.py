@@ -580,6 +580,9 @@ PARAM_KEYS = {
     # lane parity-wiring (G14 W11): an enum's text that is no spelling packs this int code (the member refuses it in its
     # words, after the checks Python ran first: FineGray / CauseSpecificCox ties after the subjects)
     "unknown_code",
+    # lane parity-wiring (round 2; parity-large-a W-d): an "array" param with no pack, kept as the state's named value
+    # (INTEGERS / ARRAY / TEXTS: every adapter's value encoder sends a list of ints, numbers or texts as such)
+    "named_value",
     } | {
     # pass 3 (C_LIBRARY_PASS3_SPEC.md 3.3, C46-C51): each allowed on its own reading only (READING_KEYS)
     k for keys in READING_KEYS.values() for k in keys}
@@ -1544,7 +1547,13 @@ def check_param(e, p, j, where, ctx):
         problem(where, "dict_keys is labels / text")
     if "dict_keys" in p and not accepts(p, "dict"):
         problem(where, "dict_keys belongs to a param taking a dict")
-    if t == "array" and not (kinds and set(kinds) <= {"matrix_words", "aux", "address"}):
+    if t == "array" and p.get("named_value") is True:
+        # lane parity-wiring (round 2; parity-large-a W-d): THE NAMED-VALUE ARRAY: no pack; the value stays the state's
+        # named value (INTEGERS, ARRAY / NUMBERS, or TEXTS), read by the core at its stage as partial_fit's classes= is
+        # (core/member_partial_classes.mojo `member_labels_given_order`: MultiLabelBinarizer classes)
+        if kinds:
+            problem(where, "a named_value array param packs nothing (the core reads the named value)")
+    elif t == "array" and not (kinds and set(kinds) <= {"matrix_words", "aux", "address"}):
         # ("address": a function param's array lent by address, SCHEMA_PACK_AUX: lane RECONCILE)
         problem(where, "an array param packs matrix_words or aux (C5), a function's array param address")
     for key in ("truncate", "nan_refused", "float32", "integral_only", "text_of_any", "int_code", "truthy_otherwise",
@@ -5427,7 +5436,7 @@ def manifest_param(p, keyword_only):
         entry["python_pending"] = True
     if p.get("python_hidden"):
         entry["python_hidden"] = True  # genfix round 3: the adapter sends the default; Python shows no such argument
-    for key in ("callable_by_name", "type_as_name", "tree_value"):
+    for key in ("callable_by_name", "type_as_name", "tree_value", "named_value"):
         if p.get(key) is True:
             entry[key] = True  # lane parity-wiring: a function / a class given, sent as the text of its name
     if "c_added" in p:

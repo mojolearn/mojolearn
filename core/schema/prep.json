@@ -1403,7 +1403,7 @@
           "doc": "Must be False; True raises ``NotImplementedError``."
         },
         {
-          "name": "classes", "type": "array", "default": null,
+          "name": "classes", "type": "array", "default": null, "named_value": true,
           "note": "lane parity-large-a (G06): not packed; the core's door reads the state's named value at every fit (core/member_partial_classes.mojo `member_labels_given_order`, partial_fit's classes= reading: INTEGERS, ARRAY / NUMBERS, or TEXT joined by \\x1f): classes_ is the list as given (origin/main `_mlb_fit` :1461-1464), y coded against it, a label not in it ignored.",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "array|None",
