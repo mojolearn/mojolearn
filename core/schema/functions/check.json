@@ -1,7 +1,7 @@
 {
   "module": "",
   "source": "lane misc-b (2026-12-07; Andrew: everything behind the C interface; brief: the RUN group, check through C included): mojolearn.check (bindings/mojolearn/_verify_check.py check, bindings/mojolearn/_check_both.py check_estimator) as ONE core body for every adapter, core/check_entry.mojo, routed by core/function_rows_misc_b.mojo (table mojolearn.check.v1). Spec decision (s) put the driver in the adapter templates until the core loads its sibling library (Q5); the core now does: this library answers, the other column's library is opened by path and answers through its own C ABI, the one verdict body (core/runtime_fn_entry.mojo runtime_check_verdict_of) compares.",
-  "note": "The answer is ONE JSON text (Python's dict: format, ran, estimator, method, form, fitted_here, sides {gpu, cpu} each with side, wall_s, digest, outputs, activity, version, mode, column; verdict), U8 with the json marker, as the runtime functions. library is C-only: the other column's library by path (None: the CPU column's libmojolearn_core in $MOJOLEARN_LIB_DIR). fit_both is refused in words (misc-b-RESULT.md).",
+  "note": "The answer is ONE JSON text (Python's dict: format, ran, estimator, method, form, fitted_here, sides {gpu, cpu} each with side, wall_s, digest, outputs, activity, version, mode, column; verdict), U8 with the json marker, as the runtime functions. library is C-only: the other column's library by path (None: the CPU column's libmojolearn_core in $MOJOLEARN_LIB_DIR). fit_both is served (lane misc-b2: core/check_entry.mojo `_fit_both_twin`; it was refused in words in misc-b-RESULT.md).",
   "functions": [
     {
       "name": "check", "python": "mojolearn.check",
@@ -71,9 +71,9 @@
          "stage": "construct", "value": "str|None", "doc": "Which rows method answers for. Default: 'test' when there are test rows, else 'train'."},
         {"name": "score", "type": "truthy", "default": false, "pack": {"int": 20}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also hash the model's score on the same rows."},
         {"name": "digest", "type": "truthy", "default": true, "pack": {"int": 21}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Hash the fitted model's digest_."},
-        {"name": "parameters", "type": "ignored", "default": null, "json_text": true,
+        {"name": "parameters", "type": "ignored", "default": false, "json_text": true,
          "kind_texts": ["TypeError: recipe: parameters is True, False or a list of names", "TypeError: recipe: parameters is True, False or a list of names", "", "TypeError: recipe: parameters is True, False or a list of names", "", "TypeError: recipe: parameters is True, False or a list of names", "TypeError: recipe: parameters is True, False or a list of names", "TypeError: recipe: parameters is True, False or a list of names"],
-         "stage": "construct", "value": "bool|list|None", "doc": "Compare the fitted parameters array by array: True for every one, or a list of names (None and False: no)."},
+         "stage": "construct", "value": "bool|list|None", "doc": "Compare the fitted parameters array by array: True for every one, or a list of names (None and False: no).", "note": "parity-main G16: default False, Python's (origin/main python/mojolearn/_verify_recipe.py:394 `parameters=False`); the core reads the JSON false as no (core/recipe_entry.mojo:416)."},
         {"name": "path", "type": "ignored", "default": null,
          "kind_texts": ["TypeError: recipe: path is a str or None", "TypeError: recipe: path is a str or None", "TypeError: recipe: path is a str or None", "", "", "TypeError: recipe: path is a str or None", "TypeError: recipe: path is a str or None", "TypeError: recipe: path is a str or None"],
          "stage": "construct", "value": "str|None", "doc": "Write the recipe there as JSON (and the data beside it, as <name>.data.npz)."}
