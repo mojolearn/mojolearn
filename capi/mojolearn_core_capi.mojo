@@ -119,7 +119,10 @@ from core.member_route_resolve import (
 )
 from core.member_state_table import (
     MemberStatePtr, member_state_mint, member_state_at, member_state_find, MEMBER_STATE_LIBRARY,
+    member_state_keep_owned,  # lane wiring-core: a construction owns the folds splitter its FOLD_PAIRS value made
 )
+# lane wiring-core (parity-wiring's W6 defect): a kept RESULT owns the folds splitters its call made
+from core.result_store import result_hold_states, result_release_states
 from core.member_route_rule import (
     MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, MEMBER_ROUTE_DEVICE_DEFAULT,
     MEMBER_ROUTE_MODE_DEFAULT, member_route_devices_mask, member_route_modes_mask,
@@ -1117,12 +1120,16 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
     """The call of a method by its keywords (body: `_call_named_body`, shared with mojolearn_estimator_new_with_block's
     delivering calls; interface version 14, lane core-state W-CS1)."""
     var minted = List[Int]()  # interface version 14: param groups the core lifted for this call (none: no heap)
+    var folds_made = List[Int]()  # lane wiring-core: the folds splitters a FOLD_PAIRS keyword made (none: no heap)
     var rc = _call_named_body(family, state, op, x, rows, cols, x_dtype, y, y_rows, y_cols, y_dtype, weights,
                               weights_len, weights_dtype, n_keywords, keywords, kinds, numbers, integers, texts, tuples,
                               handles, n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, n_dst, dsts,
-                              dst_ranks, dst_shapes, dst_dtypes, flags, value, result, minted)
+                              dst_ranks, dst_shapes, dst_dtypes, flags, value, result, minted, folds_made)
     if len(minted) > 0:
         member_host_free_minted(minted)  # after the call that read them, on every path
+    # lane wiring-core (parity-wiring's W6 defect: they were never freed on this path): owned by the kept RESULT, or
+    # freed now; one length test for a call given no folds
+    _made_after_call(folds_made, rc, result)
     return rc
 
 
@@ -1288,7 +1295,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                      integers: Int, texts: Int, tuples: Int, handles: Int, n_arrays: Int, array_keys: Int,
                      arrays: Int, ranks: Int, shapes: Int, array_dtypes: Int, n_dst: Int, dsts: Int,
                      dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int, flags: Int, value: Int,
-                     result: Int, mut minted: List[Int]) -> Int:
+                     result: Int, mut minted: List[Int], mut folds_made: List[Int]) -> Int:
     """ABI 9 (docs/plans/C_LIBRARY_PASS3_SPEC.md 2.6, docs/plans/C_LIBRARY_NN_SURFACE.md 6.3): `mojolearn_member_call`
     with the method's KEYWORDS (named, or positional in the method's order when `keywords` is NULL; ESTIMATOR values
     through `handles`), its OUTPUTS as a dst block (output 0 the call's dst, output 1 its second output: at most two,
@@ -1412,6 +1419,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                              "mojolearn_member_call_named")
         if named.refusal.byte_length() > 0:
             return _named_refusal(named)
+        swap(folds_made, named.made)  # lane wiring-core: the caller gives them to the kept RESULT or frees them
         # interface version 14 (lane core-admission W-ADM8): the reserved "feature_names_in" keyword taken out (one
         # compare per keyword; nothing for a call without keywords)
         var feature_names = List[String]()
@@ -2301,6 +2309,58 @@ def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
 def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int,
              takes_handles: Bool, order: List[String], what: String, lends: Bool = False,
              f32_lends: Bool = False, folds_raw: Bool = False) -> _Named:
+    """`_c_named_into`, with the `_IterableCV` states its FOLD_PAIRS values made: on a refusal (any value after the
+    folds, not only the folds' own) they are freed here, once; otherwise they ride in `made` to the call's owner, which
+    gives them to what keeps them (lane wiring-core, parity-wiring's W6 defect: a refusal after the folds leaked them)."""
+    var made_states = List[Int]()
+    var decoded = _c_named_into(n, keys, kinds, numbers, integers, texts, tuples, handles, takes_handles, order, what,
+                                lends, f32_lends, folds_raw, made_states)
+    if decoded.refusal.byte_length() > 0:
+        for k in range(len(made_states)):  # small-loop(the states this decoding made: none or one)
+            _free_made(made_states[k])
+        return decoded^
+    decoded.made = made_states^
+    return decoded^
+
+
+def _made_owned_by_state(state: Int, made: List[Int]) raises:
+    """Lane wiring-core (parity-wiring's W6 defect): the `_IterableCV` states a construction's or set_params' FOLD_PAIRS
+    value made are HELD AND OWNED by the state that keeps the value (core/member_state_table.mojo
+    `member_state_keep_owned`): freed with it, exactly once. A refusal frees the ones not yet owned and raises. Once per
+    construction / set_params given folds (none: not called)."""
+    var k = 0
+    try:
+        while k < len(made):  # small-loop(the states one decoding made: none or one)
+            member_state_keep_owned(state, made[k])
+            k += 1
+    except error:
+        while k < len(made):  # small-loop(the states not yet owned)
+            _free_made(made[k])
+            k += 1
+        raise error^
+
+
+def _made_after_call(made: List[Int], rc: Int, result: Int):
+    """Lane wiring-core (parity-wiring's W6 defect): the `_IterableCV` states a call's FOLD_PAIRS value made, after the
+    call: OWNED by the RESULT the call kept (it may name them: check_cv answers its splitter), freed at
+    mojolearn_result_free; freed now when the call kept none or was refused. Exactly once either way; never raises."""
+    if len(made) == 0:
+        return
+    if (rc == CAPI_OK or rc == CAPI_NOTICED) and result != 0:
+        var kept = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=result)[])
+        if kept != 0:
+            try:
+                result_hold_states(kept, made)
+                return
+            except:
+                pass  # (a result that is not live cannot own them: freed below)
+    for k in range(len(made)):  # small-loop(the states one call made: none or one)
+        _free_made(made[k])
+
+
+def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int,
+                  takes_handles: Bool, order: List[String], what: String, lends: Bool, f32_lends: Bool,
+                  folds_raw: Bool, mut made_states: List[Int]) -> _Named:
     """The caller's n named values from the C arrays (mojolearn_estimator_new_named's parameters, a fit's keywords:
     ABI 6; a call's keywords and a function's values: ABI 9), each copied once: (kinds[i], numbers[i], integers[i],
     texts[i], tuples[i], handles[i]). Arguments the library refuses come back as `refusal` (the caller returns them as
@@ -2332,7 +2392,7 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
     var integer_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)
     var named = List[String](capacity=n)
     var values = List[SchemaValue](capacity=n)
-    var made_states = List[Int]()  # (W6) the `_IterableCV` states FOLD_PAIRS values made
+    # (W6) `made_states`: the `_IterableCV` states FOLD_PAIRS values made (the caller `_c_named` frees them on a refusal)
     for i in range(n):  # small-loop(the caller's named values, once per construction or fit)
         if keys != 0:
             named.append(_c_text(key_words[i]))
@@ -2456,9 +2516,7 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
                 cv_value.nested = cv_nested^
                 values.append(cv_value^)
             except error:
-                for k in range(len(made_states)):  # small-loop(the states this decoding made)
-                    _free_made(made_states[k])
-                return _Named.refused_whole(String(error))
+                return _Named.refused_whole(String(error))  # `_c_named` frees the states made so far, once
             continue
         if kind == SCHEMA_VALUE_ESTIMATOR or kind == SCHEMA_VALUE_ESTIMATOR_LIST or kind == CAPI_VALUE_TENSORS:
             if not takes_handles:
@@ -2686,9 +2744,7 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
             values.append(SchemaValue(kind, 0.0, integer_words[i], text^))
         else:
             values.append(SchemaValue(kind, number_words[i], text^))
-    var decoded = _Named(named^, values^)
-    decoded.made = made_states^
-    return decoded^
+    return _Named(named^, values^)
 
 
 # MOVED TO CORE (decision (r), lane W2-CAPI 2026-12-06; a move, not an experiment): `_meta_new_named` (a META estimator
@@ -2733,7 +2789,23 @@ def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers:
         # fit-stage values kept (audit-p3-n-mixbayes R1-H) and a lent specification is marked (audit-p3-n-seqss SN2
         # (c)). Lane VERIFY-COVER: these steps moved, unchanged, to core/member_state_ops.mojo `member_state_new_named`
         # (the core verify makes its lanes' states, nested ones included, by it: one copy of the C construction)
-        var handle = member_state_new_named(index, given.keys, given.values)
+        var handle = 0
+        try:
+            handle = member_state_new_named(index, given.keys, given.values)
+        except error:
+            _free_made_all(given)  # (lane wiring-core) a refused construction: its folds splitter goes now, once
+            raise error^
+        if len(given.made) > 0:
+            # lane wiring-core (parity-wiring's W6 defect: it lived until the process ended): the folds splitter a
+            # FOLD_PAIRS value made is owned by the state that keeps it, freed with it; one length test otherwise
+            try:
+                _made_owned_by_state(handle, given.made)
+            except error:
+                try:
+                    _free(e.family, handle)
+                except:
+                    pass
+                raise error^
         _put(family, e.family)
         _put(state, handle)
         return CAPI_OK
@@ -2785,6 +2857,8 @@ def mojolearn_estimator_new_with_block(name: Int, n: Int, keys: Int, kinds: Int,
         # class; a dict delivery only when a block is given
         var named_index = _estimator_index(name)
         var steps = member_construct_steps(named_index, index, n_arrays > 0)
+        # lane wiring-core: these delivering calls pass no keywords, so no FOLD_PAIRS value makes a splitter here
+        var no_folds = List[Int]()
         for k in range(len(steps)):  # driver-loop: over the methods the construction delivers its block to (one or two)
             ref m = e.methods[steps[k]]
             var minted = List[Int]()
@@ -2795,7 +2869,7 @@ def mojolearn_estimator_new_with_block(name: Int, n: Int, keys: Int, kinds: Int,
                                   0, 0, 0, 0, 0, 0, 0, 0,  # n_keywords, keywords, kinds, numbers, integers, texts, tuples, handles
                                   n_arrays, array_keys, arrays, ranks, shapes, array_dtypes,
                                   0, 0, 0, 0, 0,  # n_dst, dsts, dst_ranks, dst_shapes, dst_dtypes
-                                  m.query + 1, 0, 0, minted)  # flags (the method's query + 1), value, result
+                                  m.query + 1, 0, 0, minted, no_folds)  # flags (the method's query + 1), value, result
             if len(minted) > 0:
                 member_host_free_minted(minted)
             if rc != CAPI_OK:
@@ -2819,7 +2893,7 @@ def mojolearn_estimator_new_with_block(name: Int, n: Int, keys: Int, kinds: Int,
                                       0, 0, 0, 0, 0, 0, 0, 0,  # the keywords' eight words
                                       n_arrays, array_keys, arrays, ranks, shapes, array_dtypes,
                                       0, 0, 0, 0, 0,  # no dst block
-                                      e.methods[f].fit_output, 0, 0, minted)  # flags (the fit_output), value, result
+                                      e.methods[f].fit_output, 0, 0, minted, no_folds)  # flags (fit_output), value, result
                 if len(minted) > 0:
                     member_host_free_minted(minted)
         if rc != CAPI_OK:
@@ -3400,9 +3474,17 @@ def mojolearn_estimator_set_params(state: Int, n: Int, keys: Int, kinds: Int, nu
         # lane wire6: a conformal class / explainer holds the caller's estimators its new values name (two compares
         # for every other family)
         member_state_hold_callers(entry)
-        return CAPI_OK
     except error:
+        _free_made_all(given)  # (lane wiring-core) a refused set_params: nothing names its folds splitter
         return _refused(String(error))
+    if len(given.made) > 0:
+        # lane wiring-core (parity-wiring's W6 defect: it lived until the process ended): the new cv's folds splitter
+        # is owned by the state, freed with it (one length test for every other set_params)
+        try:
+            _made_owned_by_state(state, given.made)
+        except error:
+            return _refused(String(error))
+    return CAPI_OK
 
 
 # ---- interface version 14 (lane core-params W4, applied by lane wire5-core): get_params(deep) keys, a framework's
@@ -3458,10 +3540,22 @@ def mojolearn_estimator_new_framework(framework: Int, model: Int, mode: Int, n: 
                                                given.values)
         var made_family = made.plan.family
         var handle = _mint(made^)
+        if len(given.made) > 0:
+            # lane wiring-core (parity-wiring's W6 defect): owned by the made state, freed with it
+            try:
+                _made_owned_by_state(handle, given.made)
+            except error:
+                try:
+                    _free(made_family, handle)  # the ones it owned go with it; the helper freed the rest
+                except:
+                    pass
+                given.made.clear()
+                raise error^
         _put(family, made_family)
         _put(state, handle)
         return CAPI_OK
     except error:
+        _free_made_all(given)  # (lane wiring-core) a refusal before the ownership: the splitter goes, once
         return _refused(String(error))
 
 
@@ -3485,13 +3579,16 @@ def mojolearn_estimator_method_for(state: Int, method: Int, n: Int, keys: Int, k
                 + "was made by mojolearn_member_new, not by name")
         ref e = schema_estimator_ref(entry[].record.index)[]
         if method < 0 or method >= len(e.methods):
+            _free_made_all(given)
             return _arguments("mojolearn_estimator_method_for: method " + String(method) + " is not in 0 .. "
                 + String(len(e.methods) - 1))
         ref m = e.methods[method]
         _put(chosen, member_call_flag_choice(e, method, m.flag_names, m.flag_methods, m.flag_exclusive, given.keys,
                                              given.values))
+        _free_made_all(given)  # (lane wiring-core) a choice keeps nothing: a folds splitter goes now (none: no work)
         return CAPI_OK
     except error:
+        _free_made_all(given)
         return _refused(String(error))
 
 
@@ -3684,8 +3781,16 @@ def mojolearn_estimator_grid(state: Int, grid: Int, key: Int, n: Int, kinds: Int
                              "mojolearn_estimator_grid")
         if given.refusal.byte_length() > 0:
             return _named_refusal(given)
-        var entry = _entry_here(state, "mojolearn_estimator_grid")
-        member_host_grid(entry[].record, grid, wanted, given.values)
+        try:
+            var entry = _entry_here(state, "mojolearn_estimator_grid")
+            member_host_grid(entry[].record, grid, wanted, given.values)
+        except error:
+            _free_made_all(given)  # (lane wiring-core) a refused entry: nothing names its folds splitters
+            raise error^
+        if len(given.made) > 0:
+            # lane wiring-core (parity-wiring's W6 defect): a candidate cv's folds splitter is kept by the search's
+            # record: owned by its state, freed with it (one length test otherwise)
+            _made_owned_by_state(state, given.made)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -4008,8 +4113,13 @@ def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, num
                              "mojolearn_function_outputs")
         if named.refusal.byte_length() > 0:
             return _named_refusal(named)
-        var given = _c_views(n_arrays, array_keys, 0, ranks, shapes, 0, "mojolearn_function_outputs array")
-        var sizes = function_sizes(function, named.keys, named.values, given.keys, given.views)
+        var sizes = List[Int]()
+        try:
+            var given = _c_views(n_arrays, array_keys, 0, ranks, shapes, 0, "mojolearn_function_outputs array")
+            sizes = function_sizes(function, named.keys, named.values, given.keys, given.views)
+        except error:
+            _free_made_all(named)  # (lane wiring-core) a refused sizing frees its folds splitter too (it leaked)
+            raise error^
         _free_made_all(named)  # (W6) the sizing call's folds splitter, read
         var r = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_ranks)
         var s = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_shapes)
@@ -4046,12 +4156,20 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
                              "mojolearn_function_call")
         if named.refusal.byte_length() > 0:
             return _named_refusal(named)
-        var given = _c_views(n_arrays, array_keys, arrays, ranks, shapes, dtypes, "mojolearn_function_call array")
-        var outs = _c_views(n_dst, 0, dsts, dst_ranks, dst_shapes, dst_dtypes, "mojolearn_function_call dst")
-        var handle = function_run(function, named.keys, named.values, given.keys, given.views, outs.views, values,
+        var handle = 0
+        try:
+            var given = _c_views(n_arrays, array_keys, arrays, ranks, shapes, dtypes, "mojolearn_function_call array")
+            var outs = _c_views(n_dst, 0, dsts, dst_ranks, dst_shapes, dst_dtypes, "mojolearn_function_call dst")
+            handle = function_run(function, named.keys, named.values, given.keys, given.views, outs.views, values,
                                   n_values)
+        except error:
+            _free_made_all(named)  # (lane wiring-core) a refused call frees its folds splitter too (it leaked)
+            raise error^
         if result != 0:
-            _put(result, handle)  # (W6) a RESULT may name a folds splitter (check_cv answers it): it lives on
+            _put(result, handle)
+            # lane wiring-core (parity-wiring's W6 defect: it lived until the process ended): a RESULT may name the
+            # folds splitter (check_cv answers it): the RESULT owns it, freed with it at mojolearn_result_free
+            _made_after_call(named.made, CAPI_OK, result)
         else:
             result_release(handle)  # the caller asked for no result: nothing kept
             _free_made_all(named)  # (W6) nothing names the folds splitter now
@@ -4155,7 +4273,11 @@ def mojolearn_result_notice(result: Int, index: Int, category: Int, buf: Int, ca
 
 @export
 def mojolearn_result_free(result: Int) abi("C") -> Int:
-    result_release(result)
+    # lane wiring-core (parity-wiring's W6 defect): the folds splitters the result owned go with it, exactly once (the
+    # release hands them back once); none for every other result: one empty list
+    var owned = result_release_states(result)
+    for k in range(len(owned)):  # small-loop(the states one result owns: none or one)
+        _free_made(owned[k])
     return CAPI_OK
 
 
