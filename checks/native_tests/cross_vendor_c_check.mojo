@@ -65,7 +65,11 @@ def _entry(operation: Int, a: List[Int], q: List[Int]) raises -> Int:
     if status != 0:
         var bytes = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=Int(said.unsafe_ptr())),
                          length=len(said))
-        raise Error(String(from_utf8=bytes))
+        var text = String(from_utf8=bytes)
+        # lane native-fix (2026-12-08): `said` named after the String is built from its bytes (freed at its last
+        # named use: 'Cannot construct a String from invalid UTF-8 data' at de88929710)
+        _ = len(said)
+        raise Error(text)
     return result[0]
 
 
@@ -252,12 +256,25 @@ def _feed_case() raises:
     var batches = List[Int32](length=12, fill=Int32(0))
     for i in range(12):  # small-loop(the fixture's words)
         batches[i] = Int32(i)
-    var shape: List[Int64] = [Int64(4), 2, 2, 1, 3, 0, 0, 0, 0]
-    var table: List[Int64] = [Int64(1), Int64(Int(batches.unsafe_ptr())), 0, Int64(MEMBER_I32), Int64(Int(shape.unsafe_ptr()))]
+    # the method's ARRAY BLOCK (core/member_abi.mojo `arrays .. array_dtypes`): lane wire-core 0488ecc8d0
+    # (docs/plans/WIRE_WAVE1_CONTRACT.md A2) moved the members onto lane NN1's one form on purpose; the old
+    # [count, address, 0, dtype, shape] table this case gave is read by no member (lane native-fix, 2026-12-08)
+    var shape: List[Int64] = [Int64(2), 2, 1, 3]
+    var addresses: List[Int] = [Int(batches.unsafe_ptr())]
+    var ranks: List[Int64] = [Int64(4)]
+    var shapes: List[Int] = [Int(shape.unsafe_ptr())]
+    var dtypes: List[Int64] = [Int64(MEMBER_I32)]
     var fit = MemberCall(DeviceRoute(0), state)
-    fit.arrays = Int(table.unsafe_ptr())
+    fit.arrays = Int(addresses.unsafe_ptr())
+    fit.array_count = 1
+    fit.array_ranks = Int(ranks.unsafe_ptr())
+    fit.array_shapes = Int(shapes.unsafe_ptr())
+    fit.array_dtypes = Int(dtypes.unsafe_ptr())
     _member(MEMBER_OP_FIT, fit)
-    _ = len(table)
+    _ = len(addresses)
+    _ = len(ranks)
+    _ = len(shapes)
+    _ = len(dtypes)
     _ = len(shape)
     _ = len(batches)
     for shard in range(2):  # small-loop(two shards)
@@ -296,6 +313,7 @@ def _log_case() raises:
     var bytes = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=Int(line.unsafe_ptr())),
                      length=len(line))
     var got = String(from_utf8=bytes)
+    _ = len(line)  # lane native-fix: the line outlives the String read from its bytes (garbled at de88929710)
     var want = String("{\"losses\":[0.5,1.25],\"protocol\":\"gathered\",\"state\":\"aa\",\"step\":7,\"timing\":")
     want += "{\"apply_sent\":0.125,\"step_seconds\":0.25},\"total_sha256\":\"bb\",\"vendors\":{\"w1\":\"hip\","
     want += "\"w2\":\"cuda\"},\"workers\":{\"w1\":\"aa\",\"w2\":\"aa\"}}\n"
