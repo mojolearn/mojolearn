@@ -1251,7 +1251,8 @@ def test_pass3_r_functions_and_constants():
     text = "\n".join(r_template.functions_r(FN_MANIFEST))
     for want in ('metrics <- new.env(parent = emptyenv())', 'fft_fns <- new.env(parent = emptyenv())',
                  'metrics$beta <- function(y_true, w = NULL, ..., p = 2.0) .ml_function_call("metrics.beta", '
-                 'list(y_true = y_true, w = w), list(p = p), list(...))',
+                 # (lane adapters-cost, 2026-12-08: R sends only the values the caller gave; the core owns defaults)
+                 'list(y_true = y_true, w = w), list(p = p)[c(!missing(p))], list(...))',
                  'digest <- function(...) .ml_function_call("digest", list(), list(), list(...))',
                  'astro$GM_EARTH <- 398600441800000.0  # G.', 'linalg_fast$EPILOGUES <- list(list(NULL, 0L), '
                  'list("bias", 1L))', 'models_config$POSITION_CEILING <- 8192L  # P.',
