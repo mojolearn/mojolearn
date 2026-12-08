@@ -1070,45 +1070,68 @@ def verify_env(as_json: Bool) raises -> String:
     return _answer(lines, EXIT_VERIFIED, text)
 
 
-def _lane_input_digest(k: Int) raises -> String:
-    """Lane k's input bytes, rebuilt from the table and hashed: an estimator lane's fixture (its X, y and class codes;
-    its text bytes and lengths), a function lane's arrays (their keys, dtypes, extents and bytes), and every call's
-    and make's given arrays (a ramp array as its rule and shape)."""
+def _put_text(mut out: List[UInt8], text: String):
+    var view = text.as_bytes()
+    for i in range(len(view)):  # small-loop(one header line's bytes)
+        out.append(view[i])
+
+
+def _put_bytes(mut out: List[UInt8], address: Int, n: Int):
+    var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
+    for i in range(n):  # small-loop(one light input array's bytes)
+        out.append(src[i])
+
+
+def lane_input_bytes(k: Int) raises -> List[UInt8]:
+    """Lane k's INPUT BYTES, rebuilt from the verify table in one canonical stream (check-fixture hashes it, a
+    conformance bundle ships it): a header line per part, then its little-endian bytes. An estimator lane's fixture (X,
+    y and class codes as float32 / int32; a text fixture's bytes and int64 lengths), a function lane's arrays (key,
+    dtype, int64 extents, bytes), every call's and make's given arrays (a ramp array as its rule word and shape: the
+    core fills it), the lane's files."""
     var lane = verify_lane(k)
-    var h = Sha256()
-    h.update_text(lane.name + "\n")
+    var out = List[UInt8]()
+    _put_text(out, lane.name + "\n")
     if lane.kind != VERIFY_KIND_FUNCTION:
         var fx = verify_fixture(lane.fixture)
-        h.update_text(String("fixture ") + fx.name + " " + String(fx.rows) + "x" + String(fx.cols) + "\n")
-        h.update(Int(fx.x.unsafe_ptr()), 4 * len(fx.x))
-        h.update(Int(fx.y.unsafe_ptr()), 4 * len(fx.y))
-        h.update(Int(fx.codes.unsafe_ptr()), 4 * len(fx.codes))
-        h.update(Int(fx.bytes.unsafe_ptr()), len(fx.bytes))
-        h.update(Int(fx.lengths.unsafe_ptr()), 8 * len(fx.lengths))
+        _put_text(out, String("fixture ") + fx.name + " " + String(fx.rows) + "x" + String(fx.cols) + "\n")
+        _put_bytes(out, Int(fx.x.unsafe_ptr()), 4 * len(fx.x))
+        _put_bytes(out, Int(fx.y.unsafe_ptr()), 4 * len(fx.y))
+        _put_bytes(out, Int(fx.codes.unsafe_ptr()), 4 * len(fx.codes))
+        _put_bytes(out, Int(fx.bytes.unsafe_ptr()), len(fx.bytes))
+        _put_bytes(out, Int(fx.lengths.unsafe_ptr()), 8 * len(fx.lengths))
         _ = len(fx.x)
         _ = len(fx.y)
         _ = len(fx.codes)
         _ = len(fx.bytes)
         _ = len(fx.lengths)
     for j in range(len(lane.arrays)):  # small-loop(the lane's arrays)
-        h.update_text(String("array ") + lane.arrays[j].key + " " + String(lane.arrays[j].dtype) + "\n")
-        h.update(Int(lane.arrays[j].shape.unsafe_ptr()), 8 * len(lane.arrays[j].shape))
-        h.update(Int(lane.arrays[j].bytes.unsafe_ptr()), len(lane.arrays[j].bytes))
+        ref a = lane.arrays[j]
+        _put_text(out, String("array ") + a.key + " " + String(a.dtype) + "\n")
+        _put_bytes(out, Int(a.shape.unsafe_ptr()), 8 * len(a.shape))
+        _put_bytes(out, Int(a.bytes.unsafe_ptr()), len(a.bytes))
     for c in range(len(lane.calls)):  # small-loop(the lane's calls)
         for j in range(len(lane.calls[c].arrays)):  # small-loop(one call's arrays)
             ref a = lane.calls[c].arrays[j]
-            h.update_text(String("call ") + String(c) + " " + a.key + " " + String(a.dtype) + "\n")
-            h.update(Int(a.shape.unsafe_ptr()), 8 * len(a.shape))
-            h.update(Int(a.bytes.unsafe_ptr()), len(a.bytes))
+            _put_text(out, String("call ") + String(c) + " " + a.key + " " + String(a.dtype) + "\n")
+            _put_bytes(out, Int(a.shape.unsafe_ptr()), 8 * len(a.shape))
+            _put_bytes(out, Int(a.bytes.unsafe_ptr()), len(a.bytes))
     for m in range(len(lane.makes)):  # small-loop(the lane's makes)
         for j in range(len(lane.makes[m].fit_arrays)):  # small-loop(one make's fit arrays)
             ref a = lane.makes[m].fit_arrays[j]
-            h.update_text(String("make ") + String(m) + " " + a.key + " " + String(a.dtype) + "\n")
-            h.update(Int(a.shape.unsafe_ptr()), 8 * len(a.shape))
-            h.update(Int(a.bytes.unsafe_ptr()), len(a.bytes))
+            _put_text(out, String("make ") + String(m) + " " + a.key + " " + String(a.dtype) + "\n")
+            _put_bytes(out, Int(a.shape.unsafe_ptr()), 8 * len(a.shape))
+            _put_bytes(out, Int(a.bytes.unsafe_ptr()), len(a.bytes))
     for f in range(len(lane.file_texts)):  # small-loop(the lane's files)
-        h.update_text(String("file ") + lane.file_names[f] + "\n" + lane.file_texts[f] + "\n")
+        _put_text(out, String("file ") + lane.file_names[f] + "\n" + lane.file_texts[f] + "\n")
     _ = len(lane.arrays)
+    return out^
+
+
+def _lane_input_digest(k: Int) raises -> String:
+    """Lane k's input bytes (`lane_input_bytes`) hashed."""
+    var bytes = lane_input_bytes(k)
+    var h = Sha256()
+    h.update_list(bytes)
     return h.hexdigest()
 
 
