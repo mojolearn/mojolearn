@@ -428,10 +428,10 @@
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
       "attributes": [
-        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Number of epochs run."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of epochs run."},
         {"name": "loss_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Loss of the last epoch."},
         {"name": "best_loss_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Lowest loss seen."},
-        {"name": "t_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Number of training samples seen."},
+        {"name": "t_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of training samples seen."},
         {"name": "loss_curve_", "block": "FAMILY+9", "shape": "[i]", "dtype": "F32", "note": "lane P3 M-MLPSEQ: the member's history block (training/mlp_member.mojo _BLOCK_HISTORY), as Python keeps loss_curve_: the fit's curve, then one loss more per continued partial_fit (block FAMILY+2 holds this call's losses only: the door appends them to its own list)", "doc": "Loss of every epoch."},
         {"name": "coefs_", "block": "FAMILY+16", "list": {"count_at": 8, "step": 2}, "note": "lane P3 M-MLPSEQ: item l is the member's view of layer l's weights (training/mlp_member.mojo _BLOCK_LAYERS + 2 l), n_in x n_out; the count is SCALARS[8], the weight-layer count", "shape": "[a,b]", "dtype": "F32", "doc": "Weight matrix of each layer, (n_in, n_out)."},
         {"name": "intercepts_", "block": "FAMILY+17", "list": {"count_at": 8, "step": 2}, "note": "lane P3 M-MLPSEQ: item l is the member's view of layer l's bias (_BLOCK_LAYERS + 2 l + 1), 1 x n_out", "shape": "[b]", "dtype": "F32", "doc": "Bias vector of each layer."},
@@ -868,10 +868,10 @@
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Sorted class labels."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Number of epochs run."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of epochs run."},
         {"name": "loss_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Loss of the last epoch."},
         {"name": "best_loss_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Lowest loss seen."},
-        {"name": "t_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Number of training samples seen."},
+        {"name": "t_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of training samples seen."},
         {"name": "loss_curve_", "block": "FAMILY+9", "shape": "[i]", "dtype": "F32", "note": "lane P3 M-MLPSEQ: the member's history block (training/mlp_member.mojo _BLOCK_HISTORY), as Python keeps loss_curve_: the fit's curve, then one loss more per continued partial_fit (block FAMILY+2 holds this call's losses only: the door appends them to its own list)", "doc": "Loss of every epoch."},
         {"name": "coefs_", "block": "FAMILY+16", "list": {"count_at": 8, "step": 2}, "note": "lane P3 M-MLPSEQ: item l is the member's view of layer l's weights (training/mlp_member.mojo _BLOCK_LAYERS + 2 l), n_in x n_out; the count is SCALARS[8], the weight-layer count", "shape": "[a,b]", "dtype": "F32", "doc": "Weight matrix of each layer, (n_in, n_out)."},
         {"name": "intercepts_", "block": "FAMILY+17", "list": {"count_at": 8, "step": 2}, "note": "lane P3 M-MLPSEQ: item l is the member's view of layer l's bias (_BLOCK_LAYERS + 2 l + 1), 1 x n_out", "shape": "[b]", "dtype": "F32", "doc": "Bias vector of each layer."},
