@@ -160,6 +160,10 @@ struct SignalMemberSlot(Copyable, Movable, Defaultable):
     var recon: List[Float32]
     var recon_rows: Int
     var recon_cols: Int
+    # lane leftovers-a (care-trees-stats left item): the reconstruction IS `data` (reconstruct(update=True), or
+    # maxlevel 0): its block answers `data`'s words, `recon` stays empty (was a whole copy of the result into `data`, or
+    # of `data` into `recon`). Only a fit writes `data`, and a fit clears this with the reconstruction.
+    var recon_is_data: Bool
     var scalars: List[Float64]
     # lane wiring-rows (parity-main G12 W8): the last get_level's node paths as TEXT values (WP_BLOCK_LEVEL_PATHS) and
     # the last __getitem__'s path (WP_BLOCK_NODE_PATH), made at their export
@@ -201,6 +205,7 @@ struct SignalMemberSlot(Copyable, Movable, Defaultable):
         self.recon = List[Float32]()
         self.recon_rows = 0
         self.recon_cols = 0
+        self.recon_is_data = False
         self.scalars = List[Float64]()
         self.level_paths = List[UInt8]()
         self.node_path = List[UInt8]()
@@ -224,6 +229,7 @@ struct SignalMemberSlot(Copyable, Movable, Defaultable):
         self.recon = List[Float32]()
         self.recon_rows = 0
         self.recon_cols = 0
+        self.recon_is_data = False
         self.scalars = List[Float64]()
 
 
@@ -240,7 +246,7 @@ struct SignalMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[SignalMemberStore, "MojolearnSignalMemberStoreV2", 2]
+comptime _STORE = SharedSlot[SignalMemberStore, "MojolearnSignalMemberStoreV3", 3]  # V3: recon_is_data (leftovers-a)
 comptime _Slot = MutPointer[SignalMemberSlot, MutUntrackedOrigin]
 
 
@@ -669,7 +675,8 @@ def _wp_reconstruct(slot: _Slot, call: _Call) raises:
         update = _Words(unsafe_from_address=call[].params)[0] != 0.0
     var maxlevel = slot[].maxlevel
     if maxlevel == 0:
-        slot[].recon = slot[].data.copy()
+        slot[].recon = List[Float32]()
+        slot[].recon_is_data = True  # the data answered as it is (no copy)
         slot[].recon_rows = slot[].data_rows
         slot[].recon_cols = slot[].data_cols
         return
@@ -715,13 +722,18 @@ def _wp_reconstruct(slot: _Slot, call: _Call) raises:
     _ = len(scratch)  # read and written by the programs above: keep the buffers alive past the RUN
     _ = len(rec_lo)
     _ = len(rec_hi)
-    slot[].recon = recon^
     slot[].recon_rows = shape[0]
     slot[].recon_cols = shape[1]
     if update:
-        slot[].data = slot[].recon.copy()
+        # the result becomes the data and the reconstruction block answers it (one owner, no copy)
+        slot[].data = recon^
         slot[].data_rows = shape[0]
         slot[].data_cols = shape[1]
+        slot[].recon = List[Float32]()
+        slot[].recon_is_data = True
+    else:
+        slot[].recon = recon^
+        slot[].recon_is_data = False
 
 
 def _wp_export(slot: _Slot, call: _Call, block: Int) raises:
@@ -781,7 +793,8 @@ def _wp_export(slot: _Slot, call: _Call, block: Int) raises:
     elif block == WP_BLOCK_RECONSTRUCTION:
         if slot[].recon_rows <= 0:
             raise Error("ValueError: WaveletPacket: call reconstruct() first")
-        call[].dst = MemberMatrix(Int(slot[].recon.unsafe_ptr()), slot[].recon_rows, slot[].recon_cols, MEMBER_F32)
+        var words = Int(slot[].data.unsafe_ptr()) if slot[].recon_is_data else Int(slot[].recon.unsafe_ptr())
+        call[].dst = MemberMatrix(words, slot[].recon_rows, slot[].recon_cols, MEMBER_F32)
     else:
         raise Error("member ABI: a WaveletPacket member has no fitted block " + String(block))
 
