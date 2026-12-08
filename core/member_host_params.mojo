@@ -132,9 +132,12 @@ def member_host_named_state(index: Int, keys: List[String], values: List[SchemaV
     Lane core-params (rows 11, 18): first the values the core reads from a structured form: a value given to a
     "json_text" param made its JSON text (core/member_param_tree.mojo `member_param_json_texts`: the adapters'
     json.dumps), and a whole param_grid given as a TREE value taken out of the named values and given to the made state
-    (`member_host_grid_value`: the adapters' `_grids` entry loop). A construction with neither pays one pass over the
-    estimator's params (its json_text flags) and one compare per value."""
+    (`member_host_grid_value`: the adapters' `_grids` entry loop). CARE (lane wire5-core): an estimator with no such
+    param (the generator's `tree_params` False) pays one Bool test; one with one pays a pass over its params and one
+    compare per value."""
     ref e = schema_estimator_ref(index)[]
+    if not e.tree_params:
+        return _named_state(index, keys, values)
     var has_json = False
     for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per construction)
         if e.params[j].json_text:
@@ -652,11 +655,13 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
             nested.handle = word
         if p < len(given_values[at].nested):
             given_values[at].nested[p] = nested^
-    # the structured values the core reads (row 11: JSON text), and a whole grid (row 18) taken out of them
-    member_param_json_texts(schema, given_keys, given_values)
+    # the structured values the core reads (row 11: JSON text), and a whole grid (row 18) taken out of them (lane
+    # wire5-core CARE: only for an estimator with such a param, `tree_params`)
     var grid_keys = List[String]()
     var grid_values = List[SchemaValue]()
-    _take_grids(schema, given_keys, given_values, grid_keys, grid_values)
+    if schema.tree_params:
+        member_param_json_texts(schema, given_keys, given_values)
+        _take_grids(schema, given_keys, given_values, grid_keys, grid_values)
     var cv_given = False
     for i in range(len(given_keys)):  # small-loop(the given parameters)
         for j in range(len(schema.params)):  # small-loop(the estimator's parameters)

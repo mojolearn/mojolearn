@@ -112,17 +112,20 @@ def result_notices_append(mut fields: List[ResultArray], texts: List[String], ca
 #:   THE GRAMMAR  a field's name is its path, segments joined by "."; every path prefix is a container; a container is
 #:                a mapping unless listed below; a segment of decimal digits in a mapping is an INTEGER key (torch's
 #:                state[0]); a field of rank 0 is a scalar (a number), of rank >= 1 an array.
-#:   "nesting"         TEXT: the paths of every container or leaf whose form is not that default ("" the root)
-#:   "nesting_forms"   int64, one per path: RESULT_FORM_LIST (a list: its items the segments 0 .. count-1, in order),
+#:   "@nesting"        TEXT: the paths of every container or leaf whose form is not that default ("" the root)
+#:   "@nesting_forms"  int64, one per path: RESULT_FORM_LIST (a list: its items the segments 0 .. count-1, in order),
 #:                     RESULT_FORM_TUPLE (a tuple, the same items); for a LEAF (a rank-1 field) the field's elements as a
 #:                     list / tuple of numbers (torch's param_groups[g]['params'] list, its 'betas' pair)
-#:   "nesting_counts"  int64, one per path: a container's item count (explicit: an item with no field is still
+#:   "@nesting_counts" int64, one per path: a container's item count (explicit: an item with no field is still
 #:                     counted, empty); a leaf's element count
 #: A RESULT without these fields is all mappings and arrays (every other dotted RESULT, unchanged). The fields are
 #: written once per call that answers a nested value (a handful of paths), never inside a loop over data.
-comptime RESULT_NESTING = "nesting"
-comptime RESULT_NESTING_FORMS = "nesting_forms"
-comptime RESULT_NESTING_COUNTS = "nesting_counts"
+#: Lane wire5-core (interface version 14; WIRE_MOVE_CONTRACT.md A3): the three names start with "@", as every form field
+#: the core writes ("@form", "@handles", "@names": core/member_result.mojo), so a RESULT_FORM_FIELDS mapping ("every
+#: field not starting with '@'") never shows them as keys (core-state's open doubt). One rule for every reader.
+comptime RESULT_NESTING = "@nesting"
+comptime RESULT_NESTING_FORMS = "@nesting_forms"
+comptime RESULT_NESTING_COUNTS = "@nesting_counts"
 comptime RESULT_FORM_LIST = 1
 comptime RESULT_FORM_TUPLE = 2
 

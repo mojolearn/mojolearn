@@ -752,6 +752,14 @@ struct SchemaParam(Copyable, Movable):
     # lane LM2 (2) (c), lane wire-core: "keep": false: the state's record does not keep this param's value once it is
     # packed (the byte LM's parameters array: n_total float64 for the state's life, 1.3 GB at 162M); True: kept
     var keep_value: Bool
+    # ---- lane core-params W1 (applied by lane wire5-core, interface version 14; docs/plans/WIRE_MOVE_CONTRACT.md A4):
+    # "json_text": true: a structured value (TREE / TEXTS / DICT / NUMBERS / INTEGERS / scalar) given to this param is
+    # made its JSON text by the core (core/member_param_tree.mojo `member_param_json_texts`), estimator and function
+    # params alike; GEN writes `pJ.json_text = True`
+    var json_text: Bool
+    # "python_dict_lift": the class a dict given here is lifted to (torch's param groups -> "ParamGroup"; core
+    # member_host_lift_groups), "" none; GEN writes `pJ.dict_lift = String("<Class>")`
+    var dict_lift: String
 
     def __init__(out self, var name: String, reads: Int):
         self.name = name^
@@ -906,6 +914,8 @@ struct SchemaParam(Copyable, Movable):
         self.est_family = -1
         self.est_kinds = List[String]()
         self.keep_value = True
+        self.json_text = False
+        self.dict_lift = String("")
 
 
 struct SchemaCheck(Copyable, Movable):
@@ -1194,6 +1204,23 @@ struct SchemaMethod(Copyable, Movable):
     # shape; UNSET for a table written before it: core/member_present.mojo answers a matrix unless one column)
     var out_roles: List[Int]
     var shape_form: Int
+    # ---- lane core-params W1 (applied by lane wire5-core, interface version 14; WIRE_MOVE_CONTRACT.md A4): the call
+    # forms the core decides (core/member_call_forms.mojo). Every list empty for a method without the schema key: a call
+    # of it pays one length test.
+    # "python_flags": a flag keyword that selects another method (GaussianProcessRegressor.predict's return_std):
+    # `flag_names[k]`, `flag_methods[k]` its method's index in e.methods (-1: this library has none), `flag_exclusive`
+    # the refusal of two flags set ("" none)
+    var flag_names: List[String]
+    var flag_methods: List[Int]
+    var flag_exclusive: String
+    # "python_input_alias" {alias: target}: a second keyword of an input (PLS's Y for y)
+    var alias_names: List[String]
+    var alias_targets: List[String]
+    # "python_block_keywords" [{name, flag, count}]: keyword arrays of the block; the param named by `block_flags[k]`
+    # is set to whether item k was given, the one by `block_counts[k]` to its count ("" none)
+    var block_items: List[String]
+    var block_flags: List[String]
+    var block_counts: List[String]
 
     def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
                  role: Int):
@@ -1247,6 +1274,14 @@ struct SchemaMethod(Copyable, Movable):
         self.settings_param = -1
         self.out_roles = List[Int]()
         self.shape_form = SCHEMA_SHAPE_FORM_UNSET
+        self.flag_names = List[String]()
+        self.flag_methods = List[Int]()
+        self.flag_exclusive = String("")
+        self.alias_names = List[String]()
+        self.alias_targets = List[String]()
+        self.block_items = List[String]()
+        self.block_flags = List[String]()
+        self.block_counts = List[String]()
 
     def out_role(self, k: Int) -> Int:
         """Output k's SCHEMA_ROLE_* (lane core-labels-out): `out_roles[k]` when GEN wrote them, else the method's
@@ -1445,6 +1480,12 @@ struct SchemaEstimator(Movable):
     # leftovers3 (audit-wire): some param is "keep": false (SchemaParam.keep_value False), the generator's precomputed
     # answer; True (the scan runs) until the generator writes False for an estimator with none
     var drops_values: Bool
+    # lane wire5-core (CARE for lane core-params, interface version 14; WIRE_MOVE_CONTRACT.md A4): some param takes a
+    # STRUCTURED value the core rewrites before the reader (SchemaParam.json_text, .dict_lift, or a param_grid reading:
+    # a TREE grid). The generator's precomputed answer, as drops_values: True (the pass runs) until the generator writes
+    # `eN.tree_params = False` for an estimator (or a function's params) with none, so a plain construction, set_params
+    # or function call pays one Bool test and no pass over its params
+    var tree_params: Bool
     # docs/plans/SCHEMA_READER_SPEC.md section 2.2 (lane SCHEMA-READER)
     var role: Int              # C23: SCHEMA_ESTIMATOR_*
     var conds: List[SchemaCond]  # C10: every cond node of the estimator (children before parents)
@@ -1508,6 +1549,7 @@ struct SchemaEstimator(Movable):
         self.mode_fast = 0.0
         self.devices = 0
         self.drops_values = True
+        self.tree_params = True
         self.modes = 0
         self.role = SCHEMA_ESTIMATOR_TRANSFORMER
         self.conds = List[SchemaCond]()
