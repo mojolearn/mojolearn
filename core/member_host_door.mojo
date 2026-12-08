@@ -108,6 +108,7 @@ Serial by nature: one member operation per call; the member's RUN, the admission
 """
 from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CW_GIVEN  # parity-main G19: an XLinear classifier's dict class_weight table
+from core.member_abi import MEMBER_U32  # lane wiring-core (G09 W2): a data output stated uint32
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
@@ -2159,6 +2160,19 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
             # "labels") written as the fit's labels (TEXT values, or numbers in the labels' dtype), never as codes an
             # adapter maps through classes_. One compare per field for every other RESULT
             result.append(member_result_labels(member_result_array(name^, export.dst, rank), labels))
+            continue
+        if (k < len(method.out_dtypes) and method.out_dtypes[k] == MEMBER_U32 and export.dst.dtype == MEMBER_I64
+                and export.dst.data != 0):
+            # lane wiring-core (parity-main G09 W2): an int64 block the schema states uint32 (get_tree_leaf_counts, as
+            # origin/main answered it): narrowed once into the field (values below 2^32); one compare otherwise
+            var count = export.dst.rows * max(export.dst.cols, 1)
+            var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=export.dst.data)
+            var narrow = List[UInt32](capacity=count)
+            for i in range(count):  # small-loop(the block's counts: one per tree, once per call)
+                narrow.append(UInt32(Int(src[i])))
+            var view = MemberMatrix(Int(narrow.unsafe_ptr()), export.dst.rows, export.dst.cols, MEMBER_U32)
+            result.append(member_result_array(name^, view, rank))
+            _ = len(narrow)  # the narrowed words live until the field copied them
             continue
         result.append(member_result_array(name^, export.dst, rank))
 
