@@ -134,21 +134,38 @@ def _values(mut out: H5adRead, f: H5File, d: H5Data, type_index: Int, name: Stri
     h5_numbers_into(f, d, type_index, f.types[type_index].size, 0, dst, code)
 
 
-def _dataset(mut f: H5File, mut out: H5adRead, path: String, name: String, as_i64: Bool) raises:
-    """The dataset at `path` (a member of a group element) as the field `name`."""
-    var addr = h5_path(f, path)
-    if addr == H5_UNDEF:
-        raise Error("KeyError: \"Unable to synchronously open object (object '" + path + "' doesn't exist)\"")
-    var o = h5_object(f, addr)
+def _missing(path: String) -> Error:
+    return Error("KeyError: \"Unable to synchronously open object (object '" + path + "' doesn't exist)\"")
+
+
+def _member(links: List[H5Link], name: String, path: String) raises -> Int:
+    """A group member's object header, from the group's links listed once."""
+    for k in range(len(links)):  # small-loop(the group's members)
+        if links[k].name == name and links[k].kind == 0:
+            return links[k].addr
+    raise _missing(path)
+
+
+def _dataset(mut f: H5File, mut out: H5adRead, links: List[H5Link], key: String, member: String, name: String,
+             as_i64: Bool) raises:
+    """The group element `key`'s member dataset `member` as the field `name`."""
+    var path = _child(key, member)
+    var o = h5_object(f, _member(links, member, path))
     var d = h5_read_data(f, o, path)
     _values(out, f, d, o.type_index, name, as_i64)
 
 
 def h5ad_element(mut f: H5File, mut out: H5adRead, key: String) raises:
-    """The element at `key` with everything under it (module note, THE ELEMENTS)."""
+    """The element at `key` with everything under it (module note, THE ELEMENTS): its path resolved once."""
     var addr = h5_path(f, key)
     if addr == H5_UNDEF:
-        raise Error("KeyError: \"Unable to synchronously open object (object '" + key + "' doesn't exist)\"")
+        raise _missing(key)
+    _element_at(f, out, key, addr)
+
+
+def _element_at(mut f: H5File, mut out: H5adRead, key: String, addr: Int) raises:
+    """The element at `key` whose object header is at `addr`: the header parsed once, a group's links listed once,
+    each member reached through them (no path walked again)."""
     var o = H5Object(addr)
     if key.byte_length() == 0:
         o = h5_root(f)  # the root: a version 0 / 1 superblock's cached symbol table when its header names none
@@ -172,15 +189,16 @@ def h5ad_element(mut f: H5File, mut out: H5adRead, key: String) raises:
         _values(out, f, d, o.type_index, key, False)
         return
     var legacy = _attr_text(f, attrs, "h5sparse_format")
+    var links = h5_links(f, o)
     if enc == "csr_matrix" or enc == "csc_matrix" or legacy == "csr" or legacy == "csc":
         var kind = enc.copy() if enc.byte_length() > 0 else legacy + "_matrix"
         out.element(key.copy(), kind^)
         var shape = _attr_numbers(f, attrs, "shape" if enc.byte_length() > 0 else "h5sparse_shape")
         if len(shape) != 2:
             raise Error("ValueError: " + f.path + ": sparse matrix '" + key + "' has no two-value shape attribute")
-        _dataset(f, out, key + "/data", key + ".data", False)
-        _dataset(f, out, key + "/indices", key + ".indices", True)
-        _dataset(f, out, key + "/indptr", key + ".indptr", True)
+        _dataset(f, out, links, key, "data", key + ".data", False)
+        _dataset(f, out, links, key, "indices", key + ".indices", True)
+        _dataset(f, out, links, key, "indptr", key + ".indptr", True)
         var which = out.r.named(key + ".shape", FN_I64)
         var dims: List[Int] = [2]
         var dst = out.r.alloc(which, dims)
@@ -189,8 +207,8 @@ def h5ad_element(mut f: H5File, mut out: H5adRead, key: String) raises:
         return
     if enc == "categorical":
         out.element(key.copy(), String("categorical"))
-        _dataset(f, out, key + "/codes", key + ".codes", True)
-        _dataset(f, out, key + "/categories", key + ".categories", False)
+        _dataset(f, out, links, key, "codes", key + ".codes", True)
+        _dataset(f, out, links, key, "categories", key + ".categories", False)
         var ordered = _attr_numbers(f, attrs, "ordered")
         var which = out.r.named(key + ".ordered", FN_I64)
         var dims = List[Int]()
@@ -200,8 +218,8 @@ def h5ad_element(mut f: H5File, mut out: H5adRead, key: String) raises:
         return
     if enc == "nullable-integer" or enc == "nullable-boolean" or enc == "nullable-string-array":
         out.element(key.copy(), enc.copy())
-        _dataset(f, out, key + "/values", key.copy(), False)
-        _dataset(f, out, key + "/mask", key + ".mask", False)
+        _dataset(f, out, links, key, "values", key.copy(), False)
+        _dataset(f, out, links, key, "mask", key + ".mask", False)
         return
     if enc == "dataframe":
         out.element(key.copy(), String("dataframe"))
@@ -209,7 +227,7 @@ def h5ad_element(mut f: H5File, mut out: H5adRead, key: String) raises:
         if index.byte_length() == 0:
             raise Error("KeyError: \"Unable to synchronously open attribute (can't locate attribute: '_index')\" ("
                 + f.path + ", dataframe '" + key + "')")
-        _dataset(f, out, _child(key, index), key + ".index", False)
+        _dataset(f, out, links, key, index, key + ".index", False)
         var columns = _attr_texts(f, attrs, "column-order")
         var bytes = List[UInt8]()
         for c in range(len(columns)):  # small-loop(the frame's column names)
@@ -219,14 +237,18 @@ def h5ad_element(mut f: H5File, mut out: H5adRead, key: String) raises:
             bytes.append(UInt8(0))
         out.text_field(key + ".columns", bytes^, len(columns))
         for c in range(len(columns)):  # driver-loop: over the frame's columns (each its own element)
-            h5ad_element(f, out, _child(key, columns[c]))
+            var path = _child(key, columns[c])
+            _element_at(f, out, path, _member(links, columns[c], path))
         return
     if enc.byte_length() == 0 or enc == "dict" or enc == "anndata" or enc == "raw":
         if key.byte_length() > 0:
             out.element(key.copy(), String("dict"))
-        var links = h5_links(f, o)
         for k in range(len(links)):  # driver-loop: over the group's members (each its own element)
-            h5ad_element(f, out, _child(key, links[k].name))
+            var path = _child(key, links[k].name)
+            if links[k].kind != 0:
+                raise Error("NotImplementedError: " + f.path + ": '" + path + "' is a soft or external link, which "
+                    + "Mojolearn's .h5ad reader does not follow")
+            _element_at(f, out, path, links[k].addr)
         return
     raise _refuse(f, key, enc)
 

@@ -129,15 +129,14 @@ def h5_read_data(f: H5File, o: H5Object, name: String) raises -> H5Data:
 
 def _filled(f: H5File, o: H5Object, count: Int, item: Int) -> List[UInt8]:
     """`count` elements of the fill value (zeros when none is defined), written in parallel."""
-    var out = List[UInt8](length=max(count * item, 1), fill=UInt8(0))
-    if o.fill_at < 0 or o.fill_size != item or item == 0:
-        return out^
     var nonzero = False
-    for k in range(item):  # small-loop(the fill value's bytes)
-        if f.data[o.fill_at + k] != 0:
-            nonzero = True
+    if o.fill_at >= 0 and o.fill_size == item and item > 0:
+        for k in range(item):  # small-loop(the fill value's bytes)
+            if f.data[o.fill_at + k] != 0:
+                nonzero = True
     if not nonzero:
-        return out^
+        return List[UInt8](length=max(count * item, 1), fill=UInt8(0))
+    var out = List[UInt8](unsafe_uninit_length=max(count * item, 1))  # unfilled: the pass writes every element
     var src = f.at_address() + o.fill_at
     var dst = Int(out.unsafe_ptr())
     var tasks = host_predict_task_count_work(count, count * item)
@@ -229,7 +228,8 @@ struct _Chunks(Movable):
 def _chunked(f: H5File, o: H5Object, count: Int, item: Int, name: String) raises -> List[UInt8]:
     var rank = len(o.space.dims)
     if len(o.chunk) != rank:
-        raise f.bad("a chunked layout of " + String(len(o.chunk)) + " axes for a dataspace of " + String(rank), o.layout_at)
+        raise f.bad("a chunked layout of " + String(len(o.chunk)) + " axes for a dataspace of " + String(rank),
+                    o.layout_at)
     for d in range(rank):  # small-loop(the chunk's axes)
         if o.chunk[d] < 1:
             raise f.bad("a chunk dimension below 1", o.layout_at)
@@ -245,8 +245,9 @@ def _chunked(f: H5File, o: H5Object, count: Int, item: Int, name: String) raises
     if o.index == H5I_BTREE1:
         _btree1_chunks(f, o, plan)
     elif o.index == H5I_SINGLE:
-        var zero = List[Int](length=rank, fill=0)
-        plan.add(zero, o.data_at, o.single_size if len(plan.filter_ids) > 0 else plan.chunk_bytes, o.single_mask)
+        if o.data_at != H5_UNDEF:
+            var zero = List[Int](length=rank, fill=0)
+            plan.add(zero, o.data_at, o.single_size if len(plan.filter_ids) > 0 else plan.chunk_bytes, o.single_mask)
     elif o.index == H5I_IMPLICIT:
         _implicit_chunks(f, o, plan)
     elif o.index == H5I_FIXED_ARRAY:
