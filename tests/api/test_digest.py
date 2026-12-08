@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Python boundary tests of `model.digest_` (bindings/mojolearn/_mode.py `CheckMixin.digest_`,
-bindings/fitted_digest_door.mojo).
+"""Python boundary tests of `model.digest_` through the shipped adapter (`mojolearn_capi`: the core's digest of a
+fit, `mojolearn_member_digest`).
 
 What the attribute promises at the boundary: its form, when it exists, when it changes, and that nothing of it is
 stored on the model. The hash walk itself is tested natively (checks/native_tests/fitted_digest_suite.mojo). The
@@ -9,7 +9,7 @@ fits are small and independent; pytest-xdist splits the tests across cores when 
 import numpy as np
 import pytest
 
-mojolearn = pytest.importorskip("mojolearn")
+mojolearn = pytest.importorskip("mojolearn_capi")
 
 RNG = np.random.default_rng(0)
 X = RNG.random((400, 6), dtype=np.float32)
@@ -28,8 +28,8 @@ CASES = [
     ("PCA", dict(n_components=2), None),
     ("StandardScaler", {}, None),
     ("RandomForestRegressor", dict(n_estimators=5, random_state=0), "r"),
-    # r6-proving (2026-11-23): every saved forest family and its CPU twin (HostForest: rf and et, classifier and
-    # regressor; the random forest with its out-of-bag outputs, which no prediction reads; IsolationForest).
+    # every saved forest family (rf and et, classifier and regressor; the random forest with its out-of-bag
+    # outputs, which no prediction reads; IsolationForest).
     ("RandomForestClassifier", dict(n_estimators=5, random_state=0, oob_score=True), "c"),
     ("ExtraTreesRegressor", dict(n_estimators=5, random_state=0), "r"),
     ("ExtraTreesClassifier", dict(n_estimators=5, random_state=0), "c"),
@@ -45,7 +45,7 @@ def _fit(name, params, target, data=X, **more):
 
 
 def _identical():
-    return mojolearn.numeric_mode() == "identical"
+    return mojolearn.column()["numeric_mode"] == "identical"
 
 
 pytestmark = pytest.mark.skipif(not _identical(), reason="digest_ exists in identical mode only")
@@ -138,13 +138,10 @@ def test_a_model_and_its_loaded_copies_have_one_digest(name, params, target, tmp
     path = str(tmp_path / (name + ".npz"))
     model.save(path)
     assert type(model).load(path).digest_ == fitted, "the loaded copy has another digest"
-    twin = mojolearn.host_model(path)
-    # r6-proving (2026-11-23): each side is compared with the digest read before the save, so a failure names
-    # the side that moved (the model itself after the loads, its loaded copy or its CPU twin).
+    assert mojolearn.load_model(path).digest_ == fitted, "the copy loaded by load_model has another digest"
+    # each side is compared with the digest read before the save, so a failure names the side that moved
     assert model.digest_ == fitted, "the model's own digest changed after save and load"
-    if hasattr(type(twin), "digest_"):          # the CPU twin of the class (HostRidge, HostPCA, HostForest, ...)
-        assert type(twin) is not type(model)
-        assert twin.digest_ == fitted, "the CPU twin " + type(twin).__name__ + " has another digest"
+    # (Deleted: the old package's CPU twin, `host_model`; the CPU column is the same core on device='cpu'.)
 
 
 def test_a_random_splitter_tree_has_a_digest_from_its_tree_arrays(tmp_path):
@@ -176,8 +173,8 @@ def test_meta_estimator_digest_includes_its_members():
     assert build(50.0).digest_ != first              # a member's fitted state changed
 
 
-#: Classes whose answer-deciding state is (partly) in private fields, layer objects or one member forest
-#: (bindings/mojolearn/_digest_fields.py EXTRA / LAYERS): the digest must see it.
+#: Classes whose answer-deciding state is (partly) in private fields, layer objects or one member forest: the
+#: digest must see it.
 PRIVATE_STATE = [
     ("KNNImputer", dict(n_neighbors=3), None),            # all of its state is private
     ("LocalOutlierFactor", dict(n_neighbors=5), None),
@@ -190,8 +187,8 @@ PRIVATE_STATE = [
 
 
 #: Classes whose fitted state is drawn from `random_state` and the input's width only, never from its values
-#: (GaussianRandomProjection: "each component entry is drawn from N(0, 1 / n_components)", its docstring in
-#: bindings/mojolearn/_expansion_decomp.py, as scikit-learn's): changed data of the same width fits the same model,
+#: (GaussianRandomProjection: "each component entry is drawn from N(0, 1 / n_components)", as scikit-learn's):
+#: changed data of the same width fits the same model,
 #: so the fitted state is changed through the seed.
 DATA_FREE = {"GaussianRandomProjection": dict(random_state=1)}
 
@@ -215,15 +212,9 @@ def test_how_the_input_arrived_is_not_in_the_digest():
     assert from_array == from_fortran
 
 
-def test_fast_mode_has_no_digest():
-    if mojolearn.vendor() != "metal":
-        pytest.skip("fast is Apple only")
-    try:
-        model = mojolearn.Ridge(alpha=1.0, numeric_mode="fast").fit(X, Y)
-    except Exception as unavailable:                  # no fast binaries in this installation
-        pytest.skip(str(unavailable))
-    with pytest.raises(AttributeError, match="identical mode only"):
-        model.digest_
+# (Deleted: the fast-mode digest refusal. The adapter's numeric mode is the loaded library's (MOJOLEARN_LIB_NAME
+# names a fast library); this module runs on an identical library only. Deleted: the old package's digest field
+# tables, `_digest_fields`, whose counterpart is the core's digest walk.)
 
 
 def test_receipt_and_reproduce_are_gone():
@@ -231,11 +222,4 @@ def test_receipt_and_reproduce_are_gone():
     assert "reproduce" not in mojolearn.__all__
     assert not hasattr(mojolearn.Ridge, "receipt")
     import importlib.util
-    assert importlib.util.find_spec("mojolearn._reproduce") is None
-
-
-def test_field_tables_name_real_classes():
-    from mojolearn import _digest_fields
-    for table in (_digest_fields.EXTRA, _digest_fields.REFUSED):
-        assert all(isinstance(cls, type) for cls in table)
-    assert all(type(reason) is str and reason for reason in _digest_fields.REFUSED.values())
+    assert importlib.util.find_spec("mojolearn_capi._reproduce") is None

@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Shared helpers of the proving suite (tests/proving).
 
-The proving suite exercises an INSTALLED Mojolearn wheel at its Python boundary: lifetimes, threads, sessions,
-digests, resident scopes and the model-selection member routes the 2026-11-21 plan wave changed. It never imports
-the source tree's `bindings/` directory. Everything here is test tooling, not product execution.
+The proving suite exercises the shipped Python adapter (`mojolearn_capi`, over the C library chosen by
+MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME) at its Python boundary: lifetimes, threads, sessions, digests and the
+model-selection member routes the 2026-11-21 plan wave changed. It never imports the old Python package
+(`bindings/mojolearn/`). Everything here is test tooling, not product execution.
 """
 import importlib.util
 import inspect
@@ -14,22 +15,22 @@ import threading
 import numpy as np
 import pytest
 
-mojolearn = pytest.importorskip("mojolearn")
+mojolearn = pytest.importorskip("mojolearn_capi")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 
 
 def has_gpu():
-    """True when the installed wheel has a GPU device (a CPU-only install reports vendor 'cpu')."""
+    """True when the loaded library runs on a GPU device (the CPU library reports device 'cpu')."""
     try:
-        return mojolearn.vendor() != "cpu"
+        return mojolearn.column()["device"] != "cpu"
     except Exception:
         return False
 
 
 def identical():
-    return mojolearn.numeric_mode() == "identical"
+    return mojolearn.column()["numeric_mode"] == "identical"
 
 
 #: The device word of each run: "cpu" always works; "gpu" (the default device) needs a GPU install.
@@ -70,15 +71,13 @@ def make(name, device="cpu", **params):
 def member(name, **params):
     """A member estimator for an ensemble (Bagging, AdaBoost): its `device` left None, because the members run on
     the ensemble's device and a member with another explicit device is refused in words (BaggingClassifier's
-    `device` docstring, bindings/mojolearn/_expansion_trees.py; bindings/trees_public_boost_door.mojo
-    `boost_member_device`). Give the device to the ensemble with `make`."""
+    `device` docstring). Give the device to the ensemble with `make`."""
     return make(name, "gpu", **params)
 
 
 #: Bagging members are mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimators; any other member raises
-#: NotImplementedError (the `estimator` docstring of BaggingClassifier / BaggingRegressor and
-#: bindings/trees_public_boost_door.mojo `_require_tree`; bagging over other families through the member ABI is held
-#: work, docs/plans/FUTURE_WORK_2026-11-21.md section 2).
+#: NotImplementedError (the `estimator` docstring of BaggingClassifier / BaggingRegressor; bagging over other
+#: families through the member ABI is held work, docs/plans/FUTURE_WORK_2026-11-21.md section 2).
 NOT_BAGGING_MEMBERS = ["Ridge", "LogisticRegression", "KNeighborsClassifier", "GaussianNB",
                        "GradientBoostingRegressor", "DARTRegressor"]
 
@@ -193,55 +192,30 @@ def _copy_tests(namespace, module, only=None):
         namespace.setdefault(key, value)
 
 
-def _mount_source_tests():
-    """Mount the source tree's bindings/mojolearn/tests as `mojolearn.tests` over the INSTALLED runtime, as
-    tools/run_python_tests.py INSTALLED_BOOTSTRAP does (the wheel does not ship the tests package)."""
-    if "mojolearn.tests" in sys.modules:
-        return
-    root = os.path.join(REPO, "bindings", "mojolearn", "tests")
-    runtime = os.path.realpath(mojolearn.__file__)
-    if runtime.startswith(os.path.realpath(os.path.join(REPO, "bindings")) + os.sep):
-        # a development tree (the source runtime with its built bindings): its
-        # own tests package is `mojolearn.tests` already, nothing to mount
-        # (w3-integrate-9: a proving subprocess on the CPU box's development
-        # build failed here although the same tests import in-process)
-        importlib.import_module("mojolearn.tests")
-        return
-    spec = importlib.util.spec_from_file_location("mojolearn.tests", os.path.join(root, "__init__.py"),
-                                                  submodule_search_locations=[root])
-    tests = importlib.util.module_from_spec(spec)
-    sys.modules["mojolearn.tests"] = tests
-    mojolearn.tests = tests
-    spec.loader.exec_module(tests)
-
-
 def reexport_installed(namespace, module_name, only=None):
-    """Same as `reexport`, for a module of the source tree's `mojolearn.tests` package, run against the installed
-    runtime (`mojolearn.tests.<name>`). `only`: see `_copy_tests`."""
-    _mount_source_tests()
-    try:
-        module = importlib.import_module(module_name)
-    except ModuleNotFoundError as error:
-        pytest.fail(f"proving suite: {module_name} cannot be imported ({error})")
-    _copy_tests(namespace, module, only)
-    return module
+    """The re-export of a module of the OLD package's test tree (`mojolearn.tests.<name>`, mounted over the old
+    runtime). Nothing may import the old package (AGENTS.md "The old Python-only code is not used"): a proving file
+    that still names one skips in words until its tests are moved onto mojolearn_capi."""
+    pytest.skip(f"GAP: {module_name} is a test module of the old Python package; its tests are not yet moved onto "
+                "mojolearn_capi", allow_module_level=True)
 
 
 def _load_allocation():
     spec = importlib.util.spec_from_file_location("mojolearn_allocation_by_path",
-                                                  os.path.join(REPO, "bindings", "mojolearn", "_allocation.py"))
+                                                  os.path.join(REPO, "tools", "ops", "allocation.py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-#: the one allocation function (bindings/mojolearn/_allocation.py, rel-fix-3): cores (the job's MOJOLEARN_ALLOC_CORES,
-#: else affinity capped by the cgroup v2 or v1 quota), memory and the cgroup's remaining tasks
+#: the one allocation function (tools/ops/allocation.py, rel-fix-3; moved out of the old package by lane
+#: old-python-tools, 2026-12-08): cores (the job's MOJOLEARN_ALLOC_CORES, else affinity capped by the cgroup v2 or v1
+#: quota), memory and the cgroup's remaining tasks
 ALLOCATION = _load_allocation()
 
 
 def host_cores():
-    """The cores this process may use (`_allocation.cores`). On a rented box the allocation is the quota, not the
+    """The cores this process may use (`allocation.cores`). On a rented box the allocation is the quota, not the
     host's visible CPUs (AGENTS.md part 1): the L40S pod shows 128 CPUs with a 13.6-core quota."""
     return ALLOCATION.cores()[0]
 

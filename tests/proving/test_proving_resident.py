@@ -18,9 +18,9 @@ X, Y, C = data(rows=240)
 
 
 def _resident():
-    from mojolearn import _arena_io
-
-    return _arena_io.resident
+    # GAP (lane old-python-tools, 2026-12-08): the resident() scope was the old package's private
+    # `mojolearn._arena_io.resident`; mojolearn_capi serves no resident scope, so its tests skip until the core does.
+    pytest.skip("GAP: mojolearn_capi serves no resident() scope (was the old package's private _arena_io.resident)")
 
 
 def _scores_in_scope(estimator, X_, y, cv, **more):

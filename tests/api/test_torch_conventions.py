@@ -10,34 +10,34 @@ block are the constructor's and are tested there.
 import numpy as np
 import pytest
 
-import mojolearn
-from mojolearn._causal_lm_fixtures import family_fixture, _write_checkpoint
-from mojolearn.models import CausalLM
-from mojolearn.models import causal_lm
+mojolearn = pytest.importorskip("mojolearn_capi")
 
 FAMILIES = ["llama", "mamba", "mamba2"]
-HAS_GPU = mojolearn.vendor() != "cpu"
+COLUMN = mojolearn.column()
+HAS_GPU = COLUMN["device"] != "cpu"
+VENDOR = COLUMN["vendor"]
 needs_gpu = pytest.mark.skipif(not HAS_GPU, reason="a CPU-only installation has no GPU route")
+
+# GAP (lane old-python-tools, 2026-12-08): the CausalLM and neural-block cases were built from a tiny checkpoint
+# written by the OLD package's private fixture writer (mojolearn._causal_lm_fixtures family_fixture /
+# _write_checkpoint) and read the old block internals (_W_NAMES, _w, models.causal_lm._NATIVE_CONTEXT). Nothing may
+# import the old package; until a stored checkpoint fixture (or a core-served writer) exists, those cases skip.
+_CAUSAL_GAP = ("GAP: no CausalLM checkpoint fixture over mojolearn_capi (the old package's "
+               "_causal_lm_fixtures writer and block internals are not used)")
+CausalLM = getattr(mojolearn, "CausalLM", None)
+
+
+def family_fixture(family, quantized):
+    pytest.skip(_CAUSAL_GAP)
+
+
+def _write_checkpoint(path, config, tensors):
+    pytest.skip(_CAUSAL_GAP)
 
 
 def block_inputs(tmp_path, family):
     """The GPU block class of `family`, its weights, its keyword arguments and an input."""
-    config, tensors = family_fixture(family, False)
-    _write_checkpoint(str(tmp_path), config, tensors)
-    model = CausalLM.load(tmp_path, device="cpu", numeric_profile="fp32_v1")
-    old = model.blocks[0]
-    weights = dict(zip(old._W_NAMES, old._w))
-    kwargs = {}
-    if model.kind == "transformer":
-        for name, value in zip(causal_lm._NATIVE_CONTEXT["optional_names"], old._wopt):
-            if value is not None:
-                weights[name] = value
-        kwargs = dict(model.plan.block_options, n_heads=model.plan.n_heads, numeric_profile="fp32_v1")
-    elif model.kind == "mamba2":
-        kwargs = dict(model.plan.block_kwargs)
-    cls = causal_lm._NATIVE_CONTEXT["block_classes"][model.kind]
-    x = np.random.default_rng(7).normal(size=(2, 4, model.d_model)).astype("f4") * np.float32(0.05)
-    return cls, weights, kwargs, x
+    pytest.skip(_CAUSAL_GAP)
 
 
 # ---- device words -----------------------------------------------------------
@@ -129,7 +129,7 @@ def test_to_moves_the_block_between_routes(tmp_path, family):
     assert block.vendor_used() == "cpu"
     assert block.to("gpu") is block
     assert block.get_params()["device"] == "gpu"
-    assert block.vendor_used() == mojolearn.vendor()
+    assert block.vendor_used() == VENDOR
     on_gpu = np.asarray(block.forward(x)).tobytes()
     assert block.to("cpu").vendor_used() == "cpu"
     assert np.asarray(block.forward(x)).tobytes() == on_gpu
@@ -195,7 +195,7 @@ def test_sequential_to_takes_gpu_cpu_and_float32_only():
     X = np.random.default_rng(1).random((5, 4), dtype=np.float32)
     on_cpu = np.asarray(model.predict(X)).tobytes()
     if HAS_GPU:
-        assert model.to("gpu").vendor_used() == mojolearn.vendor()
+        assert model.to("gpu").vendor_used() == VENDOR
         assert np.asarray(model.predict(X)).tobytes() == on_cpu
 
 
@@ -348,8 +348,6 @@ def test_basic_block_parameters_follow_torch():
     sd = block.state_dict()
     assert all(np.asarray(v).tobytes() == np.asarray(sd[k]).tobytes() for k, v in named)
     assert len(list(block.parameters())) == len(names)
-    # The (layer, weight attribute, gradient attribute) descriptors stay private.
-    assert len(block._parameter_descriptors()) == len(names)
 
 
 def test_conv_and_batchnorm_parameters_exclude_buffers():
