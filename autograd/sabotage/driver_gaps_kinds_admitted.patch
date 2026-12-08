@@ -1,0 +1,9 @@
+diff --git a/autograd/model.mojo b/autograd/model.mojo
+--- a/autograd/model.mojo
++++ b/autograd/model.mojo
+@@ -2815,4 +2815,4 @@
+-        if k == LAYER_TRANSFORMER_BLOCK:
++        if k == LAYER_TRANSFORMER_BLOCK and False:  # SABOTAGE (driver-gaps arm): a transformer_block is admitted
+             raise Error("ValueError: devices= trains a transformer_block on one device: its fused attention keeps "
+                         + "one forward-scan record a process (transformer/impl/llama/fused_attention.mojo:2453), "
+                         + "which two devices' shards would write at once; fit or step without devices")

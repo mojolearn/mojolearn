@@ -370,7 +370,7 @@ def _step_setup_release(address: Int, kept: Bool) raises:
 def model_fit_source_native[E: Exec](
     mut ex: E, addrs: List[Int], prog: List[Int], ip: List[Int], fp: List[Float64],
     words: List[Int], source_out: Int, loop_words: Int = 0, state3: Int = 0,
-    sources: Optional[List[CastIn]] = None,
+    sources: Optional[List[CastIn]] = None, plan: Int = 0,
 ) raises -> Int:
     """Sequential.fit(source=) (lane stream-fits, 2026-11-25): the stateful fit's 8 addresses and 15 integer words
     (N, X and y unused: the source holds the rows) with the batch source's words (autograd/batch_source.mojo
@@ -384,7 +384,10 @@ def model_fit_source_native[E: Exec](
     Lane stream-fits-2: with validation_data, 13 addresses and 16 integers as the array fit's validated form
     (addresses 8 to 10 unused: the validation rows, targets and classes are `sources` 2 to 4; 11 the validation
     curve, 12 the result words; ip[15] restore_best_weights), or 15 with the validation rows' lengths (address 13
-    unused: the training lengths are the source's; 14 the validation lengths)."""
+    unused: the training lengths are the source's; 14 the validation lengths).
+
+    `plan` (lane driver-gaps, 2026-12-08): 0, or the FitPlan of `fit(source=, devices=, logical_shards=)`
+    (autograd/model_fit_plan.mojo), passed to model_fit_state_source."""
     var validated_lengths = len(addrs) == FIT_ADDRS_VALIDATED + 2 and len(ip) == FIT_INTS_STATE + 1
     var validated = (len(addrs) == FIT_ADDRS_VALIDATED and len(ip) == FIT_INTS_STATE + 1) or validated_lengths
     if not validated and (len(addrs) != FIT_ADDRS_STATE or len(ip) != FIT_INTS_STATE):
@@ -430,7 +433,7 @@ def model_fit_source_native[E: Exec](
     _ = model_fit_state_source(ex, setup.spec, setup.cfg, src[], max_steps, model_fptr(addrs[2], "params"),
                                model_fptr(addrs[3], "loss_curve"), model_fptr(addrs[4], "m"),
                                model_fptr(addrs[5], "v"), state, prev, resume, loop_words, state3, source_out,
-                               validation)
+                               validation, plan)
     return Int(state[FS_EPOCH])
 
 
@@ -526,7 +529,7 @@ def model_fit_native[E: Exec](
 
 def model_step_native[E: Exec](
     mut ex: E, addrs: List[Int], sources: List[CastIn], prog: List[Int], ip: List[Int], fp: List[Float64],
-    state3: Int, part: Int, step_loss: Int, step_grads: Int, session: Int = 0, token: Int = 0,
+    state3: Int, part: Int, step_loss: Int, step_grads: Int, session: Int = 0, token: Int = 0, plan: Int = 0,
 ) raises -> Int:
     """Sequential's training step (lane p090n-step): a fit request whose options end in FIT_STEP_MARK
     (autograd/model_descriptor.mojo). The stateful fit's 8 addresses (9 with the sequence lengths, 10 with the
@@ -535,7 +538,8 @@ def model_step_native[E: Exec](
     p090n-resident) as model_step_state's: 0, or the address of the session's four buffer addresses the dispatch
     resolved (autograd/model_descriptor.mojo NativeModelRequest.session_address); `token` (lane care-2-neural) the
     session's token, under which a step with a session keeps its parsed setup (_step_setup_take). Returns the
-    optimizer steps completed (the state's FS_STEP)."""
+    optimizer steps completed (the state's FS_STEP). `plan` (lane driver-gaps): 0, or the FitPlan of
+    `train_step(devices=)` / `train_steps(devices=)`, passed to model_step_state."""
     var with_lengths = len(addrs) == FIT_ADDRS_STATE + 1
     var with_targets = len(addrs) == FIT_ADDRS_STATE + 2
     if (len(addrs) != FIT_ADDRS_STATE and not with_lengths and not with_targets) or len(ip) != FIT_INTS_STATE:
@@ -558,7 +562,8 @@ def model_step_native[E: Exec](
         var setup = model_fit_setup(prog, ip, fp)
         _ = model_step_state(ex, setup.spec, setup.cfg, sources[0], sources[1], ip[0],
                              model_fptr(addrs[2], "params"), model_fptr(addrs[4], "m"), model_fptr(addrs[5], "v"),
-                             state, ip[14] != 0, lengths, target_lengths, state3, part, step_loss, step_grads, session)
+                             state, ip[14] != 0, lengths, target_lengths, state3, part, step_loss, step_grads, session,
+                             plan)
         return Int(state[FS_STEP])
     # lane care-2-neural: the session's kept setup (made by its first step), the call's own words written into it
     var at = _step_setup_take(token, prog, ip, fp)
@@ -577,7 +582,8 @@ def model_step_native[E: Exec](
         e[].setup.cfg.seed = model_seed(ip, 10)
         _ = model_step_state(ex, e[].setup.spec, e[].setup.cfg, sources[0], sources[1], ip[0],
                              model_fptr(addrs[2], "params"), model_fptr(addrs[4], "m"), model_fptr(addrs[5], "v"),
-                             state, ip[14] != 0, lengths, target_lengths, state3, part, step_loss, step_grads, session)
+                             state, ip[14] != 0, lengths, target_lengths, state3, part, step_loss, step_grads, session,
+                             plan)
     except err:
         # audit-e-neural: the error's name is not `e` (the entry pointer above is `e` in this scope)
         _step_setup_release(at, kept)

@@ -1170,6 +1170,27 @@ checks/native_tests/sequential_plan_check.mojo	autograd/sabotage/dist_train_posi
 # position; Session.load_distributed then fit. Caught by training_distributed_program fixture 13 (and verify lane
 # distributed.midepoch_resume against distributed.uninterrupted_replay).
 checks/native_tests/training_distributed_program.mojo	autograd/sabotage/dist_train_dp_position.patch
+# ---- driver-gaps (lane driver-gaps, 2026-12-08: the multi-GPU driver for composed models, whole)
+# driver-gaps-step-loss: autograd/model.mojo the stepped planned instance's loss word is the shards' curve sum, not its
+# mean over the batch's rows; Sequential.train_step / train_steps(devices=). Caught by sequential_plan_check case 3
+# (3.5 -> 14). C smoke: smoke_dist_train part (WIRING in parity-WIRING.md "## driver-gaps") would also catch it.
+checks/native_tests/sequential_plan_check.mojo	autograd/sabotage/driver_gaps_step_loss.patch
+# driver-gaps-source-plan-ignored: autograd/model.mojo model_fit_state_source runs the one-batch body when given a
+# plan; Sequential.fit(source=, devices=). Caught by sequential_plan_check case 4 (the planned source fit against the
+# planned array fit on words whose folds round). Verify lane distributed.sequential_source would also move.
+checks/native_tests/sequential_plan_check.mojo	autograd/sabotage/driver_gaps_source_plan_ignored.patch
+# driver-gaps-kinds-admitted: autograd/model.mojo _planned_layers_admit lets a transformer_block through (its fused
+# attention's process-wide forward-scan record would be written by two ranks at once); Sequential.fit / train_step
+# (devices=) on a transformer_block. Caught by sequential_plan_check case 5.
+checks/native_tests/sequential_plan_check.mojo	autograd/sabotage/driver_gaps_kinds_admitted.patch
+# driver-gaps-array-position-lost: autograd/program_runtime.mojo a Program fit resumed from a checkpoint taken inside an
+# epoch restarts the epoch at batch 0 (THE ARRAY POSITION ignored); Program.fit(arrays, checkpoint_every=) then
+# Session.load_training and fit. Caught by program_periodic_check case 1.
+checks/native_tests/program_periodic_check.mojo	autograd/sabotage/driver_gaps_array_position_lost.patch
+# driver-gaps-mixed-protocols: core/cross_vendor_native_run.mojo cross_coordinator_admit admits a group whose workers
+# speak different protocol versions (a version-1 peer would never send the denominators a version-2 group folds);
+# cross_vendor.Coordinator with DistributedProgram.join. Caught by driver_gaps_check unit 0.
+checks/native_tests/driver_gaps_check.mojo	core/sabotage/driver_gaps_mixed_protocols.patch
 # ---- fast-kernels2 (lane fast-kernels2, 2026-12-07): the options a fast library opened with a new kernel; one arm each
 # faults-fk2-cd-fast-soft: solver/impl/cd.mojo:1175 cd_fast_gram_sweep_kernel's soft threshold drops l1_alpha (device);
 # parallel_classical.fit_coordinate_descent with several devices in a fast library. Caught by fast_kernels2_device
