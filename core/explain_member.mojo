@@ -774,9 +774,20 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
     var bytes = List[UInt8](length=max(count, 1) * 8, fill=UInt8(0))
     var phi = _F64Words(unsafe_from_address=Int(bytes.unsafe_ptr()))
     if n > 0:
+        var entry = member_state_find(s[].model)
+        if len(s[].labels) == 0:
+            # the door's width test (bindings/trees_agnostic_native_door.mojo:775-777, :1156-1157, :1235-1236), in its
+            # words and before its finite test: the explained model refitted since construction to another output
+            # width (another class count) is refused, never explained with the construction's k. One OUTPUTS question
+            # per values call (the construction's, `_agnostic_new`), no copy; the labels route's width is 1 by design
+            var ask = MemberCall(entry[].plan.route, entry[].state)
+            ask.flags = s[].operation
+            ask.x = MemberMatrix(Int(s[].bg.unsafe_ptr()), s[].nb, d, MEMBER_F32)
+            _ = member_call(entry[].plan.member, MEMBER_OP_OUTPUTS, ask)
+            if max(ask.out_cols, 1) != k:
+                raise Error("ValueError: the explained model output width changed after construction")
         if not host_all_finite_f32(_F32P(unsafe_from_address=Int(x.unsafe_ptr())), n * d):
             raise Error(_NONFINITE)
-        var entry = member_state_find(s[].model)
         var plan = entry[].plan.copy()
         var req = AgnRequest(Int(x.unsafe_ptr()), Int(s[].bg.unsafe_ptr()), Int(phi), n, s[].nb, d, k,
                              s[].seed, xt_fast_switches(s[].glue), MEMBER_ROUTE_MODE != 1, MEMBER_ROUTE_COLUMN_HOST)
