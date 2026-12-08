@@ -86,7 +86,9 @@ with the neighbor words).
 Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
 `MEMBER_BLOCK_FAMILY` (64) float32 rows x features, the training rows;
 `MEMBER_BLOCK_FAMILY + 1` (65) float32 rows x n_components, the fitted
-embedding. An import needs both.
+embedding; `MEMBER_BLOCK_FAMILY + 8` (72, third in the walk) float64 1 x 19,
+THE FITTED CONFIG (MF_FIT_CONFIG_WORD). An import needs the first two; without
+the third it takes the state's own settings as the fitted ones.
 
 LIFETIME: a fit BORROWS the caller's X as its training rows (the transform
 reads them for its neighbor graph and for the door's same-input reuse);
@@ -231,7 +233,22 @@ comptime MF_BLOCK_CURVE = MEMBER_BLOCK_FAMILY + 2
 comptime MF_NEIGHBORS_WORD = 35
 comptime MF_TRUNC_NOTICE_WORD = 36
 comptime MF_TRUNC_INIT_COPY_WORD = 39
-comptime MF_STATE_WORDS = 42
+#: THE FITTED CONFIG (old-python-core r2 F14; the old door's `_transform_config` / `_transform_mode` refit refusal,
+#: bindings/member_manifold_boundary_door.mojo:341-348 and :1021): words 42 .. 60 hold the settings the last fit (or
+#: the imported state) was made under: NEW words 1 .. 15 (the door's config and extras), the exact words 30 .. 32,
+#: and the route's numeric mode (`entry_ref_mode`). Written once per fit; a transform compares them with the
+#: state's current words and route (19 compares) and refuses in the door's words when they differ, so a fitted UMAP
+#: whose set_params carried its fit into new settings (core/member_host_params.mojo `member_host_carry_fit`) is
+#: refused at transform, as the Python model was. Exported as MF_BLOCK_CONFIG, float64 1 x 19, the THIRD block of
+#: the block-by-index walk (the carry and a save take it along); an import that does not give it (a file saved
+#: before it, core/archive_member_manifold.mojo's two blocks) takes the state's own words at DONE. Word 61 is 1
+#: while the block was given since the rows block's import.
+comptime MF_FIT_CONFIG_WORD = 42
+comptime MF_FIT_CONFIG_COUNT = 19
+comptime MF_FIT_CONFIG_GIVEN_WORD = 61
+comptime MF_STATE_WORDS = 62
+comptime MF_BLOCK_CONFIG = MEMBER_BLOCK_FAMILY + 8
+comptime MF_REFIT_WORDS = "UMAP parameters or numeric mode changed after fit; refit before transform"
 #: THE GRAPH RECORD (lane LEFT, wave 6; moved from the public door's `_umap_graph_record`,
 #: bindings/mani_umap_native_door.mojo at 7b534421fe :336-352, a Python tuple the fit kept on the model for
 #: `UMAP.graph_`). A FIT with MANIFOLD_FIT_GRAPH_KEEP (the public door's whole-X fit; family-local, default off:
@@ -526,6 +543,34 @@ def _dense(view: MemberMatrix, what: String) raises:
 def _exact(slot: _SlotPtr, index: Int) -> Int:
     """An integer setting's exact int64 bits (words 30 .. 32)."""
     return Int(bitcast[DType.int64](slot[].params[MF_EXACT_WORD + index]))
+
+
+@always_inline
+def _setting_word(slot: _SlotPtr, i: Int) -> Float64:
+    """The i-th word of THE FITTED CONFIG as the state's current settings hold it (NEW words 1 .. 15, then the
+    exact words 30 .. 32)."""
+    if i < 15:
+        return slot[].params[1 + i]
+    return slot[].params[MF_EXACT_WORD + i - 15]
+
+
+def _keep_config(slot: _SlotPtr, mode: Int):
+    """THE FITTED CONFIG written from the state's own words and the route's mode: once per fit (and at an import's
+    DONE without the block). 19 word copies."""
+    for i in range(MF_FIT_CONFIG_COUNT - 1):  # small-loop(the eighteen setting words, once per fit)
+        slot[].params[MF_FIT_CONFIG_WORD + i] = _setting_word(slot, i)
+    slot[].params[MF_FIT_CONFIG_WORD + MF_FIT_CONFIG_COUNT - 1] = Float64(mode)
+
+
+def _refuse_changed_config(slot: _SlotPtr, call: _CallPtr) raises:
+    """The old door's refit refusal: the settings and mode of the state against those the fit recorded, compared
+    by their bits (a NaN word equals itself). Once per transform call, 19 compares."""
+    for i in range(MF_FIT_CONFIG_COUNT - 1):  # small-loop(the eighteen setting words, once per transform)
+        if (bitcast[DType.int64](_setting_word(slot, i))
+                != bitcast[DType.int64](slot[].params[MF_FIT_CONFIG_WORD + i])):
+            raise Error(MF_REFIT_WORDS)
+    if Float64(entry_ref_mode(call[].route.entry)) != slot[].params[MF_FIT_CONFIG_WORD + MF_FIT_CONFIG_COUNT - 1]:
+        raise Error(MF_REFIT_WORDS)
 
 
 def _config(slot: _SlotPtr, n: Int) -> UmapConfigWords:
@@ -1279,11 +1324,12 @@ def _fit_supplied(slot: _SlotPtr, call: _CallPtr, operation: Int, g_indptr: Int,
 
 
 def _transform(slot: _SlotPtr, call: _CallPtr) raises:
-    """`_umap_transform` after the door's refit refusal (the PACK / state path compares settings), over the
+    """`_umap_transform` after the door's refit refusal (THE FITTED CONFIG against the state's settings), over the
     whole X or (MEMBER_CAN_ROW_INDEX) a fold's rows: taken on the device from the metrics store when the state
     holds THE FITTED-ROWS SLOT and the call carries the scope with X's pin, else gathered on the host cores."""
     if not slot[].fitted:
         raise Error("UMAP transform requires a successful fit")
+    _refuse_changed_config(slot, call)  # (old-python-core r2 F14) the door's refit refusal, after its fit test
     if slot[].graph_only:
         raise Error(MF_NO_X_TRANSFORM)  # (lane M-MANI) a C fit from a CSR graph alone: Python's words for that model
     if member_csr_given(call[].x):
@@ -1392,9 +1438,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
     if by_index:
-        if block < 0 or block > 1:
-            raise Error("member ABI: a UMAP member has two fitted blocks")
-        block = MF_BLOCK_ROWS + block
+        if block < 0 or block > 2:
+            raise Error("member ABI: a UMAP member has three fitted blocks")
+        block = MF_BLOCK_CONFIG if block == 2 else MF_BLOCK_ROWS + block
     if block == MF_BLOCK_ROWS and slot[].graph_only:
         # (lane M-MANI) no training rows: a save's walk is refused in Python's words for that model; read by name
         # (the core's fitted-shape reading, core/decomp_families_host_admit.mojo: n_features_in_ = the graph's n, as
@@ -1407,6 +1453,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].rows.unsafe_ptr()), slot[].n, slot[].features)
     elif block == MF_BLOCK_EMBEDDING:
         call[].dst = MemberMatrix(Int(slot[].embedding.unsafe_ptr()), slot[].n, Int(slot[].params[2]))
+    elif block == MF_BLOCK_CONFIG:
+        # (old-python-core r2 F14) THE FITTED CONFIG, a view of the state's words
+        call[].dst = MemberMatrix(Int(slot[].params.unsafe_ptr()) + MF_FIT_CONFIG_WORD * size_of[Float64](), 1,
+                                  MF_FIT_CONFIG_COUNT, MEMBER_F64)
     elif block == MF_BLOCK_CURVE and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         _export_curve(slot, call)
         return
@@ -1427,7 +1477,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     else:
         raise Error("member ABI: a UMAP member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 2
+    call[].out_cols = 3
 
 
 def _export_curve(slot: _SlotPtr, call: _CallPtr):
@@ -1578,6 +1628,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             _drop_graph(slot)  # an imported state keeps no graph record
             slot[].graph_only = False  # (lane M-MANI) an imported state has its training rows
             slot[].params[MF_TRUNC_NOTICE_WORD] = 0.0  # nor a fit's truncation notice
+            slot[].params[MF_FIT_CONFIG_GIVEN_WORD] = 0.0  # THE FITTED CONFIG not given yet (F14)
             slot[].rows = words^
             slot[].rows_addr = Int(slot[].rows.unsafe_ptr())
             slot[].n = call[].x.rows
@@ -1586,6 +1637,16 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             # Kept with its row count until DONE checks it against the rows.
             slot[].embedding = words^
             slot[].embedding_rows = call[].x.rows
+    elif call[].block == MF_BLOCK_CONFIG:
+        # (old-python-core r2 F14) THE FITTED CONFIG of the exported state (a set_params carry, a save): 19 words
+        if (call[].x.dtype != MEMBER_F64 or call[].x.rows * call[].x.cols != MF_FIT_CONFIG_COUNT
+                or (call[].x.rows > 0 and call[].x.stride != call[].x.cols)):
+            raise Error("member ABI: a UMAP fitted config block is float64 1 x " + String(MF_FIT_CONFIG_COUNT))
+        var given = _F64P(unsafe_from_address=call[].x.data)
+        for i in range(MF_FIT_CONFIG_COUNT):  # small-loop(the nineteen config words, once per import)
+            slot[].params[MF_FIT_CONFIG_WORD + i] = given[i]
+        slot[].params[MF_FIT_CONFIG_GIVEN_WORD] = 1.0
+        slot[].fitted = False
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a UMAP member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -1599,6 +1660,8 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("UMAP fitted embedding shape differs from fitted configuration")
     umap_check_transform_state(embedding_rows, embedding_cols, slot[].n, nc, slot[].features, slot[].features)
     slot[].params[MF_NEIGHBORS_WORD] = Float64(umap_neighbors_kept(_exact(slot, 0), slot[].n))  # THE NEIGHBORS USED
+    if slot[].params[MF_FIT_CONFIG_GIVEN_WORD] == 0.0:
+        _keep_config(slot, entry_ref_mode(call[].route.entry))  # (F14) no config block: the state's own settings
     slot[].fitted = True
 
 
@@ -1709,6 +1772,7 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
     var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
+        _keep_config(slot, entry_ref_mode(call[].route.entry))  # (F14) THE FITTED CONFIG, once per fit
     elif operation == MEMBER_OP_TRANSFORM:
         _transform(slot, call)
     elif operation == MEMBER_OP_EXPORT:
