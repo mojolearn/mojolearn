@@ -9,7 +9,8 @@ lose capability").
 
 PURE READING: no import of either package. Reads the inventory of public names (docs/plans/C_LIBRARY_PASS3_SPEC.md
 sections 1.4-1.6, and the static `__all__` of bindings/mojolearn/__init__.py), the manifest capi/mojolearn_api.json
-with the generated adapter's offer rule (tools/ops/adapter_templates/python_template.py `python_offered`), the spec's
+through the plan layer (tools/ops/adapter_templates/plan.py `build_plans`, once) with the generated adapter's offer
+rule (tools/ops/adapter_templates/python_template.py `python_offered`, which reads plans), the spec's
 lane tables (section 7) for the lane that brings a name, and the old package's SOURCE (Python's ast: each class's
 constructor parameters, public methods, properties and the "Attributes" section of its docstring, through the bases the
 package defines). One row per public name: name | kind | family | served by the generated adapter | everything the old
@@ -38,7 +39,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from adapter_templates import python_template  # noqa: E402
+from adapter_templates import plan, python_template  # noqa: E402
 
 SPEC = REPO / "docs" / "plans" / "C_LIBRARY_PASS3_SPEC.md"
 INIT = REPO / "bindings" / "mojolearn" / "__init__.py"
@@ -786,7 +787,7 @@ def same_default(old, p):
     if isinstance(p.get("default_python"), str):
         # parity-nn W-NN6 (not leniency: python_template.default_literal writes exactly this default in the signature)
         new = ast.literal_eval(p["default_python"])
-    elif p.get("has_default_number", "default_number" in p):  # (a plan parameter states it; a raw entry by its key)
+    elif p["has_default_number"]:  # (parity-fix: a plan parameter, plan.param_plan; the raw `"default_number" in p`)
         new = float(str(p["default_number"]))
     else:
         new = p.get("default")
@@ -814,28 +815,35 @@ RULE = ("RETIRING A FAMILY'S HAND-WRITTEN DOOR (bindings/member_<family>_*_door.
         "is a capability of the old package the generated adapter does not have yet.")
 
 
-def served_rows(manifest):
-    offered, left = python_template.python_offered(manifest)
+def served_rows(plans):
+    """(offered estimators, left, offered functions, offered constants) of the PLANS (plan.build_plans, built once by
+    `describe`), as the Python template offers them (python_template.render reads plans the same way)."""
+    offered, left = python_template.python_offered(plans)
     # lane W2-GEN: a class's maker function ("python_def": make_scorer) is a top-level name of the package too
     est_names = python_template.package_names(offered)
-    functions, fleft = python_template.python_functions(manifest, est_names)
-    constants, cleft = python_template.python_constants(manifest, functions, est_names)
+    functions, fleft = python_template.python_functions(plans, est_names)
+    constants, cleft = python_template.python_constants(plans, functions, est_names)
     return offered, left + fleft + cleft, functions, constants
 
 
 def describe(rows, manifest, source, lanes):
-    offered, left, functions, constants = served_rows(manifest)
+    # parity-fix (2026-12-08): the manifest is read through the plan layer ONCE (plan.build_plans), as every template
+    # reads it; every entry below (offered or not) is a plan entry: the manifest entry's keys as stated with the plan's
+    # normalized keys over them (plan._over). A plan key the manifest may lack is never tested by presence here: each
+    # such read takes the plan's stated flag or `is not None` exactly as the raw manifest's presence test was.
+    plans = plan.build_plans(manifest)
+    offered, left, functions, constants = served_rows(plans)
     by_offered = {e["name"]: e for e in offered}
-    by_manifest = {e["name"]: e for e in manifest["estimators"]}
+    by_manifest = {e["name"]: e for e in plans["estimators"]}
     fn_paths = {f["path"]: f for f in functions}
-    fn_manifest = {f["path"]: f for f in manifest.get("functions", [])}
+    fn_manifest = {f["path"]: f for f in plans["functions"]}
     const_paths = {("%s.%s" % (c["module"], c["name"]) if c["module"] else c["name"]) for c in constants}
     modules = {m.split(".")[0] for f in functions for m in (f.get("also_modules") or ())} | {
         f["module"].split(".")[0] for f in functions if f["module"]} | {
         c["module"].split(".")[0] for c in constants if c["module"]}
     # lane AUDIT-A3-PYTHON: a public submodule holding an offered estimator is laid out too (generated MODULES, from
     # the manifest's "modules" only: lane W2-GEN)
-    layout = python_template.public_layout(manifest)
+    layout = python_template.public_layout(plans)
     modules |= {m for m, names in layout.items() if set(names) & set(by_offered)}
     # lane W2-GEN: the maker functions (the manifest's "python_def"), by their bare name, served with their class
     defs = {e["py_def"]: e["name"] for e in offered if e.get("py_def")}
@@ -1176,9 +1184,13 @@ def describe(rows, manifest, source, lanes):
                     # input, "ragged" {"X": "y"}, from its order: it is laid out from X's items, never Python's
                     # argument (lm1 G4). Counting it put BpeTokenizer.encode_batch(documents, y, allow_endoftext) here
                     # where the generated def is encode_batch(documents, allow_endoftext=False))
-                    ragged_lengths = set((m.get("ragged") or {}).values())
+                    # (parity-fix: the plan's "ragged" is a flag; its {input: form} is "ragged_items", [] unless the
+                    # manifest states a dict, as the raw `m.get("ragged") or {}` was; the plan always carries
+                    # "positional" ([] when absent), so the raw `"positional" in m` is `stated_positional is not None`)
+                    ragged_lengths = set(dict(m["ragged_items"]).values())
+                    stated = m["stated_positional"] is not None
                     new_positional = [pn for n in python_template.positional_order(m) if n not in ragged_lengths
-                                      for pn in python_template.input_python_names(m, n)] if "positional" in m else []
+                                      for pn in python_template.input_python_names(m, n)] if stated else []
                     # lane parity (not leniency: python_template.method_lines writes exactly this order): a
                     # "python_ragged" argument (MultiLabelBinarizer.fit(y)) takes the place of the counts and values
                     # inputs it is laid out as
@@ -1200,16 +1212,17 @@ def describe(rows, manifest, source, lanes):
                     # keyword `name=False`, right after the positional order and before any `*`): the flags that are
                     # not already a keyword of the method take the next positions (GaussianProcessRegressor.predict(X,
                     # return_std=False, return_cov=False), BayesianRidge.predict(X, return_std=False))
-                    if "positional" in m and python_template.method_form(m) not in ("admit", "arrays", "fit_arrays"):
+                    if stated and python_template.method_form(m) not in ("admit", "arrays", "fit_arrays"):
                         keyword_names = {p["name"] for p in m.get("params", ())}
-                        new_positional += [fl for fl, _method, _returns in python_template.offer.flag_methods(m)
-                                           if fl not in keyword_names]
+                        # (parity-fix: plan.method_plan's "flags" is offer.flag_methods(m) as it was)
+                        new_positional += [fl for fl, _method, _returns in m["flags"] if fl not in keyword_names]
                     # lane wire-gen (lack-a W1): the manifest's "unused" names (arguments Python takes and never reads:
                     # Croston's fit X) are rendered `name=None` by the Python template and accepted as Python accepts
                     # them; the C form leaves them out because nothing reads them (no capability lost)
                     # (lane parity: through offer.unused_names, which also lists an input's Python alias,
                     # "python_input_alias": the template renders it `Y=None` in its positional place, as an unused name)
-                    new_args |= set(python_template.offer.unused_names(m))
+                    # (parity-fix: plan.method_plan's "unused_names" is offer.unused_names(m) of the manifest entry)
+                    new_args |= set(m["unused_names"])
                     # lane adapt2 (sparse W.5; not leniency: python_template.method_lines renders them keyword-only,
                     # None not given): a fit's declared keyword arrays (UMAP.fit's graph, Agglomerative's connectivity)
                     new_args |= set(python_template.fit_keyword_arrays(m))
