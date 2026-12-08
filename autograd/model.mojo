@@ -2584,39 +2584,40 @@ def _dispatch_fit_state[E: Exec, streamed: Bool, stepped: Bool = False](
     its three words, the step's part and its loss and gradient addresses, 0 for every fit; lane p090n-resident:
     `session`, model_step_state's, 0 for every fit)."""
     # lane mixed-precision: compile(autocast=, grad_scaler=) runs the AMP instance of the loop (one test a call, none
-    # a batch); a fast build only (an identical build compiles no AMP instance and refuses the options)
+    # a batch). amp-fix (2026-12-08, THE IDENTICAL-BUILD RULE, autograd/amp_words.mojo nn_amp_admit_build): every
+    # build compiles the AMP instance; an identical build refuses autocast here (its words) and trains the scaler
+    # alone, whose kernels are all identical ones (the fast-only float64 prepare refuses on its GPU below)
     if cfg_in.amp.on():
-        comptime if FAST_BUILD:
-            nn_amp_admit_fit(cfg_in.amp, cfg_in.opt.kind, cfg_in.groups.on(), cfg_in.opt.kind == NN_OPT_ADAFACTOR,
-                             cfg_in.opt.kind == NN_OPT_LAMB, nn_opt2_kind(cfg_in.opt.kind))
-            if cfg_in.amp.scaler:
-                # audit-amp: an Apple GPU refuses the float64 step scalars here, before the setup (was at the first
-                # optimizer step, after the uploads and the first forward and backward)
-                amp_prepare64_admit[E](cfg_in.opt.kind == NN_OPT_NADAM or cfg_in.opt.kind == NN_OPT_RADAM
-                                       or cfg_in.opt.kind == NN_OPT_ADAFACTOR)
-            # lane mixed-precision2: autocast with param_groups (the grouped instances) and the scaler or autocast
-            # with adafactor (the adafactor instances), as the float32 dispatch below selects them
-            if cfg_in.opt.kind == NN_OPT_ADAFACTOR:
-                if cfg_in.groups.on():
-                    return _model_fit_state[E, True, streamed, True, stepped, False, _AmpTrainTopology](
-                        ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
-                        codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out,
-                        part, step_loss, step_grads, session)
-                return _model_fit_state[E, False, streamed, True, stepped, False, _AmpTrainTopology](
-                    ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
-                    codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out,
-                    part, step_loss, step_grads, session)
+        nn_amp_admit_build(cfg_in.amp.kind)
+        nn_amp_admit_fit(cfg_in.amp, cfg_in.opt.kind, cfg_in.groups.on(), cfg_in.opt.kind == NN_OPT_ADAFACTOR,
+                         cfg_in.opt.kind == NN_OPT_LAMB, nn_opt2_kind(cfg_in.opt.kind))
+        if cfg_in.amp.scaler:
+            # audit-amp: an Apple GPU (and an identical build's GPU) refuses the float64 step scalars here, before
+            # the setup (was at the first optimizer step, after the uploads and the first forward and backward)
+            amp_prepare64_admit[E](cfg_in.opt.kind == NN_OPT_NADAM or cfg_in.opt.kind == NN_OPT_RADAM
+                                   or cfg_in.opt.kind == NN_OPT_ADAFACTOR)
+        # lane mixed-precision2: autocast with param_groups (the grouped instances) and the scaler or autocast
+        # with adafactor (the adafactor instances), as the float32 dispatch below selects them (amp-fix: the scaler
+        # with param_groups too)
+        if cfg_in.opt.kind == NN_OPT_ADAFACTOR:
             if cfg_in.groups.on():
-                return _model_fit_state[E, True, streamed, False, stepped, False, _AmpTrainTopology](
+                return _model_fit_state[E, True, streamed, True, stepped, False, _AmpTrainTopology](
                     ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
                     codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out,
                     part, step_loss, step_grads, session)
-            return _model_fit_state[E, False, streamed, False, stepped, False, _AmpTrainTopology](
+            return _model_fit_state[E, False, streamed, True, stepped, False, _AmpTrainTopology](
                 ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
                 codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out,
                 part, step_loss, step_grads, session)
-        else:
-            nn_amp_admit(cfg_in.amp.kind, cfg_in.amp.scaler, 0.0, 0.0, 0.0, 0.0)  # raises its fast-mode refusal
+        if cfg_in.groups.on():
+            return _model_fit_state[E, True, streamed, False, stepped, False, _AmpTrainTopology](
+                ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
+                codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out,
+                part, step_loss, step_grads, session)
+        return _model_fit_state[E, False, streamed, False, stepped, False, _AmpTrainTopology](
+            ex, spec, cfg_in, X, Y, N, Pio, curve, Mio, Vio, St, curve_prev, resume, validation,
+            codes_dev, lengths, target_lengths, loop_words, Wio, stream_address, max_steps, source_out,
+            part, step_loss, step_grads, session)
     if cfg_in.opt.kind == NN_OPT_ADAFACTOR:
         if cfg_in.groups.on():
             return _model_fit_state[E, True, streamed, True, stepped](

@@ -32,6 +32,7 @@ from autograd.amp_ops import (
     OP_AMP_GATED_FIRST, OP_AMP_GATED_LAST, OP_AMP_NNO_STEP, OP_AMP_LAMB_UPD, OP_AMP_LAMB_APPLY, OP_AMP_AF_ALPHA,
     OP_AMP_AF_SCALE, OP_AMP_AF_ROW, OP_AMP_AF_COL, OP_AMP_AF_VEC, OP_AMP_AF_APPLY, AMP_CELL_FOUND, AMP_CELL_TAKEN,
     AMP_CELL_F5, AMP_CELL_F6, OP_AMP_PREPARE64, op_amp_prepare64,
+    amp_scalars_at,  # amp-fix: a parameter group's scalars
 )
 from sequence.adafactor import op_lamb_upd, op_lamb_apply_all, op_af_alpha, op_af_row, op_af_col, op_af_vec, op_af_apply
 from sequence.vecar import op_scale
@@ -140,12 +141,14 @@ def op_amp_nno_step(t: Int, a: Args):
 
 @always_inline
 def op_amp_lamb_upd(t: Int, a: Args):
-    """op_lamb_upd with bc1 (f5) and sqrt(bc2) (f6) from the cell, gated."""
+    """op_lamb_upd with bc1 (f5) and sqrt(bc2) (f6) from the cell, gated. amp-fix: at i7 (amp_scalars_at: the
+    cell's own, or a parameter group's block)."""
     if _amp_skipped(a):
         return
     var b = a
-    b.f5 = a.p6.unsafe_load(AMP_CELL_F5)
-    b.f6 = a.p6.unsafe_load(AMP_CELL_F6)
+    var at = amp_scalars_at(a.i7)
+    b.f5 = a.p6.unsafe_load(at)
+    b.f6 = a.p6.unsafe_load(at + 1)
     op_lamb_upd(t, b)
 
 

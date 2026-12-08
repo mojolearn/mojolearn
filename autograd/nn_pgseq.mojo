@@ -359,6 +359,12 @@ def _rate[E: Exec](table: PgSeqTable, lrs: List[Float32], g: Int) -> Float32:
     return lrs[g]
 
 
+@always_inline
+def pgseq_rate[E: Exec](table: PgSeqTable, lrs: List[Float32], g: Int) -> Float32:
+    """Group g's rate this step, as pgseq_step reads it (amp-fix: the scaled grouped step reads the same rate)."""
+    return _rate[E](table, lrs, g)
+
+
 def pgseq_fill_accumulators[E: Exec](mut ex: E, table: PgSeqTable, s2: FP) raises:
     """Adagrad's initial_accumulator_value per group: one fill a run whose group's value is not 0 (a fresh fit)."""
     for r in range(table.runs()):  # driver-loop: over runs of one group's tensors (once per fit)

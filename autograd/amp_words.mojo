@@ -24,8 +24,16 @@ comptime AMP_BACKOFF_FACTOR = 0.5
 comptime AMP_GROWTH_INTERVAL = 2000
 
 #: the fit's training-state words of the scaler (autograd/model.mojo FS_AMP .. FS_AMP + AMP_STATE_WORDS - 1):
-#: [1 once a scaled fit wrote them, the scale (float32 bits), the growth tracker, the skipped optimizer steps]
+#: [flags, the scale (float32 bits), the growth tracker, the optimizer's step count]. The flags word: AMP_PART_SCALER
+#: once a scaled fit wrote the scale and the tracker; AMP_PART_TAKEN (amp-fix, 2026-12-08) when the fourth word is the
+#: optimizer's TRUE step count (the steps actually taken). A scaled fit writes both; any fit resumed from a state whose
+#: steps were skipped carries the true count forward (autograd/model.mojo `_fit_opt_skip`, `_fit_taken_store`), so
+#: every resume, with or without the scaler, steps the optimizer at the right t. A state without AMP_PART_TAKEN (every
+#: checkpoint before amp-fix, flags 0 or 1) holds the SKIPPED steps in the fourth word (0 when no step was skipped),
+#: and loads as it did: the true count is the counted steps less it.
 comptime AMP_STATE_WORDS = 4
+comptime AMP_PART_SCALER = 1
+comptime AMP_PART_TAKEN = 2
 
 
 struct AmpConfig(ImplicitlyCopyable, Movable):
@@ -70,12 +78,30 @@ def nn_amp_admit(kind: Int, scaler: Bool, init_scale: Float64, growth_factor: Fl
         raise Error("ValueError: autocast must be None, 'float16' or 'bfloat16'")
     if kind == AMP_OFF and not scaler:
         return
-    comptime if not FAST_BUILD:
-        raise Error("ValueError: autocast and grad_scaler are fast-mode training: float16 and bfloat16 products do "
-                    + "not give float32's bits, so the identical build does not train with them; use the fast build")
+    nn_amp_admit_build(kind)
     if not scaler:
         return
     amp_scaler_admit(init_scale, growth_factor, backoff_factor, growth_interval)
+
+
+def nn_amp_admit_build(kind: Int) raises:
+    """THE IDENTICAL-BUILD RULE (amp-fix, 2026-12-08, the orchestrator's decision; one body for compile, the fit's
+    setup and its dispatch). Autocast (16-bit operands: float16 and bfloat16 products do not give float32's bits) is
+    `fast` training only: an identical build refuses it. A gradient scaler WITHOUT autocast is float32 arithmetic with
+    power-of-two scales and a deterministic skip rule, so it trains in `identical` everywhere (Sequential.fit, train_step,
+    Program.fit, nn.GradScaler) with the same bits on every vendor. Every kernel it runs is one an identical build
+    already runs, with identical arithmetic (autograd/amp_ops.mojo: OP_AMP_UNSCALE identical_div and the float32
+    product; OP_AMP_PREPARE identical_mul / identical_div / identical_sqrt, sequence/recurrent.mojo opt_scalars' formula
+    on the taken count; OP_AMP_STEP op_opt; OP_AMP_UPDATE identical_mul; the gated LAMB / RAdam / Adadelta / Adafactor
+    bodies of autograd/nn_optim_ops.mojo, each the body it gates; lamb_core's clip and trust launches; the loss times
+    the scale, the tape's multiply). The one fast-only kernel is OP_AMP_PREPARE64 (NAdam, RAdam and Adafactor's float64
+    step scalars with the device's std pow): an identical build's GPU keeps its refusal for exactly those three
+    optimizers with the scaler (autograd/amp.mojo amp_prepare64_admit); its host column runs them (the portable pow)."""
+    if kind == AMP_OFF:
+        return
+    comptime if not FAST_BUILD:
+        raise Error("ValueError: autocast is fast-mode training: float16 and bfloat16 products do not give float32's "
+                    + "bits, so the identical build does not train with it; use the fast build, or grad_scaler alone")
 
 
 def amp_scaler_admit(init_scale: Float64, growth_factor: Float64, backoff_factor: Float64,
@@ -107,13 +133,10 @@ def amp_scaler_admit(init_scale: Float64, growth_factor: Float64, backoff_factor
 def nn_amp_admit_fit(amp: AmpConfig, opt_kind: Int, grouped: Bool, adafactor: Bool, lamb: Bool, opt2: Bool) raises:
     """The refusals of what the AMP instance of the fit loop does not train (compile and the fit's dispatch). Lane
     mixed-precision2: autocast trains every optimizer, with or without param_groups (the grouped instances of the
-    loop); the scaler steps every optimizer of one parameter group (lamb, nadam, radam, adadelta and adafactor too:
-    their counters on the device, autograd/amp.mojo). `opt_kind`, `adafactor`, `lamb` and `opt2` are kept for the
-    callers' words; none refuses now."""
+    loop); the scaler steps every optimizer (lamb, nadam, radam, adadelta and adafactor too: their counters on the
+    device, autograd/amp.mojo). amp-fix (2026-12-08): the scaler steps parameter groups too (autograd/amp.mojo
+    amp_step_groups: each group's products and scalars in its block of the cell, autograd/amp_ops.mojo
+    AMP_PREP_GROUP); the refusal of grad_scaler with param_groups is removed. `opt_kind`, `grouped`, `adafactor`,
+    `lamb` and `opt2` are kept for the callers' words; none refuses now."""
     if not amp.on():
         return
-    if grouped and amp.scaler:
-        # the grouped step (autograd/nn_pgseq.mojo pgseq_step) runs a launch sequence a run of tensors, each group at
-        # its own step scalars: it has no device-side counter, so a skip decided on the device cannot hold it
-        raise Error("NotImplementedError: grad_scaler steps one parameter group: compile without param_groups and "
-                    + "no_decay to train with grad_scaler, or train the groups with autocast and grad_scaler=False")
