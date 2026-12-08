@@ -696,8 +696,8 @@ def _coordinator_role(out_path: String, mode: String) raises:
             var coordinator = _joined_coordinator(port, workers, words[0], words[1])
             try:
                 _coordinator_run(coordinator)
-            except error:
-                failure = String(error)
+            except run_error:
+                failure = String(run_error)
             _free_handle(coordinator)
         except error:
             failure = String("Coordinator: ") + String(error)
