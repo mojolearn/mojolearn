@@ -308,7 +308,10 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
             value = Int(v.exact[j])
         else:
             var x = v.numbers[j]
-            if x != x or x != Float64(Int(x)):
+            # lane core-asks (AC-4): a NUMBERS element (Python / Go / R send a list of numbers; Julia's Vector{Int}
+            # comes as INTEGERS, read exactly above) must be integral; an infinity or a value outside int64 is no
+            # integer either (it was converted by Int() first, undefined there)
+            if x != x or not (x > -9.2e18 and x < 9.2e18) or x != Float64(Int(x)):
                 raise Error("TypeError: " + what + " must be an integer")
             value = Int(x)
         if value < low:

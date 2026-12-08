@@ -1298,8 +1298,13 @@ def _plan_words_read(call: _CallP, at_devices: Int, at_shards: Int, at_every: In
         if n > FIT_PLAN_MAX_DEVICES:
             raise Error("ValueError: Sequential." + who + ": at most " + String(FIT_PLAN_MAX_DEVICES) + " devices")
         for j in range(n):  # small-loop(the named devices, at most 64): admission, once a fit
-            var x = Float64(Int(v[].exact[j])) if len(v[].exact) > 0 else v[].numbers[j]
-            if not isfinite(x) or x != Float64(Int(x)):
+            # lane core-asks (AC-4): INTEGERS (Julia's Vector{Int}) read exactly; NUMBERS (every other adapter) must be
+            # integral and inside int64 (a non-integral or infinite number refused in the door's words)
+            if len(v[].exact) > 0:
+                out.devices.append(Int(v[].exact[j]))
+                continue
+            var x = v[].numbers[j]
+            if not isfinite(x) or not (x > -9.2e18 and x < 9.2e18) or x != Float64(Int(x)):
                 raise Error("TypeError: devices require an exact tuple or list of native integers")
             out.devices.append(Int(x))
     else:

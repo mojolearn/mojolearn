@@ -41,9 +41,10 @@ at the open (no device memory; a session without autocast or the scaler never pl
 the step's fifth session word (SESSION_A). The AMP steps place its buffers once and keep them; the scaler's words reach
 the model's training state LAZILY, here, when the session settles (the settle names the state words as its address 6:
 `_amp_settle`), as the parameters do; a drop discards them with the rest. While a session holds them, the training
-state's scaler words are stale like params_ (every reader settles first). The AMP buffers are not counted against
-`_KEEP_BYTES` (a cell of tens of words, the half plan about half the parameter block in 16-bit images plus a batch's
-scratch).
+state's scaler words are stale like params_ (every reader settles first). Lane core-asks (2026-12-08): the AMP
+buffers ARE counted against `_KEEP_BYTES` (AmpSession.words, kept where they are placed; the store adds the change at
+the step's unpin), so a later session opens only while the kept bytes, AMP parts included, stay under the cap. A
+session is still never evicted for them (it may hold the only copy of its steps).
 
 Module state (Care 5): one SharedSlot (`_STORE`, named per numeric tier), reached by name from every binary that
 holds the device model dispatch (sequence/model_device_dispatch.mojo), built from this one source; no other module
@@ -78,6 +79,7 @@ from autograd.model import (
 # amp-fix (2026-12-08): the session's AMP part (the fifth session word), read back at the settle
 from autograd.model import SESSION_BUFFERS, IP64, model_amp_state_write
 from autograd.amp_half import AmpSession
+from autograd.amp_half import amp_session_words  # lane core-asks (item 4)
 from autograd.model import FitReplicaSet, fit_replica_set_release  # lane driver-gaps
 
 
@@ -167,6 +169,8 @@ struct _TrainSessionStore(Defaultable, Movable):
     # amp-fix: each session's AmpSession (autograd/amp_half.mojo), a heap record whose address is the step's fifth
     # session word (SESSION_A): made empty at the open, its buffers placed by the session's AMP steps, freed here
     var amps: List[Int]
+    # lane core-asks (item 4): the bytes each session's AmpSession held at its last unpin, counted in `bytes`
+    var amp_bytes: List[Int]
     var bytes: Int
     # the records module's dead-key sequence word this store pulled to, and the owners whose pinned session outlived
     # its model (retried at the next pull)
@@ -184,6 +188,7 @@ struct _TrainSessionStore(Defaultable, Movable):
         self.bufs = List[DeviceBuffer[DType.float32]]()
         self.plans = List[Int]()
         self.amps = List[Int]()
+        self.amp_bytes = List[Int]()
         self.bytes = 0
         self.seen = records_death_seq()
         self.dead = List[Int]()
@@ -194,11 +199,13 @@ struct _TrainSessionStore(Defaultable, Movable):
 # the busy words of lanes driver-gaps, amp-fix and audit-driver) and neither moved (core/shared_slot.mojo THE RULE).
 # The name constant is this file's own word (`_TRAIN_SESSION_STORE_NAME`): a reader of the slot names finds it here,
 # never another module's `_STORE_NAME`.
+# V3 / version 3 (lane core-asks): the store gained `amp_bytes` (the AMP parts counted against _KEEP_BYTES); name and
+# version move together
 comptime _TRAIN_SESSION_STORE_NAME = (
-    "MojolearnSequentialTrainSessionIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    else "MojolearnSequentialTrainSessionFastV2"
+    "MojolearnSequentialTrainSessionIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "MojolearnSequentialTrainSessionFastV3"
 )
-comptime _STORE = SharedSlot[_TrainSessionStore, _TRAIN_SESSION_STORE_NAME, 2]
+comptime _STORE = SharedSlot[_TrainSessionStore, _TRAIN_SESSION_STORE_NAME, 3]
 
 
 def _store() raises -> UnsafePointer[_TrainSessionStore, MutAnyOrigin]:
@@ -239,6 +246,7 @@ def _free_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut ex:
     var plan = store[].plans.pop(i)
     step_plan_free(plan)
     store[].bytes -= store[].sizes[i]
+    store[].bytes -= store[].amp_bytes.pop(i)  # lane core-asks (item 4): its AMP part's counted bytes
     _ = store[].owners.pop(i)
     _ = store[].tokens.pop(i)
     _ = store[].devices.pop(i)
@@ -333,6 +341,7 @@ def _append_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], owner
     """Keep the four buffers (and, amp-fix, the empty AmpSession at `amp`) as the owner's session, PINNED. The caller
     holds the lock, found no session of the owner and checked the caps. Non-raising."""
     store[].amps.append(amp)
+    store[].amp_bytes.append(0)  # lane core-asks (item 4): empty at the open, counted at each unpin
     store[].owners.append(owner)
     store[].tokens.append(token)
     store[].devices.append(device)
@@ -541,6 +550,12 @@ def model_train_session_unpin(owner: Int):
         var i = _find_locked(store, owner)
         if i >= 0 and store[].pins[i] > 0:
             store[].pins[i] -= 1
+            # lane core-asks (item 4): the AMP part's device buffers, placed or grown by the step that just ran,
+            # counted against _KEEP_BYTES (one Int read and two adds a step; nothing when unchanged)
+            var amp_now = 4 * amp_session_words(store[].amps[i])
+            if amp_now != store[].amp_bytes[i]:
+                store[].bytes += amp_now - store[].amp_bytes[i]
+                store[].amp_bytes[i] = amp_now
         _unlock(store)
     except:
         pass

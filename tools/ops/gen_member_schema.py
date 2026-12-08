@@ -631,6 +631,12 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # decision (m): the method's ONE "output" holds 0-based positions (the trees' apply leaves; an "outputs"
                # entry carries its own mark)
                "positions",
+               # lane core-asks (AC-1, adapters4 / genfix4 G4-4): the method's ONE rows "output" is in the MODEL's own
+               # dtype (Sequential predict / predict_proba of a float64 or float16 model; the core answers it in
+               # mojolearn_member_output_form's dtype). The manifest carries it as the output's "dtype_from_block", the
+               # attribute's form for "each read answers its dtype" (one form, not a new one); the typed templates
+               # (plan.method_plan "output_dtype_from_block") then return an any-dtype array
+               "output_dtype_from_block",
                # an input's Python argument name(s) ({"X": ["ID", "TIME"]}, {"y": "durations"}): the signature check reads
                # them as data, the manifest lets an adapter take the keyword (audit-p3-n-surv G-2)
                "input_names",
@@ -2445,6 +2451,14 @@ def check_method(e, m, where):
                              or not OUTPUT_RE.match(m["output"]) or m["output"].startswith(("F32", "F64"))):
         problem(w, "positions takes true, on a method whose one integer \"output\" holds positions (an \"outputs\" "
                    "entry carries its own)")
+    if "output_dtype_from_block" in m and (m["output_dtype_from_block"] is not True
+                                           or not isinstance(m.get("output"), str)
+                                           or not OUTPUT_RE.match(m["output"])
+                                           or not OUTPUT_RE.match(m["output"]).group(2)
+                                           or not m["output"].startswith(("F32", "F64"))):
+        # lane core-asks (AC-1): a real rows output only (the "outputs" form says "dtype": "entry" itself)
+        problem(w, "output_dtype_from_block takes true, on a method whose one floating rows \"output\" is answered in "
+                   "the model's own dtype (an \"outputs\" entry says \"dtype\": \"entry\")")
     if "size_square" in m and (m["size_square"] is not True or m.get("query") is None):
         problem(w, "size_square takes true, on a query method (its dst is d x d, d its op's OUTPUTS width)")
     if not isinstance(m.get("inputs"), list):
@@ -5445,6 +5459,8 @@ def manifest_method(m):
     output["role"] = m.get("role", "values")
     if m.get("positions"):
         output["positions"] = True  # decision (m): 0-based positions (R / Julia convert)
+    if m.get("output_dtype_from_block"):
+        output["dtype_from_block"] = True  # lane core-asks (AC-1, adapters4 G4-4): the output is in the model's dtype
     # audit-p3-n-mixbayes R2-F / audit-a3-python SN3 (W2-GEN): the keywords Python takes by position follow the inputs
     # in "positional" and are not keyword-only
     by_position = list(m.get("python_positional") or [])
@@ -6696,7 +6712,12 @@ VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit
                # genfix5 (seq-dtypes W6): the lane computes in float64 (a Sequential converted by to(dtype='float64')):
                # NOT_ON_COLUMN on the Apple GPU column, which has no float64 (core VerifyLane.needs_float64,
                # core/core_verify.mojo `_needs_float64_here`); every other column runs it
-               "needs_float64"}
+               "needs_float64",
+               # lane core-asks (genfix6's open W-DG7 row distributed.sequential_source): {"batch_size": k}: the lane's
+               # fit takes no X or y but `source`, a BatchSource the core verify makes on the lane fixture's ROWS written
+               # as one-step records (core VerifyLane.source_batch, core/core_verify.mojo `_fixture_fit_source`,
+               # core/verify_batch_shards.mojo `batch_source_rows_write`); the fit method must take a `source` param
+               "fit_source"}
 VERIFY_MAKE_KEYS = {"estimator", "construct", "refs",
                     # lane wire-gen (G4): a make's arrays filled by a rule, a make that is the state output of a call on
                     # an earlier make, a make fitted on the lane's fixture before it is handed on (p1b V1, p1a W3)
@@ -7176,6 +7197,22 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 problem(where, "shards takes true (the core verify's batch-shard fixture is the lane's path)")
             else:
                 extra["shards"] = True
+        if "fit_source" in cv:
+            # lane core-asks: the fit reads a BatchSource of the fixture's rows (VerifyLane.source_batch)
+            fs = cv["fit_source"]
+            batch = fs.get("batch_size") if isinstance(fs, dict) else None
+            takes_source = fit and any(isinstance(p, dict) and p.get("name") == "source" and p.get("type") == "estimator"
+                                       for p in fm.get("params", []))
+            if (not isinstance(fs, dict) or set(fs) != {"batch_size"} or not isinstance(batch, int)
+                    or isinstance(batch, bool) or batch < 1):
+                problem(where, "fit_source is {\"batch_size\": a positive integer}")
+            elif not takes_source:
+                problem(where, "fit_source needs a fit whose method takes an estimator param `source` (%s.%s takes "
+                               "none)" % (name, fm["name"] if fm else "fit"))
+            elif any(k == "source" for k in (cv.get("fit_keywords") or {})):
+                problem(where, "fit_source gives the fit's source: fit_keywords names no `source`")
+            else:
+                extra["fit_source"] = batch
         if "calls_first" in cv:
             # nn2a W8: the calls build the state before its fit (no call is digested: the fitted state is)
             if cv["calls_first"] is not True or calls is None or not fit:

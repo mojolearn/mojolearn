@@ -16,7 +16,8 @@ ADMIT_LAYOUT_STRIDED or-ed into the dtype word; borrowed for the call):
   word 0   data      the address of element (0, 0, ...) (numpy's __array_interface__ data[0] plus its offset)
   word 1   dtype     the caller's element type: a MOJOLEARN_DTYPE_* (F32 F64 I32 I64 U8 F16 BF16 U32 I8 C64 C128
                      DATETIME_NS) or one of the words only a descriptor carries: ADMIT_DTYPE_BOOL 16, _I16 17, _U16 18,
-                     _U64 19, _DATETIME 20 (int64 ticks of word 3's unit)
+                     _U64 19, _DATETIME 20 (int64 ticks of word 3's unit), _DATETIME_F64 21 (float64 ticks of
+                     word 3's unit, NaN NaT: R's POSIXct seconds; lane core-asks AC-2)
   word 2   rank      0 .. 8
   word 3   unit      ADMIT_DTYPE_DATETIME's unit, numpy's NPY_DATETIMEUNIT number (Y 0, M 1, W 2, D 4, h 5, m 6,
                      s 7, ms 8, us 9, ns 10, ps 11, fs 12, as 13); 0 for every other dtype
@@ -32,6 +33,9 @@ THE RULE (`admission_array`; Python's `_array_in` / `_to_numpy`, its order of ch
      BY POINTER: no copy, as before.
   3. a datetime of any unit, where the argument takes DATETIME_NS, is converted ONCE to nanoseconds (NaT kept as
      INT64_MIN; a finer unit floored, as numpy's astype('datetime64[ns]')); an int64 array is never read as ticks.
+     A FLOAT64 date-time (_DATETIME_F64) of a fixed-length unit: whole ticks and the fraction apart, the fraction
+     rounded to the nearest nanosecond with a half up (`admission_datetime_f64_ns`); NaN is NaT; a value outside
+     int64 nanoseconds refused in words naming its element.
   4. a kind the argument cannot take (complex where it takes real numbers, a datetime where it takes none) is refused
      in Python's TypeError words.
   5. any other array is converted ONCE, C order, into `_target_dtype`'s dtype (`admission_target_dtype`); with
@@ -48,6 +52,7 @@ X above 2**53 is rounded once to float32 where numpy then the door rounded twice
 the conversion is host code).
 """
 from std.memory import bitcast
+from std.math import floor
 from core.admitted_input import admitted_raw_word
 from core.cast_in import (
     CAST_KIND_UNSIGNED, CAST_KIND_SIGNED, CAST_KIND_FLOAT, CAST_KIND_BOOL, CAST_KIND_BFLOAT, cast_f32_bits,
@@ -77,6 +82,9 @@ comptime ADMIT_DTYPE_I16 = 17
 comptime ADMIT_DTYPE_U16 = 18
 comptime ADMIT_DTYPE_U64 = 19
 comptime ADMIT_DTYPE_DATETIME = 20
+#: lane core-asks (AC-2): FLOAT64 ticks of word 3's unit x word 5's count (R's POSIXct: double seconds since 1970);
+#: NaN is NaT. Converted ONCE to nanoseconds where the argument takes DATETIME_NS (`admission_datetime_f64_ns`).
+comptime ADMIT_DTYPE_DATETIME_F64 = 21
 
 #: numpy's NPY_DATETIMEUNIT numbers (word 3)
 comptime ADMIT_UNIT_Y = 0
@@ -169,7 +177,7 @@ def admission_item_bytes(code: Int) -> Int:
     """Bytes per element of a descriptor's dtype (0: not an element type)."""
     if code == MEMBER_F64 or code == MEMBER_I64 or code == MEMBER_C64 or code == MEMBER_DATETIME_NS:
         return 8
-    if code == ADMIT_DTYPE_U64 or code == ADMIT_DTYPE_DATETIME:
+    if code == ADMIT_DTYPE_U64 or code == ADMIT_DTYPE_DATETIME or code == ADMIT_DTYPE_DATETIME_F64:
         return 8
     if code == MEMBER_F32 or code == MEMBER_I32 or code == MEMBER_U32:
         return 4
@@ -197,7 +205,7 @@ def _kind(code: Int) -> Int:
         return CAST_KIND_BOOL
     if code == MEMBER_C64 or code == MEMBER_C128:
         return _KIND_COMPLEX
-    if code == MEMBER_DATETIME_NS or code == ADMIT_DTYPE_DATETIME:
+    if code == MEMBER_DATETIME_NS or code == ADMIT_DTYPE_DATETIME or code == ADMIT_DTYPE_DATETIME_F64:
         return _KIND_TIME
     return -1
 
@@ -268,6 +276,8 @@ def admission_dtype_name(code: Int, unit: Int = ADMIT_UNIT_NS, count: Int = 1) -
         return "datetime64[ns]"
     if code == ADMIT_DTYPE_DATETIME:
         return "datetime64[" + (String(count) if count > 1 else String("")) + _unit_text(unit) + "]"
+    if code == ADMIT_DTYPE_DATETIME_F64:
+        return "float64 date-time[" + (String(count) if count > 1 else String("")) + _unit_text(unit) + "]"
     return "dtype " + String(code)
 
 
@@ -371,6 +381,60 @@ def admission_datetime_ns(ticks: Int64, unit: Int, count: Int) -> Int64:
     return Int64(v)  # ns
 
 
+def admission_datetime_f64_unit_ns(unit: Int, count: Int, arg: String) raises -> Int64:
+    """Nanoseconds in one tick of a FLOAT64 date-time of `unit` x `count` (lane core-asks AC-2). A fixed-length unit
+    only (W, D, h, m, s, ms, us, ns): a float64 count of calendar years or months has no one length, and a tick
+    finer than a nanosecond is not a whole number of them; both refused in words. Once per array per call."""
+    var per = Int64(0)
+    if unit == ADMIT_UNIT_W:
+        per = Int64(7) * _NS_PER_DAY
+    elif unit == ADMIT_UNIT_D:
+        per = _NS_PER_DAY
+    elif unit == ADMIT_UNIT_H:
+        per = Int64(3600000000000)
+    elif unit == ADMIT_UNIT_MIN:
+        per = Int64(60000000000)
+    elif unit == ADMIT_UNIT_S:
+        per = Int64(1000000000)
+    elif unit == ADMIT_UNIT_MS:
+        per = Int64(1000000)
+    elif unit == ADMIT_UNIT_US:
+        per = Int64(1000)
+    elif unit == ADMIT_UNIT_NS:
+        per = Int64(1)
+    else:
+        raise Error("TypeError: " + arg + " holds float64 date-times of unit '" + _unit_text(unit)
+            + "': the core takes float64 ticks of W, D, h, m, s, ms, us or ns")
+    var n = count if count > 1 else 1
+    if n > 1 and Int(per) > 9223372036854775807 // n:
+        raise Error("ValueError: " + arg + ": a float64 date-time unit of " + String(n) + " x '" + _unit_text(unit)
+            + "' is outside int64 nanoseconds")
+    return per * Int64(n)
+
+
+@always_inline
+def admission_datetime_f64_ns(x: Float64, per: Int64, mut ns: Int64) -> Bool:
+    """One FLOAT64 date-time `x` (ticks of `per` nanoseconds; `admission_datetime_f64_unit_ns`) as int64 nanoseconds
+    into `ns` (lane core-asks AC-2; the R glue's rule, moved here). THE ROUNDING RULE: the whole ticks and the fraction
+    apart, so the whole part stays exact (a double of nanoseconds near today is past 2**53): ns = floor(x) * per +
+    the fraction (x - floor(x), exact in float64) times per, rounded to the nearest nanosecond with a half up (C's
+    llround of a non-negative value, the R glue's). NaN is NaT. False when the value is outside int64 nanoseconds
+    (or infinite): the caller refuses it in words."""
+    if x != x:
+        ns = _NAT
+        return True
+    var limit = (Float64(9.2e18) - Float64(Int(per))) / Float64(Int(per))  # room for the rounded fraction's tick
+    if not (x > -limit and x < limit):
+        return False
+    var whole = floor(x)
+    var part = (x - whole) * Float64(Int(per))
+    var rounded = floor(part)
+    if part - rounded >= 0.5:
+        rounded += 1.0
+    ns = Int64(Int(whole)) * per + Int64(Int(rounded))
+    return True
+
+
 # ---- the converter (one element; every element on its own, so the row split moves no bit)
 
 
@@ -441,8 +505,9 @@ def _real_word(raw: UInt64, kind: Int, item: Int, source: Int, target: Int) -> U
 
 @always_inline
 def _convert_one(src: Int, kind: Int, item: Int, source: Int, swap: Bool, target: Int, width: Int, dst: Int,
-                 unit: Int, count: Int):
-    """Element at `src` into the target's element at `dst`."""
+                 unit: Int, count: Int, per: Int64) -> Bool:
+    """Element at `src` into the target's element at `dst`. False only for a float64 date-time outside int64
+    nanoseconds (`per`: its tick's nanoseconds; 0 for every other source)."""
     if kind == _KIND_COMPLEX:
         var half = item // 2
         var re = _load(src, half, swap)
@@ -453,28 +518,36 @@ def _convert_one(src: Int, kind: Int, item: Int, source: Int, swap: Bool, target
         else:
             _store(dst, 4, re if half == 4 else UInt64(f64_to_f32_bits(re)))
             _store(dst + 4, 4, im if half == 4 else UInt64(f64_to_f32_bits(im)))
-        return
+        return True
     if kind == _KIND_TIME:
+        if source == ADMIT_DTYPE_DATETIME_F64:
+            # lane core-asks (AC-2): float64 ticks, the rounding rule of `admission_datetime_f64_ns`
+            var ns_f = Int64(0)
+            var inside = admission_datetime_f64_ns(bitcast[DType.float64](_load(src, 8, swap)), per, ns_f)
+            _store(dst, 8, bitcast[DType.uint64](ns_f if inside else _NAT))
+            return inside
         var ticks = bitcast[DType.int64](_load(src, 8, swap))
         var ns = ticks if source == MEMBER_DATETIME_NS else admission_datetime_ns(ticks, unit, count)
         _store(dst, 8, bitcast[DType.uint64](ns))
-        return
+        return True
     var raw = _load(src, item, swap)
     if target == MEMBER_C128:
         _store(dst, 8, _f64_bits(raw, kind, item))
         _store(dst + 8, 8, UInt64(0))
-        return
+        return True
     if target == MEMBER_C64:
         _store(dst, 4, UInt64(cast_f32_bits(raw, kind, item)))
         _store(dst + 4, 4, UInt64(0))
-        return
+        return True
     _store(dst, width, _real_word(raw, kind, item, source, target))
+    return True
 
 
 def _convert(desc: Int, data: Int, rank: Int, source: Int, target: Int, swap: Bool, unit: Int, count: Int,
-             outer: Int, inner: Int, dst: Int):
+             outer: Int, inner: Int, dst: Int, per: Int64, arg: String) raises:
     """Every element of the described array into `dst`, C order, as `target`. Row tasks over the host's cores
-    (contiguous ranges of the first axis); each element converted on its own."""
+    (contiguous ranges of the first axis); each element converted on its own. `per`: a float64 date-time's tick in
+    nanoseconds (0 otherwise); its first element outside int64 nanoseconds is refused in words after the pass."""
     # parallel: the first axis's rows across host cores (python_capi's numpy copy was one serial pass)
     var kind = _kind(source)
     var item = admission_item_bytes(source)
@@ -484,18 +557,25 @@ def _convert(desc: Int, data: Int, rank: Int, source: Int, target: Int, swap: Bo
     var s1 = Int(words[15]) if rank >= 2 else 0
     var tasks = host_predict_task_count_work(outer, outer * inner * max(item, 1))
     var chunk = host_predict_chunk(outer, tasks)
+    # lane core-asks (AC-2): each task's first out-of-range float64 date-time (flat index; -1 none). One list per
+    # converted array, sized by the task count (a handful), never per element; one word for every other source (its
+    # `_convert_one` never answers False, so no slot is read or written).
+    var bad = List[Int](length=max(tasks, 1) if per != 0 else 1, fill=-1)
+    var bad_at = Int(bad.unsafe_ptr())
 
-    def _rows(t: Int) {imm desc, imm data, imm rank, imm source, imm target, imm swap, imm unit, imm count, imm outer, imm inner, imm dst, imm kind, imm item, imm width, imm s0, imm s1, imm chunk}:
+    def _rows(t: Int) {imm desc, imm data, imm rank, imm source, imm target, imm swap, imm unit, imm count, imm outer, imm inner, imm dst, imm kind, imm item, imm width, imm s0, imm s1, imm chunk, imm per, imm bad_at}:
         var lo = t * chunk
         var hi = min(lo + chunk, outer)
         var w = _WordsP(unsafe_from_address=desc)
+        var slot = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bad_at + t * 8)
         for r in range(lo, hi):  # native input marshaling: this task's rows of the first axis
             var base = data + r * s0
             var row_dst = dst + r * inner * width
             if rank <= 2:
                 for c in range(inner):  # native input marshaling: one row's elements
-                    _convert_one(base + c * s1, kind, item, source, swap, target, width, row_dst + c * width, unit,
-                                 count)
+                    if not _convert_one(base + c * s1, kind, item, source, swap, target, width, row_dst + c * width,
+                                        unit, count, per) and slot[] < 0:
+                        slot[] = r * inner + c
                 continue
             for j in range(inner):  # native input marshaling: one row's elements of a rank-3+ array
                 var rest = j
@@ -506,9 +586,16 @@ def _convert(desc: Int, data: Int, rank: Int, source: Int, target: Int, swap: Bo
                     at += (rest % extent) * Int(w[14 + axis])
                     rest //= extent
                     axis -= 1
-                _convert_one(at, kind, item, source, swap, target, width, row_dst + j * width, unit, count)
+                if not _convert_one(at, kind, item, source, swap, target, width, row_dst + j * width, unit, count,
+                                    per) and slot[] < 0:
+                    slot[] = r * inner + j
 
     host_parallelize(_rows, tasks)
+    for t in range(len(bad)):  # small-loop(the task slots, once per converted array)
+        if bad[t] >= 0:
+            raise Error("ValueError: " + arg + ": a date-time outside int64 nanoseconds (element "
+                + String(bad[t] + 1) + ")")
+    _ = bad
 
 
 def _c_dense(rank: Int, words: _WordsP, item: Int) -> Bool:
@@ -602,10 +689,12 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
             + " values: the core takes " + takes + " here")
     var width = admission_item_bytes(target)
     var total = rows * cols
+    # lane core-asks (AC-2): a float64 date-time's tick, resolved once per array (its unit refused here in words)
+    var per = admission_datetime_f64_unit_ns(unit, count, arg) if source == ADMIT_DTYPE_DATETIME_F64 else Int64(0)
     held = List[UInt64](unsafe_uninit_length=max(1, (total * width + 7) // 8))
     var dst = Int(held.unsafe_ptr())
     if total > 0:
-        _convert(desc, data, rank, source, target, swap, unit, count, outer, inner, dst)
+        _convert(desc, data, rank, source, target, swap, unit, count, outer, inner, dst, per, arg)
     return AdmittedArray(dst, rows, cols, target, rank, True)
 
 

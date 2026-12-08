@@ -88,6 +88,8 @@ from core.member_schema_types import (
 )
 from core.member_state_table import MemberStatePtr
 from core.member_host_door import member_host_grid
+# lane core-asks (AC-3): an in-process state as an ESTIMATOR value
+from core.member_host_door import member_host_nested
 from core.member_schema import schema_find
 from core.member_param_tree import (
     SCHEMA_VALUE_TREE, member_param_json_texts, tree_grid_entries, tree_grid_value, tree_grid_listed, tree_nested_of,
@@ -1215,3 +1217,47 @@ def member_host_class(record: MemberSchemaRecord) raises -> String:
         raise Error("ValueError: mojolearn core C API: the state was made by mojolearn_member_new, not by name: it has no "
             + "class name (make it with mojolearn_estimator_new_named)")
     return record.name.copy()
+
+
+# ---- lane core-asks (AC-3, adapters4 / genfix4 G4-2): an IN-PROCESS state as an ESTIMATOR value
+#
+# A nested estimator travels as a state-table handle (C_LIBRARY_PASS3_SPEC.md 3.3): the members that take one
+# (GradScaler.step / unscale_'s optimizer: training/optim_member.mojo `_scaler_optimizer`; a META's nested estimators;
+# a decode session's block) find it with `member_state_find`. A state the Mojo API owns (mojo_api/member.mojo `Member`:
+# its plan, its member state word, its record) is in no table, so it had no ESTIMATOR form. The owner REGISTERS it
+# once (`member_host_state_register`: the C path's mint, with a copy of the record, the member's own state word, NOT
+# its ownership) and keeps the handle; every later call passes `member_host_estimator_value(handle)`; its destructor
+# `member_host_state_unregister`s it BEFORE its own FREE. The table entry never frees the member: the C free path
+# (`member_state_defer_free`) is the C library's only, and a registration is never freed through it, so a held
+# registration whose owner went is refused in a freed handle's words (as a C state freed under a holder).
+# CARE: one mint (a record copy) per Member that is ever passed as an estimator, at its first such use; one release at
+# its end; per call the value is one handle and one `member_host_nested` (the C library's own per-call resolution).
+
+
+def member_host_state_register(plan: MemberPlan, state: Int, record: MemberSchemaRecord) raises -> Int:
+    """The state-table handle of an in-process member state (module section above): minted ONCE per owner; the owner
+    keeps it and unregisters it before its own FREE. The entry holds a copy of `record` (the class, schema index, role
+    and mask the readers check: fixed at construction; whether it is fitted is read from the live state at each
+    resolution) and the member's own `state` word, never its ownership."""
+    if state == 0:
+        raise Error("ValueError: mojolearn: a freed member state cannot be passed as an estimator")
+    return member_state_mint(plan.copy(), state, record.copy())
+
+
+def member_host_state_unregister(handle: Int):
+    """The registration's entry forgotten (the member is NOT freed: its owner frees it next). Never raises; 0 (never
+    registered) is left alone. Once per owner."""
+    if handle > 0:
+        member_state_release(handle)
+
+
+def member_host_estimator_value(handle: Int) raises -> SchemaValue:
+    """An ESTIMATOR value (SCHEMA_VALUE_ESTIMATOR, one handle) of a registered state, resolved as the C library
+    resolves a caller's handle (`member_host_nested`: its family, kind, class, role, mask and whether it is fitted), so
+    the reader's ESTIMATOR checks and the member's `member_state_find` see it exactly as a C handle. Once per call that
+    passes it (the C library resolves its handles once per call too)."""
+    var entry = member_state_find(handle)
+    var handles: List[Int64] = [Int64(handle)]
+    var value = SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())
+    value.nested.append(member_host_nested(entry[].plan, entry[].state, entry[].record, handle))
+    return value^

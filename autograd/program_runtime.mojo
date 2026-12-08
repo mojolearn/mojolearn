@@ -39,6 +39,11 @@ from autograd.amp_ops import (
     AMP_CELL_SCALE, AMP_CELL_TRACKER, AMP_CELL_TAKEN, AMP_CELL_PW1, AMP_CELL_PW2, AMP_CELL_MU,
 )
 from autograd.amp_scaler import AmpScaler, amp_scaler_tracker
+# lane core-asks (item 4): the grouped scaled fit (each group's block of the cell, autograd/amp.mojo amp-fix)
+from autograd.amp import (
+    amp_cell_open_groups, amp_cell_words, amp_prepare_take, amp_prepare_group, amp_group_scalars_at,
+)
+from autograd.amp_ops import AMP_PREP_OPT, AMP_GROUP_PW1, AMP_GROUP_PW2, amp_group_at
 from autograd.optim import OptimizerConfig
 from sequence.ops import OPT_SGD, OPT_ADAM, OPT_ADAMW, OPT_RMSPROP, OPT_ADAGRAD, OPT_ADAMAX, OPT_NADAM
 from autograd.batch_source import (
@@ -739,13 +744,21 @@ def train_program_scaled[E: Exec & Movable & Deinitable](
     (autograd/amp.mojo, the bodies Sequential.compile(grad_scaler=) runs): the loss times the scale before the
     backward, every trained gradient unscaled after it (the found flag in the cell), the optimizer's step scalars
     prepared once a step and every tensor's update gated, the scale updated. `scaler_address` is the GradScaler's
-    host state (autograd/amp_scaler.mojo), read once before the loop and written back once after it. One parameter
-    group, arrays, no criterion, no clip, no custom backward rule, no conditional program (refused in words)."""
+    host state (autograd/amp_scaler.mojo), read once before the loop and written back once after it. Arrays, no
+    criterion, no clip, no custom backward rule, no conditional program (refused in words). Lane core-asks
+    (2026-12-08): an optimizer with parameter groups runs the GROUPED scaled instance, as Sequential's
+    compile(param_groups=, grad_scaler=True) does (autograd/amp.mojo amp_step_groups, amp-fix): torch's scaler skips
+    the whole optimizer.step, so the groups share the cell's flag and taken-step counter, and each group keeps its own
+    running products and step scalars in its block of the cell, prepared once a step at the group's rate."""
     var grouped = optimizer >= 1 and optimizer <= len(s.opts) and s.opts[optimizer - 1].pg >= 0
     var custom = s.cbw.holds_rules() or _fit_may_record_custom(s.programs[s._program_index(pid)])
-    if grouped or custom:
-        raise Error("NotImplementedError: Program.fit(grad_scaler=) steps one parameter group of a program without "
-                    + "user-defined backward rules")
+    if custom:
+        raise Error("NotImplementedError: Program.fit(grad_scaler=) steps a program without user-defined backward "
+                    + "rules")
+    if grouped:
+        return _train_program_control[E, True, False, False, False, True](
+            s, pid, srcs, shapes, target, loss_kind, delta, optimizer, parameters, epochs, batch, shuffle_rows, seed,
+            curve, 0, 0, Float32(0.0), 0, 0, List[Int](), 0, False, 0, 0, 0, scaler_address)
     return _train_program_control[E, False, False, False, False, True](
         s, pid, srcs, shapes, target, loss_kind, delta, optimizer, parameters, epochs, batch, shuffle_rows, seed, curve,
         0, 0, Float32(0.0), 0, 0, List[Int](), 0, False, 0, 0, 0, scaler_address)
@@ -756,55 +769,101 @@ comptime _ScalerRef = MutPointer[AmpScaler, MutUntrackedOrigin]
 
 def _fit_scaler_open[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], cfg: OptimizerConfig, trainable: List[Bool], states: List[Int], scaler_address: Int,
+    p_oi: List[Int], p_group: List[Int], groups: Int,
 ) raises -> FP:
     """lane mixed-precision2: the SCALED fit's admission and the scaler's cell on the device (once a fit): the
     scale and growth tracker of the GradScaler, the trained tensors' common step count and bias-correction products
-    (they step together in this instance, so one taken-step counter is theirs)."""
+    (they step together in this instance, so one taken-step counter is theirs). Lane core-asks: `groups` > 0 (an
+    optimizer with parameter groups; `p_oi` each parameter's group member, `p_group` its group) gives the cell a
+    block a group holding that group's products (its tensors' common ones); the step count is still one for all
+    (torch's scaler skips the whole optimizer.step). NAdam's float64 mu product has no group block: refused in words
+    with groups."""
     var sc = _ScalerRef(unsafe_from_address=scaler_address)
-    var k = cfg.kind
-    if not (k == OPT_SGD or k == OPT_ADAM or k == OPT_ADAMW or k == OPT_RMSPROP or k == OPT_ADAGRAD
-            or k == OPT_ADAMAX or k == OPT_NADAM):
-        raise Error("NotImplementedError: Program.fit(grad_scaler=) steps sgd, adam, adamw, rmsprop, adagrad, adamax "
-                    + "and nadam session optimizers")
+    if groups == 0:
+        var k = cfg.kind
+        if not (k == OPT_SGD or k == OPT_ADAM or k == OPT_ADAMW or k == OPT_RMSPROP or k == OPT_ADAGRAD
+                or k == OPT_ADAMAX or k == OPT_NADAM):
+            raise Error("NotImplementedError: Program.fit(grad_scaler=) steps sgd, adam, adamw, rmsprop, adagrad, "
+                        + "adamax and nadam session optimizers")
+    else:
+        for j in range(len(states)):  # driver-loop: over trained parameters (their group's kind, once a fit)
+            if not trainable[j]:
+                continue
+            var k = s.opts[p_oi[j]].cfg.kind
+            if not (k == OPT_SGD or k == OPT_ADAM or k == OPT_ADAMW or k == OPT_RMSPROP or k == OPT_ADAGRAD
+                    or k == OPT_ADAMAX):
+                raise Error("NotImplementedError: Program.fit(grad_scaler=) with parameter groups steps sgd, adam, "
+                            + "adamw, rmsprop, adagrad and adamax session optimizers")
     if optimizer_clips(cfg) or cfg.clip > Float32(0.0):
         raise Error("NotImplementedError: Program.fit(grad_scaler=) does not clip: give the optimizer no clip")
     # audit-amp: nadam's float64 step scalars refused here on an Apple GPU or an identical build's GPU (was at the
     # first step, inside the loop)
-    amp_prepare64_admit[E](k == OPT_NADAM)
+    amp_prepare64_admit[E](groups == 0 and cfg.kind == OPT_NADAM)
     var first = -1
+    # lane core-asks: each group's first trained tensor (-1: the group trains none here), its products the block's
+    var group_first = List[Int](length=groups, fill=-1)
     for j in range(len(states)):  # driver-loop: over trained parameters (their step counts, once a fit)
         if not trainable[j]:
             continue
+        if groups > 0 and group_first[p_group[j]] < 0:
+            group_first[p_group[j]] = states[j]
         if first < 0:
             first = states[j]
             continue
         var a = s.opt_states[first]
         var b = s.opt_states[states[j]]
-        if a.t != b.t or a.pw1 != b.pw1 or a.pw2 != b.pw2 or a.mu_prod != b.mu_prod:
+        var same = a.t == b.t
+        if groups == 0:
+            same = same and a.pw1 == b.pw1 and a.pw2 == b.pw2 and a.mu_prod == b.mu_prod
+        else:
+            var g0 = s.opt_states[group_first[p_group[j]]]
+            same = same and g0.pw1 == b.pw1 and g0.pw2 == b.pw2
+        if not same:
             raise Error("NotImplementedError: Program.fit(grad_scaler=) steps parameters that have taken the same "
                         + "optimizer steps")
     var r = s.opt_states[first]
-    return amp_cell_open(s.ex, sc[].cell[AMP_CELL_SCALE], amp_scaler_tracker(sc[]), 0, r.t, r.pw1, r.pw2,
-                         r.mu_prod)
+    if groups == 0:
+        return amp_cell_open(s.ex, sc[].cell[AMP_CELL_SCALE], amp_scaler_tracker(sc[]), 0, r.t, r.pw1, r.pw2,
+                             r.mu_prod)
+    var group_pw1 = List[Float32](length=groups, fill=Float32(1.0))
+    var group_pw2 = List[Float32](length=groups, fill=Float32(1.0))
+    for g in range(groups):  # driver-loop: over parameter groups (their products, once a fit)
+        if group_first[g] >= 0:
+            group_pw1[g] = s.opt_states[group_first[g]].pw1
+            group_pw2[g] = s.opt_states[group_first[g]].pw2
+    return amp_cell_open_groups(s.ex, sc[].cell[AMP_CELL_SCALE], amp_scaler_tracker(sc[]), 0, r.t, r.pw1, r.pw2,
+                                r.mu_prod, group_pw1, group_pw2)
 
 
 def _fit_scaler_close[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], trainable: List[Bool], states: List[Int], scaler_address: Int, cell: FP,
+    p_group: List[Int], groups: Int,
 ) raises:
     """lane mixed-precision2: after the SCALED fit's last sync, the cell back into the GradScaler (its scale and
     growth tracker; the flag clear) and into every trained tensor's optimizer state (the taken steps and their
-    products: a skipped step advanced none of them)."""
+    products: a skipped step advanced none of them). Lane core-asks: with `groups` > 0 the whole cell is read (one
+    download) and each tensor takes its group's products (NAdam's mu product is not grouped: kept)."""
     var w = List[Float32]()
-    amp_cell_read(s.ex, cell, w)
+    if groups == 0:
+        amp_cell_read(s.ex, cell, w)
+    else:
+        var n = amp_cell_words(groups)
+        w = List[Float32](length=n, fill=Float32(0.0))
+        s.ex.download(FP(unsafe_from_address=Int(w.unsafe_ptr())), cell, n)
     var sc = _ScalerRef(unsafe_from_address=scaler_address)
     sc[].cell[AMP_CELL_SCALE] = w[AMP_CELL_SCALE]
     sc[].cell[AMP_CELL_TRACKER] = w[AMP_CELL_TRACKER]
     for j in range(len(states)):  # driver-loop: over trained parameters (their optimizer states, once a fit)
         if trainable[j]:
             s.opt_states[states[j]].t = Int(w[AMP_CELL_TAKEN])
-            s.opt_states[states[j]].pw1 = w[AMP_CELL_PW1]
-            s.opt_states[states[j]].pw2 = w[AMP_CELL_PW2]
-            s.opt_states[states[j]].mu_prod = w[AMP_CELL_MU]
+            if groups == 0:
+                s.opt_states[states[j]].pw1 = w[AMP_CELL_PW1]
+                s.opt_states[states[j]].pw2 = w[AMP_CELL_PW2]
+                s.opt_states[states[j]].mu_prod = w[AMP_CELL_MU]
+            else:
+                var at = amp_group_at(p_group[j])
+                s.opt_states[states[j]].pw1 = w[at + AMP_GROUP_PW1]
+                s.opt_states[states[j]].pw2 = w[at + AMP_GROUP_PW2]
 
 
 def _train_program_control[
@@ -1083,8 +1142,28 @@ def _train_program_control[
         var amp_growth = Float32(0.0)
         var amp_backoff = Float32(0.0)
         var amp_interval = 0
+        # lane core-asks (item 4): the GROUPED scaled instance's per-group prepare words (kind, beta1 / lr_decay,
+        # beta2, f7 of the group's member optimizer), resolved once a fit; -1: the group trains no tensor here
+        var amp_groups = 0
+        var amp_gkind = List[Int]()
+        var amp_gf1 = List[Float32]()
+        var amp_gf2 = List[Float32]()
+        var amp_gf7 = List[Float32]()
+        comptime if scaled and grouped:
+            amp_groups = len(s.pg_tables[s.opts[oi].pg].members)
+            amp_gkind = List[Int](length=amp_groups, fill=-1)
+            amp_gf1 = List[Float32](length=amp_groups, fill=Float32(0.0))
+            amp_gf2 = List[Float32](length=amp_groups, fill=Float32(0.0))
+            amp_gf7 = List[Float32](length=amp_groups, fill=Float32(0.0))
+            for j in range(len(params)):  # driver-loop: over trained parameters (their group's words, once a fit)
+                if trainable[j] and amp_gkind[p_group[j]] < 0:
+                    ref gcfg = s.opts[p_oi[j]].cfg
+                    amp_gkind[p_group[j]] = gcfg.kind
+                    amp_gf1[p_group[j]] = gcfg.f1()
+                    amp_gf2[p_group[j]] = gcfg.f2()
+                    amp_gf7[p_group[j]] = gcfg.f7()
         comptime if scaled:
-            amp_cell = _fit_scaler_open(s, cfg, trainable, states, scaler_address)
+            amp_cell = _fit_scaler_open(s, cfg, trainable, states, scaler_address, p_oi, p_group, amp_groups)
             loop_owned.append(amp_cell)
             var scr = _ScalerRef(unsafe_from_address=scaler_address)
             amp_growth = scr[].growth_factor
@@ -1347,12 +1426,37 @@ def _train_program_control[
                     sa.p1 = step_losses.value() + (e * n_batches + bi)
                     s.ex.launch[OP_COPY](sa, 1)
                 comptime if grouped:
+                    comptime if scaled:
+                        # lane core-asks (item 4): GradScaler.step over parameter groups (Sequential's
+                        # amp_step_groups, amp-fix): the shared taken count once, each group's products and scalars
+                        # once at its rate, then every selected tensor's update gated, reading its group's block;
+                        # GradScaler.update. No clip (refused at the open). The host count advances a batch, replaced
+                        # by the taken count after the loop (as the ungrouped scaled step).
+                        if differentiable:
+                            amp_prepare_take(s.ex, amp_cell)
+                            for g in range(amp_groups):  # driver-loop: over parameter groups (one prepare thread each)
+                                if amp_gkind[g] >= 0:
+                                    amp_prepare_group(s.ex, amp_cell, g, AMP_PREP_OPT, amp_gkind[g], False, rates[g],
+                                                      amp_gf1[g], amp_gf2[g], amp_gf7[g])
+                            for j in range(len(params)):  # driver-loop: over optimizer parameter updates
+                                if not selected[j]:
+                                    continue
+                                var gsi = states[j]
+                                var gst = s._state_view(gsi)
+                                ref gcfg = s.opts[p_oi[j]].cfg
+                                amp_step_gated(s.ex, gcfg.kind, gcfg.flags(), rates[p_group[j]], gcfg.f1(), gcfg.f2(),
+                                               gcfg.eps, gcfg.weight_decay, params[j],
+                                               s.tape.gradient(s.tensor(phs[j])), gst.s1, gst.s2, gst.s3,
+                                               p.param_shapes[j].count(), amp_cell, amp_group_scalars_at(p_group[j]))
+                                s.opt_states[gsi].t = s.opt_states[gsi].t + 1
+                            amp_update_with(s.ex, amp_cell, amp_growth, amp_backoff, amp_interval)
                     # nn-blocks-pg: an optimizer with parameter groups, its own
                     # instance of the loop (chosen once per fit; the branch below
                     # is the ungrouped step as it was): each parameter's group
                     # member, configuration and rate, ONE norm over every
                     # selected tensor of every group (the optimizer's clip).
-                    if differentiable:
+                    # (lane core-asks: the scaled grouped instance stepped above; `scaled` is a compile-time word)
+                    if differentiable and not scaled:
                         var gchosen = List[Int]()
                         for j in range(len(params)):  # driver-loop: over optimizer parameters
                             if selected[j]:
@@ -1528,7 +1632,7 @@ def _train_program_control[
             s.ex.download(FP(unsafe_from_address=step_curve), step_losses.value(), committed * n_batches)
         comptime if scaled:
             # lane mixed-precision2: the scaler's state and the taken steps back to the host, once (after the sync)
-            _fit_scaler_close(s, trainable, states, scaler_address, amp_cell)
+            _fit_scaler_close(s, trainable, states, scaler_address, amp_cell, p_group, amp_groups)
     except err:
         if swapped:
             s._drop_temps(temps)

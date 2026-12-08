@@ -552,9 +552,13 @@ typedef struct mojolearn_sparse {
 #define MOJOLEARN_DTYPE_U16 18
 #define MOJOLEARN_DTYPE_U64 19
 #define MOJOLEARN_DTYPE_DATETIME 20       /* int64 ticks of `unit` x `count` (numpy NPY_DATETIMEUNIT numbers); NaT INT64_MIN */
+#define MOJOLEARN_DTYPE_DATETIME_F64 21   /* float64 ticks of `unit` x `count` (W .. ns; R POSIXct: s); NaN is NaT */
+/* MOJOLEARN_DTYPE_DATETIME_F64: converted once to int64 nanoseconds where the argument takes DATETIME_NS: the whole
+ * ticks and the fraction apart (the whole part exact), the fraction rounded to the nearest nanosecond, a half up; a
+ * value outside int64 nanoseconds, or a unit of Y, M or finer than ns, refused in words. */
 typedef struct mojolearn_strided {
     const void *data;       /* element (0, 0, ...) */
-    int64_t dtype;          /* MOJOLEARN_DTYPE_* (0 .. 4, 6, 7, 9 .. 12, 15 .. 20) */
+    int64_t dtype;          /* MOJOLEARN_DTYPE_* (0 .. 4, 6, 7, 9 .. 12, 15 .. 21) */
     int64_t rank;           /* 0 .. 8 */
     int64_t unit;           /* MOJOLEARN_DTYPE_DATETIME: Y 0, M 1, W 2, D 4, h 5, m 6, s 7, ms 8, us 9, ns 10, ps 11, fs 12, as 13 */
     int64_t flags;          /* MOJOLEARN_STRIDED_SWAP */

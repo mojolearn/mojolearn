@@ -115,6 +115,9 @@ from core.member_schema_types import SchemaArray
 from core.member_abi import MEMBER_U8
 from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS
 from core.verify_batch_shards import batch_source_light_write
+# lane core-asks: a fit from a BatchSource of the lane fixture's rows (VerifyLane.source_batch)
+from core.verify_batch_shards import batch_source_rows_write
+from core.member_schema_types import SCHEMA_VALUE_BOOL
 from core.member_host_door import member_host_call
 from core.member_state_ops import member_state_outputs
 # lane leftovers3: the loopback peer (Worker's lane: a Coordinator's run and a Worker's run in two host tasks)
@@ -333,6 +336,8 @@ def _fixture_fit(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
     """The lane's state fitted on its fixture as capi/tests/capi_smoke.c `case_fit_of` / `case_fit_call` fit it (the
     same rules, in the same order). Under VERIFY_FLAG_TAMPER the first input word the fit reads is changed: True; a fit
     that reads none answers False when the lane's call reads X (`later`: tampered there), else is refused in words."""
+    if lane.source_batch > 0:
+        return _fixture_fit_source(entry, lane, fx, tamper)  # lane core-asks: the fit from a BatchSource
     var inputs = _fit_inputs(index, lane.fit_method)
     var ones = List[Float32]()
     var pairs = List[Float32]()
@@ -475,6 +480,50 @@ def _fixture_fit(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
     _ = len(ones)
     _ = len(pairs)
     return tampered
+
+
+def _fixture_fit_source(entry: MemberStatePtr, lane: VerifyLane, mut fx: VerifyFixture, tamper: Bool) raises -> Bool:
+    """lane core-asks (VerifyLane.source_batch; genfix6's open row distributed.sequential_source): the lane's fit from a
+    BatchSource of the fixture's ROWS, as the old Python `fit(source=BatchSource(path, batch_size, inputs=('steps',),
+    target='targets', shuffle=False))` reads it: the rows written as one-step records (core/verify_batch_shards.mojo
+    `batch_source_rows_write`), the source made by name (its construction's own checks), handed to the fit as the
+    ESTIMATOR value `source` (resolved by `member_state_nested_of`, as the C library resolves a handle) beside the
+    lane's fit keywords, the fit given no X or y; the source freed after the fit. Under VERIFY_FLAG_TAMPER the
+    fixture's first normal X word is bumped BEFORE the rows are written (the fit reads it from the file): True. Once
+    per lane run."""
+    if tamper:
+        _bump_f32(fx.x, lane.bump)
+    var path = batch_source_rows_write(lane.name, fx.x, fx.rows, fx.cols, fx.y)
+    var keys: List[String] = [String("path"), String("batch_size"), String("inputs"), String("target"),
+                              String("shuffle")]
+    var values = List[SchemaValue]()
+    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, path^))
+    values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(lane.source_batch), String("")))
+    var inputs = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("steps"))  # a TEXTS value of one item
+    inputs.texts.append(String("steps"))
+    values.append(inputs^)
+    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("targets")))
+    values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    var source = _made(String("BatchSource"), keys, values)
+    try:
+        var fit_keys = lane.fit_keys.copy()
+        var fit_values = _scratch_values(lane.fit_values)
+        fit_keys.append(String("source"))
+        var handles: List[Int64] = [Int64(source)]
+        var given = SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())
+        given.nested.append(member_state_nested_of(Int64(source)))
+        fit_values.append(given^)
+        var call = MemberCall(entry[].plan.route, entry[].state)
+        call.x = _view(0, 0, 0, MEMBER_F32)
+        call.y = _view(0, 0, 0, MEMBER_F32)
+        call.weights = MemberMatrix()
+        call.classes = 0
+        call.flags = 0
+        call.fit_output = 0
+        member_state_fit(entry, call, 0, 0, 0, fit_keys, fit_values)
+    finally:
+        _free_handle(source)
+    return tamper
 
 
 def _call_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: VerifyFixture,

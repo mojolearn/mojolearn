@@ -291,6 +291,13 @@ struct VerifyLane(Movable):
     # GPU column, which has no float64, it is NOT_ON_COLUMN (the member refuses there in PyTorch's MPS words, the
     # smoke's part seq_dtypes checks that refusal). Written by the generator from a lane's "needs_float64": true.
     var needs_float64: Bool
+    # lane core-asks (2026-12-08; genfix6's open W-DG7 row distributed.sequential_source): THE FIT FROM A SOURCE. > 0:
+    # the lane's fit takes no X or y; the core verify writes the lane fixture's rows as one-step records of a batch-shard
+    # directory (core/verify_batch_shards.mojo `batch_source_rows_write`: X's rows the records, y their targets; a
+    # tamper run with X's first normal word + bump), makes a BatchSource on it (batch_size this, inputs ('steps',),
+    # target 'targets', shuffle False) and gives it to the fit as `source`; 0 for every other lane. Written by the
+    # generator from a lane's "fit_source": {"batch_size": k}.
+    var source_batch: Int
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -339,13 +346,14 @@ struct VerifyLane(Movable):
         self.expect_values = List[Float64]()
         self.expect_atol = 0.0
         self.needs_float64 = False
+        self.source_batch = 0
 
     def builds(self) -> Bool:
         """The lane makes other states first, or hands its state a grid, or runs several calls, or writes its shard
         fixture, or runs a loopback peer (run serially: module note of core/core_verify.mojo, PARALLEL PLAN)."""
         return (len(self.makes) > 0 or len(self.refs) > 0 or len(self.grid) > 0 or len(self.calls) > 0
                 or self.fill_method.byte_length() > 0 or self.shards or len(self.peer) > 0
-                or len(self.file_names) > 0)
+                or len(self.file_names) > 0 or self.source_batch > 0)
 
 
 struct VerifyFixture(Movable):
