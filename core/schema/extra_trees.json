@@ -533,7 +533,7 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "F32[n,c]"
+          "output": "F64[n,c]"
         },
         {
           "name": "score",
