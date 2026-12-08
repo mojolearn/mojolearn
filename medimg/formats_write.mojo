@@ -213,7 +213,7 @@ def _nifti_files(labels: Int, label_dtype: Int, lay: MiLayout, header: List[UInt
     var hdr = List[UInt8](capacity=keep)
     for k in range(keep):  # small-loop(the header's bytes)
         hdr.append(head[k])
-    var body = List[UInt8](length=lay.count * item, fill=UInt8(0))
+    var body = List[UInt8](unsafe_uninit_length=lay.count * item)  # unfilled: mi_store_voxels writes every voxel
     mi_store_voxels(labels, label_dtype, lay, Int(body.unsafe_ptr()), code, big, plan)
     var paths = mi_pair_paths(path)
     _put_file(paths[0], gz, hdr)
@@ -245,7 +245,8 @@ def mi_write_labels(labels: Int, label_dtype: Int, dims: List[Int], header: List
             var plan = mi_store_plan(labels, label_dtype, lay.count, code, MI_WRITER_SLOPE)
             var hdr = analyze_header(header, affine, lay.volume, code, plan.slope)
             var big = mi_i32(hdr, 0, False) != 348
-            var body = List[UInt8](length=lay.count * nii_type_bytes(code), fill=UInt8(0))
+            # unfilled: mi_store_voxels writes every voxel
+            var body = List[UInt8](unsafe_uninit_length=lay.count * nii_type_bytes(code))
             mi_store_voxels(labels, label_dtype, lay, Int(body.unsafe_ptr()), code, big, plan)
             var paths = mi_pair_paths(path)
             _put_file(paths[0], gz, hdr)
@@ -262,8 +263,9 @@ def mi_write_labels(labels: Int, label_dtype: Int, dims: List[Int], header: List
         var hdr = mgh_header(header, cls == MI_HDR_MGH, affine, zooms, lay.volume, code)
         var plan = mi_store_plan(labels, label_dtype, lay.count, code, MI_WRITER_NONE)
         var item = nii_type_bytes(code)
-        var data = List[UInt8](length=MGH_HEADER_BYTES + lay.count * item + (MGH_KEPT_BYTES - MGH_HEADER_BYTES),
-                               fill=UInt8(0))
+        # unfilled: the header, every voxel and the footer are written below
+        var data = List[UInt8](
+            unsafe_uninit_length=MGH_HEADER_BYTES + lay.count * item + (MGH_KEPT_BYTES - MGH_HEADER_BYTES))
         for k in range(MGH_HEADER_BYTES):  # small-loop(the header)
             data[k] = hdr[k]
         mi_store_voxels(labels, label_dtype, lay, Int(data.unsafe_ptr()) + MGH_HEADER_BYTES, code, True, plan)
