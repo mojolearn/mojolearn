@@ -136,7 +136,7 @@
            {"name": "elbo", "kind": "scalar", "when": {"param": "return_mean", "truthy": true}, "doc": "The mean ELBO."},
            {"name": "elbo", "kind": "data", "dtype": "F32", "rank": [1, 1], "when": {"param": "return_mean", "truthy": false}, "doc": "Each cell's ELBO."}
          ]},
-        {"name": "get_reconstruction_error", "op": "TRANSFORM", "query": 5, "inputs": [], "admit": "autograd/scvi_member.mojo scvi_member_v2",
+        {"name": "get_reconstruction_error", "op": "TRANSFORM", "query": 5, "inputs": [], "admit": "autograd/scvi_member.mojo scvi_member_v2", "python_answer": {"form": "dict_of", "values": "reconstruction_loss"},
          "arrays": [
            {"name": "X", "dtypes": ["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32", "SPARSE"], "rank": [2, 2]},
            {"name": "batch", "dtypes": ["I32", "I64", "I8", "U8", "U32", "F32", "F64"], "rank": [1, 2], "optional": true, "shape": "rows_of:X"},
@@ -167,7 +167,7 @@
            {"name": "marginal_ll", "kind": "scalar", "when": {"param": "return_mean", "truthy": true}, "doc": "The mean estimate."},
            {"name": "marginal_ll", "kind": "data", "dtype": "F32", "rank": [1, 1], "when": {"param": "return_mean", "truthy": false}, "doc": "Each cell's estimate."}
          ]},
-        {"name": "get_state", "op": "TRANSFORM", "query": 8, "inputs": [], "admit": "autograd/scvi_member.mojo scvi_member_v2",
+        {"name": "get_state", "op": "TRANSFORM", "query": 8, "inputs": [], "admit": "autograd/scvi_member.mojo scvi_member_v2", "python_answer": {"form": "dict_of"},
          "outputs": [
            {"name": "params", "kind": "data", "dtype": "F32", "rank": [1, 1], "doc": "Every fitted parameter (a copy)."},
            {"name": "n_genes", "kind": "data", "dtype": "I64", "rank": [0, 0]},

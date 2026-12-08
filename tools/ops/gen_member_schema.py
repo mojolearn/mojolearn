@@ -2882,6 +2882,7 @@ def check_wave1_method(e, m, w):
         if (not isinstance(pa, dict) or pa.get("form") not in PYTHON_ANSWERS
                 or (pa.get("form") == "shaped") != ("values" in pa and "shape" in pa)
                 or (pa.get("form") == "tuple_of_tuples") != ("values" in pa and "lengths" in pa)
+                or ("values" in pa and pa.get("form") not in ("shaped", "tuple_of_tuples", "dict_of"))
                 or not set(pa) <= {"form", "values", "shape", "lengths"}):
             problem(w, "python_answer is {\"form\": self | none | scalar_dict | dict_of | list | namespace | scalar}, "
                        "{\"form\": \"shaped\", \"values\": <output>, \"shape\": <output>} or {\"form\": "
@@ -5910,6 +5911,8 @@ def manifest_admit_method(m, inputs):
                 # lane parity (parity-nn W-NN7; parity-classic W2): an idiom of the old image, an input's alias
                 "python_idiom", "python_input_alias", "python_block_keywords", "python_state_dict",
                 "python_tuple_property",
+                # lane wiring-core: an admit method's Python answer form (dict_of / list / namespace / scalar)
+                "python_answer",
                 # lane wire5-gen (leftovers3 W-LO13): a method the C form adds (a private method in Python)
                 "c_only"):
         if key in m:

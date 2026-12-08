@@ -1754,6 +1754,12 @@ def block_method_lines(e, m):
             doc.append("        %s : %s%s" % (p["name"], value_doc(p), param_default_doc(p)))
             doc += wrap(p.get("doc", ""), "            ")
     head = ['        """' + doc_text(doc[0].strip())] + [doc_text(x) for x in doc[1:]] + ['        """']
+    pa = m.get("python_answer") if isinstance(m.get("python_answer"), dict) else None
+    if pa and pa.get("form") in ("dict_of", "list", "namespace", "scalar"):
+        # lane wiring-core (parity-main G02 W7, G08 W4): an admit method's answer in Python's form (its RESULT's fields
+        # as a dict: SCVI.get_state, get_reconstruction_error, Program.profile / vjp_if / ...); "values" names a one-
+        # output method's field
+        call = "_answer_form(%s, %r, %r)" % (call, pa["form"], pa.get("values"))
     return ["    def %s(%s):" % (public, ", ".join(args))] + head + pre + ["        return %s" % call]
 
 

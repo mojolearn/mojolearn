@@ -2927,6 +2927,8 @@ def _answer_form(value, form, *args):
             value._asdict().items() if hasattr(value, "_asdict") else vars(value).items())
         return types.SimpleNamespace(**dict(items))
     if form == "dict_of":
+        if args and args[0] and not isinstance(value, dict) and not hasattr(value, "_asdict"):
+            return {args[0]: value}  # (one output: {its name: its value}, get_reconstruction_error)
         items = value.items() if isinstance(value, dict) else (
             value._asdict().items() if hasattr(value, "_asdict") else vars(value).items())
         return dict(items)
