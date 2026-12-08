@@ -68,15 +68,16 @@ TABLE_FORM = {
     "natural": {
         "python": "a pandas DataFrame (text, category, Arrow-backed columns), a pyarrow Table / RecordBatch, a 2-D "
                   "NumPy object / U / S array, or a list of rows with text cells",
-        "go": "a mojolearn.Table of typed columns (Numbers, Texts, Categorical)",
+        "go": "a *mojolearn.Table of TableColumns (NumbersColumn, TextsColumn, Categorical, CategoricalOneBased)",
         "rust": "a mojolearn::Table of Column values (an enum of column vectors: numbers, texts, codes)",
         "cpp": "a mojolearn::Table of Column values (a std::variant of column vectors: numbers, texts, codes)",
         "julia": "a NamedTuple of column vectors (Tables.jl's column table shape; no dependency added): numbers, "
                  "AbstractString / missing, a CategoricalArray by its refs and levels",
-        "r": "a data.frame: numeric, integer and logical columns as numbers, character columns as text cells, "
-             "factors by their codes (MOJOLEARN_COLUMN_ONE_BASED) and levels",
+        "r": "a data.frame (a tibble or data.table too): numeric, integer and logical columns as numbers (integer and "
+             "logical as doubles, R's NA a NaN), character columns as text cells, factors by their codes "
+             "(MOJOLEARN_COLUMN_ONE_BASED) and levels",
         "matlab": "a table: numeric and logical variables as numbers, cellstr and string variables as text cells, "
-                  "categorical variables as text cells of their categories",
+                  "categorical variables by their codes from 1 (MOJOLEARN_COLUMN_ONE_BASED) and categories",
         "mojo": "a mojolearn Table struct of typed columns (numbers, texts, codes)",
         "lean": "a Mojolearn.Table structure of typed columns (numbers, texts, codes)",
     },
@@ -566,6 +567,28 @@ RUNTIME_CARRIED_KEYS = {
                                                 "own Bools / bools value (no per-param text)"),
     "csr_shape": ("julia, r", "a csr container is presented as the list of its three arrays (data, indices, indptr) "
                               "in the core's order; no sparse class of the base language takes the shape"),
+}
+
+
+#: lane forms-c (item 2): THE C WORDS added on 2026-12-08 that some adapter does not send, with the language and its
+#: reason. Every adapter not named sends each word (capi/mojolearn_core.h): MOJOLEARN_LAYOUT_Y_MATRIX exactly for a
+#: matrix y (MOJOLEARN_INPUT_Y_VECTOR's DataConversionWarning), MOJOLEARN_CALL_NOTICES on a whole fit, notice
+#: categories 4 .. 7, a model load's warnings read once, MOJOLEARN_SPARSE_COUNTED with the three counts, the table X
+#: (TABLE_FORM), and (Julia, R) the index base 1. The device array (MOJOLEARN_LAYOUT_DEVICE) is a framework's: Python's
+#: run_torch and mojolearn.adapters.max.run send it; no other language has a framework device tensor to lend.
+C_WORD_REASONS = {
+    "LAYOUT_Y_MATRIX": {
+        "matlab": "MATLAB has no rank-1 array: an n x 1 y is MATLAB's vector, so no y is ever a column-vector matrix",
+        "mojo": "the Mojo API's Member fits in process through member_host_fit, which does not ravel a matrix y as "
+                "the C fit does (member_state_fit); WIRING: a core fit step the Member can call",
+    },
+    "SPARSE_COUNTED": {
+        "cpp": "mojolearn::SparseMatrix is a view of raw pointers and nnz: the arrays' lengths are the caller's "
+               "contract, as the header states for a descriptor without the flag",
+    },
+    "LAYOUT_DEVICE": {
+        "julia, r, go, rust, cpp, matlab, mojo, lean": "no framework device tensor in the language's adapter",
+    },
 }
 
 
