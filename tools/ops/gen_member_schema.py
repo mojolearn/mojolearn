@@ -432,6 +432,12 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1; manifest only): a 
                   # <param>, "op": ">" | "in" | "==", "value": v, "tags": {"<section>.<tag>": value}}] (the old
                   # package's _sklearn_instance_target_tags: TweedieRegressor, GradientBoosting)
                   "sklearn_tags_when",
+                  # lane old-python-core r2 F7 (core only, never in the manifest): the class whose check answer IS its
+                  # fit (the old package's `_mojolearn_check_fit`, bindings/mojolearn/_check_both.py:862-882):
+                  # {"method": <its fit method>, "arguments": <that method's python_positional, the order of
+                  # check's fit tuple>, "fields": [<attributes compared>]}; SchemaEstimator.check_fit_method /
+                  # _arguments / _fields, read by core/check_entry.mojo `_check_fitted` (`check_check_fit`)
+                  "check_fit",
                   # lane wiring-rows (G14 W10): an unknown keyword kept, not refused (SchemaEstimator.unknown_kept)
                   "unknown_kept",
                   "name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes",
@@ -2270,6 +2276,41 @@ def check_estimator_refs(estimators, functions=()):
                     problem(where, "default_estimator.params %s: %s" % (name, err))
 
 
+def check_check_fit(e, where):
+    """lane old-python-core r2 F7: "check_fit" is {"method", "arguments", "fields"}: a method of the class (its fit, or
+    the call that fits it: NearestNeighborMatch.estimate_att), its python_positional as the arguments (at most 16; each
+    an input X / y or a number_list param of the method), and 1 .. 64 distinct attributes of the class."""
+    c = e.get("check_fit")
+    if not isinstance(c, dict) or set(c) != {"method", "arguments", "fields"}:
+        problem(where, "check_fit is {\"method\": <method>, \"arguments\": [<name>], \"fields\": [<attribute>]}")
+        return
+    m = next((x for x in e["methods"] if isinstance(x, dict) and x.get("name") == c["method"]), None)
+    if m is None:
+        problem(where, "check_fit.method %r is no method of the class" % (c["method"],))
+        return
+    if m.get("op") == "FIT" and m.get("fit_output"):
+        problem(where, "check_fit.method %r is a fit with a fit_output; name the plain fit" % (c["method"],))
+    args = c["arguments"]
+    if (not isinstance(args, list) or not 1 <= len(args) <= 16 or len(set(args)) != len(args)
+            or args != (m.get("python_positional") or args)):
+        problem(where, "check_fit.arguments is the method's python_positional (1 .. 16 distinct names)")
+    else:
+        keyword_lists = {str(q.get("name")) for q in (m.get("params") or []) if isinstance(q, dict)
+                         and q.get("type") == "number_list"}
+        for name in args:
+            if name not in ("X", "y") and name not in keyword_lists:
+                problem(where, "check_fit.arguments %r is neither X, y nor a number_list param of %s" % (name,
+                                                                                                       c["method"]))
+    fields = c["fields"]
+    known = [a.get("name") for a in e["attributes"] if isinstance(a, dict)]
+    if not isinstance(fields, list) or not 1 <= len(fields) <= 64 or len(set(fields)) != len(fields):
+        problem(where, "check_fit.fields is a list of 1 .. 64 distinct attributes")
+        return
+    for name in fields:
+        if name not in known:
+            problem(where, "check_fit.fields %r is no attribute of the class" % (name,))
+
+
 def check_estimator(e, file_doc):
     """Every rule of one estimator (aliases are resolved before: `resolve_aliases`)."""
     where = "%s %s" % (e["_file"], e.get("name"))
@@ -2287,6 +2328,8 @@ def check_estimator(e, file_doc):
     if not isinstance(e["params"], list) or not isinstance(e["methods"], list) or not isinstance(e["attributes"], list):
         problem(where, "params, methods and attributes are lists")
         return
+    if "check_fit" in e:
+        check_check_fit(e, where)  # lane old-python-core r2 F7
     sig = [x for x in e["signature"] if x != "*"]
     # an alias's fixed params stay in its params (their fixed value is the default) and leave its signature (C9;
     # lane AUDIT-GEN: without them here every alias was refused as naming other parameters than its params)
@@ -5063,6 +5106,17 @@ def estimator_lines(i, e, texts, hooks, finishes):
     if e.get("unknown_kept") is True:
         # lane wiring-rows (parity-main G14 W10): an unknown keyword kept in the named values (make_scorer's **kwargs)
         out.append("    e.unknown_kept = True")
+    if "check_fit" in e:
+        # lane old-python-core r2 F7: check's fitted-state form (the old package's `_mojolearn_check_fit`): the method
+        # index, its positional argument names and the compared attributes' indexes (emission order: e["methods"],
+        # e["attributes"]); core/check_entry.mojo `_check_fitted` reads them
+        c = e["check_fit"]
+        out.append("    e.check_fit_method = %d" % [m.get("name") for m in e["methods"]].index(c["method"]))
+        for name in c["arguments"]:
+            out.append("    e.check_fit_arguments.append(String(%s))" % mojo_str(name))
+        names = [a.get("name") for a in e["attributes"]]
+        for name in c["fields"]:
+            out.append("    e.check_fit_fields.append(%d)" % names.index(name))
     # the params, their conds compiled again into e["_conds"] in emission order (the check compiled them once
     # for its problems; the table's indexes are this compile's)
     e["_conds"] = []

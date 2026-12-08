@@ -1652,6 +1652,15 @@ struct SchemaEstimator(Movable):
     # (-1: a construction that does not fit). The generator writes `eN.construct_fit = <method index>`
     # (tools/ops/gen_member_schema.py, WIRING W-CS3); core/member_construct_steps.mojo reads it
     var construct_fit: Int
+    # ---- lane old-python-core r2 F7 (JSON "check_fit"; the old package's `_mojolearn_check_fit`,
+    # bindings/mojolearn/_check_both.py:862-882): a class whose check answer IS its fit (IPWEstimator,
+    # NearestNeighborMatch). check_fit_method: the index of the method that fits it (-1: none, every other class: check
+    # answers predict / transform / forward); check_fit_arguments: that method's positional names, the order of check's
+    # fit tuple (X and y are its inputs, any other a number_list keyword); check_fit_fields: the compared attributes'
+    # indexes. Read once per check by core/check_entry.mojo `_check_fitted`
+    var check_fit_method: Int
+    var check_fit_arguments: List[String]
+    var check_fit_fields: List[Int]
 
     def __init__(out self, var name: String, family: Int, kind: Int, words: Int):
         self.name = name^
@@ -1699,3 +1708,6 @@ struct SchemaEstimator(Movable):
         self.constructs = -1
         self.admit = String("")
         self.construct_fit = -1
+        self.check_fit_method = -1
+        self.check_fit_arguments = List[String]()
+        self.check_fit_fields = List[Int]()
