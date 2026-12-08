@@ -93,15 +93,13 @@ centers <- function(model, ...) UseMethod("centers")
   if (inherits(X, "integer64")) {
     stop(sprintf("%s is a bit64::integer64 matrix: convert it with as.double() first", arg), call. = FALSE)
   }
-  # a logical matrix (or a table of logical columns only) is read as 0 / 1, its NA as NA
-  if (is.logical(X)) storage.mode(X) <- "double"
-  if (!(is.double(X) || is.integer(X))) {
+  if (!(is.double(X) || is.integer(X) || is.logical(X))) {
     stop(sprintf("%s must be numeric (double, integer or logical); got storage mode '%s'%s",
                  arg, storage.mode(X), if (is.character(X)) ": encode text as numbers first" else ""), call. = FALSE)
   }
-  # the core takes R's column-major doubles as they are (one cast in the core, ABI 5); an integer matrix becomes
-  # doubles here so that an NA stays NaN (R's integer NA is a number to every other reader)
-  if (is.integer(X)) storage.mode(X) <- "double"
+  # the core takes R's column-major doubles as they are (one cast in the core, ABI 5), and an integer or logical
+  # matrix as R's own int32 (lane old-python-core r3 NA: the glue lends it with MOJOLEARN_STRIDED_INT_NA and the CORE
+  # reads TRUE / FALSE as 1 / 0 and NA as NaN; the double copy made here before is gone)
   X
 }
 
@@ -114,9 +112,8 @@ centers <- function(model, ...) UseMethod("centers")
   d <- dim(X)
   if (!is.numeric(X) && !is.logical(X)) stop("X of rank 3 must be numeric", call. = FALSE)
   # lane adapters-cost: the array AS R HOLDS IT (the glue's ml_x describes it to the core, which converts it once; the
-  # aperm copy into the X3 columns is gone). An integer or logical array becomes doubles (R's NA stays NaN), as `.check_x`
-  # does for a matrix; a double array is not copied.
-  storage.mode(X) <- "double"
+  # aperm copy into the X3 columns is gone). An integer or logical array goes as R's int32 too (lane old-python-core r3
+  # NA: MOJOLEARN_STRIDED_INT_NA, the core reads NA as NaN), as `.check_x` does for a matrix; no array is copied here.
   list(X = X, steps = d[[2L]])
 }
 

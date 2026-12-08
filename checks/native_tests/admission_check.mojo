@@ -23,7 +23,7 @@ from core.admission_array import (
     admission_array, admission_rank_text, admission_target_dtype, admission_days_from_civil,
     ADMIT_ACCEPT_CORE_REALS, ADMIT_ACCEPT_GIVEN, ADMIT_RANK_1, ADMIT_RANK_2, ADMIT_RANK_1_OR_2, ADMIT_DTYPE_BOOL,
     ADMIT_DTYPE_DATETIME, ADMIT_UNIT_S, ADMIT_UNIT_M, ADMIT_LAYOUT_COLUMN_MAJOR, ADMIT_STRIDED_WORDS,
-    ADMIT_DTYPE_DATETIME_F64, ADMIT_UNIT_NS, ADMIT_UNIT_MS, ADMIT_STRIDED_EPOCH_RATA_DIE,
+    ADMIT_DTYPE_DATETIME_F64, ADMIT_UNIT_NS, ADMIT_UNIT_MS, ADMIT_STRIDED_EPOCH_RATA_DIE, ADMIT_STRIDED_INT_NA,
 )
 from core.admission_words import admission_device_word, ADMIT_DEVICE_GPU, ADMIT_DEVICE_CPU, ADMIT_DEVICE_DEFAULT
 from core.admission_feature_names import (
@@ -147,6 +147,36 @@ def test_bool_to_float() raises:
     _ = d
     _ = held
     _ = b
+
+
+def test_int_na_to_float() raises:
+    # lane old-python-core r3 NA: R's integer / logical matrix (column-major int32, NA = INT32_MIN) with
+    # ADMIT_STRIDED_INT_NA: never by pointer; NA is NaN, the rest their values, C order
+    var na = Int32(-2147483647) - Int32(1)
+    var m: List[Int32] = [1, na, 0, 7]  # [[1, 0], [NA, 7]] in Fortran order
+    var shape: List[Int] = [2, 2]
+    var strides: List[Int] = [4, 8]
+    var held = List[UInt64]()
+    var d = _desc(Int(m.unsafe_ptr()), MEMBER_I32, shape, strides)
+    d[4] = Int64(ADMIT_STRIDED_INT_NA)
+    var f32 = admission_array(Int(d.unsafe_ptr()), ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2, String("X"), False, True,
+                              held)
+    _require(f32.copied and f32.dtype == MEMBER_F32 and f32.rows == 2 and f32.cols == 2, "float32 for a member X")
+    var q = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=f32.address)
+    _require(q[0] == 1.0 and q[1] == 0.0 and q[2] != q[2] and q[3] == 7.0, "NA as NaN, C order")
+    var f64 = admission_array(Int(d.unsafe_ptr()), ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2, String("X"), False, False,
+                              held)
+    _require(f64.dtype == MEMBER_F64, "float64 where the argument is not cast next")
+    var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=f64.address)
+    _require(p[0] == 1.0 and p[2] != p[2] and p[3] == 7.0, "the same values")
+    var bad = _desc(Int(m.unsafe_ptr()), MEMBER_I64, shape, strides)
+    bad[4] = Int64(ADMIT_STRIDED_INT_NA)
+    var got = _refusal(bad, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2, String("X"))
+    _require(got.startswith("TypeError: X: MOJOLEARN_STRIDED_INT_NA describes int32"), "another dtype refused: " + got)
+    _ = d
+    _ = bad
+    _ = held
+    _ = m
 
 
 def test_datetime_units() raises:

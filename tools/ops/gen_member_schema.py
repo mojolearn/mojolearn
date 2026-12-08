@@ -6403,6 +6403,8 @@ CORE_WORDS = {
     "LAYOUT_STRIDED": 2048, "STRIDED_WORDS": 22, "STRIDED_SWAP": 1, "DTYPE_F16": 6, "DTYPE_BOOL": 16,
     # lane adapters-cost round 2: a strided date-time counted from Rata Die day 0 (Julia's DateTime)
     "STRIDED_EPOCH_RATA_DIE": 2,
+    # lane old-python-core r3 NA: int32 elements with R's NA (INT32_MIN), read as NaN by the core (R's integer / logical)
+    "STRIDED_INT_NA": 4,
     "DTYPE_I16": 17, "DTYPE_U16": 18, "DTYPE_U64": 19, "DTYPE_DATETIME": 20, "SPARSE_DENSIFY": 4,
     "VALUE_STRIDED": 64,
     # core-params W9

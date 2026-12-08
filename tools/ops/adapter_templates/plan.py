@@ -74,8 +74,8 @@ TABLE_FORM = {
         "julia": "a NamedTuple of column vectors (Tables.jl's column table shape; no dependency added): numbers, "
                  "AbstractString / missing, a CategoricalArray by its refs and levels",
         "r": "a data.frame (a tibble or data.table too): numeric, integer and logical columns as numbers (integer and "
-             "logical as doubles, R's NA a NaN), character columns as text cells, factors by their codes "
-             "(MOJOLEARN_COLUMN_ONE_BASED) and levels",
+             "logical as R's own int32 with MOJOLEARN_STRIDED_INT_NA: the core reads R's NA as NaN), character "
+             "columns as text cells, factors by their codes (MOJOLEARN_COLUMN_ONE_BASED) and levels",
         "matlab": "a table: numeric and logical variables as numbers, cellstr and string variables as text cells, "
                   "categorical variables by their codes from 1 (MOJOLEARN_COLUMN_ONE_BASED) and categories",
         "mojo": "a mojolearn Table struct of typed columns (numbers, texts, codes)",
@@ -586,6 +586,13 @@ C_WORD_REASONS = {
     },
     "LAYOUT_DEVICE": {
         "julia, r, go, rust, cpp, matlab, mojo, lean": "no framework device tensor in the language's adapter",
+    },
+    # lane old-python-core r3 NA: R lends its integer and logical X (matrix, rank-3 array, table column) as int32 with
+    # this flag; the others have no in-band integer NA
+    "STRIDED_INT_NA": {
+        "python, julia, go, rust, cpp, matlab, mojo, lean": "the language's integer arrays have no in-band NA value "
+                                                             "(a missing integer is a mask or a float NaN), so every "
+                                                             "int32 element is a number",
     },
 }
 

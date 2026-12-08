@@ -13,10 +13,10 @@
 
 # THE TABLE X (lane forms-c, ABI 15; capi/mojolearn_core.h "A TABLE X", plan TABLE_FORM "r"): a data frame with a
 # character or factor column goes to the core as ONE table, column by column (src/mojolearn_glue.c `ml_table`):
-# double columns by pointer, factors by their integer codes (from 1, NA missing: MOJOLEARN_COLUMN_ONE_BASED) and their
-# levels, character columns laid out once by the glue as text cells (NA_character_ the missing category). Here only
-# R's idiom: integer and logical columns become doubles (R's NA stays NaN, as `.check_x` reads them for a matrix), and
-# the class "mojolearn_table" marks it for the glue. Nothing is encoded, sorted or matched: the core keys the
+# double columns by pointer, integer and logical columns by pointer as R's int32 (MOJOLEARN_STRIDED_INT_NA: the core
+# reads NA as NaN; lane old-python-core r3 NA, no double copy here), factors by their integer codes (from 1, NA
+# missing: MOJOLEARN_COLUMN_ONE_BASED) and their levels, character columns laid out once by the glue as text cells
+# (NA_character_ the missing category). Here only R's idiom: the class "mojolearn_table" marks it for the glue. Nothing is encoded, sorted or matched: the core keys the
 # categories (gradient boosting's cat_features) and refuses a text column for any other estimator in its words. The
 # data frame is an argument of the .Call: alive until the core call returns; a fitted model keeps its own categories.
 .ml_table_kinds <- c("a factor", "character")
@@ -28,8 +28,6 @@
     stop(sprintf("%s: a table's columns are numeric, logical, character or factors; %s", arg,
                  paste(sprintf("column '%s' is %s", names(X)[bad], kinds[bad]), collapse = "; ")), call. = FALSE)
   }
-  num <- vapply(X, function(col) (is.integer(col) && !is.factor(col)) || is.logical(col), logical(1))
-  if (any(num)) X[num] <- lapply(X[num], as.double)
   class(X) <- unique(c("mojolearn_table", class(X)))
   X
 }
@@ -50,7 +48,8 @@
     msg <- conditionMessage(e)
     if (grepl("NaN", msg, fixed = TRUE)) {
       inputs <- list(...)
-      has_na <- vapply(inputs, function(v) is.numeric(v) && any(is.na(v) & !is.nan(v)), logical(1))
+      has_na <- vapply(inputs, function(v) (is.numeric(v) || is.logical(v)) && any(is.na(v) & !is.nan(v)),
+                       logical(1))
       if (any(has_na)) {
         msg <- sprintf("%s [R: %s hold%s NA, which reaches the core as NaN; remove or impute those rows first, for example with simple_imputer()]",
                        msg, paste(names(inputs)[has_na], collapse = " and "), if (sum(has_na) == 1L) "s" else "")

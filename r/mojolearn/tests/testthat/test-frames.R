@@ -176,14 +176,15 @@ test_that("columns of no table kind are refused naming each one; factor and text
   expect_error(predict(m, bad), "holds text, Python cells or categories", fixed = TRUE)
 })
 
-test_that("a table X: integer and logical columns as doubles, factors and text kept, marked for the glue", {
+test_that("a table X: every column kept as R holds it (integer and logical lent as int32), marked for the glue", {
   df <- data.frame(n = 1:3, flag = c(TRUE, NA, FALSE), city = c("Oslo", NA, "Kraków"),
                    colour = factor(c("red", NA, "blue")), x = c(0.5, 1.5, 2.5), stringsAsFactors = FALSE)
   t <- mojolearn:::.check_x(df)
   expect_s3_class(t, "mojolearn_table")
   expect_s3_class(t, "data.frame")
-  expect_identical(t$n, c(1, 2, 3))
-  expect_identical(t$flag, c(1, NA, 0))
+  # lane old-python-core r3 NA: no double copy in R; the core reads NA as NaN (MOJOLEARN_STRIDED_INT_NA)
+  expect_identical(t$n, df$n)
+  expect_identical(t$flag, df$flag)
   expect_identical(t$city, df$city)
   expect_identical(t$colour, df$colour)          # its codes (from 1, NA) and levels, as R holds them
   expect_identical(t$x, df$x)
@@ -220,6 +221,17 @@ test_that("logical columns are read as 0 / 1", {
   lm_x <- cbind(c(TRUE, FALSE, TRUE, FALSE), c(FALSE, FALSE, TRUE, TRUE))
   s <- fit(standard_scaler(with_mean = FALSE, with_std = FALSE), lm_x)
   expect_equal(transform(s, lm_x), lm_x * 1)
+})
+
+test_that("an integer or logical NA reaches the core as NaN (MOJOLEARN_STRIDED_INT_NA, no copy in R)", {
+  xi <- matrix(c(1L, NA, 3L, 5L), ncol = 1L)
+  s <- fit(standard_scaler(with_mean = FALSE, with_std = FALSE), xi)
+  out <- transform(s, xi)
+  expect_true(is.nan(out[2L, 1L]))
+  expect_equal(out[-2L, 1L], c(1, 3, 5))
+  xl <- matrix(c(TRUE, NA, FALSE, TRUE), ncol = 1L)
+  expect_equal(transform(s, xl)[c(1L, 3L, 4L), 1L], c(1, 0, 1))
+  expect_true(is.nan(transform(s, xl)[2L, 1L]))
 })
 
 test_that("zero rows reach the core and are refused in its words", {

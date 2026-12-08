@@ -24,7 +24,10 @@ ADMIT_LAYOUT_STRIDED or-ed into the dtype word; borrowed for the call):
   word 4   flags     ADMIT_STRIDED_SWAP 1: the elements are in the other byte order (numpy ">f8" on a little-endian host);
                      ADMIT_STRIDED_EPOCH_RATA_DIE 2 (lane adapters-cost round 2): an ADMIT_DTYPE_DATETIME's ticks count
                      from 0000-12-31T00:00:00 (Rata Die day 0: Julia's DateTime milliseconds, Python's date ordinals),
-                     not from 1970-01-01; the core shifts them once (`admission_epoch_shift_ticks`), no adapter does
+                     not from 1970-01-01; the core shifts them once (`admission_epoch_shift_ticks`), no adapter does;
+                     ADMIT_STRIDED_INT_NA 4 (lane old-python-core r3 NA): int32 elements whose INT32_MIN is the
+                     missing value (R's NA_integer_, and NA of R's logical, whose storage is the same int32 0 / 1): read
+                     as NaN, converted once into the argument's float dtype (`_admit_int_na`), no adapter does
   word 5   count     ADMIT_DTYPE_DATETIME's unit multiplier (numpy datetime64[10s]: 10); 0 or 1 for one unit
   words 6 .. 13      the extents (rank of them; the rest 0)
   words 14 .. 21     the BYTE strides (rank of them; any sign; the rest 0)
@@ -78,6 +81,11 @@ comptime ADMIT_STRIDED_WORDS = 22
 comptime ADMIT_STRIDED_SWAP = 1
 #: word 4 flag: an ADMIT_DTYPE_DATETIME counted from Rata Die day 0 (0000-12-31T00:00:00), the module note's word 4
 comptime ADMIT_STRIDED_EPOCH_RATA_DIE = 2
+#: word 4 flag (lane old-python-core r3 NA): int32 elements whose INT32_MIN is NaN (R's integer and logical NA), the
+#: module note's word 4; capi MOJOLEARN_STRIDED_INT_NA
+comptime ADMIT_STRIDED_INT_NA = 4
+#: R's NA_integer_ / NA_LOGICAL: INT32_MIN
+comptime _INT_NA = Int32(-2147483647) - Int32(1)
 #: days from Rata Die day 0 (0000-12-31) to 1970-01-01 (Julia's Dates.UNIXEPOCH / 86400000; date(1970,1,1).toordinal())
 comptime ADMIT_RATA_DIE_DAYS_TO_1970 = 719163
 
@@ -723,6 +731,75 @@ def _f_dense(words: _WordsP, item: Int) -> Bool:
     return (rows <= 1 or Int(words[14]) == item) and (cols <= 1 or Int(words[15]) == rows * item)
 
 
+@always_inline
+def _na_one(src: Int, swap: Bool, to_f32: Bool, dst: Int):
+    """One int32 element with R's NA (INT32_MIN) into a float32 or float64 element: NaN for NA, else its value
+    (exact in float64; correctly rounded once in float32, as int32 -> float64 -> float32 rounded it)."""
+    var v = bitcast[DType.int32](UInt32(_load(src, 4, swap) & UInt64(0xFFFFFFFF)))
+    if to_f32:
+        MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)[] = (
+            bitcast[DType.float32](UInt32(0x7FC00000)) if v == _INT_NA else v.cast[DType.float32]()
+        )
+    else:
+        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)[] = (
+            bitcast[DType.float64](UInt64(0x7FF8000000000000)) if v == _INT_NA else v.cast[DType.float64]()
+        )
+
+
+def _admit_int_na(desc: Int, data: Int, rank: Int, source: Int, swap: Bool, accept: Int, final_f32: Bool, outer: Int,
+                  inner: Int, arg: String, mut held: List[UInt64]) raises -> AdmittedArray:
+    """An array described with ADMIT_STRIDED_INT_NA (module note, word 4): int32 elements, INT32_MIN missing (R's
+    integer and logical NA), converted ONCE, C order, into the argument's float dtype (float32 for a member X that is
+    cast next, else float64 where taken), NA as NaN. Row tasks over the host's cores, as `_convert`. A caller without
+    the flag never reaches this (one bit test per admitted array); R's adapter no longer makes a double copy first."""
+    if source != MEMBER_I32:
+        raise Error("TypeError: " + arg + ": MOJOLEARN_STRIDED_INT_NA describes int32 elements; the array holds "
+            + admission_dtype_name(source) + " values")
+    var target = -1
+    if _takes(accept, MEMBER_F32) and (final_f32 or not _takes(accept, MEMBER_F64)):
+        target = MEMBER_F32
+    elif _takes(accept, MEMBER_F64):
+        target = MEMBER_F64
+    else:
+        raise Error("TypeError: " + arg + " holds integers with NA (MOJOLEARN_STRIDED_INT_NA): the core takes them "
+            + "only where it takes real numbers, NA as NaN")
+    var to_f32 = target == MEMBER_F32
+    var width = 4 if to_f32 else 8
+    var total = outer * inner
+    held = List[UInt64](unsafe_uninit_length=max(1, (total * width + 7) // 8))
+    var dst = Int(held.unsafe_ptr())
+    if total > 0:
+        # parallel: the first axis's rows across host cores (R's as.double copy was one serial pass)
+        var words = _WordsP(unsafe_from_address=desc)
+        var s0 = Int(words[14]) if rank >= 1 else 0
+        var s1 = Int(words[15]) if rank >= 2 else 0
+        var tasks = host_predict_task_count_work(outer, total * 4)
+        var chunk = host_predict_chunk(outer, tasks)
+
+        def _na_rows(t: Int) {imm desc, imm data, imm rank, imm swap, imm to_f32, imm width, imm outer, imm inner, imm dst, imm s0, imm s1, imm chunk}:
+            var w = _WordsP(unsafe_from_address=desc)
+            for r in range(t * chunk, min((t + 1) * chunk, outer)):  # native input marshaling: this task's rows
+                var base = data + r * s0
+                var row_dst = dst + r * inner * width
+                if rank <= 2:
+                    for c in range(inner):  # native input marshaling: one row's elements
+                        _na_one(base + c * s1, swap, to_f32, row_dst + c * width)
+                    continue
+                for j in range(inner):  # native input marshaling: one row's elements of a rank-3+ array
+                    var rest = j
+                    var at = base
+                    var axis = rank - 1
+                    while axis >= 1:  # small-loop(the array's trailing axes, at most seven)
+                        var extent = Int(w[6 + axis])
+                        at += (rest % extent) * Int(w[14 + axis])
+                        rest //= extent
+                        axis -= 1
+                    _na_one(at, swap, to_f32, row_dst + j * width)
+
+        host_parallelize(_na_rows, tasks)
+    return AdmittedArray(dst, outer, inner, target, rank, True)
+
+
 def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to: Bool, final_f32: Bool,
                     mut held: List[UInt64]) raises -> AdmittedArray:
     """The array the `mojolearn_strided` descriptor at `desc` describes, admitted for argument `arg` (module note:
@@ -761,6 +838,10 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
     var cols = inner
     if outer < 0 or inner < 0:
         raise Error("ValueError: " + arg + ": a negative extent")
+    # lane old-python-core r3 NA: int32 with R's NA (word 4's ADMIT_STRIDED_INT_NA) is never taken by pointer (its NA
+    # would read as INT32_MIN): one conversion to the argument's float dtype, NA as NaN
+    if (Int(words[4]) & ADMIT_STRIDED_INT_NA) != 0:
+        return _admit_int_na(desc, data, rank, source, swap, accept, final_f32, outer, inner, arg, held)
     # 2. by pointer: a dtype the argument takes, laid out as the core reads it
     if _takes(accept, source) and not swap and not rata_die:
         if _c_dense(rank, words, item):
