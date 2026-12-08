@@ -375,6 +375,14 @@ def device_work_split_claim(words: Int, want: Int, limit: Int) -> Int:
         busy = expected
 
 
+def device_work_split_busy(words: Int) -> Int:
+    """The threads the process's open host splits hold right now (0 with no table). For the checks: after every
+    split joined it must read 0 (no claim leaked)."""
+    if words == 0:
+        return 0
+    return Int(Atomic.load[ordering=Ordering.ACQUIRE](_Words(unsafe_from_address=words) + _BUSY_AT))
+
+
 @always_inline
 def device_work_split_release(words: Int, taken: Int):
     """Give back what `device_work_split_claim` answered (1: nothing was claimed)."""

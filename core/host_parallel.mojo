@@ -158,7 +158,7 @@ from core.launch_log import activity_host_split
 from core.device_work_lock import (
     device_work_words, device_work_lend_at, device_work_lend_end, device_work_task_key, device_work_task_mark,
     device_work_task_enter, device_work_task_leave, DEVICE_WORK_IN_TASK, device_work_split_claim,
-    device_work_split_release,
+    device_work_split_release, device_work_split_busy,
 )
 from core.host_predict_threads import host_predict_workers, host_grain_cap
 
@@ -174,6 +174,12 @@ def host_in_region() -> Bool:
     it is True. One slot read and one getspecific per call: ask once per
     split, never per row."""
     return device_work_task_mark(device_work_words()) != 0
+
+
+def host_split_busy() -> Int:
+    """The threads the process's open host splits hold from the budget right
+    now (THE BUDGET); 0 once every split joined. For the checks."""
+    return device_work_split_busy(device_work_words())
 
 
 @always_inline
@@ -204,11 +210,11 @@ def host_fp_env_set(v: UInt64):
         llvm_intrinsic["llvm.aarch64.set.fpcr", NoneType](Int64(v))
 
 
-def host_split_threads(n: Int, work: Int) -> Int:
+def host_split_threads(n: Int, work: Int, ceiling: Int) -> Int:
     """The threads a split of `n` independent items wants (the caller
-    included) before the budget: at most the host's worker ceiling
+    included) before the budget: at most the host's worker `ceiling`
     (`host_predict_workers`: MOJOLEARN_CPU_THREADS, else the physical cores
-    under the cgroup quota), at most `n`, and, when the caller states the
+    under the cgroup quota; read once by the split), at most `n`, and, when the caller states the
     split's whole `work` in scalar element operations, the ONE GRAIN RULE
     (`host_grain_cap`, core/host_predict_threads.mojo HOST_MIN_TASK_WORK):
     one thread below twice the grain, else at most `work // grain`. A `work`
@@ -216,7 +222,7 @@ def host_split_threads(n: Int, work: Int) -> Int:
     items, as every caller of `_gbdt_units` and `host_predict_task_count_work`
     does through the same rule). The thread count moves no bit: every item
     runs exactly once, whole, in the caller's environment."""
-    var t = min(n, host_predict_workers())
+    var t = min(n, ceiling)
     if work > 0:
         t = host_grain_cap(t, work)
     return max(t, 1)
@@ -276,7 +282,8 @@ def host_parallelize[FuncType: def(Int) -> None](ref func: FuncType, n: Int, wor
         return
     # THE GRAIN, THE CEILING AND THE BUDGET (lane host-par): the threads this
     # split may occupy. One claim per split (one load, one compare-exchange).
-    var threads = device_work_split_claim(words, host_split_threads(n, work), host_predict_workers())
+    var ceiling = host_predict_workers()  # one named-slot read per split, shared by the grain and the budget
+    var threads = device_work_split_claim(words, host_split_threads(n, work, ceiling), ceiling)
     if threads <= 1:
         # the caller's own environment is the one every task is pinned to
         for i in range(n):  # driver-loop: over the items of a split the grain or the budget keeps on its caller
@@ -361,7 +368,8 @@ def host_parallelize_pool_env[FuncType: def(Int) -> None](ref func: FuncType, n:
     # budget (`host_parallelize`, THE SPLIT)
     var threads = 1
     if key >= 0:
-        threads = device_work_split_claim(words, host_split_threads(n, work), host_predict_workers())
+        var ceiling = host_predict_workers()
+        threads = device_work_split_claim(words, host_split_threads(n, work, ceiling), ceiling)
     # the next unclaimed item, one word on the caller's stack (no allocation
     # per split), alive until after the join
     var next_item = stack_allocation[1, Int64]()
