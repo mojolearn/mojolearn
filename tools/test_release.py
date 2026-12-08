@@ -1,395 +1,179 @@
-"""tools/release.py without running a release: the freeze helpers, the leg
-launcher's resume rules, the cross-leg host digest check, receipt matching, the
-publish gate and the dry run. No command it plans is executed."""
+# SPDX-License-Identifier: Apache-2.0
+"""The release over the CORE RECORDS (sub-lane R3, 2026-12-08), without running a release: the ledger of
+tools/release_core_columns.py over each column's core verify evidence document, the CPU column's must-pass rule of
+the release build (tools/ops/capi_wheel.py verify_passed, which tools/ops/capi_release_build_job.sh runs) and
+tools/release_capi.py build-linux reading that column back. The core verify's exit codes are those of
+core/verify_documents.mojo: 0 verified, 1 mismatch, 2 usage, 3 refused, 4 cannot run, 5 no reference (lanes OWED).
+
+Until 2026-12-08 this file tested the old step graph of tools/release.py (freeze helpers, leg resume rules, the
+cross-leg host digest, receipt matching over the old package's wheels); that graph is not run (the command line runs
+tools/release_capi.py) and its cases are recoverable at this lane's parent of the change."""
 import argparse
-import hashlib
 import json
-import os
-import pathlib
 import sys
-import tempfile
-import unittest
 import zipfile
+from pathlib import Path
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
-import release  # noqa: E402
+import pytest
 
-COMMIT = "a" * 40
+TOOLS = Path(__file__).resolve().parent
+sys.path.insert(0, str(TOOLS))
+sys.path.insert(0, str(TOOLS / "ops"))
+import capi_wheel  # noqa: E402
+import release_capi as RC  # noqa: E402
+import release_core_columns as CC  # noqa: E402
+import core_verify_admit as A  # noqa: E402
+
+COMMIT = "c" * 40
+VERSION = "0.9.2"
+LANES = ("estimator:KMeans", "function:wilcoxon")
 
 
-def args(**kw):
-    base = dict(version="0.8.14", dry_run=False, publish=None, only="", redo="", build_backend="gpu-legs",
-                amd_expect_from="", smoke_gpu="", state_dir="", amd_build_provider=None, amd_provider="auto",
-                smoke_via="rent", hopper_box="", smoke_branch="main",   # the rented route's mechanics; lq: test_release_lq_smoke.py
-                cpu_column=False)
-    base.update(kw)
-    return argparse.Namespace(**base)
-
-
-def wheel(path, commit=COMMIT):
+def put(path, doc):
+    path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(path, "w") as z:
-        z.writestr("mojolearn/identity_columns/COMMIT", commit + "\n")
+    path.write_text(doc if isinstance(doc, str) else json.dumps(doc, indent=1, sort_keys=True))
     return path
 
 
-
-class ImmutableCorrectedWheels(unittest.TestCase):
-    def test_corrected_unpublished_artifact_keeps_original_bytes(self):
-        from types import SimpleNamespace
-        with tempfile.TemporaryDirectory() as directory:
-            root = pathlib.Path(directory)
-            name = "mojolearn_nvidia-0.8.60-py3-none-manylinux_2_35_x86_64.whl"
-            original = wheel(root / "linux/final" / name)
-            original_bytes = original.read_bytes()
-            corrected = wheel(root / "metadata-correction" / name, commit="b" * 40)
-            ctx = SimpleNamespace(rel=root, version="0.8.60", state={})
-            self.assertEqual(release.Release.split_final(ctx, "nvidia"), original)
-            ctx.state["final_wheel_overrides"] = {"nvidia": {
-                "path": str(corrected), "sha256": release.sha256(corrected)}}
-            self.assertEqual(release.Release.split_final(ctx, "nvidia"), corrected)
-            self.assertEqual(original.read_bytes(), original_bytes)
-            corrected.write_bytes(b"changed")
-            with self.assertRaisesRegex(release.StepFailed, "changed"):
-                release.Release.split_final(ctx, "nvidia")
-
-    def test_wrong_package_cannot_be_selected(self):
-        from types import SimpleNamespace
-        with tempfile.TemporaryDirectory() as directory:
-            root = pathlib.Path(directory)
-            wrong = wheel(root / "mojolearn_amd-0.8.60-py3-none-manylinux_2_35_x86_64.whl")
-            ctx = SimpleNamespace(rel=root, version="0.8.60", state={"final_wheel_overrides": {
-                "nvidia": {"path": str(wrong), "sha256": release.sha256(wrong)}}})
-            with self.assertRaisesRegex(release.StepFailed, "misidentified"):
-                release.Release.split_final(ctx, "nvidia")
+def evidence(column, outcome="MATCHED", exit_code=0, version=VERSION, vendor=None, **selection):
+    cells = [dict(kind=1, lane=lane, outcome=outcome, digest="%064x" % i, reference="" if outcome == "OWED"
+                  else "%064x" % i, ns=10 + i) for i, lane in enumerate(LANES)]
+    return {"format": CC.EVIDENCE_FORMAT,
+            "provenance": dict(version=version, numeric_mode="identical", device_code=1 if column == "cpu" else 3,
+                               vendor=vendor or CC.COLUMNS[column][3], schema_hash=7),
+            "selection": selection, "cells": cells, "counts": {outcome.lower(): len(cells)}, "verdict": "x",
+            "exit": exit_code}
 
 
-class Ctx:
-    """The slice of Release that launch_detached uses."""
-
-    def __init__(self, commit=COMMIT):
-        self.commit, self.spawned, self.slept, self.lines = commit, [], 0, []
-
-    def say(self, msg):
-        self.lines.append(msg)
-
-    def sleep(self, s):
-        self.slept += s
-
-    def spawn(self, cmd, env):
-        self.spawned.append((cmd, env))
-        return 999999  # not a live pid
+# ---------------------------------------------------------------- the CPU column's must-pass rule
+@pytest.mark.parametrize("rc,passes", [(0, True), (5, True), (1, False), (2, False), (3, False), (4, False),
+                                       (-11, False), (139, False), (None, False)])
+def test_the_release_builds_full_verify_passes_on_verified_or_owed_only(rc, passes):
+    # 5 NO REFERENCE: lanes with no recorded reference yet, recorded from this run; 1 a DIFFERS against a recorded
+    # reference or an UNSTABLE lane; 4 a REFUSED lane; 3 a refused (fast) run; a signal or no exit at all: a crash
+    assert capi_wheel.verify_passed(rc) is passes
 
 
-def leg(tmp, name="cuda-sm_89", vendor="cuda", arch="sm_89"):
-    out = tmp / "legs" / name
-    return release.Leg(name, vendor, arch, ["true"], {"X": "1"}, out / "remote" / "release-build",
-                       tmp / "legs", out)
+# ---------------------------------------------------------------- the ledger's row of one column
+def test_a_verified_column_passes(tmp_path):
+    row = CC.evidence_row("cuda", put(tmp_path / "c.json", evidence("cuda")), VERSION)
+    assert row["status"] == "passed" and row["lanes"] == 2 and row["column"] == "cuda"
 
 
-def build_tree(lg, commit=COMMIT, host=b"same"):
-    sets = lg.release_build / "build" / "sets" / lg.vendor / lg.arch / "host"
-    sets.mkdir(parents=True, exist_ok=True)
-    (sets / "_mojolearn_core_host.so").write_bytes(host)
-    (lg.release_build / "build" / "build-provenance.json").write_text(
-        json.dumps(dict(complete=True, build_exit=0, source_commit=commit)))
+def test_owed_lanes_are_not_a_failure_but_hold_the_release_until_recorded(tmp_path):
+    row = CC.evidence_row("cpu", put(tmp_path / "c.json", evidence("cpu", "OWED", 5)), VERSION)
+    assert row["status"] == "missing-execution" and row["action"] == "run"
+    assert "2 lane(s) OWED" in row["reasons"][0] and "gen_verify_table.py --record" in row["reasons"][0]
+    assert CC.held_lanes(json.loads((tmp_path / "c.json").read_text())) == sorted(LANES)
 
 
-class FreezeTests(unittest.TestCase):
-    def test_maintenance_release_version(self):
-        for version in ("0.8.55", "0.8.55.1", "0.8.55.1rc1"):
-            self.assertIsNotNone(release.VERSION_RE.fullmatch(version))
-        for version in ("0.8.55.1.2", "0.8.55.post1", "0.8.55.1+local"):
-            self.assertIsNone(release.VERSION_RE.fullmatch(version))
-
-    def test_set_version_and_changelog(self):
-        with tempfile.TemporaryDirectory() as d:
-            root = pathlib.Path(d)
-            (root / "bindings/mojolearn").mkdir(parents=True)
-            (root / "bindings/mojolearn/_version.py").write_text('# x\n__version__ = "0.8.14"\n')
-            (root / "bindings/pyproject.toml").write_text('[project]\nname = "m"\nversion = "0.8.14"\n')
-            self.assertEqual(release.set_version(root, "0.8.15"),
-                             ["bindings/mojolearn/_version.py", "bindings/pyproject.toml"])
-            self.assertEqual(release.set_version(root, "0.8.15"), [])
-            self.assertIn('version = "0.8.15"', (root / "bindings/pyproject.toml").read_text())
-            (root / "CHANGELOG.md").write_text("# C\n\n## 0.8.15 (published 2026-09-23)\n\n## 0.8.14 (published 2026-09-22)\n")
-            self.assertEqual(release.changelog_date(root, "0.8.15"), "2026-09-23")
-            self.assertIsNone(release.changelog_date(root, "0.8.16"))
-
-    def test_docs_fact_files_come_from_docs_facts(self):
-        self.assertIn("README.md", release.docs_fact_files())
+@pytest.mark.parametrize("outcome,code", [("DIFFERS", 1), ("UNSTABLE", 1), ("REFUSED", 4)])
+def test_a_differs_unstable_or_refused_column_fails(tmp_path, outcome, code):
+    row = CC.evidence_row("hip", put(tmp_path / "c.json", evidence("hip", outcome, code)), VERSION)
+    assert row["status"] == "failed" and row["action"] == "repair"
 
 
-class LegTests(unittest.TestCase):
-    def setUp(self):
-        self._t = tempfile.TemporaryDirectory()
-        self.tmp = pathlib.Path(self._t.name)
-
-    def tearDown(self):
-        self._t.cleanup()
-
-    def test_launch_is_all_at_once_and_detaches(self):
-        # no stagger for any backend (2026-09-25): every leg launched
-        # back to back, nothing slept between them
-        ctx = Ctx()
-        legs = [leg(self.tmp), leg(self.tmp, "cuda-sm_90a", "cuda", "sm_90a"), leg(self.tmp, "hip-gfx942", "hip", "gfx942")]
-        self.assertEqual(release.launch_detached(ctx, legs), 3)
-        self.assertEqual(ctx.slept, 0)
-        self.assertFalse([l for l in ctx.lines if "waiting" in l or "stagger" in l], ctx.lines)
-        self.assertEqual(len(ctx.spawned), 3)
-        self.assertTrue(all(env["X"] == "1" for _, env in ctx.spawned))
-        self.assertIn("echo $? >", ctx.spawned[0][0][2])
-        self.assertEqual(legs[0].pid(), 999999)
-
-    def test_built_leg_is_not_relaunched_and_failed_leg_moves_aside(self):
-        ctx = Ctx()
-        good, bad = leg(self.tmp), leg(self.tmp, "hip-gfx942", "hip", "gfx942")
-        build_tree(good)
-        good.workdir.mkdir(parents=True, exist_ok=True)
-        good.exit_file.write_text("0\n")
-        bad.out_dir.mkdir(parents=True)
-        bad.exit_file.write_text("10\n")
-        bad.log.write_text("boom")
-        self.assertEqual(release.launch_detached(ctx, [good, bad]), 1)
-        self.assertEqual(len(ctx.spawned), 1)
-        self.assertFalse(bad.out_dir.exists())
-        self.assertEqual(len(list(self.tmp.glob("legs/hip-gfx942.failed-*"))), 1)
-        self.assertEqual(len(list(self.tmp.glob("legs/hip-gfx942.log.failed-*"))), 1)
-
-    def test_proof_must_name_this_commit(self):
-        lg = leg(self.tmp)
-        build_tree(lg, commit="b" * 40)
-        self.assertFalse(lg.proof_ok(COMMIT))
-        self.assertTrue(lg.proof_ok("b" * 40))
-
-    def test_host_digest_mismatch_is_named(self):
-        a, b = leg(self.tmp), leg(self.tmp, "hip-gfx942", "hip", "gfx942")
-        build_tree(a, host=b"nvidia")
-        build_tree(b, host=b"amd")
-        bad = release.host_digest_mismatches([a, b])
-        self.assertEqual(set(bad), {"_mojolearn_core_host.so"})
-        self.assertEqual(set(bad["_mojolearn_core_host.so"]), {"cuda-sm_89", "hip-gfx942"})
-        build_tree(b, host=b"nvidia")
-        self.assertEqual(release.host_digest_mismatches([a, b]), {})
+@pytest.mark.parametrize("doc,why", [
+    (evidence("ptx", version="0.9.1"), "version 0.9.1, not 0.9.2"),
+    (evidence("ptx", vendor="hip"), "vendor 'hip', not 'cuda'"),
+    (evidence("ptx", tamper=True), "a tampered run"),
+    (evidence("ptx", quick=True), "a partial run"),
+    ({"format": "something else"}, "is not the core verify's evidence document"),
+])
+def test_a_document_that_is_not_this_columns_full_run_is_blocked(tmp_path, doc, why):
+    row = CC.evidence_row("ptx", put(tmp_path / "c.json", doc), VERSION)
+    assert row["status"] == "blocked-provenance" and why in row["reasons"][0]
 
 
-class AmdRouteTests(unittest.TestCase):
-    """The AMD build leg's provider: DigitalOcean by default, cpu-box by name.
-    The Hot Aisle route, its droplet probe and the walk to it were removed
-    2026-11-18 (lane fx-dead-small)."""
-
-    def setUp(self):
-        self._t = tempfile.TemporaryDirectory()
-        self.tmp = pathlib.Path(self._t.name)
-        self._env = os.environ.pop("MOJOLEARN_AMD_PROVIDER", None)
-
-    def tearDown(self):
-        if self._env is not None:
-            os.environ["MOJOLEARN_AMD_PROVIDER"] = self._env
-        self._t.cleanup()
-
-    def ctx(self, **kw):
-        c = Ctx()
-        c.args = args(**kw)
-        c.rel = self.tmp
-        return c
-
-    def amd(self, c):
-        (hip,) = [l for l in release.gpu_legs(c) if l.name == "hip-gfx942"]
-        return hip
-
-    def test_auto_takes_digitalocean(self):
-        c = self.ctx(amd_expect_from="/nv/leg")
-        hip = self.amd(c)
-        self.assertEqual(hip.command[:2], ["bash", "tools/do_release061_leg.sh"])
-        self.assertEqual(hip.command[-2:], ["--expect-from", "/nv/leg"])
-        self.assertEqual(hip.env["MOJOLEARN_RELEASE_UBUNTU22"], "1")
-        self.assertEqual(hip.release_build, self.tmp / "legs" / "hip-gfx942" / "release-build")
-        self.assertEqual(hip.provider, "do")
-        self.assertIn("  AMD build leg: do (auto)", c.lines)
-
-    def test_pinned_by_flag_or_environment(self):
-        c = self.ctx(amd_build_provider="do")
-        self.assertEqual(self.amd(c).command[1], "tools/do_release061_leg.sh")
-        os.environ["MOJOLEARN_AMD_PROVIDER"] = "cpu-box"
-        try:
-            c = self.ctx()
-            self.assertEqual(self.amd(c).command[1], "tools/release_linux_build.sh")
-            # hotaisle names the gate's AMD box (lane hotaisle-restore-1); the build leg stays auto (DigitalOcean)
-            os.environ["MOJOLEARN_AMD_PROVIDER"] = "hotaisle"
-            self.assertEqual(self.amd(self.ctx()).command[1], "tools/do_release061_leg.sh")
-        finally:
-            del os.environ["MOJOLEARN_AMD_PROVIDER"]
+def test_a_missing_column_is_owed_execution(tmp_path):
+    assert CC.evidence_row("metal", tmp_path / "none.json", VERSION)["status"] == "missing-execution"
 
 
-class StepTableTests(unittest.TestCase):
-    """The step graph around the readiness analysis (lane post-readiness-off-mac, 2026-11-07)."""
-
-    def test_readiness_needs_only_the_freeze_and_gates_both_builds(self):
-        self.assertIn("readiness", release.Release.STEPS)
-        self.assertEqual(release.NEEDS["readiness"], ["freeze-commit"])
-        self.assertEqual(release.PIPELINE_OF["readiness"], "common")
-        # no resource: it runs beside cross-compile (GitHub), and before the Mac build by NEEDS
-        self.assertIsNone(release.RESOURCE["readiness"])
-        self.assertNotIn("readiness", release.NEEDS["cross-compile"])
-        # the module table is the rented form: linux-wait needs cross-compile; on github Release.__init__ drops it
-        # and step_cross_compile is not run (lane xcc-retire-1, tools/test_release_cross_compile.py)
-        self.assertEqual(release.NEEDS["linux-builds"], ["reuse-plan", "readiness"])
-        self.assertIn("cross-compile", release.NEEDS["linux-wait"])
-        self.assertEqual(release.NEEDS["macos-build"], ["reuse-plan", "readiness"])
-        steps = release.Release.STEPS
-        self.assertLess(steps.index("freeze-commit"), steps.index("readiness"))
-        self.assertLess(steps.index("readiness"), steps.index("linux-builds"))
-        self.assertLess(steps.index("readiness"), steps.index("macos-build"))
-        self.assertIn("readiness", release.Release.PLAN_STEP_KINDS)
-
-    def test_linux_pack_takes_a_mac_slot_not_the_mac_token(self):
-        # the token is exclusive: with it, linux-pack waited behind the whole macOS pipeline
-        self.assertIsNone(release.RESOURCE["linux-pack"])
-        self.assertEqual(release.RESOURCE["macos-build"], "mac")
-        source = pathlib.Path(release.__file__).read_text()
-        body = source.split("    def step_linux_pack(self):", 1)[1].split("\n    def ", 1)[0]
-        self.assertIn('"mac_slot.py"), "run", "--"] + args', body)
-
-    def test_readiness_runs_the_analysis_through_prefetch_on_every_core(self):
-        import release_requirement_dependencies as dependencies
-        from types import SimpleNamespace
-        seen = {}
-
-        def prefetch(compute, *, jobs, worker, say, ran):
-            seen.update(jobs=jobs, worker=worker, compute=compute)
-            ran.append(dict(token="t", seconds=1.0, ok=True))
-            return dict(requirements={"a": {}, "b": {}})
-        from unittest import mock
-        env = {k: v for k, v in os.environ.items()
-               if k not in ("MOJOLEARN_ADMISSION_JOBS", "MOJOLEARN_ADMISSION_WORKER")}
-        ctx = SimpleNamespace(dry=False, say=lambda line: None, readiness_manifest=lambda: None,
-                              prefetch_ledger_rounds=lambda after: seen.update(ledger=after) or dict(summary="ok"))
-        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(dependencies, "prefetch", prefetch):
-            result, data = release.Release.step_readiness(ctx)
-        self.assertEqual(seen["jobs"], os.cpu_count() or 1)
-        self.assertEqual(seen["worker"], "local")
-        self.assertIs(seen["compute"], ctx.readiness_manifest)
-        self.assertIn("2 requirement unit(s)", result)
-        self.assertEqual(data["snapshots"], 1)
-        self.assertEqual(data["snapshot_jobs"], os.cpu_count() or 1)
-        # the ledger's rounds at the freeze too (linux-builds reads the ledger before it dispatches)
-        self.assertEqual(seen["ledger"], "readiness")
-
-    def test_the_steps_that_make_ledger_rounds_knowable_prefetch_them_before_done(self):
-        # linux-pack and macos-build produce the candidate wheels the gates' ledger reads depend on (before
-        # gate-boxes rents); identity-admit moves the identity reference commit (before the publish preflight)
-        # identity-admit is not one: no step after it consults the ledger (publication_gate, post-ledger-once)
-        self.assertEqual(release.Release.LEDGER_PREFETCH_AFTER, ("linux-pack", "macos-build"))
-        self.assertIn("linux-pack", release.NEEDS["gate-boxes"])
-        for gate in ("gate-nvidia", "gate-amd"):
-            self.assertIn("gate-boxes", release.NEEDS[gate])
-        for step in release.Release.LEDGER_PREFETCH_AFTER:
-            self.assertTrue(hasattr(release.Release, "step_" + step.replace("-", "_")), step)
-
-    def test_run_step_prefetches_after_its_own_producing_step_only(self):
-        from unittest import mock
-        with tempfile.TemporaryDirectory() as directory:
-            r = release.Release(args(state_dir=str(pathlib.Path(directory) / "state")),
-                                runner=lambda cmd, env, log, detach=False: 0)
-            r.state["commit"] = COMMIT
-            r.say = lambda msg: None
-            asked = []
-            r.prefetch_ledger_rounds = lambda after: asked.append(after) or dict(summary="ok")
-            # the release's own step (its body stubbed at the class): prefetched before it is marked done
-            with mock.patch.object(release.Release, "step_linux_pack", lambda self: "packed"), \
-                    mock.patch.object(release.Release, "have_linux_pack", lambda self, rec: None, create=True):
-                self.assertEqual(r.run_step("linux-pack"), "done")
-            self.assertEqual(asked, ["linux-pack"])
-            self.assertEqual(r.recorded("linux-pack")["ledger_prefetch"], dict(summary="ok"))
-            # a step replaced on the instance (the staged pipeline tests) prefetches nothing
-            r.step_macos_build = lambda: "built"
-            with mock.patch.object(release.Release, "have_macos_build", lambda self, rec: None):
-                self.assertEqual(r.run_step("macos-build"), "done")
-            # a skipped producing step prefetches nothing
-            with mock.patch.object(release.Release, "step_identity_admit", lambda self: "skipped (no option)"):
-                self.assertEqual(r.run_step("identity-admit"), "done")
-            self.assertEqual(asked, ["linux-pack"])
-
-    def test_dry_readiness_runs_nothing(self):
-        from types import SimpleNamespace
-
-        def never():
-            raise AssertionError("a dry run never runs the analysis")
-        ctx = SimpleNamespace(dry=True, say=lambda line: None, readiness_manifest=never)
-        self.assertIn("would run the frozen dependency analysis", release.Release.step_readiness(ctx))
+# ---------------------------------------------------------------- the ledger over every column and the admission
+def admitted(tmp_path, docs):
+    reports = {c: put(tmp_path / ("%s.json" % c), d) for c, d in docs.items()}
+    admit = put(tmp_path / "admit.json", A.admit(VERSION, {c: str(p) for c, p in reports.items()}))
+    return reports, admit
 
 
-class ReceiptTests(unittest.TestCase):
-    def test_smoke_receipt_must_be_about_this_wheel(self):
-        with tempfile.TemporaryDirectory() as d:
-            w = wheel(pathlib.Path(d) / "mojolearn-0.8.14-py3-none-macosx_11_0_arm64.whl")
-            digest = hashlib.sha256(w.read_bytes()).hexdigest()
-            r = pathlib.Path(d) / "results.json"
-            r.write_text(json.dumps(dict(status="PASSED", scope="expanded", wheel_sha256=digest,
-                                         source_commit=COMMIT)))
-            self.assertTrue(release.smoke_passed(r, w))
-            r.write_text(json.dumps(dict(status="PASSED", scope="expanded", wheel_sha256="0" * 64,
-                                         source_commit=COMMIT)))
-            self.assertFalse(release.smoke_passed(r, w))
-            self.assertFalse(release.smoke_passed(pathlib.Path(d) / "missing.json", w))
+def test_the_ledger_passes_when_every_column_and_the_admission_pass(tmp_path):
+    reports, admit = admitted(tmp_path, {c: evidence(c) for c in CC.COLUMNS})
+    rows = CC.ledger(VERSION, reports, admit, required=tuple(CC.COLUMNS))
+    assert sorted(rows) == ["core-verify/admit"] + ["core-verify/" + c for c in sorted(CC.COLUMNS)]
+    assert CC.ready(rows) == (True, [])
 
 
-class RunTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        # One evidence root for the class: the dry runs' reuse plan caches the commit's tree facts under it
-        # (release_reuse.facts_for_commit), so the source closure scan of the commit runs once, not per dry run.
-        cls._evidence = tempfile.TemporaryDirectory()
-
-    @classmethod
-    def tearDownClass(cls):
-        cls._evidence.cleanup()
-
-    def setUp(self):
-        self._t = tempfile.TemporaryDirectory()
-        self.state = pathlib.Path(self._t.name) / "state"
-
-    def tearDown(self):
-        self._t.cleanup()
-
-    def release(self, **kw):
-        calls = []
-        r = release.Release(args(state_dir=str(self.state), **kw),
-                            runner=lambda cmd, env, log, detach=False: calls.append(cmd) or 0)
-        r.state["commit"] = COMMIT
-        r.say = lambda msg: None
-        return r, calls
-
-    def test_publish_needs_an_explicit_flag(self):
-        r, calls = self.release(only="publish-macos")
-        self.assertEqual(r.go(), 1)
-        self.assertEqual(calls, [])
-
-    def test_done_smoke_is_not_rerun(self):
-        r, calls = self.release(only="macos-smoke")
-        w = wheel(r.rel / "macos" / "mojolearn-0.8.14-py3-none-macosx_11_0_arm64.whl")
-        (r.rel / "smoke-macos").mkdir(parents=True)
-        (r.rel / "smoke-macos" / "results.json").write_text(json.dumps(dict(
-            status="PASSED", scope="expanded", wheel_sha256=hashlib.sha256(w.read_bytes()).hexdigest(),
-            source_commit=COMMIT)))
-        self.assertEqual(r.go(), 0)
-        self.assertEqual(calls, [])
-        self.assertTrue(r.recorded("macos-smoke"))
-
-    def test_recorded_publish_is_skipped(self):
-        r, calls = self.release(only="publish-macos", publish="pypi")
-        r.mark("publish-macos", result="pypi via alpha-api-0.8.14-macos-20260922")
-        self.assertEqual(r.go(), 0)
-        self.assertEqual(calls, [])
-
-    # The dry runs of the old step graph through the command line (dry_run, dry_run_raw and the four
-    # test_dry_run_* cases) are gone with that command line (lane old-python-release, 2026-12-08): `tools/release.py`
-    # runs tools/release_capi.py, the release of the C library and the Python adapter; the old graph built and packed
-    # the old Python package. The cases above test the old Release class in-process until it is deleted with the old
-    # package (last commit holding the dry-run cases: 78147d0095).
+def test_release_py_column_names_map_to_the_admit_words(tmp_path):
+    names = {"cpu": "cpu", "apple": "metal", "nvidia": "cuda", "ptx": "ptx", "amd": "hip"}
+    reports, admit = admitted(tmp_path, {w: evidence(w) for w in names.values()})
+    rows = CC.ledger(VERSION, {n: reports[w] for n, w in names.items()}, admit, required=tuple(names))
+    assert CC.ready(rows)[0]
 
 
-if __name__ == "__main__":
-    unittest.main()
+def test_the_ledger_fails_on_a_document_changed_after_the_admission(tmp_path):
+    reports, admit = admitted(tmp_path, {c: evidence(c) for c in ("cpu", "cuda")})
+    doc = json.loads(reports["cuda"].read_text())
+    doc["cells"][0]["ns"] += 1
+    put(reports["cuda"], doc)
+    ok, reasons = CC.ready(CC.ledger(VERSION, reports, admit, required=("cpu", "cuda")))
+    assert not ok and any("not the bytes it admitted" in r for r in reasons)
+
+
+def test_the_ledger_fails_when_columns_disagree(tmp_path):
+    docs = {c: evidence(c) for c in ("cpu", "hip")}
+    docs["hip"]["cells"][1]["digest"] = "f" * 64
+    reports, admit = admitted(tmp_path, docs)
+    ok, reasons = CC.ready(CC.ledger(VERSION, reports, admit, required=("cpu", "hip")))
+    assert not ok and any("NOT ADMITTED" in r and "function:wilcoxon" in r for r in reasons)
+
+
+# ---------------------------------------------------------------- release_capi build-linux reads the CPU column back
+def fake_build(tmp_path, monkeypatch, verify_doc):
+    """A Release of VERSION frozen at COMMIT whose build-linux job is green on the CPU box, its results (one wheel, its
+    SHA256SUMS and, when VERIFY_DOC is given, the CPU column's verify-mojolearn_core.json) fetched by a fake run."""
+    monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
+    wheel_src = tmp_path / "box" / "mojolearn_core-%s-py3-none-manylinux_2_28_x86_64.whl" % VERSION
+    wheel_src.parent.mkdir(parents=True)
+    with zipfile.ZipFile(wheel_src, "w") as z:
+        z.writestr("mojolearn/__init__.py", "")
+
+    def run(cmd, log, env=None, check=True, cwd=None):
+        cmd = [str(c) for c in cmd]
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text("result: green\n")
+        if "fetch" in cmd:
+            dest = Path(cmd[cmd.index("--dest") + 1])
+            dist = dest / "res" / "dist"
+            dist.mkdir(parents=True, exist_ok=True)
+            (dist / wheel_src.name).write_bytes(wheel_src.read_bytes())
+            (dist / "SHA256SUMS").write_text("%s  %s\n" % (RC.sha256(wheel_src), wheel_src.name))
+            if verify_doc is not None:
+                put(dest / "res" / "smoke" / "verify-mojolearn_core.json", verify_doc)
+        return 0
+    monkeypatch.setattr(RC, "run", run)
+    r = RC.Release(argparse.Namespace(version=VERSION, modes="", macos_libs="", publish=None, only="", redo="",
+                                      plan=False, refreeze=False))
+    r.state["commit"] = COMMIT
+    r.state["steps"]["build-linux"] = dict(status="owed", line="submitted", job="cpc1-1", tag="cpuchk-1")
+    return r
+
+
+def test_build_linux_takes_a_verified_cpu_column(tmp_path, monkeypatch):
+    r = fake_build(tmp_path, monkeypatch, evidence("cpu"))
+    line = r.step_build_linux()
+    assert "green" in line and (r.rel / "reports" / "cpu.json").is_file()
+
+
+def test_build_linux_stops_owed_until_the_cpu_columns_owed_lanes_are_recorded(tmp_path, monkeypatch):
+    r = fake_build(tmp_path, monkeypatch, evidence("cpu", "OWED", 5))
+    with pytest.raises(RC.Owed, match=r"2 lane\(s\) that have no recorded reference .*gen_verify_table.py --record"):
+        r.step_build_linux()
+    # the report the references are recorded from is kept
+    assert json.loads((r.rel / "reports" / "cpu.json").read_text())["exit"] == 5
+
+
+def test_build_linux_without_the_cpu_column_fails(tmp_path, monkeypatch):
+    r = fake_build(tmp_path, monkeypatch, None)
+    with pytest.raises(RC.Failed, match="left no CPU column evidence"):
+        r.step_build_linux()

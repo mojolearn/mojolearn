@@ -33,11 +33,13 @@ read, packed or allowed: `audit` refuses a wheel that carries any of it.
         Root-Is-Purelib), the adapter's version, columns.json against lib/, every core library's dependencies closed
         within the audited wheels (system and GPU-driver libraries excepted; no libpython; no absolute RUNPATH), the
         PyPI file limit, and NOTHING of the old package. Pure Python: runs anywhere.
-    capi_wheel.py smoke --wheels DIR --out DIR [--column NAME]... [--python PY] [--verify-must-pass]
+    capi_wheel.py smoke --wheels DIR --out DIR [--column NAME]... [--python PY] [--full] [--verify-must-pass]
         the INSTALLED wheels: a fresh venv, `pip install --no-index --find-links DIR mojolearn`, then per column
         (MOJOLEARN_LIB_NAME; default the CPU column) `import mojolearn` and `python -m mojolearn verify --quick
         --json-out` (the core verify through the adapter; lane verify-in-core owns what it runs), from a directory
         outside the checkout with no MOJOLEARN_LIB_DIR, PYTHONPATH or MOJOLEARN_RUNTIME_LIB_DIR. smoke.json per column.
+        --verify-must-pass: verify exit 0 (VERIFIED) or 5 (NO REFERENCE: lanes OWED, recorded from this run) passes;
+        a DIFFERS against a recorded reference, an UNSTABLE or REFUSED lane, a refused run or a crash fails.
     capi_wheel.py published --version V --manifest SHA256SUMS --out DIR [--index-url URL]
         after a publish: each wheel the manifest names downloaded by its own platform tag (no deps), sha256 equal to
         the manifest; then `pip install mojolearn==V` in a fresh venv, `import mojolearn`, `verify --quick` (CPU).
@@ -764,6 +766,22 @@ IMPORT_PROBE = ("import json, mojolearn; "
                 "'column': mojolearn.column(), 'library': mojolearn._runtime.LIBRARY_NAME}, default=str))")
 
 
+#: the core verify's exit codes (core/verify_documents.mojo): 0 VERIFIED, 1 MISMATCH (a lane DIFFERS from its recorded
+#: reference or is UNSTABLE), 2 usage, 3 refused (a fast library), 4 cannot run (a lane REFUSED, or the run refused
+#: whole), 5 NO REFERENCE (every lane that ran matched or has no recorded reference yet: OWED). Anything else is a
+#: crash (a signal, an unhandled error).
+VERIFY_EXIT_VERIFIED = 0
+VERIFY_EXIT_NO_REFERENCE = 5
+
+
+def verify_passed(rc):
+    """Whether a `verify` exit code passes --verify-must-pass: VERIFIED, or NO REFERENCE (lanes OWED: no reference is
+    recorded yet, and this run is the one they are recorded from: tools/ops/gen_verify_table.py --record; the verify
+    gives NO REFERENCE only when nothing differed, was unstable or was refused). A DIFFERS against a recorded
+    reference, an UNSTABLE or REFUSED lane, a refused run and a crash do not pass."""
+    return rc in (VERIFY_EXIT_VERIFIED, VERIFY_EXIT_NO_REFERENCE)
+
+
 def smoke_column(py, column, out, quick=True, verify=True):
     """One column of the installed package: import, then (verify) the core verify through `python -m mojolearn verify`.
     A `fast` column is imported only: `fast` is never compared against references (AGENTS.md part 4)."""
@@ -819,8 +837,11 @@ def smoke(args):
             auto["why"] = "the package chose %s with no MOJOLEARN_LIB_NAME, expected %s" % (got, args.expect_auto)
         rows.append(auto)
     verified = set(columns)
+    for r in rows:
+        if "verify_rc" in r:
+            r["verify_passed"] = verify_passed(r["verify_rc"])
     failed = [r for r in rows if r.get("import_rc") != 0
-              or (r["column"] in verified and ((args.verify_must_pass and r.get("verify_rc") != 0)
+              or (r["column"] in verified and ((args.verify_must_pass and not verify_passed(r.get("verify_rc")))
                                                or r.get("verify_report") is None))]
     doc = {"schema": "mojolearn.capi-wheel-smoke.v1", "wheels": sorted(p.name for p in wheels.glob("*.whl")),
            "sha256": {p.name: sha256_file(p) for p in sorted(wheels.glob("*.whl"))}, "columns": rows,
@@ -906,7 +927,8 @@ def main(argv=None):
                    help="the library the package must load with no MOJOLEARN_LIB_NAME on this machine")
     s.add_argument("--full", action="store_true", help="verify every lane (default --quick)")
     s.add_argument("--verify-must-pass", action="store_true",
-                   help="a nonzero verify exit fails the smoke (the release); default: recorded only (a round)")
+                   help="a verify that is not VERIFIED (0) or NO REFERENCE (5: lanes OWED, recorded from this run) "
+                        "fails the smoke (the release); default: recorded only (a round)")
     q = sub.add_parser("published")
     q.add_argument("--version", required=True)
     q.add_argument("--manifest", required=True)

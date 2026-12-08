@@ -261,9 +261,10 @@ old wheel records, taken by content key, went with the old harness: d644b934fd.)
                      adopted box is released, left up
   record             THE RELEASE EVIDENCE SET (tools/release_evidence_set.py): deletes the previous content of the ONE
                      fixed directory bench/results/release_evidence/ and writes this release's evidence there
-                     (manifest.json: version, frozen commit, wheel names and sha256, tools, every item's sha256,
-                     producing step and the wheel bytes it checked; README.md; SUMMARY.md, the human-readable
-                     account), commits it as "Release evidence for
+                     (the core records: every column's core verify evidence document, the admission, the ledger,
+                     which must still pass over those files, and the references' summary; manifest.json: version,
+                     frozen commit, wheel names and sha256, tools, every item's sha256, producing step and the wheel
+                     bytes it checked; README.md), commits it as "Release evidence for
                      <version>", pushes, and tags that commit v<version>. A missing required item fails the step by
                      name. An older release's evidence: `git show v<version>:bench/results/release_evidence/
                      manifest.json`. Waits for both gates and the published step
@@ -1469,33 +1470,13 @@ class StepHeld(StepFailed):
     """Stopped on purpose (publication without --publish), not broken."""
 
 
-# THE MEASUREMENT SMOKE'S SUMMARY under a gate's out (tools/ops/release_gate_job.sh phase measuresmoke; the one gate job
-# runs it last). <out>/measuresmoke-job/ held it before 2026-11-08 (a gate of an earlier freeze). These three helpers
-# came from tools/release_identity_wheels.py with the rest of its mixin (removed 2026-12-08, see THE CORE VERIFY below).
-MEASURE_JOB_DIR = "measuresmoke-job"
-
-
-def measure_smoke_summary(output):
-    """<gate out>/measuresmoke/measuresmoke.json (tools/release_measurement_smoke.py SUMMARY)."""
-    import release_measurement_smoke as MS
-    path = Path(output) / "measuresmoke" / MS.SUMMARY
-    legacy = Path(output) / MEASURE_JOB_DIR / "measuresmoke" / MS.SUMMARY
-    return legacy if not path.is_file() and legacy.is_file() else path
-
-
-def measure_smoke_errors(output):
-    """['measuresmoke: ...'] unless the measurement smoke's summary passes (tools/release_measurement_smoke.py)."""
-    import release_measurement_smoke as MS
-    return ["measuresmoke: " + e for e in MS.summary_errors(read_json(measure_smoke_summary(output)))]
-
-
-def measure_smoke_note(output):
-    """'<passed>/<plan> recipes' of a passing measurement smoke summary (for the PASS line)."""
-    import release_measurement_smoke as MS
-    doc = read_json(measure_smoke_summary(output)) or {}
-    c = doc.get("counts") or {}
-    return "%s/%s recipes (%s unsupported)" % (c.get(MS.PASS), doc.get("plan_count"), c.get(MS.UNSUPPORTED, 0))
-
+# REMOVED by sub-lane R3 (2026-12-08; recoverable at this lane's parent of the change): the measurement smoke's
+# summary helpers (measure_smoke_summary, measure_smoke_errors, measure_smoke_note, MEASURE_JOB_DIR) and Release's
+# smoke fetch (smoke_fetch_marks, smoke_fetch_paths, smoke_fetch_cmd, smoke_fetch_alive, smoke_pending_vendors,
+# start_smoke_fetch, follow_measure_smoke, judge_measure_smoke, await_measure_smoke, settle_measure_smoke,
+# SMOKE_POLL_S, gate_out): they brought home and judged the old gate job's measurement smoke (tools/ops/release_gate.py
+# await-final, release-light-v1), which no step launches since the gate is the vendor's core verify columns. Nothing
+# reached them: no gate job left a --state or a gate-hard.json to wait on.
 
 # THE CORE VERIFY IS THE RELEASE'S ONE VERIFICATION (lane verify-in-core, 2026-12-08; Andrew: "MOVE EVERYTHING TO CORE
 # AND RUN INSIDE CORE ... DO NOT USE OLD PYTHON ONLY CODE"; AGENTS.md "The old Python-only code is not used", "Verify
@@ -4968,19 +4949,8 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
         return not self.strict() and any(f.get("vendor") == "apple" and f.get("name") == "apple/adapters"
                                          for f in self.soft_failures())
 
-    def shipped_ptx_leg(self):
-        """record_ptx_proof's arguments for the leg whose PTX set this freeze
-        shipped: the leg taken (its original build) or the leg built here."""
-        name = "%s-%s" % release_reuse.PTX_SET
-        doc = self.admitted_leg(name)
-        if doc:
-            return dict(leg_name=name, built_from=doc["built_from"], release_build=doc["release_build"],
-                        set_identity=doc.get("original_set_identity"), tooling_digest=doc.get("tooling_digest"))
-        prov = read_json(self.rel / "legs" / f"{name}.provenance.json")
-        if prov and prov.get("release_build") and prov.get("source_commit") == self.commit:
-            return dict(leg_name=name, built_from=prov["source_commit"], release_build=prov["release_build"],
-                        set_identity=prov.get("set_identity"), tooling_digest=prov.get("tooling_digest"))
-        return None
+    # REMOVED by sub-lane R3 (2026-12-08): shipped_ptx_leg (record_ptx_proof's arguments; the record no longer
+    # retains the old PTX set's proof)
 
     def release_provenance(self):
         legs = {}
@@ -5033,134 +5003,10 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
             raise StepFailed('candidate wheel release modes differ from the selected release modes')
         return identity
 
-    def gate_out(self, vendor):
-        identity = self.candidate_gate_identity(vendor)
-        stamp = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[:20]
-        # A new profile must not overwrite an earlier full-campaign outcome.
-        return self.rel / f"gate-{vendor}" / (stamp + "-release-light-v1")
-
     # REMOVED by sub-lane R (2026-12-08): gate_ok, gate_runtime_error, run_gate, launch_gate_job and the gate job's
     # runtime and autograd priors: the old gate job (tools/ops/release_gate.py release-light-v1 over the old package's
     # installed lanes: correctness records, autograd, adapters, runtime qualifier) and its verdict. The gate is the
     # vendor's core verify columns (candidate_verdict, step_gate, core_box_columns).
-
-    # ------------------------------------------------------------ the measurement smoke, after the verdict
-    def smoke_fetch_marks(self, vendor):
-        """(pid file, done file, log) of VENDOR's background await-final: by vendor only, so the keeper's tick
-        reads them without hashing the candidate wheels (gate_out)."""
-        work = self.rel / "gates"
-        return (work / f"measuresmoke-fetch-{vendor}.pid", work / f"measuresmoke-fetch-{vendor}.done",
-                work / f"measuresmoke-fetch-{vendor}.log")
-
-    def smoke_fetch_paths(self, vendor):
-        """(gate job --state, pid file, done file, log) of VENDOR's background await-final."""
-        return (self.rel / "gates" / f"{vendor}-{self.gate_out(vendor).name}.job.json", *self.smoke_fetch_marks(vendor))
-
-    def smoke_fetch_cmd(self, vendor):
-        state, _, _, _ = self.smoke_fetch_paths(vendor)
-        return [PY, "tools/ops/release_gate.py", "await-final", "--state", str(state),
-                "--out", str(self.gate_out(vendor))]
-
-    def smoke_fetch_alive(self, vendor):
-        """True while VENDOR's background await-final runs (its pid lives and its done file is not written)."""
-        try:
-            pid, done, _ = self.smoke_fetch_marks(vendor)
-            if done.is_file() or not pid.is_file():
-                return False
-            os.kill(int(pid.read_text().strip()), 0)
-            return True
-        except (OSError, ValueError, StepFailed, KeyError, AttributeError, TypeError):
-            return False   # a partial Release (no release dir) or no live fetch
-
-    def smoke_pending_vendors(self):
-        """The vendors whose box still runs the measurement smoke for this release (the keeper holds them)."""
-        if getattr(self, "dry", False):
-            return set()
-        return {v for v in GATE_VENDORS if self.smoke_fetch_alive(v)}
-
-    def start_smoke_fetch(self, vendor):
-        """The background `release_gate.py await-final` of VENDOR's gate job (detached; it outlives this process,
-        its rc lands in the done file, so a resumed release sees whether it ended)."""
-        state, pid, done, log = self.smoke_fetch_paths(vendor)
-        log.parent.mkdir(parents=True, exist_ok=True)
-        done.unlink(missing_ok=True)
-        cmd = ["/bin/sh", "-c", '"$@" >> "$MOJOLEARN_SMOKE_FETCH_LOG" 2>&1; echo $? > "$MOJOLEARN_SMOKE_FETCH_DONE"',
-               "sh", *[str(c) for c in self.smoke_fetch_cmd(vendor)]]
-        self.say(f"  the {vendor} measurement smoke runs on the box after the verdict: brought home in the "
-                 f"background ({' '.join(shlex.quote(str(c)) for c in self.smoke_fetch_cmd(vendor))}; log {log})")
-        child = self.spawn(cmd, dict(os.environ, MOJOLEARN_SMOKE_FETCH_LOG=str(log),
-                                     MOJOLEARN_SMOKE_FETCH_DONE=str(done)))
-        pid.write_text(str(child) + "\n")
-
-    def follow_measure_smoke(self, vendor):
-        """After the gate step's HARD verdict: the smoke's summary judged now when it is home, else (its box job
-        still running it) the background fetch started; the step line's '; measurement smoke ...' tail."""
-        try:
-            state, _, _, log = self.smoke_fetch_paths(vendor)
-            output = self.gate_out(vendor)
-        except (StepFailed, OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
-            return ""   # no candidate here: nothing of this release ran on a box
-        if measure_smoke_summary(output).is_file():
-            return "; measurement smoke " + self.judge_measure_smoke(vendor)
-        if not state.is_file():
-            # no job left to bring it: settle_measure_smoke judges it (SOFT) if the one gate job ran here
-            return ""
-        if not self.smoke_fetch_alive(vendor):
-            self.start_smoke_fetch(vendor)
-        return f"; measurement smoke running on the box (recorded when it lands; {log.name})"
-
-    def judge_measure_smoke(self, vendor):
-        """The smoke's summary under VENDOR's gate out: 'N/M recipes PASS', or recorded as a SOFT failure in
-        soft-failures.json (and so in the evidence set); under --strict a failure raises StepFailed."""
-        output = self.gate_out(vendor)
-        errors = measure_smoke_errors(output)
-        if not errors:
-            return measure_smoke_note(output) + " PASS"
-        hard, _ = self.soft_judge(vendor, [], [("measuresmoke", "; ".join(errors), measure_smoke_summary(output))])
-        if hard:
-            raise StepFailed(f"the {vendor} measurement smoke did not pass: " + "; ".join(hard))
-        return "SOFT FAIL (recorded in soft-failures.json): " + "; ".join(errors)[:300]
-
-    def await_measure_smoke(self, vendor):
-        """Block until VENDOR's smoke summary is home: a running background fetch is waited for; a gate job
-        whose --state remains (its final not yet home) is awaited in the foreground."""
-        state, _, _, log = self.smoke_fetch_paths(vendor)
-        if self.dry or measure_smoke_summary(self.gate_out(vendor)).is_file():
-            return
-        waited = 0
-        while self.smoke_fetch_alive(vendor):
-            if waited % 600 == 0:
-                self.say(f"  waiting for the {vendor} measurement smoke to come home ({log})")
-            time.sleep(self.SMOKE_POLL_S)
-            waited += self.SMOKE_POLL_S
-        if not measure_smoke_summary(self.gate_out(vendor)).is_file() and state.is_file():
-            rc = self.run(self.smoke_fetch_cmd(vendor), log=log.with_suffix(".foreground.log"))
-            if rc != 0:
-                self.say(f"  the {vendor} gate job's final upload: await-final exited {rc}")
-
-    #: how often a step that waits for a background smoke fetch looks at it
-    SMOKE_POLL_S = 30
-
-    def settle_measure_smoke(self, step):
-        """Before STEP (boxes-down: the box may still run it; record: the evidence set carries it): every vendor's
-        smoke whose gate job ran here is home and judged (SOFT), waiting for its background fetch."""
-        if self.dry:
-            return []
-        done = []
-        for vendor in GATE_VENDORS:
-            try:
-                state, pid, _, _ = self.smoke_fetch_paths(vendor)
-                output = self.gate_out(vendor)
-            except (StepFailed, OSError, ValueError, KeyError, zipfile.BadZipFile):
-                continue
-            # the one gate job ran here (its hard-done marker came home) or its fetch was started
-            if not ((output / "gate-hard.json").is_file() or state.is_file() or pid.is_file()):
-                continue
-            self.await_measure_smoke(vendor)
-            done.append(f"{vendor} measurement smoke " + self.judge_measure_smoke(vendor))
-        for line in done:
-            self.say(f"  {step}: {line}")
-        return done
 
     def gate_waiver(self, vendor):
         """The owner's --owner-waiver reason when it waives this vendor's candidate
@@ -5442,8 +5288,6 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
                     out.add(vendor)
             elif not self.recorded(step):
                 out.add(vendor)
-        # a box still running the measurement smoke after its gate step's verdict (the background fetch lives)
-        out |= self.smoke_pending_vendors()
         return out
 
     def box_plan(self, needs):
@@ -5636,17 +5480,18 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
             return ("absent " + ", ".join(absent)) if absent and not self.dry else None
 
         def payload(vendor):
+            # the box job is the core verify columns' (core_box_script: tools/release_core_columns.py job); the old
+            # gate job (tools/ops/release_gate.py) is not run
             tree = self.source_checkout(create=not self.dry)
-            if not self.dry and not (Path(tree) / "tools" / "ops" / "release_gate.py").is_file():
-                return f"the frozen source {tree} has no tools/ops/release_gate.py"
+            if not self.dry and not (Path(tree) / "tools" / "release_core_columns.py").is_file():
+                return f"the frozen source {tree} has no tools/release_core_columns.py"
             return None
         return release_box_watch.ready_to_rent(needs, wheels=wheels, payload=payload, plan=plan)
 
     # the idle-box watchdog: a held box with no box job running is money spent on nothing
     @contextlib.contextmanager
     def box_job(self, vendor):
-        """While a box job of VENDOR runs (the gate job; its smoke after the verdict: smoke_pending_vendors): the
-        watchdog counts it busy."""
+        """While a box job of VENDOR runs (the gate step's core verify columns): the watchdog counts it busy."""
         lock = self.__dict__.setdefault("_box_lock", threading.Lock())
         with lock:
             busy = self.__dict__.setdefault("_box_busy", {})
@@ -5675,7 +5520,6 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
         """One watchdog pass (the box keeper's tick): IDLE BOX lines and the state's idle totals."""
         with self.__dict__.setdefault("_box_lock", threading.Lock()):
             busy = {v for v, n in (getattr(self, "_box_busy", None) or {}).items() if n > 0}
-        busy |= self.smoke_pending_vendors()   # the gate job still runs its measurement smoke
         return self.idle_watch().tick(self.held_boxes(), busy)
 
     def have_gate_boxes(self, rec):
@@ -5729,10 +5573,6 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
         """BOXES-DOWN: every box job's results home first (tools/box_persist.py fetch --tag), then what
         gate-boxes rented taken down; an adopted box is released, never taken down."""
         held = self.held_boxes()
-        # NEVER WHILE A BOX RUNS THE MEASUREMENT SMOKE (2026-11-08): it runs last in the gate job, after the gate
-        # step's verdict; its final results come home first (the keeper holds the box meanwhile)
-        if held:
-            self.settle_measure_smoke("boxes-down")
         self.stop_keeper()
         if not held:
             return "nothing to take down: this release holds no box"
@@ -5843,8 +5683,6 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
         published = self.published_platforms()
         if not published:
             return "nothing published yet", dict(platforms=[])
-        # the measurement smoke's summaries home and recorded (SOFT) first: the evidence set carries them
-        self.settle_measure_smoke("record")
         # THE RELEASE GATE cannot be skipped: every published Linux vendor needs its gate PASS
         # (or the owner's --owner-waiver), and every pre- and post-publication row (release_gate)
         if not self.dry:
@@ -5902,33 +5740,15 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
         rec.mkdir(parents=True)
         for platform in published:
             art = self.rel / f"publish-{platform}"
-            smoke = (self.recorded(self.publish_step(platform)) or {}).get("smoke") \
-                or self.rel / f"smoke-{platform}" / "results.json"
             for src, name in ((art / "artifact" / "alpha-manifest.json", f"alpha-manifest-{platform}.json"),
-                              (art / "file-admission.json", f"file-admission-{platform}.json"),
-                              (Path(smoke), f"{'light-smoke' if self.gpu_smoke() else 'self-test'}-{platform}.json")):
+                              (art / "file-admission.json", f"file-admission-{platform}.json")):
                 if src.is_file():
                     shutil.copy2(src, rec / name)
         write_json(rec / "release-provenance.json", self.release_provenance())
-        # The identity of every shipped binding and what it shipped as, so the
-        # next release decides REUSE or BUILD from this record alone (the
-        # Apple toolchain that built the macOS wheel included).
-        linux = [self.split_final(k) for k in SPLIT_PACKAGES if k in published]
-        release_reuse.record_identities(self.plan(), linux, self.macos_wheel() if "macos" in published else None,
-                                        rec / "binding-identities.json")
-        # THE PTX SET'S ORIGINAL PROOF (lane ptx-reuse, 2026-11-01): the build
-        # proof, PTX_BASELINE.json and stage manifest of the leg whose PTX bytes
-        # shipped, so the next release can take the published PTX set from this
-        # record alone (release_reuse.ptx_proof_source) when no PTX binding builds.
-        if "nvidia" in published:  # the PTX set ships in mojolearn-nvidia (2026-11-05)
-            leg = self.shipped_ptx_leg()
-            if leg:
-                try:
-                    self.say("  retained the PTX proof: " + str(release_reuse.record_ptx_proof(rec, **leg)))
-                except (OSError, ValueError, KeyError, SystemExit) as exc:
-                    self.say(f"  NOTE the PTX proof is not retained ({exc}); the next release builds its PTX set")
-            else:
-                self.say("  NOTE no PTX leg named for the shipped PTX set; the next release builds its PTX set")
+        # REMOVED by sub-lane R3 (2026-12-08): the old package's records the evidence set no longer takes
+        # (binding-identities.json through release_reuse.record_identities, the PTX set's proof through
+        # release_reuse.record_ptx_proof, the wheel smoke's self-test / light-smoke receipt); the set holds the core
+        # verify's records (tools/release_evidence_set.py)
         return rec
 
     def evidence_set_context(self, published, stage):
@@ -5936,14 +5756,9 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
         import release_evidence_set
         date = changelog_date(ROOT, self.version, text=file_at(self.commit, "CHANGELOG.md") or "") \
             or dt.date.today().isoformat()
-        single = bool(self.single())
-        gate_dirs = {}
-        for vendor in GATE_VENDORS:
-            if vendor in published:
-                try:
-                    gate_dirs[vendor] = self.gate_out(vendor)
-                except (StepFailed, OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
-                    self.say(f"  NOTE no gate directory for {vendor}: {exc}")
+        # THE CORE RECORDS (sub-lane R3, 2026-12-08): every column's evidence document its receipt names, the
+        # admission and the ledger identity-admit wrote; the old gates' report directories are not read
+        columns = {c: (read_json(self.core_receipt_path(c)) or {}).get("evidence") for c in self.core_columns()}
         admitted = self.state.get("identity_admitted")
         # the core verify's references the frozen source carries (compiled into every library of the release); until
         # d644b934fd the old package's admitted table (bindings/mojolearn/verify_reference/table.json)
@@ -5958,9 +5773,12 @@ class Release(*ADAPTER_RELEASE_STEPS, CoreVerifyColumns):
         git_version = subprocess.run(["git", "--version"], capture_output=True, text=True).stdout.strip()
         return release_evidence_set.Context(
             version=self.version, commit=self.commit, tooling_commit=self.tooling_commit, date=date, rel=self.rel,
-            staged=stage, publish=self.args.publish, published=list(published), wheels=wheels, single=single,
-            gate_dirs=gate_dirs, steps=dict(self.state.get("steps") or {}), identity_admitted=admitted,
-            adapters=os.environ.get("MOJOLEARN_RELEASE_ADAPTERS", "1") != "0", table=table, table_ref=table_ref,
+            columns=columns, admit=self.core_dir() / "admit.json", ledger=self.core_dir() / "ledger.json",
+            references=table, references_ref=table_ref, identity_admitted=admitted,
+            staged=stage, publish=self.args.publish, published=list(published), wheels=wheels,
+            steps=dict(self.state.get("steps") or {}),
+            logs=[self.core_dir() / "admit.log", self.rel / "identity-at-freeze.log", self.rel / "core-verify-apple.log",
+                  self.rel / "gates"],
             box_tags=self.box_job_tags(),
             tools=dict(git=git_version, release_py_sha256=sha256(Path(__file__)), tooling_commit=self.tooling_commit))
 

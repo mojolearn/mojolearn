@@ -147,6 +147,16 @@ def evidence_row(column, path, version):
     if bad:
         return row("blocked-provenance", ["%s: %s" % (path, "; ".join(bad))], [path], column=w)
     sha = sha256(path)
+    if doc.get("exit") == 5:
+        # NO REFERENCE (core/verify_documents.mojo EXIT_NO_REFERENCE): every lane that ran matched or has no recorded
+        # reference yet (OWED); nothing differed, was unstable or was refused. Not a failure: the references are
+        # recorded from the CPU column's document (gen_verify_table.py --record), committed and refrozen, and the
+        # columns of the refrozen source then verify against them
+        owed = held_lanes(doc)
+        return row("missing-execution", ["%s column: %d lane(s) OWED, no recorded reference yet (%s): record them "
+                                         "from the CPU column (python3 tools/ops/gen_verify_table.py --record "
+                                         "<cpu core-verify.json>), commit, refreeze" % (
+                                             w, len(owed), ", ".join(owed[:8]))], [path], column=w, sha256=sha)
     if doc.get("exit") != 0:
         counts = doc.get("counts") or {}
         return row("failed", ["%s column: verdict %s (exit %s; %s)%s" % (

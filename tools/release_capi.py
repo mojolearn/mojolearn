@@ -28,8 +28,12 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
   build-linux       tools/cpu_central.sh build <commit> --version <version> on the CPU box (the orchestrator brings it up:
                     tools/cpu_central.sh up): every Linux column x mode built, the Linux wheels packed, audited and
                     smoked there (tools/ops/capi_release_build_job.sh); a rerun reads the job (summary) and, green,
-                    fetches the libraries and wheels (tools/box_persist.py fetch --extract)
-  build-macos       the Apple wheel: tools/ops/capi_wheel.py pack --platform macos from the Apple libraries
+                    fetches the libraries and wheels (tools/box_persist.py fetch --extract). The job's full CPU verify
+                    is THE CPU COLUMN: a lane that DIFFERS from its recorded reference, an UNSTABLE or REFUSED lane or
+                    a crash makes the job red; lanes with no recorded reference yet (OWED, exit 5) pass the job, and
+                    this step then stops owed until they are recorded from that report
+                    (tools/ops/gen_verify_table.py --record), committed and --refreeze'd
+  build-macos      the Apple wheel: tools/ops/capi_wheel.py pack --platform macos from the Apple libraries
                     (--macos-libs DIR: libmojolearn_core.dylib and libmojolearn_core_metal_<mode>.dylib of the frozen
                     commit). THE LAPTOP CANNOT BUILD THE FULL LIBRARY (73 GB, 2026-12-06), and no Apple machine is
                     rented without Andrew's word (AGENTS.md hard rule): without --macos-libs the step stops "owed"
@@ -60,8 +64,11 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
   published         --publish pypi: .github/workflows/published-check.yml (one CPU job on a free GitHub runner:
                     every file downloaded by its platform tag, sha256 equal; pip install mojolearn==<version>; import;
                     python -m mojolearn verify --quick)
-  record            --publish pypi: bench/results/release_evidence/manifest.json (version, commit, every wheel and its
-                    sha256, the audit, the smokes, the gates, the admit), committed, pushed, tagged v<version>
+  record            --publish pypi: THE RELEASE EVIDENCE SET (tools/release_evidence_set.py) at
+                    bench/results/release_evidence/: every column's core verify evidence document, the admission, the
+                    ledger (which must still pass over those very files), the references' summary, the audit, the
+                    sums, the steps and the manifest (every wheel and item by sha256); committed, pushed, tagged
+                    v<version>
 
 PARALLEL PLAN: build-linux (the CPU box), build-macos + audit + smoke-macos (this Mac) and the two gates (their boxes)
 are independent once their inputs exist: a run launches every box job that is owed at once and never waits on one
@@ -316,6 +323,19 @@ class Release:
         verify = sorted(dest.rglob("verify-mojolearn_core.json"))
         if verify and not isinstance(self, Candidate):   # a measurement build's --quick verify is no column record
             self.keep_report("cpu", verify[0])
+            # THE CPU COLUMN'S OWED LANES (sub-lane R3, 2026-12-08): the job passed its full verify with lanes that
+            # have no recorded reference yet (exit 5; a DIFFERS, UNSTABLE, REFUSED or crash made it red above). This
+            # run is the one that records them: every library compiles the references in, so the frozen source
+            # must carry them before any column is admitted (docs/RELEASE_CHECKLIST.md, the CPU column)
+            owed = CC.held_lanes(json.loads(verify[0].read_text()))
+            if owed:
+                report = self.rel / "reports" / "cpu.json"
+                raise Owed("the CPU column verified with %d lane(s) that have no recorded reference (%s): record them "
+                           "(python3 tools/ops/gen_verify_table.py --record %s), commit core/verify_references.json "
+                           "and core/verify_table.mojo, then `pixi run release %s --refreeze`" % (
+                               len(owed), ", ".join(owed[:5]), report, self.version))
+        elif not verify and not isinstance(self, Candidate):
+            raise Failed("%s left no CPU column evidence (verify-mojolearn_core.json) under %s" % (st["job"], dest))
         return "%s green; %d Linux wheels in %s" % (st["job"], len(list(out.glob("*.whl"))), out)
 
     def step_build_macos(self):
@@ -596,29 +616,45 @@ class Release:
     def step_record(self):
         if self.args.publish != "pypi":
             return "skipped (not published to PyPI)"
-        out = ROOT / "bench" / "results" / "release_evidence"
-        if out.exists():
-            shutil.rmtree(out)
-        out.mkdir(parents=True)
-        items = {}
-        for name in ("audit.json", "admit.json", "ledger.json", "SHA256SUMS"):
-            if (self.rel / name).is_file():
-                shutil.copy2(self.rel / name, out / name)
-                items[name] = sha256(out / name)
-        for p in sorted((self.rel / "reports").glob("*.json")):
-            shutil.copy2(p, out / ("verify-" + p.name))
-            items["verify-" + p.name] = sha256(out / ("verify-" + p.name))
-        manifest = {"schema": "mojolearn.release-evidence.v2", "version": self.version, "commit": self.commit,
-                    "candidate": self.candidate_tag, "tooling_commit": git("rev-parse", "HEAD"),
-                    "wheels": {p.name: sha256(p) for p in self.wheels()}, "items": items,
-                    "steps": {k: v.get("line") for k, v in self.state["steps"].items()}}
-        (out / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
+        # THE RELEASE EVIDENCE SET (tools/release_evidence_set.py): the core records of the one verification (every
+        # column's evidence document, the admission, the ledger, the references' summary), the audit, the sums and
+        # the steps, at the one fixed directory, written only when the records still pass the ledger
+        import release_evidence_set as ES
+        out = ROOT / ES.EVIDENCE_DIR
+        try:
+            manifest = ES.write_set(self.evidence_context(), ROOT)
+        except ES.EvidenceError as e:
+            raise Failed(str(e))
         git("add", "-A", str(out))
         git("commit", "-q", "-m", "Release evidence for %s" % self.version)
         git("push", "-q", "origin", "HEAD")
         git("tag", "v" + self.version, self.commit)
         git("push", "-q", "origin", "v" + self.version)
-        return "evidence committed; tagged v%s at %s" % (self.version, self.commit[:12])
+        return "evidence committed (%d items); tagged v%s at %s" % (len(manifest["items"]), self.version,
+                                                                   self.commit[:12])
+
+    def evidence_context(self):
+        """tools/release_evidence_set.py's view of this release: the core records and what the steps left."""
+        import release_evidence_set as ES
+        refs_text = git("show", "%s:core/verify_references.json" % self.commit, check=False)
+        refs = None
+        if refs_text:
+            refs = self.rel / "record-references.json"
+            refs.write_text(refs_text + "\n")
+        published = sorted((self.rel / "published").rglob("published-report.json")) \
+            if (self.rel / "published").is_dir() else []
+        return ES.Context(
+            version=self.version, commit=self.commit, tooling_commit=git("rev-parse", "HEAD"),
+            date=dt.date.today().isoformat(), rel=self.rel,
+            columns={c: self.rel / "reports" / ("%s.json" % c) for c in COLUMNS},
+            admit=self.rel / "admit.json", ledger=self.rel / "ledger.json", references=refs,
+            references_ref="%s:core/verify_references.json" % self.commit if refs else "",
+            publish=self.args.publish or "", published=sorted(p.name for p in self.wheels()),
+            wheels={p.name: p for p in self.wheels()}, steps=dict(self.state.get("steps") or {}),
+            audit=self.rel / "audit.json", sums=self.rel / "SHA256SUMS",
+            published_check=published[-1] if published else None,
+            logs=[self.rel / "logs"], box_tags=[st["tag"] for st in self.state["steps"].values() if st.get("tag")],
+            tools=dict(release_capi_py_sha256=sha256(Path(__file__)), candidate=self.candidate_tag))
 
     # ---- driver
     def go(self):
@@ -670,6 +706,26 @@ class Candidate(Release):
         self.state = json.loads(self.state_path.read_text()) if self.state_path.is_file() else {"steps": {}}
         self.state["commit"] = args.commit
         self.version = read_versions()["adapter"]
+
+    def step_build_linux(self):
+        """The measurement build, then THE VERIFY SMOKE started on its own (sub-lane S3's wiring, 2026-12-08):
+        tools/ops/verify_smoke_dispatch.py dispatch() uploads the core wheel and its C library (the wheel's
+        mojolearn/lib/: the CPU library and its runtime closure) and dispatches verify-smoke.yml on a free GitHub
+        runner. Once per build: the run's token is kept in the state; a failed dispatch fails the step by name."""
+        line = super().step_build_linux()
+        st = self.state["steps"].get("build-linux") or {}
+        if st.get("verify_smoke"):
+            return line + "; verify smoke dispatched (%s)" % st["verify_smoke"]
+        sys.path.insert(0, str(ROOT / "tools" / "ops"))
+        import verify_smoke_dispatch as VS
+        try:
+            token = VS.dispatch(self.dist("linux"), commit=self.commit)
+        except SystemExit as e:
+            raise Failed("the verify smoke of %s was not dispatched: %s" % (self.commit[:12], e))
+        st["verify_smoke"] = token
+        self.state["steps"]["build-linux"] = st
+        self.save()
+        return line + "; verify smoke dispatched (run-name token %s)" % token
 
 
 def main(argv=None):

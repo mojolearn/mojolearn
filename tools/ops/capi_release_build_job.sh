@@ -9,7 +9,8 @@
 #       CAPI_MODES    comma list of identical, fast (default both; the host column is identical only)
 #       CAPI_VERSION  the release version the wheels must carry (default: the adapter's, checked against it)
 #       CAPI_PACK     1 (default) packs, audits and smokes the wheels once every library is built; 0 builds only
-#       CAPI_VERIFY   quick (default: a measurement build) or full (the release: every lane of the CPU column, must pass)
+#       CAPI_VERIFY   quick (default: a measurement build) or full (the release: every lane of the CPU column, must pass;
+#                     lanes OWED, with no recorded reference yet, pass: this run is the one they are recorded from)
 #
 # 1. one worktree of the sha, `pixi install`, the two generated sources written ONCE (tools/ops/capi_build.sh then runs
 #    with --no-generate);
@@ -159,10 +160,17 @@ if [ "$PACK" = 1 ]; then
                 # the installed smoke: a fresh venv of the pixi environment's python (the box image's may lack venv),
                 # run from outside the worktree with no PYTHONPATH or library variables (capi_wheel.py clean_env)
                 # CAPI_VERIFY=full (the release: the CPU column of its one verification) verifies every lane and must
-                # pass; otherwise (a measurement build) --quick, its exit recorded, a stale reference never red
+                # pass (capi_wheel.py verify_passed): exit 0 VERIFIED, or 5 NO REFERENCE (lanes OWED: no reference is
+                # recorded yet, and this run is the one tools/release_capi.py records them from); a DIFFERS against a
+                # recorded reference, an UNSTABLE or REFUSED lane, a refused run or a crash is red. Otherwise (a
+                # measurement build) --quick, its exit recorded, a stale reference never red
                 vflags=(); [ "${CAPI_VERIFY:-quick}" = full ] && vflags=(--full --verify-must-pass)
                 if python3 "$WT/tools/ops/capi_wheel.py" smoke --python "$ENV_DIR/bin/python3" --wheels "$RES/dist" --out "$RES/smoke" --expect-auto mojolearn_core ${vflags[@]+"${vflags[@]}"} > "$RES/logs/smoke.log" 2>&1; then
-                    PACK_RESULT="green: packed, audited, smoked (CPU column)"
+                    VRC=$(grep -m 1 -o 'mojolearn_core import rc=0 verify rc=[0-9-]*' "$RES/logs/smoke.log" | sed 's/.*verify rc=//')
+                    case "$VRC" in
+                        5) PACK_RESULT="green: packed, audited, smoked (CPU column; lanes OWED: no reference recorded yet, record them from smoke/verify-mojolearn_core.json)" ;;
+                        *) PACK_RESULT="green: packed, audited, smoked (CPU column, verify rc ${VRC:-?})" ;;
+                    esac
                 else PACK_RESULT="red: smoke: $(tail -n 3 "$RES/logs/smoke.log" | tr '\n' ' ' | cut -c1-200)"; fi
             else PACK_RESULT="red: audit: $(grep -m 3 'capi_wheel audit:' "$RES/logs/audit.log" | tr '\n' ' ' | cut -c1-200)"; fi
         else PACK_RESULT="red: pack: $(tail -n 3 "$RES/logs/pack.log" | tr '\n' ' ' | cut -c1-200)"; fi
