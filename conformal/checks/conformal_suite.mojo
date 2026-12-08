@@ -2,7 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The conformal family's native checks (lane nf-conformal, 2026-12-01): hand-solved cases and invariants, exact
 words, no external oracle. The standalone wrapper is conformal/checks/conformal_native_check.mojo (moved to
-checks/native_tests/conformal.mojo by the integrator).
+checks/native_tests/conformal_suite_check.mojo by the integrator).
 
 Each case is independent: they run across the host cores (`check_cases`), each building its own inputs.
 """
