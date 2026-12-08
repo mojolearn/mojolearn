@@ -16,8 +16,8 @@ s.attributes = {'n_features_in_', 'approx_dim_', 'n_classes_', 'bias_', 'model_'
     'model_sha256', 'inference_engine'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
-s.as_names = cell(1, 0);
-s.as_dtypes = zeros(1, 0);
+s.as_names = {'approx_dim_', 'n_classes_', 'feature_importances_'};
+s.as_dtypes = [3, 3, 1];
 s.compose_names = cell(1, 0);
 s.selves = cell(1, 0);
 s.text_names = cell(1, 0);

@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(809197341032319730LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(975840742493084285LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -43,14 +43,26 @@ using MedicalImage = Outputs;
 using QPResult = Outputs;
 /// Python's OptimizeResult: the outputs of optimize.linprog by name.
 using OptimizeResult = Outputs;
+/// Python's BootstrapResult: the outputs of parallel_classical.bootstrap by name.
+using BootstrapResult = Outputs;
+/// Python's PermutationTestResult: the outputs of parallel_classical.permutation_test by name.
+using PermutationTestResult = Outputs;
+/// Python's MonteCarloResult: the outputs of parallel_classical.monte_carlo_integrate by name.
+using MonteCarloResult = Outputs;
 /// Python's PortfolioResult: the outputs of portfolio.min_variance by name.
 using PortfolioResult = Outputs;
-/// Python's BootstrapResult: the outputs of resample.bootstrap by name.
-using BootstrapResult = Outputs;
-/// Python's PermutationTestResult: the outputs of resample.permutation_test by name.
-using PermutationTestResult = Outputs;
-/// Python's MonteCarloResult: the outputs of resample.monte_carlo_integrate by name.
-using MonteCarloResult = Outputs;
+/// Python's WoeBinningResult: the outputs of woe_binning by name.
+using WoeBinningResult = Outputs;
+/// Python's ScorecardPointsResult: the outputs of scorecard_points by name.
+using ScorecardPointsResult = Outputs;
+/// Python's PSIResult: the outputs of population_stability_index by name.
+using PSIResult = Outputs;
+/// Python's CSIResult: the outputs of characteristic_stability_index by name.
+using CSIResult = Outputs;
+/// Python's ScorecardKSResult: the outputs of scorecard_ks by name.
+using ScorecardKSResult = Outputs;
+/// Python's LogitInferenceResults: the outputs of logistic_inference by name.
+using LogitInferenceResults = Outputs;
 
 
 /// The parameters of refine (Python's names); a field left unset is not sent: the core's default applies.
@@ -2564,7 +2576,7 @@ struct recipe_params {
     std::optional<Value> score;
     /// bool, default True: Hash the fitted model's digest_.
     std::optional<Value> digest;
-    /// bool or list of numbers or None, default None: Compare the fitted parameters array by array: True for every one, or a list of names (None and False: no).
+    /// bool or list of numbers or None, default False: Compare the fitted parameters array by array: True for every one, or a list of names (None and False: no).
     std::optional<Value> parameters;
     /// str or None, default None: Write the recipe there as JSON (and the data beside it, as <name>.data.npz).
     std::optional<Value> path;
@@ -2587,7 +2599,7 @@ struct recipe_params {
 };
 
 /// Describe how a model is made, as a recipe that verify fits from scratch on every device and compares bit for bit: the estimator's class and parameters (random_state as the recipe's seed), the fit keywords, the data (a built-in generator, or X, y and X_test written beside path as an .npz named by its SHA-256) and what to compare (the fitted digest, the parameters, the predictions on stated rows, the score). Writes the recipe to path when given; returns it as JSON text.
-/// Python: recipe(model, X=None, y=None, *, data=None, fit_params=None, X_test=None, method='predict', predict_on=None, score=False, digest=True, parameters=None, path=None). Returns the array value (U8 [m]).
+/// Python: recipe(model, X=None, y=None, *, data=None, fit_params=None, X_test=None, method='predict', predict_on=None, score=False, digest=True, parameters=False, path=None). Returns the array value (U8 [m]).
 inline AnyArray recipe(const Input &X = Input(), const Input &y = Input(), const Input &X_test = Input(), const recipe_params &params = recipe_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("recipe");  // found once per process
     static const char *const names[] = {"X", "y", "X_test"};
@@ -2647,14 +2659,14 @@ struct morgan_fingerprint_params {
 };
 
 /// Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.
-/// Python: morgan_fingerprint(molecules, radius=2, fp_size=2048, *, count=False, include_chirality=False, include_redundant_environments=False, device=None). Returns the outputs by name: fingerprints (array, when given), counts (array, when given).
-inline Outputs morgan_fingerprint(const Input &molecules, const morgan_fingerprint_params &params = morgan_fingerprint_params(), const Keywords &keywords = Keywords()) {
+/// Python: morgan_fingerprint(molecules=None, radius=2, fp_size=2048, *, count=False, include_chirality=False, include_redundant_environments=False, device=None). Returns the outputs by name: fingerprints (array, when given), counts (array, when given).
+inline Outputs morgan_fingerprint(const Input &molecules = Input(), const Input &atom_ptr = Input(), const Input &atomic_num = Input(), const Input &formal_charge = Input(), const Input &is_aromatic = Input(), const Input &num_hs = Input(), const Input &isotope = Input(), const Input &bond_ptr = Input(), const Input &bond_begin = Input(), const Input &bond_end = Input(), const Input &bond_type = Input(), const morgan_fingerprint_params &params = morgan_fingerprint_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("chem.morgan_fingerprint");  // found once per process
-    static const char *const names[] = {"molecules"};
-    const Input arrays[] = {molecules};
+    static const char *const names[] = {"molecules", "atom_ptr", "atomic_num", "formal_charge", "is_aromatic", "num_hs", "isotope", "bond_ptr", "bond_begin", "bond_end", "bond_type"};
+    const Input arrays[] = {molecules, atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
+    Outputs answer = table.call(names, arrays, 11, values);
     return answer;
 }
 
@@ -2692,14 +2704,14 @@ struct path_fingerprint_params {
 };
 
 /// Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True.
-/// Python: path_fingerprint(molecules, min_path=1, max_path=7, fp_size=2048, *, count=False, branched_paths=False, device=None). Returns the outputs by name: fingerprints (array, when given), counts (array, when given).
-inline Outputs path_fingerprint(const Input &molecules, const path_fingerprint_params &params = path_fingerprint_params(), const Keywords &keywords = Keywords()) {
+/// Python: path_fingerprint(molecules=None, min_path=1, max_path=7, fp_size=2048, *, count=False, branched_paths=False, device=None). Returns the outputs by name: fingerprints (array, when given), counts (array, when given).
+inline Outputs path_fingerprint(const Input &molecules = Input(), const Input &atom_ptr = Input(), const Input &atomic_num = Input(), const Input &formal_charge = Input(), const Input &is_aromatic = Input(), const Input &num_hs = Input(), const Input &isotope = Input(), const Input &bond_ptr = Input(), const Input &bond_begin = Input(), const Input &bond_end = Input(), const Input &bond_type = Input(), const path_fingerprint_params &params = path_fingerprint_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("chem.path_fingerprint");  // found once per process
-    static const char *const names[] = {"molecules"};
-    const Input arrays[] = {molecules};
+    static const char *const names[] = {"molecules", "atom_ptr", "atomic_num", "formal_charge", "is_aromatic", "num_hs", "isotope", "bond_ptr", "bond_begin", "bond_end", "bond_type"};
+    const Input arrays[] = {molecules, atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
+    Outputs answer = table.call(names, arrays, 11, values);
     return answer;
 }
 
@@ -2722,14 +2734,14 @@ struct molecular_descriptors_params {
 };
 
 /// QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.
-/// Python: molecular_descriptors(molecules, names=None, *, device=None). Returns the array values (F32 [m,c]).
-inline AnyArray molecular_descriptors(const Input &molecules, const Input &names_ = Input(), const molecular_descriptors_params &params = molecular_descriptors_params(), const Keywords &keywords = Keywords()) {
+/// Python: molecular_descriptors(molecules=None, names=None, *, device=None). Returns the array values (F32 [m,c]).
+inline AnyArray molecular_descriptors(const Input &molecules = Input(), const Input &names_ = Input(), const Input &atom_ptr = Input(), const Input &atomic_num = Input(), const Input &formal_charge = Input(), const Input &is_aromatic = Input(), const Input &num_hs = Input(), const Input &isotope = Input(), const Input &bond_ptr = Input(), const Input &bond_begin = Input(), const Input &bond_end = Input(), const Input &bond_type = Input(), const molecular_descriptors_params &params = molecular_descriptors_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("chem.molecular_descriptors");  // found once per process
-    static const char *const names[] = {"molecules", "names"};
-    const Input arrays[] = {molecules, names_};
+    static const char *const names[] = {"molecules", "names", "atom_ptr", "atomic_num", "formal_charge", "is_aromatic", "num_hs", "isotope", "bond_ptr", "bond_begin", "bond_end", "bond_type"};
+    const Input arrays[] = {molecules, names_, atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
+    Outputs answer = table.call(names, arrays, 12, values);
     return answer.take(0);
 }
 
@@ -2869,7 +2881,7 @@ struct split_conformal_set_params {
     std::optional<Value> k_reg;
     /// float or int, default 0.01: RAPS: the penalty per rank past k_reg.
     std::optional<Value> lambda_reg;
-    /// int or None, default None: Seed of include_last_label='randomized' (read only then); None draws a seed from the operating system.
+    /// int or None, default None: Seed of include_last_label='randomized' (read only then); None draws a new seed at each call, so pass an int for a reproducible result.
     std::optional<Value> random_state;
     /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> device;
@@ -3031,7 +3043,7 @@ struct conformal_folds_params {
     std::optional<Value> n_samples;
     /// int, default 5: Between 2 and n_samples; -1 (or n_samples) is leave-one-out.
     std::optional<Value> n_splits;
-    /// int or None, default None: Seed of the shuffle (read only when the folds are not leave-one-out); None draws one from the operating system.
+    /// int or None, default None: Seed of the shuffle (read only when the folds are not leave-one-out); None draws a new seed at each call, so pass an int for a reproducible split.
     std::optional<Value> random_state;
     /// str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> device;
@@ -10239,7 +10251,7 @@ namespace metrics {
 
 /// The parameters of class_likelihood_ratios (Python's names); a field left unset is not sent: the core's default applies.
 struct class_likelihood_ratios_params {
-    /// float or dict, default nan: The value of an undefined ratio: np.nan or 1.0.
+    /// float or dict, default nan: The value of an undefined ratio: np.nan, 1.0, or a dict {'LR+': v1, 'LR-': v2} (LR+ in [1, inf], LR- in [0, 1], or NaN).
     std::optional<Value> replace_undefined_by;
     /// str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> numeric_mode;
@@ -11139,7 +11151,7 @@ struct check_cv_params {
     std::optional<Value> classifier;
     /// bool, default False: Passed to the KFold or StratifiedKFold built from an int.
     std::optional<Value> shuffle;
-    /// int or str or None, default None: Seed for that splitter, used only when shuffle is true.
+    /// int or str or None, default None: Seed for that splitter, used only when shuffle is true; None draws a new seed at each split call, so pass an int for a reproducible split.
     std::optional<Value> random_state;
     /// str or None, default None: Where the label check runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> device;
@@ -11179,7 +11191,7 @@ struct train_test_split_params {
     std::optional<Value> test_size;
     /// float or int or None, default None: Fraction (rounded down) or number of rows in the training set; None the complement of test_size.
     std::optional<Value> train_size;
-    /// int or None, default None: Seed for the shuffle (Mojolearn's counter-based stream: the same rows as the Python package for the same seed).
+    /// int or None, default None: Seed for the shuffle (Mojolearn's counter-based stream: the same rows as the Python package for the same seed); None draws a new seed at each call, so pass an int for a reproducible split.
     std::optional<Value> random_state;
     /// bool, default True: Whether to shuffle before splitting.
     std::optional<Value> shuffle;
@@ -11429,7 +11441,7 @@ struct learning_curve_params {
     std::optional<Value> n_jobs;
     /// bool, default False: Shuffle each fold's training rows before taking the first size of them.
     std::optional<Value> shuffle;
-    /// int or None, default None: The shuffle's seed; None draws one from the operating system.
+    /// int or None, default None: The shuffle's seed; None draws a new seed at each call, so pass an int for a reproducible split.
     std::optional<Value> random_state;
     /// str or float or None, default None: 'raise', or a number recorded as a failed fit's score; not given: nan.
     std::optional<Value> error_score;
@@ -11482,7 +11494,7 @@ struct permutation_test_score_params {
     std::optional<Value> n_permutations;
     /// int or None, default None: The most fits that run at once; None uses every core.
     std::optional<Value> n_jobs;
-    /// int or None, default 0: The permutations' seed (Mojolearn's counter-based generator); None draws one from the operating system.
+    /// int or None, default 0: The permutations' seed (Mojolearn's counter-based generator); None draws a new seed at each call, so pass an int for a reproducible result.
     std::optional<Value> random_state;
     /// int, default 0: Accepted for scikit-learn compatibility; nothing is printed.
     std::optional<Value> verbose;
@@ -12318,7 +12330,7 @@ namespace onnx {
 struct read_params {
     /// str, required: The ONNX model file.
     std::optional<Value> path;
-    /// None, default None: None.
+    /// int or float or bool or str or None or tuple of numbers or list of numbers or dict, default None: Accepted for compatibility and not used: the library's own reader reads the file.
     std::optional<Value> binding;
 
     /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -14262,7 +14274,7 @@ struct predict_arima_params {
     std::optional<Value> end;
     /// list of numbers or tuple of numbers, default (0,): Distinct device indices of this library's column.
     std::optional<Value> devices;
-    /// int, default 1: Series per shard (admitted; the batch runs as one call, see the module's source).
+    /// int, default 1: Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
     std::optional<Value> series_per_shard;
 
     /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -14302,7 +14314,7 @@ struct forecast_arima_params {
     std::optional<Value> steps;
     /// list of numbers or tuple of numbers, default (0,): Distinct device indices of this library's column.
     std::optional<Value> devices;
-    /// int, default 1: Series per shard (admitted; the batch runs as one call, see the module's source).
+    /// int, default 1: Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
     std::optional<Value> series_per_shard;
 
     /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -14345,7 +14357,7 @@ struct predict_exponential_smoothing_params {
     std::optional<Value> index;
     /// list of numbers or tuple of numbers, default (0,): Distinct device indices of this library's column.
     std::optional<Value> devices;
-    /// int, default 1: Series per shard (admitted; the batch runs as one call, see the module's source).
+    /// int, default 1: Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
     std::optional<Value> series_per_shard;
 
     /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -14386,7 +14398,7 @@ struct forecast_exponential_smoothing_params {
     std::optional<Value> index;
     /// list of numbers or tuple of numbers, default (0,): Distinct device indices of this library's column.
     std::optional<Value> devices;
-    /// int, default 1: Series per shard (admitted; the batch runs as one call, see the module's source).
+    /// int, default 1: Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
     std::optional<Value> series_per_shard;
 
     /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -16105,7 +16117,7 @@ inline AnyArray rankdata(const Input &a, const rankdata_params &params = rankdat
 
 /// The parameters of rank_genes_groups (Python's names); a field left unset is not sent: the core's default applies.
 struct rank_genes_groups_params {
-    /// str, default 't-test': 't-test' (Welch), 'wilcoxon' (rank-sum, normal approximation) or 't-test_overestim_var'.
+    /// str, default 't-test': 't-test' (Welch), 'wilcoxon' (rank-sum, normal approximation), 't-test_overestim_var', or 'logreg' (one multinomial logistic regression over the tested groups' cells; each group's scores are its coefficients, and the result holds groups, names and scores only).
     std::optional<Value> method;
     /// str or int or float or bool, default 'rest': 'rest' (each group against all other cells) or a group label (that group has no row in the result): a number (an integer matched exactly), or TEXT for text labels (lent as its bytes; 'rest' is the text rest).
     std::optional<Value> reference;
@@ -16123,11 +16135,13 @@ struct rank_genes_groups_params {
     std::optional<Value> pts;
     /// str or list of numbers or array, default 'all': 'all', or the group labels to test (their rows only, in the order given): numbers (MOJOLEARN_VALUE_NUMBERS, or MOJOLEARN_VALUE_INTEGERS for exact integers), or TEXT labels (MOJOLEARN_VALUE_TEXTS).
     std::optional<Value> groups;
+    /// estimator or None, default None: method='logreg' only: the LogisticRegression whose settings the fit uses (cloned, never fitted itself; Scanpy's **kwds are its constructor's keywords); None: LogisticRegression's defaults.
+    std::optional<Value> estimator;
 
     /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
     detail::Pack pack() const {
         detail::Pack pack_values;
-        pack_values.reserve(9);
+        pack_values.reserve(10);
         if (method) pack_values.add("method", *method);
         if (reference) pack_values.add("reference", *reference);
         if (tie_correct) pack_values.add("tie_correct", *tie_correct);
@@ -16137,12 +16151,13 @@ struct rank_genes_groups_params {
         if (rankby_abs) pack_values.add("rankby_abs", *rankby_abs);
         if (pts) pack_values.add("pts", *pts);
         if (groups) pack_values.add("groups", *groups);
+        if (estimator) pack_values.add("estimator", *estimator);
         return pack_values;
     }
 };
 
 /// Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.
-/// Python: rank_genes_groups(X, groupby, *, method='t-test', reference='rest', tie_correct=False, corr_method='benjamini-hochberg', device=None, n_genes=None, rankby_abs=False, pts=False, groups='all'). Returns the outputs by name: groups (data), names (data), scores (data), pvals (data), pvals_adj (data), logfoldchanges (data), pts (data), pts_groups (data), pts_rest (data).
+/// Python: rank_genes_groups(X, groupby, *, method='t-test', reference='rest', tie_correct=False, corr_method='benjamini-hochberg', device=None, n_genes=None, rankby_abs=False, pts=False, groups='all', estimator=None). Returns the outputs by name: groups (data), names (data), scores (data), pvals (data), pvals_adj (data), logfoldchanges (data), pts (data), pts_groups (data), pts_rest (data).
 inline Outputs rank_genes_groups(const Input &X, const Input &groupby, const rank_genes_groups_params &params = rank_genes_groups_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("rank_genes_groups");  // found once per process
     static const char *const names[] = {"X", "groupby"};

@@ -2,7 +2,7 @@ function varargout = morgan_fingerprint(varargin)
 %MORGAN_FINGERPRINT  Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.
 %   [fingerprints, counts] = mojolearn.chem.morgan_fingerprint(molecules, radius, fp_size, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     molecules: an array (text).
+%     molecules: an array (text), optional.
 %     radius: Number of rounds, 0 to 16 (int, default 2).
 %     fp_size: Number of bits, a multiple of 8 up to 2^24 (int, default 2048).
 %     count: Return the counts per bit (uint32 words) instead of the packed bits (bool|int, default false).

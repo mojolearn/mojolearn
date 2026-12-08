@@ -926,8 +926,8 @@ def decisionFunction (m : DARTClassifier) (X : NDArray) (kwargs : Kwargs := #[])
   Runtime.call m.model 151 "decision_function" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
-def score (m : DARTClassifier) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 152 "score" (Option.some X) (Option.some y) Option.none kwargs
+def score (m : DARTClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 152 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : DARTClassifier) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -1666,13 +1666,13 @@ def means_ (m : QuadraticDiscriminantAnalysis) : IO Value := Runtime.attr m.mode
 /-- Class priors used. (Python's `priors_`, shape [k].) -/
 def priors_ (m : QuadraticDiscriminantAnalysis) : IO Value := Runtime.attr m.model "priors_" 0
 
-/-- Per class, the eigenvectors of its covariance. (Python's `rotations_`, shape [k,d,d].) -/
+/-- Per class, the eigenvectors of its covariance (a list of arrays). (Python's `rotations_`, shape [d,d].) -/
 def rotations_ (m : QuadraticDiscriminantAnalysis) : IO Value := Runtime.attr m.model "rotations_" 0
 
-/-- Per class, the variances along those eigenvectors. (Python's `scalings_`, shape [k,d].) -/
+/-- Per class, the variances along those eigenvectors (a list of arrays). (Python's `scalings_`, shape [d].) -/
 def scalings_ (m : QuadraticDiscriminantAnalysis) : IO Value := Runtime.attr m.model "scalings_" 0
 
-/-- Per class covariance, when store_covariance=True. (Python's `covariance_`, shape [k,d,d].) -/
+/-- Per class covariance, when store_covariance=True (a list of arrays). (Python's `covariance_`, shape [d,d].) -/
 def covariance_ (m : QuadraticDiscriminantAnalysis) : IO Value := Runtime.attr m.model "covariance_" 0
 
 /-- Number of columns seen in fit. (Python's `n_features_in_`, shape scalar.) -/
@@ -2341,7 +2341,7 @@ structure Params where
   verbose : Arg := .unset
   /-- Accepted for compatibility; not used. Default: `"2*n_jobs"`. -/
   preDispatch : Arg := .unset
-  /-- Seed for the sampling (Mojolearn's counter-based generator); None draws a fresh seed at each fit. Default: `none`. -/
+  /-- Seed for the sampling (Mojolearn's counter-based generator); None uses a fixed seed (0), so an unseeded search samples the same candidates every run (the cv splitter keeps its own seed rule). Default: `none`. -/
   randomState : Arg := .unset
   /-- As in GridSearchCV. Default: `nan`. -/
   errorScore : Arg := .unset
@@ -3866,7 +3866,7 @@ def nTrees_ (m : ImportedTreeModel) : IO Value := Runtime.attr m.model "n_trees_
 /-- Number of boosting iterations. (Python's `n_iterations_`, shape scalar.) -/
 def nIterations_ (m : ImportedTreeModel) : IO Value := Runtime.attr m.model "n_iterations_" 0
 
-/-- Number of classes of a classifier objective (0: a regressor). (Python's `n_classes_`, shape scalar.) -/
+/-- Number of classes, for a classifier objective only. (Python's `n_classes_`, shape scalar.) -/
 def nClasses_ (m : ImportedTreeModel) : IO Value := Runtime.attr m.model "n_classes_" 0
 
 /-- The objective the model was trained with, as the source library names it. (Python's `objective_`, shape scalar.) -/

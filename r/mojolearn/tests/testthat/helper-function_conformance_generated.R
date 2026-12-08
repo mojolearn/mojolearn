@@ -4,7 +4,7 @@
 # row-major, refusal texts; doubles as hexadecimal constants, read back to the same bits);
 # test-function-conformance.R replays them.
 function_conformance <- list(
-  schema_hash = "809197341032319730",
+  schema_hash = "975840742493084285",
   functions = list(
     list(path = "refine", skip = NULL, unknown_keyword = "TypeError: refine() got an unexpected keyword argument 'bogus'", refusal = list(param = "metric", value = "inner_product", text = "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'"),
          required_arrays = 3L, owes_case = FALSE, twice = TRUE,
@@ -669,7 +669,7 @@ function_conformance <- list(
            expect = list(list(name = "n_molecules", values = c(0x1.0000000000000p+1), tolerance = 0), list(name = "atom_ptr", values = c(0, 0x1.8000000000000p+1, 0x1.2000000000000p+3), tolerance = 0), list(name = "bond_ptr", values = c(0, 0x1.0000000000000p+1, 0x1.0000000000000p+3), tolerance = 0), list(name = "atomic_num", values = c(0x1.8000000000000p+2, 0x1.8000000000000p+2, 0x1.0000000000000p+3, 0x1.8000000000000p+2, 0x1.8000000000000p+2, 0x1.8000000000000p+2, 0x1.8000000000000p+2, 0x1.8000000000000p+2, 0x1.8000000000000p+2), tolerance = 0)),
            refusal = NULL))),
     list(path = "chem.morgan_fingerprint", skip = NULL, unknown_keyword = "TypeError: morgan_fingerprint() got an unexpected keyword argument 'bogus'", refusal = list(param = "radius", value = TRUE, text = "TypeError: morgan_fingerprint: radius must be an integer, got a bool"),
-         required_arrays = 1L, owes_case = FALSE, twice = TRUE,
+         required_arrays = 0L, owes_case = FALSE, twice = TRUE,
          cases = list(
       list(source = "chem/door_run.mojo:24-26 (chem_check_radius: 0 .. 16)", skip = NULL,
            values = list("radius" = 17L),
@@ -677,7 +677,7 @@ function_conformance <- list(
            expect = list(),
            refusal = "ValueError: morgan_fingerprint: radius must be between 0 and 16, got 17"))),
     list(path = "chem.path_fingerprint", skip = NULL, unknown_keyword = "TypeError: path_fingerprint() got an unexpected keyword argument 'bogus'", refusal = list(param = "max_path", value = 0x1.4000000000000p+2, text = "TypeError: 'float' object cannot be interpreted as an integer"),
-         required_arrays = 1L, owes_case = FALSE, twice = TRUE,
+         required_arrays = 0L, owes_case = FALSE, twice = TRUE,
          cases = list(
       list(source = "bindings/chem_door.mojo:345-346 (branched_paths=True refused in the door's words)", skip = NULL,
            values = list("branched_paths" = TRUE),
@@ -685,7 +685,7 @@ function_conformance <- list(
            expect = list(),
            refusal = "ValueError: path_fingerprint: branched_paths=True is not supported; use branched_paths=False (linear paths)"))),
     list(path = "chem.molecular_descriptors", skip = NULL, unknown_keyword = "TypeError: molecular_descriptors() got an unexpected keyword argument 'bogus'", refusal = list(param = "device", value = "tpu", text = "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"),
-         required_arrays = 1L, owes_case = FALSE, twice = TRUE,
+         required_arrays = 0L, owes_case = FALSE, twice = TRUE,
          cases = list(
       list(source = "bindings/mojolearn/chem.py:184-187 (the docstring's call) with RDKit's definitions (chem.py:162-167): aspirin C9H8O4 has 13 heavy atoms and one H donor (the carboxylic OH)", skip = NULL,
            values = list(),
@@ -4611,7 +4611,22 @@ function_conformance <- list(
            values = list(),
            arrays = list("X" = matrix(c(0, 0x1.0000000000000p+0, 0x1.0000000000000p+0, 0, 0x1.0000000000000p+1, 0x1.0000000000000p+0), nrow = 3L, ncol = 2L, byrow = TRUE), "groupby" = c(1L, 1L, 1L)),
            expect = list(),
-           refusal = "ValueError: rank_genes_groups: groupby must hold at least two different labels"))),
+           refusal = "ValueError: rank_genes_groups: groupby must hold at least two different labels"),
+      list(source = "origin/main bindings/prep_rank_logreg_door.mojo:262-313 (two groups: one row, coef_[0], genes by score descending); X rows (0, 1), (0.2, 0.9), (1, 0), (0.9, 0.1) with groups 0, 0, 1, 1", skip = NULL,
+           values = list("method" = "logreg"),
+           arrays = list("X" = matrix(c(0, 0x1.0000000000000p+0, 0x1.999999999999ap-3, 0x1.ccccccccccccdp-1, 0x1.0000000000000p+0, 0, 0x1.ccccccccccccdp-1, 0x1.999999999999ap-4), nrow = 4L, ncol = 2L, byrow = TRUE), "groupby" = c(0L, 0L, 1L, 1L)),
+           expect = list(list(name = "names", values = c(0, 0x1.0000000000000p+0), tolerance = 0)),
+           refusal = NULL),
+      list(source = "origin/main bindings/prep_rank_logreg_door.mojo:90-92 (a reference group with method='logreg')", skip = NULL,
+           values = list("method" = "logreg", "reference" = 0L),
+           arrays = list("X" = matrix(c(0, 0x1.0000000000000p+0, 0x1.999999999999ap-3, 0x1.ccccccccccccdp-1, 0x1.0000000000000p+0, 0, 0x1.ccccccccccccdp-1, 0x1.999999999999ap-4), nrow = 4L, ncol = 2L, byrow = TRUE), "groupby" = c(0L, 0L, 1L, 1L)),
+           expect = list(),
+           refusal = "ValueError: rank_genes_groups: method='logreg' fits one multinomial model over the cells and takes no reference group; use reference='rest'"),
+      list(source = "origin/main bindings/prep_rank_logreg_door.mojo:99-101 (pts=True with method='logreg')", skip = NULL,
+           values = list("method" = "logreg", "pts" = TRUE),
+           arrays = list("X" = matrix(c(0, 0x1.0000000000000p+0, 0x1.999999999999ap-3, 0x1.ccccccccccccdp-1, 0x1.0000000000000p+0, 0, 0x1.ccccccccccccdp-1, 0x1.999999999999ap-4), nrow = 4L, ncol = 2L, byrow = TRUE), "groupby" = c(0L, 0L, 1L, 1L)),
+           expect = list(),
+           refusal = "ValueError: rank_genes_groups: pts=True is not offered with method='logreg' (Scanpy's logreg returns no pts); use method='wilcoxon' or 't-test' for the fractions"))),
     list(path = "verify_recipe", skip = NULL, unknown_keyword = "TypeError: verify_recipe() got an unexpected keyword argument 'bogus'", refusal = list(param = "recipe", value = NULL, text = "TypeError: verify_recipe: recipe is a recipe's path, its JSON text or example:<name> (str)"),
          required_arrays = 0L, owes_case = FALSE, twice = FALSE,
          cases = list(

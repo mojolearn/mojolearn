@@ -6,8 +6,8 @@ classdef CauseSpecificCoxFitter < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     penalizer: Elastic-net penalty on the standardized coefficients of every model (float|array, default 0.0).
-%     l1_ratio: Share of the penalty that is L1 (float, default 0.0).
-%     alpha: Confidence level of the intervals is 1 - alpha (float, default 0.05).
+%     l1_ratio: Share of the penalty that is L1, in [0, 1] (float, default 0.0).
+%     alpha: Confidence level of the intervals is 1 - alpha (0 < alpha <= 1) (float, default 0.05).
 %     ties: Handling of tied event times (str, default "efron").
 %     device: Where the computation runs: the installation's device (None), the GPU or the CPU (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: predict_cumulative_incidence

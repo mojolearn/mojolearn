@@ -11,7 +11,7 @@ classdef GCNConv < mojolearn.Model
 %     add_self_loops: Add the remaining self loops before normalizing (bool, default true).
 %     normalize: Apply the symmetric normalization (bool, default true).
 %     bias: Add a learned bias (bool, default true).
-%     random_state: Seed of the Glorot-uniform weight; None draws one from the OS (int|None, default 0).
+%     random_state: Seed of the Glorot-uniform weight; None uses a fixed seed (0), so an unseeded layer gives the same weights every run (int|None, default 0).
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
 %     cached: Reuse the graph whenever the same edge arrays are passed, without reading their contents (bool, default false).
 %     device: Where the computation runs; None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

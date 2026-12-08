@@ -7,7 +7,7 @@ classdef SplineTransformer < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     n_knots: Number of base knots, at least 2 (``ValueError`` otherwise) (int, default 5).
 %     degree: Polynomial degree of the splines, from 0 to 7 (``ValueError`` otherwise) (int, default 3).
-%     knots: ``'uniform'`` spaces the knots evenly over the training range, ``'quantile'`` places them at numpy's linear percentiles, and an array gives them explicitly (sorted, without duplicates) (str|array, default "uniform").
+%     knots: ``'uniform'`` spaces the knots evenly over the training range, ``'quantile'`` places them at numpy's linear percentiles, and an array gives them explicitly (sorted, without duplicates) (str|array|list, default "uniform").
 %     extrapolation: Behavior outside the knot range (str, default "constant").
 %     include_bias: Keep the last spline of each feature; when False it is dropped (bool, default true).
 %     order: Memory order of the output array (str, default "C").

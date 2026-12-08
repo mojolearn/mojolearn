@@ -20,7 +20,7 @@ use core::ffi::{CStr, c_char, c_void};
 pub const LINKED_LIBRARY: &str = env!("MOJOLEARN_LINKED_LIBRARY");
 
 /// The layout of THIS header's functions; bumped on any change of a signature or a meaning.
-pub const MOJOLEARN_CORE_ABI_VERSION: i64 = 14;
+pub const MOJOLEARN_CORE_ABI_VERSION: i64 = 15;
 /// The caller's fields of a `flags` word (ABI 8, above).
 pub const MOJOLEARN_QUERY_MASK: i64 = 65535;
 /// `#define MOJOLEARN_X_STEPS_SHIFT` of the header.
@@ -772,6 +772,12 @@ pub const MOJOLEARN_PRESENT_STATE: i64 = 6;
 pub const MOJOLEARN_PRESENT_STATES: i64 = 7;
 /// `#define MOJOLEARN_PRESENT_OPTIONAL` of the header.
 pub const MOJOLEARN_PRESENT_OPTIONAL: i64 = 8;
+/// ABI 15: mojolearn_estimator_attribute_shape with an extents buffer of `capacity` words (MOJOLEARN_SHAPE_MAX 8 holds
+/// every attribute): *rank 0 .. 8 and extents[0 .. rank - 1] (the rest 0). An attribute whose state holds its full
+/// shape (Conv2d weight_ (out, in / groups, kh, kw), a pool's indices_, Dropout2d mask_) answers its own rank; the
+/// three-extent entry above answers such a rank with its first three extents only. A capacity below the rank is
+/// refused (*rank written).
+pub const MOJOLEARN_SHAPE_MAX: i64 = 8;
 /// ABI 10 (decision (d)): A HANDLE-VALUED ATTRIBUTE (an attribute whose value is an estimator: a GP's fitted kernel_,
 /// a meta-estimator's fitted estimators_, a search's best_estimator_) as a RESULT: *result receives its handle (read it
 /// with mojolearn_result_get, free it with mojolearn_result_free). Its fields: `name` (int64: rank 0 one NEW state
@@ -845,9 +851,9 @@ pub const MOJOLEARN_VERIFY_OUTCOME_NOT_ON_COLUMN: i64 = 4;
 /// two runs of the lane on this column gave two digests (a selected run's repeats: the verify_lanes function)
 pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
-pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 434;
+pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 809197341032319730;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 975840742493084285;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -2099,7 +2105,7 @@ pub const MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_FAMILY: i64 = MOJOLEARN_FAMILY_FO
 /// `#define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_KIND` of the header.
 pub const MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_KIND: i64 = 0;
 /// `#define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_PARAMS` of the header.
-pub const MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_PARAMS: i64 = 25;
+pub const MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_PARAMS: i64 = 26;
 /// `#define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_DEVICES` of the header.
 pub const MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_MODES` of the header.
@@ -2111,7 +2117,7 @@ pub const MOJOLEARN_EST_RANDOMFORESTREGRESSOR_FAMILY: i64 = MOJOLEARN_FAMILY_FOR
 /// `#define MOJOLEARN_EST_RANDOMFORESTREGRESSOR_KIND` of the header.
 pub const MOJOLEARN_EST_RANDOMFORESTREGRESSOR_KIND: i64 = 1;
 /// `#define MOJOLEARN_EST_RANDOMFORESTREGRESSOR_PARAMS` of the header.
-pub const MOJOLEARN_EST_RANDOMFORESTREGRESSOR_PARAMS: i64 = 24;
+pub const MOJOLEARN_EST_RANDOMFORESTREGRESSOR_PARAMS: i64 = 25;
 /// `#define MOJOLEARN_EST_RANDOMFORESTREGRESSOR_DEVICES` of the header.
 pub const MOJOLEARN_EST_RANDOMFORESTREGRESSOR_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_RANDOMFORESTREGRESSOR_MODES` of the header.
@@ -5116,6 +5122,18 @@ pub const MOJOLEARN_EST_PREDEFINEDSPLIT_PARAMS: i64 = 2;
 pub const MOJOLEARN_EST_PREDEFINEDSPLIT_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_PREDEFINEDSPLIT_MODES` of the header.
 pub const MOJOLEARN_EST_PREDEFINEDSPLIT_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_ITERABLECV` of the header.
+pub const MOJOLEARN_EST_ITERABLECV: &CStr = c"_IterableCV";
+/// `#define MOJOLEARN_EST_ITERABLECV_FAMILY` of the header.
+pub const MOJOLEARN_EST_ITERABLECV_FAMILY: i64 = MOJOLEARN_FAMILY_SPLIT;
+/// `#define MOJOLEARN_EST_ITERABLECV_KIND` of the header.
+pub const MOJOLEARN_EST_ITERABLECV_KIND: i64 = 16;
+/// `#define MOJOLEARN_EST_ITERABLECV_PARAMS` of the header.
+pub const MOJOLEARN_EST_ITERABLECV_PARAMS: i64 = 2;
+/// `#define MOJOLEARN_EST_ITERABLECV_DEVICES` of the header.
+pub const MOJOLEARN_EST_ITERABLECV_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_ITERABLECV_MODES` of the header.
+pub const MOJOLEARN_EST_ITERABLECV_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_SHUFFLESPLIT` of the header.
 pub const MOJOLEARN_EST_SHUFFLESPLIT: &CStr = c"ShuffleSplit";
 /// `#define MOJOLEARN_EST_SHUFFLESPLIT_FAMILY` of the header.
@@ -6600,6 +6618,8 @@ extern "C" {
     /// attribute is rows x n_features_in_ x (cols / n_features_in_) of the row-major words mojolearn_estimator_attribute
     /// copies.
     pub fn mojolearn_estimator_attribute_shape(estimator: *const c_char, state: i64, attribute: *const c_char, rank: *mut i64, extents: *mut i64) -> i64;
+    /// `mojolearn_estimator_attribute_shape_n` of the header.
+    pub fn mojolearn_estimator_attribute_shape_n(estimator: *const c_char, state: i64, attribute: *const c_char, rank: *mut i64, extents: *mut i64, capacity: i64) -> i64;
     /// `mojolearn_estimator_result` of the header.
     pub fn mojolearn_estimator_result(state: i64, name: *const c_char, result: *mut i64) -> i64;
     /// ABI 14 (lane core-state, row 19): a META state, or one holding a param grid or explicit folds, is cloned too, through
@@ -6662,6 +6682,13 @@ extern "C" {
     /// written into any. Every pointer but key may be NULL (that part not written). ABI 11: a DATETIMES value answers as an
     /// INTEGERS value does: its int64 nanoseconds in `integers` (exact) and their float64 views in `numbers`.
     pub fn mojolearn_estimator_get_param_items(state: i64, key: *const c_char, numbers: *mut f64, numbers_cap: i64, integers: *mut i64, integers_cap: i64, texts_buf: *mut c_char, texts_cap: i64, count: *mut i64, texts_length: *mut i64) -> i64;
+    /// ABI 15: THE ELEMENTS of a DATETIMES get_params()[key] in the CALLER'S tick: int64 ticks of `unit` x `unit_count`
+    /// (the mojolearn_strided unit words: D 4, h 5, m 6, s 7, ms 8, us 9, ns 10; floored as numpy's astype), counted from
+    /// 1970-01-01, or from 0000-12-31 with MOJOLEARN_STRIDED_EPOCH_RATA_DIE in `flags` (Julia's DateTime milliseconds).
+    /// The core converts; the adapter wraps the ticks in its own date-time type. NaT stays INT64_MIN. *count the element
+    /// count, written first (ticks may be NULL to ask it; count may be NULL); a ticks_cap too short is refused before
+    /// anything is written; a value that is not DATETIMES, or a calendar unit, is refused in words.
+    pub fn mojolearn_estimator_get_param_times(state: i64, key: *const c_char, unit: i64, unit_count: i64, flags: i64, ticks: *mut i64, ticks_cap: i64, count: *mut i64) -> i64;
     /// One entry of a search's param_grid (or param_distributions): `grid` the index of its dict in a list of dicts
     /// (0 for one dict), `key` the parameter, its n candidate values (kinds[i], numbers[i], integers[i], texts[i],
     /// tuples[i], handles[i], as named values without names). Called once per (dict, key), before the fit. An empty

@@ -84,9 +84,40 @@ function c = ml_generated()
 %   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 %   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 %   Pelt._signal: MATLAB: the attribute '_signal' is not a MATLAB name; read it with m.attribute('_signal')
+%   _IterableCV: MATLAB: the estimator '_IterableCV' is not a MATLAB name; make it with mojolearn.Model('_IterableCV', ...)
 %   DecisionTreeClassifier.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
 %   DecisionTreeRegressor.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
 %   RandomTreesEmbedding.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
+%   chem.morgan_fingerprint.atom_ptr: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.morgan_fingerprint.atomic_num: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.morgan_fingerprint.formal_charge: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.morgan_fingerprint.is_aromatic: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.morgan_fingerprint.num_hs: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.morgan_fingerprint.isotope: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.morgan_fingerprint.bond_ptr: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.morgan_fingerprint.bond_begin: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.morgan_fingerprint.bond_end: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.morgan_fingerprint.bond_type: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.path_fingerprint.atom_ptr: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.path_fingerprint.atomic_num: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.path_fingerprint.formal_charge: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.path_fingerprint.is_aromatic: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.path_fingerprint.num_hs: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.path_fingerprint.isotope: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.path_fingerprint.bond_ptr: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.path_fingerprint.bond_begin: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.path_fingerprint.bond_end: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.path_fingerprint.bond_type: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.molecular_descriptors.atom_ptr: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.molecular_descriptors.atomic_num: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.molecular_descriptors.formal_charge: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.molecular_descriptors.is_aromatic: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.molecular_descriptors.num_hs: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.molecular_descriptors.isotope: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.molecular_descriptors.bond_ptr: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.molecular_descriptors.bond_begin: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.molecular_descriptors.bond_end: a C-only part of molecules: MATLAB passes molecules whole
+%   chem.molecular_descriptors.bond_type: a C-only part of molecules: MATLAB passes molecules whole
 %   linalg.matmul.out: out= (out): MATLAB writes no caller's array in place; the output product is returned
 %   linalg.matmul.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
 %   linalg.matmul.b: BF16: MATLAB has no bfloat16 type; the other dtypes of b are passed
@@ -148,8 +179,8 @@ function c = ml_generated()
 
 c = struct();
 % the schema the classes were made from: Model.m refuses a library built from another (a text: a double cannot hold 60 bits)
-c.schema_hash = '809197341032319730';
-c.abi_version = 14;
+c.schema_hash = '975840742493084285';
+c.abi_version = 15;
 c.package_version = '0.9.1';
 c.inputs = struct('X', 1, 'y', 2, 'y_codes', 4, 'sample_weight', 8, 'y_labels', 16, 'classes', 32, 'exog', 64, 'lengths', 128, 'no_x', 256, 'x3', 512, 'scalars', 1024, 'y_optional', 2048, 'sparse', 4096, 'y_raw', 8192);
 c.outputs = struct('self', 0, 'rows', 1, 'scalar', 2, 'result', 3);

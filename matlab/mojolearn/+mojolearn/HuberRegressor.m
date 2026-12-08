@@ -22,7 +22,7 @@ classdef HuberRegressor < mojolearn.Model
         intercept_  % The fitted intercept.
         scale_  % The fitted scale of the residuals.
         n_iter_  % The number of iterations run.
-        outliers_  % 1 for a training row flagged as an outlier, else 0.
+        outliers_  % True for a training row flagged as an outlier.
         n_features_in_  % The number of features seen in `fit`.
     end
 

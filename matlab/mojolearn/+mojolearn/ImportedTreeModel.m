@@ -19,7 +19,7 @@ classdef ImportedTreeModel < mojolearn.Model
         n_outputs_  % Number of outputs (classes for a multiclass model, else 1).
         n_trees_  % Number of trees.
         n_iterations_  % Number of boosting iterations.
-        n_classes_  % Number of classes of a classifier objective (0: a regressor).
+        n_classes_  % Number of classes, for a classifier objective only.
         objective_  % The objective the model was trained with, as the source library names it.
         format_  % The model's format: 'xgboost' or 'lightgbm'.
         feature_names  % The feature names stored in the model file, or None when it stores none (LightGBM stores Column_0, ... when none were given).

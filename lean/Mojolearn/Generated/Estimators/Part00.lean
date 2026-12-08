@@ -51,8 +51,8 @@ def fit (m : IVFPQIndex) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 0 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `IVFPQIndex.search`: the core runs it and returns its output. -/
-def search (m : IVFPQIndex) (X : NDArray) (filter : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1 "search" (Option.some X) Option.none Option.none (Runtime.given #[("filter", filter)] kwargs)
+def search (m : IVFPQIndex) (X : NDArray) (filter : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 1 "search" (Option.some X) Option.none Option.none 0 #[] kwargs (Runtime.blockOpt "filter" filter) #[("distances", 0), ("indices", 0)]
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : IVFPQIndex) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -66,7 +66,7 @@ def listOffsets_ (m : IVFPQIndex) : IO Value := Runtime.attr m.model "list_offse
 /-- Original row ids, grouped by list. (Python's `list_indices_`, shape [n].) -/
 def listIndices_ (m : IVFPQIndex) : IO Value := Runtime.attr m.model "list_indices_" 0
 
-/-- The sub-vector codebooks, shape (pq_dim, 2**pq_bits, pq_len) row-major, read as (pq_dim * 2**pq_bits, pq_len). (Python's `codebooks_`, shape [p,c].) -/
+/-- The sub-vector codebooks, shape (pq_dim, 2**pq_bits, pq_len). (Python's `codebooks_`, shape [p,b,c].) -/
 def codebooks_ (m : IVFPQIndex) : IO Value := Runtime.attr m.model "codebooks_" 0
 
 /-- Each row's sub-vector codes (copied from the device at the first read after a GPU fit). (Python's `codes_`, shape [n,p].) -/
@@ -170,8 +170,8 @@ def fit (m : IVFSQIndex) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 2 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `IVFSQIndex.search`: the core runs it and returns its output. -/
-def search (m : IVFSQIndex) (X : NDArray) (filter : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 3 "search" (Option.some X) Option.none Option.none (Runtime.given #[("filter", filter)] kwargs)
+def search (m : IVFSQIndex) (X : NDArray) (filter : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 3 "search" (Option.some X) Option.none Option.none 0 #[] kwargs (Runtime.blockOpt "filter" filter) #[("distances", 0), ("indices", 0)]
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : IVFSQIndex) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -281,8 +281,8 @@ def fit (m : IVFRaBitQIndex) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit :=
   let _ ← Runtime.call m.model 4 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `IVFRaBitQIndex.search`: the core runs it and returns its output. -/
-def search (m : IVFRaBitQIndex) (X : NDArray) (filter : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 5 "search" (Option.some X) Option.none Option.none (Runtime.given #[("filter", filter)] kwargs)
+def search (m : IVFRaBitQIndex) (X : NDArray) (filter : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 5 "search" (Option.some X) Option.none Option.none 0 #[] kwargs (Runtime.blockOpt "filter" filter) #[("distances", 0), ("indices", 0)]
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : IVFRaBitQIndex) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -401,8 +401,8 @@ def fit (m : CagraIndex) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 6 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `CagraIndex.search`: the core runs it and returns its output. -/
-def search (m : CagraIndex) (X : NDArray) (filter : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 7 "search" (Option.some X) Option.none Option.none (Runtime.given #[("filter", filter)] kwargs)
+def search (m : CagraIndex) (X : NDArray) (filter : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 7 "search" (Option.some X) Option.none Option.none 0 #[] kwargs (Runtime.blockOpt "filter" filter) #[("distances", 0), ("indices", 0)]
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : CagraIndex) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -2445,7 +2445,7 @@ structure Params where
   maxIter : Arg := .unset
   /-- Shuffle the rows every epoch. Default: `true`. -/
   shuffle : Arg := .unset
-  /-- Seed of the initial weights and of the training stream; None draws a new training stream at every fit. Default: `0`. -/
+  /-- Seed of the initial weights and of the training stream; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Default: `0`. -/
   randomState : Arg := .unset
   /-- None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -2657,7 +2657,7 @@ structure Params where
   nJobs : Arg := .unset
   /-- Accepted for MAPIE compatibility. Default: `0`. -/
   verbose : Arg := .unset
-  /-- Seed of the uniform draws of include_last_label='randomized' (APS, RAPS); None draws a seed from the operating system. Default: `none`. -/
+  /-- Seed of the uniform draws of include_last_label='randomized' (APS, RAPS); None draws a new seed at each call, so pass an int for a reproducible result. Default: `none`. -/
   randomState : Arg := .unset
   /-- RAPS: the rank after which the penalty applies; None estimates it per level. Default: `none`. -/
   kReg : Arg := .unset
@@ -2762,7 +2762,7 @@ structure Params where
   nJobs : Arg := .unset
   /-- Accepted for MAPIE compatibility. Default: `0`. -/
   verbose : Arg := .unset
-  /-- Seed of the fold shuffle; None draws a seed from the operating system. Default: `none`. -/
+  /-- Seed of the fold shuffle; None draws a new seed at each call, so pass an int for a reproducible result. Default: `none`. -/
   randomState : Arg := .unset
   /-- Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset

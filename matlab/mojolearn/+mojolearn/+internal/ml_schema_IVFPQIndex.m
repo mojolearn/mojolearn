@@ -37,5 +37,5 @@ s.answer_values = {};
 s.method_names = {'fit', 'search'};
 s.method_info = cell(1, 2);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{2} = struct('call', 'result', 'outputs', {{'distances', 'indices'}}, 'param_names', {{'filter'}}, 'param_types', {{'array|None'}}, 'positional', {{'X', 'filter'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', 'result', 'outputs', {{'distances', 'indices'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'filter'}}, 'result_object', {cell(1, 0)}, 'nested', false, 'rich', {struct('order', {{'X', 'filter'}}, 'alias_from', {{'queries'}}, 'alias_to', {{'X'}}, 'array_names', {{'filter'}}, 'array_variadic', logical([0]), 'array_dtypes', {{{'U8'}}}, 'arrays_named', false, 'ragged', false, 'x_dtype', '', 'out_names', {{'distances', 'indices'}}, 'out_kinds', {{'array', 'array'}}, 'out_classes', {{'', ''}}, 'out_texts', {{'', ''}}, 'raw_fields', {cell(1, 0)}, 'held', {cell(1, 0)})}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end

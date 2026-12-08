@@ -3,7 +3,7 @@
 # The language-neutral conformance cases as Julia data; test/runtests.jl replays them (a case's fixture:
 # FIXTURES[case.fixture]; its construct values: case.construct).
 
-const CONFORMANCE_SCHEMA_HASH = 809197341032319730
+const CONFORMANCE_SCHEMA_HASH = 975840742493084285
 
 const FIXTURES = Dict{String,Any}(
   "shared" => (rows = 12, cols = 3, x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2),
@@ -241,6 +241,7 @@ const SKIPPED = Pair{String,String}[
   "LeaveOneGroupOut" => "spec",
   "LeavePGroupsOut" => "spec",
   "PredefinedSplit" => "spec",
+  "_IterableCV" => "spec",
   "ShuffleSplit" => "spec",
   "GroupShuffleSplit" => "spec",
   "StratifiedShuffleSplit" => "spec",
@@ -517,7 +518,7 @@ const CASES = Any[
    unknown_keyword = "TypeError: RandomForestClassifier.fit() got an unexpected keyword argument 'bogus'", labels = true, targets = 0, digest = true,
    fit_form = "xy", gpu_only = false,
    device = (param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
-   mode = nothing),
+   mode = (param = "numeric_mode", stage = "fit_xy", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
   (estimator = "RandomForestRegressor", fixture = "shared", param = "device", value = true, stage = "construct",
    text = "ValueError: device must be 'gpu', 'cpu' or None, got True",
    construct = Pair{Symbol,Any}[],
@@ -525,7 +526,7 @@ const CASES = Any[
    unknown_keyword = "TypeError: RandomForestRegressor.fit() got an unexpected keyword argument 'bogus'", labels = false, targets = 0, digest = true,
    fit_form = "xy", gpu_only = false,
    device = (param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
-   mode = nothing),
+   mode = (param = "numeric_mode", stage = "fit_xy", on_fast = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None")),
   (estimator = "OrderedRMSE", fixture = "shared", param = "border_count", value = "bogus", stage = "construct",
    text = "mojolearn: border_count must be an integer in 1..255",
    construct = Pair{Symbol,Any}[Symbol("n_estimators") => 10, Symbol("max_depth") => 3],
@@ -3998,7 +3999,13 @@ const FUNCTION_CASES = Any[
   (path = "rank_genes_groups", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: rank_genes_groups() got an unexpected keyword argument 'bogus'", refusal = (param = "corr_method", value = "holm", stage = "", text = "ValueError: rank_genes_groups: corr_method must be 'benjamini-hochberg' or 'bonferroni', got 'holm'"),
    cases = Any[
     (source = "bindings/prep_markers_native_door.mojo:104-105 (fewer than two labels)", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Float64[0.0, 1.0, 1.0, 0.0, 2.0, 1.0], 2, 3)), Symbol("groupby") => Int64[1, 1, 1]],
-      expect = Any[], refusal = "ValueError: rank_genes_groups: groupby must hold at least two different labels"),]),
+      expect = Any[], refusal = "ValueError: rank_genes_groups: groupby must hold at least two different labels"),
+    (source = "origin/main bindings/prep_rank_logreg_door.mojo:262-313 (two groups: one row, coef_[0], genes by score descending); X rows (0, 1), (0.2, 0.9), (1, 0), (0.9, 0.1) with groups 0, 0, 1, 1", values = Pair{Symbol,Any}[Symbol("method") => "logreg"], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Float64[0.0, 1.0, 0.2, 0.9, 1.0, 0.0, 0.9, 0.1], 2, 4)), Symbol("groupby") => Int64[0, 0, 1, 1]],
+      expect = Any[(name = "names", values = Float64[0.0, 1.0], tolerance = 0.0)], refusal = nothing),
+    (source = "origin/main bindings/prep_rank_logreg_door.mojo:90-92 (a reference group with method='logreg')", values = Pair{Symbol,Any}[Symbol("method") => "logreg", Symbol("reference") => 0], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Float64[0.0, 1.0, 0.2, 0.9, 1.0, 0.0, 0.9, 0.1], 2, 4)), Symbol("groupby") => Int64[0, 0, 1, 1]],
+      expect = Any[], refusal = "ValueError: rank_genes_groups: method='logreg' fits one multinomial model over the cells and takes no reference group; use reference='rest'"),
+    (source = "origin/main bindings/prep_rank_logreg_door.mojo:99-101 (pts=True with method='logreg')", values = Pair{Symbol,Any}[Symbol("method") => "logreg", Symbol("pts") => true], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Float64[0.0, 1.0, 0.2, 0.9, 1.0, 0.0, 0.9, 0.1], 2, 4)), Symbol("groupby") => Int64[0, 0, 1, 1]],
+      expect = Any[], refusal = "ValueError: rank_genes_groups: pts=True is not offered with method='logreg' (Scanpy's logreg returns no pts); use method='wilcoxon' or 't-test' for the fractions"),]),
   (path = "verify_recipe", skip = nothing, owes_case = false, twice = false, unknown_keyword = "TypeError: verify_recipe() got an unexpected keyword argument 'bogus'", refusal = (param = "recipe", value = nothing, stage = "construct", text = "TypeError: verify_recipe: recipe is a recipe's path, its JSON text or example:<name> (str)"),
    cases = Any[
     (source = "tests/custom_models/recipe_tiny.json: Ridge on 24 + 6 rows of the regression generator (NumPy's default_rng(0) stream, made in core); the call succeeds (report exit 0)", values = Pair{Symbol,Any}[Symbol("recipe") => "{\"format\": \"mojolearn.recipe.v1\", \"model\": {\"estimator\": \"Ridge\", \"params\": {\"alpha\": 1.0}}, \"seed\": null, \"fit\": {}, \"data\": {\"generator\": \"regression\", \"args\": {\"rows\": 24, \"features\": 3, \"test_rows\": 6, \"seed\": 0}}, \"outputs\": {\"digest\": true, \"parameters\": true, \"predict\": {\"method\": \"predict\", \"on\": \"test\"}, \"score\": true}}"], arrays = Pair{Symbol,Any}[],

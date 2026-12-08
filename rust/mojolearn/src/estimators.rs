@@ -191,6 +191,7 @@
 //!   GRUClassifier.load_state_dict: Rust: returns the estimator from operation PREDICT: the header has no such call
 //!   RNNRegressor.load_state_dict: Rust: returns the estimator from operation PREDICT: the header has no such call
 //!   RNNClassifier.load_state_dict: Rust: returns the estimator from operation PREDICT: the header has no such call
+//!   _IterableCV: Rust: estimator _IterableCV: '_IterableCV' is no Rust type name (the naming rule keeps a Python class name as it is: [A-Z][A-Za-z0-9]*)
 #![forbid(unsafe_code)]
 // the naming rule keeps a Python class name as it is (PCA, TSNE)
 #![allow(clippy::upper_case_acronyms)]
@@ -206,7 +207,7 @@ use crate::runtime::{
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 809197341032319730;
+pub const SCHEMA_HASH: i64 = 975840742493084285;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -318,10 +319,7 @@ impl IVFPQIndex {
 
     /// `search` of the Python class: `X` -> `F32[n,k]`. `filter` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords, `filter` by name.
-    ///
-    /// Its keywords (through [`Options::keyword`]; the core checks them):
-    /// - `filter` (array|None, default `None`): One flag per indexed row; a row flagged False is never returned.
+    /// With [`Options`]: `filter` by name.
     pub fn search_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Outputs> {
         self.inner.call_result(M_IVFPQINDEX__SEARCH.get()?, x.into(), None, Some(options))
     }
@@ -346,9 +344,9 @@ impl IVFPQIndex {
         self.inner.attribute_matrix(c"list_indices_")
     }
 
-    /// The sub-vector codebooks, shape (pq_dim, 2**pq_bits, pq_len) row-major, read as (pq_dim * 2**pq_bits, pq_len) (`[p,c]`, F32).
-    pub fn codebooks_(&self) -> Result<Matrix<f32>> {
-        self.inner.attribute_matrix(c"codebooks_")
+    /// The sub-vector codebooks, shape (pq_dim, 2**pq_bits, pq_len) (`[p,b,c]`, F32).
+    pub fn codebooks_(&self) -> Result<NdArray> {
+        self.inner.attr_array(c"codebooks_")
     }
 
     /// Each row's sub-vector codes (copied from the device at the first read after a GPU fit) (`[n,p]`, I32).
@@ -591,10 +589,7 @@ impl IVFSQIndex {
 
     /// `search` of the Python class: `X` -> `F32[n,k]`. `filter` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords, `filter` by name.
-    ///
-    /// Its keywords (through [`Options::keyword`]; the core checks them):
-    /// - `filter` (array|None, default `None`): One flag per indexed row; a row flagged False is never returned.
+    /// With [`Options`]: `filter` by name.
     pub fn search_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Outputs> {
         self.inner.call_result(M_IVFSQINDEX__SEARCH.get()?, x.into(), None, Some(options))
     }
@@ -848,10 +843,7 @@ impl IVFRaBitQIndex {
 
     /// `search` of the Python class: `X` -> `F32[n,k]`. `filter` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords, `filter` by name.
-    ///
-    /// Its keywords (through [`Options::keyword`]; the core checks them):
-    /// - `filter` (array|None, default `None`): One flag per indexed row; a row flagged False is never returned.
+    /// With [`Options`]: `filter` by name.
     pub fn search_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Outputs> {
         self.inner.call_result(M_IVFRABITQINDEX__SEARCH.get()?, x.into(), None, Some(options))
     }
@@ -1128,10 +1120,7 @@ impl CagraIndex {
 
     /// `search` of the Python class: `X` -> `F32[n,k]`. `filter` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords, `filter` by name.
-    ///
-    /// Its keywords (through [`Options::keyword`]; the core checks them):
-    /// - `filter` (array|None, default `None`): One flag per indexed row; a row flagged False is never returned.
+    /// With [`Options`]: `filter` by name.
     pub fn search_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Outputs> {
         self.inner.call_result(M_CAGRAINDEX__SEARCH.get()?, x.into(), None, Some(options))
     }
@@ -5306,9 +5295,9 @@ impl ElasticNet {
         self.inner.attribute_f64(c"intercept_")
     }
 
-    /// The number of epochs run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The number of epochs run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The number of features seen in `fit` (`scalar`, I64).
@@ -5590,9 +5579,9 @@ impl Lasso {
         self.inner.attribute_f64(c"intercept_")
     }
 
-    /// The number of epochs run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The number of epochs run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The number of features seen in `fit` (`scalar`, I64).
@@ -5808,19 +5797,19 @@ impl Cholesky {
         self.inner.attribute_matrix(c"L_")
     }
 
-    /// Matrix size (`scalar`, F64).
-    pub fn n_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_")
+    /// Matrix size (`scalar`, I64).
+    pub fn n_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_")
     }
 
-    /// LAPACK-style status: 0 for a complete factor (`scalar`, F64).
-    pub fn info_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"info_")
+    /// LAPACK-style status: 0 for a complete factor (`scalar`, I64).
+    pub fn info_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"info_")
     }
 
-    /// Panel width used by the factorization (`scalar`, F64).
-    pub fn nb_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"nb_")
+    /// Panel width used by the factorization (`scalar`, I64).
+    pub fn nb_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"nb_")
     }
 
     /// log |A + jitter * I|; refused after a failed fit (`info_` not 0) (`scalar`, F64).
@@ -6020,7 +6009,7 @@ impl CNNClassifierBuilder {
         self
     }
 
-    /// Seed of the initial weights and of the training stream; None draws a new training stream at every fit. Python default: `0`.
+    /// Seed of the initial weights and of the training stream; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Python default: `0`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -6530,7 +6519,7 @@ impl SplitConformalClassifierBuilder {
         self
     }
 
-    /// Seed of the uniform draws of include_last_label='randomized' (APS, RAPS); None draws a seed from the operating system. Python default: `None`.
+    /// Seed of the uniform draws of include_last_label='randomized' (APS, RAPS); None draws a new seed at each call, so pass an int for a reproducible result. Python default: `None`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -6790,7 +6779,7 @@ impl CrossConformalRegressorBuilder {
         self
     }
 
-    /// Seed of the fold shuffle; None draws a seed from the operating system. Python default: `None`.
+    /// Seed of the fold shuffle; None draws a new seed at each call, so pass an int for a reproducible result. Python default: `None`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -11707,12 +11696,12 @@ impl DARTClassifier {
         self.inner.call_into(M_DARTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
-    /// `decision_function` of the Python class: `X` -> `F64[n,k]`.
+    /// `decision_function` of the Python class: `X` -> `F64[n,t]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_DARTCLASSIFIER__DECISION_FUNCTION.get()?, x.into(), None)
     }
 
-    /// `decision_function` of the Python class: `X` -> `F64[n,k]`.
+    /// `decision_function` of the Python class: `X` -> `F64[n,t]`.
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
@@ -11720,9 +11709,16 @@ impl DARTClassifier {
         self.inner.call_into(M_DARTCLASSIFIER__DECISION_FUNCTION.get()?, x.into(), dst, None)
     }
 
-    /// `score` of the Python class: `X`, `y` -> one number.
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
     pub fn score<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<f64> {
         self.inner.call_scalar(M_DARTCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None)
+    }
+
+    /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
+    ///
+    /// With [`Options`]: the sample weights.
+    pub fn score_with<'a>(&self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<f64> {
+        self.inner.call_scalar(M_DARTCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
     /// Number of features seen in `fit` (`scalar`, I64).
@@ -12024,14 +12020,14 @@ impl PCA {
         self.inner.attribute_f64(c"noise_variance_")
     }
 
-    /// Number of components kept (`scalar`, F64).
-    pub fn n_components_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_components_")
+    /// Number of components kept (`scalar`, I64).
+    pub fn n_components_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_components_")
     }
 
-    /// Number of training rows (`scalar`, F64).
-    pub fn n_samples_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_samples_")
+    /// Number of training rows (`scalar`, I64).
+    pub fn n_samples_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_samples_")
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -12312,9 +12308,9 @@ impl TruncatedSVD {
         self.inner.attribute_matrix(c"singular_values_")
     }
 
-    /// Number of components (`scalar`, F64).
-    pub fn n_components_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_components_")
+    /// Number of components (`scalar`, I64).
+    pub fn n_components_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_components_")
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -13483,19 +13479,19 @@ impl QuadraticDiscriminantAnalysis {
         self.inner.attribute_matrix(c"priors_")
     }
 
-    /// Per class, the eigenvectors of its covariance (`[k,d,d]`, F32).
-    pub fn rotations_(&self) -> Result<NdArray> {
-        self.inner.attr_array(c"rotations_")
+    /// Per class, the eigenvectors of its covariance (a list of arrays) (`[d,d]`, F32).
+    pub fn rotations_(&self) -> Result<Vec<Matrix<f64>>> {
+        self.inner.attribute_list(c"rotations_")
     }
 
-    /// Per class, the variances along those eigenvectors (`[k,d]`, F32).
-    pub fn scalings_(&self) -> Result<Matrix<f32>> {
-        self.inner.attribute_matrix(c"scalings_")
+    /// Per class, the variances along those eigenvectors (a list of arrays) (`[d]`, F32).
+    pub fn scalings_(&self) -> Result<Vec<Matrix<f64>>> {
+        self.inner.attribute_list(c"scalings_")
     }
 
-    /// Per class covariance, when store_covariance=True (`[k,d,d]`, F32).
-    pub fn covariance_(&self) -> Result<NdArray> {
-        self.inner.attr_array(c"covariance_")
+    /// Per class covariance, when store_covariance=True (a list of arrays) (`[d,d]`, F32).
+    pub fn covariance_(&self) -> Result<Vec<Matrix<f64>>> {
+        self.inner.attribute_list(c"covariance_")
     }
 
     /// Number of columns seen in fit (`scalar`, I64).
@@ -14295,12 +14291,12 @@ impl AdaBoostClassifier {
         self.inner.fit_spec(M_ADABOOSTCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
-    /// `decision_function` of the Python class: `X` -> `F64[n,c]`.
+    /// `decision_function` of the Python class: `X` -> `F64[n,t]`.
     pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_ADABOOSTCLASSIFIER__DECISION_FUNCTION.get()?, x.into(), None)
     }
 
-    /// `decision_function` of the Python class: `X` -> `F64[n,c]`.
+    /// `decision_function` of the Python class: `X` -> `F64[n,t]`.
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
@@ -15098,7 +15094,7 @@ impl RandomizedSearchCVBuilder {
         self
     }
 
-    /// Seed for the sampling (Mojolearn's counter-based generator); None draws a fresh seed at each fit. Python default: `None`.
+    /// Seed for the sampling (Mojolearn's counter-based generator); None uses a fixed seed (0), so an unseeded search samples the same candidates every run (the cv splitter keeps its own seed rule). Python default: `None`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -18725,10 +18721,10 @@ impl ImportedTreeModel {
     /// Its keywords (through [`Options::keyword`]; the core checks them):
     /// - `output_margin` (bool, default `False`): Return the raw margins.
     /// - `pred_leaf` (bool, default `False`): Return each row's leaf index in every tree.
-    /// - `iteration_range` (tuple|list|None, default `None`): XGBoost's (begin, end) iteration range.
+    /// - `iteration_range` (tuple|list|None, default `None`): XGBoost's (begin, end) iteration range; (0, 0) is every iteration. Not with start_iteration / num_iteration.
     /// - `raw_score` (bool, default `False`): LightGBM's word for output_margin.
     /// - `start_iteration` (int, default `0`): LightGBM's first iteration to use.
-    /// - `num_iteration` (int|None, default `None`): Iterations to use; None (packed 0) or 0 or less uses every remaining one.
+    /// - `num_iteration` (int|None, default `None`): Iterations to use; None, or 0 or less, uses every remaining one.
     /// - `missing` (float, default `nan`): An XGBoost model's extra missing value (NaN is always missing).
     /// - `pred_contribs` (bool, default `False`): Return the exact TreeSHAP contributions (the bias last).
     /// - `pred_interactions` (bool, default `False`): Return the SHAP interaction values.
@@ -18769,7 +18765,7 @@ impl ImportedTreeModel {
         self.inner.attribute_i64(c"n_iterations_")
     }
 
-    /// Number of classes of a classifier objective (0: a regressor) (`scalar`, I64).
+    /// Number of classes, for a classifier objective only (`scalar`, I64).
     pub fn n_classes_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_classes_")
     }
@@ -19068,12 +19064,12 @@ impl ExtraTreesClassifier {
         self.inner.call_labels(M_EXTRATREESCLASSIFIER__PREDICT.get()?, x.into(), None)
     }
 
-    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
-    pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+    /// `predict_proba` of the Python class: `X` -> `F64[n,c]`.
+    pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_EXTRATREESCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
     }
 
-    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    /// `predict_proba` of the Python class: `X` -> `F64[n,c]`.
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
@@ -20653,8 +20649,8 @@ impl ARIMA {
         self.inner.attribute_matrix(c"x0_")
     }
 
-    /// Log-likelihood at the fitted parameters (float64 in Python; stored as float32 words: FINDING) (`[s]`, F32).
-    pub fn llf_(&self) -> Result<Matrix<f32>> {
+    /// Log-likelihood at the fitted parameters (`[s]`, F64).
+    pub fn llf_(&self) -> Result<Matrix<f64>> {
         self.inner.attribute_matrix(c"llf_")
     }
 
@@ -20678,24 +20674,24 @@ impl ARIMA {
         self.inner.attribute_matrix(c"bic_")
     }
 
-    /// Number of exogenous regressors (0 without exog) (`scalar`, F64).
-    pub fn n_exog_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_exog_")
+    /// Number of exogenous regressors (0 without exog) (`scalar`, I64).
+    pub fn n_exog_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_exog_")
     }
 
-    /// Number of observations of the fitted y (`scalar`, F64).
-    pub fn n_obs_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_obs_")
+    /// Number of observations of the fitted y (`scalar`, I64).
+    pub fn n_obs_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_obs_")
     }
 
-    /// Number of series of the fitted y (`scalar`, F64).
-    pub fn batch_size_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"batch_size_")
+    /// Number of series of the fitted y (`scalar`, I64).
+    pub fn batch_size_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"batch_size_")
     }
 
-    /// N, the parameter count per series (`scalar`, F64).
-    pub fn complexity_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"complexity_")
+    /// N, the parameter count per series (`scalar`, I64).
+    pub fn complexity_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"complexity_")
     }
 
     /// The objective at the optimum, per series (`[s]`, F32).
@@ -24589,6 +24585,12 @@ impl RandomForestClassifierBuilder {
         self
     }
 
+    /// Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`).
+    pub fn numeric_mode(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"numeric_mode", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
     /// words).
     pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
@@ -24986,6 +24988,12 @@ impl RandomForestRegressorBuilder {
     /// How `predict` reduces over trees. Python default: `'auto'`.
     pub fn inference_engine(mut self, value: &str) -> Self {
         self.params.put_static(c"inference_engine", Value::Text(value.to_owned()));
+        self
+    }
+
+    /// Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`).
+    pub fn numeric_mode(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"numeric_mode", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         self
     }
 
@@ -25611,12 +25619,12 @@ impl GradientBoosting {
         self.inner.fit_spec(M_GRADIENTBOOSTING__FIT.get()?, x.into(), Some(y.into()), Some(options))
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,k]`.
+    /// `predict` of the Python class: `X` -> `F32[n,t]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_GRADIENTBOOSTING__PREDICT.get()?, x.into(), None)
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,k]`.
+    /// `predict` of the Python class: `X` -> `F32[n,t]`.
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
@@ -25665,8 +25673,8 @@ impl GradientBoosting {
         self.inner.attribute_i64(c"n_features_in_")
     }
 
-    /// The impurity-based feature importances of the fitted model (`[d]`, F32).
-    pub fn feature_importances_(&self) -> Result<Matrix<f32>> {
+    /// The impurity-based feature importances of the fitted model (`[d]`, F64).
+    pub fn feature_importances_(&self) -> Result<Matrix<f64>> {
         self.inner.attribute_matrix(c"feature_importances_")
     }
 
@@ -25675,14 +25683,14 @@ impl GradientBoosting {
         self.inner.attribute_f64(c"bias_")
     }
 
-    /// Index of the lowest test_loss_curve_ entry; None for a loaded model whose file holds none (`scalar`, F64).
-    pub fn best_iteration_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"best_iteration_")
+    /// Index of the lowest test_loss_curve_ entry; None for a loaded model whose file holds none (`scalar`, I64).
+    pub fn best_iteration_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"best_iteration_")
     }
 
-    /// Whether the detector stopped before n_estimators (`scalar`, F64).
-    pub fn stopped_early_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"stopped_early_")
+    /// Whether the detector stopped before n_estimators (`scalar`, BOOL).
+    pub fn stopped_early_(&self) -> Result<bool> {
+        self.inner.attribute_bool(c"stopped_early_")
     }
 
     /// The learning rate the fit used (`scalar`, F64).
@@ -26194,19 +26202,19 @@ impl GradientBoostingClassifier {
         self.inner.attribute_labels(c"classes_")
     }
 
-    /// The impurity-based feature importances of the fitted model (`[d]`, F32).
-    pub fn feature_importances_(&self) -> Result<Matrix<f32>> {
+    /// The impurity-based feature importances of the fitted model (`[d]`, F64).
+    pub fn feature_importances_(&self) -> Result<Matrix<f64>> {
         self.inner.attribute_matrix(c"feature_importances_")
     }
 
-    /// As on GradientBoosting (`scalar`, F64).
-    pub fn best_iteration_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"best_iteration_")
+    /// As on GradientBoosting (`scalar`, I64).
+    pub fn best_iteration_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"best_iteration_")
     }
 
-    /// As on GradientBoosting (`scalar`, F64).
-    pub fn stopped_early_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"stopped_early_")
+    /// As on GradientBoosting (`scalar`, BOOL).
+    pub fn stopped_early_(&self) -> Result<bool> {
+        self.inner.attribute_bool(c"stopped_early_")
     }
 
     /// As on GradientBoosting (`scalar`, F64).
@@ -26688,19 +26696,19 @@ impl GradientBoostingRegressor {
         self.inner.attribute_i64(c"n_features_in_")
     }
 
-    /// The impurity-based feature importances of the fitted model (`[d]`, F32).
-    pub fn feature_importances_(&self) -> Result<Matrix<f32>> {
+    /// The impurity-based feature importances of the fitted model (`[d]`, F64).
+    pub fn feature_importances_(&self) -> Result<Matrix<f64>> {
         self.inner.attribute_matrix(c"feature_importances_")
     }
 
-    /// As on GradientBoosting (`scalar`, F64).
-    pub fn best_iteration_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"best_iteration_")
+    /// As on GradientBoosting (`scalar`, I64).
+    pub fn best_iteration_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"best_iteration_")
     }
 
-    /// As on GradientBoosting (`scalar`, F64).
-    pub fn stopped_early_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"stopped_early_")
+    /// As on GradientBoosting (`scalar`, BOOL).
+    pub fn stopped_early_(&self) -> Result<bool> {
+        self.inner.attribute_bool(c"stopped_early_")
     }
 
     /// As on GradientBoosting (`scalar`, F64).
@@ -26999,8 +27007,8 @@ impl OrderedRMSE {
         self.inner.attribute_i64(c"n_features_in_")
     }
 
-    /// The impurity-based feature importances of the fitted model (`[d]`, F32).
-    pub fn feature_importances_(&self) -> Result<Matrix<f32>> {
+    /// The impurity-based feature importances of the fitted model (`[d]`, F64).
+    pub fn feature_importances_(&self) -> Result<Matrix<f64>> {
         self.inner.attribute_matrix(c"feature_importances_")
     }
 
@@ -27009,9 +27017,9 @@ impl OrderedRMSE {
         self.inner.attribute_f64(c"bias_")
     }
 
-    /// Always False: an ordered fit runs every tree (`scalar`, F64).
-    pub fn stopped_early_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"stopped_early_")
+    /// Always False: an ordered fit runs every tree (`scalar`, BOOL).
+    pub fn stopped_early_(&self) -> Result<bool> {
+        self.inner.attribute_bool(c"stopped_early_")
     }
 
     /// None: an ordered fit tracks no best iteration (`scalar`, F64).
@@ -27318,8 +27326,8 @@ impl ExperimentalTwoLevelFeatureFreq {
         self.inner.attribute_i64(c"n_features_in_")
     }
 
-    /// The impurity-based feature importances of the fitted model (`[d]`, F32).
-    pub fn feature_importances_(&self) -> Result<Matrix<f32>> {
+    /// The impurity-based feature importances of the fitted model (`[d]`, F64).
+    pub fn feature_importances_(&self) -> Result<Matrix<f64>> {
         self.inner.attribute_matrix(c"feature_importances_")
     }
 
@@ -27328,14 +27336,14 @@ impl ExperimentalTwoLevelFeatureFreq {
         self.inner.attribute_f64(c"bias_")
     }
 
-    /// Always 0: the model is one tree (`scalar`, F64).
-    pub fn best_iteration_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"best_iteration_")
+    /// Always 0: the model is one tree (`scalar`, I64).
+    pub fn best_iteration_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"best_iteration_")
     }
 
-    /// Always False (`scalar`, F64).
-    pub fn stopped_early_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"stopped_early_")
+    /// Always False (`scalar`, BOOL).
+    pub fn stopped_early_(&self) -> Result<bool> {
+        self.inner.attribute_bool(c"stopped_early_")
     }
 
     /// None for this class (`scalar`, text).
@@ -27583,12 +27591,12 @@ impl HostGBDT {
         HostGBDTBuilder::default()
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,k]`.
+    /// `predict` of the Python class: `X` -> `F32[n,t]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_HOSTGBDT__PREDICT.get()?, x.into(), None)
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n,k]`.
+    /// `predict` of the Python class: `X` -> `F32[n,t]`.
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
@@ -27614,14 +27622,14 @@ impl HostGBDT {
         self.inner.attribute_i64(c"n_features_in_")
     }
 
-    /// Number of raw outputs per row (`scalar`, F64).
-    pub fn approx_dim_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"approx_dim_")
+    /// Number of raw outputs per row (`scalar`, I64).
+    pub fn approx_dim_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"approx_dim_")
     }
 
-    /// Number of classes (0: None, a regression model) (`scalar`, F64).
-    pub fn n_classes_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_classes_")
+    /// Number of classes; None for a regression model (`scalar`, I64).
+    pub fn n_classes_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_classes_")
     }
 
     /// The starting constant (`scalar`, F64).
@@ -27634,8 +27642,8 @@ impl HostGBDT {
         self.inner.attribute_text(c"model_")
     }
 
-    /// The impurity-based feature importances of the saved model (`[d]`, F32).
-    pub fn feature_importances_(&self) -> Result<Matrix<f32>> {
+    /// The impurity-based feature importances of the saved model (`[d]`, F64).
+    pub fn feature_importances_(&self) -> Result<Matrix<f64>> {
         self.inner.attribute_matrix(c"feature_importances_")
     }
 
@@ -32987,12 +32995,12 @@ impl IsolationForest {
         self.inner.fit_spec(M_ISOLATIONFOREST__FIT.get()?, x.into(), None, None)
     }
 
-    /// `score_samples` of the Python class: `X` -> `F32[n]`.
-    pub fn score_samples<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+    /// `score_samples` of the Python class: `X` -> `F64[n]`.
+    pub fn score_samples<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_ISOLATIONFOREST__SCORE_SAMPLES.get()?, x.into(), None)
     }
 
-    /// `score_samples` of the Python class: `X` -> `F32[n]`.
+    /// `score_samples` of the Python class: `X` -> `F64[n]`.
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
@@ -33000,12 +33008,12 @@ impl IsolationForest {
         self.inner.call_into(M_ISOLATIONFOREST__SCORE_SAMPLES.get()?, x.into(), dst, None)
     }
 
-    /// `decision_function` of the Python class: `X` -> `F32[n]`.
-    pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+    /// `decision_function` of the Python class: `X` -> `F64[n]`.
+    pub fn decision_function<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f64>> {
         self.inner.call_rows(M_ISOLATIONFOREST__DECISION_FUNCTION.get()?, x.into(), None)
     }
 
-    /// `decision_function` of the Python class: `X` -> `F32[n]`.
+    /// `decision_function` of the Python class: `X` -> `F64[n]`.
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
@@ -33036,9 +33044,9 @@ impl IsolationForest {
         self.inner.attribute_f64(c"offset_")
     }
 
-    /// The resolved per-tree subsample size (`scalar`, F64).
-    pub fn max_samples_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"max_samples_")
+    /// The resolved per-tree subsample size (an int, as origin/main's max_samples_) (`scalar`, I64).
+    pub fn max_samples_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"max_samples_")
     }
 
     /// Number of features seen in `fit` (`scalar`, I64).
@@ -35549,19 +35557,19 @@ impl LinearSVC {
         self.inner.attribute_matrix(c"intercept_")
     }
 
-    /// The largest iteration count over the machines (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The largest iteration count over the machines (`[1]`, I64).
+    pub fn n_iter_(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"n_iter_")
     }
 
-    /// The final objective value (of the first machine when there are more than two classes) (`scalar`, F64).
-    pub fn objective_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"objective_")
+    /// The final objective value of each machine (one for two classes, one per class for more) (`[t]`, F64).
+    pub fn objective_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"objective_")
     }
 
-    /// The solver's return code (of the first machine when there are more than two classes) (`scalar`, F64).
-    pub fn retcode_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"retcode_")
+    /// The solver's return code of each machine, as on `LogisticRegression` (`[t]`, I64).
+    pub fn retcode_(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"retcode_")
     }
 
     /// The sorted class labels (`[c]`, labels).
@@ -35822,9 +35830,9 @@ impl LinearSVR {
         self.inner.attribute_f64(c"intercept_")
     }
 
-    /// The number of solver iterations run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The number of solver iterations run (`[1]`, I64).
+    pub fn n_iter_(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"n_iter_")
     }
 
     /// The final value of the minimized objective (`scalar`, F64).
@@ -35832,9 +35840,9 @@ impl LinearSVR {
         self.inner.attribute_f64(c"objective_")
     }
 
-    /// The solver's return code, as on `LogisticRegression` (`scalar`, F64).
-    pub fn retcode_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"retcode_")
+    /// The solver's return code, as on `LogisticRegression` (`scalar`, I64).
+    pub fn retcode_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"retcode_")
     }
 
     /// The number of features seen in `fit` (`scalar`, I64).
@@ -36072,7 +36080,7 @@ impl ByteLanguageModelConfig {
         self.inner.attribute_text(c"parameter_names")
     }
 
-    /// Start offset of every parameter tensor in the flat parameter vector (the total is n_total) (`[t]`, I64).
+    /// Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values) (`[t]`, I64).
     pub fn offsets(&self) -> Result<Matrix<i64>> {
         self.inner.attribute_matrix(c"offsets")
     }
@@ -36307,7 +36315,7 @@ impl LanguageModelConfig {
         self.inner.attribute_text(c"parameter_names")
     }
 
-    /// Start offset of every parameter tensor in the flat parameter vector (the total is n_total) (`[t]`, I64).
+    /// Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values) (`[t]`, I64).
     pub fn offsets(&self) -> Result<Matrix<i64>> {
         self.inner.attribute_matrix(c"offsets")
     }
@@ -41446,9 +41454,9 @@ impl LogisticRegression {
         self.inner.attribute_matrix(c"intercept_")
     }
 
-    /// The number of solver iterations run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The number of solver iterations run (`[1]`, I64).
+    pub fn n_iter_(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"n_iter_")
     }
 
     /// The final value of the minimized objective (`scalar`, F64).
@@ -41456,9 +41464,9 @@ impl LogisticRegression {
         self.inner.attribute_f64(c"objective_")
     }
 
-    /// The solver's return code: 0 converged, 1 numeric error, 2 line search failed, 3 maximum iterations reached, 4 invalid arguments (`scalar`, F64).
-    pub fn retcode_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"retcode_")
+    /// The solver's return code: 0 converged, 1 numeric error, 2 line search failed, 3 maximum iterations reached, 4 invalid arguments (`scalar`, I64).
+    pub fn retcode_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"retcode_")
     }
 
     /// The sorted class labels (`[c]`, labels).
@@ -41741,14 +41749,14 @@ impl QNRegressor {
         self.inner.attribute_matrix(c"coef_")
     }
 
-    /// The fitted intercept; 0.0 when `fit_intercept` is False (`scalar`, F32).
+    /// The fitted intercept; 0.0 when `fit_intercept` is False (`scalar`, F64).
     pub fn intercept_(&self) -> Result<f64> {
         self.inner.attribute_f64(c"intercept_")
     }
 
-    /// The number of solver iterations run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The number of solver iterations run (`[1]`, I64).
+    pub fn n_iter_(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"n_iter_")
     }
 
     /// The final value of the minimized objective (`scalar`, F64).
@@ -41756,9 +41764,9 @@ impl QNRegressor {
         self.inner.attribute_f64(c"objective_")
     }
 
-    /// The solver's return code, as on `LogisticRegression` (0 means converged) (`scalar`, F64).
-    pub fn retcode_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"retcode_")
+    /// The solver's return code, as on `LogisticRegression` (0 means converged) (`scalar`, I64).
+    pub fn retcode_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"retcode_")
     }
 
     /// The number of features seen in `fit` (`scalar`, I64).
@@ -44571,7 +44579,7 @@ impl MLPRegressorBuilder {
         self
     }
 
-    /// Seed of the weight initialization and the shuffle. Python default: `None`.
+    /// Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Python default: `None`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -44722,9 +44730,9 @@ impl MLPRegressor {
         self.inner.call_scalar(M_MLPREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
-    /// Number of epochs run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// Number of epochs run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// Loss of the last epoch (`scalar`, F64).
@@ -44737,9 +44745,9 @@ impl MLPRegressor {
         self.inner.attribute_f64(c"best_loss_")
     }
 
-    /// Number of training samples seen (`scalar`, F64).
-    pub fn t_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"t_")
+    /// Number of training samples seen (`scalar`, I64).
+    pub fn t_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"t_")
     }
 
     /// Loss of every epoch (`[i]`, F32).
@@ -44948,7 +44956,7 @@ impl MLPClassifierBuilder {
         self
     }
 
-    /// Seed of the weight initialization and the shuffle. Python default: `None`.
+    /// Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Python default: `None`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -45117,9 +45125,9 @@ impl MLPClassifier {
         self.inner.attribute_labels(c"classes_")
     }
 
-    /// Number of epochs run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// Number of epochs run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// Loss of the last epoch (`scalar`, F64).
@@ -45132,9 +45140,9 @@ impl MLPClassifier {
         self.inner.attribute_f64(c"best_loss_")
     }
 
-    /// Number of training samples seen (`scalar`, F64).
-    pub fn t_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"t_")
+    /// Number of training samples seen (`scalar`, I64).
+    pub fn t_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"t_")
     }
 
     /// Loss of every epoch (`[i]`, F32).
@@ -48461,10 +48469,7 @@ impl IVFIndex {
 
     /// `search` of the Python class: `X` -> `F32[n,k]`. `filter` by name in [`Options`].
     ///
-    /// With [`Options`]: the method's keywords, `filter` by name.
-    ///
-    /// Its keywords (through [`Options::keyword`]; the core checks them):
-    /// - `filter` (array|None, default `None`): One flag per indexed row; a row flagged False is never scored.
+    /// With [`Options`]: `filter` by name.
     pub fn search_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Outputs> {
         self.inner.call_result(M_IVFINDEX__SEARCH.get()?, x.into(), None, Some(options))
     }
@@ -51057,7 +51062,7 @@ impl Conv2dBuilder {
         self
     }
 
-    /// Seed of the initial weights; None draws one. Python default: `0`.
+    /// Seed of the initial weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Python default: `0`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -51248,6 +51253,31 @@ impl Conv2d {
         self.inner.attribute_f64(c"groups")
     }
 
+    /// The window as a pair (height, width) (`[2]`, I64).
+    pub fn kernel_size(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"kernel_size")
+    }
+
+    /// The step between windows as a pair (`[2]`, I64).
+    pub fn stride(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"stride")
+    }
+
+    /// The spacing between kernel taps as a pair (`[2]`, I64).
+    pub fn dilation(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"dilation")
+    }
+
+    /// The padding as a pair (height, width) when given as sizes; 'same' or 'valid' as given (`[2]`, I64).
+    pub fn padding(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"padding")
+    }
+
+    /// Whether the layer adds a learned bias (`scalar`, BOOL).
+    pub fn bias(&self) -> Result<bool> {
+        self.inner.attribute_bool(c"bias")
+    }
+
     /// Features of the rows fit saw (`scalar`, F64).
     pub fn n_features_in_(&self) -> Result<f64> {
         self.inner.attribute_f64(c"n_features_in_")
@@ -51413,7 +51443,7 @@ impl Conv1dBuilder {
         self
     }
 
-    /// Seed of the initial weights; None draws one. Python default: `0`.
+    /// Seed of the initial weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Python default: `0`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -51607,6 +51637,31 @@ impl Conv1d {
     /// Channel groups (`scalar`, F64).
     pub fn groups(&self) -> Result<f64> {
         self.inner.attribute_f64(c"groups")
+    }
+
+    /// The window as the pair (1, length) (`[2]`, I64).
+    pub fn kernel_size(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"kernel_size")
+    }
+
+    /// The step between windows as the pair (1, step) (`[2]`, I64).
+    pub fn stride(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"stride")
+    }
+
+    /// The spacing between kernel taps as the pair (1, spacing) (`[2]`, I64).
+    pub fn dilation(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"dilation")
+    }
+
+    /// The padding as the pair (0, length) when given as sizes; 'same' or 'valid' as given (`[2]`, I64).
+    pub fn padding(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"padding")
+    }
+
+    /// Whether the layer adds a learned bias (`scalar`, BOOL).
+    pub fn bias(&self) -> Result<bool> {
+        self.inner.attribute_bool(c"bias")
     }
 
     /// Features of the rows fit saw (`scalar`, F64).
@@ -51844,6 +51899,26 @@ impl MaxPool2d {
         self.inner.attribute_matrix(c"indices_")
     }
 
+    /// The window as a pair (height, width) (`[2]`, I64).
+    pub fn kernel_size(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"kernel_size")
+    }
+
+    /// The step between windows as a pair (kernel_size when None was given) (`[2]`, I64).
+    pub fn stride(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"stride")
+    }
+
+    /// The padding as a pair (`[2]`, I64).
+    pub fn padding(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"padding")
+    }
+
+    /// The spacing between window taps as a pair (`[2]`, I64).
+    pub fn dilation(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"dilation")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
     pub fn digest(&self) -> Result<String> {
@@ -52067,6 +52142,26 @@ impl AvgPool2d {
         let arrays_: [Option<ArrayRef<'_>>; 2] = [Some(x), y];
         self.inner.call_admit(M_AVGPOOL2D__FIT.get()?, &arrays_, None, &["self"], Some(options))?;
         Ok(())
+    }
+
+    /// The window as a pair (height, width) (`[2]`, I64).
+    pub fn kernel_size(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"kernel_size")
+    }
+
+    /// The step between windows as a pair (kernel_size when None was given) (`[2]`, I64).
+    pub fn stride(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"stride")
+    }
+
+    /// The padding as a pair (`[2]`, I64).
+    pub fn padding(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"padding")
+    }
+
+    /// The spacing between window taps as a pair (1, 1) (`[2]`, I64).
+    pub fn dilation(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"dilation")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -52293,6 +52388,26 @@ impl MaxPool1d {
         self.inner.attribute_matrix(c"indices_")
     }
 
+    /// The window as the pair (1, length) (`[2]`, I64).
+    pub fn kernel_size(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"kernel_size")
+    }
+
+    /// The step between windows as the pair (1, step) (`[2]`, I64).
+    pub fn stride(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"stride")
+    }
+
+    /// The padding as the pair (0, length) (`[2]`, I64).
+    pub fn padding(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"padding")
+    }
+
+    /// The spacing between window taps as the pair (1, spacing) (`[2]`, I64).
+    pub fn dilation(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"dilation")
+    }
+
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
     pub fn digest(&self) -> Result<String> {
@@ -52510,6 +52625,26 @@ impl AvgPool1d {
         let arrays_: [Option<ArrayRef<'_>>; 2] = [Some(x), y];
         self.inner.call_admit(M_AVGPOOL1D__FIT.get()?, &arrays_, None, &["self"], Some(options))?;
         Ok(())
+    }
+
+    /// The window as the pair (1, length) (`[2]`, I64).
+    pub fn kernel_size(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"kernel_size")
+    }
+
+    /// The step between windows as the pair (1, step) (`[2]`, I64).
+    pub fn stride(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"stride")
+    }
+
+    /// The padding as the pair (0, length) (`[2]`, I64).
+    pub fn padding(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"padding")
+    }
+
+    /// The spacing between window taps as a pair (1, 1) (`[2]`, I64).
+    pub fn dilation(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"dilation")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -54578,7 +54713,7 @@ impl GCNConvBuilder {
         self
     }
 
-    /// Seed of the Glorot-uniform weight; None draws one from the OS. Python default: `0`.
+    /// Seed of the Glorot-uniform weight; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Python default: `0`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -54709,19 +54844,19 @@ impl GCNConv {
         self.inner.attribute_matrix(c"grad_bias_")
     }
 
-    /// Features per input node (`scalar`, F64).
-    pub fn in_channels(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"in_channels")
+    /// Features per input node (`scalar`, I64).
+    pub fn in_channels(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"in_channels")
     }
 
-    /// Features per output node (`scalar`, F64).
-    pub fn out_channels(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"out_channels")
+    /// Features per output node (`scalar`, I64).
+    pub fn out_channels(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"out_channels")
     }
 
-    /// Whether the graph is keyed by identity only (`scalar`, F64).
-    pub fn cached(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"cached")
+    /// Whether the graph is keyed by identity only (`scalar`, BOOL).
+    pub fn cached(&self) -> Result<bool> {
+        self.inner.attribute_bool(c"cached")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -54872,7 +55007,7 @@ impl SAGEConvBuilder {
         self
     }
 
-    /// Seed of the weights; None draws one from the OS. Python default: `0`.
+    /// Seed of the weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Python default: `0`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -55009,19 +55144,19 @@ impl SAGEConv {
 
     // LEFT: SAGEConv.lin.grad_bias_: SAGEConv.lin.grad_bias_: 'lin.grad_bias_' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
 
-    /// Features per input node (`scalar`, F64).
-    pub fn in_channels(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"in_channels")
+    /// Features per input node (`scalar`, I64).
+    pub fn in_channels(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"in_channels")
     }
 
-    /// Features per output node (`scalar`, F64).
-    pub fn out_channels(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"out_channels")
+    /// Features per output node (`scalar`, I64).
+    pub fn out_channels(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"out_channels")
     }
 
-    /// Whether the graph is keyed by identity only (`scalar`, F64).
-    pub fn cached(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"cached")
+    /// Whether the graph is keyed by identity only (`scalar`, BOOL).
+    pub fn cached(&self) -> Result<bool> {
+        self.inner.attribute_bool(c"cached")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -55166,7 +55301,7 @@ impl MoEBlockBuilder {
         self
     }
 
-    /// Seed of the N(0, 0.02**2) weight initialization; None draws one from the OS. Python default: `0`.
+    /// Seed of the N(0, 0.02**2) weight initialization; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Python default: `0`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -55310,24 +55445,24 @@ impl MoEBlock {
         self.inner.attr_array(c"down_proj_grad_")
     }
 
-    /// hidden_size (`scalar`, F64).
-    pub fn d(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"D")
+    /// hidden_size (`scalar`, I64).
+    pub fn d(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"D")
     }
 
-    /// intermediate_size (`scalar`, F64).
-    pub fn f(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"F")
+    /// intermediate_size (`scalar`, I64).
+    pub fn f(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"F")
     }
 
-    /// num_experts (`scalar`, F64).
-    pub fn e(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"E")
+    /// num_experts (`scalar`, I64).
+    pub fn e(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"E")
     }
 
-    /// top_k (`scalar`, F64).
-    pub fn k(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"k")
+    /// top_k (`scalar`, I64).
+    pub fn k(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"k")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -55562,19 +55697,19 @@ impl Embedding {
         self.inner.attribute_matrix(c"weight")
     }
 
-    /// Number of rows V (`scalar`, F64).
-    pub fn num_embeddings(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"num_embeddings")
+    /// Number of rows V (`scalar`, I64).
+    pub fn num_embeddings(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"num_embeddings")
     }
 
-    /// Row width d (`scalar`, F64).
-    pub fn embedding_dim(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"embedding_dim")
+    /// Row width d (`scalar`, I64).
+    pub fn embedding_dim(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"embedding_dim")
     }
 
-    /// The padding row (normalized to [0, V)); -1 for None (`scalar`, F64).
-    pub fn padding_idx(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"padding_idx")
+    /// The padding row, normalized to [0, V); None when no padding row is set (`scalar`, I64).
+    pub fn padding_idx(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"padding_idx")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -56625,6 +56760,7 @@ impl LayerNormBuilder {
 }
 
 static M_LAYERNORM__FORWARD: MethodCell = MethodCell::new(c"LayerNorm", c"forward");
+static M_LAYERNORM__CALL: MethodCell = MethodCell::new(c"LayerNorm", c"call");
 static M_LAYERNORM__BACKWARD: MethodCell = MethodCell::new(c"LayerNorm", c"backward");
 static M_LAYERNORM__TO_DEVICE: MethodCell = MethodCell::new(c"LayerNorm", c"to_device");
 static M_LAYERNORM__FORWARD_TENSOR: MethodCell = MethodCell::new(c"LayerNorm", c"forward_tensor");
@@ -56647,6 +56783,19 @@ impl LayerNorm {
     /// allocation.
     pub fn forward_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
         self.inner.call_into(M_LAYERNORM__FORWARD.get()?, x.into(), dst, None)
+    }
+
+    /// `__call__` of the Python class: `X` -> `F32[n,d]`.
+    pub fn call<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_LAYERNORM__CALL.get()?, x.into(), None)
+    }
+
+    /// `__call__` of the Python class: `X` -> `F32[n,d]`.
+    ///
+    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
+    /// allocation.
+    pub fn call_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
+        self.inner.call_into(M_LAYERNORM__CALL.get()?, x.into(), dst, None)
     }
 
     /// `backward` of the Python class: `X` -> `F32[n,d]`.
@@ -63566,8 +63715,8 @@ impl Sequential {
     }
 
     /// Sorted class labels (cross_entropy, nll, bce_with_logits and multi_margin only) (`[c]`, F64).
-    pub fn classes_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"classes_")
+    pub fn classes_(&self) -> Result<Option<FunctionOutput>> {
+        self.inner.attr_stored(c"classes_")
     }
 
     /// The epochs the last fit ran and the milliseconds of its epoch loop (`[2]`, F64).
@@ -66414,6 +66563,21 @@ static M_IMPORTEDPROGRAM__RUN: MethodCell = MethodCell::new(c"ImportedProgram", 
 static M_IMPORTEDPROGRAM__SAVE: MethodCell = MethodCell::new(c"ImportedProgram", c"save");
 static M_IMPORTEDPROGRAM__FREE: MethodCell = MethodCell::new(c"ImportedProgram", c"free");
 static M_IMPORTEDPROGRAM__IO: MethodCell = MethodCell::new(c"ImportedProgram", c"io");
+static M_IMPORTEDPROGRAM__INSPECT: MethodCell = MethodCell::new(c"ImportedProgram", c"inspect");
+static M_IMPORTEDPROGRAM__PROFILE: MethodCell = MethodCell::new(c"ImportedProgram", c"profile");
+static M_IMPORTEDPROGRAM__RUN_IF: MethodCell = MethodCell::new(c"ImportedProgram", c"run_if");
+static M_IMPORTEDPROGRAM__RUN_DYNAMIC: MethodCell = MethodCell::new(c"ImportedProgram", c"run_dynamic");
+static M_IMPORTEDPROGRAM__VJP_IF: MethodCell = MethodCell::new(c"ImportedProgram", c"vjp_if");
+static M_IMPORTEDPROGRAM__VJP_WHILE: MethodCell = MethodCell::new(c"ImportedProgram", c"vjp_while");
+static M_IMPORTEDPROGRAM__WHILE_LOOP: MethodCell = MethodCell::new(c"ImportedProgram", c"while_loop");
+static M_IMPORTEDPROGRAM__DECODE: MethodCell = MethodCell::new(c"ImportedProgram", c"decode");
+static M_IMPORTEDPROGRAM__FIT: MethodCell = MethodCell::new(c"ImportedProgram", c"fit");
+static M_IMPORTEDPROGRAM__FIT_IF: MethodCell = MethodCell::new(c"ImportedProgram", c"fit_if");
+static M_IMPORTEDPROGRAM__PARTITION: MethodCell = MethodCell::new(c"ImportedProgram", c"partition");
+static M_IMPORTEDPROGRAM__DISTRIBUTE: MethodCell = MethodCell::new(c"ImportedProgram", c"distribute");
+static M_IMPORTEDPROGRAM__SAVE_CONTROL: MethodCell = MethodCell::new(c"ImportedProgram", c"save_control");
+static M_IMPORTEDPROGRAM__SAVE_TRAINING: MethodCell = MethodCell::new(c"ImportedProgram", c"save_training");
+static M_IMPORTEDPROGRAM__DESCRIBE: MethodCell = MethodCell::new(c"ImportedProgram", c"describe");
 
 impl ImportedProgram {
     /// A builder with every parameter at the Python class's default.
@@ -66448,6 +66612,146 @@ impl ImportedProgram {
     fn io(&self, options: &Options<'_>) -> Result<Outputs> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         Ok(self.inner.call_admit(M_IMPORTEDPROGRAM__IO.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// `inspect` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn inspect(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_IMPORTEDPROGRAM__INSPECT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// `profile` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn profile(&self, arrays: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(arrays.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_IMPORTEDPROGRAM__PROFILE.get()?, &arrays_, None, &["data", "data"], Some(options))?.outputs)
+    }
+
+    /// `run_if` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn run_if(&self, arrays: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(arrays.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_IMPORTEDPROGRAM__RUN_IF.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// `run_dynamic` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn run_dynamic(&self, arrays: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(arrays.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_IMPORTEDPROGRAM__RUN_DYNAMIC.get()?, &arrays_, None, &["data", "data"], Some(options))?.outputs)
+    }
+
+    /// `vjp_if` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn vjp_if(&self, arrays: &[ArrayRef<'_>], options: &Options<'_>) -> Result<AdmitResult> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(arrays.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_IMPORTEDPROGRAM__VJP_IF.get()?, &arrays_, None, &["data", "data", "data", "int", "int"], Some(options))
+    }
+
+    /// `vjp_while` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn vjp_while(&self, arrays: &[ArrayRef<'_>], options: &Options<'_>) -> Result<AdmitResult> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(arrays.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_IMPORTEDPROGRAM__VJP_WHILE.get()?, &arrays_, None, &["data", "data", "data", "int", "int"], Some(options))
+    }
+
+    /// `while_loop` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn while_loop(&self, arrays: &[ArrayRef<'_>], options: &Options<'_>) -> Result<AdmitResult> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(arrays.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_IMPORTEDPROGRAM__WHILE_LOOP.get()?, &arrays_, None, &["data", "int", "int"], Some(options))
+    }
+
+    /// `decode` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn decode(&self, arrays: &[ArrayRef<'_>], options: &Options<'_>) -> Result<AdmitResult> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(arrays.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_IMPORTEDPROGRAM__DECODE.get()?, &arrays_, None, &["data", "data", "int"], Some(options))
+    }
+
+    /// `fit` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn fit(&self, arrays: &[ArrayRef<'_>], options: &Options<'_>) -> Result<AdmitResult> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(arrays.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_IMPORTEDPROGRAM__FIT.get()?, &arrays_, None, &["self", "data", "int"], Some(options))
+    }
+
+    /// `fit_if` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn fit_if(&self, arrays: &[ArrayRef<'_>], options: &Options<'_>) -> Result<AdmitResult> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(arrays.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_IMPORTEDPROGRAM__FIT_IF.get()?, &arrays_, None, &["self", "data", "int"], Some(options))
+    }
+
+    /// `partition` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn partition(&self, options: &Options<'_>) -> Result<PartitionedProgram> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(PartitionedProgram { inner: self.inner.call_admit(M_IMPORTEDPROGRAM__PARTITION.get()?, &arrays_, None, &["state"], Some(options))?.take_state(0)? })
+    }
+
+    /// `distribute` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn distribute(&self, options: &Options<'_>) -> Result<DistributedProgram> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(DistributedProgram { inner: self.inner.call_admit(M_IMPORTEDPROGRAM__DISTRIBUTE.get()?, &arrays_, None, &["state"], Some(options))?.take_state(0)? })
+    }
+
+    /// `save_control` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn save_control(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_IMPORTEDPROGRAM__SAVE_CONTROL.get()?, &arrays_, None, &["int"], Some(options))?.word(0)
+    }
+
+    /// `save_training` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn save_training(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_IMPORTEDPROGRAM__SAVE_TRAINING.get()?, &arrays_, None, &["int"], Some(options))?.word(0)
+    }
+
+    #[allow(dead_code)]
+    /// `describe` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    fn describe(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_IMPORTEDPROGRAM__DESCRIBE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// The per-epoch losses of the last fit (`[n]`, F64).
+    pub fn loss_curve_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"loss_curve_")
+    }
+
+    /// The epochs the last fit ran (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -67692,12 +67996,12 @@ impl ParallelQueries {
         ParallelQueriesBuilder::default()
     }
 
-    /// `query` of the Python class: `X` -> its named outputs ([`Outputs`]: `distances`, `indices`, `indptr`, `values`).
-    pub fn query<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
-        self.inner.call_result(M_PARALLELQUERIES__QUERY.get()?, x.into(), None, None)
+    /// `query` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `distances`, `indices`, `indptr`, `values`).
+    pub fn query<'a>(&self, x: Option<View<'a>>) -> Result<Outputs> {
+        self.inner.call_result(M_PARALLELQUERIES__QUERY.get()?, x.unwrap_or_else(View::none), None, None)
     }
 
-    /// `query` of the Python class: `X` -> its named outputs ([`Outputs`]: `distances`, `indices`, `indptr`, `values`).
+    /// `query` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `distances`, `indices`, `indptr`, `values`).
     ///
     /// With [`Options`]: the method's keywords.
     ///
@@ -67707,8 +68011,8 @@ impl ParallelQueries {
     /// - `return_distance` (bool, default `True`): kneighbors and radius_neighbors: also return the distances.
     /// - `radius` (float|None, default `None`): radius_neighbors' search radius; None uses the estimator's.
     /// - `sort_results` (bool, default `False`): radius_neighbors: sort each row by increasing distance.
-    pub fn query_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Outputs> {
-        self.inner.call_result(M_PARALLELQUERIES__QUERY.get()?, x.into(), None, Some(options))
+    pub fn query_with<'a>(&self, x: Option<View<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.call_result(M_PARALLELQUERIES__QUERY.get()?, x.unwrap_or_else(View::none), None, Some(options))
     }
 
     /// One row per block of the last query: its first row, its end row and its device (`[m,3]`, I64).
@@ -67913,7 +68217,7 @@ impl ReferenceShardedNeighbors {
         self.inner.call_into(M_REFERENCESHARDEDNEIGHBORS__PREDICT_PROBA.get()?, x.into(), dst, None)
     }
 
-    /// One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, device (`[m,5]`, I64).
+    /// One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device (`[m,6]`, I64).
     pub fn last_shards_(&self) -> Result<Matrix<i64>> {
         self.inner.attribute_matrix(c"last_shards_")
     }
@@ -68053,9 +68357,28 @@ impl DistributedIVFIndex {
     }
 
     /// Candidates scanned per query row by the last search (every device's part together) (`[n]`, I32).
-    pub fn n_candidates_(&self) -> Result<Matrix<i32>> {
-        self.inner.attribute_matrix(c"n_candidates_")
+    ///
+    /// An entry Python holds as None is None; an attribute that is None is None.
+    pub fn n_candidates_(&self) -> Result<Option<Vec<Option<i64>>>> {
+        self.inner.attribute_optional(c"n_candidates_")
     }
+
+    /// Number of features of the index (`scalar`, I64).
+    pub fn n_features_in_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_features_in_")
+    }
+
+    /// Neighbors returned per query row (the index's n_neighbors) (`scalar`, I64).
+    pub fn n_neighbors(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_neighbors")
+    }
+
+    /// The metric the index was built under: 0 for 'sqeuclidean', 1 for 'euclidean' (`scalar`, I64).
+    pub fn metric_code_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"metric_code_")
+    }
+
+    // LEFT: DistributedIVFIndex.devices: DistributedIVFIndex: attribute devices gives the Rust name devices, which is taken (the naming rule refuses a collision)
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
     /// a fit).
@@ -68367,8 +68690,8 @@ impl PLSRegression {
         self.inner.attribute_matrix(c"y_scores_")
     }
 
-    /// NIPALS iterations for each component (`[c]`, F32).
-    pub fn n_iter_(&self) -> Result<Matrix<f32>> {
+    /// NIPALS iterations for each component (`[c]`, I64).
+    pub fn n_iter_(&self) -> Result<Matrix<i64>> {
         self.inner.attribute_matrix(c"n_iter_")
     }
 
@@ -68676,8 +68999,8 @@ impl PLSCanonical {
         self.inner.attribute_matrix(c"y_rotations_")
     }
 
-    /// NIPALS iterations for each component (`[c]`, F32).
-    pub fn n_iter_(&self) -> Result<Matrix<f32>> {
+    /// NIPALS iterations for each component (`[c]`, I64).
+    pub fn n_iter_(&self) -> Result<Matrix<i64>> {
         self.inner.attribute_matrix(c"n_iter_")
     }
 
@@ -68979,8 +69302,8 @@ impl CCA {
         self.inner.attribute_matrix(c"y_rotations_")
     }
 
-    /// NIPALS iterations for each component (`[c]`, F32).
-    pub fn n_iter_(&self) -> Result<Matrix<f32>> {
+    /// NIPALS iterations for each component (`[c]`, I64).
+    pub fn n_iter_(&self) -> Result<Matrix<i64>> {
         self.inner.attribute_matrix(c"n_iter_")
     }
 
@@ -71291,7 +71614,7 @@ pub struct OrdinalEncoderBuilder {
 }
 
 impl OrdinalEncoderBuilder {
-    /// ``'auto'`` takes the categories from the training data. Python default: `'auto'`.
+    /// ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric). Python default: `'auto'`.
     pub fn categories(mut self, value: impl Into<Value>) -> Self {
         self.params.put_static(c"categories", value.into());
         self
@@ -71527,7 +71850,7 @@ pub struct OneHotEncoderBuilder {
 }
 
 impl OneHotEncoderBuilder {
-    /// ``'auto'`` takes the categories from the training data. Python default: `'auto'`.
+    /// ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric). Python default: `'auto'`.
     pub fn categories(mut self, value: impl Into<Value>) -> Self {
         self.params.put_static(c"categories", value.into());
         self
@@ -71776,7 +72099,7 @@ pub struct TargetEncoderBuilder {
 }
 
 impl TargetEncoderBuilder {
-    /// ``'auto'`` takes the categories from the training data. Python default: `'auto'`.
+    /// ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric). Python default: `'auto'`.
     pub fn categories(mut self, value: impl Into<Value>) -> Self {
         self.params.put_static(c"categories", value.into());
         self
@@ -71795,8 +72118,8 @@ impl TargetEncoderBuilder {
     }
 
     /// Folds for ``fit_transform``. Python default: `5`.
-    pub fn cv(mut self, value: i64) -> Self {
-        self.params.put_static(c"cv", Value::Int(value));
+    pub fn cv(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"cv", value.into());
         self
     }
 
@@ -73569,7 +73892,7 @@ impl LabelBinarizer {
         self.inner.attribute_labels(c"classes_")
     }
 
-    /// ``'binary'`` for at most two classes, else ``'multiclass'`` (`scalar`, text).
+    /// ``'binary'`` for at most two classes, ``'multiclass'`` for more, ``'multilabel-indicator'`` for a 2-D indicator y (`scalar`, text).
     pub fn y_type_(&self) -> Result<Vec<String>> {
         self.inner.attribute_text(c"y_type_")
     }
@@ -75303,9 +75626,9 @@ impl MinMaxScaler {
         self.inner.attribute_i64(c"n_features_in_")
     }
 
-    /// Number of rows processed (`scalar`, F64).
-    pub fn n_samples_seen_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_samples_seen_")
+    /// Number of rows processed (`scalar`, I64).
+    pub fn n_samples_seen_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_samples_seen_")
     }
 
     /// Per-feature minimum seen (`[d]`, F32).
@@ -77729,7 +78052,7 @@ impl LSTMRegressorBuilder {
         self
     }
 
-    /// Seed of the weight initialization and the shuffle. Python default: `0`.
+    /// Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Python default: `0`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -77977,14 +78300,14 @@ impl LSTMRegressor {
         self.inner.call_result(M_LSTMREGRESSOR__STATE_DICT.get()?, View::none(), None, None)
     }
 
-    /// Number of optimizer steps taken (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// Number of optimizer steps taken (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
-    /// Sequence length seen in `fit` (`scalar`, F64).
-    pub fn n_timesteps_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_timesteps_")
+    /// Sequence length seen in `fit` (`scalar`, I64).
+    pub fn n_timesteps_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_timesteps_")
     }
 
     /// All parameters as one flat float32 array (`[p]`, F32).
@@ -78170,7 +78493,7 @@ impl LSTMClassifierBuilder {
         self
     }
 
-    /// Seed of the weight initialization and the shuffle. Python default: `0`.
+    /// Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Python default: `0`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -78441,14 +78764,14 @@ impl LSTMClassifier {
         self.inner.attribute_labels(c"classes_")
     }
 
-    /// Number of optimizer steps taken (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// Number of optimizer steps taken (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
-    /// Sequence length seen in `fit` (`scalar`, F64).
-    pub fn n_timesteps_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_timesteps_")
+    /// Sequence length seen in `fit` (`scalar`, I64).
+    pub fn n_timesteps_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_timesteps_")
     }
 
     /// All parameters as one flat float32 array (`[p]`, F32).
@@ -78634,7 +78957,7 @@ impl GRURegressorBuilder {
         self
     }
 
-    /// Seed of the weight initialization and the shuffle. Python default: `0`.
+    /// Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Python default: `0`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -78882,14 +79205,14 @@ impl GRURegressor {
         self.inner.call_result(M_GRUREGRESSOR__STATE_DICT.get()?, View::none(), None, None)
     }
 
-    /// Number of optimizer steps taken (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// Number of optimizer steps taken (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
-    /// Sequence length seen in `fit` (`scalar`, F64).
-    pub fn n_timesteps_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_timesteps_")
+    /// Sequence length seen in `fit` (`scalar`, I64).
+    pub fn n_timesteps_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_timesteps_")
     }
 
     /// All parameters as one flat float32 array (`[p]`, F32).
@@ -79075,7 +79398,7 @@ impl GRUClassifierBuilder {
         self
     }
 
-    /// Seed of the weight initialization and the shuffle. Python default: `0`.
+    /// Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Python default: `0`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -79346,14 +79669,14 @@ impl GRUClassifier {
         self.inner.attribute_labels(c"classes_")
     }
 
-    /// Number of optimizer steps taken (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// Number of optimizer steps taken (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
-    /// Sequence length seen in `fit` (`scalar`, F64).
-    pub fn n_timesteps_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_timesteps_")
+    /// Sequence length seen in `fit` (`scalar`, I64).
+    pub fn n_timesteps_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_timesteps_")
     }
 
     /// All parameters as one flat float32 array (`[p]`, F32).
@@ -79539,7 +79862,7 @@ impl RNNRegressorBuilder {
         self
     }
 
-    /// Seed of the weight initialization and the shuffle. Python default: `0`.
+    /// Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Python default: `0`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -79787,14 +80110,14 @@ impl RNNRegressor {
         self.inner.call_result(M_RNNREGRESSOR__STATE_DICT.get()?, View::none(), None, None)
     }
 
-    /// Number of optimizer steps taken (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// Number of optimizer steps taken (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
-    /// Sequence length seen in `fit` (`scalar`, F64).
-    pub fn n_timesteps_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_timesteps_")
+    /// Sequence length seen in `fit` (`scalar`, I64).
+    pub fn n_timesteps_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_timesteps_")
     }
 
     /// All parameters as one flat float32 array (`[p]`, F32).
@@ -79980,7 +80303,7 @@ impl RNNClassifierBuilder {
         self
     }
 
-    /// Seed of the weight initialization and the shuffle. Python default: `0`.
+    /// Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Python default: `0`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -80251,14 +80574,14 @@ impl RNNClassifier {
         self.inner.attribute_labels(c"classes_")
     }
 
-    /// Number of optimizer steps taken (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// Number of optimizer steps taken (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
-    /// Sequence length seen in `fit` (`scalar`, F64).
-    pub fn n_timesteps_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_timesteps_")
+    /// Sequence length seen in `fit` (`scalar`, I64).
+    pub fn n_timesteps_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_timesteps_")
     }
 
     /// All parameters as one flat float32 array (`[p]`, F32).
@@ -80625,9 +80948,9 @@ impl SGDClassifier {
         self.inner.attribute_matrix(c"intercept_")
     }
 
-    /// The number of epochs run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The number of epochs run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The number of weight updates performed (`scalar`, F64).
@@ -80947,9 +81270,9 @@ impl SGDRegressor {
         self.inner.attribute_matrix(c"intercept_")
     }
 
-    /// The number of epochs run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The number of epochs run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The number of weight updates performed (`scalar`, F64).
@@ -81258,9 +81581,9 @@ impl Perceptron {
         self.inner.attribute_matrix(c"intercept_")
     }
 
-    /// The number of epochs run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The number of epochs run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The number of weight updates performed (`scalar`, F64).
@@ -81561,9 +81884,9 @@ impl PassiveAggressiveClassifier {
         self.inner.attribute_matrix(c"intercept_")
     }
 
-    /// The number of epochs run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The number of epochs run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The number of weight updates performed (`scalar`, F64).
@@ -81852,9 +82175,9 @@ impl PassiveAggressiveRegressor {
         self.inner.attribute_matrix(c"intercept_")
     }
 
-    /// The number of epochs run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The number of epochs run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The number of weight updates performed (`scalar`, F64).
@@ -82149,9 +82472,9 @@ impl SGDOneClassSVM {
         self.inner.attribute_matrix(c"offset_")
     }
 
-    /// The number of epochs run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The number of epochs run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The number of weight updates performed (`scalar`, F64).
@@ -83077,7 +83400,7 @@ impl SpectralEmbedding {
         self.inner.attribute_matrix(c"embedding_")
     }
 
-    /// The dense affinity matrix built for affinity='rbf' (`[n,n]`, F32).
+    /// The dense affinity matrix built for affinity='rbf' and 'precomputed_nearest_neighbors' (`[n,n]`, F32).
     pub fn affinity_matrix_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"affinity_matrix_")
     }
@@ -83400,7 +83723,7 @@ impl KFoldBuilder {
         self
     }
 
-    /// Seed for the shuffle. Setting it with shuffle=False raises ValueError. Python default: `None`.
+    /// Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError. Python default: `None`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -83584,7 +83907,7 @@ impl StratifiedKFoldBuilder {
         self
     }
 
-    /// Seed for the shuffle. Setting it with shuffle=False raises ValueError. Python default: `None`.
+    /// Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError. Python default: `None`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -83768,7 +84091,7 @@ impl GroupKFoldBuilder {
         self
     }
 
-    /// Seed for the shuffle. Setting it with shuffle=False raises ValueError. Python default: `None`.
+    /// Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError. Python default: `None`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -83952,7 +84275,7 @@ impl StratifiedGroupKFoldBuilder {
         self
     }
 
-    /// Seed for the shuffle. Setting it with shuffle=False raises ValueError. Python default: `None`.
+    /// Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError. Python default: `None`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -85180,7 +85503,7 @@ impl ShuffleSplitBuilder {
         self
     }
 
-    /// Seed for the permutations. Python default: `None`.
+    /// Seed for the permutations; None draws a new seed at each split call, so pass an int for a reproducible split. Python default: `None`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -85370,7 +85693,7 @@ impl GroupShuffleSplitBuilder {
         self
     }
 
-    /// Seed for the permutations. Python default: `None`.
+    /// Seed for the permutations; None draws a new seed at each split call, so pass an int for a reproducible split. Python default: `None`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -85560,7 +85883,7 @@ impl StratifiedShuffleSplitBuilder {
         self
     }
 
-    /// Seed for the permutations. Python default: `None`.
+    /// Seed for the permutations; None draws a new seed at each split call, so pass an int for a reproducible split. Python default: `None`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -85744,7 +86067,7 @@ impl RepeatedKFoldBuilder {
         self
     }
 
-    /// Seed that fixes every repeat's shuffle. Python default: `None`.
+    /// Seed that fixes every repeat's shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Python default: `None`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -85928,7 +86251,7 @@ impl RepeatedStratifiedKFoldBuilder {
         self
     }
 
-    /// Seed that fixes every repeat's shuffle. Python default: `None`.
+    /// Seed that fixes every repeat's shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Python default: `None`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -86275,7 +86598,7 @@ impl ParameterSamplerBuilder {
         self
     }
 
-    /// Seed for the sampling. Python default: `None`.
+    /// Seed for the sampling; None draws a new seed at each call, so pass an int for a reproducible sample. Python default: `None`.
     pub fn random_state(mut self, value: Option<i64>) -> Self {
         self.params.put_static(c"random_state", match value { Some(v) => Value::Int(v), None => Value::None });
         self
@@ -88775,13 +89098,13 @@ impl FineGrayFitterBuilder {
         self
     }
 
-    /// Share of the penalty that is L1. Python default: `0.0`.
+    /// Share of the penalty that is L1, in [0, 1]. Python default: `0.0`.
     pub fn l1_ratio(mut self, value: f64) -> Self {
         self.params.put_static(c"l1_ratio", Value::Float(value));
         self
     }
 
-    /// Confidence level of the intervals is 1 - alpha. Python default: `0.05`.
+    /// Confidence level of the intervals is 1 - alpha (0 < alpha <= 1). Python default: `0.05`.
     pub fn alpha(mut self, value: f64) -> Self {
         self.params.put_static(c"alpha", Value::Float(value));
         self
@@ -89114,13 +89437,13 @@ impl CauseSpecificCoxFitterBuilder {
         self
     }
 
-    /// Share of the penalty that is L1. Python default: `0.0`.
+    /// Share of the penalty that is L1, in [0, 1]. Python default: `0.0`.
     pub fn l1_ratio(mut self, value: f64) -> Self {
         self.params.put_static(c"l1_ratio", Value::Float(value));
         self
     }
 
-    /// Confidence level of the intervals is 1 - alpha. Python default: `0.05`.
+    /// Confidence level of the intervals is 1 - alpha (0 < alpha <= 1). Python default: `0.05`.
     pub fn alpha(mut self, value: f64) -> Self {
         self.params.put_static(c"alpha", Value::Float(value));
         self
@@ -92349,9 +92672,9 @@ impl TSNE {
         self.inner.attribute_f64(c"learning_rate_")
     }
 
-    /// Number of iterations run (always `max_iter`) (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// Number of iterations run (always `max_iter`) (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last (`[2]`, F64).
@@ -92699,7 +93022,7 @@ impl MiniBatchKMeans {
         self.inner.attribute_i64(c"n_steps_")
     }
 
-    /// Number of passes over the data (`scalar`, I64).
+    /// Number of passes over the data (set by fit) (`scalar`, I64).
     pub fn n_iter_(&self) -> Result<i64> {
         self.inner.attribute_i64(c"n_iter_")
     }
@@ -95317,14 +95640,14 @@ impl IncrementalPCA {
         self.inner.attribute_matrix(c"explained_variance_ratio_")
     }
 
-    /// Number of components kept (`scalar`, F64).
-    pub fn n_components_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_components_")
+    /// Number of components kept (`scalar`, I64).
+    pub fn n_components_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_components_")
     }
 
-    /// Number of rows processed (`scalar`, F64).
-    pub fn n_samples_seen_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_samples_seen_")
+    /// Number of rows processed (`scalar`, I64).
+    pub fn n_samples_seen_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_samples_seen_")
     }
 
     /// Estimated noise variance (`scalar`, F64).
@@ -95332,9 +95655,9 @@ impl IncrementalPCA {
         self.inner.attribute_f64(c"noise_variance_")
     }
 
-    /// Rows per batch used by `fit` (`scalar`, F64).
-    pub fn batch_size_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"batch_size_")
+    /// Rows per batch used by `fit` (`scalar`, I64).
+    pub fn batch_size_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"batch_size_")
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -95626,14 +95949,14 @@ impl NMF {
         self.inner.attribute_matrix(c"components_")
     }
 
-    /// Number of components (`scalar`, F64).
-    pub fn n_components_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_components_")
+    /// Number of components (`scalar`, I64).
+    pub fn n_components_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_components_")
     }
 
-    /// Number of iterations run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// Number of iterations run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The beta divergence between X and W @ H (`scalar`, F64).
@@ -95870,9 +96193,9 @@ impl GaussianRandomProjection {
         self.inner.attribute_matrix(c"inverse_components_")
     }
 
-    /// Target dimension (`scalar`, F64).
-    pub fn n_components_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_components_")
+    /// Target dimension (`scalar`, I64).
+    pub fn n_components_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_components_")
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -96111,9 +96434,9 @@ impl SparseRandomProjection {
         self.inner.attribute_matrix(c"inverse_components_")
     }
 
-    /// Target dimension (`scalar`, F64).
-    pub fn n_components_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_components_")
+    /// Target dimension (`scalar`, I64).
+    pub fn n_components_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_components_")
     }
 
     /// The density used (`scalar`, F64).
@@ -96411,9 +96734,9 @@ impl FastICA {
         self.inner.attribute_matrix(c"mean_")
     }
 
-    /// Number of iterations run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// Number of iterations run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The iterations the last fit ran and the milliseconds its iteration loop took (`[2]`, F64).
@@ -96698,9 +97021,9 @@ impl FactorAnalysis {
         self.inner.attribute_matrix(c"mean_")
     }
 
-    /// Number of EM iterations run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// Number of EM iterations run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The log-likelihood at each EM iteration (`[k]`, F64).
@@ -97017,9 +97340,9 @@ impl DictionaryLearning {
         self.inner.attribute_matrix(c"error_")
     }
 
-    /// Number of iterations run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// Number of iterations run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -97333,14 +97656,14 @@ impl MiniBatchDictionaryLearning {
         self.inner.attribute_matrix(c"components_")
     }
 
-    /// Number of passes over the data (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// Number of passes over the data (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
-    /// Number of mini-batches processed (`scalar`, F64).
-    pub fn n_steps_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_steps_")
+    /// Number of mini-batches processed (`scalar`, I64).
+    pub fn n_steps_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_steps_")
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -97586,9 +97909,9 @@ impl SparseCoder {
         self.inner.attribute_matrix(c"components_")
     }
 
-    /// Number of dictionary atoms (`scalar`, F64).
-    pub fn n_components_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_components_")
+    /// Number of dictionary atoms (`scalar`, I64).
+    pub fn n_components_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_components_")
     }
 
     /// Number of features of the dictionary (`scalar`, I64).
@@ -97857,14 +98180,14 @@ impl SparsePCA {
         self.inner.attribute_matrix(c"mean_")
     }
 
-    /// Number of components (`scalar`, F64).
-    pub fn n_components_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_components_")
+    /// Number of components (`scalar`, I64).
+    pub fn n_components_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_components_")
     }
 
-    /// Number of iterations run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// Number of iterations run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// Objective value at each iteration (a list) (`[k]`, F64).
@@ -98146,14 +98469,14 @@ impl MiniBatchSparsePCA {
         self.inner.attribute_matrix(c"mean_")
     }
 
-    /// Number of components (`scalar`, F64).
-    pub fn n_components_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_components_")
+    /// Number of components (`scalar`, I64).
+    pub fn n_components_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_components_")
     }
 
-    /// Number of passes over the data (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// Number of passes over the data (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -99034,14 +99357,14 @@ impl LatentDirichletAllocation {
         self.inner.attribute_matrix(c"exp_dirichlet_component_")
     }
 
-    /// Number of passes over the data (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// Number of passes over the data (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
-    /// Number of EM steps (`scalar`, F64).
-    pub fn n_batch_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_batch_iter_")
+    /// Number of EM steps (`scalar`, I64).
+    pub fn n_batch_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_batch_iter_")
     }
 
     /// The final perplexity score on the training set (`scalar`, F64).
@@ -99323,9 +99646,9 @@ impl Isomap {
         self.inner.attribute_matrix(c"dist_matrix_")
     }
 
-    /// Connected components of the neighborhood graph (`scalar`, F64).
-    pub fn n_connected_components_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_connected_components_")
+    /// Connected components of the neighborhood graph (`scalar`, I64).
+    pub fn n_connected_components_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_connected_components_")
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -99850,9 +100173,9 @@ impl MDS {
         self.inner.attribute_f64(c"stress_")
     }
 
-    /// Number of iterations of the best start (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// Number of iterations of the best start (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -100545,9 +100868,9 @@ impl PoissonRegressor {
         self.inner.attribute_f64(c"intercept_")
     }
 
-    /// The number of solver iterations run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The number of solver iterations run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The number of features seen in `fit` (`scalar`, I64).
@@ -100780,9 +101103,9 @@ impl GammaRegressor {
         self.inner.attribute_f64(c"intercept_")
     }
 
-    /// The number of solver iterations run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The number of solver iterations run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The number of features seen in `fit` (`scalar`, I64).
@@ -101027,9 +101350,9 @@ impl TweedieRegressor {
         self.inner.attribute_f64(c"intercept_")
     }
 
-    /// The number of solver iterations run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The number of solver iterations run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The number of features seen in `fit` (`scalar`, I64).
@@ -101261,13 +101584,13 @@ impl HuberRegressor {
         self.inner.attribute_f64(c"scale_")
     }
 
-    /// The number of iterations run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The number of iterations run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
-    /// 1 for a training row flagged as an outlier, else 0 (`[n]`, I32).
-    pub fn outliers_(&self) -> Result<Matrix<i32>> {
+    /// True for a training row flagged as an outlier (`[n]`, BOOL).
+    pub fn outliers_(&self) -> Result<Matrix<i64>> {
         self.inner.attribute_matrix(c"outliers_")
     }
 
@@ -101557,9 +101880,9 @@ impl BayesianRidge {
         self.inner.attribute_f64(c"lambda_")
     }
 
-    /// The number of iterations run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The number of iterations run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The number of features seen in `fit` (`scalar`, I64).
@@ -101829,9 +102152,9 @@ impl ARDRegression {
         self.inner.attribute_f64(c"alpha_")
     }
 
-    /// The number of iterations run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The number of iterations run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The number of features seen in `fit` (`scalar`, I64).
@@ -102089,9 +102412,9 @@ impl Lars {
         self.inner.attribute_f64(c"intercept_")
     }
 
-    /// The number of path steps run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The number of path steps run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The last maximum correlation of the path (`scalar`, F64).
@@ -102351,9 +102674,9 @@ impl LassoLars {
         self.inner.attribute_f64(c"intercept_")
     }
 
-    /// The number of path steps run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The number of path steps run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The last maximum correlation of the path (`scalar`, F64).
@@ -102596,9 +102919,9 @@ impl QuantileRegressor {
         self.inner.attribute_f64(c"intercept_")
     }
 
-    /// The number of solver iterations run (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The number of solver iterations run (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The number of features seen in `fit` (`scalar`, I64).
@@ -103376,9 +103699,9 @@ impl LassoCV {
         self.inner.attribute_f64(c"alpha_")
     }
 
-    /// The number of epochs of the final fit (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The number of epochs of the final fit (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The number of features seen in `fit` (`scalar`, I64).
@@ -103679,9 +104002,9 @@ impl ElasticNetCV {
         self.inner.attribute_f64(c"l1_ratio_")
     }
 
-    /// The number of epochs of the final fit (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The number of epochs of the final fit (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The number of features seen in `fit` (`scalar`, I64).
@@ -103689,12 +104012,12 @@ impl ElasticNetCV {
         self.inner.attribute_i64(c"n_features_in_")
     }
 
-    /// The alphas of each l1_ratio's path (`[l,g]`, F32).
-    pub fn alphas_(&self) -> Result<Matrix<f32>> {
-        self.inner.attribute_matrix(c"alphas_")
+    /// The alphas of the path: one row per l1_ratio when a list of them is searched (`[l,g]`, F32).
+    pub fn alphas_(&self) -> Result<NdArray> {
+        self.inner.attr_array(c"alphas_")
     }
 
-    /// The held-out mean squared error of each l1_ratio, alpha and fold (`[l,g,f]`, F32).
+    /// The held-out mean squared error of each alpha and fold: rows l1_ratio-major when a list of them is searched (`[l*g,f]`, F32).
     pub fn mse_path_(&self) -> Result<NdArray> {
         self.inner.attr_array(c"mse_path_")
     }
@@ -104003,9 +104326,9 @@ impl LogisticRegressionCV {
         self.inner.attribute_matrix(c"C_")
     }
 
-    /// The number of iterations of the final fit (`scalar`, F64).
-    pub fn n_iter_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"n_iter_")
+    /// The number of iterations of the final fit (`scalar`, I64).
+    pub fn n_iter_(&self) -> Result<i64> {
+        self.inner.attribute_i64(c"n_iter_")
     }
 
     /// The sorted class labels (`[c]`, labels).
@@ -104258,9 +104581,9 @@ impl IsotonicRegression {
         self.inner.call_scalar(M_ISOTONICREGRESSION__SCORE.get()?, x.into(), Some(y.into()), Some(options))
     }
 
-    /// The fitted direction: 1 increasing, 0 decreasing (`scalar`, F64).
-    pub fn increasing_(&self) -> Result<f64> {
-        self.inner.attribute_f64(c"increasing_")
+    /// The fitted direction: True increasing, False decreasing (`scalar`, BOOL).
+    pub fn increasing_(&self) -> Result<bool> {
+        self.inner.attribute_bool(c"increasing_")
     }
 
     /// The smallest training X (`scalar`, F64).
@@ -105762,6 +106085,13 @@ impl AdditiveChi2Sampler {
     /// allocation.
     pub fn transform_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
         self.inner.call_into(M_ADDITIVECHI2SAMPLER__TRANSFORM.get()?, x.into(), dst, None)
+    }
+
+    /// `transform` of the Python class: `X` -> `F32[n,c]`.
+    ///
+    /// For a sparse X: the answer in CSR form (`indptr` / `indices` `None`: X's own structure).
+    pub fn transform_sparse(&self, x: &SparseMatrix<'_>, options: Option<&Options<'_>>) -> Result<SparseOutput> {
+        self.inner.call_sparse(M_ADDITIVECHI2SAMPLER__TRANSFORM.get()?, x, options)
     }
 
     /// `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them).

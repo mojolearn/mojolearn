@@ -12,7 +12,7 @@ from mojo_api.member import (
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
 
 #: The schema the cases were generated from (the manifest's; mojolearn_core_schema_hash of the core).
-comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 809197341032319730
+comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 975840742493084285
 
 
 def _numbers(values: List[Float64]) -> List[Float64]:
@@ -4210,7 +4210,20 @@ def _function_69() raises -> Int:
     """chem.morgan_fingerprint"""
     var fid = function_id(String("chem.morgan_fingerprint"))
     var replayed = 0
-    print("function conformance: chem.morgan_fingerprint takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: morgan_fingerprint() got an unexpected keyword argument 'bogus'"), String("chem.morgan_fingerprint unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("radius"))
+    values_st.append(named_bool(True))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: morgan_fingerprint: radius must be an integer, got a bool"), String("chem.morgan_fingerprint stated refusal"))
     var keys_c0 = List[String]()
     var values_c0 = List[SchemaValue]()
     var akeys_c0 = List[String]()
@@ -4229,7 +4242,20 @@ def _function_70() raises -> Int:
     """chem.path_fingerprint"""
     var fid = function_id(String("chem.path_fingerprint"))
     var replayed = 0
-    print("function conformance: chem.path_fingerprint takes 1 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: path_fingerprint() got an unexpected keyword argument 'bogus'"), String("chem.path_fingerprint unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("max_path"))
+    values_st.append(named_float(5.0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("TypeError: 'float' object cannot be interpreted as an integer"), String("chem.path_fingerprint stated refusal"))
     var keys_c0 = List[String]()
     var values_c0 = List[SchemaValue]()
     var akeys_c0 = List[String]()
@@ -21801,7 +21827,36 @@ def _function_435() raises -> Int:
     """rank_genes_groups"""
     var fid = function_id(String("rank_genes_groups"))
     var replayed = 0
-    print("function conformance: rank_genes_groups takes 2 arrays and has no succeeding case: the unknown keyword and the stated refusal are not replayed")
+    var keys_kw = List[String]()
+    var values_kw = List[SchemaValue]()
+    var akeys_kw = List[String]()
+    var arrays_kw = List[FunctionArray]()
+    keys_kw.append(String("method"))
+    values_kw.append(named_text(String("logreg")))
+    var a_kw_0: List[Float64] = [0.0, 1.0, 0.2, 0.9, 1.0, 0.0, 0.9, 0.1]
+    akeys_kw.append(String("X"))
+    arrays_kw.append(FunctionArray.f64(a_kw_0^, 4, 2))
+    var a_kw_1: List[Int64] = [0, 0, 1, 1]
+    akeys_kw.append(String("groupby"))
+    arrays_kw.append(FunctionArray.i64(a_kw_1^, 4, 0))
+    keys_kw.append(String("bogus"))
+    values_kw.append(named_bool(True))
+    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String("TypeError: rank_genes_groups() got an unexpected keyword argument 'bogus'"), String("rank_genes_groups unknown keyword"))
+    var keys_st = List[String]()
+    var values_st = List[SchemaValue]()
+    var akeys_st = List[String]()
+    var arrays_st = List[FunctionArray]()
+    keys_st.append(String("method"))
+    values_st.append(named_text(String("logreg")))
+    keys_st.append(String("corr_method"))
+    values_st.append(named_text(String("holm")))
+    var a_st_0: List[Float64] = [0.0, 1.0, 0.2, 0.9, 1.0, 0.0, 0.9, 0.1]
+    akeys_st.append(String("X"))
+    arrays_st.append(FunctionArray.f64(a_st_0^, 4, 2))
+    var a_st_1: List[Int64] = [0, 0, 1, 1]
+    akeys_st.append(String("groupby"))
+    arrays_st.append(FunctionArray.i64(a_st_1^, 4, 0))
+    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String("ValueError: rank_genes_groups: corr_method must be 'benjamini-hochberg' or 'bonferroni', got 'holm'"), String("rank_genes_groups stated refusal"))
     var keys_c0 = List[String]()
     var values_c0 = List[SchemaValue]()
     var akeys_c0 = List[String]()
@@ -21813,6 +21868,55 @@ def _function_435() raises -> Int:
     akeys_c0.append(String("groupby"))
     arrays_c0.append(FunctionArray.i64(a_c0_1^, 3, 0))
     _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("ValueError: rank_genes_groups: groupby must hold at least two different labels"), String("rank_genes_groups case 0 (bindings/prep_markers_native_door.mojo:104-105 (fewer than two labels))"))
+    replayed += 1
+    var keys_c1 = List[String]()
+    var values_c1 = List[SchemaValue]()
+    var akeys_c1 = List[String]()
+    var arrays_c1 = List[FunctionArray]()
+    keys_c1.append(String("method"))
+    values_c1.append(named_text(String("logreg")))
+    var a_c1_0: List[Float64] = [0.0, 1.0, 0.2, 0.9, 1.0, 0.0, 0.9, 0.1]
+    akeys_c1.append(String("X"))
+    arrays_c1.append(FunctionArray.f64(a_c1_0^, 4, 2))
+    var a_c1_1: List[Int64] = [0, 0, 1, 1]
+    akeys_c1.append(String("groupby"))
+    arrays_c1.append(FunctionArray.i64(a_c1_1^, 4, 0))
+    var out_c1 = function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1)
+    var want_c1_0: List[Float64] = [0.0, 1.0]
+    _expect(out_c1, String("names"), want_c1_0, 0.0, String("rank_genes_groups case 1 (origin/main bindings/prep_rank_logreg_door.mojo:262-313 (two groups: one row, coef_[0], genes by score descending); X rows (0, 1), (0.2, 0.9), (1, 0), (0.9, 0.1) with groups 0, 0, 1, 1)"))
+    _twice(out_c1, function_call(fid, keys_c1, values_c1, akeys_c1, arrays_c1), String("rank_genes_groups case 1 (origin/main bindings/prep_rank_logreg_door.mojo:262-313 (two groups: one row, coef_[0], genes by score descending); X rows (0, 1), (0.2, 0.9), (1, 0), (0.9, 0.1) with groups 0, 0, 1, 1)"))
+    replayed += 1
+    var keys_c2 = List[String]()
+    var values_c2 = List[SchemaValue]()
+    var akeys_c2 = List[String]()
+    var arrays_c2 = List[FunctionArray]()
+    keys_c2.append(String("method"))
+    values_c2.append(named_text(String("logreg")))
+    keys_c2.append(String("reference"))
+    values_c2.append(named_int(0))
+    var a_c2_0: List[Float64] = [0.0, 1.0, 0.2, 0.9, 1.0, 0.0, 0.9, 0.1]
+    akeys_c2.append(String("X"))
+    arrays_c2.append(FunctionArray.f64(a_c2_0^, 4, 2))
+    var a_c2_1: List[Int64] = [0, 0, 1, 1]
+    akeys_c2.append(String("groupby"))
+    arrays_c2.append(FunctionArray.i64(a_c2_1^, 4, 0))
+    _refused(fid, keys_c2, values_c2, akeys_c2, arrays_c2, String("ValueError: rank_genes_groups: method='logreg' fits one multinomial model over the cells and takes no reference group; use reference='rest'"), String("rank_genes_groups case 2 (origin/main bindings/prep_rank_logreg_door.mojo:90-92 (a reference group with method='logreg'))"))
+    replayed += 1
+    var keys_c3 = List[String]()
+    var values_c3 = List[SchemaValue]()
+    var akeys_c3 = List[String]()
+    var arrays_c3 = List[FunctionArray]()
+    keys_c3.append(String("method"))
+    values_c3.append(named_text(String("logreg")))
+    keys_c3.append(String("pts"))
+    values_c3.append(named_bool(True))
+    var a_c3_0: List[Float64] = [0.0, 1.0, 0.2, 0.9, 1.0, 0.0, 0.9, 0.1]
+    akeys_c3.append(String("X"))
+    arrays_c3.append(FunctionArray.f64(a_c3_0^, 4, 2))
+    var a_c3_1: List[Int64] = [0, 0, 1, 1]
+    akeys_c3.append(String("groupby"))
+    arrays_c3.append(FunctionArray.i64(a_c3_1^, 4, 0))
+    _refused(fid, keys_c3, values_c3, akeys_c3, arrays_c3, String("ValueError: rank_genes_groups: pts=True is not offered with method='logreg' (Scanpy's logreg returns no pts); use method='wilcoxon' or 't-test' for the fractions"), String("rank_genes_groups case 3 (origin/main bindings/prep_rank_logreg_door.mojo:99-101 (pts=True with method='logreg'))"))
     replayed += 1
     return replayed
 

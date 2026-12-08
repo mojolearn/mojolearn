@@ -845,7 +845,7 @@ def fitPredict (m : IsolationForest) (X : NDArray) (kwargs : Kwargs := #[]) : IO
 /-- Shift used by `decision_function`: -0.5 for contamination='auto', otherwise the 100 * contamination percentile of the training scores. (Python's `offset_`, shape scalar.) -/
 def offset_ (m : IsolationForest) : IO Value := Runtime.attr m.model "offset_" 0
 
-/-- The resolved per-tree subsample size. (Python's `max_samples_`, shape scalar.) -/
+/-- The resolved per-tree subsample size (an int, as origin/main's max_samples_). (Python's `max_samples_`, shape scalar.) -/
 def maxSamples_ (m : IsolationForest) : IO Value := Runtime.attr m.model "max_samples_" 0
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
@@ -1882,13 +1882,13 @@ def coef_ (m : LinearSVC) : IO Value := Runtime.attr m.model "coef_" 0
 /-- Intercepts; zeros when `fit_intercept` is False. (Python's `intercept_`, shape [t].) -/
 def intercept_ (m : LinearSVC) : IO Value := Runtime.attr m.model "intercept_" 0
 
-/-- The largest iteration count over the machines. (Python's `n_iter_`, shape scalar.) -/
+/-- The largest iteration count over the machines. (Python's `n_iter_`, shape [1].) -/
 def nIter_ (m : LinearSVC) : IO Value := Runtime.attr m.model "n_iter_" 0
 
-/-- The final objective value (of the first machine when there are more than two classes). (Python's `objective_`, shape scalar.) -/
+/-- The final objective value of each machine (one for two classes, one per class for more). (Python's `objective_`, shape [t].) -/
 def objective_ (m : LinearSVC) : IO Value := Runtime.attr m.model "objective_" 0
 
-/-- The solver's return code (of the first machine when there are more than two classes). (Python's `retcode_`, shape scalar.) -/
+/-- The solver's return code of each machine, as on `LogisticRegression`. (Python's `retcode_`, shape [t].) -/
 def retcode_ (m : LinearSVC) : IO Value := Runtime.attr m.model "retcode_" 0
 
 /-- The sorted class labels. (Python's `classes_`, shape [c].) -/
@@ -1997,7 +1997,7 @@ def coef_ (m : LinearSVR) : IO Value := Runtime.attr m.model "coef_" 0
 /-- The fitted intercept; 0.0 when `fit_intercept` is False. (Python's `intercept_`, shape scalar.) -/
 def intercept_ (m : LinearSVR) : IO Value := Runtime.attr m.model "intercept_" 0
 
-/-- The number of solver iterations run. (Python's `n_iter_`, shape scalar.) -/
+/-- The number of solver iterations run. (Python's `n_iter_`, shape [1].) -/
 def nIter_ (m : LinearSVR) : IO Value := Runtime.attr m.model "n_iter_" 0
 
 /-- The final value of the minimized objective. (Python's `objective_`, shape scalar.) -/
@@ -2110,7 +2110,7 @@ def profile (m : ByteLanguageModelConfig) : IO Value := Runtime.attr m.model "pr
 /-- The name of every parameter tensor, in packing order. (Python's `parameter_names`, shape [t].) -/
 def parameterNames (m : ByteLanguageModelConfig) : IO Value := Runtime.attr m.model "parameter_names" 0
 
-/-- Start offset of every parameter tensor in the flat parameter vector (the total is n_total). (Python's `offsets`, shape [t].) -/
+/-- Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values). (Python's `offsets`, shape [t].) -/
 def offsets (m : ByteLanguageModelConfig) : IO Value := Runtime.attr m.model "offsets" 0
 
 /-- The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends). (Python's `parameter_shapes`, shape [s].) -/
@@ -2214,7 +2214,7 @@ def profile (m : LanguageModelConfig) : IO Value := Runtime.attr m.model "profil
 /-- The name of every parameter tensor, in packing order. (Python's `parameter_names`, shape [t].) -/
 def parameterNames (m : LanguageModelConfig) : IO Value := Runtime.attr m.model "parameter_names" 0
 
-/-- Start offset of every parameter tensor in the flat parameter vector (the total is n_total). (Python's `offsets`, shape [t].) -/
+/-- Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values). (Python's `offsets`, shape [t].) -/
 def offsets (m : LanguageModelConfig) : IO Value := Runtime.attr m.model "offsets" 0
 
 /-- The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends). (Python's `parameter_shapes`, shape [s].) -/

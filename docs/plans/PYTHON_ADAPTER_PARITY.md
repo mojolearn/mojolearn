@@ -567,9 +567,9 @@ Limits: an attribute set only by native code or by a helper outside the class (n
 | resample.monte_carlo_integrate | FN | RESAMPLE | yes |  |
 | resample.resample | FN | RESAMPLE | yes |  |
 | resample.resample_indices | FN | RESAMPLE | yes |  |
-| resample.BootstrapResult | CU | RESAMPLE | yes (the result of resample.bootstrap: spec Q13) |  |
-| resample.PermutationTestResult | CU | RESAMPLE | yes (the result of resample.permutation_test: spec Q13) |  |
-| resample.MonteCarloResult | CU | RESAMPLE | yes (the result of resample.monte_carlo_integrate: spec Q13) |  |
+| resample.BootstrapResult | CU | RESAMPLE | yes (the result of parallel_classical.bootstrap: spec Q13) |  |
+| resample.PermutationTestResult | CU | RESAMPLE | yes (the result of parallel_classical.permutation_test: spec Q13) |  |
+| resample.MonteCarloResult | CU | RESAMPLE | yes (the result of parallel_classical.monte_carlo_integrate: spec Q13) |  |
 | resample.STATISTICS | CONST | RESAMPLE | yes |  |
 | resample.METHODS | CONST | RESAMPLE | yes |  |
 | resample.ALTERNATIVES | CONST | RESAMPLE | yes |  |

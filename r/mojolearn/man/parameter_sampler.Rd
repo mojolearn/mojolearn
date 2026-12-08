@@ -9,7 +9,7 @@ parameter_sampler(param_distributions, n_iter, ..., random_state = NULL)
 \arguments{
 \item{param_distributions}{Each dict's keys and their candidate values, given entry by entry through mojolearn_estimator_grid (required).}
 \item{n_iter}{Number of combinations to sample (required).}
-\item{random_state}{Seed for the sampling (default NULL).}
+\item{random_state}{Seed for the sampling; None draws a new seed at each call, so pass an int for a reproducible sample (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

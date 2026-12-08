@@ -10,13 +10,14 @@ s.construct_input = '';
 s.model_file = false;
 s.param_names = {'n_components', 'tol', 'copy', 'max_iter', 'noise_variance_init', 'svd_method', 'iterated_power', 'rotation', ...
     'random_state', 'numeric_mode', 'device'};
-s.param_types = {'int|None', 'float', 'bool', 'int', 'array|None', 'str', 'int', 'str|None', 'int|None', 'str|None', 'str|None'};
+s.param_types = {'int|None', 'float', 'bool', 'int', 'list|array|None', 'str', 'int', 'str|None', 'int|None', 'str|None', ...
+    'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'components_', 'noise_variance_', 'mean_', 'n_iter_', 'loglike_', 'fit_loop_', 'n_features_in_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
-s.as_names = cell(1, 0);
-s.as_dtypes = zeros(1, 0);
+s.as_names = {'n_iter_'};
+s.as_dtypes = [3];
 s.compose_names = cell(1, 0);
 s.selves = cell(1, 0);
 s.text_names = cell(1, 0);

@@ -215,8 +215,8 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 809197341032319730LL;
-inline constexpr std::int64_t abi_version = 14;
+inline constexpr std::int64_t schema_hash = 975840742493084285LL;
+inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
 static_assert(schema_hash == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
@@ -287,7 +287,6 @@ public:
     }
 
     /// search(X, filter, filter): two outputs by name (Outputs): distances (F32 [n,k]), sized by the core for the call, and indices (I32 [n,k]), written straight into the arrays returned.
-    /// Keywords (by name): filter (array or None, default None): One flag per indexed row; a row flagged False is never returned..
     Outputs search(const Input &X, const Value &filter = Value(), const Keywords &keywords = Keywords()) {
         return call_pair(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 5, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), keywords, "distances", MOJOLEARN_DTYPE_F32, "indices", MOJOLEARN_DTYPE_I32, true, {{"filter", &filter}});
     }
@@ -307,9 +306,9 @@ public:
     template <class T = std::int32_t>
     Matrix<T> list_indices_() { return attribute<T>("list_indices_"); }
 
-    /// codebooks_: The sub-vector codebooks, shape (pq_dim, 2**pq_bits, pq_len) row-major, read as (pq_dim * 2**pq_bits, pq_len).
-    template <class T = float>
-    Matrix<T> codebooks_() { return attribute<T>("codebooks_"); }
+    /// codebooks_: The sub-vector codebooks, shape (pq_dim, 2**pq_bits, pq_len).
+    /// In its run-time shape ([p,b,c] by the model's settings), as float64.
+    AnyArray codebooks_() { return shaped_attribute("codebooks_"); }
 
     /// codes_: Each row's sub-vector codes (copied from the device at the first read after a GPU fit).
     template <class T = std::int32_t>
@@ -391,7 +390,6 @@ public:
     }
 
     /// search(X, filter, filter): two outputs by name (Outputs): distances (F32 [n,k]), sized by the core for the call, and indices (I32 [n,k]), written straight into the arrays returned.
-    /// Keywords (by name): filter (array or None, default None): One flag per indexed row; a row flagged False is never returned..
     Outputs search(const Input &X, const Value &filter = Value(), const Keywords &keywords = Keywords()) {
         return call_pair(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 5, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), keywords, "distances", MOJOLEARN_DTYPE_F32, "indices", MOJOLEARN_DTYPE_I32, true, {{"filter", &filter}});
     }
@@ -487,7 +485,6 @@ public:
     }
 
     /// search(X, filter, filter): two outputs by name (Outputs): distances (F32 [n,k]), sized by the core for the call, and indices (I32 [n,k]), written straight into the arrays returned.
-    /// Keywords (by name): filter (array or None, default None): One flag per indexed row; a row flagged False is never returned..
     Outputs search(const Input &X, const Value &filter = Value(), const Keywords &keywords = Keywords()) {
         return call_pair(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 5, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), keywords, "distances", MOJOLEARN_DTYPE_F32, "indices", MOJOLEARN_DTYPE_I32, true, {{"filter", &filter}});
     }
@@ -595,7 +592,6 @@ public:
     }
 
     /// search(X, filter, filter): two outputs by name (Outputs): distances (F32 [n,k]), sized by the core for the call, and indices (I32 [n,k]), written straight into the arrays returned.
-    /// Keywords (by name): filter (array or None, default None): One flag per indexed row; a row flagged False is never returned..
     Outputs search(const Input &X, const Value &filter = Value(), const Keywords &keywords = Keywords()) {
         return call_pair(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 5, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), keywords, "distances", MOJOLEARN_DTYPE_F32, "indices", MOJOLEARN_DTYPE_I32, true, {{"filter", &filter}});
     }
@@ -2169,7 +2165,7 @@ public:
     double intercept_() { return scalar_attribute("intercept_"); }
 
     /// n_iter_: The number of epochs run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -2273,7 +2269,7 @@ public:
     double intercept_() { return scalar_attribute("intercept_"); }
 
     /// n_iter_: The number of epochs run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -2347,13 +2343,13 @@ public:
     Matrix<T> L_() { return attribute<T>("L_"); }
 
     /// n_: Matrix size.
-    double n_() { return scalar_attribute("n_"); }
+    std::int64_t n_() { return integer_attribute("n_"); }
 
     /// info_: LAPACK-style status: 0 for a complete factor.
-    double info_() { return scalar_attribute("info_"); }
+    std::int64_t info_() { return integer_attribute("info_"); }
 
     /// nb_: Panel width used by the factorization.
-    double nb_() { return scalar_attribute("nb_"); }
+    std::int64_t nb_() { return integer_attribute("nb_"); }
 
     /// logdet_: log |A + jitter * I|; refused after a failed fit (`info_` not 0).
     double logdet_() { return scalar_attribute("logdet_"); }
@@ -2389,7 +2385,7 @@ public:
         std::optional<Value> max_iter;
         /// bool, default True: Shuffle the rows every epoch.
         std::optional<Value> shuffle;
-        /// int or None, default 0: Seed of the initial weights and of the training stream; None draws a new training stream at every fit.
+        /// int or None, default 0: Seed of the initial weights and of the training stream; None uses a fixed seed (0), so an unseeded fit gives the same result every run.
         std::optional<Value> random_state;
         /// str or None, default None: None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
@@ -2617,7 +2613,7 @@ public:
         std::optional<Value> n_jobs;
         /// int, default 0: Accepted for MAPIE compatibility.
         std::optional<Value> verbose;
-        /// int or None, default None: Seed of the uniform draws of include_last_label='randomized' (APS, RAPS); None draws a seed from the operating system.
+        /// int or None, default None: Seed of the uniform draws of include_last_label='randomized' (APS, RAPS); None draws a new seed at each call, so pass an int for a reproducible result.
         std::optional<Value> random_state;
         /// int or None, default None: RAPS: the rank after which the penalty applies; None estimates it per level.
         std::optional<Value> k_reg;
@@ -2724,7 +2720,7 @@ public:
         std::optional<Value> n_jobs;
         /// int, default 0: Accepted for MAPIE compatibility.
         std::optional<Value> verbose;
-        /// int or None, default None: Seed of the fold shuffle; None draws a seed from the operating system.
+        /// int or None, default None: Seed of the fold shuffle; None draws a new seed at each call, so pass an int for a reproducible result.
         std::optional<Value> random_state;
         /// str or None, default None: Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
@@ -4718,7 +4714,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
-    /// decision_function(X): F64 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// decision_function(X): F64 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
         return call_rows<T>(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
@@ -4727,9 +4723,9 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
-    /// score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
-    double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) {
-        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords);
+    /// score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
+    double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
+        return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
     /// n_features_in_: Number of features seen in `fit`.
@@ -4874,10 +4870,10 @@ public:
     double noise_variance_() { return scalar_attribute("noise_variance_"); }
 
     /// n_components_: Number of components kept.
-    double n_components_() { return scalar_attribute("n_components_"); }
+    std::int64_t n_components_() { return integer_attribute("n_components_"); }
 
     /// n_samples_: Number of training rows.
-    double n_samples_() { return scalar_attribute("n_samples_"); }
+    std::int64_t n_samples_() { return integer_attribute("n_samples_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -4993,7 +4989,7 @@ public:
     Matrix<T> singular_values_() { return attribute<T>("singular_values_"); }
 
     /// n_components_: Number of components.
-    double n_components_() { return scalar_attribute("n_components_"); }
+    std::int64_t n_components_() { return integer_attribute("n_components_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -5501,17 +5497,14 @@ public:
     template <class T = float>
     Matrix<T> priors_() { return attribute<T>("priors_"); }
 
-    /// rotations_: Per class, the eigenvectors of its covariance.
-    /// In its run-time shape ([k,d,d] by the model's settings), as float64.
-    AnyArray rotations_() { return shaped_attribute("rotations_"); }
+    /// rotations_: Per class, the eigenvectors of its covariance (a list of arrays).
+    std::vector<Matrix<double>> rotations_() { return list_attribute("rotations_"); }
 
-    /// scalings_: Per class, the variances along those eigenvectors.
-    template <class T = float>
-    Matrix<T> scalings_() { return attribute<T>("scalings_"); }
+    /// scalings_: Per class, the variances along those eigenvectors (a list of arrays).
+    std::vector<Matrix<double>> scalings_() { return list_attribute("scalings_"); }
 
-    /// covariance_: Per class covariance, when store_covariance=True.
-    /// In its run-time shape ([k,d,d] by the model's settings), as float64.
-    AnyArray covariance_() { return shaped_attribute("covariance_"); }
+    /// covariance_: Per class covariance, when store_covariance=True (a list of arrays).
+    std::vector<Matrix<double>> covariance_() { return list_attribute("covariance_"); }
 
     /// n_features_in_: Number of columns seen in fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -5805,7 +5798,7 @@ public:
         return *this;
     }
 
-    /// decision_function(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// decision_function(X): F64 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
         return call_rows<T>(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
@@ -6088,7 +6081,7 @@ public:
         std::optional<Value> verbose;
         /// str or int, default '2*n_jobs': Accepted for compatibility; not used.
         std::optional<Value> pre_dispatch;
-        /// int or None, default None: Seed for the sampling (Mojolearn's counter-based generator); None draws a fresh seed at each fit.
+        /// int or None, default None: Seed for the sampling (Mojolearn's counter-based generator); None uses a fixed seed (0), so an unseeded search samples the same candidates every run (the cv splitter keeps its own seed rule).
         std::optional<Value> random_state;
         /// str or float, default nan: As in GridSearchCV.
         std::optional<Value> error_score;
@@ -7444,7 +7437,7 @@ public:
     explicit ImportedTreeModel(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
     /// predict(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    /// Keywords (by name): output_margin (bool, default False): Return the raw margins.; pred_leaf (bool, default False): Return each row's leaf index in every tree.; iteration_range (tuple of numbers or list of numbers or None, default None): XGBoost's (begin, end) iteration range.; raw_score (bool, default False): LightGBM's word for output_margin.; start_iteration (int, default 0): LightGBM's first iteration to use.; num_iteration (int or None, default None): Iterations to use; None (packed 0) or 0 or less uses every remaining one.; missing (float, default nan): An XGBoost model's extra missing value (NaN is always missing).; pred_contribs (bool, default False): Return the exact TreeSHAP contributions (the bias last).; pred_interactions (bool, default False): Return the SHAP interaction values.; approx_contribs (bool, default False): Must be False.; pred_contrib (bool, default False): LightGBM's contributions layout.; validate_features (bool, default True): Require exactly n_features_in_ columns.; strict_shape (bool, default False): Always one column per output.; training (bool, default False): Must be False..
+    /// Keywords (by name): output_margin (bool, default False): Return the raw margins.; pred_leaf (bool, default False): Return each row's leaf index in every tree.; iteration_range (tuple of numbers or list of numbers or None, default None): XGBoost's (begin, end) iteration range; (0, 0) is every iteration. Not with start_iteration / num_iteration.; raw_score (bool, default False): LightGBM's word for output_margin.; start_iteration (int, default 0): LightGBM's first iteration to use.; num_iteration (int or None, default None): Iterations to use; None, or 0 or less, uses every remaining one.; missing (float, default nan): An XGBoost model's extra missing value (NaN is always missing).; pred_contribs (bool, default False): Return the exact TreeSHAP contributions (the bias last).; pred_interactions (bool, default False): Return the SHAP interaction values.; approx_contribs (bool, default False): Must be False.; pred_contrib (bool, default False): LightGBM's contributions layout.; validate_features (bool, default True): Require exactly n_features_in_ columns.; strict_shape (bool, default False): Always one column per output.; training (bool, default False): Must be False..
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
@@ -7465,7 +7458,7 @@ public:
     /// n_iterations_: Number of boosting iterations.
     std::int64_t n_iterations_() { return integer_attribute("n_iterations_"); }
 
-    /// n_classes_: Number of classes of a classifier objective (0: a regressor).
+    /// n_classes_: Number of classes, for a classifier objective only.
     std::int64_t n_classes_() { return integer_attribute("n_classes_"); }
 
     /// objective_: The objective the model was trained with, as the source library names it.
@@ -7595,8 +7588,8 @@ public:
         return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
-    /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    template <class T = float>
+    /// predict_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = double>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
@@ -8216,8 +8209,8 @@ public:
     template <class T = float>
     Matrix<T> x0_() { return attribute<T>("x0_"); }
 
-    /// llf_: Log-likelihood at the fitted parameters (float64 in Python; stored as float32 words: FINDING).
-    template <class T = float>
+    /// llf_: Log-likelihood at the fitted parameters.
+    template <class T = double>
     Matrix<T> llf_() { return attribute<T>("llf_"); }
 
     /// n_iter_: L-BFGS iterations per series.
@@ -8237,16 +8230,16 @@ public:
     Matrix<T> bic_() { return attribute<T>("bic_"); }
 
     /// n_exog_: Number of exogenous regressors (0 without exog).
-    double n_exog_() { return scalar_attribute("n_exog_"); }
+    std::int64_t n_exog_() { return integer_attribute("n_exog_"); }
 
     /// n_obs_: Number of observations of the fitted y.
-    double n_obs_() { return scalar_attribute("n_obs_"); }
+    std::int64_t n_obs_() { return integer_attribute("n_obs_"); }
 
     /// batch_size_: Number of series of the fitted y.
-    double batch_size_() { return scalar_attribute("batch_size_"); }
+    std::int64_t batch_size_() { return integer_attribute("batch_size_"); }
 
     /// complexity_: N, the parameter count per series.
-    double complexity_() { return scalar_attribute("complexity_"); }
+    std::int64_t complexity_() { return integer_attribute("complexity_"); }
 
     /// fx_: The objective at the optimum, per series.
     template <class T = float>
@@ -9583,11 +9576,13 @@ public:
         std::optional<Value> device;
         /// str, default 'auto': How `predict` reduces over trees.
         std::optional<Value> inference_engine;
+        /// str or None, default None: Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
 
         /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
-            pack_values.reserve(25);
+            pack_values.reserve(26);
             if (n_estimators) pack_values.add("n_estimators", *n_estimators);
             if (criterion) pack_values.add("criterion", *criterion);
             if (max_depth) pack_values.add("max_depth", *max_depth);
@@ -9613,6 +9608,7 @@ public:
             if (max_batch_size) pack_values.add("max_batch_size", *max_batch_size);
             if (device) pack_values.add("device", *device);
             if (inference_engine) pack_values.add("inference_engine", *inference_engine);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
             return pack_values;
         }
     };
@@ -9770,11 +9766,13 @@ public:
         std::optional<Value> device;
         /// str, default 'auto': How `predict` reduces over trees.
         std::optional<Value> inference_engine;
+        /// str or None, default None: Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+        std::optional<Value> numeric_mode;
 
         /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
-            pack_values.reserve(24);
+            pack_values.reserve(25);
             if (n_estimators) pack_values.add("n_estimators", *n_estimators);
             if (criterion) pack_values.add("criterion", *criterion);
             if (max_depth) pack_values.add("max_depth", *max_depth);
@@ -9799,6 +9797,7 @@ public:
             if (max_batch_size) pack_values.add("max_batch_size", *max_batch_size);
             if (device) pack_values.add("device", *device);
             if (inference_engine) pack_values.add("inference_engine", *inference_engine);
+            if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
             return pack_values;
         }
     };
@@ -10078,7 +10077,7 @@ public:
         return *this;
     }
 
-    /// predict(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
@@ -10119,17 +10118,17 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// feature_importances_: The impurity-based feature importances of the fitted model.
-    template <class T = float>
+    template <class T = double>
     Matrix<T> feature_importances_() { return attribute<T>("feature_importances_"); }
 
     /// bias_: The starting constant (0.0 unless boost_from_average).
     double bias_() { return scalar_attribute("bias_"); }
 
     /// best_iteration_: Index of the lowest test_loss_curve_ entry; None for a loaded model whose file holds none.
-    double best_iteration_() { return scalar_attribute("best_iteration_"); }
+    std::int64_t best_iteration_() { return integer_attribute("best_iteration_"); }
 
     /// stopped_early_: Whether the detector stopped before n_estimators.
-    double stopped_early_() { return scalar_attribute("stopped_early_"); }
+    bool stopped_early_() { return flag_attribute("stopped_early_"); }
 
     /// learning_rate_: The learning rate the fit used.
     double learning_rate_() { return scalar_attribute("learning_rate_"); }
@@ -10361,14 +10360,14 @@ public:
     Matrix<T> classes_() { return attribute<T>("classes_"); }
 
     /// feature_importances_: The impurity-based feature importances of the fitted model.
-    template <class T = float>
+    template <class T = double>
     Matrix<T> feature_importances_() { return attribute<T>("feature_importances_"); }
 
     /// best_iteration_: As on GradientBoosting.
-    double best_iteration_() { return scalar_attribute("best_iteration_"); }
+    std::int64_t best_iteration_() { return integer_attribute("best_iteration_"); }
 
     /// stopped_early_: As on GradientBoosting.
-    double stopped_early_() { return scalar_attribute("stopped_early_"); }
+    bool stopped_early_() { return flag_attribute("stopped_early_"); }
 
     /// learning_rate_: As on GradientBoosting.
     double learning_rate_() { return scalar_attribute("learning_rate_"); }
@@ -10571,14 +10570,14 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// feature_importances_: The impurity-based feature importances of the fitted model.
-    template <class T = float>
+    template <class T = double>
     Matrix<T> feature_importances_() { return attribute<T>("feature_importances_"); }
 
     /// best_iteration_: As on GradientBoosting.
-    double best_iteration_() { return scalar_attribute("best_iteration_"); }
+    std::int64_t best_iteration_() { return integer_attribute("best_iteration_"); }
 
     /// stopped_early_: As on GradientBoosting.
-    double stopped_early_() { return scalar_attribute("stopped_early_"); }
+    bool stopped_early_() { return flag_attribute("stopped_early_"); }
 
     /// learning_rate_: As on GradientBoosting.
     double learning_rate_() { return scalar_attribute("learning_rate_"); }
@@ -10699,14 +10698,14 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// feature_importances_: The impurity-based feature importances of the fitted model.
-    template <class T = float>
+    template <class T = double>
     Matrix<T> feature_importances_() { return attribute<T>("feature_importances_"); }
 
     /// bias_: The starting constant (0.0).
     double bias_() { return scalar_attribute("bias_"); }
 
     /// stopped_early_: Always False: an ordered fit runs every tree.
-    double stopped_early_() { return scalar_attribute("stopped_early_"); }
+    bool stopped_early_() { return flag_attribute("stopped_early_"); }
 
     /// best_iteration_: None: an ordered fit tracks no best iteration.
     /// Always Python's None (no core read).
@@ -10829,17 +10828,17 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// feature_importances_: The impurity-based feature importances of the fitted model.
-    template <class T = float>
+    template <class T = double>
     Matrix<T> feature_importances_() { return attribute<T>("feature_importances_"); }
 
     /// bias_: The starting constant (0.0).
     double bias_() { return scalar_attribute("bias_"); }
 
     /// best_iteration_: Always 0: the model is one tree.
-    double best_iteration_() { return scalar_attribute("best_iteration_"); }
+    std::int64_t best_iteration_() { return integer_attribute("best_iteration_"); }
 
     /// stopped_early_: Always False.
-    double stopped_early_() { return scalar_attribute("stopped_early_"); }
+    bool stopped_early_() { return flag_attribute("stopped_early_"); }
 
     /// boosting_type_: None for this class.
     /// Always Python's None (no core read).
@@ -10929,7 +10928,7 @@ public:
         return HostGBDT(detail::made_by_name("HostGBDT.from_file", keywords));
     }
 
-    /// predict(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
@@ -10951,10 +10950,10 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// approx_dim_: Number of raw outputs per row.
-    double approx_dim_() { return scalar_attribute("approx_dim_"); }
+    std::int64_t approx_dim_() { return integer_attribute("approx_dim_"); }
 
-    /// n_classes_: Number of classes (0: None, a regression model).
-    double n_classes_() { return scalar_attribute("n_classes_"); }
+    /// n_classes_: Number of classes; None for a regression model.
+    std::int64_t n_classes_() { return integer_attribute("n_classes_"); }
 
     /// bias_: The starting constant.
     double bias_() { return scalar_attribute("bias_"); }
@@ -10963,7 +10962,7 @@ public:
     std::string model_() { return text_attribute("model_"); }
 
     /// feature_importances_: The impurity-based feature importances of the saved model.
-    template <class T = float>
+    template <class T = double>
     Matrix<T> feature_importances_() { return attribute<T>("feature_importances_"); }
 
     /// n_trees: Number of trees in the model.
@@ -13071,8 +13070,8 @@ public:
         return *this;
     }
 
-    /// score_samples(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    template <class T = float>
+    /// score_samples(X): F64 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = double>
     Matrix<T> score_samples(const Input &X, const Keywords &keywords = Keywords()) {
         return call_rows<T>(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
@@ -13080,8 +13079,8 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_SCORE_SAMPLES, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
-    /// decision_function(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
-    template <class T = float>
+    /// decision_function(X): F64 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = double>
     Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) {
         return call_rows<T>(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
@@ -13107,8 +13106,8 @@ public:
     /// offset_: Shift used by `decision_function`: -0.5 for contamination='auto', otherwise the 100 * contamination percentile of the training scores.
     double offset_() { return scalar_attribute("offset_"); }
 
-    /// max_samples_: The resolved per-tree subsample size.
-    double max_samples_() { return scalar_attribute("max_samples_"); }
+    /// max_samples_: The resolved per-tree subsample size (an int, as origin/main's max_samples_).
+    std::int64_t max_samples_() { return integer_attribute("max_samples_"); }
 
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -14091,13 +14090,16 @@ public:
     Matrix<T> intercept_() { return attribute<T>("intercept_"); }
 
     /// n_iter_: The largest iteration count over the machines.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    template <class T = std::int64_t>
+    Matrix<T> n_iter_() { return attribute<T>("n_iter_"); }
 
-    /// objective_: The final objective value (of the first machine when there are more than two classes).
-    double objective_() { return scalar_attribute("objective_"); }
+    /// objective_: The final objective value of each machine (one for two classes, one per class for more).
+    template <class T = double>
+    Matrix<T> objective_() { return attribute<T>("objective_"); }
 
-    /// retcode_: The solver's return code (of the first machine when there are more than two classes).
-    double retcode_() { return scalar_attribute("retcode_"); }
+    /// retcode_: The solver's return code of each machine, as on `LogisticRegression`.
+    template <class T = std::int64_t>
+    Matrix<T> retcode_() { return attribute<T>("retcode_"); }
 
     /// classes_: The sorted class labels.
     template <class T = double>
@@ -14206,13 +14208,14 @@ public:
     double intercept_() { return scalar_attribute("intercept_"); }
 
     /// n_iter_: The number of solver iterations run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    template <class T = std::int64_t>
+    Matrix<T> n_iter_() { return attribute<T>("n_iter_"); }
 
     /// objective_: The final value of the minimized objective.
     double objective_() { return scalar_attribute("objective_"); }
 
     /// retcode_: The solver's return code, as on `LogisticRegression`.
-    double retcode_() { return scalar_attribute("retcode_"); }
+    std::int64_t retcode_() { return integer_attribute("retcode_"); }
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -14309,7 +14312,7 @@ public:
     /// parameter_names: The name of every parameter tensor, in packing order.
     std::vector<std::string> parameter_names() { return texts_attribute("parameter_names"); }
 
-    /// offsets: Start offset of every parameter tensor in the flat parameter vector (the total is n_total).
+    /// offsets: Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values).
     template <class T = std::int64_t>
     Matrix<T> offsets() { return attribute<T>("offsets"); }
 
@@ -14406,7 +14409,7 @@ public:
     /// parameter_names: The name of every parameter tensor, in packing order.
     std::vector<std::string> parameter_names() { return texts_attribute("parameter_names"); }
 
-    /// offsets: Start offset of every parameter tensor in the flat parameter vector (the total is n_total).
+    /// offsets: Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values).
     template <class T = std::int64_t>
     Matrix<T> offsets() { return attribute<T>("offsets"); }
 
@@ -16733,13 +16736,14 @@ public:
     Matrix<T> intercept_() { return attribute<T>("intercept_"); }
 
     /// n_iter_: The number of solver iterations run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    template <class T = std::int64_t>
+    Matrix<T> n_iter_() { return attribute<T>("n_iter_"); }
 
     /// objective_: The final value of the minimized objective.
     double objective_() { return scalar_attribute("objective_"); }
 
     /// retcode_: The solver's return code: 0 converged, 1 numeric error, 2 line search failed, 3 maximum iterations reached, 4 invalid arguments.
-    double retcode_() { return scalar_attribute("retcode_"); }
+    std::int64_t retcode_() { return integer_attribute("retcode_"); }
 
     /// classes_: The sorted class labels.
     template <class T = double>
@@ -16851,13 +16855,14 @@ public:
     double intercept_() { return scalar_attribute("intercept_"); }
 
     /// n_iter_: The number of solver iterations run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    template <class T = std::int64_t>
+    Matrix<T> n_iter_() { return attribute<T>("n_iter_"); }
 
     /// objective_: The final value of the minimized objective.
     double objective_() { return scalar_attribute("objective_"); }
 
     /// retcode_: The solver's return code, as on `LogisticRegression` (0 means converged).
-    double retcode_() { return scalar_attribute("retcode_"); }
+    std::int64_t retcode_() { return integer_attribute("retcode_"); }
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -17935,7 +17940,7 @@ public:
         std::optional<Value> max_iter;
         /// bool, default True: Shuffle the rows every epoch.
         std::optional<Value> shuffle;
-        /// int or None, default None: Seed of the weight initialization and the shuffle.
+        /// int or None, default None: Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run.
         std::optional<Value> random_state;
         /// float, default 0.0001: Tolerance of the stopping rule.
         std::optional<Value> tol;
@@ -18042,7 +18047,7 @@ public:
     }
 
     /// n_iter_: Number of epochs run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// loss_: Loss of the last epoch.
     double loss_() { return scalar_attribute("loss_"); }
@@ -18051,7 +18056,7 @@ public:
     double best_loss_() { return scalar_attribute("best_loss_"); }
 
     /// t_: Number of training samples seen.
-    double t_() { return scalar_attribute("t_"); }
+    std::int64_t t_() { return integer_attribute("t_"); }
 
     /// loss_curve_: Loss of every epoch.
     template <class T = float>
@@ -18107,7 +18112,7 @@ public:
         std::optional<Value> max_iter;
         /// bool, default True: Shuffle the rows every epoch.
         std::optional<Value> shuffle;
-        /// int or None, default None: Seed of the weight initialization and the shuffle.
+        /// int or None, default None: Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run.
         std::optional<Value> random_state;
         /// float, default 0.0001: Tolerance of the stopping rule.
         std::optional<Value> tol;
@@ -18231,7 +18236,7 @@ public:
     Matrix<T> classes_() { return attribute<T>("classes_"); }
 
     /// n_iter_: Number of epochs run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// loss_: Loss of the last epoch.
     double loss_() { return scalar_attribute("loss_"); }
@@ -18240,7 +18245,7 @@ public:
     double best_loss_() { return scalar_attribute("best_loss_"); }
 
     /// t_: Number of training samples seen.
-    double t_() { return scalar_attribute("t_"); }
+    std::int64_t t_() { return integer_attribute("t_"); }
 
     /// loss_curve_: Loss of every epoch.
     template <class T = float>
@@ -19620,7 +19625,6 @@ public:
     }
 
     /// search(X, filter, filter): two outputs by name (Outputs): distances (F32 [n,k]), sized by the core for the call, and indices (I32 [n,k]), written straight into the arrays returned.
-    /// Keywords (by name): filter (array or None, default None): One flag per indexed row; a row flagged False is never scored..
     Outputs search(const Input &X, const Value &filter = Value(), const Keywords &keywords = Keywords()) {
         return call_pair(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 5, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), keywords, "distances", MOJOLEARN_DTYPE_F32, "indices", MOJOLEARN_DTYPE_I32, true, {{"filter", &filter}});
     }
@@ -21145,7 +21149,7 @@ public:
         std::optional<Value> bias;
         /// str, default 'zeros': 'zeros', 'reflect', 'replicate' or 'circular'.
         std::optional<Value> padding_mode;
-        /// int or None, default 0: Seed of the initial weights; None draws one.
+        /// int or None, default 0: Seed of the initial weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run.
         std::optional<Value> random_state;
         /// tuple of numbers or None, default None: (C, H, W) of the rows transform takes.
         std::optional<Value> input_shape;
@@ -21310,6 +21314,25 @@ public:
     /// groups: Channel groups.
     double groups() { return scalar_attribute("groups"); }
 
+    /// kernel_size: The window as a pair (height, width).
+    template <class T = std::int64_t>
+    Matrix<T> kernel_size() { return attribute<T>("kernel_size"); }
+
+    /// stride: The step between windows as a pair.
+    template <class T = std::int64_t>
+    Matrix<T> stride() { return attribute<T>("stride"); }
+
+    /// dilation: The spacing between kernel taps as a pair.
+    template <class T = std::int64_t>
+    Matrix<T> dilation() { return attribute<T>("dilation"); }
+
+    /// padding: The padding as a pair (height, width) when given as sizes; 'same' or 'valid' as given.
+    template <class T = std::int64_t>
+    Matrix<T> padding() { return attribute<T>("padding"); }
+
+    /// bias: Whether the layer adds a learned bias.
+    bool bias() { return flag_attribute("bias"); }
+
     /// n_features_in_: Features of the rows fit saw.
     double n_features_in_() { return scalar_attribute("n_features_in_"); }
 };
@@ -21339,7 +21362,7 @@ public:
         std::optional<Value> bias;
         /// str, default 'zeros': 'zeros', 'reflect', 'replicate' or 'circular'.
         std::optional<Value> padding_mode;
-        /// int or None, default 0: Seed of the initial weights; None draws one.
+        /// int or None, default 0: Seed of the initial weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run.
         std::optional<Value> random_state;
         /// tuple of numbers or None, default None: (C, L) of the rows transform takes.
         std::optional<Value> input_shape;
@@ -21508,6 +21531,25 @@ public:
     /// groups: Channel groups.
     double groups() { return scalar_attribute("groups"); }
 
+    /// kernel_size: The window as the pair (1, length).
+    template <class T = std::int64_t>
+    Matrix<T> kernel_size() { return attribute<T>("kernel_size"); }
+
+    /// stride: The step between windows as the pair (1, step).
+    template <class T = std::int64_t>
+    Matrix<T> stride() { return attribute<T>("stride"); }
+
+    /// dilation: The spacing between kernel taps as the pair (1, spacing).
+    template <class T = std::int64_t>
+    Matrix<T> dilation() { return attribute<T>("dilation"); }
+
+    /// padding: The padding as the pair (0, length) when given as sizes; 'same' or 'valid' as given.
+    template <class T = std::int64_t>
+    Matrix<T> padding() { return attribute<T>("padding"); }
+
+    /// bias: Whether the layer adds a learned bias.
+    bool bias() { return flag_attribute("bias"); }
+
     /// n_features_in_: Features of the rows fit saw.
     double n_features_in_() { return scalar_attribute("n_features_in_"); }
 };
@@ -21612,6 +21654,22 @@ public:
     /// indices_: The flat h * W + w of each winner of the last forward; None before one.
     template <class T = std::int32_t>
     Matrix<T> indices_() { return attribute<T>("indices_"); }
+
+    /// kernel_size: The window as a pair (height, width).
+    template <class T = std::int64_t>
+    Matrix<T> kernel_size() { return attribute<T>("kernel_size"); }
+
+    /// stride: The step between windows as a pair (kernel_size when None was given).
+    template <class T = std::int64_t>
+    Matrix<T> stride() { return attribute<T>("stride"); }
+
+    /// padding: The padding as a pair.
+    template <class T = std::int64_t>
+    Matrix<T> padding() { return attribute<T>("padding"); }
+
+    /// dilation: The spacing between window taps as a pair.
+    template <class T = std::int64_t>
+    Matrix<T> dilation() { return attribute<T>("dilation"); }
 };
 
 /// 2-D average pooling layer, as PyTorch's nn.AvgPool2d.
@@ -21710,6 +21768,22 @@ public:
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
+
+    /// kernel_size: The window as a pair (height, width).
+    template <class T = std::int64_t>
+    Matrix<T> kernel_size() { return attribute<T>("kernel_size"); }
+
+    /// stride: The step between windows as a pair (kernel_size when None was given).
+    template <class T = std::int64_t>
+    Matrix<T> stride() { return attribute<T>("stride"); }
+
+    /// padding: The padding as a pair.
+    template <class T = std::int64_t>
+    Matrix<T> padding() { return attribute<T>("padding"); }
+
+    /// dilation: The spacing between window taps as a pair (1, 1).
+    template <class T = std::int64_t>
+    Matrix<T> dilation() { return attribute<T>("dilation"); }
 };
 
 /// 1-D max pooling layer, as PyTorch's nn.MaxPool1d.
@@ -21809,6 +21883,22 @@ public:
     /// indices_: The flat position of each winner of the last forward ((N, C, 1, OL) words); None before one.
     template <class T = std::int32_t>
     Matrix<T> indices_() { return attribute<T>("indices_"); }
+
+    /// kernel_size: The window as the pair (1, length).
+    template <class T = std::int64_t>
+    Matrix<T> kernel_size() { return attribute<T>("kernel_size"); }
+
+    /// stride: The step between windows as the pair (1, step).
+    template <class T = std::int64_t>
+    Matrix<T> stride() { return attribute<T>("stride"); }
+
+    /// padding: The padding as the pair (0, length).
+    template <class T = std::int64_t>
+    Matrix<T> padding() { return attribute<T>("padding"); }
+
+    /// dilation: The spacing between window taps as the pair (1, spacing).
+    template <class T = std::int64_t>
+    Matrix<T> dilation() { return attribute<T>("dilation"); }
 };
 
 /// 1-D average pooling layer, as PyTorch's nn.AvgPool1d.
@@ -21904,6 +21994,22 @@ public:
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
+
+    /// kernel_size: The window as the pair (1, length).
+    template <class T = std::int64_t>
+    Matrix<T> kernel_size() { return attribute<T>("kernel_size"); }
+
+    /// stride: The step between windows as the pair (1, step).
+    template <class T = std::int64_t>
+    Matrix<T> stride() { return attribute<T>("stride"); }
+
+    /// padding: The padding as the pair (0, length).
+    template <class T = std::int64_t>
+    Matrix<T> padding() { return attribute<T>("padding"); }
+
+    /// dilation: The spacing between window taps as a pair (1, 1).
+    template <class T = std::int64_t>
+    Matrix<T> dilation() { return attribute<T>("dilation"); }
 };
 
 /// Batch normalization layer, as PyTorch's nn.BatchNorm2d.
@@ -22845,7 +22951,7 @@ public:
         std::optional<Value> normalize;
         /// bool, default True: Add a learned bias.
         std::optional<Value> bias;
-        /// int or None, default 0: Seed of the Glorot-uniform weight; None draws one from the OS.
+        /// int or None, default 0: Seed of the Glorot-uniform weight; None uses a fixed seed (0), so an unseeded layer gives the same weights every run.
         std::optional<Value> random_state;
         /// str or None, default None: Numeric mode. None uses the library default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
@@ -22960,13 +23066,13 @@ public:
     Matrix<T> grad_bias_() { return attribute<T>("grad_bias_"); }
 
     /// in_channels: Features per input node.
-    double in_channels() { return scalar_attribute("in_channels"); }
+    std::int64_t in_channels() { return integer_attribute("in_channels"); }
 
     /// out_channels: Features per output node.
-    double out_channels() { return scalar_attribute("out_channels"); }
+    std::int64_t out_channels() { return integer_attribute("out_channels"); }
 
     /// cached: Whether the graph is keyed by identity only.
-    double cached() { return scalar_attribute("cached"); }
+    bool cached() { return flag_attribute("cached"); }
 };
 
 /// GraphSAGE layer, as PyTorch Geometric's SAGEConv: out = lin_l(aggr_j x_j) + lin_r(x_i).
@@ -22990,7 +23096,7 @@ public:
         std::optional<Value> bias;
         /// bool, default False: Project the source features through relu(lin(x)) first.
         std::optional<Value> project;
-        /// int or None, default 0: Seed of the weights; None draws one from the OS.
+        /// int or None, default 0: Seed of the weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run.
         std::optional<Value> random_state;
         /// str or None, default None: Numeric mode. None uses the library default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
@@ -23113,13 +23219,13 @@ public:
     // LEFT: SAGEConv.lin.grad_bias_: cpp_template: attribute 'lin.grad_bias_' is not a C++ identifier
 
     /// in_channels: Features per input node.
-    double in_channels() { return scalar_attribute("in_channels"); }
+    std::int64_t in_channels() { return integer_attribute("in_channels"); }
 
     /// out_channels: Features per output node.
-    double out_channels() { return scalar_attribute("out_channels"); }
+    std::int64_t out_channels() { return integer_attribute("out_channels"); }
 
     /// cached: Whether the graph is keyed by identity only.
-    double cached() { return scalar_attribute("cached"); }
+    bool cached() { return flag_attribute("cached"); }
 };
 
 /// Sparse mixture-of-experts feed-forward block, as Mixtral's MixtralSparseMoeBlock.
@@ -23141,7 +23247,7 @@ public:
         std::optional<Value> norm_topk_prob;
         /// str, default 'silu': Expert activation; only 'silu'.
         std::optional<Value> hidden_act;
-        /// int or None, default 0: Seed of the N(0, 0.02**2) weight initialization; None draws one from the OS.
+        /// int or None, default 0: Seed of the N(0, 0.02**2) weight initialization; None uses a fixed seed (0), so an unseeded layer gives the same weights every run.
         std::optional<Value> random_state;
         /// str or None, default None: Numeric mode. None uses the library default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
@@ -23269,16 +23375,16 @@ public:
     AnyArray down_proj_grad_() { return shaped_attribute("down_proj_grad_"); }
 
     /// D: hidden_size.
-    double D() { return scalar_attribute("D"); }
+    std::int64_t D() { return integer_attribute("D"); }
 
     /// F: intermediate_size.
-    double F() { return scalar_attribute("F"); }
+    std::int64_t F() { return integer_attribute("F"); }
 
     /// E: num_experts.
-    double E() { return scalar_attribute("E"); }
+    std::int64_t E() { return integer_attribute("E"); }
 
     /// k: top_k.
-    double k() { return scalar_attribute("k"); }
+    std::int64_t k() { return integer_attribute("k"); }
 };
 
 /// Embedding table with a reproducible gather and dense gradient, as torch.nn.Embedding.
@@ -23387,13 +23493,13 @@ public:
     Matrix<T> weight() { return attribute<T>("weight"); }
 
     /// num_embeddings: Number of rows V.
-    double num_embeddings() { return scalar_attribute("num_embeddings"); }
+    std::int64_t num_embeddings() { return integer_attribute("num_embeddings"); }
 
     /// embedding_dim: Row width d.
-    double embedding_dim() { return scalar_attribute("embedding_dim"); }
+    std::int64_t embedding_dim() { return integer_attribute("embedding_dim"); }
 
-    /// padding_idx: The padding row (normalized to [0, V)); -1 for None.
-    double padding_idx() { return scalar_attribute("padding_idx"); }
+    /// padding_idx: The padding row, normalized to [0, V); None when no padding row is set.
+    std::int64_t padding_idx() { return integer_attribute("padding_idx"); }
 };
 
 /// A 3-D convolution layer for Sequential.add, as PyTorch's nn.Conv3d.
@@ -23734,6 +23840,15 @@ public:
         return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
     void forward(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
+        call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// __call__(X): F32 [n,d] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    template <class T = float>
+    Matrix<T> operator()(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+    void operator()(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
@@ -27222,8 +27337,8 @@ public:
     Matrix<T> optimizer_w_() { return attribute<T>("optimizer_w_"); }
 
     /// classes_: Sorted class labels (cross_entropy, nll, bce_with_logits and multi_margin only).
-    template <class T = double>
-    Matrix<T> classes_() { return attribute<T>("classes_"); }
+    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).
+    Outputs::Entry classes_() { return stored_attribute("classes_"); }
 
     /// fit_loop_: The epochs the last fit ran and the milliseconds of its epoch loop.
     template <class T = double>
@@ -29271,6 +29386,137 @@ public:
         const std::vector<std::string> &t_ = doc_.texts("io");
         return t_.empty() ? std::string() : t_[0];
     }
+
+    /// inspect: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: report (data).
+    Outputs inspect(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "inspect");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// profile: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: outputs (data), profile (data).
+    Outputs profile(const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "profile");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
+    }
+
+    /// run_if: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: outputs (data).
+    Outputs run_if(const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "run_if");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+
+    /// run_dynamic: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: outputs (data), profile (data).
+    Outputs run_dynamic(const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "run_dynamic");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
+    }
+
+    /// vjp_if: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: outputs (data), input_gradients (data), parameter_gradients (data), iterations (int), stopped (int).
+    AdmitResult vjp_if(const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "vjp_if");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data", "data", "int", "int"}, keywords);
+    }
+
+    /// vjp_while: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: outputs (data), input_gradients (data), parameter_gradients (data), iterations (int), stopped (int).
+    AdmitResult vjp_while(const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "vjp_while");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data", "data", "int", "int"}, keywords);
+    }
+
+    /// while_loop: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: outputs (data), iterations (int), stopped (int).
+    AdmitResult while_loop(const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "while_loop");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "int", "int"}, keywords);
+    }
+
+    /// decode: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: outputs (data), tokens (data), iterations (int).
+    AdmitResult decode(const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "decode");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data", "int"}, keywords);
+    }
+
+    /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self), loss_curve_ (data), n_iter_ (int).
+    AdmitResult fit(const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "fit");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"self", "data", "int"}, keywords);
+    }
+
+    /// fit_if: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self), loss_curve_ (data), n_iter_ (int).
+    AdmitResult fit_if(const std::vector<Input> &arrays, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "fit_if");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), arrays.begin(), arrays.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"self", "data", "int"}, keywords);
+    }
+
+    /// partition: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: program (state PartitionedProgram).
+    mojolearn::Estimator partition(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "partition");
+        std::vector<Input> arrays_;
+        AdmitResult r_ = call_admit(method_, arrays_, std::vector<std::string>(), {"state"}, keywords);
+        return mojolearn::Estimator(std::move(r_.states[0]));
+    }
+
+    /// distribute: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: program (state DistributedProgram).
+    mojolearn::Estimator distribute(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "distribute");
+        std::vector<Input> arrays_;
+        AdmitResult r_ = call_admit(method_, arrays_, std::vector<std::string>(), {"state"}, keywords);
+        return mojolearn::Estimator(std::move(r_.states[0]));
+    }
+
+    /// save_control: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: bytes (int).
+    std::int64_t save_control(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "save_control");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"int"}, keywords).words[0];
+    }
+
+    /// save_training: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: bytes (int).
+    std::int64_t save_training(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "save_training");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"int"}, keywords).words[0];
+    }
+
+private:
+    /// describe: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: info (data).
+    Outputs describe(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "describe");
+        std::vector<Input> arrays_;
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+public:
+    /// The JSON document holding Python's attributes input_shapes, input_kinds, output_shapes, params (each a key of it).
+    std::string info_json() {
+        const Outputs doc_ = describe();
+        const std::vector<std::string> &t_ = doc_.texts("info");
+        return t_.empty() ? std::string() : t_[0];
+    }
+
+    /// loss_curve_: The per-epoch losses of the last fit.
+    template <class T = double>
+    Matrix<T> loss_curve_() { return attribute<T>("loss_curve_"); }
+
+    /// n_iter_: The epochs the last fit ran.
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 };
 
 /// The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers.
@@ -29754,8 +30000,8 @@ public:
 
     /// query(X): answers, every output by name, in the outputs' order (Outputs: distances F32, indices I64, indptr I32, values F64).
     /// Keywords (by name): method (str or None, default None): 'kneighbors', 'radius_neighbors', 'predict', 'predict_proba' or 'score_samples'; None: the first method the estimator supports in that order.; n_neighbors (int or None, default None): kneighbors' number of neighbors; None uses the estimator's.; return_distance (bool, default True): kneighbors and radius_neighbors: also return the distances.; radius (float or None, default None): radius_neighbors' search radius; None uses the estimator's.; sort_results (bool, default False): radius_neighbors: sort each row by increasing distance..
-    Outputs query(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
+    Outputs query(const Input &X = Input(), const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
     }
 
     /// last_shards_: One row per block of the last query: its first row, its end row and its device.
@@ -29831,7 +30077,7 @@ public:
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
-    /// last_shards_: One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, device.
+    /// last_shards_: One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device.
     template <class T = std::int64_t>
     Matrix<T> last_shards_() { return attribute<T>("last_shards_"); }
 };
@@ -29878,8 +30124,21 @@ public:
     }
 
     /// n_candidates_: Candidates scanned per query row by the last search (every device's part together).
-    template <class T = std::int32_t>
-    Matrix<T> n_candidates_() { return attribute<T>("n_candidates_"); }
+    /// Each entry Python holds as None is std::nullopt; an attribute that is None is std::nullopt.
+    std::optional<std::vector<std::optional<std::int64_t>>> n_candidates_() { return optional_attribute("n_candidates_"); }
+
+    /// n_features_in_: Number of features of the index.
+    std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
+
+    /// n_neighbors: Neighbors returned per query row (the index's n_neighbors).
+    std::int64_t n_neighbors() { return integer_attribute("n_neighbors"); }
+
+    /// metric_code_: The metric the index was built under: 0 for 'sqeuclidean', 1 for 'euclidean'.
+    std::int64_t metric_code_() { return integer_attribute("metric_code_"); }
+
+    /// devices: The device indices the stored rows are split over.
+    template <class T = std::int64_t>
+    Matrix<T> devices() { return attribute<T>("devices"); }
 };
 
 /// Partial least squares regression.
@@ -30004,7 +30263,7 @@ public:
     Matrix<T> y_scores_() { return attribute<T>("y_scores_"); }
 
     /// n_iter_: NIPALS iterations for each component.
-    template <class T = float>
+    template <class T = std::int64_t>
     Matrix<T> n_iter_() { return attribute<T>("n_iter_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
@@ -30132,7 +30391,7 @@ public:
     Matrix<T> y_rotations_() { return attribute<T>("y_rotations_"); }
 
     /// n_iter_: NIPALS iterations for each component.
-    template <class T = float>
+    template <class T = std::int64_t>
     Matrix<T> n_iter_() { return attribute<T>("n_iter_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
@@ -30257,7 +30516,7 @@ public:
     Matrix<T> y_rotations_() { return attribute<T>("y_rotations_"); }
 
     /// n_iter_: NIPALS iterations for each component.
-    template <class T = float>
+    template <class T = std::int64_t>
     Matrix<T> n_iter_() { return attribute<T>("n_iter_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
@@ -31076,7 +31335,7 @@ public:
         std::optional<Value> n_knots;
         /// int, default 3: Polynomial degree of the splines, from 0 to 7 (``ValueError`` otherwise).
         std::optional<Value> degree;
-        /// str or array, default 'uniform': ``'uniform'`` spaces the knots evenly over the training range, ``'quantile'`` places them at numpy's linear percentiles, and an array gives them explicitly (sorted, without duplicates).
+        /// str or array or list of numbers, default 'uniform': ``'uniform'`` spaces the knots evenly over the training range, ``'quantile'`` places them at numpy's linear percentiles, and an array gives them explicitly (sorted, without duplicates).
         std::optional<Value> knots;
         /// str, default 'constant': Behavior outside the knot range.
         std::optional<Value> extrapolation;
@@ -31170,7 +31429,7 @@ class OrdinalEncoder : public Model {
 public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
-        /// str or array, default 'auto': ``'auto'`` takes the categories from the training data.
+        /// str or array or list of numbers, default 'auto': ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric).
         std::optional<Value> categories;
         /// str or None, default None: Accepted for scikit-learn compatibility; the output is always float32.
         std::optional<Value> dtype;
@@ -31271,9 +31530,9 @@ class OneHotEncoder : public Model {
 public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
-        /// str or array, default 'auto': ``'auto'`` takes the categories from the training data.
+        /// str or array or list of numbers, default 'auto': ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric).
         std::optional<Value> categories;
-        /// str or array or None, default None: Category to leave out of each block: none, the first, the first of two-category columns only, or one given category per column.
+        /// str or array or list of numbers or None, default None: Category to leave out of each block: none, the first, the first of two-category columns only, or one given category per column.
         std::optional<Value> drop;
         /// bool, default True: Accepted for scikit-learn compatibility; the output is always dense.
         std::optional<Value> sparse_output;
@@ -31379,13 +31638,13 @@ class TargetEncoder : public Model {
 public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
-        /// str or array, default 'auto': ``'auto'`` takes the categories from the training data.
+        /// str or array or list of numbers, default 'auto': ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric).
         std::optional<Value> categories;
         /// str, default 'auto': Type of the target; ``'auto'`` infers it from ``y``.
         std::optional<Value> target_type;
         /// str or float, default 'auto': Shrinkage toward the target mean: ``'auto'`` uses an empirical Bayes estimate, a float ``>= 0`` sets it directly.
         std::optional<Value> smooth;
-        /// int, default 5: Folds for ``fit_transform``.
+        /// int or estimator or None, default 5: Folds for ``fit_transform``.
         std::optional<Value> cv;
         /// bool, default True: Shuffle the rows before splitting into folds.
         std::optional<Value> shuffle;
@@ -32247,7 +32506,7 @@ public:
     template <class T = double>
     Matrix<T> classes_() { return attribute<T>("classes_"); }
 
-    /// y_type_: ``'binary'`` for at most two classes, else ``'multiclass'``.
+    /// y_type_: ``'binary'`` for at most two classes, ``'multiclass'`` for more, ``'multilabel-indicator'`` for a 2-D indicator y.
     std::string y_type_() { return text_attribute("y_type_"); }
 };
 
@@ -32892,7 +33151,7 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// n_samples_seen_: Number of rows processed.
-    double n_samples_seen_() { return scalar_attribute("n_samples_seen_"); }
+    std::int64_t n_samples_seen_() { return integer_attribute("n_samples_seen_"); }
 
     /// data_min_: Per-feature minimum seen.
     template <class T = float>
@@ -33864,7 +34123,7 @@ public:
         std::optional<Value> max_epochs;
         /// bool, default True: Reshuffle the rows every epoch.
         std::optional<Value> shuffle;
-        /// int or None, default 0: Seed of the weight initialization and the shuffle.
+        /// int or None, default 0: Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run.
         std::optional<Value> random_state;
         /// dict or None, default None: Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``).
         std::optional<Value> optimizer_options;
@@ -33991,10 +34250,10 @@ public:
     }
 
     /// n_iter_: Number of optimizer steps taken.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// n_timesteps_: Sequence length seen in `fit`.
-    double n_timesteps_() { return scalar_attribute("n_timesteps_"); }
+    std::int64_t n_timesteps_() { return integer_attribute("n_timesteps_"); }
 
     /// params_: All parameters as one flat float32 array.
     template <class T = float>
@@ -34043,7 +34302,7 @@ public:
         std::optional<Value> max_epochs;
         /// bool, default True: Reshuffle the rows every epoch.
         std::optional<Value> shuffle;
-        /// int or None, default 0: Seed of the weight initialization and the shuffle.
+        /// int or None, default 0: Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run.
         std::optional<Value> random_state;
         /// dict or None, default None: Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``).
         std::optional<Value> optimizer_options;
@@ -34186,10 +34445,10 @@ public:
     Matrix<T> classes_() { return attribute<T>("classes_"); }
 
     /// n_iter_: Number of optimizer steps taken.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// n_timesteps_: Sequence length seen in `fit`.
-    double n_timesteps_() { return scalar_attribute("n_timesteps_"); }
+    std::int64_t n_timesteps_() { return integer_attribute("n_timesteps_"); }
 
     /// params_: All parameters as one flat float32 array.
     template <class T = float>
@@ -34238,7 +34497,7 @@ public:
         std::optional<Value> max_epochs;
         /// bool, default True: Reshuffle the rows every epoch.
         std::optional<Value> shuffle;
-        /// int or None, default 0: Seed of the weight initialization and the shuffle.
+        /// int or None, default 0: Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run.
         std::optional<Value> random_state;
         /// dict or None, default None: Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``).
         std::optional<Value> optimizer_options;
@@ -34365,10 +34624,10 @@ public:
     }
 
     /// n_iter_: Number of optimizer steps taken.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// n_timesteps_: Sequence length seen in `fit`.
-    double n_timesteps_() { return scalar_attribute("n_timesteps_"); }
+    std::int64_t n_timesteps_() { return integer_attribute("n_timesteps_"); }
 
     /// params_: All parameters as one flat float32 array.
     template <class T = float>
@@ -34417,7 +34676,7 @@ public:
         std::optional<Value> max_epochs;
         /// bool, default True: Reshuffle the rows every epoch.
         std::optional<Value> shuffle;
-        /// int or None, default 0: Seed of the weight initialization and the shuffle.
+        /// int or None, default 0: Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run.
         std::optional<Value> random_state;
         /// dict or None, default None: Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``).
         std::optional<Value> optimizer_options;
@@ -34560,10 +34819,10 @@ public:
     Matrix<T> classes_() { return attribute<T>("classes_"); }
 
     /// n_iter_: Number of optimizer steps taken.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// n_timesteps_: Sequence length seen in `fit`.
-    double n_timesteps_() { return scalar_attribute("n_timesteps_"); }
+    std::int64_t n_timesteps_() { return integer_attribute("n_timesteps_"); }
 
     /// params_: All parameters as one flat float32 array.
     template <class T = float>
@@ -34612,7 +34871,7 @@ public:
         std::optional<Value> max_epochs;
         /// bool, default True: Reshuffle the rows every epoch.
         std::optional<Value> shuffle;
-        /// int or None, default 0: Seed of the weight initialization and the shuffle.
+        /// int or None, default 0: Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run.
         std::optional<Value> random_state;
         /// dict or None, default None: Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``).
         std::optional<Value> optimizer_options;
@@ -34739,10 +34998,10 @@ public:
     }
 
     /// n_iter_: Number of optimizer steps taken.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// n_timesteps_: Sequence length seen in `fit`.
-    double n_timesteps_() { return scalar_attribute("n_timesteps_"); }
+    std::int64_t n_timesteps_() { return integer_attribute("n_timesteps_"); }
 
     /// params_: All parameters as one flat float32 array.
     template <class T = float>
@@ -34791,7 +35050,7 @@ public:
         std::optional<Value> max_epochs;
         /// bool, default True: Reshuffle the rows every epoch.
         std::optional<Value> shuffle;
-        /// int or None, default 0: Seed of the weight initialization and the shuffle.
+        /// int or None, default 0: Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run.
         std::optional<Value> random_state;
         /// dict or None, default None: Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``).
         std::optional<Value> optimizer_options;
@@ -34934,10 +35193,10 @@ public:
     Matrix<T> classes_() { return attribute<T>("classes_"); }
 
     /// n_iter_: Number of optimizer steps taken.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// n_timesteps_: Sequence length seen in `fit`.
-    double n_timesteps_() { return scalar_attribute("n_timesteps_"); }
+    std::int64_t n_timesteps_() { return integer_attribute("n_timesteps_"); }
 
     /// params_: All parameters as one flat float32 array.
     template <class T = float>
@@ -35117,7 +35376,7 @@ public:
     Matrix<T> intercept_() { return attribute<T>("intercept_"); }
 
     /// n_iter_: The number of epochs run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// t_: The number of weight updates performed.
     double t_() { return scalar_attribute("t_"); }
@@ -35258,7 +35517,7 @@ public:
     Matrix<T> intercept_() { return attribute<T>("intercept_"); }
 
     /// n_iter_: The number of epochs run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// t_: The number of weight updates performed.
     double t_() { return scalar_attribute("t_"); }
@@ -35402,7 +35661,7 @@ public:
     Matrix<T> intercept_() { return attribute<T>("intercept_"); }
 
     /// n_iter_: The number of epochs run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// t_: The number of weight updates performed.
     double t_() { return scalar_attribute("t_"); }
@@ -35547,7 +35806,7 @@ public:
     Matrix<T> intercept_() { return attribute<T>("intercept_"); }
 
     /// n_iter_: The number of epochs run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// t_: The number of weight updates performed.
     double t_() { return scalar_attribute("t_"); }
@@ -35676,7 +35935,7 @@ public:
     Matrix<T> intercept_() { return attribute<T>("intercept_"); }
 
     /// n_iter_: The number of epochs run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// t_: The number of weight updates performed.
     double t_() { return scalar_attribute("t_"); }
@@ -35805,7 +36064,7 @@ public:
     Matrix<T> offset_() { return attribute<T>("offset_"); }
 
     /// n_iter_: The number of epochs run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// t_: The number of weight updates performed.
     double t_() { return scalar_attribute("t_"); }
@@ -36159,7 +36418,7 @@ public:
     template <class T = float>
     Matrix<T> embedding_() { return attribute<T>("embedding_"); }
 
-    /// affinity_matrix_: The dense affinity matrix built for affinity='rbf'.
+    /// affinity_matrix_: The dense affinity matrix built for affinity='rbf' and 'precomputed_nearest_neighbors'.
     template <class T = float>
     Matrix<T> affinity_matrix_() { return attribute<T>("affinity_matrix_"); }
 
@@ -36252,7 +36511,7 @@ public:
         std::optional<Value> n_splits;
         /// bool, default False: Shuffle the rows before splitting into folds.
         std::optional<Value> shuffle;
-        /// int or None, default None: Seed for the shuffle. Setting it with shuffle=False raises ValueError.
+        /// int or None, default None: Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError.
         std::optional<Value> random_state;
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
@@ -36309,7 +36568,7 @@ public:
         std::optional<Value> n_splits;
         /// bool, default False: Shuffle each class's rows before assigning folds.
         std::optional<Value> shuffle;
-        /// int or None, default None: Seed for the shuffle. Setting it with shuffle=False raises ValueError.
+        /// int or None, default None: Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError.
         std::optional<Value> random_state;
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
@@ -36366,7 +36625,7 @@ public:
         std::optional<Value> n_splits;
         /// bool, default False: Shuffle the groups before splitting.
         std::optional<Value> shuffle;
-        /// int or None, default None: Seed for the shuffle. Setting it with shuffle=False raises ValueError.
+        /// int or None, default None: Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError.
         std::optional<Value> random_state;
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
@@ -36423,7 +36682,7 @@ public:
         std::optional<Value> n_splits;
         /// bool, default False: Shuffle the group order instead of sorting it.
         std::optional<Value> shuffle;
-        /// int or None, default None: Seed for the shuffle. Setting it with shuffle=False raises ValueError.
+        /// int or None, default None: Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError.
         std::optional<Value> random_state;
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
@@ -36778,6 +37037,8 @@ public:
     }
 };
 
+// LEFT: _IterableCV: cpp_template: estimator '_IterableCV' is a reserved C++ identifier (a double underscore, or _ and a capital)
+
 /// Random permutation cross-validator.
 ///
 /// Role: splitter. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
@@ -36791,7 +37052,7 @@ public:
         std::optional<Value> test_size;
         /// float or int or None, default None: A float in (0, 1) is a fraction of the rows (rounded down), an int an absolute count. None means the complement of test_size.
         std::optional<Value> train_size;
-        /// int or None, default None: Seed for the permutations.
+        /// int or None, default None: Seed for the permutations; None draws a new seed at each split call, so pass an int for a reproducible split.
         std::optional<Value> random_state;
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
@@ -36851,7 +37112,7 @@ public:
         std::optional<Value> test_size;
         /// float or int or None, default None: Fraction or number of groups in the training set. None means the complement of test_size.
         std::optional<Value> train_size;
-        /// int or None, default None: Seed for the permutations.
+        /// int or None, default None: Seed for the permutations; None draws a new seed at each split call, so pass an int for a reproducible split.
         std::optional<Value> random_state;
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
@@ -36911,7 +37172,7 @@ public:
         std::optional<Value> test_size;
         /// float or int or None, default None: Fraction or number of rows in the training set. None means the complement of test_size.
         std::optional<Value> train_size;
-        /// int or None, default None: Seed for the permutations.
+        /// int or None, default None: Seed for the permutations; None draws a new seed at each split call, so pass an int for a reproducible split.
         std::optional<Value> random_state;
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
@@ -36969,7 +37230,7 @@ public:
         std::optional<Value> n_splits;
         /// int, default 10: Number of repeats, at least 1.
         std::optional<Value> n_repeats;
-        /// int or None, default None: Seed that fixes every repeat's shuffle.
+        /// int or None, default None: Seed that fixes every repeat's shuffle; None draws a new seed at each split call, so pass an int for a reproducible split.
         std::optional<Value> random_state;
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
@@ -37026,7 +37287,7 @@ public:
         std::optional<Value> n_splits;
         /// int, default 10: Number of repeats, at least 1.
         std::optional<Value> n_repeats;
-        /// int or None, default None: Seed that fixes every repeat's shuffle.
+        /// int or None, default None: Seed that fixes every repeat's shuffle; None draws a new seed at each split call, so pass an int for a reproducible split.
         std::optional<Value> random_state;
         /// str or None, default None: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> device;
@@ -37136,7 +37397,7 @@ public:
         std::optional<Value> param_distributions;
         /// int, required: Number of combinations to sample.
         std::optional<Value> n_iter;
-        /// int or None, default None: Seed for the sampling.
+        /// int or None, default None: Seed for the sampling; None draws a new seed at each call, so pass an int for a reproducible sample.
         std::optional<Value> random_state;
 
         /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); ARRAY values of 64+ elements are LENT: the model holds their buffers, shared.
@@ -38129,9 +38390,9 @@ public:
     struct Params {
         /// float or array, default 0.0: Elastic-net penalty on the standardized coefficients, as in CoxPHFitter.
         std::optional<Value> penalizer;
-        /// float, default 0.0: Share of the penalty that is L1.
+        /// float, default 0.0: Share of the penalty that is L1, in [0, 1].
         std::optional<Value> l1_ratio;
-        /// float, default 0.05: Confidence level of the intervals is 1 - alpha.
+        /// float, default 0.05: Confidence level of the intervals is 1 - alpha (0 < alpha <= 1).
         std::optional<Value> alpha;
         /// str, default 'breslow': Handling of tied event times; Breslow is the original Fine-Gray estimator's.
         std::optional<Value> ties;
@@ -38293,9 +38554,9 @@ public:
     struct Params {
         /// float or array, default 0.0: Elastic-net penalty on the standardized coefficients of every model.
         std::optional<Value> penalizer;
-        /// float, default 0.0: Share of the penalty that is L1.
+        /// float, default 0.0: Share of the penalty that is L1, in [0, 1].
         std::optional<Value> l1_ratio;
-        /// float, default 0.05: Confidence level of the intervals is 1 - alpha.
+        /// float, default 0.05: Confidence level of the intervals is 1 - alpha (0 < alpha <= 1).
         std::optional<Value> alpha;
         /// str, default 'efron': Handling of tied event times.
         std::optional<Value> ties;
@@ -39720,7 +39981,7 @@ public:
     double learning_rate_() { return scalar_attribute("learning_rate_"); }
 
     /// n_iter_: Number of iterations run (always `max_iter`).
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// fit_loop_: The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last.
     template <class T = double>
@@ -39874,7 +40135,7 @@ public:
     /// n_steps_: Number of mini-batch steps run.
     std::int64_t n_steps_() { return integer_attribute("n_steps_"); }
 
-    /// n_iter_: Number of passes over the data.
+    /// n_iter_: Number of passes over the data (set by fit).
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// fit_loop_: The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took.
@@ -41070,16 +41331,16 @@ public:
     Matrix<T> explained_variance_ratio_() { return attribute<T>("explained_variance_ratio_"); }
 
     /// n_components_: Number of components kept.
-    double n_components_() { return scalar_attribute("n_components_"); }
+    std::int64_t n_components_() { return integer_attribute("n_components_"); }
 
     /// n_samples_seen_: Number of rows processed.
-    double n_samples_seen_() { return scalar_attribute("n_samples_seen_"); }
+    std::int64_t n_samples_seen_() { return integer_attribute("n_samples_seen_"); }
 
     /// noise_variance_: Estimated noise variance.
     double noise_variance_() { return scalar_attribute("noise_variance_"); }
 
     /// batch_size_: Rows per batch used by `fit`.
-    double batch_size_() { return scalar_attribute("batch_size_"); }
+    std::int64_t batch_size_() { return integer_attribute("batch_size_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -41201,10 +41462,10 @@ public:
     Matrix<T> components_() { return attribute<T>("components_"); }
 
     /// n_components_: Number of components.
-    double n_components_() { return scalar_attribute("n_components_"); }
+    std::int64_t n_components_() { return integer_attribute("n_components_"); }
 
     /// n_iter_: Number of iterations run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// reconstruction_err_: The beta divergence between X and W @ H.
     double reconstruction_err_() { return scalar_attribute("reconstruction_err_"); }
@@ -41311,7 +41572,7 @@ public:
     Matrix<T> inverse_components_() { return attribute<T>("inverse_components_"); }
 
     /// n_components_: Target dimension.
-    double n_components_() { return scalar_attribute("n_components_"); }
+    std::int64_t n_components_() { return integer_attribute("n_components_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -41417,7 +41678,7 @@ public:
     Matrix<T> inverse_components_() { return attribute<T>("inverse_components_"); }
 
     /// n_components_: Target dimension.
-    double n_components_() { return scalar_attribute("n_components_"); }
+    std::int64_t n_components_() { return integer_attribute("n_components_"); }
 
     /// density_: The density used.
     double density_() { return scalar_attribute("density_"); }
@@ -41542,7 +41803,7 @@ public:
     Matrix<T> mean_() { return attribute<T>("mean_"); }
 
     /// n_iter_: Number of iterations run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took.
     template <class T = double>
@@ -41567,7 +41828,7 @@ public:
         std::optional<Value> copy;
         /// int, default 1000: Maximum number of EM iterations.
         std::optional<Value> max_iter;
-        /// array or None, default None: Initial noise variance per feature; None uses ones.
+        /// list of numbers or array or None, default None: Initial noise variance per feature; None uses ones.
         std::optional<Value> noise_variance_init;
         /// str, default 'randomized': Accepted names of the SVD method ('lapack' or 'randomized'); one exact solver runs for both.
         std::optional<Value> svd_method;
@@ -41680,7 +41941,7 @@ public:
     Matrix<T> mean_() { return attribute<T>("mean_"); }
 
     /// n_iter_: Number of EM iterations run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// loglike_: The log-likelihood at each EM iteration.
     template <class T = double>
@@ -41830,7 +42091,7 @@ public:
     Matrix<T> error_() { return attribute<T>("error_"); }
 
     /// n_iter_: Number of iterations run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -41974,10 +42235,10 @@ public:
     Matrix<T> components_() { return attribute<T>("components_"); }
 
     /// n_iter_: Number of passes over the data.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// n_steps_: Number of mini-batches processed.
-    double n_steps_() { return scalar_attribute("n_steps_"); }
+    std::int64_t n_steps_() { return integer_attribute("n_steps_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -42085,7 +42346,7 @@ public:
     Matrix<T> components_() { return attribute<T>("components_"); }
 
     /// n_components_: Number of dictionary atoms.
-    double n_components_() { return scalar_attribute("n_components_"); }
+    std::int64_t n_components_() { return integer_attribute("n_components_"); }
 
     /// n_features_in_: Number of features of the dictionary.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -42206,10 +42467,10 @@ public:
     Matrix<T> mean_() { return attribute<T>("mean_"); }
 
     /// n_components_: Number of components.
-    double n_components_() { return scalar_attribute("n_components_"); }
+    std::int64_t n_components_() { return integer_attribute("n_components_"); }
 
     /// n_iter_: Number of iterations run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// error_: Objective value at each iteration (a list).
     template <class T = double>
@@ -42340,10 +42601,10 @@ public:
     Matrix<T> mean_() { return attribute<T>("mean_"); }
 
     /// n_components_: Number of components.
-    double n_components_() { return scalar_attribute("n_components_"); }
+    std::int64_t n_components_() { return integer_attribute("n_components_"); }
 
     /// n_iter_: Number of passes over the data.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -42746,10 +43007,10 @@ public:
     Matrix<T> exp_dirichlet_component_() { return attribute<T>("exp_dirichlet_component_"); }
 
     /// n_iter_: Number of passes over the data.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// n_batch_iter_: Number of EM steps.
-    double n_batch_iter_() { return scalar_attribute("n_batch_iter_"); }
+    std::int64_t n_batch_iter_() { return integer_attribute("n_batch_iter_"); }
 
     /// bound_: The final perplexity score on the training set.
     double bound_() { return scalar_attribute("bound_"); }
@@ -42878,7 +43139,7 @@ public:
     Matrix<T> dist_matrix_() { return attribute<T>("dist_matrix_"); }
 
     /// n_connected_components_: Connected components of the neighborhood graph.
-    double n_connected_components_() { return scalar_attribute("n_connected_components_"); }
+    std::int64_t n_connected_components_() { return integer_attribute("n_connected_components_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -43095,7 +43356,7 @@ public:
     double stress_() { return scalar_attribute("stress_"); }
 
     /// n_iter_: Number of iterations of the best start.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -43369,7 +43630,7 @@ public:
     double intercept_() { return scalar_attribute("intercept_"); }
 
     /// n_iter_: The number of solver iterations run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -43462,7 +43723,7 @@ public:
     double intercept_() { return scalar_attribute("intercept_"); }
 
     /// n_iter_: The number of solver iterations run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -43561,7 +43822,7 @@ public:
     double intercept_() { return scalar_attribute("intercept_"); }
 
     /// n_iter_: The number of solver iterations run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -43654,11 +43915,10 @@ public:
     double scale_() { return scalar_attribute("scale_"); }
 
     /// n_iter_: The number of iterations run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
-    /// outliers_: 1 for a training row flagged as an outlier, else 0.
-    template <class T = std::int32_t>
-    Matrix<T> outliers_() { return attribute<T>("outliers_"); }
+    /// outliers_: True for a training row flagged as an outlier.
+    Matrix<std::uint8_t> outliers_() { return bytes_attribute("outliers_"); }
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -43775,7 +44035,7 @@ public:
     double lambda_() { return scalar_attribute("lambda_"); }
 
     /// n_iter_: The number of iterations run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -43895,7 +44155,7 @@ public:
     double alpha_() { return scalar_attribute("alpha_"); }
 
     /// n_iter_: The number of iterations run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -44010,7 +44270,7 @@ public:
     double intercept_() { return scalar_attribute("intercept_"); }
 
     /// n_iter_: The number of path steps run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// alpha_: The last maximum correlation of the path.
     double alpha_() { return scalar_attribute("alpha_"); }
@@ -44122,7 +44382,7 @@ public:
     double intercept_() { return scalar_attribute("intercept_"); }
 
     /// n_iter_: The number of path steps run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// alpha_: The last maximum correlation of the path.
     double alpha_() { return scalar_attribute("alpha_"); }
@@ -44222,7 +44482,7 @@ public:
     double intercept_() { return scalar_attribute("intercept_"); }
 
     /// n_iter_: The number of solver iterations run.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -44553,7 +44813,7 @@ public:
     double alpha_() { return scalar_attribute("alpha_"); }
 
     /// n_iter_: The number of epochs of the final fit.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -44684,17 +44944,17 @@ public:
     double l1_ratio_() { return scalar_attribute("l1_ratio_"); }
 
     /// n_iter_: The number of epochs of the final fit.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
-    /// alphas_: The alphas of each l1_ratio's path.
-    template <class T = float>
-    Matrix<T> alphas_() { return attribute<T>("alphas_"); }
+    /// alphas_: The alphas of the path: one row per l1_ratio when a list of them is searched.
+    /// In its run-time shape ([l,g] | [g] by the model's settings), as float64.
+    AnyArray alphas_() { return shaped_attribute("alphas_"); }
 
-    /// mse_path_: The held-out mean squared error of each l1_ratio, alpha and fold.
-    /// In its run-time shape ([l,g,f] by the model's settings), as float64.
+    /// mse_path_: The held-out mean squared error of each alpha and fold: rows l1_ratio-major when a list of them is searched.
+    /// In its run-time shape ([l*g,f] | [g,f] by the model's settings), as float64.
     AnyArray mse_path_() { return shaped_attribute("mse_path_"); }
 };
 
@@ -44839,7 +45099,7 @@ public:
     Matrix<T> C_() { return attribute<T>("C_"); }
 
     /// n_iter_: The number of iterations of the final fit.
-    double n_iter_() { return scalar_attribute("n_iter_"); }
+    std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// classes_: The sorted class labels.
     template <class T = double>
@@ -44944,8 +45204,8 @@ public:
         return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords);
     }
 
-    /// increasing_: The fitted direction: 1 increasing, 0 decreasing.
-    double increasing_() { return scalar_attribute("increasing_"); }
+    /// increasing_: The fitted direction: True increasing, False decreasing.
+    bool increasing_() { return flag_attribute("increasing_"); }
 
     /// X_min_: The smallest training X.
     double X_min_() { return scalar_attribute("X_min_"); }
@@ -45597,6 +45857,11 @@ public:
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
     }
 
+    /// fit_transform of a SparseMatrix X: the answer in CSR form (same_structure: X's own indices and indptr).
+    SparseResult fit_transform(const SparseMatrix &X, const Keywords &keywords = {}) {
+        return call_sparse(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+    }
+
     /// transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) {
@@ -45604,6 +45869,11 @@ public:
     }
     void transform(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
         call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+    }
+
+    /// transform of a SparseMatrix X: the answer in CSR form (same_structure: X's own indices and indptr).
+    SparseResult transform(const SparseMatrix &X, const Keywords &keywords = {}) {
+        return call_sparse(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
 
     /// get_feature_names_out(input_features): the output feature names (the core answers them; input_features: Value::texts, a text, or None).

@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and capi/tests/function_conformance_<lane>.json; do not edit",
-  "schema_hash": 809197341032319730,
+  "schema_hash": 975840742493084285,
   "case_elements_max": 4096,
   "functions": [
     {
@@ -14089,6 +14089,9 @@
     },
     {
       "function": "linalg.require_identical",
+      "verify": {
+        "note": "lane coverage round 2 (2026-12-08): its acceptance on the identical library the core verify runs (the empty RESULT's digest: a refusal reads REFUSED, so a library that wrongly refuses fails the lane); its refusal on a fast library is the smoke's (the verify refuses a fast library whole)"
+      },
       "source": null,
       "cases": [
         {
@@ -35100,7 +35103,65 @@
     },
     {
       "function": "parallel_classical.fit_logistic",
-      "verify_none": "GPU only (the CPU library refuses it by the column rule, as Python's CPU-only install refuses the cooperative drivers) and it fits an estimator state a function case cannot make: its lane is owed with the case form of capi/tests/function_estimator_cases_p1a.json.",
+      "verify": {
+        "note": "lane coverage round 2 (2026-12-08): GPU library only (column gpu: the cooperative driver); make 0 a LogisticRegression the call fits in place on eight rows of two features, one device; the digest is the fitted state (digest make:0)",
+        "column": "gpu",
+        "makes": [
+          {
+            "estimator": "LogisticRegression",
+            "construct": {}
+          }
+        ],
+        "values": [
+          {
+            "key": "estimator",
+            "ref": "make:0"
+          }
+        ],
+        "arrays": [
+          {
+            "key": "X",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 2,
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              1.0,
+              0.0,
+              1.0,
+              1.0,
+              5.0,
+              5.0,
+              5.0,
+              6.0,
+              6.0,
+              5.0,
+              6.0,
+              6.0
+            ]
+          },
+          {
+            "key": "y",
+            "dtype": "I64",
+            "rows": 8,
+            "cols": 0,
+            "data": [
+              0,
+              0,
+              1,
+              0,
+              1,
+              1,
+              0,
+              1
+            ]
+          }
+        ],
+        "digest": "make:0"
+      },
       "source": null,
       "cases": [
         {
@@ -35237,7 +35298,41 @@
     },
     {
       "function": "parallel_classical.fit_exponential_smoothing",
-      "verify_none": "It fits an estimator state a function case cannot make: its lane is owed with the case form of capi/tests/function_estimator_cases_p1a.json.",
+      "verify": {
+        "note": "lane coverage round 2 (2026-12-08): make 0 an ExponentialSmoothing of one 12-point series (its conformance construct), fitted in place by the call (one device; the CPU library over its cores); the digest is the fitted state (digest make:0)",
+        "makes": [
+          {
+            "estimator": "ExponentialSmoothing",
+            "construct": {
+              "endog": {
+                "array": [
+                  [
+                    3,
+                    5,
+                    4,
+                    6,
+                    5,
+                    7,
+                    6,
+                    8,
+                    7,
+                    9,
+                    8,
+                    10
+                  ]
+                ]
+              }
+            }
+          }
+        ],
+        "values": [
+          {
+            "key": "estimator",
+            "ref": "make:0"
+          }
+        ],
+        "digest": "make:0"
+      },
       "source": null,
       "cases": [
         {
@@ -35348,7 +35443,67 @@
     },
     {
       "function": "parallel_classical.fit_gram_estimator",
-      "verify_none": "GPU only (the CPU library refuses it by the column rule, as Python's CPU-only install refuses the cooperative drivers) and it fits an estimator state a function case cannot make: its lane is owed with the case form of capi/tests/function_estimator_cases_p1a.json.",
+      "verify": {
+        "note": "lane coverage round 2 (2026-12-08): GPU library only; make 0 a Ridge (alpha 0.5) whose Gram fit the call runs in place on eight rows, one device; the digest is the fitted state",
+        "column": "gpu",
+        "makes": [
+          {
+            "estimator": "Ridge",
+            "construct": {
+              "alpha": 0.5
+            }
+          }
+        ],
+        "values": [
+          {
+            "key": "estimator",
+            "ref": "make:0"
+          }
+        ],
+        "arrays": [
+          {
+            "key": "X",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 2,
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              1.0,
+              0.0,
+              1.0,
+              1.0,
+              5.0,
+              5.0,
+              5.0,
+              6.0,
+              6.0,
+              5.0,
+              6.0,
+              6.0
+            ]
+          },
+          {
+            "key": "y",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 0,
+            "data": [
+              0.0,
+              1.0,
+              1.0,
+              2.0,
+              10.0,
+              11.0,
+              11.0,
+              12.0
+            ]
+          }
+        ],
+        "digest": "make:0"
+      },
       "source": null,
       "cases": [
         {
@@ -35523,7 +35678,51 @@
     },
     {
       "function": "parallel_classical.fit_arima",
-      "verify_none": "It fits an estimator state a function case cannot make: its lane is owed with the case form of capi/tests/function_estimator_cases_p1a.json.",
+      "verify": {
+        "note": "lane coverage round 2 (2026-12-08): make 0 an ARIMA(1, 0, 0) (maxiter 5) fitted in place by the call on one 12-point series (one device; the CPU library over its cores); the digest is the fitted state",
+        "makes": [
+          {
+            "estimator": "ARIMA",
+            "construct": {
+              "order": [
+                1,
+                0,
+                0
+              ],
+              "maxiter": 5
+            }
+          }
+        ],
+        "values": [
+          {
+            "key": "estimator",
+            "ref": "make:0"
+          }
+        ],
+        "arrays": [
+          {
+            "key": "y",
+            "dtype": "F32",
+            "rows": 12,
+            "cols": 0,
+            "data": [
+              3,
+              5,
+              4,
+              6,
+              5,
+              7,
+              6,
+              8,
+              7,
+              9,
+              8,
+              10
+            ]
+          }
+        ],
+        "digest": "make:0"
+      },
       "source": null,
       "cases": [
         {
@@ -35674,7 +35873,52 @@
     },
     {
       "function": "parallel_classical.fit_kmeans",
-      "verify_none": "GPU only (the CPU library refuses it by the column rule, as Python's CPU-only install refuses the cooperative drivers) and it fits an estimator state a function case cannot make: its lane is owed with the case form of capi/tests/function_estimator_cases_p1a.json.",
+      "verify": {
+        "note": "lane coverage round 2 (2026-12-08): GPU library only; make 0 a KMeans (2 clusters, seed 0) the call fits in place on eight rows, one device; the digest is the fitted state",
+        "column": "gpu",
+        "makes": [
+          {
+            "estimator": "KMeans",
+            "construct": {
+              "n_clusters": 2,
+              "random_state": 0
+            }
+          }
+        ],
+        "values": [
+          {
+            "key": "estimator",
+            "ref": "make:0"
+          }
+        ],
+        "arrays": [
+          {
+            "key": "X",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 2,
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              1.0,
+              0.0,
+              1.0,
+              1.0,
+              5.0,
+              5.0,
+              5.0,
+              6.0,
+              6.0,
+              5.0,
+              6.0,
+              6.0
+            ]
+          }
+        ],
+        "digest": "make:0"
+      },
       "source": null,
       "cases": [
         {
@@ -35822,7 +36066,67 @@
     },
     {
       "function": "parallel_classical.fit_coordinate_descent",
-      "verify_none": "GPU only (the CPU library refuses it by the column rule, as Python's CPU-only install refuses the cooperative drivers) and it fits an estimator state a function case cannot make: its lane is owed with the case form of capi/tests/function_estimator_cases_p1a.json.",
+      "verify": {
+        "note": "lane coverage round 2 (2026-12-08): GPU library only; make 0 a Lasso (alpha 0.1) the call fits in place by coordinate descent on eight rows, one device; the digest is the fitted state",
+        "column": "gpu",
+        "makes": [
+          {
+            "estimator": "Lasso",
+            "construct": {
+              "alpha": 0.1
+            }
+          }
+        ],
+        "values": [
+          {
+            "key": "estimator",
+            "ref": "make:0"
+          }
+        ],
+        "arrays": [
+          {
+            "key": "X",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 2,
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              1.0,
+              0.0,
+              1.0,
+              1.0,
+              5.0,
+              5.0,
+              5.0,
+              6.0,
+              6.0,
+              5.0,
+              6.0,
+              6.0
+            ]
+          },
+          {
+            "key": "y",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 0,
+            "data": [
+              0.0,
+              1.0,
+              1.0,
+              2.0,
+              10.0,
+              11.0,
+              11.0,
+              12.0
+            ]
+          }
+        ],
+        "digest": "make:0"
+      },
       "source": null,
       "cases": [
         {
@@ -35965,7 +36269,65 @@
     },
     {
       "function": "parallel_classical.fit_svm",
-      "verify_none": "GPU only (the CPU library refuses it by the column rule, as Python's CPU-only install refuses the cooperative drivers) and it fits an estimator state a function case cannot make: its lane is owed with the case form of capi/tests/function_estimator_cases_p1a.json.",
+      "verify": {
+        "note": "lane coverage round 2 (2026-12-08): GPU library only; make 0 an SVC the call fits in place on eight labelled rows, one device; the digest is the fitted state",
+        "column": "gpu",
+        "makes": [
+          {
+            "estimator": "SVC",
+            "construct": {}
+          }
+        ],
+        "values": [
+          {
+            "key": "estimator",
+            "ref": "make:0"
+          }
+        ],
+        "arrays": [
+          {
+            "key": "X",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 2,
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              1.0,
+              0.0,
+              1.0,
+              1.0,
+              5.0,
+              5.0,
+              5.0,
+              6.0,
+              6.0,
+              5.0,
+              6.0,
+              6.0
+            ]
+          },
+          {
+            "key": "y",
+            "dtype": "I64",
+            "rows": 8,
+            "cols": 0,
+            "data": [
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        ],
+        "digest": "make:0"
+      },
       "source": null,
       "cases": [
         {
@@ -36289,7 +36651,65 @@
     },
     {
       "function": "parallel_classical.fit_gaussian_process",
-      "verify_none": "GPU only (the CPU library refuses it by the column rule, as Python's CPU-only install refuses the cooperative drivers) and it fits an estimator state a function case cannot make: its lane is owed with the case form of capi/tests/function_estimator_cases_p1a.json.",
+      "verify": {
+        "note": "lane coverage round 2 (2026-12-08): GPU library only; make 0 a GaussianProcessRegressor the call fits in place on eight rows, one device; the digest is the fitted state",
+        "column": "gpu",
+        "makes": [
+          {
+            "estimator": "GaussianProcessRegressor",
+            "construct": {}
+          }
+        ],
+        "values": [
+          {
+            "key": "estimator",
+            "ref": "make:0"
+          }
+        ],
+        "arrays": [
+          {
+            "key": "X",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 2,
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              1.0,
+              0.0,
+              1.0,
+              1.0,
+              5.0,
+              5.0,
+              5.0,
+              6.0,
+              6.0,
+              5.0,
+              6.0,
+              6.0
+            ]
+          },
+          {
+            "key": "y",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 0,
+            "data": [
+              0.0,
+              1.0,
+              1.0,
+              2.0,
+              10.0,
+              11.0,
+              11.0,
+              12.0
+            ]
+          }
+        ],
+        "digest": "make:0"
+      },
       "source": null,
       "cases": [
         {
@@ -36583,7 +37003,52 @@
     },
     {
       "function": "parallel_classical.fit_dbscan",
-      "verify_none": "GPU only (the CPU library refuses it by the column rule, as Python's CPU-only install refuses the cooperative drivers) and it fits an estimator state a function case cannot make: its lane is owed with the case form of capi/tests/function_estimator_cases_p1a.json.",
+      "verify": {
+        "note": "lane coverage round 2 (2026-12-08): GPU library only; make 0 a DBSCAN (eps 1.5, min_samples 2) the call fits in place on eight rows, one device; the digest is the fitted state",
+        "column": "gpu",
+        "makes": [
+          {
+            "estimator": "DBSCAN",
+            "construct": {
+              "eps": 1.5,
+              "min_samples": 2
+            }
+          }
+        ],
+        "values": [
+          {
+            "key": "estimator",
+            "ref": "make:0"
+          }
+        ],
+        "arrays": [
+          {
+            "key": "X",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 2,
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              1.0,
+              0.0,
+              1.0,
+              1.0,
+              5.0,
+              5.0,
+              5.0,
+              6.0,
+              6.0,
+              5.0,
+              6.0,
+              6.0
+            ]
+          }
+        ],
+        "digest": "make:0"
+      },
       "source": null,
       "cases": [
         {
@@ -36731,7 +37196,52 @@
     },
     {
       "function": "parallel_classical.fit_gaussian_mixture",
-      "verify_none": "GPU only (the CPU library refuses it by the column rule, as Python's CPU-only install refuses the cooperative drivers) and it fits an estimator state a function case cannot make: its lane is owed with the case form of capi/tests/function_estimator_cases_p1a.json.",
+      "verify": {
+        "note": "lane coverage round 2 (2026-12-08): GPU library only; make 0 a GaussianMixture (2 components, seed 0) the call fits in place on eight rows, one device; the digest is the fitted state",
+        "column": "gpu",
+        "makes": [
+          {
+            "estimator": "GaussianMixture",
+            "construct": {
+              "n_components": 2,
+              "random_state": 0
+            }
+          }
+        ],
+        "values": [
+          {
+            "key": "estimator",
+            "ref": "make:0"
+          }
+        ],
+        "arrays": [
+          {
+            "key": "X",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 2,
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              1.0,
+              0.0,
+              1.0,
+              1.0,
+              5.0,
+              5.0,
+              5.0,
+              6.0,
+              6.0,
+              5.0,
+              6.0,
+              6.0
+            ]
+          }
+        ],
+        "digest": "make:0"
+      },
       "source": null,
       "cases": [
         {
@@ -37290,7 +37800,51 @@
     },
     {
       "function": "parallel_classical.fit_hdbscan",
-      "verify_none": "GPU only (the CPU library refuses it by the column rule, as Python's CPU-only install refuses the cooperative drivers) and it fits an estimator state a function case cannot make: its lane is owed with the case form of capi/tests/function_estimator_cases_p1a.json.",
+      "verify": {
+        "note": "lane coverage round 2 (2026-12-08): GPU library only; make 0 an HDBSCAN (min_cluster_size 2) the call fits in place on eight rows, one device; the digest is the fitted state",
+        "column": "gpu",
+        "makes": [
+          {
+            "estimator": "HDBSCAN",
+            "construct": {
+              "min_cluster_size": 2
+            }
+          }
+        ],
+        "values": [
+          {
+            "key": "estimator",
+            "ref": "make:0"
+          }
+        ],
+        "arrays": [
+          {
+            "key": "X",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 2,
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              1.0,
+              0.0,
+              1.0,
+              1.0,
+              5.0,
+              5.0,
+              5.0,
+              6.0,
+              6.0,
+              5.0,
+              6.0,
+              6.0
+            ]
+          }
+        ],
+        "digest": "make:0"
+      },
       "source": null,
       "cases": [
         {
@@ -37401,7 +37955,42 @@
     },
     {
       "function": "parallel_classical.fit_cholesky",
-      "verify_none": "GPU only (the CPU library refuses it by the column rule, as Python's CPU-only install refuses the cooperative drivers) and it fits an estimator state a function case cannot make: its lane is owed with the case form of capi/tests/function_estimator_cases_p1a.json.",
+      "verify": {
+        "note": "lane coverage round 2 (2026-12-08): GPU library only; make 0 a Cholesky the call factors in place on a 3 x 3 symmetric positive definite matrix, one device; the digest is the fitted state",
+        "column": "gpu",
+        "makes": [
+          {
+            "estimator": "Cholesky",
+            "construct": {}
+          }
+        ],
+        "values": [
+          {
+            "key": "estimator",
+            "ref": "make:0"
+          }
+        ],
+        "arrays": [
+          {
+            "key": "A",
+            "dtype": "F32",
+            "rows": 3,
+            "cols": 3,
+            "data": [
+              4.0,
+              2.0,
+              0.4,
+              2.0,
+              5.0,
+              1.0,
+              0.4,
+              1.0,
+              3.0
+            ]
+          }
+        ],
+        "digest": "make:0"
+      },
       "source": null,
       "cases": [
         {
@@ -37599,7 +38188,67 @@
     },
     {
       "function": "parallel_classical.fit_kernel_method",
-      "verify_none": "GPU only (the CPU library refuses it by the column rule, as Python's CPU-only install refuses the cooperative drivers) and it fits an estimator state a function case cannot make: its lane is owed with the case form of capi/tests/function_estimator_cases_p1a.json.",
+      "verify": {
+        "note": "lane coverage round 2 (2026-12-08): GPU library only; make 0 a KernelRidge (alpha 1.0) the call fits in place on eight rows, one device; the digest is the fitted state",
+        "column": "gpu",
+        "makes": [
+          {
+            "estimator": "KernelRidge",
+            "construct": {
+              "alpha": 1.0
+            }
+          }
+        ],
+        "values": [
+          {
+            "key": "estimator",
+            "ref": "make:0"
+          }
+        ],
+        "arrays": [
+          {
+            "key": "X",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 2,
+            "data": [
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              1.0,
+              0.0,
+              1.0,
+              1.0,
+              5.0,
+              5.0,
+              5.0,
+              6.0,
+              6.0,
+              5.0,
+              6.0,
+              6.0
+            ]
+          },
+          {
+            "key": "y",
+            "dtype": "F32",
+            "rows": 8,
+            "cols": 0,
+            "data": [
+              0.0,
+              1.0,
+              1.0,
+              2.0,
+              10.0,
+              11.0,
+              11.0,
+              12.0
+            ]
+          }
+        ],
+        "digest": "make:0"
+      },
       "source": null,
       "cases": [
         {
@@ -45600,7 +46249,14 @@
     {
       "function": "rank_genes_groups",
       "verify": {
-        "note": "lane coverage (2026-12-08): the core verify's lane, two groups of three cells over three genes (t-test against the rest, Benjamini-Hochberg)",
+        "note": "lane coverage (2026-12-08; round 3: method 'logreg', the path parity-large-b restored, whose fault arm x_prep/sabotage/c_logreg_coef_copy.patch this lane catches; the t-test path keeps its native and Python-lane arms): two groups of three cells over three genes, a default LogisticRegression's coef_ rows as the scores",
+        "values": [
+          {
+            "key": "method",
+            "kind": "str",
+            "text": "logreg"
+          }
+        ],
         "arrays": [
           {
             "key": "X",
@@ -45678,6 +46334,151 @@
           ],
           "expect": [],
           "refusal": "ValueError: rank_genes_groups: groupby must hold at least two different labels"
+        },
+        {
+          "source": "origin/main bindings/prep_rank_logreg_door.mojo:262-313 (two groups: one row, coef_[0], genes by score descending); X rows (0, 1), (0.2, 0.9), (1, 0), (0.9, 0.1) with groups 0, 0, 1, 1",
+          "values": [
+            {
+              "key": "method",
+              "kind": "str",
+              "text": "logreg"
+            }
+          ],
+          "arrays": [
+            {
+              "key": "X",
+              "dtype": "F64",
+              "rows": 4,
+              "cols": 2,
+              "data": [
+                0.0,
+                1.0,
+                0.2,
+                0.9,
+                1.0,
+                0.0,
+                0.9,
+                0.1
+              ]
+            },
+            {
+              "key": "groupby",
+              "dtype": "I64",
+              "rows": 4,
+              "cols": 0,
+              "data": [
+                0,
+                0,
+                1,
+                1
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "names",
+              "values": [
+                0,
+                1
+              ],
+              "tolerance": 0
+            }
+          ],
+          "refusal": null
+        },
+        {
+          "source": "origin/main bindings/prep_rank_logreg_door.mojo:90-92 (a reference group with method='logreg')",
+          "values": [
+            {
+              "key": "method",
+              "kind": "str",
+              "text": "logreg"
+            },
+            {
+              "key": "reference",
+              "kind": "int",
+              "integer": 0
+            }
+          ],
+          "arrays": [
+            {
+              "key": "X",
+              "dtype": "F64",
+              "rows": 4,
+              "cols": 2,
+              "data": [
+                0.0,
+                1.0,
+                0.2,
+                0.9,
+                1.0,
+                0.0,
+                0.9,
+                0.1
+              ]
+            },
+            {
+              "key": "groupby",
+              "dtype": "I64",
+              "rows": 4,
+              "cols": 0,
+              "data": [
+                0,
+                0,
+                1,
+                1
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": "ValueError: rank_genes_groups: method='logreg' fits one multinomial model over the cells and takes no reference group; use reference='rest'"
+        },
+        {
+          "source": "origin/main bindings/prep_rank_logreg_door.mojo:99-101 (pts=True with method='logreg')",
+          "values": [
+            {
+              "key": "method",
+              "kind": "str",
+              "text": "logreg"
+            },
+            {
+              "key": "pts",
+              "kind": "bool",
+              "integer": 1
+            }
+          ],
+          "arrays": [
+            {
+              "key": "X",
+              "dtype": "F64",
+              "rows": 4,
+              "cols": 2,
+              "data": [
+                0.0,
+                1.0,
+                0.2,
+                0.9,
+                1.0,
+                0.0,
+                0.9,
+                0.1
+              ]
+            },
+            {
+              "key": "groupby",
+              "dtype": "I64",
+              "rows": 4,
+              "cols": 0,
+              "data": [
+                0,
+                0,
+                1,
+                1
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": "ValueError: rank_genes_groups: pts=True is not offered with method='logreg' (Scanpy's logreg returns no pts); use method='wilcoxon' or 't-test' for the fractions"
         }
       ],
       "owes_case": false,

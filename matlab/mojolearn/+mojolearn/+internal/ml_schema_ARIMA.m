@@ -15,8 +15,8 @@ s.attributes = {'params_', 'x_', 'x0_', 'llf_', 'n_iter_', 'retcode_', 'aic_', '
     'complexity_', 'fx_', 'mu_', 'beta_', 'ar_', 'ma_', 'sar_', 'sma_', 'sigma2_', 'k_', 'input_copied_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
-s.as_names = {'k_'};
-s.as_dtypes = [3];
+s.as_names = {'llf_', 'n_exog_', 'n_obs_', 'batch_size_', 'complexity_', 'k_'};
+s.as_dtypes = [1, 3, 3, 3, 3, 3];
 s.compose_names = cell(1, 0);
 s.selves = cell(1, 0);
 s.text_names = cell(1, 0);

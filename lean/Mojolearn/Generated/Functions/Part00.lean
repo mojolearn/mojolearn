@@ -310,17 +310,17 @@ namespace Mojolearn.Chem
 def readSmiles (smiles : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 68 "chem.read_smiles" (#[("smiles", (Option.some smiles))]) kwargs
 
-/-- Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True. Arrays: `molecules` (text). Python's `chem.morgan_fingerprint`; returns its output (several: `Value.fields` by name: fingerprints, counts). -/
-def morganFingerprint (molecules : NDArray) (radius : Arg := .unset) (fpSize : Arg := .unset) (count : Arg := .unset) (includeChirality : Arg := .unset) (includeRedundantEnvironments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 69 "chem.morgan_fingerprint" (#[("molecules", (Option.some molecules))]) (Runtime.given #[("radius", radius), ("fp_size", fpSize), ("count", count), ("include_chirality", includeChirality), ("include_redundant_environments", includeRedundantEnvironments), ("device", device)] kwargs)
+/-- Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True. Arrays: `molecules` (text, optional). Python's `chem.morgan_fingerprint`; returns its output (several: `Value.fields` by name: fingerprints, counts). -/
+def morganFingerprint (molecules : Option NDArray := Option.none) (radius : Arg := .unset) (fpSize : Arg := .unset) (count : Arg := .unset) (includeChirality : Arg := .unset) (includeRedundantEnvironments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 69 "chem.morgan_fingerprint" (#[("molecules", molecules)]) (Runtime.given #[("radius", radius), ("fp_size", fpSize), ("count", count), ("include_chirality", includeChirality), ("include_redundant_environments", includeRedundantEnvironments), ("device", device)] kwargs)
 
-/-- Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True. Arrays: `molecules` (text). Python's `chem.path_fingerprint`; returns its output (several: `Value.fields` by name: fingerprints, counts). -/
-def pathFingerprint (molecules : NDArray) (minPath : Arg := .unset) (maxPath : Arg := .unset) (fpSize : Arg := .unset) (count : Arg := .unset) (branchedPaths : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 70 "chem.path_fingerprint" (#[("molecules", (Option.some molecules))]) (Runtime.given #[("min_path", minPath), ("max_path", maxPath), ("fp_size", fpSize), ("count", count), ("branched_paths", branchedPaths), ("device", device)] kwargs)
+/-- Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True. Arrays: `molecules` (text, optional). Python's `chem.path_fingerprint`; returns its output (several: `Value.fields` by name: fingerprints, counts). -/
+def pathFingerprint (molecules : Option NDArray := Option.none) (minPath : Arg := .unset) (maxPath : Arg := .unset) (fpSize : Arg := .unset) (count : Arg := .unset) (branchedPaths : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 70 "chem.path_fingerprint" (#[("molecules", molecules)]) (Runtime.given #[("min_path", minPath), ("max_path", maxPath), ("fp_size", fpSize), ("count", count), ("branched_paths", branchedPaths), ("device", device)] kwargs)
 
-/-- QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names. Arrays: `molecules` (text), `names` (text, optional). Python's `chem.molecular_descriptors`; returns its output. -/
-def molecularDescriptors (molecules : NDArray) (names : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 71 "chem.molecular_descriptors" (#[("molecules", (Option.some molecules)), ("names", names)]) (Runtime.given #[("device", device)] kwargs)
+/-- QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names. Arrays: `molecules` (text, optional), `names` (text, optional). Python's `chem.molecular_descriptors`; returns its output. -/
+def molecularDescriptors (molecules : Option NDArray := Option.none) (names : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 71 "chem.molecular_descriptors" (#[("molecules", molecules), ("names", names)]) (Runtime.given #[("device", device)] kwargs)
 
 /-- Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters in the order they open. Arrays: `fingerprints` (labels/U8). Python's `chem.butina_clustering`; returns its output (several: `Value.fields` by name: members, offsets). -/
 def butinaClustering (fingerprints : NDArray) (distThresh : Arg) (reordering : Arg := .unset) (metric : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=

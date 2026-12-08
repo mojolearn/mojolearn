@@ -11,7 +11,7 @@ parallel_causal_lm_load(path, ..., layer_devices, weight_format = "float32", max
 \item{layer_devices}{One device index per layer (required).}
 \item{weight_format}{As for ParallelCausalLM (default "float32").}
 \item{max_positions}{As for ParallelCausalLM (default NULL).}
-\item{numeric_profile}{As for ParallelCausalLM (default NULL).}
+\item{numeric_profile}{As for ParallelCausalLM (a preset name or a per-part dict) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

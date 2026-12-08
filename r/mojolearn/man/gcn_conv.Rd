@@ -13,7 +13,7 @@ gcn_conv(in_channels, out_channels, improved = FALSE, add_self_loops = TRUE, nor
 \item{add_self_loops}{Add the remaining self loops before normalizing (default TRUE).}
 \item{normalize}{Apply the symmetric normalization (default TRUE).}
 \item{bias}{Add a learned bias (default TRUE).}
-\item{random_state}{Seed of the Glorot-uniform weight; None draws one from the OS (default 0).}
+\item{random_state}{Seed of the Glorot-uniform weight; None uses a fixed seed (0), so an unseeded layer gives the same weights every run (default 0).}
 \item{numeric_mode}{Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{cached}{Reuse the graph whenever the same edge arrays are passed, without reading their contents (default FALSE).}
 \item{device}{Where the computation runs; None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

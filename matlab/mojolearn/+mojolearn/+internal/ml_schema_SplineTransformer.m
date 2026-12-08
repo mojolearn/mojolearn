@@ -10,7 +10,7 @@ s.construct_input = '';
 s.model_file = false;
 s.param_names = {'n_knots', 'degree', 'knots', 'extrapolation', 'include_bias', 'order', 'handle_missing', 'sparse_output', ...
     'device'};
-s.param_types = {'int', 'int', 'str|array', 'str', 'bool', 'str', 'str', 'bool', 'str|None'};
+s.param_types = {'int', 'int', 'str|array|list', 'str', 'bool', 'str', 'str', 'bool', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', ''};
 s.attributes = {'numeric_mode_', 'n_features_in_', 'n_features_out_', 'bsplines_'};
 s.lists = {'bsplines_'};

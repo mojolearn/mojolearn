@@ -7,7 +7,7 @@
 target_encoder(categories = "auto", target_type = "auto", smooth = "auto", cv = 5, shuffle = TRUE, random_state = NULL, device = NULL)
 }
 \arguments{
-\item{categories}{``'auto'`` takes the categories from the training data (default "auto").}
+\item{categories}{``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric) (default "auto").}
 \item{target_type}{Type of the target; ``'auto'`` infers it from ``y`` (default "auto").}
 \item{smooth}{Shrinkage toward the target mean: ``'auto'`` uses an empirical Bayes estimate, a float ``>= 0`` sets it directly (default "auto").}
 \item{cv}{Folds for ``fit_transform`` (default 5).}

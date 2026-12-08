@@ -76,7 +76,7 @@ classdef IVFSQIndex < mojolearn.Model
         end
 
         function varargout = search(obj, varargin)
-            %SEARCH  The Python method search (keywords: filter).
+            %SEARCH  The Python method search.
             [varargout{1:max(nargout, 1)}] = obj.apply('search', varargin{:});
         end
     end

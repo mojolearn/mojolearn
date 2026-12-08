@@ -219,6 +219,7 @@
 --   Session.eye: Lean: its argument m meets another argument or a name the wrapper uses
 --   Program.describe: the adapter's own call (a hidden method of the construction): no public method
 --   ImportedProgram.io: the adapter's own call (a hidden method of the construction): no public method
+--   ImportedProgram.describe: the adapter's own call (a hidden method of the construction): no public method
 --   LabelEncoder.inverse_transform: its y is class codes the core does not take as labels here: encoding labels is the core's
 --   Sobol.random_base2: Lean: its argument m meets another argument or a name the wrapper uses
 --   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only

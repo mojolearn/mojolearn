@@ -12,7 +12,7 @@ classdef CrossConformalRegressor < mojolearn.Model
 %     cv: The number of folds (at least 2), or -1 for leave-one-out (jackknife+) (int, default 5).
 %     n_jobs: Accepted for MAPIE compatibility; the fold models are fitted one after another, each across every core (int|None, default null).
 %     verbose: Accepted for MAPIE compatibility (int, default 0).
-%     random_state: Seed of the fold shuffle; None draws a seed from the operating system (int|None, default null).
+%     random_state: Seed of the fold shuffle; None draws a new seed at each call, so pass an int for a reproducible result (int|None, default null).
 %     device: Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: fit_conformalize, predict_interval
 %   Fitted attributes (properties): conformity_scores_, folds_, estimator_, estimators_

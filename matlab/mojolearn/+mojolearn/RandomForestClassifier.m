@@ -30,6 +30,7 @@ classdef RandomForestClassifier < mojolearn.Model
 %     max_batch_size: cuML's node batch size for the tree builder (int, default 4096).
 %     device: Where the model is fitted and predicts (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %     inference_engine: How `predict` reduces over trees (str, default "auto").
+%     numeric_mode: Numeric mode for this estimator; None uses the package default (str|None, default null). Kernels exist for: identical, fast.
 %   Methods: staged_predict, predict_with_leaves
 %   Fitted attributes (properties): fit_loop_, inference_engine_, n_features_in_, feature_importances_, n_classes_, classes_, oob_score_, oob_decision_function_
 %

@@ -93,13 +93,18 @@
 //   ProphetForecaster.add_seasonality: Go runtime: an output of form self has no call form in this runtime
 //   RandomForestClassifier.inference_engine_: no typed accessor for dtype text: read it with Attribute
 //   RandomForestRegressor.inference_engine_: no typed accessor for dtype text: read it with Attribute
+//   GradientBoosting.stopped_early_: no typed accessor for dtype BOOL: read it with Attribute
 //   GradientBoosting.boosting_type_: no typed accessor for dtype text: read it with Attribute
 //   GradientBoosting.model_: no typed accessor for dtype text: read it with Attribute
+//   GradientBoostingClassifier.stopped_early_: no typed accessor for dtype BOOL: read it with Attribute
 //   GradientBoostingClassifier.numeric_mode_: no typed accessor for dtype text: read it with Attribute
 //   GradientBoostingClassifier.model_: no typed accessor for dtype text: read it with Attribute
+//   GradientBoostingRegressor.stopped_early_: no typed accessor for dtype BOOL: read it with Attribute
 //   GradientBoostingRegressor.numeric_mode_: no typed accessor for dtype text: read it with Attribute
 //   GradientBoostingRegressor.model_: no typed accessor for dtype text: read it with Attribute
+//   OrderedRMSE.stopped_early_: no typed accessor for dtype BOOL: read it with Attribute
 //   OrderedRMSE.model_: no typed accessor for dtype text: read it with Attribute
+//   ExperimentalTwoLevelFeatureFreq.stopped_early_: no typed accessor for dtype BOOL: read it with Attribute
 //   ExperimentalTwoLevelFeatureFreq.model_: no typed accessor for dtype text: read it with Attribute
 //   HostGBDT.model_: no typed accessor for dtype text: read it with Attribute
 //   HostGBDT.model_sha256: no typed accessor for dtype text: read it with Attribute
@@ -257,8 +262,10 @@
 //   Mamba3State.pending: no typed accessor for dtype BOOL: read it with Attribute
 //   Conv2d.forward_tensor: Go name Forward meets the method forward
 //   Conv2d.backward_tensor: Go name Backward meets the method backward
+//   Conv2d.bias: no typed accessor for dtype BOOL: read it with Attribute
 //   Conv1d.forward_tensor: Go name Forward meets the method forward
 //   Conv1d.backward_tensor: Go name Backward meets the method backward
+//   Conv1d.bias: no typed accessor for dtype BOOL: read it with Attribute
 //   MaxPool2d.forward_tensor: Go name Forward meets the method forward
 //   MaxPool2d.backward_tensor: Go name Backward meets the method backward
 //   AvgPool2d.forward_tensor: Go name Forward meets the method forward
@@ -279,6 +286,8 @@
 //   AdaptiveMaxPool2d.backward_tensor: Go name Backward meets the method backward
 //   BasicBlock.forward_tensor: Go name Forward meets the method forward
 //   BasicBlock.backward_tensor: Go name Backward meets the method backward
+//   GCNConv.cached: no typed accessor for dtype BOOL: read it with Attribute
+//   SAGEConv.cached: no typed accessor for dtype BOOL: read it with Attribute
 //   MoEBlock.forward_tensor: Go name Forward meets the method forward
 //   MoEBlock.backward_tensor: Go name Backward meets the method backward
 //   LayerNorm.forward_tensor: Go name Forward meets the method forward
@@ -504,15 +513,17 @@
 //   EllipticEnvelope.support_: no typed accessor for dtype BOOL: read it with Attribute
 //   AlternatingLeastSquares.user_factors_: no accessor: its Go name UserFactors meets the attribute user_factors; read it with Attribute
 //   AlternatingLeastSquares.item_factors_: no accessor: its Go name ItemFactors meets the attribute item_factors; read it with Attribute
+//   HuberRegressor.outliers_: no typed accessor for dtype BOOL: read it with Attribute
+//   IsotonicRegression.increasing_: no typed accessor for dtype BOOL: read it with Attribute
 //   SVGP.precision_: no typed accessor for dtype text: read it with Attribute
 
 package mojolearn
 
 // The C API version and the estimator schema the wrappers were made from: the runtime refuses a library
 // built from others.
-const abiVersion = 14
+const abiVersion = 15
 
-const schemaHash int64 = 809197341032319730
+const schemaHash int64 = 975840742493084285
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -634,7 +645,7 @@ func (e *IVFPQIndex) Fit(x Array, opts ...CallOption) error {
 
 var iVFPQIndexSearchMethod = &methodInfo{name: "search", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}}
 
-// Search returns the Python method search on X: distances (F32), indices (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: IVFPQIndexSearchFilter.
+// Search returns the Python method search on X: distances (F32), indices (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
 func (e *IVFPQIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int32], err error) {
 	out, err := e.base().callTuple(iVFPQIndexSearchMethod, x, nil, opts)
 	if err != nil {
@@ -647,16 +658,6 @@ func (e *IVFPQIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[float32], r
 		return
 	}
 	return
-}
-
-// IVFPQIndexSearchFilter sets filter: One flag per indexed row; a row flagged False is never returned. Default: None.
-func IVFPQIndexSearchFilter(v *Matrix[float64]) CallOption {
-	return Keyword("filter", MatrixValue(v))
-}
-
-// IVFPQIndexSearchFilterNone sets filter to None.
-func IVFPQIndexSearchFilterNone() CallOption {
-	return Keyword("filter", None())
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
@@ -679,9 +680,9 @@ func (e *IVFPQIndex) ListIndices() ([]int32, error) {
 	return attributeVector[int32](e.base(), "list_indices_")
 }
 
-// Codebooks returns the fitted attribute codebooks_: The sub-vector codebooks, shape (pq_dim, 2**pq_bits, pq_len) row-major, read as (pq_dim * 2**pq_bits, pq_len).
-func (e *IVFPQIndex) Codebooks() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "codebooks_")
+// Codebooks returns the fitted attribute codebooks_: The sub-vector codebooks, shape (pq_dim, 2**pq_bits, pq_len).
+func (e *IVFPQIndex) Codebooks() (*Tensor[float32], error) {
+	return attributeTensor[float32](e.base(), "codebooks_")
 }
 
 // Codes returns the fitted attribute codes_: Each row's sub-vector codes (copied from the device at the first read after a GPU fit).
@@ -833,7 +834,7 @@ func (e *IVFSQIndex) Fit(x Array, opts ...CallOption) error {
 
 var iVFSQIndexSearchMethod = &methodInfo{name: "search", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}}
 
-// Search returns the Python method search on X: distances (F32), indices (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: IVFSQIndexSearchFilter.
+// Search returns the Python method search on X: distances (F32), indices (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
 func (e *IVFSQIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int32], err error) {
 	out, err := e.base().callTuple(iVFSQIndexSearchMethod, x, nil, opts)
 	if err != nil {
@@ -846,16 +847,6 @@ func (e *IVFSQIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[float32], r
 		return
 	}
 	return
-}
-
-// IVFSQIndexSearchFilter sets filter: One flag per indexed row; a row flagged False is never returned. Default: None.
-func IVFSQIndexSearchFilter(v *Matrix[float64]) CallOption {
-	return Keyword("filter", MatrixValue(v))
-}
-
-// IVFSQIndexSearchFilterNone sets filter to None.
-func IVFSQIndexSearchFilterNone() CallOption {
-	return Keyword("filter", None())
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
@@ -1012,7 +1003,7 @@ func (e *IVFRaBitQIndex) Fit(x Array, opts ...CallOption) error {
 
 var iVFRaBitQIndexSearchMethod = &methodInfo{name: "search", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}}
 
-// Search returns the Python method search on X: distances (F32), indices (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: IVFRaBitQIndexSearchFilter.
+// Search returns the Python method search on X: distances (F32), indices (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
 func (e *IVFRaBitQIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int32], err error) {
 	out, err := e.base().callTuple(iVFRaBitQIndexSearchMethod, x, nil, opts)
 	if err != nil {
@@ -1025,16 +1016,6 @@ func (e *IVFRaBitQIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[float32
 		return
 	}
 	return
-}
-
-// IVFRaBitQIndexSearchFilter sets filter: One flag per indexed row; a row flagged False is never returned. Default: None.
-func IVFRaBitQIndexSearchFilter(v *Matrix[float64]) CallOption {
-	return Keyword("filter", MatrixValue(v))
-}
-
-// IVFRaBitQIndexSearchFilterNone sets filter to None.
-func IVFRaBitQIndexSearchFilterNone() CallOption {
-	return Keyword("filter", None())
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
@@ -1216,7 +1197,7 @@ func (e *CagraIndex) Fit(x Array, opts ...CallOption) error {
 
 var cagraIndexSearchMethod = &methodInfo{name: "search", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}}
 
-// Search returns the Python method search on X: distances (F32), indices (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: CagraIndexSearchFilter.
+// Search returns the Python method search on X: distances (F32), indices (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
 func (e *CagraIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int32], err error) {
 	out, err := e.base().callTuple(cagraIndexSearchMethod, x, nil, opts)
 	if err != nil {
@@ -1229,16 +1210,6 @@ func (e *CagraIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[float32], r
 		return
 	}
 	return
-}
-
-// CagraIndexSearchFilter sets filter: One flag per indexed row; a row flagged False is never returned. Default: None.
-func CagraIndexSearchFilter(v *Matrix[float64]) CallOption {
-	return Keyword("filter", MatrixValue(v))
-}
-
-// CagraIndexSearchFilterNone sets filter to None.
-func CagraIndexSearchFilterNone() CallOption {
-	return Keyword("filter", None())
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
@@ -3761,8 +3732,8 @@ func (e *ElasticNet) Intercept() (float64, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *ElasticNet) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *ElasticNet) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
@@ -3946,8 +3917,8 @@ func (e *Lasso) Intercept() (float64, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *Lasso) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *Lasso) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
@@ -4079,18 +4050,18 @@ func (e *Cholesky) L() (*Matrix[float32], error) {
 }
 
 // N returns the fitted attribute n_: Matrix size.
-func (e *Cholesky) N() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_")
+func (e *Cholesky) N() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_")
 }
 
 // Info returns the fitted attribute info_: LAPACK-style status: 0 for a complete factor.
-func (e *Cholesky) Info() (float64, error) {
-	return attributeScalar[float64](e.base(), "info_")
+func (e *Cholesky) Info() (int64, error) {
+	return attributeScalar[int64](e.base(), "info_")
 }
 
 // Nb returns the fitted attribute nb_: Panel width used by the factorization.
-func (e *Cholesky) Nb() (float64, error) {
-	return attributeScalar[float64](e.base(), "nb_")
+func (e *Cholesky) Nb() (int64, error) {
+	return attributeScalar[int64](e.base(), "nb_")
 }
 
 // Logdet returns the fitted attribute logdet_: log |A + jitter * I|; refused after a failed fit (`info_` not 0).
@@ -4196,7 +4167,7 @@ func CNNClassifierShuffle(v bool) Option {
 	return With("shuffle", Bool(v))
 }
 
-// CNNClassifierRandomState sets random_state: Seed of the initial weights and of the training stream; None draws a new training stream at every fit. Default: 0.
+// CNNClassifierRandomState sets random_state: Seed of the initial weights and of the training stream; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Default: 0.
 func CNNClassifierRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -4595,7 +4566,7 @@ func SplitConformalClassifierVerbose(v int64) Option {
 	return With("verbose", Int(v))
 }
 
-// SplitConformalClassifierRandomState sets random_state: Seed of the uniform draws of include_last_label='randomized' (APS, RAPS); None draws a seed from the operating system. Default: None.
+// SplitConformalClassifierRandomState sets random_state: Seed of the uniform draws of include_last_label='randomized' (APS, RAPS); None draws a new seed at each call, so pass an int for a reproducible result. Default: None.
 func SplitConformalClassifierRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -4799,7 +4770,7 @@ func CrossConformalRegressorVerbose(v int64) Option {
 	return With("verbose", Int(v))
 }
 
-// CrossConformalRegressorRandomState sets random_state: Seed of the fold shuffle; None draws a seed from the operating system. Default: None.
+// CrossConformalRegressorRandomState sets random_state: Seed of the fold shuffle; None draws a new seed at each call, so pass an int for a reproducible result. Default: None.
 func CrossConformalRegressorRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -8281,7 +8252,7 @@ func (e *DARTClassifier) DecisionFunction(x Array, opts ...CallOption) (*Matrix[
 
 var dARTClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+// Score returns the Python method score on X and y. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row.
 func (e *DARTClassifier) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(dARTClassifierScoreMethod, x, y, opts)
 }
@@ -8534,13 +8505,13 @@ func (e *PCA) NoiseVariance() (float64, error) {
 }
 
 // NComponents returns the fitted attribute n_components_: Number of components kept.
-func (e *PCA) NComponents() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_components_")
+func (e *PCA) NComponents() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_components_")
 }
 
 // NSamples returns the fitted attribute n_samples_: Number of training rows.
-func (e *PCA) NSamples() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_samples_")
+func (e *PCA) NSamples() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_samples_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
@@ -8756,8 +8727,8 @@ func (e *TruncatedSVD) SingularValues() ([]float32, error) {
 }
 
 // NComponents returns the fitted attribute n_components_: Number of components.
-func (e *TruncatedSVD) NComponents() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_components_")
+func (e *TruncatedSVD) NComponents() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_components_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
@@ -9568,19 +9539,19 @@ func (e *QuadraticDiscriminantAnalysis) Priors() ([]float32, error) {
 	return attributeVector[float32](e.base(), "priors_")
 }
 
-// Rotations returns the fitted attribute rotations_: Per class, the eigenvectors of its covariance.
-func (e *QuadraticDiscriminantAnalysis) Rotations() (*Tensor[float32], error) {
-	return attributeTensor[float32](e.base(), "rotations_")
+// Rotations returns the fitted attribute rotations_: Per class, the eigenvectors of its covariance (a list of arrays).
+func (e *QuadraticDiscriminantAnalysis) Rotations() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "rotations_")
 }
 
-// Scalings returns the fitted attribute scalings_: Per class, the variances along those eigenvectors.
-func (e *QuadraticDiscriminantAnalysis) Scalings() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "scalings_")
+// Scalings returns the fitted attribute scalings_: Per class, the variances along those eigenvectors (a list of arrays).
+func (e *QuadraticDiscriminantAnalysis) Scalings() ([]float32, error) {
+	return attributeVector[float32](e.base(), "scalings_")
 }
 
-// Covariance returns the fitted attribute covariance_: Per class covariance, when store_covariance=True.
-func (e *QuadraticDiscriminantAnalysis) Covariance() (*Tensor[float32], error) {
-	return attributeTensor[float32](e.base(), "covariance_")
+// Covariance returns the fitted attribute covariance_: Per class covariance, when store_covariance=True (a list of arrays).
+func (e *QuadraticDiscriminantAnalysis) Covariance() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "covariance_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of columns seen in fit.
@@ -10665,7 +10636,7 @@ func RandomizedSearchCVPreDispatch(v Value) Option {
 	return With("pre_dispatch", v)
 }
 
-// RandomizedSearchCVRandomState sets random_state: Seed for the sampling (Mojolearn's counter-based generator); None draws a fresh seed at each fit. Default: None.
+// RandomizedSearchCVRandomState sets random_state: Seed for the sampling (Mojolearn's counter-based generator); None uses a fixed seed (0), so an unseeded search samples the same candidates every run (the cv splitter keeps its own seed rule). Default: None.
 func RandomizedSearchCVRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -13160,7 +13131,7 @@ func ImportedTreeModelPredictPredLeaf(v bool) CallOption {
 	return Keyword("pred_leaf", Bool(v))
 }
 
-// ImportedTreeModelPredictIterationRange sets iteration_range (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): XGBoost's (begin, end) iteration range. Default: None.
+// ImportedTreeModelPredictIterationRange sets iteration_range (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): XGBoost's (begin, end) iteration range; (0, 0) is every iteration. Not with start_iteration / num_iteration. Default: None.
 func ImportedTreeModelPredictIterationRange(v Value) CallOption {
 	return Keyword("iteration_range", v)
 }
@@ -13175,7 +13146,7 @@ func ImportedTreeModelPredictStartIteration(v int64) CallOption {
 	return Keyword("start_iteration", Int(v))
 }
 
-// ImportedTreeModelPredictNumIteration sets num_iteration: Iterations to use; None (packed 0) or 0 or less uses every remaining one. Default: None.
+// ImportedTreeModelPredictNumIteration sets num_iteration: Iterations to use; None, or 0 or less, uses every remaining one. Default: None.
 func ImportedTreeModelPredictNumIteration(v int64) CallOption {
 	return Keyword("num_iteration", Int(v))
 }
@@ -13245,7 +13216,7 @@ func (e *ImportedTreeModel) NIterations() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_iterations_")
 }
 
-// NClasses returns the fitted attribute n_classes_: Number of classes of a classifier objective (0: a regressor).
+// NClasses returns the fitted attribute n_classes_: Number of classes, for a classifier objective only.
 func (e *ImportedTreeModel) NClasses() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_classes_")
 }
@@ -13467,12 +13438,12 @@ func (e *ExtraTreesClassifier) Predict(x Array, opts ...CallOption) (Array, erro
 var extraTreesClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
 // PredictProba returns the Python method predict_proba's output on X, one row per row of X.
-func (e *ExtraTreesClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
+func (e *ExtraTreesClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(extraTreesClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
 		return nil, err
 	}
-	return out.(*Matrix[float32]), nil
+	return out.(*Matrix[float64]), nil
 }
 
 var extraTreesClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -14532,9 +14503,9 @@ func (e *ARIMA) X0() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "x0_")
 }
 
-// Llf returns the fitted attribute llf_: Log-likelihood at the fitted parameters (float64 in Python; stored as float32 words: FINDING).
-func (e *ARIMA) Llf() ([]float32, error) {
-	return attributeVector[float32](e.base(), "llf_")
+// Llf returns the fitted attribute llf_: Log-likelihood at the fitted parameters.
+func (e *ARIMA) Llf() ([]float64, error) {
+	return attributeVector[float64](e.base(), "llf_")
 }
 
 // NIter returns the fitted attribute n_iter_: L-BFGS iterations per series.
@@ -14558,23 +14529,23 @@ func (e *ARIMA) Bic() ([]float64, error) {
 }
 
 // NExog returns the fitted attribute n_exog_: Number of exogenous regressors (0 without exog).
-func (e *ARIMA) NExog() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_exog_")
+func (e *ARIMA) NExog() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_exog_")
 }
 
 // NObs returns the fitted attribute n_obs_: Number of observations of the fitted y.
-func (e *ARIMA) NObs() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_obs_")
+func (e *ARIMA) NObs() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_obs_")
 }
 
 // BatchSize returns the fitted attribute batch_size_: Number of series of the fitted y.
-func (e *ARIMA) BatchSize() (float64, error) {
-	return attributeScalar[float64](e.base(), "batch_size_")
+func (e *ARIMA) BatchSize() (int64, error) {
+	return attributeScalar[int64](e.base(), "batch_size_")
 }
 
 // Complexity returns the fitted attribute complexity_: N, the parameter count per series.
-func (e *ARIMA) Complexity() (float64, error) {
-	return attributeScalar[float64](e.base(), "complexity_")
+func (e *ARIMA) Complexity() (int64, error) {
+	return attributeScalar[int64](e.base(), "complexity_")
 }
 
 // Fx returns the fitted attribute fx_: The objective at the optimum, per series.
@@ -17641,6 +17612,16 @@ func RandomForestClassifierInferenceEngine(v string) Option {
 	return With("inference_engine", Str(v))
 }
 
+// RandomForestClassifierNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
+func RandomForestClassifierNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
+
+// RandomForestClassifierNumericModeNone sets numeric_mode to None.
+func RandomForestClassifierNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
+
 var randomForestClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: RandomForestClassifierFitFeatureImportances.
@@ -17950,6 +17931,16 @@ func RandomForestRegressorDeviceNone() Option {
 // RandomForestRegressorInferenceEngine sets inference_engine: How `predict` reduces over trees. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
 func RandomForestRegressorInferenceEngine(v string) Option {
 	return With("inference_engine", Str(v))
+}
+
+// RandomForestRegressorNumericMode sets numeric_mode: Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
+func RandomForestRegressorNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
+
+// RandomForestRegressorNumericModeNone sets numeric_mode to None.
+func RandomForestRegressorNumericModeNone() Option {
+	return With("numeric_mode", None())
 }
 
 var randomForestRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -18642,8 +18633,8 @@ func (e *GradientBoosting) NFeaturesIn() (int64, error) {
 }
 
 // FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted model.
-func (e *GradientBoosting) FeatureImportances() ([]float32, error) {
-	return attributeVector[float32](e.base(), "feature_importances_")
+func (e *GradientBoosting) FeatureImportances() ([]float64, error) {
+	return attributeVector[float64](e.base(), "feature_importances_")
 }
 
 // Bias returns the fitted attribute bias_: The starting constant (0.0 unless boost_from_average).
@@ -18652,13 +18643,8 @@ func (e *GradientBoosting) Bias() (float64, error) {
 }
 
 // BestIteration returns the fitted attribute best_iteration_: Index of the lowest test_loss_curve_ entry; None for a loaded model whose file holds none. Positions are 0-based; a negative one is none.
-func (e *GradientBoosting) BestIteration() (float64, error) {
-	return attributeScalar[float64](e.base(), "best_iteration_")
-}
-
-// StoppedEarly returns the fitted attribute stopped_early_: Whether the detector stopped before n_estimators.
-func (e *GradientBoosting) StoppedEarly() (float64, error) {
-	return attributeScalar[float64](e.base(), "stopped_early_")
+func (e *GradientBoosting) BestIteration() (int64, error) {
+	return attributeScalar[int64](e.base(), "best_iteration_")
 }
 
 // LearningRate returns the fitted attribute learning_rate_: The learning rate the fit used.
@@ -19150,18 +19136,13 @@ func (e *GradientBoostingClassifier) Classes() (Array, error) {
 }
 
 // FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted model.
-func (e *GradientBoostingClassifier) FeatureImportances() ([]float32, error) {
-	return attributeVector[float32](e.base(), "feature_importances_")
+func (e *GradientBoostingClassifier) FeatureImportances() ([]float64, error) {
+	return attributeVector[float64](e.base(), "feature_importances_")
 }
 
 // BestIteration returns the fitted attribute best_iteration_: As on GradientBoosting. Positions are 0-based; a negative one is none.
-func (e *GradientBoostingClassifier) BestIteration() (float64, error) {
-	return attributeScalar[float64](e.base(), "best_iteration_")
-}
-
-// StoppedEarly returns the fitted attribute stopped_early_: As on GradientBoosting.
-func (e *GradientBoostingClassifier) StoppedEarly() (float64, error) {
-	return attributeScalar[float64](e.base(), "stopped_early_")
+func (e *GradientBoostingClassifier) BestIteration() (int64, error) {
+	return attributeScalar[int64](e.base(), "best_iteration_")
 }
 
 // LearningRate returns the fitted attribute learning_rate_: As on GradientBoosting.
@@ -19625,18 +19606,13 @@ func (e *GradientBoostingRegressor) NFeaturesIn() (int64, error) {
 }
 
 // FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted model.
-func (e *GradientBoostingRegressor) FeatureImportances() ([]float32, error) {
-	return attributeVector[float32](e.base(), "feature_importances_")
+func (e *GradientBoostingRegressor) FeatureImportances() ([]float64, error) {
+	return attributeVector[float64](e.base(), "feature_importances_")
 }
 
 // BestIteration returns the fitted attribute best_iteration_: As on GradientBoosting. Positions are 0-based; a negative one is none.
-func (e *GradientBoostingRegressor) BestIteration() (float64, error) {
-	return attributeScalar[float64](e.base(), "best_iteration_")
-}
-
-// StoppedEarly returns the fitted attribute stopped_early_: As on GradientBoosting.
-func (e *GradientBoostingRegressor) StoppedEarly() (float64, error) {
-	return attributeScalar[float64](e.base(), "stopped_early_")
+func (e *GradientBoostingRegressor) BestIteration() (int64, error) {
+	return attributeScalar[int64](e.base(), "best_iteration_")
 }
 
 // LearningRate returns the fitted attribute learning_rate_: As on GradientBoosting.
@@ -19829,18 +19805,13 @@ func (e *OrderedRMSE) NFeaturesIn() (int64, error) {
 }
 
 // FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted model.
-func (e *OrderedRMSE) FeatureImportances() ([]float32, error) {
-	return attributeVector[float32](e.base(), "feature_importances_")
+func (e *OrderedRMSE) FeatureImportances() ([]float64, error) {
+	return attributeVector[float64](e.base(), "feature_importances_")
 }
 
 // Bias returns the fitted attribute bias_: The starting constant (0.0).
 func (e *OrderedRMSE) Bias() (float64, error) {
 	return attributeScalar[float64](e.base(), "bias_")
-}
-
-// StoppedEarly returns the fitted attribute stopped_early_: Always False: an ordered fit runs every tree.
-func (e *OrderedRMSE) StoppedEarly() (float64, error) {
-	return attributeScalar[float64](e.base(), "stopped_early_")
 }
 
 // BestIteration returns the fitted attribute best_iteration_: None: an ordered fit tracks no best iteration. Always Python's None: nil.
@@ -20033,8 +20004,8 @@ func (e *ExperimentalTwoLevelFeatureFreq) NFeaturesIn() (int64, error) {
 }
 
 // FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted model.
-func (e *ExperimentalTwoLevelFeatureFreq) FeatureImportances() ([]float32, error) {
-	return attributeVector[float32](e.base(), "feature_importances_")
+func (e *ExperimentalTwoLevelFeatureFreq) FeatureImportances() ([]float64, error) {
+	return attributeVector[float64](e.base(), "feature_importances_")
 }
 
 // Bias returns the fitted attribute bias_: The starting constant (0.0).
@@ -20043,13 +20014,8 @@ func (e *ExperimentalTwoLevelFeatureFreq) Bias() (float64, error) {
 }
 
 // BestIteration returns the fitted attribute best_iteration_: Always 0: the model is one tree. Positions are 0-based; a negative one is none.
-func (e *ExperimentalTwoLevelFeatureFreq) BestIteration() (float64, error) {
-	return attributeScalar[float64](e.base(), "best_iteration_")
-}
-
-// StoppedEarly returns the fitted attribute stopped_early_: Always False.
-func (e *ExperimentalTwoLevelFeatureFreq) StoppedEarly() (float64, error) {
-	return attributeScalar[float64](e.base(), "stopped_early_")
+func (e *ExperimentalTwoLevelFeatureFreq) BestIteration() (int64, error) {
+	return attributeScalar[int64](e.base(), "best_iteration_")
 }
 
 // BoostingType returns the fitted attribute boosting_type_: None for this class. Always Python's None: nil.
@@ -20208,13 +20174,13 @@ func (e *HostGBDT) NFeaturesIn() (int64, error) {
 }
 
 // ApproxDim returns the fitted attribute approx_dim_: Number of raw outputs per row.
-func (e *HostGBDT) ApproxDim() (float64, error) {
-	return attributeScalar[float64](e.base(), "approx_dim_")
+func (e *HostGBDT) ApproxDim() (int64, error) {
+	return attributeScalar[int64](e.base(), "approx_dim_")
 }
 
-// NClasses returns the fitted attribute n_classes_: Number of classes (0: None, a regression model).
-func (e *HostGBDT) NClasses() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_classes_")
+// NClasses returns the fitted attribute n_classes_: Number of classes; None for a regression model.
+func (e *HostGBDT) NClasses() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_classes_")
 }
 
 // Bias returns the fitted attribute bias_: The starting constant.
@@ -20223,8 +20189,8 @@ func (e *HostGBDT) Bias() (float64, error) {
 }
 
 // FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the saved model.
-func (e *HostGBDT) FeatureImportances() ([]float32, error) {
-	return attributeVector[float32](e.base(), "feature_importances_")
+func (e *HostGBDT) FeatureImportances() ([]float64, error) {
+	return attributeVector[float64](e.base(), "feature_importances_")
 }
 
 // NTrees returns the fitted attribute n_trees: Number of trees in the model.
@@ -23854,23 +23820,23 @@ func (e *IsolationForest) Fit(x Array, opts ...CallOption) error {
 var isolationForestScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
 // ScoreSamples returns the Python method score_samples's output on X, one row per row of X.
-func (e *IsolationForest) ScoreSamples(x Array, opts ...CallOption) (*Matrix[float32], error) {
+func (e *IsolationForest) ScoreSamples(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(isolationForestScoreSamplesMethod, x, nil, opts)
 	if err != nil {
 		return nil, err
 	}
-	return out.(*Matrix[float32]), nil
+	return out.(*Matrix[float64]), nil
 }
 
 var isolationForestDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
 // DecisionFunction returns the Python method decision_function's output on X, one row per row of X.
-func (e *IsolationForest) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float32], error) {
+func (e *IsolationForest) DecisionFunction(x Array, opts ...CallOption) (*Matrix[float64], error) {
 	out, err := e.base().call(isolationForestDecisionFunctionMethod, x, nil, opts)
 	if err != nil {
 		return nil, err
 	}
-	return out.(*Matrix[float32]), nil
+	return out.(*Matrix[float64]), nil
 }
 
 var isolationForestPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -23900,9 +23866,9 @@ func (e *IsolationForest) Offset() (float64, error) {
 	return attributeScalar[float64](e.base(), "offset_")
 }
 
-// MaxSamples returns the fitted attribute max_samples_: The resolved per-tree subsample size.
-func (e *IsolationForest) MaxSamples() (float64, error) {
-	return attributeScalar[float64](e.base(), "max_samples_")
+// MaxSamples returns the fitted attribute max_samples_: The resolved per-tree subsample size (an int, as origin/main's max_samples_).
+func (e *IsolationForest) MaxSamples() (int64, error) {
+	return attributeScalar[int64](e.base(), "max_samples_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
@@ -25563,18 +25529,18 @@ func (e *LinearSVC) Intercept() ([]float32, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: The largest iteration count over the machines.
-func (e *LinearSVC) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *LinearSVC) NIter() ([]int64, error) {
+	return attributeVector[int64](e.base(), "n_iter_")
 }
 
-// Objective returns the fitted attribute objective_: The final objective value (of the first machine when there are more than two classes).
-func (e *LinearSVC) Objective() (float64, error) {
-	return attributeScalar[float64](e.base(), "objective_")
+// Objective returns the fitted attribute objective_: The final objective value of each machine (one for two classes, one per class for more).
+func (e *LinearSVC) Objective() ([]float64, error) {
+	return attributeVector[float64](e.base(), "objective_")
 }
 
-// Retcode returns the fitted attribute retcode_: The solver's return code (of the first machine when there are more than two classes).
-func (e *LinearSVC) Retcode() (float64, error) {
-	return attributeScalar[float64](e.base(), "retcode_")
+// Retcode returns the fitted attribute retcode_: The solver's return code of each machine, as on `LogisticRegression`.
+func (e *LinearSVC) Retcode() ([]int64, error) {
+	return attributeVector[int64](e.base(), "retcode_")
 }
 
 // Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
@@ -25737,8 +25703,8 @@ func (e *LinearSVR) Intercept() (float32, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: The number of solver iterations run.
-func (e *LinearSVR) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *LinearSVR) NIter() ([]int64, error) {
+	return attributeVector[int64](e.base(), "n_iter_")
 }
 
 // Objective returns the fitted attribute objective_: The final value of the minimized objective.
@@ -25747,8 +25713,8 @@ func (e *LinearSVR) Objective() (float64, error) {
 }
 
 // Retcode returns the fitted attribute retcode_: The solver's return code, as on `LogisticRegression`.
-func (e *LinearSVR) Retcode() (float64, error) {
-	return attributeScalar[float64](e.base(), "retcode_")
+func (e *LinearSVR) Retcode() (int64, error) {
+	return attributeScalar[int64](e.base(), "retcode_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
@@ -25883,7 +25849,7 @@ func (e *ByteLanguageModelConfig) NativeShape() ([]int64, error) {
 	return attributeVector[int64](e.base(), "native_shape")
 }
 
-// Offsets returns the fitted attribute offsets: Start offset of every parameter tensor in the flat parameter vector (the total is n_total).
+// Offsets returns the fitted attribute offsets: Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values).
 func (e *ByteLanguageModelConfig) Offsets() ([]int64, error) {
 	return attributeVector[int64](e.base(), "offsets")
 }
@@ -26015,7 +25981,7 @@ func (e *LanguageModelConfig) NativeShape() ([]int64, error) {
 	return attributeVector[int64](e.base(), "native_shape")
 }
 
-// Offsets returns the fitted attribute offsets: Start offset of every parameter tensor in the flat parameter vector (the total is n_total).
+// Offsets returns the fitted attribute offsets: Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values).
 func (e *LanguageModelConfig) Offsets() ([]int64, error) {
 	return attributeVector[int64](e.base(), "offsets")
 }
@@ -30018,8 +29984,8 @@ func (e *LogisticRegression) Intercept() ([]float32, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: The number of solver iterations run.
-func (e *LogisticRegression) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *LogisticRegression) NIter() ([]int64, error) {
+	return attributeVector[int64](e.base(), "n_iter_")
 }
 
 // Objective returns the fitted attribute objective_: The final value of the minimized objective.
@@ -30028,8 +29994,8 @@ func (e *LogisticRegression) Objective() (float64, error) {
 }
 
 // Retcode returns the fitted attribute retcode_: The solver's return code: 0 converged, 1 numeric error, 2 line search failed, 3 maximum iterations reached, 4 invalid arguments.
-func (e *LogisticRegression) Retcode() (float64, error) {
-	return attributeScalar[float64](e.base(), "retcode_")
+func (e *LogisticRegression) Retcode() (int64, error) {
+	return attributeScalar[int64](e.base(), "retcode_")
 }
 
 // Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
@@ -30202,13 +30168,13 @@ func (e *QNRegressor) Coef() ([]float32, error) {
 }
 
 // Intercept returns the fitted attribute intercept_: The fitted intercept; 0.0 when `fit_intercept` is False.
-func (e *QNRegressor) Intercept() (float32, error) {
-	return attributeScalar[float32](e.base(), "intercept_")
+func (e *QNRegressor) Intercept() (float64, error) {
+	return attributeScalar[float64](e.base(), "intercept_")
 }
 
 // NIter returns the fitted attribute n_iter_: The number of solver iterations run.
-func (e *QNRegressor) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *QNRegressor) NIter() ([]int64, error) {
+	return attributeVector[int64](e.base(), "n_iter_")
 }
 
 // Objective returns the fitted attribute objective_: The final value of the minimized objective.
@@ -30217,8 +30183,8 @@ func (e *QNRegressor) Objective() (float64, error) {
 }
 
 // Retcode returns the fitted attribute retcode_: The solver's return code, as on `LogisticRegression` (0 means converged).
-func (e *QNRegressor) Retcode() (float64, error) {
-	return attributeScalar[float64](e.base(), "retcode_")
+func (e *QNRegressor) Retcode() (int64, error) {
+	return attributeScalar[int64](e.base(), "retcode_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
@@ -32078,7 +32044,7 @@ func MLPRegressorShuffle(v bool) Option {
 	return With("shuffle", Bool(v))
 }
 
-// MLPRegressorRandomState sets random_state: Seed of the weight initialization and the shuffle. Default: None.
+// MLPRegressorRandomState sets random_state: Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Default: None.
 func MLPRegressorRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -32203,8 +32169,8 @@ func (e *MLPRegressor) Score(x, y Array, opts ...CallOption) (float64, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: Number of epochs run.
-func (e *MLPRegressor) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *MLPRegressor) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // Loss returns the fitted attribute loss_: Loss of the last epoch.
@@ -32218,8 +32184,8 @@ func (e *MLPRegressor) BestLoss() (float64, error) {
 }
 
 // T returns the fitted attribute t_: Number of training samples seen.
-func (e *MLPRegressor) T() (float64, error) {
-	return attributeScalar[float64](e.base(), "t_")
+func (e *MLPRegressor) T() (int64, error) {
+	return attributeScalar[int64](e.base(), "t_")
 }
 
 // LossCurve returns the fitted attribute loss_curve_: Loss of every epoch.
@@ -32350,7 +32316,7 @@ func MLPClassifierShuffle(v bool) Option {
 	return With("shuffle", Bool(v))
 }
 
-// MLPClassifierRandomState sets random_state: Seed of the weight initialization and the shuffle. Default: None.
+// MLPClassifierRandomState sets random_state: Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Default: None.
 func MLPClassifierRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -32487,8 +32453,8 @@ func (e *MLPClassifier) Classes() (Array, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: Number of epochs run.
-func (e *MLPClassifier) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *MLPClassifier) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // Loss returns the fitted attribute loss_: Loss of the last epoch.
@@ -32502,8 +32468,8 @@ func (e *MLPClassifier) BestLoss() (float64, error) {
 }
 
 // T returns the fitted attribute t_: Number of training samples seen.
-func (e *MLPClassifier) T() (float64, error) {
-	return attributeScalar[float64](e.base(), "t_")
+func (e *MLPClassifier) T() (int64, error) {
+	return attributeScalar[int64](e.base(), "t_")
 }
 
 // LossCurve returns the fitted attribute loss_curve_: Loss of every epoch.
@@ -34829,7 +34795,7 @@ func (e *IVFIndex) Fit(x Array, opts ...CallOption) error {
 
 var iVFIndexSearchMethod = &methodInfo{name: "search", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}}
 
-// Search returns the Python method search on X: distances (F32), indices (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: IVFIndexSearchFilter.
+// Search returns the Python method search on X: distances (F32), indices (I32), in Python's order, each read once from the core's RESULT (nil: one the call does not give).
 func (e *IVFIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int32], err error) {
 	out, err := e.base().callTuple(iVFIndexSearchMethod, x, nil, opts)
 	if err != nil {
@@ -34842,16 +34808,6 @@ func (e *IVFIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 
 		return
 	}
 	return
-}
-
-// IVFIndexSearchFilter sets filter: One flag per indexed row; a row flagged False is never scored. Default: None.
-func IVFIndexSearchFilter(v *Matrix[float64]) CallOption {
-	return Keyword("filter", MatrixValue(v))
-}
-
-// IVFIndexSearchFilterNone sets filter to None.
-func IVFIndexSearchFilterNone() CallOption {
-	return Keyword("filter", None())
 }
 
 var iVFIndexExtendMethod = &methodInfo{name: "extend", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -37511,7 +37467,7 @@ func Conv2dPaddingMode(v string) Option {
 	return With("padding_mode", Str(v))
 }
 
-// Conv2dRandomState sets random_state: Seed of the initial weights; None draws one. Default: 0.
+// Conv2dRandomState sets random_state: Seed of the initial weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Default: 0.
 func Conv2dRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -37731,12 +37687,32 @@ func (e *Conv2d) Groups() (float64, error) {
 	return attributeScalar[float64](e.base(), "groups")
 }
 
+// KernelSize returns the fitted attribute kernel_size: The window as a pair (height, width).
+func (e *Conv2d) KernelSize() ([]int64, error) {
+	return attributeVector[int64](e.base(), "kernel_size")
+}
+
+// Stride returns the fitted attribute stride: The step between windows as a pair.
+func (e *Conv2d) Stride() ([]int64, error) {
+	return attributeVector[int64](e.base(), "stride")
+}
+
+// Dilation returns the fitted attribute dilation: The spacing between kernel taps as a pair.
+func (e *Conv2d) Dilation() ([]int64, error) {
+	return attributeVector[int64](e.base(), "dilation")
+}
+
+// Padding returns the fitted attribute padding: The padding as a pair (height, width) when given as sizes; 'same' or 'valid' as given.
+func (e *Conv2d) Padding() ([]int64, error) {
+	return attributeVector[int64](e.base(), "padding")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Features of the rows fit saw.
 func (e *Conv2d) NFeaturesIn() (float64, error) {
 	return attributeScalar[float64](e.base(), "n_features_in_")
 }
 
-var conv2dInfo = &estimatorInfo{name: "Conv2d", fit: conv2dFitMethod, methods: []*methodInfo{conv2dForwardMethod, conv2dBackwardMethod, conv2dTransformMethod, conv2dFitMethod, conv2dSetWeightsMethod, conv2dStateDictMethod, conv2dParametersMethod, conv2dNamedParametersMethod, conv2dLoadStateDictMethod, conv2dPinWeightsMethod, conv2dUnpinWeightsMethod}, attributes: []string{"weight_", "bias_", "grad_weight_", "grad_bias_", "in_channels", "out_channels", "groups", "n_features_in_"}}
+var conv2dInfo = &estimatorInfo{name: "Conv2d", fit: conv2dFitMethod, methods: []*methodInfo{conv2dForwardMethod, conv2dBackwardMethod, conv2dTransformMethod, conv2dFitMethod, conv2dSetWeightsMethod, conv2dStateDictMethod, conv2dParametersMethod, conv2dNamedParametersMethod, conv2dLoadStateDictMethod, conv2dPinWeightsMethod, conv2dUnpinWeightsMethod}, attributes: []string{"weight_", "bias_", "grad_weight_", "grad_bias_", "in_channels", "out_channels", "groups", "kernel_size", "stride", "dilation", "padding", "bias", "n_features_in_"}}
 
 // Conv1d is 1-D convolution layer, as PyTorch's nn.Conv1d.
 //
@@ -37824,7 +37800,7 @@ func Conv1dPaddingMode(v string) Option {
 	return With("padding_mode", Str(v))
 }
 
-// Conv1dRandomState sets random_state: Seed of the initial weights; None draws one. Default: 0.
+// Conv1dRandomState sets random_state: Seed of the initial weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Default: 0.
 func Conv1dRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -38049,12 +38025,32 @@ func (e *Conv1d) Groups() (float64, error) {
 	return attributeScalar[float64](e.base(), "groups")
 }
 
+// KernelSize returns the fitted attribute kernel_size: The window as the pair (1, length).
+func (e *Conv1d) KernelSize() ([]int64, error) {
+	return attributeVector[int64](e.base(), "kernel_size")
+}
+
+// Stride returns the fitted attribute stride: The step between windows as the pair (1, step).
+func (e *Conv1d) Stride() ([]int64, error) {
+	return attributeVector[int64](e.base(), "stride")
+}
+
+// Dilation returns the fitted attribute dilation: The spacing between kernel taps as the pair (1, spacing).
+func (e *Conv1d) Dilation() ([]int64, error) {
+	return attributeVector[int64](e.base(), "dilation")
+}
+
+// Padding returns the fitted attribute padding: The padding as the pair (0, length) when given as sizes; 'same' or 'valid' as given.
+func (e *Conv1d) Padding() ([]int64, error) {
+	return attributeVector[int64](e.base(), "padding")
+}
+
 // NFeaturesIn returns the fitted attribute n_features_in_: Features of the rows fit saw.
 func (e *Conv1d) NFeaturesIn() (float64, error) {
 	return attributeScalar[float64](e.base(), "n_features_in_")
 }
 
-var conv1dInfo = &estimatorInfo{name: "Conv1d", fit: conv1dFitMethod, methods: []*methodInfo{conv1dForwardMethod, conv1dBackwardMethod, conv1dTransformMethod, conv1dFitMethod, conv1dSetWeightsMethod, conv1dStateDictMethod, conv1dParametersMethod, conv1dNamedParametersMethod, conv1dLoadStateDictMethod, conv1dPinWeightsMethod, conv1dUnpinWeightsMethod}, attributes: []string{"weight_", "weight1d_", "bias_", "grad_weight_", "grad_bias_", "in_channels", "out_channels", "groups", "n_features_in_"}}
+var conv1dInfo = &estimatorInfo{name: "Conv1d", fit: conv1dFitMethod, methods: []*methodInfo{conv1dForwardMethod, conv1dBackwardMethod, conv1dTransformMethod, conv1dFitMethod, conv1dSetWeightsMethod, conv1dStateDictMethod, conv1dParametersMethod, conv1dNamedParametersMethod, conv1dLoadStateDictMethod, conv1dPinWeightsMethod, conv1dUnpinWeightsMethod}, attributes: []string{"weight_", "weight1d_", "bias_", "grad_weight_", "grad_bias_", "in_channels", "out_channels", "groups", "kernel_size", "stride", "dilation", "padding", "bias", "n_features_in_"}}
 
 // MaxPool2d is 2-D max pooling layer, as PyTorch's nn.MaxPool2d.
 //
@@ -38218,7 +38214,27 @@ func (e *MaxPool2d) Indices() (*Matrix[int32], error) {
 	return attributeAs[int32](e.base(), "indices_")
 }
 
-var maxPool2dInfo = &estimatorInfo{name: "MaxPool2d", fit: maxPool2dFitMethod, methods: []*methodInfo{maxPool2dForwardMethod, maxPool2dBackwardMethod, maxPool2dTransformMethod, maxPool2dFitMethod}, attributes: []string{"indices_"}}
+// KernelSize returns the fitted attribute kernel_size: The window as a pair (height, width).
+func (e *MaxPool2d) KernelSize() ([]int64, error) {
+	return attributeVector[int64](e.base(), "kernel_size")
+}
+
+// Stride returns the fitted attribute stride: The step between windows as a pair (kernel_size when None was given).
+func (e *MaxPool2d) Stride() ([]int64, error) {
+	return attributeVector[int64](e.base(), "stride")
+}
+
+// Padding returns the fitted attribute padding: The padding as a pair.
+func (e *MaxPool2d) Padding() ([]int64, error) {
+	return attributeVector[int64](e.base(), "padding")
+}
+
+// Dilation returns the fitted attribute dilation: The spacing between window taps as a pair.
+func (e *MaxPool2d) Dilation() ([]int64, error) {
+	return attributeVector[int64](e.base(), "dilation")
+}
+
+var maxPool2dInfo = &estimatorInfo{name: "MaxPool2d", fit: maxPool2dFitMethod, methods: []*methodInfo{maxPool2dForwardMethod, maxPool2dBackwardMethod, maxPool2dTransformMethod, maxPool2dFitMethod}, attributes: []string{"indices_", "kernel_size", "stride", "padding", "dilation"}}
 
 // AvgPool2d is 2-D average pooling layer, as PyTorch's nn.AvgPool2d.
 //
@@ -38382,7 +38398,27 @@ func (e *AvgPool2d) Fit(x Array, y Array, opts ...CallOption) (*AvgPool2d, error
 	return e, nil
 }
 
-var avgPool2dInfo = &estimatorInfo{name: "AvgPool2d", fit: avgPool2dFitMethod, methods: []*methodInfo{avgPool2dForwardMethod, avgPool2dBackwardMethod, avgPool2dTransformMethod, avgPool2dFitMethod}, attributes: []string{}}
+// KernelSize returns the fitted attribute kernel_size: The window as a pair (height, width).
+func (e *AvgPool2d) KernelSize() ([]int64, error) {
+	return attributeVector[int64](e.base(), "kernel_size")
+}
+
+// Stride returns the fitted attribute stride: The step between windows as a pair (kernel_size when None was given).
+func (e *AvgPool2d) Stride() ([]int64, error) {
+	return attributeVector[int64](e.base(), "stride")
+}
+
+// Padding returns the fitted attribute padding: The padding as a pair.
+func (e *AvgPool2d) Padding() ([]int64, error) {
+	return attributeVector[int64](e.base(), "padding")
+}
+
+// Dilation returns the fitted attribute dilation: The spacing between window taps as a pair (1, 1).
+func (e *AvgPool2d) Dilation() ([]int64, error) {
+	return attributeVector[int64](e.base(), "dilation")
+}
+
+var avgPool2dInfo = &estimatorInfo{name: "AvgPool2d", fit: avgPool2dFitMethod, methods: []*methodInfo{avgPool2dForwardMethod, avgPool2dBackwardMethod, avgPool2dTransformMethod, avgPool2dFitMethod}, attributes: []string{"kernel_size", "stride", "padding", "dilation"}}
 
 // MaxPool1d is 1-D max pooling layer, as PyTorch's nn.MaxPool1d.
 //
@@ -38541,7 +38577,27 @@ func (e *MaxPool1d) Indices() (*Matrix[int32], error) {
 	return attributeAs[int32](e.base(), "indices_")
 }
 
-var maxPool1dInfo = &estimatorInfo{name: "MaxPool1d", fit: maxPool1dFitMethod, methods: []*methodInfo{maxPool1dForwardMethod, maxPool1dBackwardMethod, maxPool1dTransformMethod, maxPool1dFitMethod}, attributes: []string{"indices_"}}
+// KernelSize returns the fitted attribute kernel_size: The window as the pair (1, length).
+func (e *MaxPool1d) KernelSize() ([]int64, error) {
+	return attributeVector[int64](e.base(), "kernel_size")
+}
+
+// Stride returns the fitted attribute stride: The step between windows as the pair (1, step).
+func (e *MaxPool1d) Stride() ([]int64, error) {
+	return attributeVector[int64](e.base(), "stride")
+}
+
+// Padding returns the fitted attribute padding: The padding as the pair (0, length).
+func (e *MaxPool1d) Padding() ([]int64, error) {
+	return attributeVector[int64](e.base(), "padding")
+}
+
+// Dilation returns the fitted attribute dilation: The spacing between window taps as the pair (1, spacing).
+func (e *MaxPool1d) Dilation() ([]int64, error) {
+	return attributeVector[int64](e.base(), "dilation")
+}
+
+var maxPool1dInfo = &estimatorInfo{name: "MaxPool1d", fit: maxPool1dFitMethod, methods: []*methodInfo{maxPool1dForwardMethod, maxPool1dBackwardMethod, maxPool1dTransformMethod, maxPool1dFitMethod}, attributes: []string{"indices_", "kernel_size", "stride", "padding", "dilation"}}
 
 // AvgPool1d is 1-D average pooling layer, as PyTorch's nn.AvgPool1d.
 //
@@ -38695,7 +38751,27 @@ func (e *AvgPool1d) Fit(x Array, y Array, opts ...CallOption) (*AvgPool1d, error
 	return e, nil
 }
 
-var avgPool1dInfo = &estimatorInfo{name: "AvgPool1d", fit: avgPool1dFitMethod, methods: []*methodInfo{avgPool1dForwardMethod, avgPool1dBackwardMethod, avgPool1dTransformMethod, avgPool1dFitMethod}, attributes: []string{}}
+// KernelSize returns the fitted attribute kernel_size: The window as the pair (1, length).
+func (e *AvgPool1d) KernelSize() ([]int64, error) {
+	return attributeVector[int64](e.base(), "kernel_size")
+}
+
+// Stride returns the fitted attribute stride: The step between windows as the pair (1, step).
+func (e *AvgPool1d) Stride() ([]int64, error) {
+	return attributeVector[int64](e.base(), "stride")
+}
+
+// Padding returns the fitted attribute padding: The padding as the pair (0, length).
+func (e *AvgPool1d) Padding() ([]int64, error) {
+	return attributeVector[int64](e.base(), "padding")
+}
+
+// Dilation returns the fitted attribute dilation: The spacing between window taps as a pair (1, 1).
+func (e *AvgPool1d) Dilation() ([]int64, error) {
+	return attributeVector[int64](e.base(), "dilation")
+}
+
+var avgPool1dInfo = &estimatorInfo{name: "AvgPool1d", fit: avgPool1dFitMethod, methods: []*methodInfo{avgPool1dForwardMethod, avgPool1dBackwardMethod, avgPool1dTransformMethod, avgPool1dFitMethod}, attributes: []string{"kernel_size", "stride", "padding", "dilation"}}
 
 // BatchNorm2d is Batch normalization layer, as PyTorch's nn.BatchNorm2d.
 //
@@ -40433,7 +40509,7 @@ func GCNConvBias(v bool) Option {
 	return With("bias", Bool(v))
 }
 
-// GCNConvRandomState sets random_state: Seed of the Glorot-uniform weight; None draws one from the OS. Default: 0.
+// GCNConvRandomState sets random_state: Seed of the Glorot-uniform weight; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Default: 0.
 func GCNConvRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -40589,18 +40665,13 @@ func (e *GCNConv) GradBias() ([]float32, error) {
 }
 
 // InChannels returns the fitted attribute in_channels: Features per input node.
-func (e *GCNConv) InChannels() (float64, error) {
-	return attributeScalar[float64](e.base(), "in_channels")
+func (e *GCNConv) InChannels() (int64, error) {
+	return attributeScalar[int64](e.base(), "in_channels")
 }
 
 // OutChannels returns the fitted attribute out_channels: Features per output node.
-func (e *GCNConv) OutChannels() (float64, error) {
-	return attributeScalar[float64](e.base(), "out_channels")
-}
-
-// Cached returns the fitted attribute cached: Whether the graph is keyed by identity only.
-func (e *GCNConv) Cached() (float64, error) {
-	return attributeScalar[float64](e.base(), "cached")
+func (e *GCNConv) OutChannels() (int64, error) {
+	return attributeScalar[int64](e.base(), "out_channels")
 }
 
 var gCNConvInfo = &estimatorInfo{name: "GCNConv", fit: nil, methods: []*methodInfo{gCNConvForwardMethod, gCNConvBackwardMethod, gCNConvStateDictMethod, gCNConvParametersMethod, gCNConvNamedParametersMethod, gCNConvLoadStateDictMethod, gCNConvSetCachedMethod}, attributes: []string{"weight_", "bias_", "grad_weight_", "grad_bias_", "in_channels", "out_channels", "cached"}}
@@ -40681,7 +40752,7 @@ func SAGEConvProject(v bool) Option {
 	return With("project", Bool(v))
 }
 
-// SAGEConvRandomState sets random_state: Seed of the weights; None draws one from the OS. Default: 0.
+// SAGEConvRandomState sets random_state: Seed of the weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Default: 0.
 func SAGEConvRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -40867,18 +40938,13 @@ func (e *SAGEConv) LinGradBias() ([]float32, error) {
 }
 
 // InChannels returns the fitted attribute in_channels: Features per input node.
-func (e *SAGEConv) InChannels() (float64, error) {
-	return attributeScalar[float64](e.base(), "in_channels")
+func (e *SAGEConv) InChannels() (int64, error) {
+	return attributeScalar[int64](e.base(), "in_channels")
 }
 
 // OutChannels returns the fitted attribute out_channels: Features per output node.
-func (e *SAGEConv) OutChannels() (float64, error) {
-	return attributeScalar[float64](e.base(), "out_channels")
-}
-
-// Cached returns the fitted attribute cached: Whether the graph is keyed by identity only.
-func (e *SAGEConv) Cached() (float64, error) {
-	return attributeScalar[float64](e.base(), "cached")
+func (e *SAGEConv) OutChannels() (int64, error) {
+	return attributeScalar[int64](e.base(), "out_channels")
 }
 
 var sAGEConvInfo = &estimatorInfo{name: "SAGEConv", fit: nil, methods: []*methodInfo{sAGEConvForwardMethod, sAGEConvBackwardMethod, sAGEConvStateDictMethod, sAGEConvParametersMethod, sAGEConvNamedParametersMethod, sAGEConvLoadStateDictMethod, sAGEConvSetCachedMethod}, attributes: []string{"lin_l.weight_", "lin_l.bias_", "lin_l.grad_weight_", "lin_l.grad_bias_", "weight_r_", "grad_weight_r_", "lin.weight_", "lin.bias_", "lin.grad_weight_", "lin.grad_bias_", "in_channels", "out_channels", "cached"}}
@@ -40954,7 +41020,7 @@ func MoEBlockHiddenAct(v string) Option {
 	return With("hidden_act", Str(v))
 }
 
-// MoEBlockRandomState sets random_state: Seed of the N(0, 0.02**2) weight initialization; None draws one from the OS. Default: 0.
+// MoEBlockRandomState sets random_state: Seed of the N(0, 0.02**2) weight initialization; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Default: 0.
 func MoEBlockRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -41100,23 +41166,23 @@ func (e *MoEBlock) DownProjGrad() (*Tensor[float32], error) {
 }
 
 // D returns the fitted attribute D: hidden_size.
-func (e *MoEBlock) D() (float64, error) {
-	return attributeScalar[float64](e.base(), "D")
+func (e *MoEBlock) D() (int64, error) {
+	return attributeScalar[int64](e.base(), "D")
 }
 
 // F returns the fitted attribute F: intermediate_size.
-func (e *MoEBlock) F() (float64, error) {
-	return attributeScalar[float64](e.base(), "F")
+func (e *MoEBlock) F() (int64, error) {
+	return attributeScalar[int64](e.base(), "F")
 }
 
 // E returns the fitted attribute E: num_experts.
-func (e *MoEBlock) E() (float64, error) {
-	return attributeScalar[float64](e.base(), "E")
+func (e *MoEBlock) E() (int64, error) {
+	return attributeScalar[int64](e.base(), "E")
 }
 
 // K returns the fitted attribute k: top_k.
-func (e *MoEBlock) K() (float64, error) {
-	return attributeScalar[float64](e.base(), "k")
+func (e *MoEBlock) K() (int64, error) {
+	return attributeScalar[int64](e.base(), "k")
 }
 
 var moEBlockInfo = &estimatorInfo{name: "MoEBlock", fit: nil, methods: []*methodInfo{moEBlockForwardMethod, moEBlockBackwardMethod, moEBlockLoadStateDictMethod, moEBlockSetWeightsMethod, moEBlockToDeviceMethod}, attributes: []string{"router", "gate_up_proj", "down_proj", "router_logits_", "selected_experts_", "routing_weights_", "router_grad_", "gate_up_proj_grad_", "down_proj_grad_", "D", "F", "E", "k"}}
@@ -41348,18 +41414,18 @@ func (e *Embedding) Weight() (*Matrix[float32], error) {
 }
 
 // NumEmbeddings returns the fitted attribute num_embeddings: Number of rows V.
-func (e *Embedding) NumEmbeddings() (float64, error) {
-	return attributeScalar[float64](e.base(), "num_embeddings")
+func (e *Embedding) NumEmbeddings() (int64, error) {
+	return attributeScalar[int64](e.base(), "num_embeddings")
 }
 
 // EmbeddingDim returns the fitted attribute embedding_dim: Row width d.
-func (e *Embedding) EmbeddingDim() (float64, error) {
-	return attributeScalar[float64](e.base(), "embedding_dim")
+func (e *Embedding) EmbeddingDim() (int64, error) {
+	return attributeScalar[int64](e.base(), "embedding_dim")
 }
 
-// PaddingIdx returns the fitted attribute padding_idx: The padding row (normalized to [0, V)); -1 for None.
-func (e *Embedding) PaddingIdx() (float64, error) {
-	return attributeScalar[float64](e.base(), "padding_idx")
+// PaddingIdx returns the fitted attribute padding_idx: The padding row, normalized to [0, V); None when no padding row is set.
+func (e *Embedding) PaddingIdx() (int64, error) {
+	return attributeScalar[int64](e.base(), "padding_idx")
 }
 
 var embeddingInfo = &estimatorInfo{name: "Embedding", fit: nil, methods: []*methodInfo{embeddingForwardMethod, embeddingBackwardMethod, embeddingSetWeightsMethod, embeddingToDeviceMethod}, attributes: []string{"weight", "num_embeddings", "embedding_dim", "padding_idx"}}
@@ -41866,6 +41932,17 @@ func (e *LayerNorm) Forward(x Array, opts ...CallOption) (*Matrix[float32], erro
 	return out.(*Matrix[float32]), nil
 }
 
+var layerNormCallMethod = &methodInfo{name: "call", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: false, result: false}
+
+// Call returns the Python method call's output on X, one row per row of X. (The core's method call.)
+func (e *LayerNorm) Call(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	out, err := e.base().call(layerNormCallMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	return out.(*Matrix[float32]), nil
+}
+
 var layerNormBackwardMethod = &methodInfo{name: "backward", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
 
 // Backward returns the Python method backward's output on X, one row per row of X.
@@ -41924,7 +42001,7 @@ func (e *LayerNorm) Eps() (float64, error) {
 	return attributeScalar[float64](e.base(), "eps")
 }
 
-var layerNormInfo = &estimatorInfo{name: "LayerNorm", fit: nil, methods: []*methodInfo{layerNormForwardMethod, layerNormBackwardMethod, layerNormToDeviceMethod}, attributes: []string{"weight", "bias", "weight_grad", "bias_grad", "eps"}}
+var layerNormInfo = &estimatorInfo{name: "LayerNorm", fit: nil, methods: []*methodInfo{layerNormForwardMethod, layerNormCallMethod, layerNormBackwardMethod, layerNormToDeviceMethod}, attributes: []string{"weight", "bias", "weight_grad", "bias_grad", "eps"}}
 
 // SGD is Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay.
 //
@@ -48643,9 +48720,9 @@ func (e *Sequential) OptimizerW() ([]float32, error) {
 	return attributeVector[float32](e.base(), "optimizer_w_")
 }
 
-// Classes returns the fitted attribute classes_: Sorted class labels (cross_entropy, nll, bce_with_logits and multi_margin only).
-func (e *Sequential) Classes() ([]float64, error) {
-	return attributeVector[float64](e.base(), "classes_")
+// Classes returns the fitted attribute classes_: Sorted class labels (cross_entropy, nll, bce_with_logits and multi_margin only). Its dtype is the fit's own (float64, int64 or text).
+func (e *Sequential) Classes() (Array, error) {
+	return e.base().Attribute("classes_")
 }
 
 // FitLoop returns the fitted attribute fit_loop_: The epochs the last fit ran and the milliseconds of its epoch loop.
@@ -57294,7 +57371,649 @@ func (e *ImportedProgram) io(opts ...CallOption) (Array, error) {
 	return nil, nil
 }
 
-var importedProgramInfo = &estimatorInfo{name: "ImportedProgram", fit: nil, methods: []*methodInfo{importedProgramRunMethod, importedProgramFreeMethod, importedProgramIoMethod}, attributes: []string{}}
+var importedProgramInspectMethod = &methodInfo{name: "inspect", op: opPredict, fitOutput: 0, query: 2001, takesY: false, noX: true, result: false}
+
+// Inspect runs the Python method inspect (a typed core admission: the values in Python's order, checked by the core). Its keyword options: ImportedProgramInspectOptimize; it returns report (data).
+func (e *ImportedProgram) Inspect(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(importedProgramInspectMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("report"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+// ImportedProgramInspectOptimize sets optimize: Default: False.
+func ImportedProgramInspectOptimize(v bool) CallOption {
+	return Keyword("optimize", Bool(v))
+}
+
+var importedProgramProfileMethod = &methodInfo{name: "profile", op: opPredict, fitOutput: 0, query: 2002, takesY: false, noX: true, result: false}
+
+// Profile runs the Python method profile (a typed core admission: the values in Python's order, checked by the core). Its keyword options: ImportedProgramProfileDynamicShapes, ImportedProgramProfileOptimize; its outputs (outputs (data), profile (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *ImportedProgram) Profile(arrays []Array, opts ...CallOption) (*AdmitResult, error) {
+	arrs_, keys_ := append([]Array{}, arrays...), []string(nil)
+	return e.base().callAdmit(importedProgramProfileMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}}, opts)
+}
+
+// ImportedProgramProfileDynamicShapes sets dynamic_shapes: Default: False.
+func ImportedProgramProfileDynamicShapes(v bool) CallOption {
+	return Keyword("dynamic_shapes", Bool(v))
+}
+
+// ImportedProgramProfileOptimize sets optimize: Default: False.
+func ImportedProgramProfileOptimize(v bool) CallOption {
+	return Keyword("optimize", Bool(v))
+}
+
+var importedProgramRunIfMethod = &methodInfo{name: "run_if", op: opPredict, fitOutput: 0, query: 2003, takesY: false, noX: true, result: false}
+
+// RunIf runs the Python method run_if (a typed core admission: the values in Python's order, checked by the core). Its keyword options: ImportedProgramRunIfCondition, ImportedProgramRunIfOtherwise, ImportedProgramRunIfOptimize; it returns outputs (data).
+func (e *ImportedProgram) RunIf(arrays []Array, condition Estimator, otherwise Estimator, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := append([]Array{}, arrays...), []string(nil)
+	r, err := e.base().callAdmit(importedProgramRunIfMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{ImportedProgramRunIfCondition(condition), ImportedProgramRunIfOtherwise(otherwise)}, opts...))
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("outputs"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+// ImportedProgramRunIfCondition sets condition: Required.
+func ImportedProgramRunIfCondition(v Estimator) CallOption {
+	return Keyword("condition", Nested(v))
+}
+
+// ImportedProgramRunIfOtherwise sets otherwise: Required.
+func ImportedProgramRunIfOtherwise(v Estimator) CallOption {
+	return Keyword("otherwise", Nested(v))
+}
+
+// ImportedProgramRunIfOptimize sets optimize: Default: False.
+func ImportedProgramRunIfOptimize(v bool) CallOption {
+	return Keyword("optimize", Bool(v))
+}
+
+var importedProgramRunDynamicMethod = &methodInfo{name: "run_dynamic", op: opPredict, fitOutput: 0, query: 2004, takesY: false, noX: true, result: false}
+
+// RunDynamic runs the Python method run_dynamic (a typed core admission: the values in Python's order, checked by the core). Its keyword options: ImportedProgramRunDynamicOptimize, ImportedProgramRunDynamicProfile; its outputs (outputs (data), profile (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *ImportedProgram) RunDynamic(arrays []Array, opts ...CallOption) (*AdmitResult, error) {
+	arrs_, keys_ := append([]Array{}, arrays...), []string(nil)
+	return e.base().callAdmit(importedProgramRunDynamicMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}}, opts)
+}
+
+// ImportedProgramRunDynamicOptimize sets optimize: Default: False.
+func ImportedProgramRunDynamicOptimize(v bool) CallOption {
+	return Keyword("optimize", Bool(v))
+}
+
+// ImportedProgramRunDynamicProfile sets profile: Default: False.
+func ImportedProgramRunDynamicProfile(v bool) CallOption {
+	return Keyword("profile", Bool(v))
+}
+
+var importedProgramVjpIfMethod = &methodInfo{name: "vjp_if", op: opPredict, fitOutput: 0, query: 2005, takesY: false, noX: true, result: false}
+
+// VjpIf runs the Python method vjp_if (a typed core admission: the values in Python's order, checked by the core). Its keyword options: ImportedProgramVjpIfCondition, ImportedProgramVjpIfOtherwise, ImportedProgramVjpIfParameters; its outputs (outputs (data), input_gradients (data), parameter_gradients (data), iterations (int), stopped (int)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *ImportedProgram) VjpIf(arrays []Array, condition Estimator, otherwise Estimator, opts ...CallOption) (*AdmitResult, error) {
+	arrs_, keys_ := append([]Array{}, arrays...), []string(nil)
+	return e.base().callAdmit(importedProgramVjpIfMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "int"}, {kind: "int"}}, append([]CallOption{ImportedProgramVjpIfCondition(condition), ImportedProgramVjpIfOtherwise(otherwise)}, opts...))
+}
+
+// ImportedProgramVjpIfCondition sets condition: Required.
+func ImportedProgramVjpIfCondition(v Estimator) CallOption {
+	return Keyword("condition", Nested(v))
+}
+
+// ImportedProgramVjpIfOtherwise sets otherwise: Required.
+func ImportedProgramVjpIfOtherwise(v Estimator) CallOption {
+	return Keyword("otherwise", Nested(v))
+}
+
+// ImportedProgramVjpIfParameters sets parameters: session tensor ids (Python's list of tensors). Default: None.
+func ImportedProgramVjpIfParameters(ids ...int64) CallOption {
+	return Keyword("parameters", TensorIDs(ids...))
+}
+
+// ImportedProgramVjpIfParametersNone sets parameters to None.
+func ImportedProgramVjpIfParametersNone() CallOption {
+	return Keyword("parameters", None())
+}
+
+var importedProgramVjpWhileMethod = &methodInfo{name: "vjp_while", op: opPredict, fitOutput: 0, query: 2006, takesY: false, noX: true, result: false}
+
+// VjpWhile runs the Python method vjp_while (a typed core admission: the values in Python's order, checked by the core). Its keyword options: ImportedProgramVjpWhileCondition, ImportedProgramVjpWhileMaxIterations, ImportedProgramVjpWhileParameters; its outputs (outputs (data), input_gradients (data), parameter_gradients (data), iterations (int), stopped (int)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *ImportedProgram) VjpWhile(arrays []Array, condition Estimator, maxIterations int64, opts ...CallOption) (*AdmitResult, error) {
+	arrs_, keys_ := append([]Array{}, arrays...), []string(nil)
+	return e.base().callAdmit(importedProgramVjpWhileMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "int"}, {kind: "int"}}, append([]CallOption{ImportedProgramVjpWhileCondition(condition), ImportedProgramVjpWhileMaxIterations(maxIterations)}, opts...))
+}
+
+// ImportedProgramVjpWhileCondition sets condition: Required.
+func ImportedProgramVjpWhileCondition(v Estimator) CallOption {
+	return Keyword("condition", Nested(v))
+}
+
+// ImportedProgramVjpWhileMaxIterations sets max_iterations: Required.
+func ImportedProgramVjpWhileMaxIterations(v int64) CallOption {
+	return Keyword("max_iterations", Int(v))
+}
+
+// ImportedProgramVjpWhileParameters sets parameters: session tensor ids (Python's list of tensors). Default: None.
+func ImportedProgramVjpWhileParameters(ids ...int64) CallOption {
+	return Keyword("parameters", TensorIDs(ids...))
+}
+
+// ImportedProgramVjpWhileParametersNone sets parameters to None.
+func ImportedProgramVjpWhileParametersNone() CallOption {
+	return Keyword("parameters", None())
+}
+
+var importedProgramWhileLoopMethod = &methodInfo{name: "while_loop", op: opPredict, fitOutput: 0, query: 2007, takesY: false, noX: true, result: false}
+
+// WhileLoop runs the Python method while_loop (a typed core admission: the values in Python's order, checked by the core). Its keyword options: ImportedProgramWhileLoopCondition, ImportedProgramWhileLoopMaxIterations, ImportedProgramWhileLoopOptimize, ImportedProgramWhileLoopCheckEvery, ImportedProgramWhileLoopIteration; its outputs (outputs (data), iterations (int), stopped (int)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *ImportedProgram) WhileLoop(arrays []Array, condition Estimator, maxIterations int64, opts ...CallOption) (*AdmitResult, error) {
+	arrs_, keys_ := append([]Array{}, arrays...), []string(nil)
+	return e.base().callAdmit(importedProgramWhileLoopMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "int"}, {kind: "int"}}, append([]CallOption{ImportedProgramWhileLoopCondition(condition), ImportedProgramWhileLoopMaxIterations(maxIterations)}, opts...))
+}
+
+// ImportedProgramWhileLoopCondition sets condition: Required.
+func ImportedProgramWhileLoopCondition(v Estimator) CallOption {
+	return Keyword("condition", Nested(v))
+}
+
+// ImportedProgramWhileLoopMaxIterations sets max_iterations: Required.
+func ImportedProgramWhileLoopMaxIterations(v int64) CallOption {
+	return Keyword("max_iterations", Int(v))
+}
+
+// ImportedProgramWhileLoopOptimize sets optimize: Default: False.
+func ImportedProgramWhileLoopOptimize(v bool) CallOption {
+	return Keyword("optimize", Bool(v))
+}
+
+// ImportedProgramWhileLoopCheckEvery sets check_every: Default: None.
+func ImportedProgramWhileLoopCheckEvery(v int64) CallOption {
+	return Keyword("check_every", Int(v))
+}
+
+// ImportedProgramWhileLoopCheckEveryNone sets check_every to None.
+func ImportedProgramWhileLoopCheckEveryNone() CallOption {
+	return Keyword("check_every", None())
+}
+
+// ImportedProgramWhileLoopIteration sets iteration: Default: False.
+func ImportedProgramWhileLoopIteration(v bool) CallOption {
+	return Keyword("iteration", Bool(v))
+}
+
+var importedProgramDecodeMethod = &methodInfo{name: "decode", op: opPredict, fitOutput: 0, query: 2008, takesY: false, noX: true, result: false}
+
+// Decode runs the Python method decode (a typed core admission: the values in Python's order, checked by the core). Its keyword options: ImportedProgramDecodeN, ImportedProgramDecodeState, ImportedProgramDecodeUnroll, ImportedProgramDecodeIteration; its outputs (outputs (data), tokens (data), iterations (int)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *ImportedProgram) Decode(arrays []Array, n int64, opts ...CallOption) (*AdmitResult, error) {
+	arrs_, keys_ := append([]Array{}, arrays...), []string(nil)
+	return e.base().callAdmit(importedProgramDecodeMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}, {kind: "int"}}, append([]CallOption{ImportedProgramDecodeN(n)}, opts...))
+}
+
+// ImportedProgramDecodeN sets n: Required.
+func ImportedProgramDecodeN(v int64) CallOption {
+	return Keyword("n", Int(v))
+}
+
+// ImportedProgramDecodeState sets state: session tensor ids (Python's list of tensors). Default: None.
+func ImportedProgramDecodeState(ids ...int64) CallOption {
+	return Keyword("state", TensorIDs(ids...))
+}
+
+// ImportedProgramDecodeStateNone sets state to None.
+func ImportedProgramDecodeStateNone() CallOption {
+	return Keyword("state", None())
+}
+
+// ImportedProgramDecodeUnroll sets unroll: Default: None.
+func ImportedProgramDecodeUnroll(v int64) CallOption {
+	return Keyword("unroll", Int(v))
+}
+
+// ImportedProgramDecodeUnrollNone sets unroll to None.
+func ImportedProgramDecodeUnrollNone() CallOption {
+	return Keyword("unroll", None())
+}
+
+// ImportedProgramDecodeIteration sets iteration: Default: False.
+func ImportedProgramDecodeIteration(v bool) CallOption {
+	return Keyword("iteration", Bool(v))
+}
+
+var importedProgramFitMethod = &methodInfo{name: "fit", op: opPredict, fitOutput: 0, query: 2009, takesY: false, noX: true, result: false}
+
+// Fit runs the Python method fit (a typed core admission: the values in Python's order, checked by the core). Its keyword options: ImportedProgramFitOptimizer, ImportedProgramFitParameters, ImportedProgramFitLoss, ImportedProgramFitEpochs, ImportedProgramFitBatchSize, ImportedProgramFitShuffle, ImportedProgramFitSeed, ImportedProgramFitHuberDelta, ImportedProgramFitTol, ImportedProgramFitNIterNoChange, ImportedProgramFitSource, ImportedProgramFitSteps, ImportedProgramFitSchedule, ImportedProgramFitValidation, ImportedProgramFitValidationProgram, ImportedProgramFitCheckValEveryNEpoch, ImportedProgramFitTargets, ImportedProgramFitCheckpointEvery, ImportedProgramFitCheckpointPath, ImportedProgramFitGradScaler; its outputs (self (self), loss_curve_ (data), n_iter_ (int)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *ImportedProgram) Fit(arrays []Array, optimizer int64, opts ...CallOption) (*AdmitResult, error) {
+	arrs_, keys_ := append([]Array{}, arrays...), []string(nil)
+	return e.base().callAdmit(importedProgramFitMethod, arrs_, keys_, []admitOut{{kind: "self"}, {kind: "data"}, {kind: "int"}}, append([]CallOption{ImportedProgramFitOptimizer(optimizer)}, opts...))
+}
+
+// ImportedProgramFitOptimizer sets optimizer: Required.
+func ImportedProgramFitOptimizer(v int64) CallOption {
+	return Keyword("optimizer", Int(v))
+}
+
+// ImportedProgramFitParameters sets parameters (int|list|None: give a Value, such as Int, Float, Str, Dict or None): Default: None.
+func ImportedProgramFitParameters(v Value) CallOption {
+	return Keyword("parameters", v)
+}
+
+// ImportedProgramFitLoss sets loss: Default: 'mse'.
+func ImportedProgramFitLoss(v string) CallOption {
+	return Keyword("loss", Str(v))
+}
+
+// ImportedProgramFitEpochs sets epochs: Default: 10.
+func ImportedProgramFitEpochs(v int64) CallOption {
+	return Keyword("epochs", Int(v))
+}
+
+// ImportedProgramFitBatchSize sets batch_size: Default: 32.
+func ImportedProgramFitBatchSize(v int64) CallOption {
+	return Keyword("batch_size", Int(v))
+}
+
+// ImportedProgramFitShuffle sets shuffle: Default: True.
+func ImportedProgramFitShuffle(v bool) CallOption {
+	return Keyword("shuffle", Bool(v))
+}
+
+// ImportedProgramFitSeed sets seed: Default: 0.
+func ImportedProgramFitSeed(v int64) CallOption {
+	return Keyword("seed", Int(v))
+}
+
+// ImportedProgramFitHuberDelta sets huber_delta: Default: 1.0.
+func ImportedProgramFitHuberDelta(v float64) CallOption {
+	return Keyword("huber_delta", Float(v))
+}
+
+// ImportedProgramFitTol sets tol: Default: None.
+func ImportedProgramFitTol(v float64) CallOption {
+	return Keyword("tol", Float(v))
+}
+
+// ImportedProgramFitTolNone sets tol to None.
+func ImportedProgramFitTolNone() CallOption {
+	return Keyword("tol", None())
+}
+
+// ImportedProgramFitNIterNoChange sets n_iter_no_change: Default: 5.
+func ImportedProgramFitNIterNoChange(v int64) CallOption {
+	return Keyword("n_iter_no_change", Int(v))
+}
+
+// ImportedProgramFitSource sets source: Default: None.
+func ImportedProgramFitSource(v Estimator) CallOption {
+	return Keyword("source", Nested(v))
+}
+
+// ImportedProgramFitSourceNone sets source to None.
+func ImportedProgramFitSourceNone() CallOption {
+	return Keyword("source", None())
+}
+
+// ImportedProgramFitSteps sets steps: Default: None.
+func ImportedProgramFitSteps(v int64) CallOption {
+	return Keyword("steps", Int(v))
+}
+
+// ImportedProgramFitStepsNone sets steps to None.
+func ImportedProgramFitStepsNone() CallOption {
+	return Keyword("steps", None())
+}
+
+// ImportedProgramFitSchedule sets schedule: Default: None.
+func ImportedProgramFitSchedule(v ...float64) CallOption {
+	return Keyword("schedule", VectorValue(v))
+}
+
+// ImportedProgramFitScheduleNone sets schedule to None.
+func ImportedProgramFitScheduleNone() CallOption {
+	return Keyword("schedule", None())
+}
+
+// ImportedProgramFitValidation sets validation: Default: 0.
+func ImportedProgramFitValidation(v int64) CallOption {
+	return Keyword("validation", Int(v))
+}
+
+// ImportedProgramFitValidationProgram sets validation_program: Default: None.
+func ImportedProgramFitValidationProgram(v Estimator) CallOption {
+	return Keyword("validation_program", Nested(v))
+}
+
+// ImportedProgramFitValidationProgramNone sets validation_program to None.
+func ImportedProgramFitValidationProgramNone() CallOption {
+	return Keyword("validation_program", None())
+}
+
+// ImportedProgramFitCheckValEveryNEpoch sets check_val_every_n_epoch: Default: 1.
+func ImportedProgramFitCheckValEveryNEpoch(v int64) CallOption {
+	return Keyword("check_val_every_n_epoch", Int(v))
+}
+
+// ImportedProgramFitTargets sets targets: Default: False.
+func ImportedProgramFitTargets(v bool) CallOption {
+	return Keyword("targets", Bool(v))
+}
+
+// ImportedProgramFitCheckpointEvery sets checkpoint_every: Write checkpoint_path (save_training's file) every this many batches, at a batch boundary: with source the source's position, on arrays the position inside the epoch; Session.load_training and fit (on the same arrays with the same batch_size, shuffle and seed) continue at the next batch. Default: None.
+func ImportedProgramFitCheckpointEvery(v int64) CallOption {
+	return Keyword("checkpoint_every", Int(v))
+}
+
+// ImportedProgramFitCheckpointEveryNone sets checkpoint_every to None.
+func ImportedProgramFitCheckpointEveryNone() CallOption {
+	return Keyword("checkpoint_every", None())
+}
+
+// ImportedProgramFitCheckpointPath sets checkpoint_path: The training checkpoint each period replaces. Default: None.
+func ImportedProgramFitCheckpointPath(v string) CallOption {
+	return Keyword("checkpoint_path", Str(v))
+}
+
+// ImportedProgramFitCheckpointPathNone sets checkpoint_path to None.
+func ImportedProgramFitCheckpointPathNone() CallOption {
+	return Keyword("checkpoint_path", None())
+}
+
+// ImportedProgramFitGradScaler sets grad_scaler: A GradScaler: the loss scaled before each minibatch's backward, the gradients unscaled, a step with inf or NaN skipped, the scale updated (torch.amp.GradScaler's loop). Default: None.
+func ImportedProgramFitGradScaler(v Estimator) CallOption {
+	return Keyword("grad_scaler", Nested(v))
+}
+
+// ImportedProgramFitGradScalerNone sets grad_scaler to None.
+func ImportedProgramFitGradScalerNone() CallOption {
+	return Keyword("grad_scaler", None())
+}
+
+var importedProgramFitIfMethod = &methodInfo{name: "fit_if", op: opPredict, fitOutput: 0, query: 2010, takesY: false, noX: true, result: false}
+
+// FitIf runs the Python method fit_if (a typed core admission: the values in Python's order, checked by the core). Its keyword options: ImportedProgramFitIfCondition, ImportedProgramFitIfOtherwise, ImportedProgramFitIfOptimizer, ImportedProgramFitIfParameters, ImportedProgramFitIfLoss, ImportedProgramFitIfEpochs, ImportedProgramFitIfBatchSize, ImportedProgramFitIfShuffle, ImportedProgramFitIfSeed, ImportedProgramFitIfHuberDelta, ImportedProgramFitIfTol, ImportedProgramFitIfNIterNoChange, ImportedProgramFitIfTargets; its outputs (self (self), loss_curve_ (data), n_iter_ (int)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *ImportedProgram) FitIf(arrays []Array, condition Estimator, otherwise Estimator, optimizer int64, opts ...CallOption) (*AdmitResult, error) {
+	arrs_, keys_ := append([]Array{}, arrays...), []string(nil)
+	return e.base().callAdmit(importedProgramFitIfMethod, arrs_, keys_, []admitOut{{kind: "self"}, {kind: "data"}, {kind: "int"}}, append([]CallOption{ImportedProgramFitIfCondition(condition), ImportedProgramFitIfOtherwise(otherwise), ImportedProgramFitIfOptimizer(optimizer)}, opts...))
+}
+
+// ImportedProgramFitIfCondition sets condition: Required.
+func ImportedProgramFitIfCondition(v Estimator) CallOption {
+	return Keyword("condition", Nested(v))
+}
+
+// ImportedProgramFitIfOtherwise sets otherwise: Required.
+func ImportedProgramFitIfOtherwise(v Estimator) CallOption {
+	return Keyword("otherwise", Nested(v))
+}
+
+// ImportedProgramFitIfOptimizer sets optimizer: Required.
+func ImportedProgramFitIfOptimizer(v int64) CallOption {
+	return Keyword("optimizer", Int(v))
+}
+
+// ImportedProgramFitIfParameters sets parameters (int|list|None: give a Value, such as Int, Float, Str, Dict or None): Default: None.
+func ImportedProgramFitIfParameters(v Value) CallOption {
+	return Keyword("parameters", v)
+}
+
+// ImportedProgramFitIfLoss sets loss: Default: 'mse'.
+func ImportedProgramFitIfLoss(v string) CallOption {
+	return Keyword("loss", Str(v))
+}
+
+// ImportedProgramFitIfEpochs sets epochs: Default: 10.
+func ImportedProgramFitIfEpochs(v int64) CallOption {
+	return Keyword("epochs", Int(v))
+}
+
+// ImportedProgramFitIfBatchSize sets batch_size: Default: 32.
+func ImportedProgramFitIfBatchSize(v int64) CallOption {
+	return Keyword("batch_size", Int(v))
+}
+
+// ImportedProgramFitIfShuffle sets shuffle: Default: True.
+func ImportedProgramFitIfShuffle(v bool) CallOption {
+	return Keyword("shuffle", Bool(v))
+}
+
+// ImportedProgramFitIfSeed sets seed: Default: 0.
+func ImportedProgramFitIfSeed(v int64) CallOption {
+	return Keyword("seed", Int(v))
+}
+
+// ImportedProgramFitIfHuberDelta sets huber_delta: Default: 1.0.
+func ImportedProgramFitIfHuberDelta(v float64) CallOption {
+	return Keyword("huber_delta", Float(v))
+}
+
+// ImportedProgramFitIfTol sets tol: Default: None.
+func ImportedProgramFitIfTol(v float64) CallOption {
+	return Keyword("tol", Float(v))
+}
+
+// ImportedProgramFitIfTolNone sets tol to None.
+func ImportedProgramFitIfTolNone() CallOption {
+	return Keyword("tol", None())
+}
+
+// ImportedProgramFitIfNIterNoChange sets n_iter_no_change: Default: 5.
+func ImportedProgramFitIfNIterNoChange(v int64) CallOption {
+	return Keyword("n_iter_no_change", Int(v))
+}
+
+// ImportedProgramFitIfTargets sets targets: Default: False.
+func ImportedProgramFitIfTargets(v bool) CallOption {
+	return Keyword("targets", Bool(v))
+}
+
+var importedProgramPartitionMethod = &methodInfo{name: "partition", op: opPredict, fitOutput: 0, query: 2015, takesY: false, noX: true, result: false}
+
+// Partition runs the Python method partition (a typed core admission: the values in Python's order, checked by the core). Its keyword options: ImportedProgramPartitionDevices, ImportedProgramPartitionStages, ImportedProgramPartitionTensorShards, ImportedProgramPartitionMicrobatches, ImportedProgramPartitionOptimizer, ImportedProgramPartitionParameters, ImportedProgramPartitionSeed; it returns program (state).
+func (e *ImportedProgram) Partition(optimizer int64, opts ...CallOption) (Estimator, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(importedProgramPartitionMethod, arrs_, keys_, []admitOut{{kind: "state", class: "PartitionedProgram"}}, append([]CallOption{ImportedProgramPartitionOptimizer(optimizer)}, opts...))
+	if err != nil {
+		return nil, err
+	}
+	return r.States[0], nil
+}
+
+// ImportedProgramPartitionDevices sets devices: Default: (0).
+func ImportedProgramPartitionDevices(v ...float64) CallOption {
+	return Keyword("devices", VectorValue(v))
+}
+
+// ImportedProgramPartitionStages sets stages: Default: 2.
+func ImportedProgramPartitionStages(v int64) CallOption {
+	return Keyword("stages", Int(v))
+}
+
+// ImportedProgramPartitionTensorShards sets tensor_shards: Default: 1.
+func ImportedProgramPartitionTensorShards(v int64) CallOption {
+	return Keyword("tensor_shards", Int(v))
+}
+
+// ImportedProgramPartitionMicrobatches sets microbatches: Default: 2.
+func ImportedProgramPartitionMicrobatches(v int64) CallOption {
+	return Keyword("microbatches", Int(v))
+}
+
+// ImportedProgramPartitionOptimizer sets optimizer: A session optimizer handle; its state is migrated too. Required.
+func ImportedProgramPartitionOptimizer(v int64) CallOption {
+	return Keyword("optimizer", Int(v))
+}
+
+// ImportedProgramPartitionParameters sets parameters: The trainable handles; empty trains every floating-point parameter. Default: ().
+func ImportedProgramPartitionParameters(v ...float64) CallOption {
+	return Keyword("parameters", VectorValue(v))
+}
+
+// ImportedProgramPartitionSeed sets seed: Default: 0.
+func ImportedProgramPartitionSeed(v int64) CallOption {
+	return Keyword("seed", Int(v))
+}
+
+var importedProgramDistributeMethod = &methodInfo{name: "distribute", op: opPredict, fitOutput: 0, query: 2016, takesY: false, noX: true, result: false}
+
+// Distribute runs the Python method distribute (a typed core admission: the values in Python's order, checked by the core). Its keyword options: ImportedProgramDistributeDevices, ImportedProgramDistributeLogicalShards, ImportedProgramDistributeOptimizer, ImportedProgramDistributeParameters, ImportedProgramDistributeSeed; it returns program (state).
+func (e *ImportedProgram) Distribute(optimizer int64, opts ...CallOption) (Estimator, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(importedProgramDistributeMethod, arrs_, keys_, []admitOut{{kind: "state", class: "DistributedProgram"}}, append([]CallOption{ImportedProgramDistributeOptimizer(optimizer)}, opts...))
+	if err != nil {
+		return nil, err
+	}
+	return r.States[0], nil
+}
+
+// ImportedProgramDistributeDevices sets devices: Default: (0).
+func ImportedProgramDistributeDevices(v ...float64) CallOption {
+	return Keyword("devices", VectorValue(v))
+}
+
+// ImportedProgramDistributeLogicalShards sets logical_shards: Default: 2.
+func ImportedProgramDistributeLogicalShards(v int64) CallOption {
+	return Keyword("logical_shards", Int(v))
+}
+
+// ImportedProgramDistributeOptimizer sets optimizer: Required.
+func ImportedProgramDistributeOptimizer(v int64) CallOption {
+	return Keyword("optimizer", Int(v))
+}
+
+// ImportedProgramDistributeParameters sets parameters: Default: ().
+func ImportedProgramDistributeParameters(v ...float64) CallOption {
+	return Keyword("parameters", VectorValue(v))
+}
+
+// ImportedProgramDistributeSeed sets seed: Default: 0.
+func ImportedProgramDistributeSeed(v int64) CallOption {
+	return Keyword("seed", Int(v))
+}
+
+var importedProgramSaveControlMethod = &methodInfo{name: "save_control", op: opPredict, fitOutput: 0, query: 2011, takesY: false, noX: true, result: false}
+
+// SaveControl runs the Python method save_control (a typed core admission: the values in Python's order, checked by the core). Its keyword options: ImportedProgramSaveControlPath, ImportedProgramSaveControlCondition, ImportedProgramSaveControlOtherwise, ImportedProgramSaveControlMaxIterations, ImportedProgramSaveControlOptimizer, ImportedProgramSaveControlSeed; it returns bytes (int).
+func (e *ImportedProgram) SaveControl(path string, condition Estimator, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(importedProgramSaveControlMethod, arrs_, keys_, []admitOut{{kind: "int"}}, append([]CallOption{ImportedProgramSaveControlPath(path), ImportedProgramSaveControlCondition(condition)}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+// ImportedProgramSaveControlPath sets path: Required.
+func ImportedProgramSaveControlPath(v string) CallOption {
+	return Keyword("path", Str(v))
+}
+
+// ImportedProgramSaveControlCondition sets condition: Required.
+func ImportedProgramSaveControlCondition(v Estimator) CallOption {
+	return Keyword("condition", Nested(v))
+}
+
+// ImportedProgramSaveControlOtherwise sets otherwise: Default: None.
+func ImportedProgramSaveControlOtherwise(v Estimator) CallOption {
+	return Keyword("otherwise", Nested(v))
+}
+
+// ImportedProgramSaveControlOtherwiseNone sets otherwise to None.
+func ImportedProgramSaveControlOtherwiseNone() CallOption {
+	return Keyword("otherwise", None())
+}
+
+// ImportedProgramSaveControlMaxIterations sets max_iterations: Default: None.
+func ImportedProgramSaveControlMaxIterations(v int64) CallOption {
+	return Keyword("max_iterations", Int(v))
+}
+
+// ImportedProgramSaveControlMaxIterationsNone sets max_iterations to None.
+func ImportedProgramSaveControlMaxIterationsNone() CallOption {
+	return Keyword("max_iterations", None())
+}
+
+// ImportedProgramSaveControlOptimizer sets optimizer: Default: None.
+func ImportedProgramSaveControlOptimizer(v int64) CallOption {
+	return Keyword("optimizer", Int(v))
+}
+
+// ImportedProgramSaveControlOptimizerNone sets optimizer to None.
+func ImportedProgramSaveControlOptimizerNone() CallOption {
+	return Keyword("optimizer", None())
+}
+
+// ImportedProgramSaveControlSeed sets seed: Default: 0.
+func ImportedProgramSaveControlSeed(v int64) CallOption {
+	return Keyword("seed", Int(v))
+}
+
+var importedProgramSaveTrainingMethod = &methodInfo{name: "save_training", op: opPredict, fitOutput: 0, query: 2012, takesY: false, noX: true, result: false}
+
+// SaveTraining runs the Python method save_training (a typed core admission: the values in Python's order, checked by the core). Its keyword options: ImportedProgramSaveTrainingPath, ImportedProgramSaveTrainingOptimizer, ImportedProgramSaveTrainingSource; it returns bytes (int).
+func (e *ImportedProgram) SaveTraining(path string, optimizer int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(importedProgramSaveTrainingMethod, arrs_, keys_, []admitOut{{kind: "int"}}, append([]CallOption{ImportedProgramSaveTrainingPath(path), ImportedProgramSaveTrainingOptimizer(optimizer)}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+// ImportedProgramSaveTrainingPath sets path: Required.
+func ImportedProgramSaveTrainingPath(v string) CallOption {
+	return Keyword("path", Str(v))
+}
+
+// ImportedProgramSaveTrainingOptimizer sets optimizer: Required.
+func ImportedProgramSaveTrainingOptimizer(v int64) CallOption {
+	return Keyword("optimizer", Int(v))
+}
+
+// ImportedProgramSaveTrainingSource sets source: Default: None.
+func ImportedProgramSaveTrainingSource(v Estimator) CallOption {
+	return Keyword("source", Nested(v))
+}
+
+// ImportedProgramSaveTrainingSourceNone sets source to None.
+func ImportedProgramSaveTrainingSourceNone() CallOption {
+	return Keyword("source", None())
+}
+
+var importedProgramDescribeMethod = &methodInfo{name: "describe", op: opPredict, fitOutput: 0, query: 2021, takesY: false, noX: true, result: false}
+
+// describe runs the Python method describe (a typed core admission: the values in Python's order, checked by the core); it returns info (data).
+func (e *ImportedProgram) describe(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(importedProgramDescribeMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("info"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+// LossCurve returns the fitted attribute loss_curve_: The per-epoch losses of the last fit.
+func (e *ImportedProgram) LossCurve() ([]float64, error) {
+	return attributeVector[float64](e.base(), "loss_curve_")
+}
+
+// NIter returns the fitted attribute n_iter_: The epochs the last fit ran.
+func (e *ImportedProgram) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
+}
+
+var importedProgramInfo = &estimatorInfo{name: "ImportedProgram", fit: importedProgramFitMethod, methods: []*methodInfo{importedProgramRunMethod, importedProgramFreeMethod, importedProgramIoMethod, importedProgramInspectMethod, importedProgramProfileMethod, importedProgramRunIfMethod, importedProgramRunDynamicMethod, importedProgramVjpIfMethod, importedProgramVjpWhileMethod, importedProgramWhileLoopMethod, importedProgramDecodeMethod, importedProgramFitMethod, importedProgramFitIfMethod, importedProgramPartitionMethod, importedProgramDistributeMethod, importedProgramSaveControlMethod, importedProgramSaveTrainingMethod, importedProgramDescribeMethod}, attributes: []string{"loss_curve_", "n_iter_"}}
 
 // GraphIR is The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers.
 //
@@ -57787,15 +58506,15 @@ func (e *BatchSource) StateDict(opts ...CallOption) (Array, error) {
 var batchSourceLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 2101, takesY: false, noX: true, result: false}
 
 // LoadStateDict runs the Python method load_state_dict (a typed core admission: the values in Python's order, checked by the core). Its keyword options: BatchSourceLoadStateDictState.
-func (e *BatchSource) LoadStateDict(state string, opts ...CallOption) error {
+func (e *BatchSource) LoadStateDict(state Value, opts ...CallOption) error {
 	arrs_, keys_ := []Array{}, []string(nil)
 	_, err := e.base().callAdmit(batchSourceLoadStateDictMethod, arrs_, keys_, []admitOut{}, append([]CallOption{BatchSourceLoadStateDictState(state)}, opts...))
 	return err
 }
 
-// BatchSourceLoadStateDictState sets state: Continue from a :meth:`state_dict` taken on the same sealed data with the same settings and fields. Required.
-func BatchSourceLoadStateDictState(v string) CallOption {
-	return Keyword("state", Str(v))
+// BatchSourceLoadStateDictState sets state (dict|str: give a Value, such as Int, Float, Str, Dict or None): Continue from a :meth:`state_dict` taken on the same sealed data with the same settings and fields. Required.
+func BatchSourceLoadStateDictState(v Value) CallOption {
+	return Keyword("state", v)
 }
 
 var batchSourceNextRecordsMethod = &methodInfo{name: "next_records", op: opPredict, fitOutput: 0, query: 2102, takesY: false, noX: true, result: false}
@@ -58201,7 +58920,7 @@ func (e *ReferenceShardedNeighbors) PredictProba(x Array, opts ...CallOption) (*
 	return out.(*Matrix[float32]), nil
 }
 
-// LastShards returns the fitted attribute last_shards_: One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, device.
+// LastShards returns the fitted attribute last_shards_: One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device.
 func (e *ReferenceShardedNeighbors) LastShards() (*Matrix[int64], error) {
 	return attributeAs[int64](e.base(), "last_shards_")
 }
@@ -58266,12 +58985,32 @@ func (e *DistributedIVFIndex) Search(x Array, opts ...CallOption) (r0 *Matrix[fl
 	return
 }
 
-// NCandidates returns the fitted attribute n_candidates_: Candidates scanned per query row by the last search (every device's part together).
-func (e *DistributedIVFIndex) NCandidates() ([]int32, error) {
-	return attributeVector[int32](e.base(), "n_candidates_")
+// NCandidates returns the fitted attribute n_candidates_: Candidates scanned per query row by the last search (every device's part together). An entry Python holds as None is nil; an attribute that is None is nil.
+func (e *DistributedIVFIndex) NCandidates() ([]*int64, error) {
+	return e.base().OptionalItems("n_candidates_")
 }
 
-var distributedIVFIndexInfo = &estimatorInfo{name: "DistributedIVFIndex", fit: nil, methods: []*methodInfo{distributedIVFIndexSearchMethod}, attributes: []string{"n_candidates_"}}
+// NFeaturesIn returns the fitted attribute n_features_in_: Number of features of the index.
+func (e *DistributedIVFIndex) NFeaturesIn() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_features_in_")
+}
+
+// NNeighbors returns the fitted attribute n_neighbors: Neighbors returned per query row (the index's n_neighbors).
+func (e *DistributedIVFIndex) NNeighbors() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_neighbors")
+}
+
+// MetricCode returns the fitted attribute metric_code_: The metric the index was built under: 0 for 'sqeuclidean', 1 for 'euclidean'.
+func (e *DistributedIVFIndex) MetricCode() (int64, error) {
+	return attributeScalar[int64](e.base(), "metric_code_")
+}
+
+// Devices returns the fitted attribute devices: The device indices the stored rows are split over.
+func (e *DistributedIVFIndex) Devices() ([]int64, error) {
+	return attributeVector[int64](e.base(), "devices")
+}
+
+var distributedIVFIndexInfo = &estimatorInfo{name: "DistributedIVFIndex", fit: nil, methods: []*methodInfo{distributedIVFIndexSearchMethod}, attributes: []string{"n_candidates_", "n_features_in_", "n_neighbors", "metric_code_", "devices"}}
 
 // PLSRegression is Partial least squares regression.
 //
@@ -58504,8 +59243,8 @@ func (e *PLSRegression) YScores() (*Matrix[float32], error) {
 }
 
 // NIter returns the fitted attribute n_iter_: NIPALS iterations for each component.
-func (e *PLSRegression) NIter() ([]float32, error) {
-	return attributeVector[float32](e.base(), "n_iter_")
+func (e *PLSRegression) NIter() ([]int64, error) {
+	return attributeVector[int64](e.base(), "n_iter_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
@@ -58741,8 +59480,8 @@ func (e *PLSCanonical) YRotations() (*Matrix[float32], error) {
 }
 
 // NIter returns the fitted attribute n_iter_: NIPALS iterations for each component.
-func (e *PLSCanonical) NIter() ([]float32, error) {
-	return attributeVector[float32](e.base(), "n_iter_")
+func (e *PLSCanonical) NIter() ([]int64, error) {
+	return attributeVector[int64](e.base(), "n_iter_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
@@ -58973,8 +59712,8 @@ func (e *CCA) YRotations() (*Matrix[float32], error) {
 }
 
 // NIter returns the fitted attribute n_iter_: NIPALS iterations for each component.
-func (e *CCA) NIter() ([]float32, error) {
-	return attributeVector[float32](e.base(), "n_iter_")
+func (e *CCA) NIter() ([]int64, error) {
+	return attributeVector[int64](e.base(), "n_iter_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
@@ -60338,7 +61077,7 @@ func SplineTransformerDegree(v int64) Option {
 	return With("degree", Int(v))
 }
 
-// SplineTransformerKnots sets knots (str|array: give a Value, such as Int, Float, Str, Dict or None): `'uniform'` spaces the knots evenly over the training range, `'quantile'` places them at numpy's linear percentiles, and an array gives them explicitly (sorted, without duplicates). One of 'uniform', 'quantile'. Default: 'uniform'.
+// SplineTransformerKnots sets knots (str|array|list: give a Value, such as Int, Float, Str, Dict or None): `'uniform'` spaces the knots evenly over the training range, `'quantile'` places them at numpy's linear percentiles, and an array gives them explicitly (sorted, without duplicates). Default: 'uniform'.
 func SplineTransformerKnots(v Value) Option {
 	return With("knots", v)
 }
@@ -60483,7 +61222,7 @@ func (e *OrdinalEncoder) Clone() (*OrdinalEncoder, error) {
 	return &OrdinalEncoder{m}, nil
 }
 
-// OrdinalEncoderCategories sets categories (str|array: give a Value, such as Int, Float, Str, Dict or None): `'auto'` takes the categories from the training data. One of 'auto'. Default: 'auto'.
+// OrdinalEncoderCategories sets categories (str|array|list: give a Value, such as Int, Float, Str, Dict or None): `'auto'` takes the categories from the training data; a list gives each column's categories (sorted, numeric). Default: 'auto'.
 func OrdinalEncoderCategories(v Value) Option {
 	return With("categories", v)
 }
@@ -60654,12 +61393,12 @@ func (e *OneHotEncoder) Clone() (*OneHotEncoder, error) {
 	return &OneHotEncoder{m}, nil
 }
 
-// OneHotEncoderCategories sets categories (str|array: give a Value, such as Int, Float, Str, Dict or None): `'auto'` takes the categories from the training data. One of 'auto'. Default: 'auto'.
+// OneHotEncoderCategories sets categories (str|array|list: give a Value, such as Int, Float, Str, Dict or None): `'auto'` takes the categories from the training data; a list gives each column's categories (sorted, numeric). Default: 'auto'.
 func OneHotEncoderCategories(v Value) Option {
 	return With("categories", v)
 }
 
-// OneHotEncoderDrop sets drop (str|array|None: give a Value, such as Int, Float, Str, Dict or None): Category to leave out of each block: none, the first, the first of two-category columns only, or one given category per column. One of 'first', 'if_binary'. Default: None.
+// OneHotEncoderDrop sets drop (str|array|list|None: give a Value, such as Int, Float, Str, Dict or None): Category to leave out of each block: none, the first, the first of two-category columns only, or one given category per column. Default: None.
 func OneHotEncoderDrop(v Value) Option {
 	return With("drop", v)
 }
@@ -60830,7 +61569,7 @@ func (e *TargetEncoder) Clone() (*TargetEncoder, error) {
 	return &TargetEncoder{m}, nil
 }
 
-// TargetEncoderCategories sets categories (str|array: give a Value, such as Int, Float, Str, Dict or None): `'auto'` takes the categories from the training data. One of 'auto'. Default: 'auto'.
+// TargetEncoderCategories sets categories (str|array|list: give a Value, such as Int, Float, Str, Dict or None): `'auto'` takes the categories from the training data; a list gives each column's categories (sorted, numeric). Default: 'auto'.
 func TargetEncoderCategories(v Value) Option {
 	return With("categories", v)
 }
@@ -60845,9 +61584,9 @@ func TargetEncoderSmooth(v Value) Option {
 	return With("smooth", v)
 }
 
-// TargetEncoderCv sets cv: Folds for `fit_transform`. Default: 5.
-func TargetEncoderCv(v int64) Option {
-	return With("cv", Int(v))
+// TargetEncoderCv sets cv (int|estimator|None: give a Value, such as Int, Float, Str, Dict or None): Folds for `fit_transform`. Default: 5.
+func TargetEncoderCv(v Value) Option {
+	return With("cv", v)
 }
 
 // TargetEncoderShuffle sets shuffle: Shuffle the rows before splitting into folds. Default: True.
@@ -63173,8 +63912,8 @@ func (e *MinMaxScaler) NFeaturesIn() (int64, error) {
 }
 
 // NSamplesSeen returns the fitted attribute n_samples_seen_: Number of rows processed.
-func (e *MinMaxScaler) NSamplesSeen() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_samples_seen_")
+func (e *MinMaxScaler) NSamplesSeen() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_samples_seen_")
 }
 
 // DataMin returns the fitted attribute data_min_: Per-feature minimum seen.
@@ -64772,7 +65511,7 @@ func LSTMRegressorShuffle(v bool) Option {
 	return With("shuffle", Bool(v))
 }
 
-// LSTMRegressorRandomState sets random_state: Seed of the weight initialization and the shuffle. Default: 0.
+// LSTMRegressorRandomState sets random_state: Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Default: 0.
 func LSTMRegressorRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -65073,13 +65812,13 @@ func (e *LSTMRegressor) StateDict(opts ...CallOption) (Outputs, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: Number of optimizer steps taken.
-func (e *LSTMRegressor) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *LSTMRegressor) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // NTimesteps returns the fitted attribute n_timesteps_: Sequence length seen in `fit`.
-func (e *LSTMRegressor) NTimesteps() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_timesteps_")
+func (e *LSTMRegressor) NTimesteps() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_timesteps_")
 }
 
 // Params returns the fitted attribute params_: All parameters as one flat float32 array.
@@ -65195,7 +65934,7 @@ func LSTMClassifierShuffle(v bool) Option {
 	return With("shuffle", Bool(v))
 }
 
-// LSTMClassifierRandomState sets random_state: Seed of the weight initialization and the shuffle. Default: 0.
+// LSTMClassifierRandomState sets random_state: Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Default: 0.
 func LSTMClassifierRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -65538,13 +66277,13 @@ func (e *LSTMClassifier) Classes() (Array, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: Number of optimizer steps taken.
-func (e *LSTMClassifier) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *LSTMClassifier) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // NTimesteps returns the fitted attribute n_timesteps_: Sequence length seen in `fit`.
-func (e *LSTMClassifier) NTimesteps() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_timesteps_")
+func (e *LSTMClassifier) NTimesteps() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_timesteps_")
 }
 
 // Params returns the fitted attribute params_: All parameters as one flat float32 array.
@@ -65660,7 +66399,7 @@ func GRURegressorShuffle(v bool) Option {
 	return With("shuffle", Bool(v))
 }
 
-// GRURegressorRandomState sets random_state: Seed of the weight initialization and the shuffle. Default: 0.
+// GRURegressorRandomState sets random_state: Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Default: 0.
 func GRURegressorRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -65961,13 +66700,13 @@ func (e *GRURegressor) StateDict(opts ...CallOption) (Outputs, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: Number of optimizer steps taken.
-func (e *GRURegressor) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *GRURegressor) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // NTimesteps returns the fitted attribute n_timesteps_: Sequence length seen in `fit`.
-func (e *GRURegressor) NTimesteps() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_timesteps_")
+func (e *GRURegressor) NTimesteps() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_timesteps_")
 }
 
 // Params returns the fitted attribute params_: All parameters as one flat float32 array.
@@ -66083,7 +66822,7 @@ func GRUClassifierShuffle(v bool) Option {
 	return With("shuffle", Bool(v))
 }
 
-// GRUClassifierRandomState sets random_state: Seed of the weight initialization and the shuffle. Default: 0.
+// GRUClassifierRandomState sets random_state: Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Default: 0.
 func GRUClassifierRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -66426,13 +67165,13 @@ func (e *GRUClassifier) Classes() (Array, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: Number of optimizer steps taken.
-func (e *GRUClassifier) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *GRUClassifier) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // NTimesteps returns the fitted attribute n_timesteps_: Sequence length seen in `fit`.
-func (e *GRUClassifier) NTimesteps() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_timesteps_")
+func (e *GRUClassifier) NTimesteps() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_timesteps_")
 }
 
 // Params returns the fitted attribute params_: All parameters as one flat float32 array.
@@ -66548,7 +67287,7 @@ func RNNRegressorShuffle(v bool) Option {
 	return With("shuffle", Bool(v))
 }
 
-// RNNRegressorRandomState sets random_state: Seed of the weight initialization and the shuffle. Default: 0.
+// RNNRegressorRandomState sets random_state: Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Default: 0.
 func RNNRegressorRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -66849,13 +67588,13 @@ func (e *RNNRegressor) StateDict(opts ...CallOption) (Outputs, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: Number of optimizer steps taken.
-func (e *RNNRegressor) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *RNNRegressor) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // NTimesteps returns the fitted attribute n_timesteps_: Sequence length seen in `fit`.
-func (e *RNNRegressor) NTimesteps() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_timesteps_")
+func (e *RNNRegressor) NTimesteps() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_timesteps_")
 }
 
 // Params returns the fitted attribute params_: All parameters as one flat float32 array.
@@ -66971,7 +67710,7 @@ func RNNClassifierShuffle(v bool) Option {
 	return With("shuffle", Bool(v))
 }
 
-// RNNClassifierRandomState sets random_state: Seed of the weight initialization and the shuffle. Default: 0.
+// RNNClassifierRandomState sets random_state: Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Default: 0.
 func RNNClassifierRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -67314,13 +68053,13 @@ func (e *RNNClassifier) Classes() (Array, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: Number of optimizer steps taken.
-func (e *RNNClassifier) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *RNNClassifier) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // NTimesteps returns the fitted attribute n_timesteps_: Sequence length seen in `fit`.
-func (e *RNNClassifier) NTimesteps() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_timesteps_")
+func (e *RNNClassifier) NTimesteps() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_timesteps_")
 }
 
 // Params returns the fitted attribute params_: All parameters as one flat float32 array.
@@ -67601,8 +68340,8 @@ func (e *SGDClassifier) Intercept() ([]float32, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *SGDClassifier) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *SGDClassifier) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // T returns the fitted attribute t_: The number of weight updates performed.
@@ -67835,8 +68574,8 @@ func (e *SGDRegressor) Intercept() ([]float32, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *SGDRegressor) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *SGDRegressor) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // T returns the fitted attribute t_: The number of weight updates performed.
@@ -68066,8 +68805,8 @@ func (e *Perceptron) Intercept() ([]float32, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *Perceptron) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *Perceptron) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // T returns the fitted attribute t_: The number of weight updates performed.
@@ -68292,8 +69031,8 @@ func (e *PassiveAggressiveClassifier) Intercept() ([]float32, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *PassiveAggressiveClassifier) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *PassiveAggressiveClassifier) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // T returns the fitted attribute t_: The number of weight updates performed.
@@ -68501,8 +69240,8 @@ func (e *PassiveAggressiveRegressor) Intercept() ([]float32, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *PassiveAggressiveRegressor) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *PassiveAggressiveRegressor) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // T returns the fitted attribute t_: The number of weight updates performed.
@@ -68700,8 +69439,8 @@ func (e *SGDOneClassSVM) Offset() ([]float32, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: The number of epochs run.
-func (e *SGDOneClassSVM) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *SGDOneClassSVM) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // T returns the fitted attribute t_: The number of weight updates performed.
@@ -69341,7 +70080,7 @@ func (e *SpectralEmbedding) Embedding() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "embedding_")
 }
 
-// AffinityMatrix returns the fitted attribute affinity_matrix_: The dense affinity matrix built for affinity='rbf'.
+// AffinityMatrix returns the fitted attribute affinity_matrix_: The dense affinity matrix built for affinity='rbf' and 'precomputed_nearest_neighbors'.
 func (e *SpectralEmbedding) AffinityMatrix() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "affinity_matrix_")
 }
@@ -69533,7 +70272,7 @@ func KFoldShuffle(v bool) Option {
 	return With("shuffle", Bool(v))
 }
 
-// KFoldRandomState sets random_state: Seed for the shuffle. Setting it with shuffle=False raises ValueError. Default: None.
+// KFoldRandomState sets random_state: Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError. Default: None.
 func KFoldRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -69630,7 +70369,7 @@ func StratifiedKFoldShuffle(v bool) Option {
 	return With("shuffle", Bool(v))
 }
 
-// StratifiedKFoldRandomState sets random_state: Seed for the shuffle. Setting it with shuffle=False raises ValueError. Default: None.
+// StratifiedKFoldRandomState sets random_state: Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError. Default: None.
 func StratifiedKFoldRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -69727,7 +70466,7 @@ func GroupKFoldShuffle(v bool) Option {
 	return With("shuffle", Bool(v))
 }
 
-// GroupKFoldRandomState sets random_state: Seed for the shuffle. Setting it with shuffle=False raises ValueError. Default: None.
+// GroupKFoldRandomState sets random_state: Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError. Default: None.
 func GroupKFoldRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -69824,7 +70563,7 @@ func StratifiedGroupKFoldShuffle(v bool) Option {
 	return With("shuffle", Bool(v))
 }
 
-// StratifiedGroupKFoldRandomState sets random_state: Seed for the shuffle. Setting it with shuffle=False raises ValueError. Default: None.
+// StratifiedGroupKFoldRandomState sets random_state: Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError. Default: None.
 func StratifiedGroupKFoldRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -70377,6 +71116,8 @@ func PredefinedSplitGetNSplitsGroups(v Value) CallOption {
 
 var predefinedSplitInfo = &estimatorInfo{name: "PredefinedSplit", fit: nil, methods: []*methodInfo{predefinedSplitSplitMethod, predefinedSplitGetNSplitsMethod}, attributes: []string{}}
 
+// LEFT: _IterableCV: go_template: estimator _IterableCV gives '_IterableCV', which is not a Go identifier: add a naming rule
+
 // ShuffleSplit is Random permutation cross-validator.
 //
 // Make it with NewShuffleSplit; its options are the ShuffleSplit* functions below, and a parameter not given takes the core's default. Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column).
@@ -70433,7 +71174,7 @@ func ShuffleSplitTrainSize(v Value) Option {
 	return With("train_size", v)
 }
 
-// ShuffleSplitRandomState sets random_state: Seed for the permutations. Default: None.
+// ShuffleSplitRandomState sets random_state: Seed for the permutations; None draws a new seed at each split call, so pass an int for a reproducible split. Default: None.
 func ShuffleSplitRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -70535,7 +71276,7 @@ func GroupShuffleSplitTrainSize(v Value) Option {
 	return With("train_size", v)
 }
 
-// GroupShuffleSplitRandomState sets random_state: Seed for the permutations. Default: None.
+// GroupShuffleSplitRandomState sets random_state: Seed for the permutations; None draws a new seed at each split call, so pass an int for a reproducible split. Default: None.
 func GroupShuffleSplitRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -70637,7 +71378,7 @@ func StratifiedShuffleSplitTrainSize(v Value) Option {
 	return With("train_size", v)
 }
 
-// StratifiedShuffleSplitRandomState sets random_state: Seed for the permutations. Default: None.
+// StratifiedShuffleSplitRandomState sets random_state: Seed for the permutations; None draws a new seed at each split call, so pass an int for a reproducible split. Default: None.
 func StratifiedShuffleSplitRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -70734,7 +71475,7 @@ func RepeatedKFoldNRepeats(v int64) Option {
 	return With("n_repeats", Int(v))
 }
 
-// RepeatedKFoldRandomState sets random_state: Seed that fixes every repeat's shuffle. Default: None.
+// RepeatedKFoldRandomState sets random_state: Seed that fixes every repeat's shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Default: None.
 func RepeatedKFoldRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -70831,7 +71572,7 @@ func RepeatedStratifiedKFoldNRepeats(v int64) Option {
 	return With("n_repeats", Int(v))
 }
 
-// RepeatedStratifiedKFoldRandomState sets random_state: Seed that fixes every repeat's shuffle. Default: None.
+// RepeatedStratifiedKFoldRandomState sets random_state: Seed that fixes every repeat's shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Default: None.
 func RepeatedStratifiedKFoldRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -71003,7 +71744,7 @@ func ParameterSamplerNIter(v int64) Option {
 	return With("n_iter", Int(v))
 }
 
-// ParameterSamplerRandomState sets random_state: Seed for the sampling. Default: None.
+// ParameterSamplerRandomState sets random_state: Seed for the sampling; None draws a new seed at each call, so pass an int for a reproducible sample. Default: None.
 func ParameterSamplerRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -73052,12 +73793,12 @@ func FineGrayFitterPenalizer(v Value) Option {
 	return With("penalizer", v)
 }
 
-// FineGrayFitterL1Ratio sets l1_ratio: Share of the penalty that is L1. Default: 0.0.
+// FineGrayFitterL1Ratio sets l1_ratio: Share of the penalty that is L1, in [0, 1]. Default: 0.0.
 func FineGrayFitterL1Ratio(v float64) Option {
 	return With("l1_ratio", Float(v))
 }
 
-// FineGrayFitterAlpha sets alpha: Confidence level of the intervals is 1 - alpha. Default: 0.05.
+// FineGrayFitterAlpha sets alpha: Confidence level of the intervals is 1 - alpha (0 < alpha <= 1). Default: 0.05.
 func FineGrayFitterAlpha(v float64) Option {
 	return With("alpha", Float(v))
 }
@@ -73310,12 +74051,12 @@ func CauseSpecificCoxFitterPenalizer(v Value) Option {
 	return With("penalizer", v)
 }
 
-// CauseSpecificCoxFitterL1Ratio sets l1_ratio: Share of the penalty that is L1. Default: 0.0.
+// CauseSpecificCoxFitterL1Ratio sets l1_ratio: Share of the penalty that is L1, in [0, 1]. Default: 0.0.
 func CauseSpecificCoxFitterL1Ratio(v float64) Option {
 	return With("l1_ratio", Float(v))
 }
 
-// CauseSpecificCoxFitterAlpha sets alpha: Confidence level of the intervals is 1 - alpha. Default: 0.05.
+// CauseSpecificCoxFitterAlpha sets alpha: Confidence level of the intervals is 1 - alpha (0 < alpha <= 1). Default: 0.05.
 func CauseSpecificCoxFitterAlpha(v float64) Option {
 	return With("alpha", Float(v))
 }
@@ -75756,8 +76497,8 @@ func (e *TSNE) LearningRate() (float64, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: Number of iterations run (always `max_iter`).
-func (e *TSNE) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *TSNE) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // FitLoop returns the fitted attribute fit_loop_: The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last.
@@ -76017,7 +76758,7 @@ func (e *MiniBatchKMeans) NSteps() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_steps_")
 }
 
-// NIter returns the fitted attribute n_iter_: Number of passes over the data.
+// NIter returns the fitted attribute n_iter_: Number of passes over the data (set by fit).
 func (e *MiniBatchKMeans) NIter() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_iter_")
 }
@@ -78004,13 +78745,13 @@ func (e *IncrementalPCA) ExplainedVarianceRatio() ([]float32, error) {
 }
 
 // NComponents returns the fitted attribute n_components_: Number of components kept.
-func (e *IncrementalPCA) NComponents() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_components_")
+func (e *IncrementalPCA) NComponents() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_components_")
 }
 
 // NSamplesSeen returns the fitted attribute n_samples_seen_: Number of rows processed.
-func (e *IncrementalPCA) NSamplesSeen() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_samples_seen_")
+func (e *IncrementalPCA) NSamplesSeen() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_samples_seen_")
 }
 
 // NoiseVariance returns the fitted attribute noise_variance_: Estimated noise variance.
@@ -78019,8 +78760,8 @@ func (e *IncrementalPCA) NoiseVariance() (float64, error) {
 }
 
 // BatchSize returns the fitted attribute batch_size_: Rows per batch used by `fit`.
-func (e *IncrementalPCA) BatchSize() (float64, error) {
-	return attributeScalar[float64](e.base(), "batch_size_")
+func (e *IncrementalPCA) BatchSize() (int64, error) {
+	return attributeScalar[int64](e.base(), "batch_size_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
@@ -78265,13 +79006,13 @@ func (e *NMF) Components() (*Matrix[float32], error) {
 }
 
 // NComponents returns the fitted attribute n_components_: Number of components.
-func (e *NMF) NComponents() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_components_")
+func (e *NMF) NComponents() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_components_")
 }
 
 // NIter returns the fitted attribute n_iter_: Number of iterations run.
-func (e *NMF) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *NMF) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // ReconstructionErr returns the fitted attribute reconstruction_err_: The beta divergence between X and W @ H.
@@ -78446,8 +79187,8 @@ func (e *GaussianRandomProjection) InverseComponents() (*Matrix[float32], error)
 }
 
 // NComponents returns the fitted attribute n_components_: Target dimension.
-func (e *GaussianRandomProjection) NComponents() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_components_")
+func (e *GaussianRandomProjection) NComponents() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_components_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
@@ -78622,8 +79363,8 @@ func (e *SparseRandomProjection) InverseComponents() (*Matrix[float32], error) {
 }
 
 // NComponents returns the fitted attribute n_components_: Target dimension.
-func (e *SparseRandomProjection) NComponents() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_components_")
+func (e *SparseRandomProjection) NComponents() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_components_")
 }
 
 // Density returns the fitted attribute density_: The density used.
@@ -78853,8 +79594,8 @@ func (e *FastICA) Mean() ([]float32, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: Number of iterations run.
-func (e *FastICA) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *FastICA) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // FitLoop returns the fitted attribute fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took.
@@ -78935,14 +79676,9 @@ func FactorAnalysisMaxIter(v int64) Option {
 	return With("max_iter", Int(v))
 }
 
-// FactorAnalysisNoiseVarianceInit sets noise_variance_init: Initial noise variance per feature; None uses ones. Default: None.
-func FactorAnalysisNoiseVarianceInit(v *Matrix[float64]) Option {
-	return With("noise_variance_init", MatrixValue(v))
-}
-
-// FactorAnalysisNoiseVarianceInitNone sets noise_variance_init to None.
-func FactorAnalysisNoiseVarianceInitNone() Option {
-	return With("noise_variance_init", None())
+// FactorAnalysisNoiseVarianceInit sets noise_variance_init (list|array|None: give a Value, such as Int, Float, Str, Dict or None): Initial noise variance per feature; None uses ones. Default: None.
+func FactorAnalysisNoiseVarianceInit(v Value) Option {
+	return With("noise_variance_init", v)
 }
 
 // FactorAnalysisSvdMethod sets svd_method: Accepted names of the SVD method ('lapack' or 'randomized'); one exact solver runs for both. One of 'lapack', 'randomized'. Default: 'randomized'.
@@ -79090,8 +79826,8 @@ func (e *FactorAnalysis) Mean() ([]float32, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: Number of EM iterations run.
-func (e *FactorAnalysis) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *FactorAnalysis) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // Loglike returns the fitted attribute loglike_: The log-likelihood at each EM iteration.
@@ -79366,8 +80102,8 @@ func (e *DictionaryLearning) Error() ([]float64, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: Number of iterations run.
-func (e *DictionaryLearning) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *DictionaryLearning) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
@@ -79637,13 +80373,13 @@ func (e *MiniBatchDictionaryLearning) Components() (*Matrix[float32], error) {
 }
 
 // NIter returns the fitted attribute n_iter_: Number of passes over the data.
-func (e *MiniBatchDictionaryLearning) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *MiniBatchDictionaryLearning) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // NSteps returns the fitted attribute n_steps_: Number of mini-batches processed.
-func (e *MiniBatchDictionaryLearning) NSteps() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_steps_")
+func (e *MiniBatchDictionaryLearning) NSteps() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_steps_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
@@ -79833,8 +80569,8 @@ func (e *SparseCoder) Components() (*Matrix[float32], error) {
 }
 
 // NComponents returns the fitted attribute n_components_: Number of dictionary atoms.
-func (e *SparseCoder) NComponents() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_components_")
+func (e *SparseCoder) NComponents() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_components_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features of the dictionary.
@@ -80054,13 +80790,13 @@ func (e *SparsePCA) Mean() ([]float32, error) {
 }
 
 // NComponents returns the fitted attribute n_components_: Number of components.
-func (e *SparsePCA) NComponents() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_components_")
+func (e *SparsePCA) NComponents() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_components_")
 }
 
 // NIter returns the fitted attribute n_iter_: Number of iterations run.
-func (e *SparsePCA) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *SparsePCA) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // Error returns the fitted attribute error_: Objective value at each iteration (a list).
@@ -80290,13 +81026,13 @@ func (e *MiniBatchSparsePCA) Mean() ([]float32, error) {
 }
 
 // NComponents returns the fitted attribute n_components_: Number of components.
-func (e *MiniBatchSparsePCA) NComponents() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_components_")
+func (e *MiniBatchSparsePCA) NComponents() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_components_")
 }
 
 // NIter returns the fitted attribute n_iter_: Number of passes over the data.
-func (e *MiniBatchSparsePCA) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *MiniBatchSparsePCA) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
@@ -80938,13 +81674,13 @@ func (e *LatentDirichletAllocation) ExpDirichletComponent() (*Matrix[float32], e
 }
 
 // NIter returns the fitted attribute n_iter_: Number of passes over the data.
-func (e *LatentDirichletAllocation) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *LatentDirichletAllocation) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // NBatchIter returns the fitted attribute n_batch_iter_: Number of EM steps.
-func (e *LatentDirichletAllocation) NBatchIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_batch_iter_")
+func (e *LatentDirichletAllocation) NBatchIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_batch_iter_")
 }
 
 // Bound returns the fitted attribute bound_: The final perplexity score on the training set.
@@ -81175,8 +81911,8 @@ func (e *Isomap) DistMatrix() (*Matrix[float32], error) {
 }
 
 // NConnectedComponents returns the fitted attribute n_connected_components_: Connected components of the neighborhood graph.
-func (e *Isomap) NConnectedComponents() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_connected_components_")
+func (e *Isomap) NConnectedComponents() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_connected_components_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
@@ -81567,8 +82303,8 @@ func (e *MDS) Stress() (float64, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: Number of iterations of the best start.
-func (e *MDS) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *MDS) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
@@ -82018,8 +82754,8 @@ func (e *PoissonRegressor) Intercept() (float64, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: The number of solver iterations run.
-func (e *PoissonRegressor) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *PoissonRegressor) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
@@ -82162,8 +82898,8 @@ func (e *GammaRegressor) Intercept() (float64, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: The number of solver iterations run.
-func (e *GammaRegressor) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *GammaRegressor) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
@@ -82316,8 +83052,8 @@ func (e *TweedieRegressor) Intercept() (float64, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: The number of solver iterations run.
-func (e *TweedieRegressor) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *TweedieRegressor) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
@@ -82460,13 +83196,8 @@ func (e *HuberRegressor) Scale() (float64, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: The number of iterations run.
-func (e *HuberRegressor) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
-}
-
-// Outliers returns the fitted attribute outliers_: 1 for a training row flagged as an outlier, else 0.
-func (e *HuberRegressor) Outliers() ([]int32, error) {
-	return attributeVector[int32](e.base(), "outliers_")
+func (e *HuberRegressor) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
@@ -82676,8 +83407,8 @@ func (e *BayesianRidge) Lambda() (float64, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: The number of iterations run.
-func (e *BayesianRidge) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *BayesianRidge) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
@@ -82860,8 +83591,8 @@ func (e *ARDRegression) Alpha() (float64, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: The number of iterations run.
-func (e *ARDRegression) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *ARDRegression) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
@@ -83044,8 +83775,8 @@ func (e *Lars) Intercept() (float64, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: The number of path steps run.
-func (e *Lars) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *Lars) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // Alpha returns the fitted attribute alpha_: The last maximum correlation of the path.
@@ -83228,8 +83959,8 @@ func (e *LassoLars) Intercept() (float64, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: The number of path steps run.
-func (e *LassoLars) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *LassoLars) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // Alpha returns the fitted attribute alpha_: The last maximum correlation of the path.
@@ -83382,8 +84113,8 @@ func (e *QuantileRegressor) Intercept() (float64, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: The number of solver iterations run.
-func (e *QuantileRegressor) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *QuantileRegressor) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
@@ -83921,8 +84652,8 @@ func (e *LassoCV) Alpha() (float64, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: The number of epochs of the final fit.
-func (e *LassoCV) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *LassoCV) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
@@ -84140,8 +84871,8 @@ func (e *ElasticNetCV) L1Ratio() (float64, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: The number of epochs of the final fit.
-func (e *ElasticNetCV) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *ElasticNetCV) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
@@ -84149,12 +84880,12 @@ func (e *ElasticNetCV) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// Alphas returns the fitted attribute alphas_: The alphas of each l1_ratio's path.
-func (e *ElasticNetCV) Alphas() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "alphas_")
+// Alphas returns the fitted attribute alphas_: The alphas of the path: one row per l1_ratio when a list of them is searched. Its rank is the fitted model's own ([l,g] or [g]).
+func (e *ElasticNetCV) Alphas() (*Tensor[float32], error) {
+	return attributeTensor[float32](e.base(), "alphas_")
 }
 
-// MsePath returns the fitted attribute mse_path_: The held-out mean squared error of each l1_ratio, alpha and fold.
+// MsePath returns the fitted attribute mse_path_: The held-out mean squared error of each alpha and fold: rows l1_ratio-major when a list of them is searched. Its rank is the fitted model's own ([l*g,f] or [g,f]).
 func (e *ElasticNetCV) MsePath() (*Tensor[float32], error) {
 	return attributeTensor[float32](e.base(), "mse_path_")
 }
@@ -84387,8 +85118,8 @@ func (e *LogisticRegressionCV) C() ([]float64, error) {
 }
 
 // NIter returns the fitted attribute n_iter_: The number of iterations of the final fit.
-func (e *LogisticRegressionCV) NIter() (float64, error) {
-	return attributeScalar[float64](e.base(), "n_iter_")
+func (e *LogisticRegressionCV) NIter() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
 // Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
@@ -84557,11 +85288,6 @@ var isotonicRegressionScoreMethod = &methodInfo{name: "score", op: opScore, fitO
 // Score returns the Python method score on X and y. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row.
 func (e *IsotonicRegression) Score(x, y Array, opts ...CallOption) (float64, error) {
 	return e.base().score(isotonicRegressionScoreMethod, x, y, opts)
-}
-
-// Increasing returns the fitted attribute increasing_: The fitted direction: 1 increasing, 0 decreasing.
-func (e *IsotonicRegression) Increasing() (float64, error) {
-	return attributeScalar[float64](e.base(), "increasing_")
 }
 
 // XMin returns the fitted attribute X_min_: The smallest training X.
@@ -85563,7 +86289,7 @@ func (e *AdditiveChi2Sampler) Fit(x Array, opts ...CallOption) error {
 	return err
 }
 
-var additiveChi2SamplerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
+var additiveChi2SamplerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 
 // FitTransform fits the model on X and returns the output of transform for its rows, in the same call (the Python method fit_transform).
 func (e *AdditiveChi2Sampler) FitTransform(x Array, opts ...CallOption) (*Matrix[float32], error) {
@@ -85574,15 +86300,11 @@ func (e *AdditiveChi2Sampler) FitTransform(x Array, opts ...CallOption) (*Matrix
 	return out.(*Matrix[float32]), nil
 }
 
-var additiveChi2SamplerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var additiveChi2SamplerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 
-// Transform returns the Python method transform's output on X, one row per row of X.
-func (e *AdditiveChi2Sampler) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
-	out, err := e.base().call(additiveChi2SamplerTransformMethod, x, nil, opts)
-	if err != nil {
-		return nil, err
-	}
-	return out.(*Matrix[float32]), nil
+// Transform returns the Python method transform's output on X, one row per row of X. A *CSR X is answered as a *CSR (its structure X's or the core's), a dense X as a *Matrix.
+func (e *AdditiveChi2Sampler) Transform(x Array, opts ...CallOption) (Array, error) {
+	return e.base().call(additiveChi2SamplerTransformMethod, x, nil, opts)
 }
 
 var additiveChi2SamplerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true}
@@ -86671,14 +87393,9 @@ func ParallelCausalLMLoadMaxPositionsNone() Option {
 	return With("max_positions", None())
 }
 
-// ParallelCausalLMLoadNumericProfile sets numeric_profile: As for ParallelCausalLM. Default: None.
-func ParallelCausalLMLoadNumericProfile(v string) Option {
-	return With("numeric_profile", Str(v))
-}
-
-// ParallelCausalLMLoadNumericProfileNone sets numeric_profile to None.
-func ParallelCausalLMLoadNumericProfileNone() Option {
-	return With("numeric_profile", None())
+// ParallelCausalLMLoadNumericProfile sets numeric_profile (str|dict|None: give a Value, such as Int, Float, Str, Dict or None): As for ParallelCausalLM (a preset name or a per-part dict). Default: None.
+func ParallelCausalLMLoadNumericProfile(v Value) Option {
+	return With("numeric_profile", v)
 }
 
 // NewCheckpointOpen is Python's Checkpoint.open(...): Open a checkpoint: a .safetensors file, or a directory holding model.safetensors, or model.safetensors.index.json and its shards.

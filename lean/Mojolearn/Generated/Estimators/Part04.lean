@@ -80,7 +80,7 @@ def coef_ (m : LogisticRegression) : IO Value := Runtime.attr m.model "coef_" 0
 /-- Intercepts; zeros when `fit_intercept` is False. (Python's `intercept_`, shape [t].) -/
 def intercept_ (m : LogisticRegression) : IO Value := Runtime.attr m.model "intercept_" 0
 
-/-- The number of solver iterations run. (Python's `n_iter_`, shape scalar.) -/
+/-- The number of solver iterations run. (Python's `n_iter_`, shape [1].) -/
 def nIter_ (m : LogisticRegression) : IO Value := Runtime.attr m.model "n_iter_" 0
 
 /-- The final value of the minimized objective. (Python's `objective_`, shape scalar.) -/
@@ -203,7 +203,7 @@ def coef_ (m : QNRegressor) : IO Value := Runtime.attr m.model "coef_" 0
 /-- The fitted intercept; 0.0 when `fit_intercept` is False. (Python's `intercept_`, shape scalar.) -/
 def intercept_ (m : QNRegressor) : IO Value := Runtime.attr m.model "intercept_" 0
 
-/-- The number of solver iterations run. (Python's `n_iter_`, shape scalar.) -/
+/-- The number of solver iterations run. (Python's `n_iter_`, shape [1].) -/
 def nIter_ (m : QNRegressor) : IO Value := Runtime.attr m.model "n_iter_" 0
 
 /-- The final value of the minimized objective. (Python's `objective_`, shape scalar.) -/
@@ -1407,7 +1407,7 @@ structure Params where
   maxIter : Arg := .unset
   /-- Shuffle the rows every epoch. Default: `true`. -/
   shuffle : Arg := .unset
-  /-- Seed of the weight initialization and the shuffle. Default: `none`. -/
+  /-- Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Default: `none`. -/
   randomState : Arg := .unset
   /-- Tolerance of the stopping rule. Default: `0.0001`. -/
   tol : Arg := .unset
@@ -1564,7 +1564,7 @@ structure Params where
   maxIter : Arg := .unset
   /-- Shuffle the rows every epoch. Default: `true`. -/
   shuffle : Arg := .unset
-  /-- Seed of the weight initialization and the shuffle. Default: `none`. -/
+  /-- Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Default: `none`. -/
   randomState : Arg := .unset
   /-- Tolerance of the stopping rule. Default: `0.0001`. -/
   tol : Arg := .unset
@@ -2979,8 +2979,8 @@ def fit (m : IVFIndex) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 695 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `IVFIndex.search`: the core runs it and returns its output. -/
-def search (m : IVFIndex) (X : NDArray) (filter : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 696 "search" (Option.some X) Option.none Option.none (Runtime.given #[("filter", filter)] kwargs)
+def search (m : IVFIndex) (X : NDArray) (filter : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 696 "search" (Option.some X) Option.none Option.none 0 #[] kwargs (Runtime.blockOpt "filter" filter) #[("distances", 0), ("indices", 0)]
 
 /-- Python's `IVFIndex.extend`: the core runs it and returns its output. -/
 def extend (m : IVFIndex) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do

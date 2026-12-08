@@ -5,7 +5,7 @@ classdef OrdinalEncoder < mojolearn.Model
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
-%     categories: ``'auto'`` takes the categories from the training data (str|array, default "auto").
+%     categories: ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric) (str|array|list, default "auto").
 %     dtype: Accepted for scikit-learn compatibility; the output is always float32 (str|None, default null).
 %     handle_unknown: ``'error'`` raises ``ValueError`` when transform (or fit, with given ``categories``) meets a value outside the categories (str, default "error").
 %     unknown_value: Code for unknown values under ``handle_unknown='use_encoded_value'``; must be a number (NaN is allowed) and must not equal a code already used by a category (``ValueError``) (float|None, default null).

@@ -11,7 +11,7 @@ function varargout = learning_curve(varargin)
 %     scoring: None, one scorer name, or a make_scorer specification (str|estimator|None, default null).
 %     n_jobs: The most fits that run at once; None uses every core (int|None, default null).
 %     shuffle: Shuffle each fold's training rows before taking the first size of them (bool, default false).
-%     random_state: The shuffle's seed; None draws one from the operating system (int|None, default null).
+%     random_state: The shuffle's seed; None draws a new seed at each call, so pass an int for a reproducible split (int|None, default null).
 %     error_score: 'raise', or a number recorded as a failed fit's score; not given: nan (str|float|None, default null).
 %     return_times: Also return the fits' and the test scores' seconds (bool, default false).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).

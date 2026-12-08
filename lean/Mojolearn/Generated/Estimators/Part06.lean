@@ -40,19 +40,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO WarmupCosineLR := do
 
 /-- Python's `WarmupCosineLR.lr_at`: the core runs it and returns its output. -/
 def lrAt (m : WarmupCosineLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1029 "lr_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+  Runtime.call m.model 1030 "lr_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
 
 /-- Python's `WarmupCosineLR.lr_values`: the core runs it and returns its output. -/
 def lrValues (m : WarmupCosineLR) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1030 "lr_values" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 1031 "lr_values" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 /-- Python's `WarmupCosineLR.bits_at`: the core runs it and returns its output. -/
 def bitsAt (m : WarmupCosineLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1031 "bits_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+  Runtime.call m.model 1032 "bits_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
 
 /-- Python's `WarmupCosineLR.config`: the core runs it and returns its output. -/
 def config (m : WarmupCosineLR) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1032 "config" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 1033 "config" Option.none Option.none Option.none kwargs
 
 /-- As stored (float32-rounded). (Python's `peak_lr`, shape scalar.) -/
 def peakLr (m : WarmupCosineLR) : IO Value := Runtime.attr m.model "peak_lr" 0
@@ -191,47 +191,47 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO SCVI := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : SCVI) (X : NDArray) (batch : Option NDArray := Option.none) (labels : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1033 "fit" (Option.some X) Option.none Option.none 0 #[] kwargs (Runtime.blockOpt "batch" batch ++ Runtime.blockOpt "labels" labels) #[("fit", 6)]
+  Runtime.callRich m.model 1034 "fit" (Option.some X) Option.none Option.none 0 #[] kwargs (Runtime.blockOpt "batch" batch ++ Runtime.blockOpt "labels" labels) #[("fit", 6)]
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : SCVI) (X : NDArray) (batch : Option NDArray := Option.none) (labels : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1034 "fit_transform" (Option.some X) Option.none Option.none 0 #[] kwargs (Runtime.blockOpt "batch" batch ++ Runtime.blockOpt "labels" labels) #[("fit_transform", 0)]
+  Runtime.callRich m.model 1035 "fit_transform" (Option.some X) Option.none Option.none 0 #[] kwargs (Runtime.blockOpt "batch" batch ++ Runtime.blockOpt "labels" labels) #[("fit_transform", 0)]
 
 /-- Python's `SCVI.get_latent_representation`: the core runs it and returns its output. -/
 def getLatentRepresentation (m : SCVI) (X : NDArray) (batch : Option NDArray := Option.none) (indices : Arg := .unset) (giveMean : Arg := .unset) (mcSamples : Arg := .unset) (batchSize : Arg := .unset) (returnDist : Arg := .unset) (dataloader : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1035 "get_latent_representation" Option.none Option.none Option.none 0 #[] (Runtime.given #[("indices", indices), ("give_mean", giveMean), ("mc_samples", mcSamples), ("batch_size", batchSize), ("return_dist", returnDist), ("dataloader", dataloader)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOpt "batch" batch) #[("latent", 16), ("mean", 16), ("variance", 16)]
+  Runtime.callRich m.model 1036 "get_latent_representation" Option.none Option.none Option.none 0 #[] (Runtime.given #[("indices", indices), ("give_mean", giveMean), ("mc_samples", mcSamples), ("batch_size", batchSize), ("return_dist", returnDist), ("dataloader", dataloader)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOpt "batch" batch) #[("latent", 16), ("mean", 16), ("variance", 16)]
 
 /-- Python's `SCVI.get_normalized_expression`: the core runs it and returns its output. -/
 def getNormalizedExpression (m : SCVI) (X : NDArray) (batch : Option NDArray := Option.none) (labels : Option NDArray := Option.none) (geneList : Option NDArray := Option.none) (indices : Arg := .unset) (transformBatch : Arg := .unset) (librarySize : Arg := .unset) (nSamples : Arg := .unset) (nSamplesOverall : Arg := .unset) (weights : Arg := .unset) (batchSize : Arg := .unset) (returnMean : Arg := .unset) (returnNumpy : Arg := .unset) (silent : Arg := .unset) (dataloader : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1036 "get_normalized_expression" Option.none Option.none Option.none 0 #[] (Runtime.given #[("indices", indices), ("transform_batch", transformBatch), ("library_size", librarySize), ("n_samples", nSamples), ("n_samples_overall", nSamplesOverall), ("weights", weights), ("batch_size", batchSize), ("return_mean", returnMean), ("return_numpy", returnNumpy), ("silent", silent), ("dataloader", dataloader)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOpt "batch" batch ++ Runtime.blockOpt "labels" labels ++ Runtime.blockOpt "gene_list" geneList) #[("expression", 0)]
+  Runtime.callRich m.model 1037 "get_normalized_expression" Option.none Option.none Option.none 0 #[] (Runtime.given #[("indices", indices), ("transform_batch", transformBatch), ("library_size", librarySize), ("n_samples", nSamples), ("n_samples_overall", nSamplesOverall), ("weights", weights), ("batch_size", batchSize), ("return_mean", returnMean), ("return_numpy", returnNumpy), ("silent", silent), ("dataloader", dataloader)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOpt "batch" batch ++ Runtime.blockOpt "labels" labels ++ Runtime.blockOpt "gene_list" geneList) #[("expression", 0)]
 
 /-- Python's `SCVI.posterior_predictive_sample`: the core runs it and returns its output. -/
 def posteriorPredictiveSample (m : SCVI) (X : NDArray) (batch : Option NDArray := Option.none) (labels : Option NDArray := Option.none) (geneList : Option NDArray := Option.none) (indices : Arg := .unset) (nSamples : Arg := .unset) (batchSize : Arg := .unset) (dataloader : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1037 "posterior_predictive_sample" Option.none Option.none Option.none 0 #[] (Runtime.given #[("indices", indices), ("n_samples", nSamples), ("batch_size", batchSize), ("dataloader", dataloader)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOpt "batch" batch ++ Runtime.blockOpt "labels" labels ++ Runtime.blockOpt "gene_list" geneList) #[("samples", 0)]
+  Runtime.callRich m.model 1038 "posterior_predictive_sample" Option.none Option.none Option.none 0 #[] (Runtime.given #[("indices", indices), ("n_samples", nSamples), ("batch_size", batchSize), ("dataloader", dataloader)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOpt "batch" batch ++ Runtime.blockOpt "labels" labels ++ Runtime.blockOpt "gene_list" geneList) #[("samples", 0)]
 
 /-- Python's `SCVI.get_elbo`: the core runs it and returns its output. -/
 def getElbo (m : SCVI) (X : NDArray) (batch : Option NDArray := Option.none) (labels : Option NDArray := Option.none) (indices : Arg := .unset) (batchSize : Arg := .unset) (returnMean : Arg := .unset) (dataloader : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1038 "get_elbo" Option.none Option.none Option.none 0 #[] (Runtime.given #[("indices", indices), ("batch_size", batchSize), ("return_mean", returnMean), ("dataloader", dataloader)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOpt "batch" batch ++ Runtime.blockOpt "labels" labels) #[("elbo", 21), ("elbo", 16)]
+  Runtime.callRich m.model 1039 "get_elbo" Option.none Option.none Option.none 0 #[] (Runtime.given #[("indices", indices), ("batch_size", batchSize), ("return_mean", returnMean), ("dataloader", dataloader)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOpt "batch" batch ++ Runtime.blockOpt "labels" labels) #[("elbo", 21), ("elbo", 16)]
 
 /-- Python's `SCVI.get_reconstruction_error`: the core runs it and returns its output. -/
 def getReconstructionError (m : SCVI) (X : NDArray) (batch : Option NDArray := Option.none) (labels : Option NDArray := Option.none) (indices : Arg := .unset) (batchSize : Arg := .unset) (returnMean : Arg := .unset) (dataloader : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1039 "get_reconstruction_error" Option.none Option.none Option.none 0 #[] (Runtime.given #[("indices", indices), ("batch_size", batchSize), ("return_mean", returnMean), ("dataloader", dataloader)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOpt "batch" batch ++ Runtime.blockOpt "labels" labels) #[("reconstruction_loss", 0)]
+  Runtime.callRich m.model 1040 "get_reconstruction_error" Option.none Option.none Option.none 0 #[] (Runtime.given #[("indices", indices), ("batch_size", batchSize), ("return_mean", returnMean), ("dataloader", dataloader)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOpt "batch" batch ++ Runtime.blockOpt "labels" labels) #[("reconstruction_loss", 0)]
 
 /-- Python's `SCVI.get_marginal_ll`: the core runs it and returns its output. -/
 def getMarginalLl (m : SCVI) (X : NDArray) (batch : Option NDArray := Option.none) (labels : Option NDArray := Option.none) (indices : Arg := .unset) (nMcSamples : Arg := .unset) (batchSize : Arg := .unset) (returnMean : Arg := .unset) (nMcSamplesPerPass : Arg := .unset) (dataloader : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1040 "get_marginal_ll" Option.none Option.none Option.none 0 #[] (Runtime.given #[("indices", indices), ("n_mc_samples", nMcSamples), ("batch_size", batchSize), ("return_mean", returnMean), ("n_mc_samples_per_pass", nMcSamplesPerPass), ("dataloader", dataloader)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOpt "batch" batch ++ Runtime.blockOpt "labels" labels) #[("marginal_ll", 21), ("marginal_ll", 16)]
+  Runtime.callRich m.model 1041 "get_marginal_ll" Option.none Option.none Option.none 0 #[] (Runtime.given #[("indices", indices), ("n_mc_samples", nMcSamples), ("batch_size", batchSize), ("return_mean", returnMean), ("n_mc_samples_per_pass", nMcSamplesPerPass), ("dataloader", dataloader)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOpt "batch" batch ++ Runtime.blockOpt "labels" labels) #[("marginal_ll", 21), ("marginal_ll", 16)]
 
 /-- Python's `SCVI.get_state`: the core runs it and returns its output. -/
 def getState (m : SCVI) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1041 "get_state" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("params", 0), ("n_genes", 0), ("n_batch", 0), ("n_labels", 0), ("n_epochs", 0), ("loss_curve", 0), ("validation_curve", 0)]
+  Runtime.callRich m.model 1042 "get_state" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("params", 0), ("n_genes", 0), ("n_batch", 0), ("n_labels", 0), ("n_epochs", 0), ("loss_curve", 0), ("validation_curve", 0)]
 
 /-- Python's `SCVI.set_state`: the core runs it and returns its output. -/
 def setState (m : SCVI) (params : NDArray) (lossCurve : NDArray) (validationCurve : Option NDArray := Option.none) (nGenes : Arg := .unset) (nBatch : Arg := .unset) (nLabels : Arg := .unset) (nEpochs : Arg := .unset) (initParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1042 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("n_genes", nGenes), ("n_batch", nBatch), ("n_labels", nLabels), ("n_epochs", nEpochs), ("init_params", initParams)] kwargs) (Runtime.blockOne "params" params ++ Runtime.blockOne "loss_curve" lossCurve ++ Runtime.blockOpt "validation_curve" validationCurve) #[("self", 6)]
+  Runtime.callRich m.model 1043 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("n_genes", nGenes), ("n_batch", nBatch), ("n_labels", nLabels), ("n_epochs", nEpochs), ("init_params", initParams)] kwargs) (Runtime.blockOne "params" params ++ Runtime.blockOne "loss_curve" lossCurve ++ Runtime.blockOpt "validation_curve" validationCurve) #[("self", 6)]
 
 /-- Python's `SCVI.save`: the core runs it and returns its output. -/
 def save (m : SCVI) (dirPath : Arg := .unset) («prefix» : Arg := .unset) (overwrite : Arg := .unset) (saveAnndata : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1043 "save" Option.none Option.none Option.none 0 #[] (Runtime.given #[("dir_path", dirPath), ("prefix", «prefix»), ("overwrite", overwrite), ("save_anndata", saveAnndata)] kwargs) (#[]) #[("result", 7)]
+  Runtime.callRich m.model 1044 "save" Option.none Option.none Option.none 0 #[] (Runtime.given #[("dir_path", dirPath), ("prefix", «prefix»), ("overwrite", overwrite), ("save_anndata", saveAnndata)] kwargs) (#[]) #[("result", 7)]
 
 /-- Every fitted parameter and running statistic, in one float32 vector. (Python's `params_`, shape [n_params].) -/
 def params_ (m : SCVI) : IO Value := Runtime.attr m.model "params_" 0
@@ -320,99 +320,99 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Sequential := do
 
 /-- Python's `Sequential.residual_block`: the core runs it and returns its output. -/
 def residualBlock (m : Sequential) (body : Arg := .unset) (shortcut : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1044 "residual_block" Option.none Option.none Option.none 0 #[] (Runtime.given #[("body", body), ("shortcut", shortcut)] kwargs) (#[]) #[("self", 6)]
+  Runtime.callRich m.model 1045 "residual_block" Option.none Option.none Option.none 0 #[] (Runtime.given #[("body", body), ("shortcut", shortcut)] kwargs) (#[]) #[("self", 6)]
 
 /-- Python's `Sequential.parallel`: the core runs it and returns its output. -/
 def parallel (m : Sequential) (branches : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1045 "parallel" Option.none Option.none Option.none 0 #[] (Runtime.given #[("branches", branches)] kwargs) (#[]) #[("self", 6)]
+  Runtime.callRich m.model 1046 "parallel" Option.none Option.none Option.none 0 #[] (Runtime.given #[("branches", branches)] kwargs) (#[]) #[("self", 6)]
 
 /-- Python's `Sequential.gated`: the core runs it and returns its output. -/
 def gated (m : Sequential) (gate : Arg := .unset) (up : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1046 "gated" Option.none Option.none Option.none 0 #[] (Runtime.given #[("gate", gate), ("up", up)] kwargs) (#[]) #[("self", 6)]
+  Runtime.callRich m.model 1047 "gated" Option.none Option.none Option.none 0 #[] (Runtime.given #[("gate", gate), ("up", up)] kwargs) (#[]) #[("self", 6)]
 
 /-- Python's `Sequential.transformer_encoder`: the core runs it and returns its output. -/
 def transformerEncoder (m : Sequential) (encoderLayer : Arg := .unset) (numLayers : Arg := .unset) (norm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1047 "transformer_encoder" Option.none Option.none Option.none 0 #[] (Runtime.given #[("encoder_layer", encoderLayer), ("num_layers", numLayers), ("norm", norm)] kwargs) (#[]) #[("self", 6)]
+  Runtime.callRich m.model 1048 "transformer_encoder" Option.none Option.none Option.none 0 #[] (Runtime.given #[("encoder_layer", encoderLayer), ("num_layers", numLayers), ("norm", norm)] kwargs) (#[]) #[("self", 6)]
 
 /-- Python's `Sequential.transformer_decoder`: the core runs it and returns its output. -/
 def transformerDecoder (m : Sequential) (decoderLayer : Arg := .unset) (numLayers : Arg := .unset) (memory : Arg := .unset) (norm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1048 "transformer_decoder" Option.none Option.none Option.none 0 #[] (Runtime.given #[("decoder_layer", decoderLayer), ("num_layers", numLayers), ("memory", memory), ("norm", norm)] kwargs) (#[]) #[("self", 6)]
+  Runtime.callRich m.model 1049 "transformer_decoder" Option.none Option.none Option.none 0 #[] (Runtime.given #[("decoder_layer", decoderLayer), ("num_layers", numLayers), ("memory", memory), ("norm", norm)] kwargs) (#[]) #[("self", 6)]
 
 /-- Python's `Sequential.layers`: the core runs it and returns its output. -/
 def layers (m : Sequential) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1049 "layers" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 1050 "layers" Option.none Option.none Option.none kwargs
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : Sequential) (validationData : Array NDArray := #[]) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (lengths : Option NDArray := Option.none) (targetLengths : Option NDArray := Option.none) (graph : Option NDArray := Option.none) (graphWeight : Option NDArray := Option.none) (epochs : Arg := .unset) (batchSize : Arg := .unset) (shuffle : Arg := .unset) (seed : Arg := .unset) (resume : Arg := .unset) (restoreBestWeights : Arg := .unset) (source : Arg := .unset) (steps : Arg := .unset) (yNdim : Arg := .unset) (devices : Arg := .unset) (logicalShards : Arg := .unset) (checkpointEvery : Arg := .unset) (checkpointPath : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1050 "fit" X y Option.none 0 #[] (Runtime.given #[("epochs", epochs), ("batch_size", batchSize), ("shuffle", shuffle), ("seed", seed), ("resume", resume), ("restore_best_weights", restoreBestWeights), ("source", source), ("steps", steps), ("y_ndim", yNdim), ("devices", devices), ("logical_shards", logicalShards), ("checkpoint_every", checkpointEvery), ("checkpoint_path", checkpointPath)] kwargs) (Runtime.blockOpt "lengths" lengths ++ Runtime.blockOpt "target_lengths" targetLengths ++ Runtime.blockOpt "graph" graph ++ Runtime.blockOpt "graph_weight" graphWeight ++ Runtime.blockMany "validation_data" validationData) #[("fit", 6)]
+  Runtime.callRich m.model 1051 "fit" X y Option.none 0 #[] (Runtime.given #[("epochs", epochs), ("batch_size", batchSize), ("shuffle", shuffle), ("seed", seed), ("resume", resume), ("restore_best_weights", restoreBestWeights), ("source", source), ("steps", steps), ("y_ndim", yNdim), ("devices", devices), ("logical_shards", logicalShards), ("checkpoint_every", checkpointEvery), ("checkpoint_path", checkpointPath)] kwargs) (Runtime.blockOpt "lengths" lengths ++ Runtime.blockOpt "target_lengths" targetLengths ++ Runtime.blockOpt "graph" graph ++ Runtime.blockOpt "graph_weight" graphWeight ++ Runtime.blockMany "validation_data" validationData) #[("fit", 6)]
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : Sequential) (X : NDArray) (lengths : Option NDArray := Option.none) (dtype : Arg := .unset) (graph : Option NDArray := Option.none) (graphWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1051 "predict" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("dtype", dtype)] kwargs) (Runtime.blockOpt "lengths" lengths ++ Runtime.blockOpt "graph" graph ++ Runtime.blockOpt "graph_weight" graphWeight) #[("predict", 0)]
+  Runtime.callRich m.model 1052 "predict" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("dtype", dtype)] kwargs) (Runtime.blockOpt "lengths" lengths ++ Runtime.blockOpt "graph" graph ++ Runtime.blockOpt "graph_weight" graphWeight) #[("predict", 0)]
 
 /-- The probability of each class (columns in the order of `classes_`) for each row of `X`. -/
 def predictProba (m : Sequential) (X : NDArray) (lengths : Option NDArray := Option.none) (dtype : Arg := .unset) (graph : Option NDArray := Option.none) (graphWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1052 "predict_proba" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("dtype", dtype)] kwargs) (Runtime.blockOpt "lengths" lengths ++ Runtime.blockOpt "graph" graph ++ Runtime.blockOpt "graph_weight" graphWeight) #[("predict_proba", 0)]
+  Runtime.callRich m.model 1053 "predict_proba" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("dtype", dtype)] kwargs) (Runtime.blockOpt "lengths" lengths ++ Runtime.blockOpt "graph" graph ++ Runtime.blockOpt "graph_weight" graphWeight) #[("predict_proba", 0)]
 
 /-- Python's `Sequential.train_step`: the core runs it and returns its output. -/
 def trainStep (m : Sequential) (X : NDArray) (y : NDArray) (lengths : Option NDArray := Option.none) (targetLengths : Option NDArray := Option.none) (seed : Arg := .unset) (devices : Arg := .unset) (logicalShards : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1053 "train_step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("seed", seed), ("devices", devices), ("logical_shards", logicalShards)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOne "y" y ++ Runtime.blockOpt "lengths" lengths ++ Runtime.blockOpt "target_lengths" targetLengths) #[("loss", 5)]
+  Runtime.callRich m.model 1054 "train_step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("seed", seed), ("devices", devices), ("logical_shards", logicalShards)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOne "y" y ++ Runtime.blockOpt "lengths" lengths ++ Runtime.blockOpt "target_lengths" targetLengths) #[("loss", 5)]
 
 /-- Python's `Sequential.train_steps`: the core runs it and returns its output. -/
 def trainSteps (m : Sequential) (X : NDArray) (y : NDArray) (lengths : Option NDArray := Option.none) (targetLengths : Option NDArray := Option.none) (seed : Arg := .unset) (devices : Arg := .unset) (logicalShards : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1054 "train_steps" Option.none Option.none Option.none 0 #[] (Runtime.given #[("seed", seed), ("devices", devices), ("logical_shards", logicalShards)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOne "y" y ++ Runtime.blockOpt "lengths" lengths ++ Runtime.blockOpt "target_lengths" targetLengths) #[("losses", 0)]
+  Runtime.callRich m.model 1055 "train_steps" Option.none Option.none Option.none 0 #[] (Runtime.given #[("seed", seed), ("devices", devices), ("logical_shards", logicalShards)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOne "y" y ++ Runtime.blockOpt "lengths" lengths ++ Runtime.blockOpt "target_lengths" targetLengths) #[("losses", 0)]
 
 /-- Python's `Sequential.loss_and_grads`: the core runs it and returns its output. -/
 def lossAndGrads (m : Sequential) (X : NDArray) (y : NDArray) (lengths : Option NDArray := Option.none) (targetLengths : Option NDArray := Option.none) (seed : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1055 "loss_and_grads" Option.none Option.none Option.none 0 #[] (Runtime.given #[("seed", seed)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOne "y" y ++ Runtime.blockOpt "lengths" lengths ++ Runtime.blockOpt "target_lengths" targetLengths) #[("loss", 5), ("grads", 0)]
+  Runtime.callRich m.model 1056 "loss_and_grads" Option.none Option.none Option.none 0 #[] (Runtime.given #[("seed", seed)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOne "y" y ++ Runtime.blockOpt "lengths" lengths ++ Runtime.blockOpt "target_lengths" targetLengths) #[("loss", 5), ("grads", 0)]
 
 /-- Python's `Sequential.apply_gradients`: the core runs it and returns its output. -/
 def applyGradients (m : Sequential) (grads : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1056 "apply_gradients" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grads" grads) #[("self", 6)]
+  Runtime.callRich m.model 1057 "apply_gradients" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "grads" grads) #[("self", 6)]
 
 /-- Python's `Sequential.forward`: the core runs it and returns its output. -/
 def forward (m : Sequential) (X : NDArray) (lengths : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1057 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "lengths" lengths) #[("output", 0)]
+  Runtime.callRich m.model 1058 "forward" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "lengths" lengths) #[("output", 0)]
 
 /-- Python's `Sequential.evaluate`: the core runs it and returns its output. -/
 def evaluate (m : Sequential) (X : NDArray) (y : NDArray) (lengths : Option NDArray := Option.none) (targetLengths : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1058 "evaluate" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOne "y" y ++ Runtime.blockOpt "lengths" lengths ++ Runtime.blockOpt "target_lengths" targetLengths) #[("loss", 5)]
+  Runtime.callRich m.model 1059 "evaluate" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOne "y" y ++ Runtime.blockOpt "lengths" lengths ++ Runtime.blockOpt "target_lengths" targetLengths) #[("loss", 5)]
 
 /-- Python's `Sequential.next_tokens`: the core runs it and returns its output. -/
 def nextTokens (m : Sequential) (X : NDArray) (lengths : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1059 "next_tokens" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "lengths" lengths) #[("tokens", 0)]
+  Runtime.callRich m.model 1060 "next_tokens" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "lengths" lengths) #[("tokens", 0)]
 
 /-- Python's `Sequential.predict_labels`: the core runs it and returns its output. -/
 def predictLabels (m : Sequential) (X : NDArray) (dtype : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1060 "predict_labels" Option.none Option.none Option.none 0 #[] (Runtime.given #[("dtype", dtype)] kwargs) (Runtime.blockOne "X" X) #[("labels", 0)]
+  Runtime.callRich m.model 1061 "predict_labels" Option.none Option.none Option.none 0 #[] (Runtime.given #[("dtype", dtype)] kwargs) (Runtime.blockOne "X" X) #[("labels", 0)]
 
 /-- Python's `Sequential.state_dict`: the core runs it and returns its output. -/
 def stateDict (m : Sequential) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1061 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 1062 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Python's `Sequential.load_registry`: the core runs it and returns its output. -/
 def loadRegistry (m : Sequential) (parameters : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1062 "load_registry" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockNamed parameters) #[("self", 6)]
+  Runtime.callRich m.model 1063 "load_registry" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockNamed parameters) #[("self", 6)]
 
 /-- Python's `Sequential.parameters`: the core runs it and returns its output. -/
 def parameters (m : Sequential) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1063 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 1064 "parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Python's `Sequential.named_parameters`: the core runs it and returns its output. -/
 def namedParameters (m : Sequential) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1064 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 1065 "named_parameters" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Python's `Sequential.to`: the core runs it and returns its output. -/
 def to (m : Sequential) (device : Arg := .unset) (dtype : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1065 "to" Option.none Option.none Option.none 0 #[] (Runtime.given #[("device", device), ("dtype", dtype)] kwargs) (#[]) #[("self", 6)]
+  Runtime.callRich m.model 1066 "to" Option.none Option.none Option.none 0 #[] (Runtime.given #[("device", device), ("dtype", dtype)] kwargs) (#[]) #[("self", 6)]
 
 /-- Python's `Sequential.save_checkpoint`: the core runs it and returns its output. -/
 def saveCheckpoint (m : Sequential) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1066 "save_checkpoint" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("result", 7)]
+  Runtime.callRich m.model 1067 "save_checkpoint" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("result", 7)]
 
 /-- Python's `Sequential.sliding_window_inference`: the core runs it and returns its output. -/
 def slidingWindowInference (m : Sequential) (X : NDArray) (roiWeightMap : Option NDArray := Option.none) (roiSize : Arg := .unset) (swBatchSize : Arg := .unset) (overlap : Arg := .unset) (mode : Arg := .unset) (sigmaScale : Arg := .unset) (paddingMode : Arg := .unset) (cval : Arg := .unset) (mirrorAxes : Arg := .unset) (dtype : Arg := .unset) (progress : Arg := .unset) (processFn : Arg := .unset) (bufferSteps : Arg := .unset) (withCoord : Arg := .unset) (swDevice : Arg := .unset) (device : Arg := .unset) (bufferDim : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1067 "sliding_window_inference" Option.none Option.none Option.none 0 #[] (Runtime.given #[("roi_size", roiSize), ("sw_batch_size", swBatchSize), ("overlap", overlap), ("mode", mode), ("sigma_scale", sigmaScale), ("padding_mode", paddingMode), ("cval", cval), ("mirror_axes", mirrorAxes), ("dtype", dtype), ("progress", progress), ("process_fn", processFn), ("buffer_steps", bufferSteps), ("with_coord", withCoord), ("sw_device", swDevice), ("device", device), ("buffer_dim", bufferDim)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOpt "roi_weight_map" roiWeightMap) #[("output", 0)]
+  Runtime.callRich m.model 1068 "sliding_window_inference" Option.none Option.none Option.none 0 #[] (Runtime.given #[("roi_size", roiSize), ("sw_batch_size", swBatchSize), ("overlap", overlap), ("mode", mode), ("sigma_scale", sigmaScale), ("padding_mode", paddingMode), ("cval", cval), ("mirror_axes", mirrorAxes), ("dtype", dtype), ("progress", progress), ("process_fn", processFn), ("buffer_steps", bufferSteps), ("with_coord", withCoord), ("sw_device", swDevice), ("device", device), ("buffer_dim", bufferDim)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOpt "roi_weight_map" roiWeightMap) #[("output", 0)]
 
 /-- All trained parameters as one flat vector, layers in order, in the model's dtype (float32, float64 or float16). (Python's `params_`, shape [p].) -/
 def params_ (m : Sequential) : IO Value := Runtime.attr m.model "params_" 0
@@ -525,963 +525,963 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Session := do
 
 /-- Python's `Session.close`: the core runs it and returns its output. -/
 def close (m : Session) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1068 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("close", 0)]
+  Runtime.callRich m.model 1069 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("close", 0)]
 
 /-- Python's `Session.reset`: the core runs it and returns its output. -/
 def reset (m : Session) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1069 "reset" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("reset", 0)]
+  Runtime.callRich m.model 1070 "reset" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("reset", 0)]
 
 /-- Python's `Session.free`: the core runs it and returns its output. -/
 def free (m : Session) (h : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1070 "free" Option.none Option.none Option.none 0 #[] (Runtime.given #[("h", h)] kwargs) (#[]) #[("free", 0)]
+  Runtime.callRich m.model 1071 "free" Option.none Option.none Option.none 0 #[] (Runtime.given #[("h", h)] kwargs) (#[]) #[("free", 0)]
 
 /-- Python's `Session.gradient_report`: the core runs it and returns its output. -/
 def gradientReport (m : Session) (handles : Arg := .unset) (values : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1071 "gradient_report" Option.none Option.none Option.none 0 #[] (Runtime.given #[("handles", handles), ("values", values)] kwargs) (#[]) #[("report", 32)]
+  Runtime.callRich m.model 1072 "gradient_report" Option.none Option.none Option.none 0 #[] (Runtime.given #[("handles", handles), ("values", values)] kwargs) (#[]) #[("report", 32)]
 
 /-- Python's `Session.execution_profile_begin`: the core runs it and returns its output. -/
 def executionProfileBegin (m : Session) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1072 "execution_profile_begin" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("execution_profile_begin", 0)]
+  Runtime.callRich m.model 1073 "execution_profile_begin" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("execution_profile_begin", 0)]
 
 /-- Python's `Session.execution_profile_end`: the core runs it and returns its output. -/
 def executionProfileEnd (m : Session) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1073 "execution_profile_end" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("profile", 32)]
+  Runtime.callRich m.model 1074 "execution_profile_end" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("profile", 32)]
 
 /-- Python's `Session.profile_reset`: the core runs it and returns its output. -/
 def profileReset (m : Session) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1074 "profile_reset" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("profile_reset", 0)]
+  Runtime.callRich m.model 1075 "profile_reset" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("profile_reset", 0)]
 
 /-- Python's `Session.profile_report`: the core runs it and returns its output. -/
 def profileReport (m : Session) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1075 "profile_report" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("report", 32)]
+  Runtime.callRich m.model 1076 "profile_report" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("report", 32)]
 
 /-- Python's `Session.tensor`: the core runs it and returns its output. -/
 def tensor (m : Session) (x : NDArray) (requiresGrad : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1076 "tensor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("requires_grad", requiresGrad)] kwargs) (Runtime.blockOne "x" x) #[("result", 1)]
+  Runtime.callRich m.model 1077 "tensor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("requires_grad", requiresGrad)] kwargs) (Runtime.blockOne "x" x) #[("result", 1)]
 
 /-- Python's `Session.ids`: the core runs it and returns its output. -/
 def ids (m : Session) (x : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1077 "ids" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("result", 1)]
+  Runtime.callRich m.model 1078 "ids" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "x" x) #[("result", 1)]
 
 /-- Python's `Session.state`: the core runs it and returns its output. -/
 def state (m : Session) (x : NDArray) (ids : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1078 "state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("ids", ids)] kwargs) (Runtime.blockOne "x" x) #[("result", 1)]
+  Runtime.callRich m.model 1079 "state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("ids", ids)] kwargs) (Runtime.blockOne "x" x) #[("result", 1)]
 
 /-- Python's `Session.shape`: the core runs it and returns its output. -/
 def shape (m : Session) (h : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1079 "shape" Option.none Option.none Option.none 0 #[] (Runtime.given #[("h", h)] kwargs) (#[]) #[("shape", 0)]
+  Runtime.callRich m.model 1080 "shape" Option.none Option.none Option.none 0 #[] (Runtime.given #[("h", h)] kwargs) (#[]) #[("shape", 0)]
 
 /-- Python's `Session.numpy`: the core runs it and returns its output. -/
 def numpy (m : Session) (h : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1080 "numpy" Option.none Option.none Option.none 0 #[] (Runtime.given #[("h", h)] kwargs) (#[]) #[("array", 0)]
+  Runtime.callRich m.model 1081 "numpy" Option.none Option.none Option.none 0 #[] (Runtime.given #[("h", h)] kwargs) (#[]) #[("array", 0)]
 
 /-- Python's `Session.scalar`: the core runs it and returns its output. -/
 def scalar (m : Session) (h : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1081 "scalar" Option.none Option.none Option.none 0 #[] (Runtime.given #[("h", h)] kwargs) (#[]) #[("value", 5)]
+  Runtime.callRich m.model 1082 "scalar" Option.none Option.none Option.none 0 #[] (Runtime.given #[("h", h)] kwargs) (#[]) #[("value", 5)]
 
 /-- Python's `Session.full`: the core runs it and returns its output. -/
 def full (m : Session) (shape : Arg := .unset) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1082 "full" Option.none Option.none Option.none 0 #[] (Runtime.given #[("shape", shape), ("value", value)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1083 "full" Option.none Option.none Option.none 0 #[] (Runtime.given #[("shape", shape), ("value", value)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.copy`: the core runs it and returns its output. -/
 def copy (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1083 "copy" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1084 "copy" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.detach`: the core runs it and returns its output. -/
 def detach (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1084 "detach" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1085 "detach" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.matmul`: the core runs it and returns its output. -/
 def matmul (m : Session) (a : Arg := .unset) (b : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1085 "matmul" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1086 "matmul" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.add`: the core runs it and returns its output. -/
 def add (m : Session) (a : Arg := .unset) (b : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1086 "add" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1087 "add" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.sub`: the core runs it and returns its output. -/
 def sub (m : Session) (a : Arg := .unset) (b : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1087 "sub" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1088 "sub" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.mul`: the core runs it and returns its output. -/
 def mul (m : Session) (a : Arg := .unset) (b : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1088 "mul" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1089 "mul" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.div`: the core runs it and returns its output. -/
 def div (m : Session) (a : Arg := .unset) (b : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1089 "div" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1090 "div" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.relu`: the core runs it and returns its output. -/
 def relu (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1090 "relu" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1091 "relu" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.sigmoid`: the core runs it and returns its output. -/
 def sigmoid (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1091 "sigmoid" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1092 "sigmoid" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.tanh`: the core runs it and returns its output. -/
 def tanh (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1092 "tanh" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1093 "tanh" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.exp`: the core runs it and returns its output. -/
 def exp (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1093 "exp" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1094 "exp" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.log`: the core runs it and returns its output. -/
 def log (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1094 "log" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1095 "log" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.sqrt`: the core runs it and returns its output. -/
 def sqrt (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1095 "sqrt" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1096 "sqrt" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.scale`: the core runs it and returns its output. -/
 def scale (m : Session) (x : Arg := .unset) (factor : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1096 "scale" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("factor", factor)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1097 "scale" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("factor", factor)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.transpose`: the core runs it and returns its output. -/
 def transpose (m : Session) (x : Arg := .unset) (a : Arg := .unset) (b : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1097 "transpose" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1098 "transpose" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.permute`: the core runs it and returns its output. -/
 def permute (m : Session) (x : Arg := .unset) (axes : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1098 "permute" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axes", axes)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1099 "permute" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axes", axes)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.reshape`: the core runs it and returns its output. -/
 def reshape (m : Session) (x : Arg := .unset) (shape : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1099 "reshape" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("shape", shape)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1100 "reshape" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("shape", shape)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.flatten`: the core runs it and returns its output. -/
 def flatten (m : Session) (x : Arg := .unset) (start : Arg := .unset) («end» : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1100 "flatten" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("start", start), ("end", «end»)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1101 "flatten" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("start", start), ("end", «end»)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.squeeze`: the core runs it and returns its output. -/
 def squeeze (m : Session) (x : Arg := .unset) (axis : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1101 "squeeze" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1102 "squeeze" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.unsqueeze`: the core runs it and returns its output. -/
 def unsqueeze (m : Session) (x : Arg := .unset) (axis : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1102 "unsqueeze" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1103 "unsqueeze" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.sum`: the core runs it and returns its output. -/
 def sum (m : Session) (x : Arg := .unset) (axis : Arg := .unset) (keepdims : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1103 "sum" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("keepdims", keepdims)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1104 "sum" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("keepdims", keepdims)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.mean`: the core runs it and returns its output. -/
 def mean (m : Session) (x : Arg := .unset) (axis : Arg := .unset) (keepdims : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1104 "mean" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("keepdims", keepdims)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1105 "mean" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("keepdims", keepdims)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.max`: the core runs it and returns its output. -/
 def max (m : Session) (x : Arg := .unset) (axis : Arg := .unset) (keepdims : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1105 "max" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("keepdims", keepdims)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1106 "max" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("keepdims", keepdims)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.softmax`: the core runs it and returns its output. -/
 def softmax (m : Session) (x : Arg := .unset) (axis : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1106 "softmax" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1107 "softmax" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.log_softmax`: the core runs it and returns its output. -/
 def logSoftmax (m : Session) (x : Arg := .unset) (axis : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1107 "log_softmax" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1108 "log_softmax" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.concat`: the core runs it and returns its output. -/
 def concat (m : Session) (xs : Arg := .unset) (axis : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1108 "concat" Option.none Option.none Option.none 0 #[] (Runtime.given #[("xs", xs), ("axis", axis)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1109 "concat" Option.none Option.none Option.none 0 #[] (Runtime.given #[("xs", xs), ("axis", axis)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.split`: the core runs it and returns its output. -/
 def split (m : Session) (x : Arg := .unset) (sizesOrSections : Arg := .unset) (axis : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1109 "split" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("sizes_or_sections", sizesOrSections), ("axis", axis)] kwargs) (#[]) #[("views", 2)]
+  Runtime.callRich m.model 1110 "split" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("sizes_or_sections", sizesOrSections), ("axis", axis)] kwargs) (#[]) #[("views", 2)]
 
 /-- Python's `Session.take`: the core runs it and returns its output. -/
 def take (m : Session) (indices : Option NDArray := Option.none) (x : Arg := .unset) (indicesTensor : Arg := .unset) (axis : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1110 "take" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("indices_tensor", indicesTensor), ("axis", axis)] kwargs) (Runtime.blockOpt "indices" indices) #[("result", 1)]
+  Runtime.callRich m.model 1111 "take" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("indices_tensor", indicesTensor), ("axis", axis)] kwargs) (Runtime.blockOpt "indices" indices) #[("result", 1)]
 
 /-- Python's `Session.conv2d`: the core runs it and returns its output. -/
 def conv2d (m : Session) (x : Arg := .unset) (weight : Arg := .unset) (bias : Arg := .unset) (stride : Arg := .unset) (padding : Arg := .unset) (dilation : Arg := .unset) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1111 "conv2d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight", weight), ("bias", bias), ("stride", stride), ("padding", padding), ("dilation", dilation), ("groups", groups)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1112 "conv2d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight", weight), ("bias", bias), ("stride", stride), ("padding", padding), ("dilation", dilation), ("groups", groups)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.max_pool2d`: the core runs it and returns its output. -/
 def maxPool2d (m : Session) (x : Arg := .unset) (kernelSize : Arg := .unset) (stride : Arg := .unset) (padding : Arg := .unset) (dilation : Arg := .unset) (ceilMode : Arg := .unset) (returnIndices : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1112 "max_pool2d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("kernel_size", kernelSize), ("stride", stride), ("padding", padding), ("dilation", dilation), ("ceil_mode", ceilMode), ("return_indices", returnIndices)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1113 "max_pool2d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("kernel_size", kernelSize), ("stride", stride), ("padding", padding), ("dilation", dilation), ("ceil_mode", ceilMode), ("return_indices", returnIndices)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.avg_pool2d`: the core runs it and returns its output. -/
 def avgPool2d (m : Session) (x : Arg := .unset) (kernelSize : Arg := .unset) (stride : Arg := .unset) (padding : Arg := .unset) (ceilMode : Arg := .unset) (countIncludePad : Arg := .unset) (divisorOverride : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1113 "avg_pool2d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("kernel_size", kernelSize), ("stride", stride), ("padding", padding), ("ceil_mode", ceilMode), ("count_include_pad", countIncludePad), ("divisor_override", divisorOverride)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1114 "avg_pool2d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("kernel_size", kernelSize), ("stride", stride), ("padding", padding), ("ceil_mode", ceilMode), ("count_include_pad", countIncludePad), ("divisor_override", divisorOverride)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.erf`: the core runs it and returns its output. -/
 def erf (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1114 "erf" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1115 "erf" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.gelu`: the core runs it and returns its output. -/
 def gelu (m : Session) (x : Arg := .unset) (approximate : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1115 "gelu" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("approximate", approximate)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1116 "gelu" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("approximate", approximate)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.softplus`: the core runs it and returns its output. -/
 def softplus (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1116 "softplus" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1117 "softplus" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.silu`: the core runs it and returns its output. -/
 def silu (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1117 "silu" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1118 "silu" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.leaky_relu`: the core runs it and returns its output. -/
 def leakyRelu (m : Session) (x : Arg := .unset) (alpha : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1118 "leaky_relu" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("alpha", alpha)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1119 "leaky_relu" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("alpha", alpha)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.elu`: the core runs it and returns its output. -/
 def elu (m : Session) (x : Arg := .unset) (alpha : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1119 "elu" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("alpha", alpha)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1120 "elu" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("alpha", alpha)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.hard_sigmoid`: the core runs it and returns its output. -/
 def hardSigmoid (m : Session) (x : Arg := .unset) (alpha : Arg := .unset) (beta : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1120 "hard_sigmoid" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("alpha", alpha), ("beta", beta)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1121 "hard_sigmoid" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("alpha", alpha), ("beta", beta)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.hard_swish`: the core runs it and returns its output. -/
 def hardSwish (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1121 "hard_swish" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1122 "hard_swish" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.clip`: the core runs it and returns its output. -/
 def clip (m : Session) (x : Arg := .unset) (min : Arg := .unset) (max : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1122 "clip" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("min", min), ("max", max)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1123 "clip" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("min", min), ("max", max)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.abs`: the core runs it and returns its output. -/
 def abs (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1123 "abs" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1124 "abs" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.floor`: the core runs it and returns its output. -/
 def floor (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1124 "floor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1125 "floor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.ceil`: the core runs it and returns its output. -/
 def ceil (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1125 "ceil" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1126 "ceil" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.round`: the core runs it and returns its output. -/
 def round (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1126 "round" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1127 "round" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.sin`: the core runs it and returns its output. -/
 def sin (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1127 "sin" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1128 "sin" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.cos`: the core runs it and returns its output. -/
 def cos (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1128 "cos" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1129 "cos" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.sign`: the core runs it and returns its output. -/
 def sign (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1129 "sign" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1130 "sign" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.reciprocal`: the core runs it and returns its output. -/
 def reciprocal (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1130 "reciprocal" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1131 "reciprocal" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.pow`: the core runs it and returns its output. -/
 def pow (m : Session) (x : Arg := .unset) (exponent : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1131 "pow" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("exponent", exponent)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1132 "pow" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("exponent", exponent)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.pow_scalar`: the core runs it and returns its output. -/
 def powScalar (m : Session) (x : Arg := .unset) (exponent : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1132 "pow_scalar" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("exponent", exponent)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1133 "pow_scalar" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("exponent", exponent)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.minimum`: the core runs it and returns its output. -/
 def minimum (m : Session) (a : Arg := .unset) (b : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1133 "minimum" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1134 "minimum" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.maximum`: the core runs it and returns its output. -/
 def maximum (m : Session) (a : Arg := .unset) (b : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1134 "maximum" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1135 "maximum" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.equal`: the core runs it and returns its output. -/
 def equal (m : Session) (a : Arg := .unset) (b : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1135 "equal" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1136 "equal" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.not_equal`: the core runs it and returns its output. -/
 def notEqual (m : Session) (a : Arg := .unset) (b : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1136 "not_equal" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1137 "not_equal" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.greater`: the core runs it and returns its output. -/
 def greater (m : Session) (a : Arg := .unset) (b : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1137 "greater" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1138 "greater" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.greater_equal`: the core runs it and returns its output. -/
 def greaterEqual (m : Session) (a : Arg := .unset) (b : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1138 "greater_equal" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1139 "greater_equal" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.less`: the core runs it and returns its output. -/
 def less (m : Session) (a : Arg := .unset) (b : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1139 "less" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1140 "less" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.less_equal`: the core runs it and returns its output. -/
 def lessEqual (m : Session) (a : Arg := .unset) (b : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1140 "less_equal" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1141 "less_equal" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.logical_not`: the core runs it and returns its output. -/
 def logicalNot (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1141 "logical_not" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1142 "logical_not" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.logical_and`: the core runs it and returns its output. -/
 def logicalAnd (m : Session) (a : Arg := .unset) (b : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1142 "logical_and" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1143 "logical_and" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.logical_or`: the core runs it and returns its output. -/
 def logicalOr (m : Session) (a : Arg := .unset) (b : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1143 "logical_or" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1144 "logical_or" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.expand`: the core runs it and returns its output. -/
 def expand (m : Session) (x : Arg := .unset) (shape : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1144 "expand" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("shape", shape)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1145 "expand" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("shape", shape)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.argmax`: the core runs it and returns its output. -/
 def argmax (m : Session) (x : Arg := .unset) (axis : Arg := .unset) (keepdims : Arg := .unset) (int32 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1145 "argmax" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("keepdims", keepdims), ("int32", int32)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1146 "argmax" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("keepdims", keepdims), ("int32", int32)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.pad`: the core runs it and returns its output. -/
 def pad (m : Session) (x : Arg := .unset) (pads : Arg := .unset) (value : Arg := .unset) (mode : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1146 "pad" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("pads", pads), ("value", value), ("mode", mode)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1147 "pad" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("pads", pads), ("value", value), ("mode", mode)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.any`: the core runs it and returns its output. -/
 def any (m : Session) (x : Arg := .unset) (axis : Arg := .unset) (keepdims : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1147 "any" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("keepdims", keepdims)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1148 "any" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("keepdims", keepdims)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.all`: the core runs it and returns its output. -/
 def all (m : Session) (x : Arg := .unset) (axis : Arg := .unset) (keepdims : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1148 "all" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("keepdims", keepdims)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1149 "all" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("keepdims", keepdims)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.cumsum`: the core runs it and returns its output. -/
 def cumsum (m : Session) (x : Arg := .unset) (axis : Arg := .unset) (exclusive : Arg := .unset) (reverse : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1149 "cumsum" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("exclusive", exclusive), ("reverse", reverse)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1150 "cumsum" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("exclusive", exclusive), ("reverse", reverse)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.index`: the core runs it and returns its output. -/
 def index (m : Session) (x : Arg := .unset) (indices : Arg := .unset) (axes : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1150 "index" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("indices", indices), ("axes", axes)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1151 "index" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("indices", indices), ("axes", axes)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.linear`: the core runs it and returns its output. -/
 def linear (m : Session) (x : Arg := .unset) (weight : Arg := .unset) (bias : Arg := .unset) (activation : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1151 "linear" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight", weight), ("bias", bias), ("activation", activation)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1152 "linear" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight", weight), ("bias", bias), ("activation", activation)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.layer_norm`: the core runs it and returns its output. -/
 def layerNorm (m : Session) (x : Arg := .unset) (weight : Arg := .unset) (bias : Arg := .unset) (eps : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1152 "layer_norm" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight", weight), ("bias", bias), ("eps", eps)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1153 "layer_norm" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight", weight), ("bias", bias), ("eps", eps)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.dropout`: the core runs it and returns its output. -/
 def dropout (m : Session) (x : Arg := .unset) (p : Arg := .unset) (seed : Arg := .unset) (counter : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1153 "dropout" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("p", p), ("seed", seed), ("counter", counter)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1154 "dropout" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("p", p), ("seed", seed), ("counter", counter)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.rms_norm`: the core runs it and returns its output. -/
 def rmsNorm (m : Session) (x : Arg := .unset) (weight : Arg := .unset) (eps : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1154 "rms_norm" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight", weight), ("eps", eps)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1155 "rms_norm" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight", weight), ("eps", eps)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.rotary`: the core runs it and returns its output. -/
 def rotary (m : Session) (x : Arg := .unset) (headDim : Arg := .unset) (offset : Arg := .unset) (theta : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1155 "rotary" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("head_dim", headDim), ("offset", offset), ("theta", theta)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1156 "rotary" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("head_dim", headDim), ("offset", offset), ("theta", theta)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.mamba_block`: the core runs it and returns its output. -/
 def mambaBlock (m : Session) (weights : Array NDArray := #[]) (version : Arg := .unset) (batchSize : Arg := .unset) (dtLimit : Arg := .unset) (requiresGrad : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1156 "mamba_block" Option.none Option.none Option.none 0 #[] (Runtime.given #[("version", version), ("batch_size", batchSize), ("dt_limit", dtLimit), ("requires_grad", requiresGrad)] kwargs) (Runtime.blockMany "weights" weights) #[("block", 0)]
+  Runtime.callRich m.model 1157 "mamba_block" Option.none Option.none Option.none 0 #[] (Runtime.given #[("version", version), ("batch_size", batchSize), ("dt_limit", dtLimit), ("requires_grad", requiresGrad)] kwargs) (Runtime.blockMany "weights" weights) #[("block", 0)]
 
 /-- Python's `Session.mamba_step`: the core runs it and returns its output. -/
 def mambaStep (m : Session) (x : Arg := .unset) (block : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1157 "mamba_step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("block", block)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1158 "mamba_step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("block", block)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.attention_block`: the core runs it and returns its output. -/
 def attentionBlock (m : Session) (weights : Array NDArray := #[]) (nHeads : Arg := .unset) (maxPositions : Arg := .unset) (batchSize : Arg := .unset) (nKvHeads : Arg := .unset) (window : Arg := .unset) (requiresGrad : Arg := .unset) (ropeTheta : Arg := .unset) (ropeScaling : Arg := .unset) (ropeDim : Arg := .unset) (qkvBias : Arg := .unset) (oBias : Arg := .unset) (norm : Arg := .unset) (normEps : Arg := .unset) (normBias : Arg := .unset) (mlp : Arg := .unset) (mlpBias : Arg := .unset) (qkNorm : Arg := .unset) (attnSoftcap : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1158 "attention_block" Option.none Option.none Option.none 0 #[] (Runtime.given #[("n_heads", nHeads), ("max_positions", maxPositions), ("batch_size", batchSize), ("n_kv_heads", nKvHeads), ("window", window), ("requires_grad", requiresGrad), ("rope_theta", ropeTheta), ("rope_scaling", ropeScaling), ("rope_dim", ropeDim), ("qkv_bias", qkvBias), ("o_bias", oBias), ("norm", norm), ("norm_eps", normEps), ("norm_bias", normBias), ("mlp", mlp), ("mlp_bias", mlpBias), ("qk_norm", qkNorm), ("attn_softcap", attnSoftcap)] kwargs) (Runtime.blockMany "weights" weights) #[("block", 0)]
+  Runtime.callRich m.model 1159 "attention_block" Option.none Option.none Option.none 0 #[] (Runtime.given #[("n_heads", nHeads), ("max_positions", maxPositions), ("batch_size", batchSize), ("n_kv_heads", nKvHeads), ("window", window), ("requires_grad", requiresGrad), ("rope_theta", ropeTheta), ("rope_scaling", ropeScaling), ("rope_dim", ropeDim), ("qkv_bias", qkvBias), ("o_bias", oBias), ("norm", norm), ("norm_eps", normEps), ("norm_bias", normBias), ("mlp", mlp), ("mlp_bias", mlpBias), ("qk_norm", qkNorm), ("attn_softcap", attnSoftcap)] kwargs) (Runtime.blockMany "weights" weights) #[("block", 0)]
 
 /-- Python's `Session.attention_step`: the core runs it and returns its output. -/
 def attentionStep (m : Session) (x : Arg := .unset) (block : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1159 "attention_step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("block", block)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1160 "attention_step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("block", block)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.small_mlp`: the core runs it and returns its output. -/
 def smallMlp (m : Session) (x : Arg := .unset) (weight1 : Arg := .unset) (bias1 : Arg := .unset) (weight2 : Arg := .unset) (bias2 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1160 "small_mlp" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight1", weight1), ("bias1", bias1), ("weight2", weight2), ("bias2", bias2)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1161 "small_mlp" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight1", weight1), ("bias1", bias1), ("weight2", weight2), ("bias2", bias2)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.lm_head_loss`: the core runs it and returns its output. -/
 def lmHeadLoss (m : Session) (hidden : Arg := .unset) (weight : Arg := .unset) (codes : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1161 "lm_head_loss" Option.none Option.none Option.none 0 #[] (Runtime.given #[("hidden", hidden), ("weight", weight), ("codes", codes)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1162 "lm_head_loss" Option.none Option.none Option.none 0 #[] (Runtime.given #[("hidden", hidden), ("weight", weight), ("codes", codes)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.lstm`: the core runs it and returns its output. -/
 def lstm (m : Session) (x : Arg := .unset) (weightIh : Arg := .unset) (weightHh : Arg := .unset) (biasIh : Arg := .unset) (biasHh : Arg := .unset) (h0 : Arg := .unset) (c0 : Arg := .unset) (lengths : Arg := .unset) (reverse : Arg := .unset) (returnState : Arg := .unset) (weightHr : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1162 "lstm" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight_ih", weightIh), ("weight_hh", weightHh), ("bias_ih", biasIh), ("bias_hh", biasHh), ("h_0", h0), ("c_0", c0), ("lengths", lengths), ("reverse", reverse), ("return_state", returnState), ("weight_hr", weightHr)] kwargs) (#[]) #[("output", 1), ("state", 18)]
+  Runtime.callRich m.model 1163 "lstm" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight_ih", weightIh), ("weight_hh", weightHh), ("bias_ih", biasIh), ("bias_hh", biasHh), ("h_0", h0), ("c_0", c0), ("lengths", lengths), ("reverse", reverse), ("return_state", returnState), ("weight_hr", weightHr)] kwargs) (#[]) #[("output", 1), ("state", 18)]
 
 /-- Python's `Session.gru`: the core runs it and returns its output. -/
 def gru (m : Session) (x : Arg := .unset) (weightIh : Arg := .unset) (weightHh : Arg := .unset) (biasIh : Arg := .unset) (biasHh : Arg := .unset) (h0 : Arg := .unset) (lengths : Arg := .unset) (reverse : Arg := .unset) (returnState : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1163 "gru" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight_ih", weightIh), ("weight_hh", weightHh), ("bias_ih", biasIh), ("bias_hh", biasHh), ("h_0", h0), ("lengths", lengths), ("reverse", reverse), ("return_state", returnState)] kwargs) (#[]) #[("output", 1), ("state", 18)]
+  Runtime.callRich m.model 1164 "gru" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight_ih", weightIh), ("weight_hh", weightHh), ("bias_ih", biasIh), ("bias_hh", biasHh), ("h_0", h0), ("lengths", lengths), ("reverse", reverse), ("return_state", returnState)] kwargs) (#[]) #[("output", 1), ("state", 18)]
 
 /-- Python's `Session.rnn`: the core runs it and returns its output. -/
 def rnn (m : Session) (x : Arg := .unset) (weightIh : Arg := .unset) (weightHh : Arg := .unset) (biasIh : Arg := .unset) (biasHh : Arg := .unset) (h0 : Arg := .unset) (lengths : Arg := .unset) (reverse : Arg := .unset) (returnState : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1164 "rnn" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight_ih", weightIh), ("weight_hh", weightHh), ("bias_ih", biasIh), ("bias_hh", biasHh), ("h_0", h0), ("lengths", lengths), ("reverse", reverse), ("return_state", returnState)] kwargs) (#[]) #[("output", 1), ("state", 18)]
+  Runtime.callRich m.model 1165 "rnn" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight_ih", weightIh), ("weight_hh", weightHh), ("bias_ih", biasIh), ("bias_hh", biasHh), ("h_0", h0), ("lengths", lengths), ("reverse", reverse), ("return_state", returnState)] kwargs) (#[]) #[("output", 1), ("state", 18)]
 
 /-- Python's `Session.conv_block`: the core runs it and returns its output. -/
 def convBlock (m : Session) (x : Arg := .unset) (weight : Arg := .unset) (bias : Arg := .unset) (padding : Arg := .unset) (poolSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1165 "conv_block" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight", weight), ("bias", bias), ("padding", padding), ("pool_size", poolSize)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1166 "conv_block" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight", weight), ("bias", bias), ("padding", padding), ("pool_size", poolSize)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.conv_linear`: the core runs it and returns its output. -/
 def convLinear (m : Session) (x : Arg := .unset) (weight : Arg := .unset) (bias : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1166 "conv_linear" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight", weight), ("bias", bias)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1167 "conv_linear" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight", weight), ("bias", bias)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.lm_embedding`: the core runs it and returns its output. -/
 def lmEmbedding (m : Session) (table : Arg := .unset) (ids : Arg := .unset) (paddingIdx : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1167 "lm_embedding" Option.none Option.none Option.none 0 #[] (Runtime.given #[("table", table), ("ids", ids), ("padding_idx", paddingIdx)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1168 "lm_embedding" Option.none Option.none Option.none 0 #[] (Runtime.given #[("table", table), ("ids", ids), ("padding_idx", paddingIdx)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.lm_rows`: the core runs it and returns its output. -/
 def lmRows (m : Session) (batchSize : Arg := .unset) (eosTokenId : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1168 "lm_rows" Option.none Option.none Option.none 0 #[] (Runtime.given #[("batch_size", batchSize), ("eos_token_id", eosTokenId)] kwargs) (#[]) #[("rows", 1)]
+  Runtime.callRich m.model 1169 "lm_rows" Option.none Option.none Option.none 0 #[] (Runtime.given #[("batch_size", batchSize), ("eos_token_id", eosTokenId)] kwargs) (#[]) #[("rows", 1)]
 
 /-- Python's `Session.lm_pick`: the core runs it and returns its output. -/
 def lmPick (m : Session) (logits : Arg := .unset) (rows : Arg := .unset) (padTokenId : Arg := .unset) (doSample : Arg := .unset) (temperature : Arg := .unset) (topK : Arg := .unset) (topP : Arg := .unset) (seed : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1169 "lm_pick" Option.none Option.none Option.none 0 #[] (Runtime.given #[("logits", logits), ("rows", rows), ("pad_token_id", padTokenId), ("do_sample", doSample), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("seed", seed)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1170 "lm_pick" Option.none Option.none Option.none 0 #[] (Runtime.given #[("logits", logits), ("rows", rows), ("pad_token_id", padTokenId), ("do_sample", doSample), ("temperature", temperature), ("top_k", topK), ("top_p", topP), ("seed", seed)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.lm_alive`: the core runs it and returns its output. -/
 def lmAlive (m : Session) (ids : Arg := .unset) (rows : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1170 "lm_alive" Option.none Option.none Option.none 0 #[] (Runtime.given #[("ids", ids), ("rows", rows)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1171 "lm_alive" Option.none Option.none Option.none 0 #[] (Runtime.given #[("ids", ids), ("rows", rows)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.permutation`: the core runs it and returns its output. -/
 def permutation (m : Session) (n : Arg := .unset) (seed : Arg := .unset) (epoch : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1171 "permutation" Option.none Option.none Option.none 0 #[] (Runtime.given #[("n", n), ("seed", seed), ("epoch", epoch)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1172 "permutation" Option.none Option.none Option.none 0 #[] (Runtime.given #[("n", n), ("seed", seed), ("epoch", epoch)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.gather_rows`: the core runs it and returns its output. -/
 def gatherRows (m : Session) (x : Arg := .unset) (indices : Arg := .unset) (start : Arg := .unset) (count : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1172 "gather_rows" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("indices", indices), ("start", start), ("count", count)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1173 "gather_rows" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("indices", indices), ("start", start), ("count", count)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.embedding`: the core runs it and returns its output. -/
 def embedding (m : Session) (ids : Option NDArray := Option.none) (table : Arg := .unset) (idsTensor : Arg := .unset) (paddingIdx : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1173 "embedding" Option.none Option.none Option.none 0 #[] (Runtime.given #[("table", table), ("ids_tensor", idsTensor), ("padding_idx", paddingIdx)] kwargs) (Runtime.blockOpt "ids" ids) #[("result", 1)]
+  Runtime.callRich m.model 1174 "embedding" Option.none Option.none Option.none 0 #[] (Runtime.given #[("table", table), ("ids_tensor", idsTensor), ("padding_idx", paddingIdx)] kwargs) (Runtime.blockOpt "ids" ids) #[("result", 1)]
 
 /-- Python's `Session.mse`: the core runs it and returns its output. -/
 def mse (m : Session) (prediction : Arg := .unset) (target : Arg := .unset) (reduction : Arg := .unset) (weight : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1174 "mse" Option.none Option.none Option.none 0 #[] (Runtime.given #[("prediction", prediction), ("target", target), ("reduction", reduction), ("weight", weight)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1175 "mse" Option.none Option.none Option.none 0 #[] (Runtime.given #[("prediction", prediction), ("target", target), ("reduction", reduction), ("weight", weight)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.mae`: the core runs it and returns its output. -/
 def mae (m : Session) (prediction : Arg := .unset) (target : Arg := .unset) (reduction : Arg := .unset) (weight : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1175 "mae" Option.none Option.none Option.none 0 #[] (Runtime.given #[("prediction", prediction), ("target", target), ("reduction", reduction), ("weight", weight)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1176 "mae" Option.none Option.none Option.none 0 #[] (Runtime.given #[("prediction", prediction), ("target", target), ("reduction", reduction), ("weight", weight)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.huber`: the core runs it and returns its output. -/
 def huber (m : Session) (prediction : Arg := .unset) (target : Arg := .unset) (delta : Arg := .unset) (reduction : Arg := .unset) (weight : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1176 "huber" Option.none Option.none Option.none 0 #[] (Runtime.given #[("prediction", prediction), ("target", target), ("delta", delta), ("reduction", reduction), ("weight", weight)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1177 "huber" Option.none Option.none Option.none 0 #[] (Runtime.given #[("prediction", prediction), ("target", target), ("delta", delta), ("reduction", reduction), ("weight", weight)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.bce_with_logits`: the core runs it and returns its output. -/
 def bceWithLogits (m : Session) (logits : Arg := .unset) (target : Arg := .unset) (reduction : Arg := .unset) (weight : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1177 "bce_with_logits" Option.none Option.none Option.none 0 #[] (Runtime.given #[("logits", logits), ("target", target), ("reduction", reduction), ("weight", weight)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1178 "bce_with_logits" Option.none Option.none Option.none 0 #[] (Runtime.given #[("logits", logits), ("target", target), ("reduction", reduction), ("weight", weight)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.cross_entropy`: the core runs it and returns its output. -/
 def crossEntropy (m : Session) (logits : Arg := .unset) (codes : Arg := .unset) (reduction : Arg := .unset) (weight : Arg := .unset) (probabilities : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1178 "cross_entropy" Option.none Option.none Option.none 0 #[] (Runtime.given #[("logits", logits), ("codes", codes), ("reduction", reduction), ("weight", weight), ("probabilities", probabilities)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1179 "cross_entropy" Option.none Option.none Option.none 0 #[] (Runtime.given #[("logits", logits), ("codes", codes), ("reduction", reduction), ("weight", weight), ("probabilities", probabilities)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.accuracy`: the core runs it and returns its output. -/
 def accuracy (m : Session) (yTrue : Arg := .unset) (prediction : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1179 "accuracy" Option.none Option.none Option.none 0 #[] (Runtime.given #[("y_true", yTrue), ("prediction", prediction)] kwargs) (#[]) #[("value", 5)]
+  Runtime.callRich m.model 1180 "accuracy" Option.none Option.none Option.none 0 #[] (Runtime.given #[("y_true", yTrue), ("prediction", prediction)] kwargs) (#[]) #[("value", 5)]
 
 /-- Python's `Session.log_loss`: the core runs it and returns its output. -/
 def logLoss (m : Session) (yTrue : Arg := .unset) (probability : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1180 "log_loss" Option.none Option.none Option.none 0 #[] (Runtime.given #[("y_true", yTrue), ("probability", probability)] kwargs) (#[]) #[("value", 5)]
+  Runtime.callRich m.model 1181 "log_loss" Option.none Option.none Option.none 0 #[] (Runtime.given #[("y_true", yTrue), ("probability", probability)] kwargs) (#[]) #[("value", 5)]
 
 /-- Python's `Session.roc_auc`: the core runs it and returns its output. -/
 def rocAuc (m : Session) (yTrue : Arg := .unset) (scores : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1181 "roc_auc" Option.none Option.none Option.none 0 #[] (Runtime.given #[("y_true", yTrue), ("scores", scores)] kwargs) (#[]) #[("value", 5)]
+  Runtime.callRich m.model 1182 "roc_auc" Option.none Option.none Option.none 0 #[] (Runtime.given #[("y_true", yTrue), ("scores", scores)] kwargs) (#[]) #[("value", 5)]
 
 /-- Python's `Session.backward`: the core runs it and returns its output. -/
 def backward (m : Session) (loss : Arg := .unset) (accumulate : Arg := .unset) (createGraph : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1182 "backward" Option.none Option.none Option.none 0 #[] (Runtime.given #[("loss", loss), ("accumulate", accumulate), ("create_graph", createGraph)] kwargs) (#[]) #[("backward", 0)]
+  Runtime.callRich m.model 1183 "backward" Option.none Option.none Option.none 0 #[] (Runtime.given #[("loss", loss), ("accumulate", accumulate), ("create_graph", createGraph)] kwargs) (#[]) #[("backward", 0)]
 
 /-- Python's `Session.grad`: the core runs it and returns its output. -/
 def grad (m : Session) (h : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1183 "grad" Option.none Option.none Option.none 0 #[] (Runtime.given #[("h", h)] kwargs) (#[]) #[("array", 0)]
+  Runtime.callRich m.model 1184 "grad" Option.none Option.none Option.none 0 #[] (Runtime.given #[("h", h)] kwargs) (#[]) #[("array", 0)]
 
 /-- Python's `Session.grad_tensor`: the core runs it and returns its output. -/
 def gradTensor (m : Session) (h : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1184 "grad_tensor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("h", h)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1185 "grad_tensor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("h", h)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.vjp`: the core runs it and returns its output. -/
 def vjp (m : Session) (output : Arg := .unset) (inputs : Arg := .unset) (v : Arg := .unset) (createGraph : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1185 "vjp" Option.none Option.none Option.none 0 #[] (Runtime.given #[("output", output), ("inputs", inputs), ("v", v), ("create_graph", createGraph)] kwargs) (#[]) #[("gradients", 2)]
+  Runtime.callRich m.model 1186 "vjp" Option.none Option.none Option.none 0 #[] (Runtime.given #[("output", output), ("inputs", inputs), ("v", v), ("create_graph", createGraph)] kwargs) (#[]) #[("gradients", 2)]
 
 /-- Python's `Session.jvp`: the core runs it and returns its output. -/
 def jvp (m : Session) (output : Arg := .unset) (inputs : Arg := .unset) (u : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1186 "jvp" Option.none Option.none Option.none 0 #[] (Runtime.given #[("output", output), ("inputs", inputs), ("u", u)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1187 "jvp" Option.none Option.none Option.none 0 #[] (Runtime.given #[("output", output), ("inputs", inputs), ("u", u)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.hvp`: the core runs it and returns its output. -/
 def hvp (m : Session) (loss : Arg := .unset) (params : Arg := .unset) (v : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1187 "hvp" Option.none Option.none Option.none 0 #[] (Runtime.given #[("loss", loss), ("params", params), ("v", v)] kwargs) (#[]) #[("products", 2)]
+  Runtime.callRich m.model 1188 "hvp" Option.none Option.none Option.none 0 #[] (Runtime.given #[("loss", loss), ("params", params), ("v", v)] kwargs) (#[]) #[("products", 2)]
 
 /-- Python's `Session.capture`: the core runs it and returns its output. -/
 def capture (m : Session) (inputs : Arg := .unset) (outputs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1188 "capture" Option.none Option.none Option.none 0 #[] (Runtime.given #[("inputs", inputs), ("outputs", outputs)] kwargs) (#[]) #[("program", 3)]
+  Runtime.callRich m.model 1189 "capture" Option.none Option.none Option.none 0 #[] (Runtime.given #[("inputs", inputs), ("outputs", outputs)] kwargs) (#[]) #[("program", 3)]
 
 /-- Python's `Session.run`: the core runs it and returns its output. -/
 def run (m : Session) (arrays : Array NDArray := #[]) (program : Arg := .unset) (dynamicShapes : Arg := .unset) (optimize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1189 "run" Option.none Option.none Option.none 0 #[] (Runtime.given #[("program", program), ("dynamic_shapes", dynamicShapes), ("optimize", optimize)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0)]
+  Runtime.callRich m.model 1190 "run" Option.none Option.none Option.none 0 #[] (Runtime.given #[("program", program), ("dynamic_shapes", dynamicShapes), ("optimize", optimize)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0)]
 
 /-- Python's `Session.scan`: the core runs it and returns its output. -/
 def scan (m : Session) (cell : Arg := .unset) (xs : Arg := .unset) (initState : Arg := .unset) (params : Arg := .unset) (reverse : Arg := .unset) (lengths : Arg := .unset) (counter : Arg := .unset) (checkpointEvery : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1190 "scan" Option.none Option.none Option.none 0 #[] (Runtime.given #[("cell", cell), ("xs", xs), ("init_state", initState), ("params", params), ("reverse", reverse), ("lengths", lengths), ("counter", counter), ("checkpoint_every", checkpointEvery)] kwargs) (#[]) #[("ys", 1), ("final_state", 2)]
+  Runtime.callRich m.model 1191 "scan" Option.none Option.none Option.none 0 #[] (Runtime.given #[("cell", cell), ("xs", xs), ("init_state", initState), ("params", params), ("reverse", reverse), ("lengths", lengths), ("counter", counter), ("checkpoint_every", checkpointEvery)] kwargs) (#[]) #[("ys", 1), ("final_state", 2)]
 
 /-- Python's `Session.checkpoint`: the core runs it and returns its output. -/
 def checkpoint (m : Session) (segment : Arg := .unset) (inputs : Arg := .unset) (params : Arg := .unset) (counter : Arg := .unset) (recompute : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1191 "checkpoint" Option.none Option.none Option.none 0 #[] (Runtime.given #[("segment", segment), ("inputs", inputs), ("params", params), ("counter", counter), ("recompute", recompute)] kwargs) (#[]) #[("outputs", 2)]
+  Runtime.callRich m.model 1192 "checkpoint" Option.none Option.none Option.none 0 #[] (Runtime.given #[("segment", segment), ("inputs", inputs), ("params", params), ("counter", counter), ("recompute", recompute)] kwargs) (#[]) #[("outputs", 2)]
 
 /-- Python's `Session.load_control`: the core runs it and returns its output. -/
 def loadControl (m : Session) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1192 "load_control" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("body", 3), ("condition", 3), ("otherwise", 3), ("kind", 32), ("max_iterations", 0), ("optimizer", 0), ("seed", 4)]
+  Runtime.callRich m.model 1193 "load_control" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("body", 3), ("condition", 3), ("otherwise", 3), ("kind", 32), ("max_iterations", 0), ("optimizer", 0), ("seed", 4)]
 
 /-- Python's `Session.load_training`: the core runs it and returns its output. -/
 def loadTraining (m : Session) (path : Arg := .unset) (source : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1193 "load_training" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("source", source)] kwargs) (#[]) #[("program", 3), ("optimizer", 4), ("parameters", 2)]
+  Runtime.callRich m.model 1194 "load_training" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("source", source)] kwargs) (#[]) #[("program", 3), ("optimizer", 4), ("parameters", 2)]
 
 /-- Python's `Session.load_program`: the core runs it and returns its output. -/
 def loadProgram (m : Session) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1194 "load_program" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("program", 3)]
+  Runtime.callRich m.model 1195 "load_program" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("program", 3)]
 
 /-- Python's `Session.load_partitioned`: the core runs it and returns its output. -/
 def loadPartitioned (m : Session) (path : Arg := .unset) (devices : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1195 "load_partitioned" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("devices", devices)] kwargs) (#[]) #[("program", 3)]
+  Runtime.callRich m.model 1196 "load_partitioned" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("devices", devices)] kwargs) (#[]) #[("program", 3)]
 
 /-- Python's `Session.load_distributed`: the core runs it and returns its output. -/
 def loadDistributed (m : Session) (path : Arg := .unset) (devices : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1196 "load_distributed" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("devices", devices)] kwargs) (#[]) #[("program", 3)]
+  Runtime.callRich m.model 1197 "load_distributed" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("devices", devices)] kwargs) (#[]) #[("program", 3)]
 
 /-- Python's `Session.load_weights`: the core runs it and returns its output. -/
 def loadWeights (m : Session) (path : Arg := .unset) (names : Arg := .unset) (source : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1197 "load_weights" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("names", names), ("source", source)] kwargs) (#[]) #[("handles", 2)]
+  Runtime.callRich m.model 1198 "load_weights" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("names", names), ("source", source)] kwargs) (#[]) #[("handles", 2)]
 
 /-- Python's `Session.zero_grad`: the core runs it and returns its output. -/
 def zeroGrad (m : Session) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1198 "zero_grad" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("zero_grad", 0)]
+  Runtime.callRich m.model 1199 "zero_grad" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("zero_grad", 0)]
 
 /-- Python's `Session.optimizer`: the core runs it and returns its output. -/
 def optimizer (m : Session) (kind : Arg := .unset) (lr : Arg := .unset) (momentum : Arg := .unset) (nesterov : Arg := .unset) (beta1 : Arg := .unset) (beta2 : Arg := .unset) (eps : Arg := .unset) (weightDecay : Arg := .unset) (schedule : Arg := .unset) (stepSize : Arg := .unset) (gamma : Arg := .unset) (alpha : Arg := .unset) (centered : Arg := .unset) (lrDecay : Arg := .unset) (initialAccumulatorValue : Arg := .unset) (clipGradNorm : Arg := .unset) (clipGradValue : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1199 "optimizer" Option.none Option.none Option.none 0 #[] (Runtime.given #[("kind", kind), ("lr", lr), ("momentum", momentum), ("nesterov", nesterov), ("beta1", beta1), ("beta2", beta2), ("eps", eps), ("weight_decay", weightDecay), ("schedule", schedule), ("step_size", stepSize), ("gamma", gamma), ("alpha", alpha), ("centered", centered), ("lr_decay", lrDecay), ("initial_accumulator_value", initialAccumulatorValue), ("clip_grad_norm", clipGradNorm), ("clip_grad_value", clipGradValue)] kwargs) (#[]) #[("optimizer", 4)]
+  Runtime.callRich m.model 1200 "optimizer" Option.none Option.none Option.none 0 #[] (Runtime.given #[("kind", kind), ("lr", lr), ("momentum", momentum), ("nesterov", nesterov), ("beta1", beta1), ("beta2", beta2), ("eps", eps), ("weight_decay", weightDecay), ("schedule", schedule), ("step_size", stepSize), ("gamma", gamma), ("alpha", alpha), ("centered", centered), ("lr_decay", lrDecay), ("initial_accumulator_value", initialAccumulatorValue), ("clip_grad_norm", clipGradNorm), ("clip_grad_value", clipGradValue)] kwargs) (#[]) #[("optimizer", 4)]
 
 /-- Python's `Session.step`: the core runs it and returns its output. -/
 def step (m : Session) (optimizer : Arg := .unset) (params : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1200 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer), ("params", params)] kwargs) (#[]) #[("step", 0)]
+  Runtime.callRich m.model 1201 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer), ("params", params)] kwargs) (#[]) #[("step", 0)]
 
 /-- Python's `Session.scheduler_step`: the core runs it and returns its output. -/
 def schedulerStep (m : Session) (optimizer : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1201 "scheduler_step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer)] kwargs) (#[]) #[("scheduler_step", 0)]
+  Runtime.callRich m.model 1202 "scheduler_step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer)] kwargs) (#[]) #[("scheduler_step", 0)]
 
 /-- Python's `Session.learning_rate`: the core runs it and returns its output. -/
 def learningRate (m : Session) (optimizer : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1202 "learning_rate" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer)] kwargs) (#[]) #[("value", 5)]
+  Runtime.callRich m.model 1203 "learning_rate" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer)] kwargs) (#[]) #[("value", 5)]
 
 /-- Python's `Session.optimizer_state`: the core runs it and returns its output. -/
 def optimizerState (m : Session) (optimizer : Arg := .unset) (param : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1203 "optimizer_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer), ("param", param)] kwargs) (#[]) #[("state", 32)]
+  Runtime.callRich m.model 1204 "optimizer_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer), ("param", param)] kwargs) (#[]) #[("state", 32)]
 
 /-- Python's `Session.load_optimizer_state`: the core runs it and returns its output. -/
 def loadOptimizerState (m : Session) (optimizer : Arg := .unset) (param : Arg := .unset) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1204 "load_optimizer_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer), ("param", param), ("state", state)] kwargs) (#[]) #[("load_optimizer_state", 0)]
+  Runtime.callRich m.model 1205 "load_optimizer_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer), ("param", param), ("state", state)] kwargs) (#[]) #[("load_optimizer_state", 0)]
 
 /-- Python's `Session.attention`: the core runs it and returns its output. -/
 def attention (m : Session) (q : Arg := .unset) (k : Arg := .unset) (v : Arg := .unset) (mask : Arg := .unset) (causal : Arg := .unset) (scale : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1205 "attention" Option.none Option.none Option.none 0 #[] (Runtime.given #[("q", q), ("k", k), ("v", v), ("mask", mask), ("causal", causal), ("scale", scale)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1206 "attention" Option.none Option.none Option.none 0 #[] (Runtime.given #[("q", q), ("k", k), ("v", v), ("mask", mask), ("causal", causal), ("scale", scale)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.param_group_optimizer`: the core runs it and returns its output. -/
 def paramGroupOptimizer (m : Session) (paramGroups : Arg := .unset) (kind : Arg := .unset) (lr : Arg := .unset) (momentum : Arg := .unset) (nesterov : Arg := .unset) (beta1 : Arg := .unset) (beta2 : Arg := .unset) (eps : Arg := .unset) (weightDecay : Arg := .unset) (schedule : Arg := .unset) (stepSize : Arg := .unset) (gamma : Arg := .unset) (alpha : Arg := .unset) (centered : Arg := .unset) (lrDecay : Arg := .unset) (initialAccumulatorValue : Arg := .unset) (clipGradNorm : Arg := .unset) (clipGradValue : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1206 "param_group_optimizer" Option.none Option.none Option.none 0 #[] (Runtime.given #[("param_groups", paramGroups), ("kind", kind), ("lr", lr), ("momentum", momentum), ("nesterov", nesterov), ("beta1", beta1), ("beta2", beta2), ("eps", eps), ("weight_decay", weightDecay), ("schedule", schedule), ("step_size", stepSize), ("gamma", gamma), ("alpha", alpha), ("centered", centered), ("lr_decay", lrDecay), ("initial_accumulator_value", initialAccumulatorValue), ("clip_grad_norm", clipGradNorm), ("clip_grad_value", clipGradValue)] kwargs) (#[]) #[("optimizer", 4)]
+  Runtime.callRich m.model 1207 "param_group_optimizer" Option.none Option.none Option.none 0 #[] (Runtime.given #[("param_groups", paramGroups), ("kind", kind), ("lr", lr), ("momentum", momentum), ("nesterov", nesterov), ("beta1", beta1), ("beta2", beta2), ("eps", eps), ("weight_decay", weightDecay), ("schedule", schedule), ("step_size", stepSize), ("gamma", gamma), ("alpha", alpha), ("centered", centered), ("lr_decay", lrDecay), ("initial_accumulator_value", initialAccumulatorValue), ("clip_grad_norm", clipGradNorm), ("clip_grad_value", clipGradValue)] kwargs) (#[]) #[("optimizer", 4)]
 
 /-- Python's `Session.learning_rates`: the core runs it and returns its output. -/
 def learningRates (m : Session) (optimizer : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1207 "learning_rates" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer)] kwargs) (#[]) #[("learning_rates", 0)]
+  Runtime.callRich m.model 1208 "learning_rates" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer)] kwargs) (#[]) #[("learning_rates", 0)]
 
 /-- Python's `Session.optimizer_state_dict`: the core runs it and returns its output. -/
 def optimizerStateDict (m : Session) (optimizer : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1208 "optimizer_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer)] kwargs) (#[]) #[("state_dict", 0)]
+  Runtime.callRich m.model 1209 "optimizer_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer)] kwargs) (#[]) #[("state_dict", 0)]
 
 /-- Python's `Session.load_optimizer_state_dict`: the core runs it and returns its output. -/
 def loadOptimizerStateDict (m : Session) (optimizer : Arg := .unset) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1209 "load_optimizer_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer), ("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 1210 "load_optimizer_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer), ("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
 /-- Python's `Session.scatter_add`: the core runs it and returns its output. -/
 def scatterAdd (m : Session) (x : Arg := .unset) (dim : Arg := .unset) (index : Arg := .unset) (src : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1210 "scatter_add" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("dim", dim), ("index", index), ("src", src)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1211 "scatter_add" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("dim", dim), ("index", index), ("src", src)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.segment_sum`: the core runs it and returns its output. -/
 def segmentSum (m : Session) (data : Arg := .unset) (segmentIds : Arg := .unset) (numSegments : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1211 "segment_sum" Option.none Option.none Option.none 0 #[] (Runtime.given #[("data", data), ("segment_ids", segmentIds), ("num_segments", numSegments)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1212 "segment_sum" Option.none Option.none Option.none 0 #[] (Runtime.given #[("data", data), ("segment_ids", segmentIds), ("num_segments", numSegments)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.segment_mean`: the core runs it and returns its output. -/
 def segmentMean (m : Session) (data : Arg := .unset) (segmentIds : Arg := .unset) (numSegments : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1212 "segment_mean" Option.none Option.none Option.none 0 #[] (Runtime.given #[("data", data), ("segment_ids", segmentIds), ("num_segments", numSegments)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1213 "segment_mean" Option.none Option.none Option.none 0 #[] (Runtime.given #[("data", data), ("segment_ids", segmentIds), ("num_segments", numSegments)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.segment_max`: the core runs it and returns its output. -/
 def segmentMax (m : Session) (data : Arg := .unset) (segmentIds : Arg := .unset) (numSegments : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1213 "segment_max" Option.none Option.none Option.none 0 #[] (Runtime.given #[("data", data), ("segment_ids", segmentIds), ("num_segments", numSegments)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1214 "segment_max" Option.none Option.none Option.none 0 #[] (Runtime.given #[("data", data), ("segment_ids", segmentIds), ("num_segments", numSegments)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.custom_op`: the core runs it and returns its output. -/
 def customOp (m : Session) (forward : Arg := .unset) (backward : Arg := .unset) (saved : Arg := .unset) (outputs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1214 "custom_op" Option.none Option.none Option.none 0 #[] (Runtime.given #[("forward", forward), ("backward", backward), ("saved", saved), ("outputs", outputs)] kwargs) (#[]) #[("op", 4)]
+  Runtime.callRich m.model 1215 "custom_op" Option.none Option.none Option.none 0 #[] (Runtime.given #[("forward", forward), ("backward", backward), ("saved", saved), ("outputs", outputs)] kwargs) (#[]) #[("op", 4)]
 
 /-- Python's `Session.custom`: the core runs it and returns its output. -/
 def custom (m : Session) (op : Arg := .unset) (inputs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1215 "custom" Option.none Option.none Option.none 0 #[] (Runtime.given #[("op", op), ("inputs", inputs)] kwargs) (#[]) #[("outputs", 2)]
+  Runtime.callRich m.model 1216 "custom" Option.none Option.none Option.none 0 #[] (Runtime.given #[("op", op), ("inputs", inputs)] kwargs) (#[]) #[("outputs", 2)]
 
 /-- Python's `Session.interpolate`: the core runs it and returns its output. -/
 def interpolate (m : Session) (x : Arg := .unset) (size : Arg := .unset) (scaleFactor : Arg := .unset) (mode : Arg := .unset) (alignCorners : Arg := .unset) (recomputeScaleFactor : Arg := .unset) (antialias : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1216 "interpolate" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("size", size), ("scale_factor", scaleFactor), ("mode", mode), ("align_corners", alignCorners), ("recompute_scale_factor", recomputeScaleFactor), ("antialias", antialias)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1217 "interpolate" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("size", size), ("scale_factor", scaleFactor), ("mode", mode), ("align_corners", alignCorners), ("recompute_scale_factor", recomputeScaleFactor), ("antialias", antialias)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.pixel_shuffle`: the core runs it and returns its output. -/
 def pixelShuffle (m : Session) (x : Arg := .unset) (upscaleFactor : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1217 "pixel_shuffle" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("upscale_factor", upscaleFactor)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1218 "pixel_shuffle" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("upscale_factor", upscaleFactor)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.pixel_unshuffle`: the core runs it and returns its output. -/
 def pixelUnshuffle (m : Session) (x : Arg := .unset) (downscaleFactor : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1218 "pixel_unshuffle" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("downscale_factor", downscaleFactor)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1219 "pixel_unshuffle" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("downscale_factor", downscaleFactor)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.conv1d`: the core runs it and returns its output. -/
 def conv1d (m : Session) (x : Arg := .unset) (weight : Arg := .unset) (bias : Arg := .unset) (stride : Arg := .unset) (padding : Arg := .unset) (dilation : Arg := .unset) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1219 "conv1d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight", weight), ("bias", bias), ("stride", stride), ("padding", padding), ("dilation", dilation), ("groups", groups)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1220 "conv1d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight", weight), ("bias", bias), ("stride", stride), ("padding", padding), ("dilation", dilation), ("groups", groups)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.conv3d`: the core runs it and returns its output. -/
 def conv3d (m : Session) (x : Arg := .unset) (weight : Arg := .unset) (bias : Arg := .unset) (stride : Arg := .unset) (padding : Arg := .unset) (dilation : Arg := .unset) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1220 "conv3d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight", weight), ("bias", bias), ("stride", stride), ("padding", padding), ("dilation", dilation), ("groups", groups)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1221 "conv3d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight", weight), ("bias", bias), ("stride", stride), ("padding", padding), ("dilation", dilation), ("groups", groups)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.conv_transpose1d`: the core runs it and returns its output. -/
 def convTranspose1d (m : Session) (x : Arg := .unset) (weight : Arg := .unset) (bias : Arg := .unset) (stride : Arg := .unset) (padding : Arg := .unset) (outputPadding : Arg := .unset) (groups : Arg := .unset) (dilation : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1221 "conv_transpose1d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight", weight), ("bias", bias), ("stride", stride), ("padding", padding), ("output_padding", outputPadding), ("groups", groups), ("dilation", dilation)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1222 "conv_transpose1d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight", weight), ("bias", bias), ("stride", stride), ("padding", padding), ("output_padding", outputPadding), ("groups", groups), ("dilation", dilation)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.conv_transpose2d`: the core runs it and returns its output. -/
 def convTranspose2d (m : Session) (x : Arg := .unset) (weight : Arg := .unset) (bias : Arg := .unset) (stride : Arg := .unset) (padding : Arg := .unset) (outputPadding : Arg := .unset) (groups : Arg := .unset) (dilation : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1222 "conv_transpose2d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight", weight), ("bias", bias), ("stride", stride), ("padding", padding), ("output_padding", outputPadding), ("groups", groups), ("dilation", dilation)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1223 "conv_transpose2d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight", weight), ("bias", bias), ("stride", stride), ("padding", padding), ("output_padding", outputPadding), ("groups", groups), ("dilation", dilation)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.conv_transpose3d`: the core runs it and returns its output. -/
 def convTranspose3d (m : Session) (x : Arg := .unset) (weight : Arg := .unset) (bias : Arg := .unset) (stride : Arg := .unset) (padding : Arg := .unset) (outputPadding : Arg := .unset) (groups : Arg := .unset) (dilation : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1223 "conv_transpose3d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight", weight), ("bias", bias), ("stride", stride), ("padding", padding), ("output_padding", outputPadding), ("groups", groups), ("dilation", dilation)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1224 "conv_transpose3d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("weight", weight), ("bias", bias), ("stride", stride), ("padding", padding), ("output_padding", outputPadding), ("groups", groups), ("dilation", dilation)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.max_pool1d`: the core runs it and returns its output. -/
 def maxPool1d (m : Session) (x : Arg := .unset) (kernelSize : Arg := .unset) (stride : Arg := .unset) (padding : Arg := .unset) (dilation : Arg := .unset) (ceilMode : Arg := .unset) (returnIndices : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1224 "max_pool1d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("kernel_size", kernelSize), ("stride", stride), ("padding", padding), ("dilation", dilation), ("ceil_mode", ceilMode), ("return_indices", returnIndices)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1225 "max_pool1d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("kernel_size", kernelSize), ("stride", stride), ("padding", padding), ("dilation", dilation), ("ceil_mode", ceilMode), ("return_indices", returnIndices)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.avg_pool1d`: the core runs it and returns its output. -/
 def avgPool1d (m : Session) (x : Arg := .unset) (kernelSize : Arg := .unset) (stride : Arg := .unset) (padding : Arg := .unset) (ceilMode : Arg := .unset) (countIncludePad : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1225 "avg_pool1d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("kernel_size", kernelSize), ("stride", stride), ("padding", padding), ("ceil_mode", ceilMode), ("count_include_pad", countIncludePad)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1226 "avg_pool1d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("kernel_size", kernelSize), ("stride", stride), ("padding", padding), ("ceil_mode", ceilMode), ("count_include_pad", countIncludePad)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.max_pool3d`: the core runs it and returns its output. -/
 def maxPool3d (m : Session) (x : Arg := .unset) (kernelSize : Arg := .unset) (stride : Arg := .unset) (padding : Arg := .unset) (dilation : Arg := .unset) (ceilMode : Arg := .unset) (returnIndices : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1226 "max_pool3d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("kernel_size", kernelSize), ("stride", stride), ("padding", padding), ("dilation", dilation), ("ceil_mode", ceilMode), ("return_indices", returnIndices)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1227 "max_pool3d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("kernel_size", kernelSize), ("stride", stride), ("padding", padding), ("dilation", dilation), ("ceil_mode", ceilMode), ("return_indices", returnIndices)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.avg_pool3d`: the core runs it and returns its output. -/
 def avgPool3d (m : Session) (x : Arg := .unset) (kernelSize : Arg := .unset) (stride : Arg := .unset) (padding : Arg := .unset) (ceilMode : Arg := .unset) (countIncludePad : Arg := .unset) (divisorOverride : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1227 "avg_pool3d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("kernel_size", kernelSize), ("stride", stride), ("padding", padding), ("ceil_mode", ceilMode), ("count_include_pad", countIncludePad), ("divisor_override", divisorOverride)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1228 "avg_pool3d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("kernel_size", kernelSize), ("stride", stride), ("padding", padding), ("ceil_mode", ceilMode), ("count_include_pad", countIncludePad), ("divisor_override", divisorOverride)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.adaptive_avg_pool1d`: the core runs it and returns its output. -/
 def adaptiveAvgPool1d (m : Session) (x : Arg := .unset) (outputSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1228 "adaptive_avg_pool1d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("output_size", outputSize)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1229 "adaptive_avg_pool1d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("output_size", outputSize)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.adaptive_avg_pool2d`: the core runs it and returns its output. -/
 def adaptiveAvgPool2d (m : Session) (x : Arg := .unset) (outputSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1229 "adaptive_avg_pool2d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("output_size", outputSize)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1230 "adaptive_avg_pool2d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("output_size", outputSize)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.adaptive_avg_pool3d`: the core runs it and returns its output. -/
 def adaptiveAvgPool3d (m : Session) (x : Arg := .unset) (outputSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1230 "adaptive_avg_pool3d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("output_size", outputSize)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1231 "adaptive_avg_pool3d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("output_size", outputSize)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.adaptive_max_pool1d`: the core runs it and returns its output. -/
 def adaptiveMaxPool1d (m : Session) (x : Arg := .unset) (outputSize : Arg := .unset) (returnIndices : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1231 "adaptive_max_pool1d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("output_size", outputSize), ("return_indices", returnIndices)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1232 "adaptive_max_pool1d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("output_size", outputSize), ("return_indices", returnIndices)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.adaptive_max_pool2d`: the core runs it and returns its output. -/
 def adaptiveMaxPool2d (m : Session) (x : Arg := .unset) (outputSize : Arg := .unset) (returnIndices : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1232 "adaptive_max_pool2d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("output_size", outputSize), ("return_indices", returnIndices)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1233 "adaptive_max_pool2d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("output_size", outputSize), ("return_indices", returnIndices)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.sequence_mask`: the core runs it and returns its output. -/
 def sequenceMask (m : Session) (lengths : Arg := .unset) (maxLength : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1233 "sequence_mask" Option.none Option.none Option.none 0 #[] (Runtime.given #[("lengths", lengths), ("max_length", maxLength)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1234 "sequence_mask" Option.none Option.none Option.none 0 #[] (Runtime.given #[("lengths", lengths), ("max_length", maxLength)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.topk`: the core runs it and returns its output. -/
 def topk (m : Session) (x : Arg := .unset) (k : Arg := .unset) (axis : Arg := .unset) (largest : Arg := .unset) (sorted : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1234 "topk" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("k", k), ("axis", axis), ("largest", largest), ("sorted", sorted)] kwargs) (#[]) #[("values", 1), ("indices", 1)]
+  Runtime.callRich m.model 1235 "topk" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("k", k), ("axis", axis), ("largest", largest), ("sorted", sorted)] kwargs) (#[]) #[("values", 1), ("indices", 1)]
 
 /-- Python's `Session.gather`: the core runs it and returns its output. -/
 def gather (m : Session) (x : Arg := .unset) (axis : Arg := .unset) (index : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1235 "gather" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("index", index)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1236 "gather" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("index", index)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.logsumexp`: the core runs it and returns its output. -/
 def logsumexp (m : Session) (x : Arg := .unset) (axis : Arg := .unset) (keepdims : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1236 "logsumexp" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("keepdims", keepdims)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1237 "logsumexp" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("keepdims", keepdims)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.flip`: the core runs it and returns its output. -/
 def flip (m : Session) (x : Arg := .unset) (dims : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1237 "flip" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("dims", dims)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1238 "flip" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("dims", dims)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.einsum`: the core runs it and returns its output. -/
 def einsum (m : Session) (equation : Arg := .unset) (operands : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1238 "einsum" Option.none Option.none Option.none 0 #[] (Runtime.given #[("equation", equation), ("operands", operands)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1239 "einsum" Option.none Option.none Option.none 0 #[] (Runtime.given #[("equation", equation), ("operands", operands)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.stack`: the core runs it and returns its output. -/
 def stack (m : Session) (tensors : Arg := .unset) (axis : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1239 "stack" Option.none Option.none Option.none 0 #[] (Runtime.given #[("tensors", tensors), ("axis", axis)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1240 "stack" Option.none Option.none Option.none 0 #[] (Runtime.given #[("tensors", tensors), ("axis", axis)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.slice`: the core runs it and returns its output. -/
 def slice (m : Session) (x : Arg := .unset) (axis : Arg := .unset) (start : Arg := .unset) (stop : Arg := .unset) (step : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1240 "slice" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("start", start), ("stop", stop), ("step", step)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1241 "slice" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("start", start), ("stop", stop), ("step", step)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.index_select`: the core runs it and returns its output. -/
 def indexSelect (m : Session) (x : Arg := .unset) (dim : Arg := .unset) (index : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1241 "index_select" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("dim", dim), ("index", index)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1242 "index_select" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("dim", dim), ("index", index)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.roll`: the core runs it and returns its output. -/
 def roll (m : Session) (x : Arg := .unset) (shifts : Arg := .unset) (dims : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1242 "roll" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("shifts", shifts), ("dims", dims)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1243 "roll" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("shifts", shifts), ("dims", dims)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.tile`: the core runs it and returns its output. -/
 def tile (m : Session) (x : Arg := .unset) (reps : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1243 "tile" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("reps", reps)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1244 "tile" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("reps", reps)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.repeat_interleave`: the core runs it and returns its output. -/
 def repeatInterleave (m : Session) (x : Arg := .unset) (repeats : Arg := .unset) (dim : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1244 "repeat_interleave" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("repeats", repeats), ("dim", dim)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1245 "repeat_interleave" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("repeats", repeats), ("dim", dim)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.tril`: the core runs it and returns its output. -/
 def tril (m : Session) (x : Arg := .unset) (diagonal : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1245 "tril" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("diagonal", diagonal)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1246 "tril" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("diagonal", diagonal)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.triu`: the core runs it and returns its output. -/
 def triu (m : Session) (x : Arg := .unset) (diagonal : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1246 "triu" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("diagonal", diagonal)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1247 "triu" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("diagonal", diagonal)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.masked_fill`: the core runs it and returns its output. -/
 def maskedFill (m : Session) (x : Arg := .unset) (mask : Arg := .unset) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1247 "masked_fill" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("mask", mask), ("value", value)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1248 "masked_fill" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("mask", mask), ("value", value)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.clamp`: the core runs it and returns its output. -/
 def clamp (m : Session) (x : Arg := .unset) (min : Arg := .unset) (max : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1248 "clamp" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("min", min), ("max", max)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1249 "clamp" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("min", min), ("max", max)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.logical_xor`: the core runs it and returns its output. -/
 def logicalXor (m : Session) (a : Arg := .unset) (b : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1249 "logical_xor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1250 "logical_xor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.one_hot`: the core runs it and returns its output. -/
 def oneHot (m : Session) (codes : Arg := .unset) (numClasses : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1250 "one_hot" Option.none Option.none Option.none 0 #[] (Runtime.given #[("codes", codes), ("num_classes", numClasses)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1251 "one_hot" Option.none Option.none Option.none 0 #[] (Runtime.given #[("codes", codes), ("num_classes", numClasses)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.min`: the core runs it and returns its output. -/
 def min (m : Session) (x : Arg := .unset) (axis : Arg := .unset) (keepdims : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1251 "min" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("keepdims", keepdims)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1252 "min" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("keepdims", keepdims)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.argmin`: the core runs it and returns its output. -/
 def argmin (m : Session) (x : Arg := .unset) (axis : Arg := .unset) (keepdims : Arg := .unset) (int32 : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1252 "argmin" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("keepdims", keepdims), ("int32", int32)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1253 "argmin" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("keepdims", keepdims), ("int32", int32)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.var`: the core runs it and returns its output. -/
 def var (m : Session) (x : Arg := .unset) (axis : Arg := .unset) (correction : Arg := .unset) (keepdims : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1253 "var" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("correction", correction), ("keepdims", keepdims)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1254 "var" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("correction", correction), ("keepdims", keepdims)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.std`: the core runs it and returns its output. -/
 def std (m : Session) (x : Arg := .unset) (axis : Arg := .unset) (correction : Arg := .unset) (keepdims : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1254 "std" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("correction", correction), ("keepdims", keepdims)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1255 "std" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("correction", correction), ("keepdims", keepdims)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.sort`: the core runs it and returns its output. -/
 def sort (m : Session) (x : Arg := .unset) (axis : Arg := .unset) (descending : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1255 "sort" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("descending", descending)] kwargs) (#[]) #[("values", 1), ("indices", 1)]
+  Runtime.callRich m.model 1256 "sort" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("descending", descending)] kwargs) (#[]) #[("values", 1), ("indices", 1)]
 
 /-- Python's `Session.argsort`: the core runs it and returns its output. -/
 def argsort (m : Session) (x : Arg := .unset) (axis : Arg := .unset) (descending : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1256 "argsort" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("descending", descending)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1257 "argsort" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("descending", descending)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.cumprod`: the core runs it and returns its output. -/
 def cumprod (m : Session) (x : Arg := .unset) (axis : Arg := .unset) (reverse : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1257 "cumprod" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("reverse", reverse)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1258 "cumprod" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("reverse", reverse)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.cummax`: the core runs it and returns its output. -/
 def cummax (m : Session) (x : Arg := .unset) (axis : Arg := .unset) (reverse : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1258 "cummax" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("reverse", reverse)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1259 "cummax" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("reverse", reverse)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.cummin`: the core runs it and returns its output. -/
 def cummin (m : Session) (x : Arg := .unset) (axis : Arg := .unset) (reverse : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1259 "cummin" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("reverse", reverse)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1260 "cummin" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("axis", axis), ("reverse", reverse)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.scatter`: the core runs it and returns its output. -/
 def scatter (m : Session) (x : Arg := .unset) (dim : Arg := .unset) (index : Arg := .unset) (src : Arg := .unset) (reduce : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1260 "scatter" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("dim", dim), ("index", index), ("src", src), ("reduce", reduce)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1261 "scatter" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("dim", dim), ("index", index), ("src", src), ("reduce", reduce)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.scatter_reduce`: the core runs it and returns its output. -/
 def scatterReduce (m : Session) (x : Arg := .unset) (dim : Arg := .unset) (index : Arg := .unset) (src : Arg := .unset) (reduce : Arg := .unset) (includeSelf : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1261 "scatter_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("dim", dim), ("index", index), ("src", src), ("reduce", reduce), ("include_self", includeSelf)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1262 "scatter_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("dim", dim), ("index", index), ("src", src), ("reduce", reduce), ("include_self", includeSelf)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.neg`: the core runs it and returns its output. -/
 def neg (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1262 "neg" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1263 "neg" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.square`: the core runs it and returns its output. -/
 def square (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1263 "square" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1264 "square" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.rsqrt`: the core runs it and returns its output. -/
 def rsqrt (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1264 "rsqrt" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1265 "rsqrt" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.outer`: the core runs it and returns its output. -/
 def outer (m : Session) (a : Arg := .unset) (b : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1265 "outer" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1266 "outer" Option.none Option.none Option.none 0 #[] (Runtime.given #[("a", a), ("b", b)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.arange`: the core runs it and returns its output. -/
 def arange (m : Session) (start : Arg := .unset) (stop : Arg := .unset) (step : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1266 "arange" Option.none Option.none Option.none 0 #[] (Runtime.given #[("start", start), ("stop", stop), ("step", step)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1267 "arange" Option.none Option.none Option.none 0 #[] (Runtime.given #[("start", start), ("stop", stop), ("step", step)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.scatter_nd`: the core runs it and returns its output. -/
 def scatterNd (m : Session) (data : Arg := .unset) (indices : Arg := .unset) (updates : Arg := .unset) (reduction : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1267 "scatter_nd" Option.none Option.none Option.none 0 #[] (Runtime.given #[("data", data), ("indices", indices), ("updates", updates), ("reduction", reduction)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1268 "scatter_nd" Option.none Option.none Option.none 0 #[] (Runtime.given #[("data", data), ("indices", indices), ("updates", updates), ("reduction", reduction)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.non_max_suppression`: the core runs it and returns its output. -/
 def nonMaxSuppression (m : Session) (boxes : Arg := .unset) (scores : Arg := .unset) (maxOutputBoxesPerClass : Arg := .unset) (iouThreshold : Arg := .unset) (scoreThreshold : Arg := .unset) (centerPointBox : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1268 "non_max_suppression" Option.none Option.none Option.none 0 #[] (Runtime.given #[("boxes", boxes), ("scores", scores), ("max_output_boxes_per_class", maxOutputBoxesPerClass), ("iou_threshold", iouThreshold), ("score_threshold", scoreThreshold), ("center_point_box", centerPointBox)] kwargs) (#[]) #[("selected", 1), ("count", 1)]
+  Runtime.callRich m.model 1269 "non_max_suppression" Option.none Option.none Option.none 0 #[] (Runtime.given #[("boxes", boxes), ("scores", scores), ("max_output_boxes_per_class", maxOutputBoxesPerClass), ("iou_threshold", iouThreshold), ("score_threshold", scoreThreshold), ("center_point_box", centerPointBox)] kwargs) (#[]) #[("selected", 1), ("count", 1)]
 
 /-- Python's `Session.lgamma`: the core runs it and returns its output. -/
 def lgamma (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1269 "lgamma" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1270 "lgamma" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.digamma`: the core runs it and returns its output. -/
 def digamma (m : Session) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1270 "digamma" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1271 "digamma" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.randn_like`: the core runs it and returns its output. -/
 def randnLike (m : Session) (x : Arg := .unset) (seed : Arg := .unset) (counter : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1271 "randn_like" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("seed", seed), ("counter", counter)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1272 "randn_like" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("seed", seed), ("counter", counter)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.nb_log_prob`: the core runs it and returns its output. -/
 def nbLogProb (m : Session) (x : Arg := .unset) (mu : Arg := .unset) (theta : Arg := .unset) (eps : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1272 "nb_log_prob" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("mu", mu), ("theta", theta), ("eps", eps)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1273 "nb_log_prob" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("mu", mu), ("theta", theta), ("eps", eps)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.zinb_log_prob`: the core runs it and returns its output. -/
 def zinbLogProb (m : Session) (x : Arg := .unset) (mu : Arg := .unset) (theta : Arg := .unset) (piLogits : Arg := .unset) (eps : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1273 "zinb_log_prob" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("mu", mu), ("theta", theta), ("pi_logits", piLogits), ("eps", eps)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1274 "zinb_log_prob" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("mu", mu), ("theta", theta), ("pi_logits", piLogits), ("eps", eps)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.poisson_log_prob`: the core runs it and returns its output. -/
 def poissonLogProb (m : Session) (x : Arg := .unset) (rate : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1274 "poisson_log_prob" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("rate", rate)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1275 "poisson_log_prob" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("rate", rate)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.gamma_sample`: the core runs it and returns its output. -/
 def gammaSample (m : Session) (concentration : Arg := .unset) (rate : Arg := .unset) (seed : Arg := .unset) (counter : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1275 "gamma_sample" Option.none Option.none Option.none 0 #[] (Runtime.given #[("concentration", concentration), ("rate", rate), ("seed", seed), ("counter", counter)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1276 "gamma_sample" Option.none Option.none Option.none 0 #[] (Runtime.given #[("concentration", concentration), ("rate", rate), ("seed", seed), ("counter", counter)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.poisson_sample`: the core runs it and returns its output. -/
 def poissonSample (m : Session) (rate : Arg := .unset) (seed : Arg := .unset) (counter : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1276 "poisson_sample" Option.none Option.none Option.none 0 #[] (Runtime.given #[("rate", rate), ("seed", seed), ("counter", counter)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1277 "poisson_sample" Option.none Option.none Option.none 0 #[] (Runtime.given #[("rate", rate), ("seed", seed), ("counter", counter)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.fft`: the core runs it and returns its output. -/
 def fft (m : Session) (input : Arg := .unset) (n : Arg := .unset) (dim : Arg := .unset) (norm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1277 "fft" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("n", n), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1278 "fft" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("n", n), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.ifft`: the core runs it and returns its output. -/
 def ifft (m : Session) (input : Arg := .unset) (n : Arg := .unset) (dim : Arg := .unset) (norm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1278 "ifft" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("n", n), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1279 "ifft" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("n", n), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.rfft`: the core runs it and returns its output. -/
 def rfft (m : Session) (input : Arg := .unset) (n : Arg := .unset) (dim : Arg := .unset) (norm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1279 "rfft" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("n", n), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1280 "rfft" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("n", n), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.irfft`: the core runs it and returns its output. -/
 def irfft (m : Session) (input : Arg := .unset) (n : Arg := .unset) (dim : Arg := .unset) (norm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1280 "irfft" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("n", n), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1281 "irfft" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("n", n), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.fftn`: the core runs it and returns its output. -/
 def fftn (m : Session) (input : Arg := .unset) (s : Arg := .unset) (dim : Arg := .unset) (norm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1281 "fftn" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("s", s), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1282 "fftn" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("s", s), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.ifftn`: the core runs it and returns its output. -/
 def ifftn (m : Session) (input : Arg := .unset) (s : Arg := .unset) (dim : Arg := .unset) (norm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1282 "ifftn" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("s", s), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1283 "ifftn" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("s", s), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.rfftn`: the core runs it and returns its output. -/
 def rfftn (m : Session) (input : Arg := .unset) (s : Arg := .unset) (dim : Arg := .unset) (norm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1283 "rfftn" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("s", s), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1284 "rfftn" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("s", s), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.irfftn`: the core runs it and returns its output. -/
 def irfftn (m : Session) (input : Arg := .unset) (s : Arg := .unset) (dim : Arg := .unset) (norm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1284 "irfftn" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("s", s), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1285 "irfftn" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("s", s), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.fft2`: the core runs it and returns its output. -/
 def fft2 (m : Session) (input : Arg := .unset) (s : Arg := .unset) (dim : Arg := .unset) (norm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1285 "fft2" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("s", s), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1286 "fft2" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("s", s), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.ifft2`: the core runs it and returns its output. -/
 def ifft2 (m : Session) (input : Arg := .unset) (s : Arg := .unset) (dim : Arg := .unset) (norm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1286 "ifft2" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("s", s), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1287 "ifft2" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("s", s), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.rfft2`: the core runs it and returns its output. -/
 def rfft2 (m : Session) (input : Arg := .unset) (s : Arg := .unset) (dim : Arg := .unset) (norm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1287 "rfft2" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("s", s), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1288 "rfft2" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("s", s), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.irfft2`: the core runs it and returns its output. -/
 def irfft2 (m : Session) (input : Arg := .unset) (s : Arg := .unset) (dim : Arg := .unset) (norm : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1288 "irfft2" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("s", s), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1289 "irfft2" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("s", s), ("dim", dim), ("norm", norm)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.afno2d`: the core runs it and returns its output. -/
 def afno2d (m : Session) (x : Arg := .unset) (w1 : Arg := .unset) (b1 : Arg := .unset) (w2 : Arg := .unset) (b2 : Arg := .unset) (numBlocks : Arg := .unset) (sparsityThreshold : Arg := .unset) (hardThresholdingFraction : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1289 "afno2d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("w1", w1), ("b1", b1), ("w2", w2), ("b2", b2), ("num_blocks", numBlocks), ("sparsity_threshold", sparsityThreshold), ("hard_thresholding_fraction", hardThresholdingFraction)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1290 "afno2d" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("w1", w1), ("b1", b1), ("w2", w2), ("b2", b2), ("num_blocks", numBlocks), ("sparsity_threshold", sparsityThreshold), ("hard_thresholding_fraction", hardThresholdingFraction)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.batch_norm`: the core runs it and returns its output. -/
 def batchNorm (m : Session) (input : Arg := .unset) (runningMean : Arg := .unset) (runningVar : Arg := .unset) (weight : Arg := .unset) (bias : Arg := .unset) (training : Arg := .unset) (momentum : Arg := .unset) (eps : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1290 "batch_norm" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("running_mean", runningMean), ("running_var", runningVar), ("weight", weight), ("bias", bias), ("training", training), ("momentum", momentum), ("eps", eps)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1291 "batch_norm" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("running_mean", runningMean), ("running_var", runningVar), ("weight", weight), ("bias", bias), ("training", training), ("momentum", momentum), ("eps", eps)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.group_norm`: the core runs it and returns its output. -/
 def groupNorm (m : Session) (input : Arg := .unset) (numGroups : Arg := .unset) (weight : Arg := .unset) (bias : Arg := .unset) (eps : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1291 "group_norm" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("num_groups", numGroups), ("weight", weight), ("bias", bias), ("eps", eps)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1292 "group_norm" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("num_groups", numGroups), ("weight", weight), ("bias", bias), ("eps", eps)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.instance_norm`: the core runs it and returns its output. -/
 def instanceNorm (m : Session) (input : Arg := .unset) (runningMean : Arg := .unset) (runningVar : Arg := .unset) (weight : Arg := .unset) (bias : Arg := .unset) (useInputStats : Arg := .unset) (momentum : Arg := .unset) (eps : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1292 "instance_norm" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("running_mean", runningMean), ("running_var", runningVar), ("weight", weight), ("bias", bias), ("use_input_stats", useInputStats), ("momentum", momentum), ("eps", eps)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1293 "instance_norm" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("running_mean", runningMean), ("running_var", runningVar), ("weight", weight), ("bias", bias), ("use_input_stats", useInputStats), ("momentum", momentum), ("eps", eps)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.prelu`: the core runs it and returns its output. -/
 def prelu (m : Session) (input : Arg := .unset) (weight : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1293 "prelu" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("weight", weight)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1294 "prelu" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("weight", weight)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.mish`: the core runs it and returns its output. -/
 def mish (m : Session) (input : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1294 "mish" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1295 "mish" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.multi_head_attention`: the core runs it and returns its output. -/
 def multiHeadAttention (m : Session) (query : Arg := .unset) (key : Arg := .unset) (value : Arg := .unset) (numHeads : Arg := .unset) (inProjWeight : Arg := .unset) (inProjBias : Arg := .unset) (outProjWeight : Arg := .unset) (outProjBias : Arg := .unset) (keyLengths : Arg := .unset) (attnMask : Arg := .unset) (isCausal : Arg := .unset) (dropoutP : Arg := .unset) (training : Arg := .unset) (seed : Arg := .unset) (counter : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1295 "multi_head_attention" Option.none Option.none Option.none 0 #[] (Runtime.given #[("query", query), ("key", key), ("value", value), ("num_heads", numHeads), ("in_proj_weight", inProjWeight), ("in_proj_bias", inProjBias), ("out_proj_weight", outProjWeight), ("out_proj_bias", outProjBias), ("key_lengths", keyLengths), ("attn_mask", attnMask), ("is_causal", isCausal), ("dropout_p", dropoutP), ("training", training), ("seed", seed), ("counter", counter)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1296 "multi_head_attention" Option.none Option.none Option.none 0 #[] (Runtime.given #[("query", query), ("key", key), ("value", value), ("num_heads", numHeads), ("in_proj_weight", inProjWeight), ("in_proj_bias", inProjBias), ("out_proj_weight", outProjWeight), ("out_proj_bias", outProjBias), ("key_lengths", keyLengths), ("attn_mask", attnMask), ("is_causal", isCausal), ("dropout_p", dropoutP), ("training", training), ("seed", seed), ("counter", counter)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.positional_encoding`: the core runs it and returns its output. -/
 def positionalEncoding (m : Session) (x : Arg := .unset) (dropoutP : Arg := .unset) (training : Arg := .unset) (seed : Arg := .unset) (counter : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1296 "positional_encoding" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("dropout_p", dropoutP), ("training", training), ("seed", seed), ("counter", counter)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1297 "positional_encoding" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("dropout_p", dropoutP), ("training", training), ("seed", seed), ("counter", counter)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.smooth_l1_loss`: the core runs it and returns its output. -/
 def smoothL1Loss (m : Session) (input : Arg := .unset) (target : Arg := .unset) (reduction : Arg := .unset) (beta : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1297 "smooth_l1_loss" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("target", target), ("reduction", reduction), ("beta", beta)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1298 "smooth_l1_loss" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("target", target), ("reduction", reduction), ("beta", beta)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.nll_loss`: the core runs it and returns its output. -/
 def nllLoss (m : Session) (input : Arg := .unset) (target : Arg := .unset) (weight : Arg := .unset) (ignoreIndex : Arg := .unset) (reduction : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1298 "nll_loss" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("target", target), ("weight", weight), ("ignore_index", ignoreIndex), ("reduction", reduction)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1299 "nll_loss" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("target", target), ("weight", weight), ("ignore_index", ignoreIndex), ("reduction", reduction)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.kl_div`: the core runs it and returns its output. -/
 def klDiv (m : Session) (input : Arg := .unset) (target : Arg := .unset) (reduction : Arg := .unset) (logTarget : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1299 "kl_div" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("target", target), ("reduction", reduction), ("log_target", logTarget)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1300 "kl_div" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("target", target), ("reduction", reduction), ("log_target", logTarget)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.binary_cross_entropy_with_logits`: the core runs it and returns its output. -/
 def binaryCrossEntropyWithLogits (m : Session) (input : Arg := .unset) (target : Arg := .unset) (weight : Arg := .unset) (reduction : Arg := .unset) (posWeight : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1300 "binary_cross_entropy_with_logits" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("target", target), ("weight", weight), ("reduction", reduction), ("pos_weight", posWeight)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1301 "binary_cross_entropy_with_logits" Option.none Option.none Option.none 0 #[] (Runtime.given #[("input", input), ("target", target), ("weight", weight), ("reduction", reduction), ("pos_weight", posWeight)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.ctc_loss`: the core runs it and returns its output. -/
 def ctcLoss (m : Session) (logProbs : Arg := .unset) (targets : Arg := .unset) (inputLengths : Arg := .unset) (targetLengths : Arg := .unset) (blank : Arg := .unset) (reduction : Arg := .unset) (zeroInfinity : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1301 "ctc_loss" Option.none Option.none Option.none 0 #[] (Runtime.given #[("log_probs", logProbs), ("targets", targets), ("input_lengths", inputLengths), ("target_lengths", targetLengths), ("blank", blank), ("reduction", reduction), ("zero_infinity", zeroInfinity)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1302 "ctc_loss" Option.none Option.none Option.none 0 #[] (Runtime.given #[("log_probs", logProbs), ("targets", targets), ("input_lengths", inputLengths), ("target_lengths", targetLengths), ("blank", blank), ("reduction", reduction), ("zero_infinity", zeroInfinity)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.selective_scan`: the core runs it and returns its output. -/
 def selectiveScan (m : Session) (u : Arg := .unset) (delta : Arg := .unset) (ALog : Arg := .unset) (B : Arg := .unset) (C : Arg := .unset) (D : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1302 "selective_scan" Option.none Option.none Option.none 0 #[] (Runtime.given #[("u", u), ("delta", delta), ("A_log", ALog), ("B", B), ("C", C), ("D", D)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1303 "selective_scan" Option.none Option.none Option.none 0 #[] (Runtime.given #[("u", u), ("delta", delta), ("A_log", ALog), ("B", B), ("C", C), ("D", D)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.ssd_scan`: the core runs it and returns its output. -/
 def ssdScan (m : Session) (x : Arg := .unset) (dt : Arg := .unset) (ALog : Arg := .unset) (D : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1303 "ssd_scan" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("dt", dt), ("A_log", ALog), ("D", D)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1304 "ssd_scan" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("dt", dt), ("A_log", ALog), ("D", D)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.trapezoid_scan`: the core runs it and returns its output. -/
 def trapezoidScan (m : Session) (v : Arg := .unset) (k : Arg := .unset) (q : Arg := .unset) (dt : Arg := .unset) (A : Arg := .unset) (trap : Arg := .unset) (D : Arg := .unset) (heads : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1304 "trapezoid_scan" Option.none Option.none Option.none 0 #[] (Runtime.given #[("v", v), ("k", k), ("q", q), ("dt", dt), ("A", A), ("trap", trap), ("D", D), ("heads", heads)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1305 "trapezoid_scan" Option.none Option.none Option.none 0 #[] (Runtime.given #[("v", v), ("k", k), ("q", q), ("dt", dt), ("A", A), ("trap", trap), ("D", D), ("heads", heads)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.nn_conv`: the core runs it and returns its output. -/
 def nnConv (m : Session) (x : Arg := .unset) (src : Arg := .unset) (dst : Arg := .unset) (weight : Arg := .unset) (aggr : Arg := .unset) (rootWeight : Arg := .unset) (bias : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1305 "nn_conv" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("src", src), ("dst", dst), ("weight", weight), ("aggr", aggr), ("root_weight", rootWeight), ("bias", bias)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1306 "nn_conv" Option.none Option.none Option.none 0 #[] (Runtime.given #[("x", x), ("src", src), ("dst", dst), ("weight", weight), ("aggr", aggr), ("root_weight", rootWeight), ("bias", bias)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.dmpnn`: the core runs it and returns its output. -/
 def dmpnn (m : Session) (atomFeatures : Arg := .unset) (bondFeatures : Arg := .unset) (src : Arg := .unset) (dst : Arg := .unset) (rev : Arg := .unset) (batch : Arg := .unset) (numMolecules : Arg := .unset) (WI : Arg := .unset) (WH : Arg := .unset) (WO : Arg := .unset) (bO : Arg := .unset) (bI : Arg := .unset) (bH : Arg := .unset) (depth : Arg := .unset) (activation : Arg := .unset) (aggregation : Arg := .unset) (aggregationNorm : Arg := .unset) (atomMessages : Arg := .unset) (undirected : Arg := .unset) (dropout : Arg := .unset) (training : Arg := .unset) (seed : Arg := .unset) (counter : Arg := .unset) (ffn : Arg := .unset) (ffnActivation : Arg := .unset) (VD : Arg := .unset) (WD : Arg := .unset) (bD : Arg := .unset) (XD : Arg := .unset) (batchNorm : Arg := .unset) (ffnDropout : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1306 "dmpnn" Option.none Option.none Option.none 0 #[] (Runtime.given #[("atom_features", atomFeatures), ("bond_features", bondFeatures), ("src", src), ("dst", dst), ("rev", rev), ("batch", batch), ("num_molecules", numMolecules), ("W_i", WI), ("W_h", WH), ("W_o", WO), ("b_o", bO), ("b_i", bI), ("b_h", bH), ("depth", depth), ("activation", activation), ("aggregation", aggregation), ("aggregation_norm", aggregationNorm), ("atom_messages", atomMessages), ("undirected", undirected), ("dropout", dropout), ("training", training), ("seed", seed), ("counter", counter), ("ffn", ffn), ("ffn_activation", ffnActivation), ("V_d", VD), ("W_d", WD), ("b_d", bD), ("X_d", XD), ("batch_norm", batchNorm), ("ffn_dropout", ffnDropout)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1307 "dmpnn" Option.none Option.none Option.none 0 #[] (Runtime.given #[("atom_features", atomFeatures), ("bond_features", bondFeatures), ("src", src), ("dst", dst), ("rev", rev), ("batch", batch), ("num_molecules", numMolecules), ("W_i", WI), ("W_h", WH), ("W_o", WO), ("b_o", bO), ("b_i", bI), ("b_h", bH), ("depth", depth), ("activation", activation), ("aggregation", aggregation), ("aggregation_norm", aggregationNorm), ("atom_messages", atomMessages), ("undirected", undirected), ("dropout", dropout), ("training", training), ("seed", seed), ("counter", counter), ("ffn", ffn), ("ffn_activation", ffnActivation), ("V_d", VD), ("W_d", WD), ("b_d", bD), ("X_d", XD), ("batch_norm", batchNorm), ("ffn_dropout", ffnDropout)] kwargs) (#[]) #[("result", 1)]
 
 /-- Python's `Session.mesh_block`: the core runs it and returns its output. -/
 def meshBlock (m : Session) (gridNodes : Arg := .unset) (meshNodes : Arg := .unset) (grid2mesh : Arg := .unset) (mesh : Arg := .unset) (mesh2grid : Arg := .unset) (weights : Arg := .unset) (activation : Arg := .unset) (eps : Arg := .unset) (gnnMsgSteps : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1307 "mesh_block" Option.none Option.none Option.none 0 #[] (Runtime.given #[("grid_nodes", gridNodes), ("mesh_nodes", meshNodes), ("grid2mesh", grid2mesh), ("mesh", mesh), ("mesh2grid", mesh2grid), ("weights", weights), ("activation", activation), ("eps", eps), ("gnn_msg_steps", gnnMsgSteps)] kwargs) (#[]) #[("result", 1)]
+  Runtime.callRich m.model 1308 "mesh_block" Option.none Option.none Option.none 0 #[] (Runtime.given #[("grid_nodes", gridNodes), ("mesh_nodes", meshNodes), ("grid2mesh", grid2mesh), ("mesh", mesh), ("mesh2grid", mesh2grid), ("weights", weights), ("activation", activation), ("eps", eps), ("gnn_msg_steps", gnnMsgSteps)] kwargs) (#[]) #[("result", 1)]
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : Session) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -1540,71 +1540,71 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Program := do
 
 /-- Python's `Program.run`: the core runs it and returns its output. -/
 def run (m : Program) (arrays : Array NDArray := #[]) (dynamicShapes : Arg := .unset) (optimize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1308 "run" Option.none Option.none Option.none 0 #[] (Runtime.given #[("dynamic_shapes", dynamicShapes), ("optimize", optimize)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0)]
+  Runtime.callRich m.model 1309 "run" Option.none Option.none Option.none 0 #[] (Runtime.given #[("dynamic_shapes", dynamicShapes), ("optimize", optimize)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0)]
 
 /-- Python's `Program.inspect`: the core runs it and returns its output. -/
 def inspect (m : Program) (optimize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1309 "inspect" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimize", optimize)] kwargs) (#[]) #[("report", 32)]
+  Runtime.callRich m.model 1310 "inspect" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimize", optimize)] kwargs) (#[]) #[("report", 32)]
 
 /-- Python's `Program.profile`: the core runs it and returns its output. -/
 def profile (m : Program) (arrays : Array NDArray := #[]) (dynamicShapes : Arg := .unset) (optimize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1310 "profile" Option.none Option.none Option.none 0 #[] (Runtime.given #[("dynamic_shapes", dynamicShapes), ("optimize", optimize)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("profile", 32)]
+  Runtime.callRich m.model 1311 "profile" Option.none Option.none Option.none 0 #[] (Runtime.given #[("dynamic_shapes", dynamicShapes), ("optimize", optimize)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("profile", 32)]
 
 /-- Python's `Program.run_if`: the core runs it and returns its output. -/
 def runIf (m : Program) (arrays : Array NDArray := #[]) (condition : Arg := .unset) (otherwise : Arg := .unset) (optimize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1311 "run_if" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("otherwise", otherwise), ("optimize", optimize)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0)]
+  Runtime.callRich m.model 1312 "run_if" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("otherwise", otherwise), ("optimize", optimize)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0)]
 
 /-- Python's `Program.run_dynamic`: the core runs it and returns its output. -/
 def runDynamic (m : Program) (arrays : Array NDArray := #[]) (optimize : Arg := .unset) (profile : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1312 "run_dynamic" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimize", optimize), ("profile", profile)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("profile", 48)]
+  Runtime.callRich m.model 1313 "run_dynamic" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimize", optimize), ("profile", profile)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("profile", 48)]
 
 /-- Python's `Program.vjp_if`: the core runs it and returns its output. -/
 def vjpIf (m : Program) (arrays : Array NDArray := #[]) (condition : Arg := .unset) (otherwise : Arg := .unset) (parameters : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1313 "vjp_if" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("otherwise", otherwise), ("parameters", parameters)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("input_gradients", 0), ("parameter_gradients", 0), ("iterations", 4), ("stopped", 4)]
+  Runtime.callRich m.model 1314 "vjp_if" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("otherwise", otherwise), ("parameters", parameters)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("input_gradients", 0), ("parameter_gradients", 0), ("iterations", 4), ("stopped", 4)]
 
 /-- Python's `Program.vjp_while`: the core runs it and returns its output. -/
 def vjpWhile (m : Program) (arrays : Array NDArray := #[]) (condition : Arg := .unset) (maxIterations : Arg := .unset) (parameters : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1314 "vjp_while" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("max_iterations", maxIterations), ("parameters", parameters)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("input_gradients", 0), ("parameter_gradients", 0), ("iterations", 4), ("stopped", 4)]
+  Runtime.callRich m.model 1315 "vjp_while" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("max_iterations", maxIterations), ("parameters", parameters)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("input_gradients", 0), ("parameter_gradients", 0), ("iterations", 4), ("stopped", 4)]
 
 /-- Python's `Program.while_loop`: the core runs it and returns its output. -/
 def whileLoop (m : Program) (arrays : Array NDArray := #[]) (condition : Arg := .unset) (maxIterations : Arg := .unset) (optimize : Arg := .unset) (checkEvery : Arg := .unset) (iteration : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1315 "while_loop" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("max_iterations", maxIterations), ("optimize", optimize), ("check_every", checkEvery), ("iteration", iteration)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("iterations", 4), ("stopped", 4)]
+  Runtime.callRich m.model 1316 "while_loop" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("max_iterations", maxIterations), ("optimize", optimize), ("check_every", checkEvery), ("iteration", iteration)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("iterations", 4), ("stopped", 4)]
 
 /-- Python's `Program.decode`: the core runs it and returns its output. -/
 def decode (m : Program) (arrays : Array NDArray := #[]) (n : Arg := .unset) (state : Arg := .unset) (unroll : Arg := .unset) (iteration : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1316 "decode" Option.none Option.none Option.none 0 #[] (Runtime.given #[("n", n), ("state", state), ("unroll", unroll), ("iteration", iteration)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("tokens", 0), ("iterations", 4)]
+  Runtime.callRich m.model 1317 "decode" Option.none Option.none Option.none 0 #[] (Runtime.given #[("n", n), ("state", state), ("unroll", unroll), ("iteration", iteration)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("tokens", 0), ("iterations", 4)]
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : Program) (arrays : Array NDArray := #[]) (optimizer : Arg := .unset) (parameters : Arg := .unset) (loss : Arg := .unset) (epochs : Arg := .unset) (batchSize : Arg := .unset) (shuffle : Arg := .unset) (seed : Arg := .unset) (huberDelta : Arg := .unset) (tol : Arg := .unset) (nIterNoChange : Arg := .unset) (source : Arg := .unset) (steps : Arg := .unset) (schedule : Arg := .unset) (validation : Arg := .unset) (validationProgram : Arg := .unset) (checkValEveryNEpoch : Arg := .unset) (targets : Arg := .unset) (checkpointEvery : Arg := .unset) (checkpointPath : Arg := .unset) (gradScaler : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1317 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer), ("parameters", parameters), ("loss", loss), ("epochs", epochs), ("batch_size", batchSize), ("shuffle", shuffle), ("seed", seed), ("huber_delta", huberDelta), ("tol", tol), ("n_iter_no_change", nIterNoChange), ("source", source), ("steps", steps), ("schedule", schedule), ("validation", validation), ("validation_program", validationProgram), ("check_val_every_n_epoch", checkValEveryNEpoch), ("targets", targets), ("checkpoint_every", checkpointEvery), ("checkpoint_path", checkpointPath), ("grad_scaler", gradScaler)] kwargs) (Runtime.blockMany "arrays" arrays) #[("self", 6), ("loss_curve_", 0), ("n_iter_", 4)]
+  Runtime.callRich m.model 1318 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer), ("parameters", parameters), ("loss", loss), ("epochs", epochs), ("batch_size", batchSize), ("shuffle", shuffle), ("seed", seed), ("huber_delta", huberDelta), ("tol", tol), ("n_iter_no_change", nIterNoChange), ("source", source), ("steps", steps), ("schedule", schedule), ("validation", validation), ("validation_program", validationProgram), ("check_val_every_n_epoch", checkValEveryNEpoch), ("targets", targets), ("checkpoint_every", checkpointEvery), ("checkpoint_path", checkpointPath), ("grad_scaler", gradScaler)] kwargs) (Runtime.blockMany "arrays" arrays) #[("self", 6), ("loss_curve_", 0), ("n_iter_", 4)]
 
 /-- Python's `Program.fit_if`: the core runs it and returns its output. -/
 def fitIf (m : Program) (arrays : Array NDArray := #[]) (condition : Arg := .unset) (otherwise : Arg := .unset) (optimizer : Arg := .unset) (parameters : Arg := .unset) (loss : Arg := .unset) (epochs : Arg := .unset) (batchSize : Arg := .unset) (shuffle : Arg := .unset) (seed : Arg := .unset) (huberDelta : Arg := .unset) (tol : Arg := .unset) (nIterNoChange : Arg := .unset) (targets : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1318 "fit_if" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("otherwise", otherwise), ("optimizer", optimizer), ("parameters", parameters), ("loss", loss), ("epochs", epochs), ("batch_size", batchSize), ("shuffle", shuffle), ("seed", seed), ("huber_delta", huberDelta), ("tol", tol), ("n_iter_no_change", nIterNoChange), ("targets", targets)] kwargs) (Runtime.blockMany "arrays" arrays) #[("self", 6), ("loss_curve_", 0), ("n_iter_", 4)]
+  Runtime.callRich m.model 1319 "fit_if" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("otherwise", otherwise), ("optimizer", optimizer), ("parameters", parameters), ("loss", loss), ("epochs", epochs), ("batch_size", batchSize), ("shuffle", shuffle), ("seed", seed), ("huber_delta", huberDelta), ("tol", tol), ("n_iter_no_change", nIterNoChange), ("targets", targets)] kwargs) (Runtime.blockMany "arrays" arrays) #[("self", 6), ("loss_curve_", 0), ("n_iter_", 4)]
 
 /-- Python's `Program.partition`: the core runs it and returns its output. -/
 def partition (m : Program) (devices : Arg := .unset) (stages : Arg := .unset) (tensorShards : Arg := .unset) (microbatches : Arg := .unset) (optimizer : Arg := .unset) (parameters : Arg := .unset) (seed : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1319 "partition" Option.none Option.none Option.none 0 #[] (Runtime.given #[("devices", devices), ("stages", stages), ("tensor_shards", tensorShards), ("microbatches", microbatches), ("optimizer", optimizer), ("parameters", parameters), ("seed", seed)] kwargs) (#[]) #[("program", 3)]
+  Runtime.callRich m.model 1320 "partition" Option.none Option.none Option.none 0 #[] (Runtime.given #[("devices", devices), ("stages", stages), ("tensor_shards", tensorShards), ("microbatches", microbatches), ("optimizer", optimizer), ("parameters", parameters), ("seed", seed)] kwargs) (#[]) #[("program", 3)]
 
 /-- Python's `Program.distribute`: the core runs it and returns its output. -/
 def distribute (m : Program) (devices : Arg := .unset) (logicalShards : Arg := .unset) (optimizer : Arg := .unset) (parameters : Arg := .unset) (seed : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1320 "distribute" Option.none Option.none Option.none 0 #[] (Runtime.given #[("devices", devices), ("logical_shards", logicalShards), ("optimizer", optimizer), ("parameters", parameters), ("seed", seed)] kwargs) (#[]) #[("program", 3)]
+  Runtime.callRich m.model 1321 "distribute" Option.none Option.none Option.none 0 #[] (Runtime.given #[("devices", devices), ("logical_shards", logicalShards), ("optimizer", optimizer), ("parameters", parameters), ("seed", seed)] kwargs) (#[]) #[("program", 3)]
 
 /-- Python's `Program.save_control`: the core runs it and returns its output. -/
 def saveControl (m : Program) (path : Arg := .unset) (condition : Arg := .unset) (otherwise : Arg := .unset) (maxIterations : Arg := .unset) (optimizer : Arg := .unset) (seed : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1321 "save_control" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("condition", condition), ("otherwise", otherwise), ("max_iterations", maxIterations), ("optimizer", optimizer), ("seed", seed)] kwargs) (#[]) #[("bytes", 4)]
+  Runtime.callRich m.model 1322 "save_control" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("condition", condition), ("otherwise", otherwise), ("max_iterations", maxIterations), ("optimizer", optimizer), ("seed", seed)] kwargs) (#[]) #[("bytes", 4)]
 
 /-- Python's `Program.save_training`: the core runs it and returns its output. -/
 def saveTraining (m : Program) (path : Arg := .unset) (optimizer : Arg := .unset) (source : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1322 "save_training" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("optimizer", optimizer), ("source", source)] kwargs) (#[]) #[("bytes", 4)]
+  Runtime.callRich m.model 1323 "save_training" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("optimizer", optimizer), ("source", source)] kwargs) (#[]) #[("bytes", 4)]
 
 /-- Python's `Program.save`: the core runs it and returns its output. -/
 def save (m : Program) (path : Arg := .unset) (verify : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1323 "save" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("verify", verify)] kwargs) (#[]) #[("save", 0)]
+  Runtime.callRich m.model 1324 "save" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("verify", verify)] kwargs) (#[]) #[("save", 0)]
 
 /-- Python's `Program.free`: the core runs it and returns its output. -/
 def free (m : Program) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1324 "free" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("free", 0)]
+  Runtime.callRich m.model 1325 "free" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("free", 0)]
 
 /-- The per-epoch losses of the last fit. (Python's `loss_curve_`, shape [n].) -/
 def lossCurve_ (m : Program) : IO Value := Runtime.attr m.model "loss_curve_" 0
@@ -1647,7 +1647,7 @@ end Program
 
 /-- A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs.
 
-Make it with `ImportedProgram.new`. Methods: `run`, `save`, `free`. -/
+Make it with `ImportedProgram.new`. Methods: `run`, `save`, `free`, `inspect`, `profile`, `runIf`, `runDynamic`, `vjpIf`, `vjpWhile`, `whileLoop`, `decode`, `fit`, `fitIf`, `partition`, `distribute`, `saveControl`, `saveTraining`. Fitted attributes: `lossCurve_`, `nIter_`. -/
 structure ImportedProgram where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -1669,15 +1669,77 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ImportedProgram := do
 
 /-- Python's `ImportedProgram.run`: the core runs it and returns its output. -/
 def run (m : ImportedProgram) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1325 "run" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockNamed arrays) #[("outputs", 0)]
+  Runtime.callRich m.model 1326 "run" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockNamed arrays) #[("outputs", 0)]
 
 /-- Python's `ImportedProgram.save`: the core runs it and returns its output. -/
 def save (m : ImportedProgram) (path : Arg := .unset) (verify : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1326 "save" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("verify", verify)] kwargs) (#[]) #[("save", 0)]
+  Runtime.callRich m.model 1327 "save" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("verify", verify)] kwargs) (#[]) #[("save", 0)]
 
 /-- Python's `ImportedProgram.free`: the core runs it and returns its output. -/
 def free (m : ImportedProgram) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1327 "free" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("free", 0)]
+  Runtime.callRich m.model 1328 "free" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("free", 0)]
+
+/-- Python's `ImportedProgram.inspect`: the core runs it and returns its output. -/
+def inspect (m : ImportedProgram) (optimize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 1329 "inspect" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimize", optimize)] kwargs) (#[]) #[("report", 32)]
+
+/-- Python's `ImportedProgram.profile`: the core runs it and returns its output. -/
+def profile (m : ImportedProgram) (arrays : Array NDArray := #[]) (dynamicShapes : Arg := .unset) (optimize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 1330 "profile" Option.none Option.none Option.none 0 #[] (Runtime.given #[("dynamic_shapes", dynamicShapes), ("optimize", optimize)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("profile", 32)]
+
+/-- Python's `ImportedProgram.run_if`: the core runs it and returns its output. -/
+def runIf (m : ImportedProgram) (arrays : Array NDArray := #[]) (condition : Arg := .unset) (otherwise : Arg := .unset) (optimize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 1331 "run_if" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("otherwise", otherwise), ("optimize", optimize)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0)]
+
+/-- Python's `ImportedProgram.run_dynamic`: the core runs it and returns its output. -/
+def runDynamic (m : ImportedProgram) (arrays : Array NDArray := #[]) (optimize : Arg := .unset) (profile : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 1332 "run_dynamic" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimize", optimize), ("profile", profile)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("profile", 48)]
+
+/-- Python's `ImportedProgram.vjp_if`: the core runs it and returns its output. -/
+def vjpIf (m : ImportedProgram) (arrays : Array NDArray := #[]) (condition : Arg := .unset) (otherwise : Arg := .unset) (parameters : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 1333 "vjp_if" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("otherwise", otherwise), ("parameters", parameters)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("input_gradients", 0), ("parameter_gradients", 0), ("iterations", 4), ("stopped", 4)]
+
+/-- Python's `ImportedProgram.vjp_while`: the core runs it and returns its output. -/
+def vjpWhile (m : ImportedProgram) (arrays : Array NDArray := #[]) (condition : Arg := .unset) (maxIterations : Arg := .unset) (parameters : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 1334 "vjp_while" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("max_iterations", maxIterations), ("parameters", parameters)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("input_gradients", 0), ("parameter_gradients", 0), ("iterations", 4), ("stopped", 4)]
+
+/-- Python's `ImportedProgram.while_loop`: the core runs it and returns its output. -/
+def whileLoop (m : ImportedProgram) (arrays : Array NDArray := #[]) (condition : Arg := .unset) (maxIterations : Arg := .unset) (optimize : Arg := .unset) (checkEvery : Arg := .unset) (iteration : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 1335 "while_loop" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("max_iterations", maxIterations), ("optimize", optimize), ("check_every", checkEvery), ("iteration", iteration)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("iterations", 4), ("stopped", 4)]
+
+/-- Python's `ImportedProgram.decode`: the core runs it and returns its output. -/
+def decode (m : ImportedProgram) (arrays : Array NDArray := #[]) (n : Arg := .unset) (state : Arg := .unset) (unroll : Arg := .unset) (iteration : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 1336 "decode" Option.none Option.none Option.none 0 #[] (Runtime.given #[("n", n), ("state", state), ("unroll", unroll), ("iteration", iteration)] kwargs) (Runtime.blockMany "arrays" arrays) #[("outputs", 0), ("tokens", 0), ("iterations", 4)]
+
+/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
+def fit (m : ImportedProgram) (arrays : Array NDArray := #[]) (optimizer : Arg := .unset) (parameters : Arg := .unset) (loss : Arg := .unset) (epochs : Arg := .unset) (batchSize : Arg := .unset) (shuffle : Arg := .unset) (seed : Arg := .unset) (huberDelta : Arg := .unset) (tol : Arg := .unset) (nIterNoChange : Arg := .unset) (source : Arg := .unset) (steps : Arg := .unset) (schedule : Arg := .unset) (validation : Arg := .unset) (validationProgram : Arg := .unset) (checkValEveryNEpoch : Arg := .unset) (targets : Arg := .unset) (checkpointEvery : Arg := .unset) (checkpointPath : Arg := .unset) (gradScaler : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 1337 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer), ("parameters", parameters), ("loss", loss), ("epochs", epochs), ("batch_size", batchSize), ("shuffle", shuffle), ("seed", seed), ("huber_delta", huberDelta), ("tol", tol), ("n_iter_no_change", nIterNoChange), ("source", source), ("steps", steps), ("schedule", schedule), ("validation", validation), ("validation_program", validationProgram), ("check_val_every_n_epoch", checkValEveryNEpoch), ("targets", targets), ("checkpoint_every", checkpointEvery), ("checkpoint_path", checkpointPath), ("grad_scaler", gradScaler)] kwargs) (Runtime.blockMany "arrays" arrays) #[("self", 6), ("loss_curve_", 0), ("n_iter_", 4)]
+
+/-- Python's `ImportedProgram.fit_if`: the core runs it and returns its output. -/
+def fitIf (m : ImportedProgram) (arrays : Array NDArray := #[]) (condition : Arg := .unset) (otherwise : Arg := .unset) (optimizer : Arg := .unset) (parameters : Arg := .unset) (loss : Arg := .unset) (epochs : Arg := .unset) (batchSize : Arg := .unset) (shuffle : Arg := .unset) (seed : Arg := .unset) (huberDelta : Arg := .unset) (tol : Arg := .unset) (nIterNoChange : Arg := .unset) (targets : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 1338 "fit_if" Option.none Option.none Option.none 0 #[] (Runtime.given #[("condition", condition), ("otherwise", otherwise), ("optimizer", optimizer), ("parameters", parameters), ("loss", loss), ("epochs", epochs), ("batch_size", batchSize), ("shuffle", shuffle), ("seed", seed), ("huber_delta", huberDelta), ("tol", tol), ("n_iter_no_change", nIterNoChange), ("targets", targets)] kwargs) (Runtime.blockMany "arrays" arrays) #[("self", 6), ("loss_curve_", 0), ("n_iter_", 4)]
+
+/-- Python's `ImportedProgram.partition`: the core runs it and returns its output. -/
+def partition (m : ImportedProgram) (devices : Arg := .unset) (stages : Arg := .unset) (tensorShards : Arg := .unset) (microbatches : Arg := .unset) (optimizer : Arg := .unset) (parameters : Arg := .unset) (seed : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 1339 "partition" Option.none Option.none Option.none 0 #[] (Runtime.given #[("devices", devices), ("stages", stages), ("tensor_shards", tensorShards), ("microbatches", microbatches), ("optimizer", optimizer), ("parameters", parameters), ("seed", seed)] kwargs) (#[]) #[("program", 3)]
+
+/-- Python's `ImportedProgram.distribute`: the core runs it and returns its output. -/
+def distribute (m : ImportedProgram) (devices : Arg := .unset) (logicalShards : Arg := .unset) (optimizer : Arg := .unset) (parameters : Arg := .unset) (seed : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 1340 "distribute" Option.none Option.none Option.none 0 #[] (Runtime.given #[("devices", devices), ("logical_shards", logicalShards), ("optimizer", optimizer), ("parameters", parameters), ("seed", seed)] kwargs) (#[]) #[("program", 3)]
+
+/-- Python's `ImportedProgram.save_control`: the core runs it and returns its output. -/
+def saveControl (m : ImportedProgram) (path : Arg := .unset) (condition : Arg := .unset) (otherwise : Arg := .unset) (maxIterations : Arg := .unset) (optimizer : Arg := .unset) (seed : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 1341 "save_control" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("condition", condition), ("otherwise", otherwise), ("max_iterations", maxIterations), ("optimizer", optimizer), ("seed", seed)] kwargs) (#[]) #[("bytes", 4)]
+
+/-- Python's `ImportedProgram.save_training`: the core runs it and returns its output. -/
+def saveTraining (m : ImportedProgram) (path : Arg := .unset) (optimizer : Arg := .unset) (source : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 1342 "save_training" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path), ("optimizer", optimizer), ("source", source)] kwargs) (#[]) #[("bytes", 4)]
+
+/-- The per-epoch losses of the last fit. (Python's `loss_curve_`, shape [n].) -/
+def lossCurve_ (m : ImportedProgram) : IO Value := Runtime.attr m.model "loss_curve_" 0
+
+/-- The epochs the last fit ran. (Python's `n_iter_`, shape scalar.) -/
+def nIter_ (m : ImportedProgram) : IO Value := Runtime.attr m.model "n_iter_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : ImportedProgram) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -1736,7 +1798,7 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO GraphIR := do
 
 /-- Python's `GraphIR.data_bytes`: the core runs it and returns its output. -/
 def dataBytes (m : GraphIR) (buffer : Arg := .unset) (start : Arg := .unset) (stop : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1328 "data_bytes" Option.none Option.none Option.none 0 #[] (Runtime.given #[("buffer", buffer), ("start", start), ("stop", stop)] kwargs) (#[]) #[("data", 0)]
+  Runtime.callRich m.model 1343 "data_bytes" Option.none Option.none Option.none 0 #[] (Runtime.given #[("buffer", buffer), ("start", start), ("stop", stop)] kwargs) (#[]) #[("data", 0)]
 
 /-- The model's ONNX opset. (Python's `opset`, shape scalar.) -/
 def opset (m : GraphIR) : IO Value := Runtime.attr m.model "opset" 0
@@ -1813,35 +1875,35 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO DistributedProgram := d
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : DistributedProgram) (arrays : Array NDArray := #[]) (targets : Option NDArray := Option.none) (loss : Arg := .unset) (epochs : Arg := .unset) (batchSize : Arg := .unset) (shuffle : Arg := .unset) (huberDelta : Arg := .unset) (checkpointEvery : Arg := .unset) (checkpointPath : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1329 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("loss", loss), ("epochs", epochs), ("batch_size", batchSize), ("shuffle", shuffle), ("huber_delta", huberDelta), ("checkpoint_every", checkpointEvery), ("checkpoint_path", checkpointPath)] kwargs) (Runtime.blockOpt "targets" targets ++ Runtime.blockMany "arrays" arrays) #[("loss_curve", 0)]
+  Runtime.callRich m.model 1344 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("loss", loss), ("epochs", epochs), ("batch_size", batchSize), ("shuffle", shuffle), ("huber_delta", huberDelta), ("checkpoint_every", checkpointEvery), ("checkpoint_path", checkpointPath)] kwargs) (Runtime.blockOpt "targets" targets ++ Runtime.blockMany "arrays" arrays) #[("loss_curve", 0)]
 
 /-- Python's `DistributedProgram.run`: the core runs it and returns its output. -/
 def run (m : DistributedProgram) (arrays : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1330 "run" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "arrays" arrays) #[("output", 0)]
+  Runtime.callRich m.model 1345 "run" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "arrays" arrays) #[("output", 0)]
 
 /-- Python's `DistributedProgram.state`: the core runs it and returns its output. -/
 def state (m : DistributedProgram) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1331 "state" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters_", 0), ("first_moments_", 0), ("second_moments_", 0), ("epoch", 4), ("step", 4), ("seed", 4), ("logical_shards", 4), ("batch", 4)]
+  Runtime.callRich m.model 1346 "state" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters_", 0), ("first_moments_", 0), ("second_moments_", 0), ("epoch", 4), ("step", 4), ("seed", 4), ("logical_shards", 4), ("batch", 4)]
 
 /-- Python's `DistributedProgram.join`: the core runs it and returns its output. -/
 def join (m : DistributedProgram) (address : Arg := .unset) (shards : Arg := .unset) (name : Arg := .unset) (connectTimeout : Arg := .unset) (timeout : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1332 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("shards", shards), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (#[]) #[("join", 0)]
+  Runtime.callRich m.model 1347 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("shards", shards), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (#[]) #[("join", 0)]
 
 /-- Python's `DistributedProgram.leave`: the core runs it and returns its output. -/
 def leave (m : DistributedProgram) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1333 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 4)]
+  Runtime.callRich m.model 1348 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 4)]
 
 /-- Python's `DistributedProgram.residency`: the core runs it and returns its output. -/
 def residency (m : DistributedProgram) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1334 "residency" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("devices", 0), ("optimizer_elements_per_rank", 0), ("optimizer_ranges", 0), ("n_params", 4), ("parameter_residency", 0), ("optimizer_residency", 0), ("logical_shards", 4), ("transport", 0)]
+  Runtime.callRich m.model 1349 "residency" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("devices", 0), ("optimizer_elements_per_rank", 0), ("optimizer_ranges", 0), ("n_params", 4), ("parameter_residency", 0), ("optimizer_residency", 0), ("logical_shards", 4), ("transport", 0)]
 
 /-- Python's `DistributedProgram.save`: the core runs it and returns its output. -/
 def save (m : DistributedProgram) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1335 "save" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("bytes", 4)]
+  Runtime.callRich m.model 1350 "save" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("bytes", 4)]
 
 /-- Python's `DistributedProgram.close`: the core runs it and returns its output. -/
 def close (m : DistributedProgram) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1336 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("close", 0)]
+  Runtime.callRich m.model 1351 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("close", 0)]
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : DistributedProgram) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -1900,31 +1962,31 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO PartitionedProgram := d
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : PartitionedProgram) (arrays : Array NDArray := #[]) (targets : Option NDArray := Option.none) (loss : Arg := .unset) (epochs : Arg := .unset) (batchSize : Arg := .unset) (shuffle : Arg := .unset) (huberDelta : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1337 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("loss", loss), ("epochs", epochs), ("batch_size", batchSize), ("shuffle", shuffle), ("huber_delta", huberDelta)] kwargs) (Runtime.blockOpt "targets" targets ++ Runtime.blockMany "arrays" arrays) #[("loss_curve", 0)]
+  Runtime.callRich m.model 1352 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("loss", loss), ("epochs", epochs), ("batch_size", batchSize), ("shuffle", shuffle), ("huber_delta", huberDelta)] kwargs) (Runtime.blockOpt "targets" targets ++ Runtime.blockMany "arrays" arrays) #[("loss_curve", 0)]
 
 /-- Python's `PartitionedProgram.run`: the core runs it and returns its output. -/
 def run (m : PartitionedProgram) (arrays : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1338 "run" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "arrays" arrays) #[("output", 0)]
+  Runtime.callRich m.model 1353 "run" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "arrays" arrays) #[("output", 0)]
 
 /-- Python's `PartitionedProgram.state`: the core runs it and returns its output. -/
 def state (m : PartitionedProgram) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1339 "state" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters_", 0), ("first_moments_", 0), ("second_moments_", 0), ("epoch", 4), ("step", 4), ("seed", 4), ("logical_stages", 4), ("tensor_shards", 4), ("microbatches", 4)]
+  Runtime.callRich m.model 1354 "state" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("parameters_", 0), ("first_moments_", 0), ("second_moments_", 0), ("epoch", 4), ("step", 4), ("seed", 4), ("logical_stages", 4), ("tensor_shards", 4), ("microbatches", 4)]
 
 /-- Python's `PartitionedProgram.residency`: the core runs it and returns its output. -/
 def residency (m : PartitionedProgram) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1340 "residency" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("devices", 0), ("parameter_elements_per_rank", 0), ("parameter_owner_devices", 0), ("node_devices", 0), ("parameter_residency", 0), ("optimizer_residency", 0), ("activation_residency", 0), ("logical_stages", 4), ("tensor_shards", 4), ("microbatches", 4), ("partitioned_products", 4)]
+  Runtime.callRich m.model 1355 "residency" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("devices", 0), ("parameter_elements_per_rank", 0), ("parameter_owner_devices", 0), ("node_devices", 0), ("parameter_residency", 0), ("optimizer_residency", 0), ("activation_residency", 0), ("logical_stages", 4), ("tensor_shards", 4), ("microbatches", 4), ("partitioned_products", 4)]
 
 /-- Python's `PartitionedProgram.save`: the core runs it and returns its output. -/
 def save (m : PartitionedProgram) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1341 "save" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("bytes", 4)]
+  Runtime.callRich m.model 1356 "save" Option.none Option.none Option.none 0 #[] (Runtime.given #[("path", path)] kwargs) (#[]) #[("bytes", 4)]
 
 /-- Python's `PartitionedProgram.close`: the core runs it and returns its output. -/
 def close (m : PartitionedProgram) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1342 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("close", 0)]
+  Runtime.callRich m.model 1357 "close" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("close", 0)]
 
 /-- Python's `PartitionedProgram.profile`: the core runs it and returns its output. -/
 def profile (m : PartitionedProgram) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1343 "profile" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("events", 0)]
+  Runtime.callRich m.model 1358 "profile" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("events", 0)]
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : PartitionedProgram) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -1997,15 +2059,15 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO BatchSource := do
 
 /-- Python's `BatchSource.state_dict`: the core runs it and returns its output. -/
 def stateDict (m : BatchSource) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1344 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 32)]
+  Runtime.callRich m.model 1359 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 32)]
 
 /-- Python's `BatchSource.load_state_dict`: the core runs it and returns its output. -/
 def loadStateDict (m : BatchSource) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1345 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("load_state_dict", 0)]
+  Runtime.callRich m.model 1360 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("load_state_dict", 0)]
 
 /-- Python's `BatchSource.next_records`: the core runs it and returns its output. -/
 def nextRecords (m : BatchSource) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1346 "next_records" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("records", 2)]
+  Runtime.callRich m.model 1361 "next_records" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("records", 2)]
 
 /-- The records the source holds. (Python's `n_records`, shape scalar.) -/
 def nRecords (m : BatchSource) : IO Value := Runtime.attr m.model "n_records" 0
@@ -2143,11 +2205,11 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ParallelForestPredictor
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : ParallelForestPredictor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1347 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1362 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The probability of each class (columns in the order of `classes_`) for each row of `X`. -/
 def predictProba (m : ParallelForestPredictor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1348 "predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1363 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- Number of features seen during fit. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : ParallelForestPredictor) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -2220,8 +2282,8 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ParallelQueries := do
   return ⟨← Runtime.construct "ParallelQueries" (Runtime.given p.toArgs kwargs) Option.none⟩
 
 /-- Python's `ParallelQueries.query`: the core runs it and returns its output. -/
-def query (m : ParallelQueries) (X : NDArray) (method : Arg := .unset) (nNeighbors : Arg := .unset) (returnDistance : Arg := .unset) (radius : Arg := .unset) (sortResults : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1349 "query" (Option.some X) Option.none Option.none (Runtime.given #[("method", method), ("n_neighbors", nNeighbors), ("return_distance", returnDistance), ("radius", radius), ("sort_results", sortResults)] kwargs)
+def query (m : ParallelQueries) (X : Option NDArray := Option.none) (method : Arg := .unset) (nNeighbors : Arg := .unset) (returnDistance : Arg := .unset) (radius : Arg := .unset) (sortResults : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1364 "query" X Option.none Option.none (Runtime.given #[("method", method), ("n_neighbors", nNeighbors), ("return_distance", returnDistance), ("radius", radius), ("sort_results", sortResults)] kwargs)
 
 /-- One row per block of the last query: its first row, its end row and its device. (Python's `last_shards_`, shape [m,3].) -/
 def lastShards_ (m : ParallelQueries) : IO Value := Runtime.attr m.model "last_shards_" 0
@@ -2291,17 +2353,17 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ReferenceShardedNeighbo
 
 /-- Python's `ReferenceShardedNeighbors.kneighbors`: the core runs it and returns its output. -/
 def kneighbors (m : ReferenceShardedNeighbors) (X : NDArray) (nNeighbors : Arg := .unset) (returnDistance : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1350 "kneighbors" (Option.some X) Option.none Option.none (Runtime.given #[("n_neighbors", nNeighbors), ("return_distance", returnDistance)] kwargs)
+  Runtime.call m.model 1365 "kneighbors" (Option.some X) Option.none Option.none (Runtime.given #[("n_neighbors", nNeighbors), ("return_distance", returnDistance)] kwargs)
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : ReferenceShardedNeighbors) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1351 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1366 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The probability of each class (columns in the order of `classes_`) for each row of `X`. -/
 def predictProba (m : ReferenceShardedNeighbors) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1352 "predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1367 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
-/-- One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, device. (Python's `last_shards_`, shape [m,5].) -/
+/-- One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device. (Python's `last_shards_`, shape [m,6].) -/
 def lastShards_ (m : ReferenceShardedNeighbors) : IO Value := Runtime.attr m.model "last_shards_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
@@ -2339,7 +2401,7 @@ end ReferenceShardedNeighbors
 
 /-- Search a fitted IVF index split over the GPUs: DistributedIVFIndex.from_index(index, devices=(0, 1)) gives every GPU its contiguous part of the stored rows (so an index larger than one GPU fits) with the index's coarse quantizer and probes; every search merges the parts' candidates, so the answers are the index's own.
 
-Make it with `DistributedIVFIndex.new`. Methods: `search`. Fitted attributes: `nCandidates_`. -/
+Make it with `DistributedIVFIndex.new`. Methods: `search`. Fitted attributes: `nCandidates_`, `nFeaturesIn_`, `nNeighbors`, `metricCode_`, `devices`. -/
 structure DistributedIVFIndex where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2361,10 +2423,22 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO DistributedIVFIndex := 
 
 /-- Python's `DistributedIVFIndex.search`: the core runs it and returns its output. -/
 def search (m : DistributedIVFIndex) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1353 "search" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1368 "search" (Option.some X) Option.none Option.none kwargs
 
 /-- Candidates scanned per query row by the last search (every device's part together). (Python's `n_candidates_`, shape [n].) -/
 def nCandidates_ (m : DistributedIVFIndex) : IO Value := Runtime.attr m.model "n_candidates_" 0
+
+/-- Number of features of the index. (Python's `n_features_in_`, shape scalar.) -/
+def nFeaturesIn_ (m : DistributedIVFIndex) : IO Value := Runtime.attr m.model "n_features_in_" 0
+
+/-- Neighbors returned per query row (the index's n_neighbors). (Python's `n_neighbors`, shape scalar.) -/
+def nNeighbors (m : DistributedIVFIndex) : IO Value := Runtime.attr m.model "n_neighbors" 0
+
+/-- The metric the index was built under: 0 for 'sqeuclidean', 1 for 'euclidean'. (Python's `metric_code_`, shape scalar.) -/
+def metricCode_ (m : DistributedIVFIndex) : IO Value := Runtime.attr m.model "metric_code_" 0
+
+/-- The device indices the stored rows are split over. (Python's `devices`, shape [d].) -/
+def devices (m : DistributedIVFIndex) : IO Value := Runtime.attr m.model "devices" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : DistributedIVFIndex) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -2437,31 +2511,31 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO PLSRegression := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : PLSRegression) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1354 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 1369 "fit" (Option.some X) y Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : PLSRegression) (X : NDArray) (copy : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1355 "predict" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
+  Runtime.call m.model 1370 "predict" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : PLSRegression) (X : NDArray) (y : Option NDArray := Option.none) (copy : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1356 "transform" (Option.some X) y Option.none (Runtime.given #[("copy", copy)] kwargs)
+  Runtime.call m.model 1371 "transform" (Option.some X) y Option.none (Runtime.given #[("copy", copy)] kwargs)
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : PLSRegression) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1357 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1372 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : PLSRegression) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1358 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 1373 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : PLSRegression) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1359 "fit_transform" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 1374 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- Python's `PLSRegression.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : PLSRegression) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1360 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1375 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The fitted coefficients, one row per target. (Python's `coef_`, shape [t,d].) -/
 def coef_ (m : PLSRegression) : IO Value := Runtime.attr m.model "coef_" 0
@@ -2572,31 +2646,31 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO PLSCanonical := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : PLSCanonical) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1361 "fit" (Option.some X) (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 1376 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : PLSCanonical) (X : NDArray) (copy : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1362 "predict" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
+  Runtime.call m.model 1377 "predict" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : PLSCanonical) (X : NDArray) (y : Option NDArray := Option.none) (copy : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1363 "transform" (Option.some X) y Option.none (Runtime.given #[("copy", copy)] kwargs)
+  Runtime.call m.model 1378 "transform" (Option.some X) y Option.none (Runtime.given #[("copy", copy)] kwargs)
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : PLSCanonical) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1364 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1379 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : PLSCanonical) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1365 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 1380 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : PLSCanonical) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1366 "fit_transform" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 1381 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- Python's `PLSCanonical.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : PLSCanonical) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1367 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1382 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The fitted coefficients, one row per target. (Python's `coef_`, shape [t,d].) -/
 def coef_ (m : PLSCanonical) : IO Value := Runtime.attr m.model "coef_" 0
@@ -2699,31 +2773,31 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO CCA := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : CCA) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1368 "fit" (Option.some X) (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 1383 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : CCA) (X : NDArray) (copy : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1369 "predict" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
+  Runtime.call m.model 1384 "predict" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : CCA) (X : NDArray) (y : Option NDArray := Option.none) (copy : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1370 "transform" (Option.some X) y Option.none (Runtime.given #[("copy", copy)] kwargs)
+  Runtime.call m.model 1385 "transform" (Option.some X) y Option.none (Runtime.given #[("copy", copy)] kwargs)
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : CCA) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1371 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1386 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : CCA) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1372 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 1387 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : CCA) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1373 "fit_transform" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 1388 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- Python's `CCA.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : CCA) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1374 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1389 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The fitted coefficients, one row per target. (Python's `coef_`, shape [t,d].) -/
 def coef_ (m : CCA) : IO Value := Runtime.attr m.model "coef_" 0
@@ -2826,19 +2900,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO RobustScaler := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : RobustScaler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1375 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1390 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : RobustScaler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1376 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1391 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : RobustScaler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1377 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1392 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `RobustScaler.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : RobustScaler) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1378 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1393 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : RobustScaler) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -2915,19 +2989,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO MaxAbsScaler := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : MaxAbsScaler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1379 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1394 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : MaxAbsScaler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1380 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1395 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : MaxAbsScaler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1381 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1396 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `MaxAbsScaler.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : MaxAbsScaler) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1382 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1397 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : MaxAbsScaler) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -3007,19 +3081,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Binarizer := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : Binarizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1383 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1398 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : Binarizer) (X : NDArray) (copy : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1384 "transform" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
+  Runtime.call m.model 1399 "transform" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : Binarizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1385 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1400 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `Binarizer.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : Binarizer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1386 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1401 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : Binarizer) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -3090,19 +3164,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Normalizer := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : Normalizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1387 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1402 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : Normalizer) (X : NDArray) (copy : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1388 "transform" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
+  Runtime.call m.model 1403 "transform" (Option.some X) Option.none Option.none (Runtime.given #[("copy", copy)] kwargs)
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : Normalizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1389 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1404 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `Normalizer.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : Normalizer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1390 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1405 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : Normalizer) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -3177,19 +3251,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO PolynomialFeatures := d
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : PolynomialFeatures) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1391 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1406 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : PolynomialFeatures) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1392 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1407 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : PolynomialFeatures) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1393 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1408 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `PolynomialFeatures.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : PolynomialFeatures) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1394 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1409 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : PolynomialFeatures) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -3274,23 +3348,23 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO QuantileTransformer := 
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : QuantileTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1395 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1410 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : QuantileTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1396 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1411 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : QuantileTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1397 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1412 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : QuantileTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1398 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1413 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `QuantileTransformer.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : QuantileTransformer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1399 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1414 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : QuantileTransformer) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -3372,23 +3446,23 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO PowerTransformer := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : PowerTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1400 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1415 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : PowerTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1401 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1416 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : PowerTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1402 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1417 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : PowerTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1403 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1418 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `PowerTransformer.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : PowerTransformer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1404 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1419 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : PowerTransformer) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -3470,19 +3544,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO SimpleImputer := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : SimpleImputer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1405 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1420 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : SimpleImputer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1406 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1421 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : SimpleImputer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1407 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1422 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `SimpleImputer.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : SimpleImputer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1408 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1423 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : SimpleImputer) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -3566,23 +3640,23 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO KBinsDiscretizer := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : KBinsDiscretizer) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1409 "fit" (Option.some X) Option.none sampleWeight kwargs
+  let _ ← Runtime.call m.model 1424 "fit" (Option.some X) Option.none sampleWeight kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : KBinsDiscretizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1410 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1425 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : KBinsDiscretizer) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1411 "fit_transform" (Option.some X) Option.none sampleWeight kwargs
+  Runtime.call m.model 1426 "fit_transform" (Option.some X) Option.none sampleWeight kwargs
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : KBinsDiscretizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1412 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1427 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `KBinsDiscretizer.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : KBinsDiscretizer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1413 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1428 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : KBinsDiscretizer) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -3646,7 +3720,7 @@ structure Params where
   nKnots : Arg := .unset
   /-- Polynomial degree of the splines, from 0 to 7 (``ValueError`` otherwise). Default: `3`. -/
   degree : Arg := .unset
-  /-- ``'uniform'`` spaces the knots evenly over the training range, ``'quantile'`` places them at numpy's linear percentiles, and an array gives them explicitly (sorted, without duplicates). One of: "uniform", "quantile". Default: `"uniform"`. -/
+  /-- ``'uniform'`` spaces the knots evenly over the training range, ``'quantile'`` places them at numpy's linear percentiles, and an array gives them explicitly (sorted, without duplicates). Default: `"uniform"`. -/
   knots : Arg := .unset
   /-- Behavior outside the knot range. One of: "constant", "continue", "linear", "periodic", "error". Default: `"constant"`. -/
   extrapolation : Arg := .unset
@@ -3663,7 +3737,7 @@ structure Params where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_knots", p.nKnots), ("degree", p.degree), ("knots", p.knots), ("extrapolation", p.extrapolation), ("include_bias", p.includeBias), ("order", p.order), ("handle_missing", p.handleMissing), ("sparse_output", p.sparseOutput), ("device", p.device)]
+  #[("n_knots", p.nKnots), ("degree", p.degree), ("knots", Runtime.asTree p.knots), ("extrapolation", p.extrapolation), ("include_bias", p.includeBias), ("order", p.order), ("handle_missing", p.handleMissing), ("sparse_output", p.sparseOutput), ("device", p.device)]
 
 /-- A new `SplineTransformer` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO SplineTransformer := do
@@ -3671,19 +3745,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO SplineTransformer := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : SplineTransformer) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1414 "fit" (Option.some X) Option.none sampleWeight kwargs
+  let _ ← Runtime.call m.model 1429 "fit" (Option.some X) Option.none sampleWeight kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : SplineTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1415 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1430 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : SplineTransformer) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1416 "fit_transform" (Option.some X) Option.none sampleWeight kwargs
+  Runtime.call m.model 1431 "fit_transform" (Option.some X) Option.none sampleWeight kwargs
 
 /-- Python's `SplineTransformer.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : SplineTransformer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1417 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1432 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : SplineTransformer) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -3743,7 +3817,7 @@ namespace OrdinalEncoder
 
 /-- The parameters of `OrdinalEncoder` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- ``'auto'`` takes the categories from the training data. One of: "auto". Default: `"auto"`. -/
+  /-- ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric). Default: `"auto"`. -/
   categories : Arg := .unset
   /-- Accepted for scikit-learn compatibility; the output is always float32. Default: `none`. -/
   dtype : Arg := .unset
@@ -3762,7 +3836,7 @@ structure Params where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("categories", p.categories), ("dtype", p.dtype), ("handle_unknown", p.handleUnknown), ("unknown_value", p.unknownValue), ("encoded_missing_value", p.encodedMissingValue), ("min_frequency", p.minFrequency), ("max_categories", p.maxCategories), ("device", p.device)]
+  #[("categories", Runtime.asTree p.categories), ("dtype", p.dtype), ("handle_unknown", p.handleUnknown), ("unknown_value", p.unknownValue), ("encoded_missing_value", p.encodedMissingValue), ("min_frequency", p.minFrequency), ("max_categories", p.maxCategories), ("device", p.device)]
 
 /-- A new `OrdinalEncoder` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO OrdinalEncoder := do
@@ -3770,23 +3844,23 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO OrdinalEncoder := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : OrdinalEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1418 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1433 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : OrdinalEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1419 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1434 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : OrdinalEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1420 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1435 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : OrdinalEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1421 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1436 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `OrdinalEncoder.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : OrdinalEncoder) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1422 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1437 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : OrdinalEncoder) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -3843,9 +3917,9 @@ namespace OneHotEncoder
 
 /-- The parameters of `OneHotEncoder` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- ``'auto'`` takes the categories from the training data. One of: "auto". Default: `"auto"`. -/
+  /-- ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric). Default: `"auto"`. -/
   categories : Arg := .unset
-  /-- Category to leave out of each block: none, the first, the first of two-category columns only, or one given category per column. One of: "first", "if_binary". Default: `none`. -/
+  /-- Category to leave out of each block: none, the first, the first of two-category columns only, or one given category per column. Default: `none`. -/
   drop : Arg := .unset
   /-- Accepted for scikit-learn compatibility; the output is always dense. Default: `true`. -/
   sparseOutput : Arg := .unset
@@ -3864,7 +3938,7 @@ structure Params where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("categories", p.categories), ("drop", p.drop), ("sparse_output", p.sparseOutput), ("dtype", p.dtype), ("handle_unknown", p.handleUnknown), ("min_frequency", p.minFrequency), ("max_categories", p.maxCategories), ("feature_name_combiner", p.featureNameCombiner), ("device", p.device)]
+  #[("categories", Runtime.asTree p.categories), ("drop", Runtime.asTree p.drop), ("sparse_output", p.sparseOutput), ("dtype", p.dtype), ("handle_unknown", p.handleUnknown), ("min_frequency", p.minFrequency), ("max_categories", p.maxCategories), ("feature_name_combiner", p.featureNameCombiner), ("device", p.device)]
 
 /-- A new `OneHotEncoder` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO OneHotEncoder := do
@@ -3872,23 +3946,23 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO OneHotEncoder := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : OneHotEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1423 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1438 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : OneHotEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1424 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1439 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : OneHotEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1425 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1440 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : OneHotEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1426 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1441 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `OneHotEncoder.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : OneHotEncoder) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1427 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1442 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : OneHotEncoder) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -3948,7 +4022,7 @@ namespace TargetEncoder
 
 /-- The parameters of `TargetEncoder` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- ``'auto'`` takes the categories from the training data. One of: "auto". Default: `"auto"`. -/
+  /-- ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric). Default: `"auto"`. -/
   categories : Arg := .unset
   /-- Type of the target; ``'auto'`` infers it from ``y``. One of: "auto", "binary", "continuous", "multiclass". Default: `"auto"`. -/
   targetType : Arg := .unset
@@ -3965,7 +4039,7 @@ structure Params where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("categories", p.categories), ("target_type", p.targetType), ("smooth", p.smooth), ("cv", p.cv), ("shuffle", p.shuffle), ("random_state", p.randomState), ("device", p.device)]
+  #[("categories", Runtime.asTree p.categories), ("target_type", p.targetType), ("smooth", p.smooth), ("cv", p.cv), ("shuffle", p.shuffle), ("random_state", p.randomState), ("device", p.device)]
 
 /-- A new `TargetEncoder` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO TargetEncoder := do
@@ -3973,19 +4047,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO TargetEncoder := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : TargetEncoder) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1428 "fit" (Option.some X) (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 1443 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : TargetEncoder) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1429 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1444 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : TargetEncoder) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1430 "fit_transform" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 1445 "fit_transform" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- Python's `TargetEncoder.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : TargetEncoder) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1431 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1446 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : TargetEncoder) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -4069,19 +4143,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Log1pTransformer := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : Log1pTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1432 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1447 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : Log1pTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1433 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1448 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : Log1pTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1434 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1449 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `Log1pTransformer.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : Log1pTransformer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1435 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1450 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : Log1pTransformer) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -4150,23 +4224,23 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ArcsinhTransformer := d
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : ArcsinhTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1436 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1451 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : ArcsinhTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1437 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1452 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : ArcsinhTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1438 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1453 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : ArcsinhTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1439 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1454 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `ArcsinhTransformer.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : ArcsinhTransformer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1440 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1455 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : ArcsinhTransformer) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -4241,19 +4315,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO TotalCountNormalizer :=
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : TotalCountNormalizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1441 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1456 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : TotalCountNormalizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1442 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1457 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : TotalCountNormalizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1443 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1458 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `TotalCountNormalizer.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : TotalCountNormalizer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1444 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1459 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : TotalCountNormalizer) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -4330,19 +4404,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ClippedStandardScaler :
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : ClippedStandardScaler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1445 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1460 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : ClippedStandardScaler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1446 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1461 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : ClippedStandardScaler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1447 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1462 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `ClippedStandardScaler.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : ClippedStandardScaler) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1448 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1463 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : ClippedStandardScaler) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -4424,19 +4498,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO RegressOut := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : RegressOut) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1449 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 1464 "fit" (Option.some X) y Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : RegressOut) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1450 "transform" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 1465 "transform" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : RegressOut) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1451 "fit_transform" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 1466 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- Python's `RegressOut.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : RegressOut) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1452 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1467 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : RegressOut) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -4534,19 +4608,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO HighlyVariableGenes := 
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : HighlyVariableGenes) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1453 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 1468 "fit" (Option.some X) y Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : HighlyVariableGenes) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1454 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1469 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : HighlyVariableGenes) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1455 "fit_transform" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 1470 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- Python's `HighlyVariableGenes.get_feature_names_out`: the core runs it and returns its output. -/
 def getFeatureNamesOut (m : HighlyVariableGenes) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1456 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 1471 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : HighlyVariableGenes) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -4640,15 +4714,15 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LabelEncoder := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LabelEncoder) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1457 "fit" Option.none (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 1472 "fit" Option.none (Option.some y) Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : LabelEncoder) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1458 "transform" Option.none (Option.some y) Option.none kwargs
+  Runtime.call m.model 1473 "transform" Option.none (Option.some y) Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : LabelEncoder) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1459 "fit_transform" Option.none (Option.some y) Option.none kwargs
+  Runtime.call m.model 1474 "fit_transform" Option.none (Option.some y) Option.none kwargs
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : LabelEncoder) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -4721,19 +4795,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LabelBinarizer := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LabelBinarizer) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1460 "fit" Option.none (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 1475 "fit" Option.none (Option.some y) Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : LabelBinarizer) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1461 "transform" Option.none (Option.some y) Option.none kwargs
+  Runtime.call m.model 1476 "transform" Option.none (Option.some y) Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : LabelBinarizer) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1462 "fit_transform" Option.none (Option.some y) Option.none kwargs
+  Runtime.call m.model 1477 "fit_transform" Option.none (Option.some y) Option.none kwargs
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : LabelBinarizer) (X : NDArray) (threshold : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1463 "inverse_transform" (Option.some X) Option.none Option.none (Runtime.given #[("threshold", threshold)] kwargs)
+  Runtime.call m.model 1478 "inverse_transform" (Option.some X) Option.none Option.none (Runtime.given #[("threshold", threshold)] kwargs)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : LabelBinarizer) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -4741,7 +4815,7 @@ def numericMode_ (m : LabelBinarizer) : IO Value := Runtime.attr m.model "numeri
 /-- Class labels. (Python's `classes_`, shape [k].) -/
 def classes_ (m : LabelBinarizer) : IO Value := Runtime.attr m.model "classes_" 0
 
-/-- ``'binary'`` for at most two classes, else ``'multiclass'``. (Python's `y_type_`, shape scalar.) -/
+/-- ``'binary'`` for at most two classes, ``'multiclass'`` for more, ``'multilabel-indicator'`` for a 2-D indicator y. (Python's `y_type_`, shape scalar.) -/
 def yType_ (m : LabelBinarizer) : IO Value := Runtime.attr m.model "y_type_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
@@ -4807,19 +4881,19 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO MultiLabelBinarizer := 
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : MultiLabelBinarizer) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1464 "fit" (Option.some X) (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 1479 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The rows of `X` transformed by the fitted model. -/
 def transform (m : MultiLabelBinarizer) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1465 "transform" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 1480 "transform" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : MultiLabelBinarizer) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1466 "fit_transform" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 1481 "fit_transform" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- Map transformed rows back to the original space. -/
 def inverseTransform (m : MultiLabelBinarizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1467 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1482 "inverse_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : MultiLabelBinarizer) : IO Value := Runtime.attr m.model "numeric_mode_" 0

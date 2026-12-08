@@ -14,7 +14,7 @@ classdef RandomizedSearchCV < mojolearn.Model
 %     cv: As in GridSearchCV (int|None|estimator, default null).
 %     verbose: Accepted for compatibility; nothing is printed (int, default 0).
 %     pre_dispatch: Accepted for compatibility; not used (str|int, default "2*n_jobs").
-%     random_state: Seed for the sampling (Mojolearn's counter-based generator); None draws a fresh seed at each fit (int|None, default null).
+%     random_state: Seed for the sampling (Mojolearn's counter-based generator); None uses a fixed seed (0), so an unseeded search samples the same candidates every run (the cv splitter keeps its own seed rule) (int|None, default null).
 %     error_score: As in GridSearchCV (str|float, default NaN).
 %     return_train_score: As in GridSearchCV (bool, default false).
 %     device: As in GridSearchCV (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

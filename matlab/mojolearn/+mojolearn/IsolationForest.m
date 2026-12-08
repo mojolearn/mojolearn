@@ -25,7 +25,7 @@ classdef IsolationForest < mojolearn.Model
 
     properties (Dependent)
         offset_  % Shift used by `decision_function`: -0.5 for contamination='auto', otherwise the 100 * contamination percentile of the training scores.
-        max_samples_  % The resolved per-tree subsample size.
+        max_samples_  % The resolved per-tree subsample size (an int, as origin/main's max_samples_).
         n_features_in_  % Number of features seen in `fit`.
         fit_loop_  % The number of trees the last fit's loop built and the time in milliseconds the loop took.
     end

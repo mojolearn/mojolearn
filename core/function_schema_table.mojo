@@ -50,7 +50,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 541
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 809197341032319730
+comptime FUNCTION_SCHEMA_HASH = 975840742493084285
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -761,6 +761,8 @@ comptime SCHEMA_TEXT_FNASTROQUATERNIONMULTIPLY_DEVICE_KIND5: StaticString = "Typ
 comptime SCHEMA_TEXT_FNASTROQUATERNIONMULTIPLY_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROQUATERNIONMULTIPLY_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROQUATERNIONMULTIPLY_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_QUATERNION_MULTIPLY_P_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_QUATERNION_MULTIPLY_Q_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROQUATERNIONROTATE_INVERSE_KIND3: StaticString = "TypeError: mojolearn.astro.quaternion_rotate: inverse must be True or False, got str"
 comptime SCHEMA_TEXT_FNASTROQUATERNIONROTATE_INVERSE_KIND4: StaticString = "TypeError: mojolearn.astro.quaternion_rotate: inverse must be True or False, got NoneType"
 comptime SCHEMA_TEXT_FNASTROQUATERNIONROTATE_INVERSE_KIND5: StaticString = "TypeError: {estimator}: inverse takes bool, not a tuple of numbers; got {repr}"
@@ -785,6 +787,8 @@ comptime SCHEMA_TEXT_FNASTROQUATERNIONROTATE_DEVICE_KIND5: StaticString = "TypeE
 comptime SCHEMA_TEXT_FNASTROQUATERNIONROTATE_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROQUATERNIONROTATE_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROQUATERNIONROTATE_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_QUATERNION_ROTATE_Q_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_QUATERNION_ROTATE_VECTORS_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROQUATERNIONSLERP_SCALAR_FIRST_KIND3: StaticString = "TypeError: mojolearn.astro.quaternion_slerp: scalar_first must be True or False, got str"
 comptime SCHEMA_TEXT_FNASTROQUATERNIONSLERP_SCALAR_FIRST_KIND4: StaticString = "TypeError: mojolearn.astro.quaternion_slerp: scalar_first must be True or False, got NoneType"
 comptime SCHEMA_TEXT_FNASTROQUATERNIONSLERP_SCALAR_FIRST_KIND5: StaticString = "TypeError: {estimator}: scalar_first takes bool, not a tuple of numbers; got {repr}"
@@ -804,6 +808,9 @@ comptime SCHEMA_TEXT_FNASTROQUATERNIONSLERP_DEVICE_KIND5: StaticString = "TypeEr
 comptime SCHEMA_TEXT_FNASTROQUATERNIONSLERP_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROQUATERNIONSLERP_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROQUATERNIONSLERP_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_QUATERNION_SLERP_Q0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_QUATERNION_SLERP_Q1_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_QUATERNION_SLERP_T_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROQUATERNIONTOMATRIX_SCALAR_FIRST_KIND3: StaticString = "TypeError: mojolearn.astro.quaternion_to_matrix: scalar_first must be True or False, got str"
 comptime SCHEMA_TEXT_FNASTROQUATERNIONTOMATRIX_SCALAR_FIRST_KIND4: StaticString = "TypeError: mojolearn.astro.quaternion_to_matrix: scalar_first must be True or False, got NoneType"
 comptime SCHEMA_TEXT_FNASTROQUATERNIONTOMATRIX_SCALAR_FIRST_KIND5: StaticString = "TypeError: {estimator}: scalar_first takes bool, not a tuple of numbers; got {repr}"
@@ -823,6 +830,7 @@ comptime SCHEMA_TEXT_FNASTROQUATERNIONTOMATRIX_DEVICE_KIND5: StaticString = "Typ
 comptime SCHEMA_TEXT_FNASTROQUATERNIONTOMATRIX_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROQUATERNIONTOMATRIX_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROQUATERNIONTOMATRIX_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_QUATERNION_TO_MATRIX_Q_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROMATRIXTOQUATERNION_SCALAR_FIRST_KIND3: StaticString = "TypeError: mojolearn.astro.matrix_to_quaternion: scalar_first must be True or False, got str"
 comptime SCHEMA_TEXT_FNASTROMATRIXTOQUATERNION_SCALAR_FIRST_KIND4: StaticString = "TypeError: mojolearn.astro.matrix_to_quaternion: scalar_first must be True or False, got NoneType"
 comptime SCHEMA_TEXT_FNASTROMATRIXTOQUATERNION_SCALAR_FIRST_KIND5: StaticString = "TypeError: {estimator}: scalar_first takes bool, not a tuple of numbers; got {repr}"
@@ -842,6 +850,7 @@ comptime SCHEMA_TEXT_FNASTROMATRIXTOQUATERNION_DEVICE_KIND5: StaticString = "Typ
 comptime SCHEMA_TEXT_FNASTROMATRIXTOQUATERNION_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROMATRIXTOQUATERNION_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROMATRIXTOQUATERNION_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_MATRIX_TO_QUATERNION_MATRIX_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROQUATERNIONTOEULER_SEQ_KIND0: StaticString = "TypeError: mojolearn.astro.quaternion_to_euler: seq must be a string, got int"
 comptime SCHEMA_TEXT_FNASTROQUATERNIONTOEULER_SEQ_KIND1: StaticString = "TypeError: mojolearn.astro.quaternion_to_euler: seq must be a string, got float"
 comptime SCHEMA_TEXT_FNASTROQUATERNIONTOEULER_SEQ_KIND2: StaticString = "TypeError: mojolearn.astro.quaternion_to_euler: seq must be a string, got bool"
@@ -873,6 +882,7 @@ comptime SCHEMA_TEXT_FNASTROQUATERNIONTOEULER_DEVICE_KIND5: StaticString = "Type
 comptime SCHEMA_TEXT_FNASTROQUATERNIONTOEULER_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROQUATERNIONTOEULER_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROQUATERNIONTOEULER_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_QUATERNION_TO_EULER_Q_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROEULERTOQUATERNION_SEQ_KIND0: StaticString = "TypeError: mojolearn.astro.euler_to_quaternion: seq must be a string, got int"
 comptime SCHEMA_TEXT_FNASTROEULERTOQUATERNION_SEQ_KIND1: StaticString = "TypeError: mojolearn.astro.euler_to_quaternion: seq must be a string, got float"
 comptime SCHEMA_TEXT_FNASTROEULERTOQUATERNION_SEQ_KIND2: StaticString = "TypeError: mojolearn.astro.euler_to_quaternion: seq must be a string, got bool"
@@ -904,6 +914,7 @@ comptime SCHEMA_TEXT_FNASTROEULERTOQUATERNION_DEVICE_KIND5: StaticString = "Type
 comptime SCHEMA_TEXT_FNASTROEULERTOQUATERNION_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROEULERTOQUATERNION_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROEULERTOQUATERNION_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_EULER_TO_QUATERNION_ANGLES_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROGEODETIC2ECEF_ELL_KIND0: StaticString = "NotImplementedError: mojolearn.astro.geodetic2ecef: only the WGS-84 ellipsoid is supported; pass ell=None"
 comptime SCHEMA_TEXT_FNASTROGEODETIC2ECEF_ELL_KIND1: StaticString = "NotImplementedError: mojolearn.astro.geodetic2ecef: only the WGS-84 ellipsoid is supported; pass ell=None"
 comptime SCHEMA_TEXT_FNASTROGEODETIC2ECEF_ELL_KIND2: StaticString = "NotImplementedError: mojolearn.astro.geodetic2ecef: only the WGS-84 ellipsoid is supported; pass ell=None"
@@ -930,6 +941,9 @@ comptime SCHEMA_TEXT_FNASTROGEODETIC2ECEF_DEVICE_KIND5: StaticString = "TypeErro
 comptime SCHEMA_TEXT_FNASTROGEODETIC2ECEF_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROGEODETIC2ECEF_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROGEODETIC2ECEF_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_GEODETIC2ECEF_LAT_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_GEODETIC2ECEF_LON_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_GEODETIC2ECEF_ALT_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROECEF2GEODETIC_ELL_KIND0: StaticString = "NotImplementedError: mojolearn.astro.ecef2geodetic: only the WGS-84 ellipsoid is supported; pass ell=None"
 comptime SCHEMA_TEXT_FNASTROECEF2GEODETIC_ELL_KIND1: StaticString = "NotImplementedError: mojolearn.astro.ecef2geodetic: only the WGS-84 ellipsoid is supported; pass ell=None"
 comptime SCHEMA_TEXT_FNASTROECEF2GEODETIC_ELL_KIND2: StaticString = "NotImplementedError: mojolearn.astro.ecef2geodetic: only the WGS-84 ellipsoid is supported; pass ell=None"
@@ -956,6 +970,9 @@ comptime SCHEMA_TEXT_FNASTROECEF2GEODETIC_DEVICE_KIND5: StaticString = "TypeErro
 comptime SCHEMA_TEXT_FNASTROECEF2GEODETIC_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROECEF2GEODETIC_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROECEF2GEODETIC_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_ECEF2GEODETIC_X_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ECEF2GEODETIC_Y_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ECEF2GEODETIC_Z_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROECEF2ENU_ELL_KIND0: StaticString = "NotImplementedError: mojolearn.astro.ecef2enu: only the WGS-84 ellipsoid is supported; pass ell=None"
 comptime SCHEMA_TEXT_FNASTROECEF2ENU_ELL_KIND1: StaticString = "NotImplementedError: mojolearn.astro.ecef2enu: only the WGS-84 ellipsoid is supported; pass ell=None"
 comptime SCHEMA_TEXT_FNASTROECEF2ENU_ELL_KIND2: StaticString = "NotImplementedError: mojolearn.astro.ecef2enu: only the WGS-84 ellipsoid is supported; pass ell=None"
@@ -982,6 +999,12 @@ comptime SCHEMA_TEXT_FNASTROECEF2ENU_DEVICE_KIND5: StaticString = "TypeError: {e
 comptime SCHEMA_TEXT_FNASTROECEF2ENU_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROECEF2ENU_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROECEF2ENU_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_X_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_Y_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_Z_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_LAT0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_LON0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_H0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROECEF2NED_ELL_KIND0: StaticString = "NotImplementedError: mojolearn.astro.ecef2ned: only the WGS-84 ellipsoid is supported; pass ell=None"
 comptime SCHEMA_TEXT_FNASTROECEF2NED_ELL_KIND1: StaticString = "NotImplementedError: mojolearn.astro.ecef2ned: only the WGS-84 ellipsoid is supported; pass ell=None"
 comptime SCHEMA_TEXT_FNASTROECEF2NED_ELL_KIND2: StaticString = "NotImplementedError: mojolearn.astro.ecef2ned: only the WGS-84 ellipsoid is supported; pass ell=None"
@@ -1008,6 +1031,12 @@ comptime SCHEMA_TEXT_FNASTROECEF2NED_DEVICE_KIND5: StaticString = "TypeError: {e
 comptime SCHEMA_TEXT_FNASTROECEF2NED_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROECEF2NED_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROECEF2NED_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_ECEF2NED_X_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ECEF2NED_Y_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ECEF2NED_Z_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ECEF2NED_LAT0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ECEF2NED_LON0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ECEF2NED_H0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROGEODETIC2ENU_ELL_KIND0: StaticString = "NotImplementedError: mojolearn.astro.geodetic2enu: only the WGS-84 ellipsoid is supported; pass ell=None"
 comptime SCHEMA_TEXT_FNASTROGEODETIC2ENU_ELL_KIND1: StaticString = "NotImplementedError: mojolearn.astro.geodetic2enu: only the WGS-84 ellipsoid is supported; pass ell=None"
 comptime SCHEMA_TEXT_FNASTROGEODETIC2ENU_ELL_KIND2: StaticString = "NotImplementedError: mojolearn.astro.geodetic2enu: only the WGS-84 ellipsoid is supported; pass ell=None"
@@ -1034,6 +1063,12 @@ comptime SCHEMA_TEXT_FNASTROGEODETIC2ENU_DEVICE_KIND5: StaticString = "TypeError
 comptime SCHEMA_TEXT_FNASTROGEODETIC2ENU_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROGEODETIC2ENU_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROGEODETIC2ENU_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_LAT_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_LON_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_H_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_LAT0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_LON0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_H0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROGEODETIC2NED_ELL_KIND0: StaticString = "NotImplementedError: mojolearn.astro.geodetic2ned: only the WGS-84 ellipsoid is supported; pass ell=None"
 comptime SCHEMA_TEXT_FNASTROGEODETIC2NED_ELL_KIND1: StaticString = "NotImplementedError: mojolearn.astro.geodetic2ned: only the WGS-84 ellipsoid is supported; pass ell=None"
 comptime SCHEMA_TEXT_FNASTROGEODETIC2NED_ELL_KIND2: StaticString = "NotImplementedError: mojolearn.astro.geodetic2ned: only the WGS-84 ellipsoid is supported; pass ell=None"
@@ -1060,6 +1095,12 @@ comptime SCHEMA_TEXT_FNASTROGEODETIC2NED_DEVICE_KIND5: StaticString = "TypeError
 comptime SCHEMA_TEXT_FNASTROGEODETIC2NED_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROGEODETIC2NED_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROGEODETIC2NED_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_LAT_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_LON_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_H_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_LAT0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_LON0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_H0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROENU2ECEF_ELL_KIND0: StaticString = "NotImplementedError: mojolearn.astro.enu2ecef: only the WGS-84 ellipsoid is supported; pass ell=None"
 comptime SCHEMA_TEXT_FNASTROENU2ECEF_ELL_KIND1: StaticString = "NotImplementedError: mojolearn.astro.enu2ecef: only the WGS-84 ellipsoid is supported; pass ell=None"
 comptime SCHEMA_TEXT_FNASTROENU2ECEF_ELL_KIND2: StaticString = "NotImplementedError: mojolearn.astro.enu2ecef: only the WGS-84 ellipsoid is supported; pass ell=None"
@@ -1086,6 +1127,12 @@ comptime SCHEMA_TEXT_FNASTROENU2ECEF_DEVICE_KIND5: StaticString = "TypeError: {e
 comptime SCHEMA_TEXT_FNASTROENU2ECEF_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROENU2ECEF_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROENU2ECEF_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_E1_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_N1_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_U1_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_LAT0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_LON0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_H0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTRONED2ECEF_ELL_KIND0: StaticString = "NotImplementedError: mojolearn.astro.ned2ecef: only the WGS-84 ellipsoid is supported; pass ell=None"
 comptime SCHEMA_TEXT_FNASTRONED2ECEF_ELL_KIND1: StaticString = "NotImplementedError: mojolearn.astro.ned2ecef: only the WGS-84 ellipsoid is supported; pass ell=None"
 comptime SCHEMA_TEXT_FNASTRONED2ECEF_ELL_KIND2: StaticString = "NotImplementedError: mojolearn.astro.ned2ecef: only the WGS-84 ellipsoid is supported; pass ell=None"
@@ -1112,6 +1159,12 @@ comptime SCHEMA_TEXT_FNASTRONED2ECEF_DEVICE_KIND5: StaticString = "TypeError: {e
 comptime SCHEMA_TEXT_FNASTRONED2ECEF_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTRONED2ECEF_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTRONED2ECEF_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_NED2ECEF_N_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_NED2ECEF_E_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_NED2ECEF_D_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_NED2ECEF_LAT0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_NED2ECEF_LON0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_NED2ECEF_H0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROENU2GEODETIC_ELL_KIND0: StaticString = "NotImplementedError: mojolearn.astro.enu2geodetic: only the WGS-84 ellipsoid is supported; pass ell=None"
 comptime SCHEMA_TEXT_FNASTROENU2GEODETIC_ELL_KIND1: StaticString = "NotImplementedError: mojolearn.astro.enu2geodetic: only the WGS-84 ellipsoid is supported; pass ell=None"
 comptime SCHEMA_TEXT_FNASTROENU2GEODETIC_ELL_KIND2: StaticString = "NotImplementedError: mojolearn.astro.enu2geodetic: only the WGS-84 ellipsoid is supported; pass ell=None"
@@ -1138,6 +1191,12 @@ comptime SCHEMA_TEXT_FNASTROENU2GEODETIC_DEVICE_KIND5: StaticString = "TypeError
 comptime SCHEMA_TEXT_FNASTROENU2GEODETIC_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROENU2GEODETIC_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROENU2GEODETIC_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_E_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_N_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_U_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_LAT0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_LON0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_H0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTRONED2GEODETIC_ELL_KIND0: StaticString = "NotImplementedError: mojolearn.astro.ned2geodetic: only the WGS-84 ellipsoid is supported; pass ell=None"
 comptime SCHEMA_TEXT_FNASTRONED2GEODETIC_ELL_KIND1: StaticString = "NotImplementedError: mojolearn.astro.ned2geodetic: only the WGS-84 ellipsoid is supported; pass ell=None"
 comptime SCHEMA_TEXT_FNASTRONED2GEODETIC_ELL_KIND2: StaticString = "NotImplementedError: mojolearn.astro.ned2geodetic: only the WGS-84 ellipsoid is supported; pass ell=None"
@@ -1164,6 +1223,12 @@ comptime SCHEMA_TEXT_FNASTRONED2GEODETIC_DEVICE_KIND5: StaticString = "TypeError
 comptime SCHEMA_TEXT_FNASTRONED2GEODETIC_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTRONED2GEODETIC_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTRONED2GEODETIC_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_N_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_E_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_D_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_LAT0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_LON0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_H0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROECITOECEF_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNASTROECITOECEF_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNASTROECITOECEF_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -1178,6 +1243,10 @@ comptime SCHEMA_TEXT_FNASTROECITOECEF_DEVICE_KIND5: StaticString = "TypeError: {
 comptime SCHEMA_TEXT_FNASTROECITOECEF_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROECITOECEF_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROECITOECEF_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_ECI_TO_ECEF_X_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ECI_TO_ECEF_Y_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ECI_TO_ECEF_Z_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ECI_TO_ECEF_ERA_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROECEFTOECI_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNASTROECEFTOECI_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNASTROECEFTOECI_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -1192,6 +1261,10 @@ comptime SCHEMA_TEXT_FNASTROECEFTOECI_DEVICE_KIND5: StaticString = "TypeError: {
 comptime SCHEMA_TEXT_FNASTROECEFTOECI_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROECEFTOECI_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROECEFTOECI_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_ECEF_TO_ECI_X_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ECEF_TO_ECI_Y_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ECEF_TO_ECI_Z_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_ECEF_TO_ECI_ERA_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROEARTHROTATIONANGLE_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNASTROEARTHROTATIONANGLE_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNASTROEARTHROTATIONANGLE_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -1206,6 +1279,8 @@ comptime SCHEMA_TEXT_FNASTROEARTHROTATIONANGLE_DEVICE_KIND5: StaticString = "Typ
 comptime SCHEMA_TEXT_FNASTROEARTHROTATIONANGLE_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROEARTHROTATIONANGLE_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROEARTHROTATIONANGLE_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_EARTH_ROTATION_ANGLE_JD_DAY_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_EARTH_ROTATION_ANGLE_JD_FRACTION_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROHAVERSINEDISTANCE_RADIUS_KIND2: StaticString = "TypeError: mojolearn.astro.haversine_distance: radius must be a real number, got bool"
 comptime SCHEMA_TEXT_FNASTROHAVERSINEDISTANCE_RADIUS_KIND3: StaticString = "TypeError: mojolearn.astro.haversine_distance: radius must be a real number, got str"
 comptime SCHEMA_TEXT_FNASTROHAVERSINEDISTANCE_RADIUS_KIND4: StaticString = "TypeError: mojolearn.astro.haversine_distance: radius must be a real number, got NoneType"
@@ -1231,6 +1306,10 @@ comptime SCHEMA_TEXT_FNASTROHAVERSINEDISTANCE_DEVICE_KIND5: StaticString = "Type
 comptime SCHEMA_TEXT_FNASTROHAVERSINEDISTANCE_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROHAVERSINEDISTANCE_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROHAVERSINEDISTANCE_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_HAVERSINE_DISTANCE_LAT1_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_HAVERSINE_DISTANCE_LON1_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_HAVERSINE_DISTANCE_LAT2_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_HAVERSINE_DISTANCE_LON2_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROVINCENTYINVERSE_DEG_KIND3: StaticString = "TypeError: mojolearn.astro.vincenty_inverse: deg must be True or False, got str"
 comptime SCHEMA_TEXT_FNASTROVINCENTYINVERSE_DEG_KIND4: StaticString = "TypeError: mojolearn.astro.vincenty_inverse: deg must be True or False, got NoneType"
 comptime SCHEMA_TEXT_FNASTROVINCENTYINVERSE_DEG_KIND5: StaticString = "TypeError: {estimator}: deg takes bool, not a tuple of numbers; got {repr}"
@@ -1263,6 +1342,10 @@ comptime SCHEMA_TEXT_FNASTROVINCENTYINVERSE_DEVICE_KIND5: StaticString = "TypeEr
 comptime SCHEMA_TEXT_FNASTROVINCENTYINVERSE_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROVINCENTYINVERSE_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROVINCENTYINVERSE_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_VINCENTY_INVERSE_LAT1_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_VINCENTY_INVERSE_LON1_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_VINCENTY_INVERSE_LAT2_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_VINCENTY_INVERSE_LON2_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROVINCENTYDIRECT_DEG_KIND3: StaticString = "TypeError: mojolearn.astro.vincenty_direct: deg must be True or False, got str"
 comptime SCHEMA_TEXT_FNASTROVINCENTYDIRECT_DEG_KIND4: StaticString = "TypeError: mojolearn.astro.vincenty_direct: deg must be True or False, got NoneType"
 comptime SCHEMA_TEXT_FNASTROVINCENTYDIRECT_DEG_KIND5: StaticString = "TypeError: {estimator}: deg takes bool, not a tuple of numbers; got {repr}"
@@ -1295,6 +1378,10 @@ comptime SCHEMA_TEXT_FNASTROVINCENTYDIRECT_DEVICE_KIND5: StaticString = "TypeErr
 comptime SCHEMA_TEXT_FNASTROVINCENTYDIRECT_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROVINCENTYDIRECT_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROVINCENTYDIRECT_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_VINCENTY_DIRECT_LAT1_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_VINCENTY_DIRECT_LON1_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_VINCENTY_DIRECT_AZIMUTH1_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_VINCENTY_DIRECT_DISTANCE_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROKEPLERTOSTATE_MU_KIND2: StaticString = "TypeError: mojolearn.astro.kepler_to_state: mu must be a real number, got bool"
 comptime SCHEMA_TEXT_FNASTROKEPLERTOSTATE_MU_KIND3: StaticString = "TypeError: mojolearn.astro.kepler_to_state: mu must be a real number, got str"
 comptime SCHEMA_TEXT_FNASTROKEPLERTOSTATE_MU_KIND4: StaticString = "TypeError: mojolearn.astro.kepler_to_state: mu must be a real number, got NoneType"
@@ -1320,6 +1407,12 @@ comptime SCHEMA_TEXT_FNASTROKEPLERTOSTATE_DEVICE_KIND5: StaticString = "TypeErro
 comptime SCHEMA_TEXT_FNASTROKEPLERTOSTATE_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROKEPLERTOSTATE_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROKEPLERTOSTATE_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_A_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_ECC_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_INC_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_RAAN_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_ARGP_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_NU_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROSTATETOKEPLER_MU_KIND2: StaticString = "TypeError: mojolearn.astro.state_to_kepler: mu must be a real number, got bool"
 comptime SCHEMA_TEXT_FNASTROSTATETOKEPLER_MU_KIND3: StaticString = "TypeError: mojolearn.astro.state_to_kepler: mu must be a real number, got str"
 comptime SCHEMA_TEXT_FNASTROSTATETOKEPLER_MU_KIND4: StaticString = "TypeError: mojolearn.astro.state_to_kepler: mu must be a real number, got NoneType"
@@ -1345,6 +1438,8 @@ comptime SCHEMA_TEXT_FNASTROSTATETOKEPLER_DEVICE_KIND5: StaticString = "TypeErro
 comptime SCHEMA_TEXT_FNASTROSTATETOKEPLER_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROSTATETOKEPLER_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROSTATETOKEPLER_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_STATE_TO_KEPLER_R_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_STATE_TO_KEPLER_V_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROKEPLERPROPAGATE_MU_KIND2: StaticString = "TypeError: mojolearn.astro.kepler_propagate: mu must be a real number, got bool"
 comptime SCHEMA_TEXT_FNASTROKEPLERPROPAGATE_MU_KIND3: StaticString = "TypeError: mojolearn.astro.kepler_propagate: mu must be a real number, got str"
 comptime SCHEMA_TEXT_FNASTROKEPLERPROPAGATE_MU_KIND4: StaticString = "TypeError: mojolearn.astro.kepler_propagate: mu must be a real number, got NoneType"
@@ -1372,6 +1467,9 @@ comptime SCHEMA_TEXT_FNASTROKEPLERPROPAGATE_DEVICE_KIND5: StaticString = "TypeEr
 comptime SCHEMA_TEXT_FNASTROKEPLERPROPAGATE_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROKEPLERPROPAGATE_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROKEPLERPROPAGATE_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_KEPLER_PROPAGATE_R0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_KEPLER_PROPAGATE_V0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_KEPLER_PROPAGATE_T_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROPROPAGATEORBITS_METHOD_KIND0: StaticString = "TypeError: mojolearn.astro.propagate_orbits: method must be a string, got int"
 comptime SCHEMA_TEXT_FNASTROPROPAGATEORBITS_METHOD_KIND1: StaticString = "TypeError: mojolearn.astro.propagate_orbits: method must be a string, got float"
 comptime SCHEMA_TEXT_FNASTROPROPAGATEORBITS_METHOD_KIND2: StaticString = "TypeError: mojolearn.astro.propagate_orbits: method must be a string, got bool"
@@ -1489,6 +1587,9 @@ comptime SCHEMA_TEXT_FNASTROPROPAGATEORBITS_DEVICE_KIND5: StaticString = "TypeEr
 comptime SCHEMA_TEXT_FNASTROPROPAGATEORBITS_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROPROPAGATEORBITS_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROPROPAGATEORBITS_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_PROPAGATE_ORBITS_R0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_PROPAGATE_ORBITS_V0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_PROPAGATE_ORBITS_T_EVAL_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNASTROBALLISTICTRAJECTORY_METHOD_KIND0: StaticString = "TypeError: mojolearn.astro.ballistic_trajectory: method must be a string, got int"
 comptime SCHEMA_TEXT_FNASTROBALLISTICTRAJECTORY_METHOD_KIND1: StaticString = "TypeError: mojolearn.astro.ballistic_trajectory: method must be a string, got float"
 comptime SCHEMA_TEXT_FNASTROBALLISTICTRAJECTORY_METHOD_KIND2: StaticString = "TypeError: mojolearn.astro.ballistic_trajectory: method must be a string, got bool"
@@ -1581,6 +1682,9 @@ comptime SCHEMA_TEXT_FNASTROBALLISTICTRAJECTORY_DEVICE_KIND5: StaticString = "Ty
 comptime SCHEMA_TEXT_FNASTROBALLISTICTRAJECTORY_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNASTROBALLISTICTRAJECTORY_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNASTROBALLISTICTRAJECTORY_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_FN_ASTRO_BALLISTIC_TRAJECTORY_R0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_BALLISTIC_TRAJECTORY_V0_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
+comptime SCHEMA_TEXT_FN_ASTRO_BALLISTIC_TRAJECTORY_T_EVAL_DTYPE_TEXT: StaticString = "TypeError: mojolearn.astro.{fn}: {name} must be a numeric array"
 comptime SCHEMA_TEXT_FNBAYESRHAT_METHOD_KIND0: StaticString = "TypeError: mojolearn.bayes.rhat: method must be a string"
 comptime SCHEMA_TEXT_FNBAYESRHAT_METHOD_KIND1: StaticString = "TypeError: mojolearn.bayes.rhat: method must be a string"
 comptime SCHEMA_TEXT_FNBAYESRHAT_METHOD_KIND2: StaticString = "TypeError: mojolearn.bayes.rhat: method must be a string"
@@ -2315,7 +2419,7 @@ comptime SCHEMA_TEXT_FNCHEMMORGANFINGERPRINT_INCLUDE_REDUNDANT_ENVIRONMENTS_KIND
 comptime SCHEMA_TEXT_FNCHEMMORGANFINGERPRINT_INCLUDE_REDUNDANT_ENVIRONMENTS_KIND7: StaticString = "TypeError: {estimator}: include_redundant_environments takes bool or int, not a dict"
 comptime SCHEMA_TEXT_FNCHEMMORGANFINGERPRINT_INCLUDE_REDUNDANT_ENVIRONMENTS_LOW: StaticString = "TypeError: morgan_fingerprint: include_redundant_environments must be True or False"
 comptime SCHEMA_TEXT_FNCHEMMORGANFINGERPRINT_INCLUDE_REDUNDANT_ENVIRONMENTS_HIGH: StaticString = "TypeError: morgan_fingerprint: include_redundant_environments must be True or False"
-comptime SCHEMA_TEXT_FN_CHEM_MORGAN_FINGERPRINT_MOLECULES_DTYPE_TEXT: StaticString = "TypeError: morgan_fingerprint: molecules must be SMILES strings (a TEXT array); a molecular graph record (read_smiles) has no C form yet"
+comptime SCHEMA_TEXT_FN_CHEM_MORGAN_FINGERPRINT_MOLECULES_DTYPE_TEXT: StaticString = "TypeError: morgan_fingerprint: molecules must be SMILES strings (a TEXT array) or a molecular graph record (read_smiles) as its ten arrays"
 comptime SCHEMA_TEXT_FNCHEMPATHFINGERPRINT_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FNCHEMPATHFINGERPRINT_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FNCHEMPATHFINGERPRINT_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -2360,7 +2464,7 @@ comptime SCHEMA_TEXT_FNCHEMPATHFINGERPRINT_BRANCHED_PATHS_KIND6: StaticString = 
 comptime SCHEMA_TEXT_FNCHEMPATHFINGERPRINT_BRANCHED_PATHS_KIND7: StaticString = "TypeError: {estimator}: branched_paths takes bool or int, not a dict"
 comptime SCHEMA_TEXT_FNCHEMPATHFINGERPRINT_BRANCHED_PATHS_LOW: StaticString = "TypeError: path_fingerprint: branched_paths must be True or False"
 comptime SCHEMA_TEXT_FNCHEMPATHFINGERPRINT_BRANCHED_PATHS_HIGH: StaticString = "TypeError: path_fingerprint: branched_paths must be True or False"
-comptime SCHEMA_TEXT_FN_CHEM_PATH_FINGERPRINT_MOLECULES_DTYPE_TEXT: StaticString = "TypeError: path_fingerprint: molecules must be SMILES strings (a TEXT array); a molecular graph record (read_smiles) has no C form yet"
+comptime SCHEMA_TEXT_FN_CHEM_PATH_FINGERPRINT_MOLECULES_DTYPE_TEXT: StaticString = "TypeError: path_fingerprint: molecules must be SMILES strings (a TEXT array) or a molecular graph record (read_smiles) as its ten arrays"
 comptime SCHEMA_TEXT_FNCHEMMOLECULARDESCRIPTORS_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FNCHEMMOLECULARDESCRIPTORS_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FNCHEMMOLECULARDESCRIPTORS_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -2368,7 +2472,7 @@ comptime SCHEMA_TEXT_FNCHEMMOLECULARDESCRIPTORS_DEVICE_KIND5: StaticString = "Ty
 comptime SCHEMA_TEXT_FNCHEMMOLECULARDESCRIPTORS_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNCHEMMOLECULARDESCRIPTORS_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNCHEMMOLECULARDESCRIPTORS_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-comptime SCHEMA_TEXT_FN_CHEM_MOLECULAR_DESCRIPTORS_MOLECULES_DTYPE_TEXT: StaticString = "TypeError: molecular_descriptors: molecules must be SMILES strings (a TEXT array); a molecular graph record (read_smiles) has no C form yet"
+comptime SCHEMA_TEXT_FN_CHEM_MOLECULAR_DESCRIPTORS_MOLECULES_DTYPE_TEXT: StaticString = "TypeError: molecular_descriptors: molecules must be SMILES strings (a TEXT array) or a molecular graph record (read_smiles) as its ten arrays"
 comptime SCHEMA_TEXT_FNCHEMBUTINACLUSTERING_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FNCHEMBUTINACLUSTERING_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FNCHEMBUTINACLUSTERING_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -6854,14 +6958,8 @@ comptime SCHEMA_TEXT_FNMEDIMGCOMPOSEDISPLACEMENTFIELDS_DEVICE_KIND5: StaticStrin
 comptime SCHEMA_TEXT_FNMEDIMGCOMPOSEDISPLACEMENTFIELDS_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNMEDIMGCOMPOSEDISPLACEMENTFIELDS_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNMEDIMGCOMPOSEDISPLACEMENTFIELDS_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-comptime SCHEMA_TEXT_FNMETRICSR2SCORE_MULTIOUTPUT_KIND0: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSR2SCORE_MULTIOUTPUT_KIND1: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSR2SCORE_MULTIOUTPUT_KIND2: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSR2SCORE_MULTIOUTPUT_KIND5: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSR2SCORE_MULTIOUTPUT_KIND6: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSR2SCORE_MULTIOUTPUT_KIND7: StaticString = "TypeError: {estimator}: multioutput takes str or array or None, not a dict"
 comptime SCHEMA_TEXT_FNMETRICSR2SCORE_MULTIOUTPUT_FORM1ENUM: StaticString = "Allowed 'multioutput' string values are ('raw_values', 'uniform_average', 'variance_weighted'). You provided multioutput={repr}"
-comptime SCHEMA_TEXT_FNMETRICSR2SCORE_MULTIOUTPUT_FORM4: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSR2SCORE_FORCE_FINITE_KIND5: StaticString = "TypeError: {estimator}: force_finite takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_FNMETRICSR2SCORE_FORCE_FINITE_KIND6: StaticString = "TypeError: {estimator}: force_finite takes bool, not an array"
 comptime SCHEMA_TEXT_FNMETRICSR2SCORE_FORCE_FINITE_KIND7: StaticString = "TypeError: {estimator}: force_finite takes bool, not a dict"
@@ -6883,14 +6981,8 @@ comptime SCHEMA_TEXT_FN_METRICS_R2_SCORE_Y_TRUE_SHAPE_TEXT: StaticString = "mojo
 comptime SCHEMA_TEXT_FN_METRICS_R2_SCORE_Y_PRED_SHAPE_TEXT: StaticString = "mojolearn r2_score: y_pred must be a nonempty (n,) or (n, n_outputs) array"
 comptime SCHEMA_TEXT_FN_METRICS_R2_SCORE_SAMPLE_WEIGHT_SHAPE_TEXT: StaticString = "mojolearn r2_score: sample_weight must be 1-D, got shape {got_shape}"
 comptime SCHEMA_TEXT_FN_METRICS_R2_SCORE_SAMPLE_WEIGHT_MISMATCH: StaticString = "mojolearn r2_score: sample_weight has {got} entries for {expected} samples"
-comptime SCHEMA_TEXT_FNMETRICSMEANSQUAREDERROR_MULTIOUTPUT_KIND0: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEANSQUAREDERROR_MULTIOUTPUT_KIND1: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEANSQUAREDERROR_MULTIOUTPUT_KIND2: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEANSQUAREDERROR_MULTIOUTPUT_KIND5: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEANSQUAREDERROR_MULTIOUTPUT_KIND6: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSMEANSQUAREDERROR_MULTIOUTPUT_KIND7: StaticString = "TypeError: {estimator}: multioutput takes str or array or None, not a dict"
 comptime SCHEMA_TEXT_FNMETRICSMEANSQUAREDERROR_MULTIOUTPUT_FORM1ENUM: StaticString = "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput={repr}"
-comptime SCHEMA_TEXT_FNMETRICSMEANSQUAREDERROR_MULTIOUTPUT_FORM4: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSMEANSQUAREDERROR_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSMEANSQUAREDERROR_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSMEANSQUAREDERROR_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -6909,14 +7001,8 @@ comptime SCHEMA_TEXT_FN_METRICS_MEAN_SQUARED_ERROR_Y_TRUE_SHAPE_TEXT: StaticStri
 comptime SCHEMA_TEXT_FN_METRICS_MEAN_SQUARED_ERROR_Y_PRED_SHAPE_TEXT: StaticString = "mojolearn mean_squared_error: y_pred must be a nonempty (n,) or (n, n_outputs) array"
 comptime SCHEMA_TEXT_FN_METRICS_MEAN_SQUARED_ERROR_SAMPLE_WEIGHT_SHAPE_TEXT: StaticString = "mojolearn mean_squared_error: sample_weight must be 1-D, got shape {got_shape}"
 comptime SCHEMA_TEXT_FN_METRICS_MEAN_SQUARED_ERROR_SAMPLE_WEIGHT_MISMATCH: StaticString = "mojolearn mean_squared_error: sample_weight has {got} entries for {expected} samples"
-comptime SCHEMA_TEXT_FNMETRICSMEANABSOLUTEERROR_MULTIOUTPUT_KIND0: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEANABSOLUTEERROR_MULTIOUTPUT_KIND1: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEANABSOLUTEERROR_MULTIOUTPUT_KIND2: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEANABSOLUTEERROR_MULTIOUTPUT_KIND5: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEANABSOLUTEERROR_MULTIOUTPUT_KIND6: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSMEANABSOLUTEERROR_MULTIOUTPUT_KIND7: StaticString = "TypeError: {estimator}: multioutput takes str or array or None, not a dict"
 comptime SCHEMA_TEXT_FNMETRICSMEANABSOLUTEERROR_MULTIOUTPUT_FORM1ENUM: StaticString = "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput={repr}"
-comptime SCHEMA_TEXT_FNMETRICSMEANABSOLUTEERROR_MULTIOUTPUT_FORM4: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSMEANABSOLUTEERROR_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSMEANABSOLUTEERROR_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSMEANABSOLUTEERROR_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -6935,14 +7021,8 @@ comptime SCHEMA_TEXT_FN_METRICS_MEAN_ABSOLUTE_ERROR_Y_TRUE_SHAPE_TEXT: StaticStr
 comptime SCHEMA_TEXT_FN_METRICS_MEAN_ABSOLUTE_ERROR_Y_PRED_SHAPE_TEXT: StaticString = "mojolearn mean_absolute_error: y_pred must be a nonempty (n,) or (n, n_outputs) array"
 comptime SCHEMA_TEXT_FN_METRICS_MEAN_ABSOLUTE_ERROR_SAMPLE_WEIGHT_SHAPE_TEXT: StaticString = "mojolearn mean_absolute_error: sample_weight must be 1-D, got shape {got_shape}"
 comptime SCHEMA_TEXT_FN_METRICS_MEAN_ABSOLUTE_ERROR_SAMPLE_WEIGHT_MISMATCH: StaticString = "mojolearn mean_absolute_error: sample_weight has {got} entries for {expected} samples"
-comptime SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDERROR_MULTIOUTPUT_KIND0: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDERROR_MULTIOUTPUT_KIND1: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDERROR_MULTIOUTPUT_KIND2: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDERROR_MULTIOUTPUT_KIND5: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDERROR_MULTIOUTPUT_KIND6: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDERROR_MULTIOUTPUT_KIND7: StaticString = "TypeError: {estimator}: multioutput takes str or array or None, not a dict"
 comptime SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDERROR_MULTIOUTPUT_FORM1ENUM: StaticString = "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput={repr}"
-comptime SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDERROR_MULTIOUTPUT_FORM4: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDERROR_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDERROR_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDERROR_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -6961,14 +7041,8 @@ comptime SCHEMA_TEXT_FN_METRICS_ROOT_MEAN_SQUARED_ERROR_Y_TRUE_SHAPE_TEXT: Stati
 comptime SCHEMA_TEXT_FN_METRICS_ROOT_MEAN_SQUARED_ERROR_Y_PRED_SHAPE_TEXT: StaticString = "mojolearn root_mean_squared_error: y_pred must be a nonempty (n,) or (n, n_outputs) array"
 comptime SCHEMA_TEXT_FN_METRICS_ROOT_MEAN_SQUARED_ERROR_SAMPLE_WEIGHT_SHAPE_TEXT: StaticString = "mojolearn root_mean_squared_error: sample_weight must be 1-D, got shape {got_shape}"
 comptime SCHEMA_TEXT_FN_METRICS_ROOT_MEAN_SQUARED_ERROR_SAMPLE_WEIGHT_MISMATCH: StaticString = "mojolearn root_mean_squared_error: sample_weight has {got} entries for {expected} samples"
-comptime SCHEMA_TEXT_FNMETRICSMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND0: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND1: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND2: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND5: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND6: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND7: StaticString = "TypeError: {estimator}: multioutput takes str or array or None, not a dict"
 comptime SCHEMA_TEXT_FNMETRICSMEANSQUAREDLOGERROR_MULTIOUTPUT_FORM1ENUM: StaticString = "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput={repr}"
-comptime SCHEMA_TEXT_FNMETRICSMEANSQUAREDLOGERROR_MULTIOUTPUT_FORM2: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSMEANSQUAREDLOGERROR_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSMEANSQUAREDLOGERROR_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSMEANSQUAREDLOGERROR_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -6990,14 +7064,8 @@ comptime SCHEMA_TEXT_FN_METRICS_MEAN_SQUARED_LOG_ERROR_Y_PRED_SHAPE_TEXT: Static
 comptime SCHEMA_TEXT_FN_METRICS_MEAN_SQUARED_LOG_ERROR_SAMPLE_WEIGHT_SHAPE_TEXT: StaticString = "mojolearn mean_squared_log_error: sample_weight must be 1-D, got shape {got_shape}"
 comptime SCHEMA_TEXT_FN_METRICS_MEAN_SQUARED_LOG_ERROR_SAMPLE_WEIGHT_MISMATCH: StaticString = "mojolearn mean_squared_log_error: sample_weight has {got} entries for {expected} samples"
 comptime SCHEMA_TEXT_FN_METRICS_MEAN_SQUARED_LOG_ERROR_MISMATCH: StaticString = "mojolearn mean_squared_log_error: y_true and y_pred have different shapes {expected_shape} and {got_shape}"
-comptime SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND0: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND1: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND2: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND5: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND6: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND7: StaticString = "TypeError: {estimator}: multioutput takes str or array or None, not a dict"
 comptime SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDLOGERROR_MULTIOUTPUT_FORM1ENUM: StaticString = "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput={repr}"
-comptime SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDLOGERROR_MULTIOUTPUT_FORM2: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDLOGERROR_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDLOGERROR_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDLOGERROR_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -7019,14 +7087,8 @@ comptime SCHEMA_TEXT_FN_METRICS_ROOT_MEAN_SQUARED_LOG_ERROR_Y_PRED_SHAPE_TEXT: S
 comptime SCHEMA_TEXT_FN_METRICS_ROOT_MEAN_SQUARED_LOG_ERROR_SAMPLE_WEIGHT_SHAPE_TEXT: StaticString = "mojolearn root_mean_squared_log_error: sample_weight must be 1-D, got shape {got_shape}"
 comptime SCHEMA_TEXT_FN_METRICS_ROOT_MEAN_SQUARED_LOG_ERROR_SAMPLE_WEIGHT_MISMATCH: StaticString = "mojolearn root_mean_squared_log_error: sample_weight has {got} entries for {expected} samples"
 comptime SCHEMA_TEXT_FN_METRICS_ROOT_MEAN_SQUARED_LOG_ERROR_MISMATCH: StaticString = "mojolearn root_mean_squared_log_error: y_true and y_pred have different shapes {expected_shape} and {got_shape}"
-comptime SCHEMA_TEXT_FNMETRICSMEANABSOLUTEPERCENTAGEERROR_MULTIOUTPUT_KIND0: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEANABSOLUTEPERCENTAGEERROR_MULTIOUTPUT_KIND1: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEANABSOLUTEPERCENTAGEERROR_MULTIOUTPUT_KIND2: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEANABSOLUTEPERCENTAGEERROR_MULTIOUTPUT_KIND5: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEANABSOLUTEPERCENTAGEERROR_MULTIOUTPUT_KIND6: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSMEANABSOLUTEPERCENTAGEERROR_MULTIOUTPUT_KIND7: StaticString = "TypeError: {estimator}: multioutput takes str or array or None, not a dict"
 comptime SCHEMA_TEXT_FNMETRICSMEANABSOLUTEPERCENTAGEERROR_MULTIOUTPUT_FORM1ENUM: StaticString = "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput={repr}"
-comptime SCHEMA_TEXT_FNMETRICSMEANABSOLUTEPERCENTAGEERROR_MULTIOUTPUT_FORM2: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSMEANABSOLUTEPERCENTAGEERROR_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSMEANABSOLUTEPERCENTAGEERROR_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSMEANABSOLUTEPERCENTAGEERROR_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -7048,14 +7110,8 @@ comptime SCHEMA_TEXT_FN_METRICS_MEAN_ABSOLUTE_PERCENTAGE_ERROR_Y_PRED_SHAPE_TEXT
 comptime SCHEMA_TEXT_FN_METRICS_MEAN_ABSOLUTE_PERCENTAGE_ERROR_SAMPLE_WEIGHT_SHAPE_TEXT: StaticString = "mojolearn mean_absolute_percentage_error: sample_weight must be 1-D, got shape {got_shape}"
 comptime SCHEMA_TEXT_FN_METRICS_MEAN_ABSOLUTE_PERCENTAGE_ERROR_SAMPLE_WEIGHT_MISMATCH: StaticString = "mojolearn mean_absolute_percentage_error: sample_weight has {got} entries for {expected} samples"
 comptime SCHEMA_TEXT_FN_METRICS_MEAN_ABSOLUTE_PERCENTAGE_ERROR_MISMATCH: StaticString = "mojolearn mean_absolute_percentage_error: y_true and y_pred have different shapes {expected_shape} and {got_shape}"
-comptime SCHEMA_TEXT_FNMETRICSMEDIANABSOLUTEERROR_MULTIOUTPUT_KIND0: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEDIANABSOLUTEERROR_MULTIOUTPUT_KIND1: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEDIANABSOLUTEERROR_MULTIOUTPUT_KIND2: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEDIANABSOLUTEERROR_MULTIOUTPUT_KIND5: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEDIANABSOLUTEERROR_MULTIOUTPUT_KIND6: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSMEDIANABSOLUTEERROR_MULTIOUTPUT_KIND7: StaticString = "TypeError: {estimator}: multioutput takes str or array or None, not a dict"
 comptime SCHEMA_TEXT_FNMETRICSMEDIANABSOLUTEERROR_MULTIOUTPUT_FORM1ENUM: StaticString = "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput={repr}"
-comptime SCHEMA_TEXT_FNMETRICSMEDIANABSOLUTEERROR_MULTIOUTPUT_FORM2: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSMEDIANABSOLUTEERROR_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSMEDIANABSOLUTEERROR_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSMEDIANABSOLUTEERROR_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -7077,14 +7133,8 @@ comptime SCHEMA_TEXT_FN_METRICS_MEDIAN_ABSOLUTE_ERROR_Y_PRED_SHAPE_TEXT: StaticS
 comptime SCHEMA_TEXT_FN_METRICS_MEDIAN_ABSOLUTE_ERROR_SAMPLE_WEIGHT_SHAPE_TEXT: StaticString = "mojolearn median_absolute_error: sample_weight must be 1-D, got shape {got_shape}"
 comptime SCHEMA_TEXT_FN_METRICS_MEDIAN_ABSOLUTE_ERROR_SAMPLE_WEIGHT_MISMATCH: StaticString = "mojolearn median_absolute_error: sample_weight has {got} entries for {expected} samples"
 comptime SCHEMA_TEXT_FN_METRICS_MEDIAN_ABSOLUTE_ERROR_MISMATCH: StaticString = "mojolearn median_absolute_error: y_true and y_pred have different shapes {expected_shape} and {got_shape}"
-comptime SCHEMA_TEXT_FNMETRICSEXPLAINEDVARIANCESCORE_MULTIOUTPUT_KIND0: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSEXPLAINEDVARIANCESCORE_MULTIOUTPUT_KIND1: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSEXPLAINEDVARIANCESCORE_MULTIOUTPUT_KIND2: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSEXPLAINEDVARIANCESCORE_MULTIOUTPUT_KIND5: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSEXPLAINEDVARIANCESCORE_MULTIOUTPUT_KIND6: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSEXPLAINEDVARIANCESCORE_MULTIOUTPUT_KIND7: StaticString = "TypeError: {estimator}: multioutput takes str or array or None, not a dict"
 comptime SCHEMA_TEXT_FNMETRICSEXPLAINEDVARIANCESCORE_MULTIOUTPUT_FORM1ENUM: StaticString = "Allowed 'multioutput' string values are ('raw_values', 'uniform_average', 'variance_weighted'). You provided multioutput={repr}"
-comptime SCHEMA_TEXT_FNMETRICSEXPLAINEDVARIANCESCORE_MULTIOUTPUT_FORM2: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSEXPLAINEDVARIANCESCORE_FORCE_FINITE_KIND5: StaticString = "TypeError: {estimator}: force_finite takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_FNMETRICSEXPLAINEDVARIANCESCORE_FORCE_FINITE_KIND6: StaticString = "TypeError: {estimator}: force_finite takes bool, not an array"
 comptime SCHEMA_TEXT_FNMETRICSEXPLAINEDVARIANCESCORE_FORCE_FINITE_KIND7: StaticString = "TypeError: {estimator}: force_finite takes bool, not a dict"
@@ -7170,14 +7220,8 @@ comptime SCHEMA_TEXT_FN_METRICS_MEAN_GAMMA_DEVIANCE_Y_PRED_SHAPE_TEXT: StaticStr
 comptime SCHEMA_TEXT_FN_METRICS_MEAN_GAMMA_DEVIANCE_SAMPLE_WEIGHT_SHAPE_TEXT: StaticString = "mojolearn mean_tweedie_deviance: sample_weight must be 1-D, got shape {got_shape}"
 comptime SCHEMA_TEXT_FN_METRICS_MEAN_GAMMA_DEVIANCE_SAMPLE_WEIGHT_MISMATCH: StaticString = "mojolearn mean_tweedie_deviance: sample_weight has {got} entries for {expected} samples"
 comptime SCHEMA_TEXT_FN_METRICS_MEAN_GAMMA_DEVIANCE_MISMATCH: StaticString = "mojolearn mean_tweedie_deviance: y_true and y_pred have different shapes {expected_shape} and {got_shape}"
-comptime SCHEMA_TEXT_FNMETRICSD2ABSOLUTEERRORSCORE_MULTIOUTPUT_KIND0: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSD2ABSOLUTEERRORSCORE_MULTIOUTPUT_KIND1: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSD2ABSOLUTEERRORSCORE_MULTIOUTPUT_KIND2: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSD2ABSOLUTEERRORSCORE_MULTIOUTPUT_KIND5: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSD2ABSOLUTEERRORSCORE_MULTIOUTPUT_KIND6: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSD2ABSOLUTEERRORSCORE_MULTIOUTPUT_KIND7: StaticString = "TypeError: {estimator}: multioutput takes str or array or None, not a dict"
 comptime SCHEMA_TEXT_FNMETRICSD2ABSOLUTEERRORSCORE_MULTIOUTPUT_FORM1ENUM: StaticString = "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput={repr}"
-comptime SCHEMA_TEXT_FNMETRICSD2ABSOLUTEERRORSCORE_MULTIOUTPUT_FORM2: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSD2ABSOLUTEERRORSCORE_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSD2ABSOLUTEERRORSCORE_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSD2ABSOLUTEERRORSCORE_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -7209,14 +7253,8 @@ comptime SCHEMA_TEXT_FNMETRICSMEANPINBALLLOSS_ALPHA_KIND7: StaticString = "TypeE
 comptime SCHEMA_TEXT_FNMETRICSMEANPINBALLLOSS_ALPHA_LOW: StaticString = "alpha must be a real number in [0, 1]"
 comptime SCHEMA_TEXT_FNMETRICSMEANPINBALLLOSS_ALPHA_HIGH: StaticString = "alpha must be a real number in [0, 1]"
 comptime SCHEMA_TEXT_FNMETRICSMEANPINBALLLOSS_ALPHA_NAN: StaticString = "alpha must be a real number in [0, 1]"
-comptime SCHEMA_TEXT_FNMETRICSMEANPINBALLLOSS_MULTIOUTPUT_KIND0: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEANPINBALLLOSS_MULTIOUTPUT_KIND1: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEANPINBALLLOSS_MULTIOUTPUT_KIND2: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEANPINBALLLOSS_MULTIOUTPUT_KIND5: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSMEANPINBALLLOSS_MULTIOUTPUT_KIND6: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSMEANPINBALLLOSS_MULTIOUTPUT_KIND7: StaticString = "TypeError: {estimator}: multioutput takes str or array or None, not a dict"
 comptime SCHEMA_TEXT_FNMETRICSMEANPINBALLLOSS_MULTIOUTPUT_FORM1ENUM: StaticString = "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput={repr}"
-comptime SCHEMA_TEXT_FNMETRICSMEANPINBALLLOSS_MULTIOUTPUT_FORM2: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSMEANPINBALLLOSS_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSMEANPINBALLLOSS_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSMEANPINBALLLOSS_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -7302,14 +7340,8 @@ comptime SCHEMA_TEXT_FNMETRICSD2PINBALLSCORE_ALPHA_KIND7: StaticString = "TypeEr
 comptime SCHEMA_TEXT_FNMETRICSD2PINBALLSCORE_ALPHA_LOW: StaticString = "alpha must be a real number in [0, 1]"
 comptime SCHEMA_TEXT_FNMETRICSD2PINBALLSCORE_ALPHA_HIGH: StaticString = "alpha must be a real number in [0, 1]"
 comptime SCHEMA_TEXT_FNMETRICSD2PINBALLSCORE_ALPHA_NAN: StaticString = "alpha must be a real number in [0, 1]"
-comptime SCHEMA_TEXT_FNMETRICSD2PINBALLSCORE_MULTIOUTPUT_KIND0: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSD2PINBALLSCORE_MULTIOUTPUT_KIND1: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSD2PINBALLSCORE_MULTIOUTPUT_KIND2: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSD2PINBALLSCORE_MULTIOUTPUT_KIND5: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
-comptime SCHEMA_TEXT_FNMETRICSD2PINBALLSCORE_MULTIOUTPUT_KIND6: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSD2PINBALLSCORE_MULTIOUTPUT_KIND7: StaticString = "TypeError: {estimator}: multioutput takes str or array or None, not a dict"
 comptime SCHEMA_TEXT_FNMETRICSD2PINBALLSCORE_MULTIOUTPUT_FORM1ENUM: StaticString = "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput={repr}"
-comptime SCHEMA_TEXT_FNMETRICSD2PINBALLSCORE_MULTIOUTPUT_FORM2: StaticString = "NotImplementedError: mojolearn core C API: multioutput as array-like output weights is not served yet (owed: p3-f1-RESULT.md SHARED NEED S4)"
 comptime SCHEMA_TEXT_FNMETRICSD2PINBALLSCORE_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSD2PINBALLSCORE_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSD2PINBALLSCORE_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -7463,8 +7495,8 @@ comptime SCHEMA_TEXT_FNMETRICSAUC_DEVICE_KIND5: StaticString = "TypeError: {esti
 comptime SCHEMA_TEXT_FNMETRICSAUC_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNMETRICSAUC_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNMETRICSAUC_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-comptime SCHEMA_TEXT_FN_METRICS_AUC_X_SHAPE_TEXT: StaticString = "TypeError: mojolearn core C API: auc(): x is given as one vector of points (Python flattens a nested x; flatten it before the call)"
-comptime SCHEMA_TEXT_FN_METRICS_AUC_Y_SHAPE_TEXT: StaticString = "TypeError: mojolearn core C API: auc(): y is given as one vector of points (Python flattens a nested y; flatten it before the call)"
+comptime SCHEMA_TEXT_FN_METRICS_AUC_X_SHAPE_TEXT: StaticString = "TypeError: mojolearn core C API: auc(): x is given as a vector or a 2-D array of points (Python flattens a deeper nesting; flatten it before the call)"
+comptime SCHEMA_TEXT_FN_METRICS_AUC_Y_SHAPE_TEXT: StaticString = "TypeError: mojolearn core C API: auc(): y is given as a vector or a 2-D array of points (Python flattens a deeper nesting; flatten it before the call)"
 comptime SCHEMA_TEXT_FN_METRICS_AUC_MISMATCH: StaticString = "x and y must have the same length"
 comptime SCHEMA_TEXT_FNMETRICSROCCURVE_POS_LABEL_KIND1: StaticString = "TypeError: pos_label must contain only strings or only integers; floating labels, missing labels and mixed types are unsupported"
 comptime SCHEMA_TEXT_FNMETRICSROCCURVE_POS_LABEL_KIND5: StaticString = "TypeError: {estimator}: pos_label takes int or bool or str or None, not a tuple of numbers; got {repr}"
@@ -7980,7 +8012,6 @@ comptime SCHEMA_TEXT_FNMETRICSCLASSLIKELIHOODRATIOS_REPLACE_UNDEFINED_BY_KIND3: 
 comptime SCHEMA_TEXT_FNMETRICSCLASSLIKELIHOODRATIOS_REPLACE_UNDEFINED_BY_KIND4: StaticString = "replace_undefined_by must be np.nan, 1.0 or a dict"
 comptime SCHEMA_TEXT_FNMETRICSCLASSLIKELIHOODRATIOS_REPLACE_UNDEFINED_BY_KIND5: StaticString = "replace_undefined_by must be np.nan, 1.0 or a dict"
 comptime SCHEMA_TEXT_FNMETRICSCLASSLIKELIHOODRATIOS_REPLACE_UNDEFINED_BY_KIND6: StaticString = "replace_undefined_by must be np.nan, 1.0 or a dict"
-comptime SCHEMA_TEXT_FNMETRICSCLASSLIKELIHOODRATIOS_REPLACE_UNDEFINED_BY_KIND7: StaticString = "NotImplementedError: mojolearn core C API: class_likelihood_ratios(replace_undefined_by={'LR+': ..., 'LR-': ...}) is not served yet (owed: THE ONE LIST 'aux_keys: a DICT value lent with its keys' of audit-p3-f1b-RESULT.md, then the door's key and range checks, bindings/metrics_exp_cls_door.mojo:467-475, in core); np.nan and 1.0 are served"
 comptime SCHEMA_TEXT_FNMETRICSCLASSLIKELIHOODRATIOS_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSCLASSLIKELIHOODRATIOS_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSCLASSLIKELIHOODRATIOS_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -8227,9 +8258,6 @@ comptime SCHEMA_TEXT_FNMETRICSPRECISIONRECALLFSCORESUPPORT_AVERAGE_KIND5: Static
 comptime SCHEMA_TEXT_FNMETRICSPRECISIONRECALLFSCORESUPPORT_AVERAGE_KIND6: StaticString = "TypeError: {estimator}: average takes str or None, not an array"
 comptime SCHEMA_TEXT_FNMETRICSPRECISIONRECALLFSCORESUPPORT_AVERAGE_KIND7: StaticString = "TypeError: {estimator}: average takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNMETRICSPRECISIONRECALLFSCORESUPPORT_AVERAGE_FORM1ENUM: StaticString = "average has to be one of (None, 'micro', 'macro', 'weighted', 'samples', 'binary')"
-comptime SCHEMA_TEXT_FNMETRICSPRECISIONRECALLFSCORESUPPORT_WARN_FOR_KIND0: StaticString = "NotImplementedError: mojolearn core C API: warn_for is given as a str or a list of str (MOJOLEARN_VALUE_TEXTS)"
-comptime SCHEMA_TEXT_FNMETRICSPRECISIONRECALLFSCORESUPPORT_WARN_FOR_KIND1: StaticString = "NotImplementedError: mojolearn core C API: warn_for is given as a str or a list of str (MOJOLEARN_VALUE_TEXTS)"
-comptime SCHEMA_TEXT_FNMETRICSPRECISIONRECALLFSCORESUPPORT_WARN_FOR_KIND2: StaticString = "NotImplementedError: mojolearn core C API: warn_for is given as a str or a list of str (MOJOLEARN_VALUE_TEXTS)"
 comptime SCHEMA_TEXT_FNMETRICSPRECISIONRECALLFSCORESUPPORT_WARN_FOR_KIND5: StaticString = "TypeError: {estimator}: warn_for takes str or tuple or list, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_FNMETRICSPRECISIONRECALLFSCORESUPPORT_WARN_FOR_KIND6: StaticString = "TypeError: {estimator}: warn_for takes str or tuple or list, not an array"
 comptime SCHEMA_TEXT_FNMETRICSPRECISIONRECALLFSCORESUPPORT_WARN_FOR_KIND7: StaticString = "TypeError: {estimator}: warn_for takes str or tuple or list, not a dict"
@@ -8351,12 +8379,9 @@ comptime SCHEMA_TEXT_FNMETRICSBRIERSCORELOSS_POS_LABEL_KIND1: StaticString = "Ty
 comptime SCHEMA_TEXT_FNMETRICSBRIERSCORELOSS_POS_LABEL_KIND5: StaticString = "TypeError: {estimator}: pos_label takes int or bool or str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_FNMETRICSBRIERSCORELOSS_POS_LABEL_KIND6: StaticString = "TypeError: {estimator}: pos_label takes int or bool or str or None, not an array"
 comptime SCHEMA_TEXT_FNMETRICSBRIERSCORELOSS_POS_LABEL_KIND7: StaticString = "TypeError: {estimator}: pos_label takes int or bool or str or None, not a dict"
-comptime SCHEMA_TEXT_FNMETRICSBRIERSCORELOSS_SCALE_BY_HALF_KIND1: StaticString = "NotImplementedError: mojolearn core C API: scale_by_half takes 'auto' or a bool in the C library"
-comptime SCHEMA_TEXT_FNMETRICSBRIERSCORELOSS_SCALE_BY_HALF_KIND4: StaticString = "NotImplementedError: mojolearn core C API: scale_by_half takes 'auto' or a bool in the C library"
 comptime SCHEMA_TEXT_FNMETRICSBRIERSCORELOSS_SCALE_BY_HALF_KIND5: StaticString = "TypeError: {estimator}: scale_by_half takes str or bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_FNMETRICSBRIERSCORELOSS_SCALE_BY_HALF_KIND6: StaticString = "TypeError: {estimator}: scale_by_half takes str or bool, not an array"
 comptime SCHEMA_TEXT_FNMETRICSBRIERSCORELOSS_SCALE_BY_HALF_KIND7: StaticString = "TypeError: {estimator}: scale_by_half takes str or bool, not a dict"
-comptime SCHEMA_TEXT_FNMETRICSBRIERSCORELOSS_SCALE_BY_HALF_FORM0ENUM: StaticString = "NotImplementedError: mojolearn core C API: scale_by_half takes 'auto' or a bool in the C library"
 comptime SCHEMA_TEXT_FNMETRICSBRIERSCORELOSS_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSBRIERSCORELOSS_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNMETRICSBRIERSCORELOSS_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -8491,10 +8516,6 @@ comptime SCHEMA_TEXT_FNMETRICSCONTINGENCYMATRIX_EPS_KIND7: StaticString = "TypeE
 comptime SCHEMA_TEXT_FNMETRICSCONTINGENCYMATRIX_SPARSE_KIND5: StaticString = "TypeError: {estimator}: sparse takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_FNMETRICSCONTINGENCYMATRIX_SPARSE_KIND6: StaticString = "TypeError: {estimator}: sparse takes bool, not an array"
 comptime SCHEMA_TEXT_FNMETRICSCONTINGENCYMATRIX_SPARSE_KIND7: StaticString = "TypeError: {estimator}: sparse takes bool, not a dict"
-comptime SCHEMA_TEXT_FNMETRICSCONTINGENCYMATRIX_DTYPE_KIND0: StaticString = "NotImplementedError: mojolearn core C API: contingency_matrix's dtype is given by name ('int64', 'int32', 'float64', 'float32')"
-comptime SCHEMA_TEXT_FNMETRICSCONTINGENCYMATRIX_DTYPE_KIND1: StaticString = "NotImplementedError: mojolearn core C API: contingency_matrix's dtype is given by name ('int64', 'int32', 'float64', 'float32')"
-comptime SCHEMA_TEXT_FNMETRICSCONTINGENCYMATRIX_DTYPE_KIND2: StaticString = "NotImplementedError: mojolearn core C API: contingency_matrix's dtype is given by name ('int64', 'int32', 'float64', 'float32')"
-comptime SCHEMA_TEXT_FNMETRICSCONTINGENCYMATRIX_DTYPE_KIND4: StaticString = "NotImplementedError: mojolearn core C API: contingency_matrix's dtype is given by name ('int64', 'int32', 'float64', 'float32')"
 comptime SCHEMA_TEXT_FNMETRICSCONTINGENCYMATRIX_DTYPE_KIND5: StaticString = "TypeError: {estimator}: dtype takes str, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_FNMETRICSCONTINGENCYMATRIX_DTYPE_KIND6: StaticString = "TypeError: {estimator}: dtype takes str, not an array"
 comptime SCHEMA_TEXT_FNMETRICSCONTINGENCYMATRIX_DTYPE_KIND7: StaticString = "TypeError: {estimator}: dtype takes str, not a dict"
@@ -9292,13 +9313,6 @@ comptime SCHEMA_TEXT_FNIMPORTERSONNXREAD_PATH_KIND4: StaticString = "TypeError: 
 comptime SCHEMA_TEXT_FNIMPORTERSONNXREAD_PATH_KIND5: StaticString = "TypeError: {estimator}: path takes str, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_FNIMPORTERSONNXREAD_PATH_KIND6: StaticString = "TypeError: {estimator}: path takes str, not an array"
 comptime SCHEMA_TEXT_FNIMPORTERSONNXREAD_PATH_KIND7: StaticString = "TypeError: {estimator}: path takes str, not a dict"
-comptime SCHEMA_TEXT_FNIMPORTERSONNXREAD_BINDING_KIND0: StaticString = "TypeError: binding must be None through the C library (the reader of this library reads the file)"
-comptime SCHEMA_TEXT_FNIMPORTERSONNXREAD_BINDING_KIND1: StaticString = "TypeError: binding must be None through the C library (the reader of this library reads the file)"
-comptime SCHEMA_TEXT_FNIMPORTERSONNXREAD_BINDING_KIND2: StaticString = "TypeError: binding must be None through the C library (the reader of this library reads the file)"
-comptime SCHEMA_TEXT_FNIMPORTERSONNXREAD_BINDING_KIND3: StaticString = "TypeError: binding must be None through the C library (the reader of this library reads the file)"
-comptime SCHEMA_TEXT_FNIMPORTERSONNXREAD_BINDING_KIND5: StaticString = "TypeError: binding must be None through the C library (the reader of this library reads the file)"
-comptime SCHEMA_TEXT_FNIMPORTERSONNXREAD_BINDING_KIND6: StaticString = "TypeError: {estimator}: binding takes None, not an array"
-comptime SCHEMA_TEXT_FNIMPORTERSONNXREAD_BINDING_KIND7: StaticString = "TypeError: {estimator}: binding takes None, not a dict"
 comptime SCHEMA_TEXT_FNOPSGRADCHECK_FORWARD_KIND0: StaticString = "TypeError: gradcheck: forward must be a Program"
 comptime SCHEMA_TEXT_FNOPSGRADCHECK_FORWARD_KIND1: StaticString = "TypeError: gradcheck: forward must be a Program"
 comptime SCHEMA_TEXT_FNOPSGRADCHECK_FORWARD_KIND2: StaticString = "TypeError: gradcheck: forward must be a Program"
@@ -12180,7 +12194,13 @@ comptime SCHEMA_TEXT_FNRANKGENESGROUPS_METHOD_KIND5: StaticString = "TypeError: 
 comptime SCHEMA_TEXT_FNRANKGENESGROUPS_METHOD_KIND6: StaticString = "TypeError: {estimator}: method takes str, not an array"
 comptime SCHEMA_TEXT_FNRANKGENESGROUPS_METHOD_KIND7: StaticString = "TypeError: {estimator}: method takes str, not a dict"
 comptime SCHEMA_TEXT_FNRANKGENESGROUPS_METHOD_ENUM: StaticString = "ValueError: rank_genes_groups: method must be 'wilcoxon' or 't-test' (or 't-test_overestim_var' or 'logreg'), got '{str}'"
-comptime SCHEMA_TEXT_FNRANKGENESGROUPS_METHOD_C_REFUSED_LOGREG: StaticString = "NotImplementedError: mojolearn core C API: rank_genes_groups(method='logreg') fits one multinomial LogisticRegression on the tested groups' cells with Scanpy's **kwds (bindings/prep_rank_logreg_door.mojo on the Python composition host); the C function has no keyword pass-through and no op composing the LINEAR member yet (owed: an op of x_prep/prep_fn_entry.mojo fitting a LogisticRegression state's clone, ~/mojolearn-evidence/briefs-20261206/audit-p3-f2a-RESULT.md OWED 1)"
+comptime SCHEMA_TEXT_FNRANKGENESGROUPS_ESTIMATOR_KIND0: StaticString = "TypeError: rank_genes_groups: estimator is a LogisticRegression (a state handle of this library) or None, got {repr}"
+comptime SCHEMA_TEXT_FNRANKGENESGROUPS_ESTIMATOR_KIND1: StaticString = "TypeError: rank_genes_groups: estimator is a LogisticRegression (a state handle of this library) or None, got {repr}"
+comptime SCHEMA_TEXT_FNRANKGENESGROUPS_ESTIMATOR_KIND2: StaticString = "TypeError: rank_genes_groups: estimator is a LogisticRegression (a state handle of this library) or None, got {repr}"
+comptime SCHEMA_TEXT_FNRANKGENESGROUPS_ESTIMATOR_KIND3: StaticString = "TypeError: rank_genes_groups: estimator is a LogisticRegression (a state handle of this library) or None, got {repr}"
+comptime SCHEMA_TEXT_FNRANKGENESGROUPS_ESTIMATOR_KIND5: StaticString = "TypeError: rank_genes_groups: estimator is a LogisticRegression (a state handle of this library) or None, got {repr}"
+comptime SCHEMA_TEXT_FNRANKGENESGROUPS_ESTIMATOR_KIND6: StaticString = "TypeError: {estimator}: estimator takes estimator or None, not an array"
+comptime SCHEMA_TEXT_FNRANKGENESGROUPS_ESTIMATOR_KIND7: StaticString = "TypeError: {estimator}: estimator takes estimator or None, not a dict"
 comptime SCHEMA_TEXT_FNRANKGENESGROUPS_CORR_METHOD_KIND0: StaticString = "ValueError: rank_genes_groups: corr_method must be one of 'benjamini-hochberg', 'bonferroni'"
 comptime SCHEMA_TEXT_FNRANKGENESGROUPS_CORR_METHOD_KIND1: StaticString = "ValueError: rank_genes_groups: corr_method must be one of 'benjamini-hochberg', 'bonferroni'"
 comptime SCHEMA_TEXT_FNRANKGENESGROUPS_CORR_METHOD_KIND2: StaticString = "ValueError: rank_genes_groups: corr_method must be one of 'benjamini-hochberg', 'bonferroni'"
@@ -19060,13 +19080,15 @@ def _layout_3() -> FunctionLayout:
     var lay = FunctionLayout(String("quaternion_multiply"), String("astro.quaternion_multiply"), String("mojolearn.astro.functions.v1"), 1, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("p"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_MULTIPLY_P_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("q"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_MULTIPLY_Q_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
@@ -19147,13 +19169,15 @@ def _layout_4() -> FunctionLayout:
     var lay = FunctionLayout(String("quaternion_rotate"), String("astro.quaternion_rotate"), String("mojolearn.astro.functions.v1"), 2, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("q"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_ROTATE_Q_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("vectors"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_ROTATE_VECTORS_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
@@ -19221,19 +19245,22 @@ def _layout_5() -> FunctionLayout:
     var lay = FunctionLayout(String("quaternion_slerp"), String("astro.quaternion_slerp"), String("mojolearn.astro.functions.v1"), 3, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("q0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_SLERP_Q0_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("q1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_SLERP_Q1_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("t"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_SLERP_T_DTYPE_TEXT)
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
@@ -19301,7 +19328,8 @@ def _layout_6() -> FunctionLayout:
     var lay = FunctionLayout(String("quaternion_to_matrix"), String("astro.quaternion_to_matrix"), String("mojolearn.astro.functions.v1"), 4, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("q"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_TO_MATRIX_Q_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
@@ -19369,7 +19397,8 @@ def _layout_7() -> FunctionLayout:
     var lay = FunctionLayout(String("matrix_to_quaternion"), String("astro.matrix_to_quaternion"), String("mojolearn.astro.functions.v1"), 5, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("matrix"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_MATRIX_TO_QUATERNION_MATRIX_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
@@ -19464,7 +19493,8 @@ def _layout_8() -> FunctionLayout:
     var lay = FunctionLayout(String("quaternion_to_euler"), String("astro.quaternion_to_euler"), String("mojolearn.astro.functions.v1"), 6, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("q"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_QUATERNION_TO_EULER_Q_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
@@ -19560,7 +19590,8 @@ def _layout_9() -> FunctionLayout:
     var lay = FunctionLayout(String("euler_to_quaternion"), String("astro.euler_to_quaternion"), String("mojolearn.astro.functions.v1"), 7, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("angles"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_EULER_TO_QUATERNION_ANGLES_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
@@ -19642,19 +19673,22 @@ def _layout_10() -> FunctionLayout:
     var lay = FunctionLayout(String("geodetic2ecef"), String("astro.geodetic2ecef"), String("mojolearn.astro.functions.v1"), 8, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("lat"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ECEF_LAT_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("lon"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ECEF_LON_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("alt"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ECEF_ALT_DTYPE_TEXT)
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
@@ -19741,19 +19775,22 @@ def _layout_11() -> FunctionLayout:
     var lay = FunctionLayout(String("ecef2geodetic"), String("astro.ecef2geodetic"), String("mojolearn.astro.functions.v1"), 9, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2GEODETIC_X_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2GEODETIC_Y_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("z"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2GEODETIC_Z_DTYPE_TEXT)
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
@@ -19840,37 +19877,43 @@ def _layout_12() -> FunctionLayout:
     var lay = FunctionLayout(String("ecef2enu"), String("astro.ecef2enu"), String("mojolearn.astro.functions.v1"), 10, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_X_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_Y_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("z"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_Z_DTYPE_TEXT)
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_LAT0_DTYPE_TEXT)
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_LON0_DTYPE_TEXT)
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2ENU_H0_DTYPE_TEXT)
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -19957,37 +20000,43 @@ def _layout_13() -> FunctionLayout:
     var lay = FunctionLayout(String("ecef2ned"), String("astro.ecef2ned"), String("mojolearn.astro.functions.v1"), 11, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2NED_X_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2NED_Y_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("z"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2NED_Z_DTYPE_TEXT)
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2NED_LAT0_DTYPE_TEXT)
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2NED_LON0_DTYPE_TEXT)
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF2NED_H0_DTYPE_TEXT)
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -20074,37 +20123,43 @@ def _layout_14() -> FunctionLayout:
     var lay = FunctionLayout(String("geodetic2enu"), String("astro.geodetic2enu"), String("mojolearn.astro.functions.v1"), 12, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("lat"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_LAT_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("lon"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_LON_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("h"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_H_DTYPE_TEXT)
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_LAT0_DTYPE_TEXT)
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_LON0_DTYPE_TEXT)
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2ENU_H0_DTYPE_TEXT)
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -20191,37 +20246,43 @@ def _layout_15() -> FunctionLayout:
     var lay = FunctionLayout(String("geodetic2ned"), String("astro.geodetic2ned"), String("mojolearn.astro.functions.v1"), 13, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("lat"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_LAT_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("lon"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_LON_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("h"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_H_DTYPE_TEXT)
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_LAT0_DTYPE_TEXT)
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_LON0_DTYPE_TEXT)
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_GEODETIC2NED_H0_DTYPE_TEXT)
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -20308,37 +20369,43 @@ def _layout_16() -> FunctionLayout:
     var lay = FunctionLayout(String("enu2ecef"), String("astro.enu2ecef"), String("mojolearn.astro.functions.v1"), 14, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("e1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_E1_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("n1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_N1_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("u1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_U1_DTYPE_TEXT)
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_LAT0_DTYPE_TEXT)
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_LON0_DTYPE_TEXT)
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2ECEF_H0_DTYPE_TEXT)
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -20425,37 +20492,43 @@ def _layout_17() -> FunctionLayout:
     var lay = FunctionLayout(String("ned2ecef"), String("astro.ned2ecef"), String("mojolearn.astro.functions.v1"), 15, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("n"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2ECEF_N_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("e"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2ECEF_E_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("d"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2ECEF_D_DTYPE_TEXT)
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2ECEF_LAT0_DTYPE_TEXT)
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2ECEF_LON0_DTYPE_TEXT)
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2ECEF_H0_DTYPE_TEXT)
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -20542,37 +20615,43 @@ def _layout_18() -> FunctionLayout:
     var lay = FunctionLayout(String("enu2geodetic"), String("astro.enu2geodetic"), String("mojolearn.astro.functions.v1"), 16, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("e"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_E_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("n"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_N_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("u"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_U_DTYPE_TEXT)
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_LAT0_DTYPE_TEXT)
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_LON0_DTYPE_TEXT)
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ENU2GEODETIC_H0_DTYPE_TEXT)
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -20659,37 +20738,43 @@ def _layout_19() -> FunctionLayout:
     var lay = FunctionLayout(String("ned2geodetic"), String("astro.ned2geodetic"), String("mojolearn.astro.functions.v1"), 17, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("n"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_N_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("e"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_E_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("d"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_D_DTYPE_TEXT)
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lat0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_LAT0_DTYPE_TEXT)
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("lon0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_LON0_DTYPE_TEXT)
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("h0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_NED2GEODETIC_H0_DTYPE_TEXT)
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -20750,25 +20835,29 @@ def _layout_20() -> FunctionLayout:
     var lay = FunctionLayout(String("eci_to_ecef"), String("astro.eci_to_ecef"), String("mojolearn.astro.functions.v1"), 18, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECI_TO_ECEF_X_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECI_TO_ECEF_Y_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("z"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECI_TO_ECEF_Z_DTYPE_TEXT)
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("era"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECI_TO_ECEF_ERA_DTYPE_TEXT)
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
@@ -20829,25 +20918,29 @@ def _layout_21() -> FunctionLayout:
     var lay = FunctionLayout(String("ecef_to_eci"), String("astro.ecef_to_eci"), String("mojolearn.astro.functions.v1"), 19, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF_TO_ECI_X_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF_TO_ECI_Y_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("z"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF_TO_ECI_Z_DTYPE_TEXT)
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("era"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_ECEF_TO_ECI_ERA_DTYPE_TEXT)
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
@@ -20908,13 +21001,15 @@ def _layout_22() -> FunctionLayout:
     var lay = FunctionLayout(String("earth_rotation_angle"), String("astro.earth_rotation_angle"), String("mojolearn.astro.functions.v1"), 20, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("jd_day"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_EARTH_ROTATION_ANGLE_JD_DAY_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("jd_fraction"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_EARTH_ROTATION_ANGLE_JD_FRACTION_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
@@ -20996,25 +21091,29 @@ def _layout_23() -> FunctionLayout:
     var lay = FunctionLayout(String("haversine_distance"), String("astro.haversine_distance"), String("mojolearn.astro.functions.v1"), 21, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("lat1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_HAVERSINE_DISTANCE_LAT1_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("lon1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_HAVERSINE_DISTANCE_LON1_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("lat2"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_HAVERSINE_DISTANCE_LAT2_DTYPE_TEXT)
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lon2"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_HAVERSINE_DISTANCE_LON2_DTYPE_TEXT)
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
@@ -21111,25 +21210,29 @@ def _layout_24() -> FunctionLayout:
     var lay = FunctionLayout(String("vincenty_inverse"), String("astro.vincenty_inverse"), String("mojolearn.astro.functions.v1"), 22, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("lat1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_INVERSE_LAT1_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("lon1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_INVERSE_LON1_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("lat2"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_INVERSE_LAT2_DTYPE_TEXT)
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("lon2"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_INVERSE_LON2_DTYPE_TEXT)
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
@@ -21232,25 +21335,29 @@ def _layout_25() -> FunctionLayout:
     var lay = FunctionLayout(String("vincenty_direct"), String("astro.vincenty_direct"), String("mojolearn.astro.functions.v1"), 23, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("lat1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_DIRECT_LAT1_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("lon1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_DIRECT_LON1_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("azimuth1"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_DIRECT_AZIMUTH1_DTYPE_TEXT)
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("distance"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_VINCENTY_DIRECT_DISTANCE_DTYPE_TEXT)
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
@@ -21338,37 +21445,43 @@ def _layout_26() -> FunctionLayout:
     var lay = FunctionLayout(String("kepler_to_state"), String("astro.kepler_to_state"), String("mojolearn.astro.functions.v1"), 24, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_A_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("ecc"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_ECC_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("inc"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("data")
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_INC_DTYPE_TEXT)
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
     var a3 = FunctionArraySpec(String("raan"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 3)
     a3.role = String("data")
-    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a3.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_RAAN_DTYPE_TEXT)
+    a3.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a3.rank_slot = 3
     a3.extents_slot = 30
     lay.arrays.append(a3^)
     var a4 = FunctionArraySpec(String("argp"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 4)
     a4.role = String("data")
-    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a4.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_ARGP_DTYPE_TEXT)
+    a4.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a4.rank_slot = 4
     a4.extents_slot = 38
     lay.arrays.append(a4^)
     var a5 = FunctionArraySpec(String("nu"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 5)
     a5.role = String("data")
-    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a5.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_TO_STATE_NU_DTYPE_TEXT)
+    a5.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a5.rank_slot = 5
     a5.extents_slot = 46
     lay.arrays.append(a5^)
@@ -21453,13 +21566,15 @@ def _layout_27() -> FunctionLayout:
     var lay = FunctionLayout(String("state_to_kepler"), String("astro.state_to_kepler"), String("mojolearn.astro.functions.v1"), 25, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("r"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_STATE_TO_KEPLER_R_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("v"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_STATE_TO_KEPLER_V_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
@@ -21558,19 +21673,22 @@ def _layout_28() -> FunctionLayout:
     var lay = FunctionLayout(String("kepler_propagate"), String("astro.kepler_propagate"), String("mojolearn.astro.functions.v1"), 26, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("r0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_PROPAGATE_R0_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("v0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_PROPAGATE_V0_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("t"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("times")
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_KEPLER_PROPAGATE_T_DTYPE_TEXT)
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
@@ -21885,19 +22003,22 @@ def _layout_29() -> FunctionLayout:
     var lay = FunctionLayout(String("propagate_orbits"), String("astro.propagate_orbits"), String("mojolearn.astro.functions.v1"), 27, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("r0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_PROPAGATE_ORBITS_R0_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("v0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_PROPAGATE_ORBITS_V0_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("t_eval"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("times")
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_PROPAGATE_ORBITS_T_EVAL_DTYPE_TEXT)
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
@@ -22159,19 +22280,22 @@ def _layout_30() -> FunctionLayout:
     var lay = FunctionLayout(String("ballistic_trajectory"), String("astro.ballistic_trajectory"), String("mojolearn.astro.functions.v1"), 28, 0, 9, 60, 18)
     var a0 = FunctionArraySpec(String("r0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
     a0.role = String("data")
-    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_BALLISTIC_TRAJECTORY_R0_DTYPE_TEXT)
+    a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a0.rank_slot = 0
     a0.extents_slot = 6
     lay.arrays.append(a0^)
     var a1 = FunctionArraySpec(String("v0"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 1)
     a1.role = String("data")
-    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a1.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_BALLISTIC_TRAJECTORY_V0_DTYPE_TEXT)
+    a1.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a1.rank_slot = 1
     a1.extents_slot = 14
     lay.arrays.append(a1^)
     var a2 = FunctionArraySpec(String("t_eval"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 2)
     a2.role = String("times")
-    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
+    a2.dtype_text = String(SCHEMA_TEXT_FN_ASTRO_BALLISTIC_TRAJECTORY_T_EVAL_DTYPE_TEXT)
+    a2.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8
     a2.rank_slot = 2
     a2.extents_slot = 22
     lay.arrays.append(a2^)
@@ -23413,7 +23537,7 @@ def _params_43() -> SchemaEstimator:
     """survival.schoenfeld_residuals: its params (core/schema/functions/biomed_survival.json)."""
     var e = SchemaEstimator("schoenfeld_residuals", -1, 0, 13)
     e.function = String("")
-    e.devices = 2
+    e.devices = 3
     e.modes = 3
     e.tree_params = False
     # ties
@@ -23524,7 +23648,7 @@ def _layout_43() -> FunctionLayout:
     o3.bound_dim = 0
     o3.count_output = -1
     lay.outputs.append(o3^)
-    lay.devices = 2
+    lay.devices = 3
     lay.modes = 3
     return lay^
 
@@ -23533,7 +23657,7 @@ def _params_44() -> SchemaEstimator:
     """survival.proportional_hazard_test: its params (core/schema/functions/biomed_survival.json)."""
     var e = SchemaEstimator("proportional_hazard_test", -1, 0, 13)
     e.function = String("")
-    e.devices = 2
+    e.devices = 3
     e.modes = 3
     e.tree_params = False
     # ties
@@ -23655,7 +23779,7 @@ def _layout_44() -> FunctionLayout:
     var o1 = FunctionOutputSpec(String("p_value"), 1, 1, 1, 12)
     o1.dim0 = 1
     lay.outputs.append(o1^)
-    lay.devices = 2
+    lay.devices = 3
     lay.modes = 3
     return lay^
 
@@ -26053,7 +26177,7 @@ def _params_67() -> SchemaEstimator:
     e.params.append(p6^)
     # parameters
     var p7 = SchemaParam("parameters", SCHEMA_IGNORED)
-    p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p7.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     p7.kind_texts[0] = String(SCHEMA_TEXT_FNRECIPE_PARAMETERS_KIND0)
     p7.kind_texts[1] = String(SCHEMA_TEXT_FNRECIPE_PARAMETERS_KIND1)
     p7.kind_texts[3] = String(SCHEMA_TEXT_FNRECIPE_PARAMETERS_KIND3)
@@ -26140,7 +26264,7 @@ def _layout_67() -> FunctionLayout:
 
 def _params_68() -> SchemaEstimator:
     """chem.read_smiles: its params (core/schema/functions/chem.json)."""
-    var e = SchemaEstimator("read_smiles", -1, 0, 13)
+    var e = SchemaEstimator("read_smiles", -1, 0, 16)
     e.function = String("")
     e.devices = 3
     e.modes = 3
@@ -26150,7 +26274,7 @@ def _params_68() -> SchemaEstimator:
 
 def _layout_68() -> FunctionLayout:
     """chem.read_smiles: its call layout (core/schema/functions/chem.json)."""
-    var lay = FunctionLayout(String("read_smiles"), String("chem.read_smiles"), String("mojolearn.chem.functions.v1"), 0, 0, 16, 12, 1)
+    var lay = FunctionLayout(String("read_smiles"), String("chem.read_smiles"), String("mojolearn.chem.functions.v1"), 0, 0, 26, 15, 1)
     lay.dims.append(String("m"))
     lay.dim_slots.append(0)
     lay.dims.append(String("t"))
@@ -26223,7 +26347,7 @@ def _layout_68() -> FunctionLayout:
 
 def _params_69() -> SchemaEstimator:
     """chem.morgan_fingerprint: its params (core/schema/functions/chem.json)."""
-    var e = SchemaEstimator("morgan_fingerprint", -1, 0, 13)
+    var e = SchemaEstimator("morgan_fingerprint", -1, 0, 16)
     e.function = String("")
     e.devices = 3
     e.modes = 3
@@ -26342,7 +26466,7 @@ def _params_69() -> SchemaEstimator:
 
 def _layout_69() -> FunctionLayout:
     """chem.morgan_fingerprint: its call layout (core/schema/functions/chem.json)."""
-    var lay = FunctionLayout(String("morgan_fingerprint"), String("chem.morgan_fingerprint"), String("mojolearn.chem.functions.v1"), 1, 0, 16, 12, 1)
+    var lay = FunctionLayout(String("morgan_fingerprint"), String("chem.morgan_fingerprint"), String("mojolearn.chem.functions.v1"), 1, 0, 26, 15, 1)
     lay.dims.append(String("m"))
     lay.dim_slots.append(0)
     lay.dims.append(String("t"))
@@ -26351,12 +26475,79 @@ def _layout_69() -> FunctionLayout:
     lay.dim_slots.append(9)
     lay.dims.append(String("f"))
     lay.dim_slots.append(10)
+    lay.dims.append(String("gm"))
+    lay.dim_slots.append(12)
+    lay.dims.append(String("ga"))
+    lay.dim_slots.append(13)
+    lay.dims.append(String("gb"))
+    lay.dim_slots.append(14)
     var a0 = FunctionArraySpec(String("molecules"), FUNCTION_DTYPE_TEXT, -1, 2, 0)
     a0.role = String("data")
+    a0.optional = True
     a0.dim0 = 0
     a0.dim1 = 1
     a0.dtype_text = String(SCHEMA_TEXT_FN_CHEM_MORGAN_FINGERPRINT_MOLECULES_DTYPE_TEXT)
     lay.arrays.append(a0^)
+    var a1 = FunctionArraySpec(String("atom_ptr"), FUNCTION_DTYPE_I32, 2, 1, 16)
+    a1.role = String("data")
+    a1.optional = True
+    a1.dim0 = 4
+    a1.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a1^)
+    var a2 = FunctionArraySpec(String("atomic_num"), FUNCTION_DTYPE_I32, 2, 1, 17)
+    a2.role = String("data")
+    a2.optional = True
+    a2.dim0 = 5
+    a2.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a2^)
+    var a3 = FunctionArraySpec(String("formal_charge"), FUNCTION_DTYPE_I32, 2, 1, 18)
+    a3.role = String("data")
+    a3.optional = True
+    a3.dim0 = 5
+    a3.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a3^)
+    var a4 = FunctionArraySpec(String("is_aromatic"), FUNCTION_DTYPE_I32, 2, 1, 19)
+    a4.role = String("data")
+    a4.optional = True
+    a4.dim0 = 5
+    a4.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a4^)
+    var a5 = FunctionArraySpec(String("num_hs"), FUNCTION_DTYPE_I32, 2, 1, 20)
+    a5.role = String("data")
+    a5.optional = True
+    a5.dim0 = 5
+    a5.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a5^)
+    var a6 = FunctionArraySpec(String("isotope"), FUNCTION_DTYPE_I32, 2, 1, 21)
+    a6.role = String("data")
+    a6.optional = True
+    a6.dim0 = 5
+    a6.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a6^)
+    var a7 = FunctionArraySpec(String("bond_ptr"), FUNCTION_DTYPE_I32, 2, 1, 22)
+    a7.role = String("data")
+    a7.optional = True
+    a7.dim0 = 4
+    a7.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a7^)
+    var a8 = FunctionArraySpec(String("bond_begin"), FUNCTION_DTYPE_I32, 2, 1, 23)
+    a8.role = String("data")
+    a8.optional = True
+    a8.dim0 = 6
+    a8.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a8^)
+    var a9 = FunctionArraySpec(String("bond_end"), FUNCTION_DTYPE_I32, 2, 1, 24)
+    a9.role = String("data")
+    a9.optional = True
+    a9.dim0 = 6
+    a9.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a9^)
+    var a10 = FunctionArraySpec(String("bond_type"), FUNCTION_DTYPE_I32, 2, 1, 25)
+    a10.role = String("data")
+    a10.optional = True
+    a10.dim0 = 6
+    a10.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a10^)
     var o0 = FunctionOutputSpec(String("fingerprints"), 1, 4, 2, 2)
     o0.dim0 = 0
     o0.dim1 = 2
@@ -26377,7 +26568,7 @@ def _layout_69() -> FunctionLayout:
 
 def _params_70() -> SchemaEstimator:
     """chem.path_fingerprint: its params (core/schema/functions/chem.json)."""
-    var e = SchemaEstimator("path_fingerprint", -1, 0, 13)
+    var e = SchemaEstimator("path_fingerprint", -1, 0, 16)
     e.function = String("")
     e.devices = 3
     e.modes = 3
@@ -26489,7 +26680,7 @@ def _params_70() -> SchemaEstimator:
 
 def _layout_70() -> FunctionLayout:
     """chem.path_fingerprint: its call layout (core/schema/functions/chem.json)."""
-    var lay = FunctionLayout(String("path_fingerprint"), String("chem.path_fingerprint"), String("mojolearn.chem.functions.v1"), 2, 0, 16, 12, 1)
+    var lay = FunctionLayout(String("path_fingerprint"), String("chem.path_fingerprint"), String("mojolearn.chem.functions.v1"), 2, 0, 26, 15, 1)
     lay.dims.append(String("m"))
     lay.dim_slots.append(0)
     lay.dims.append(String("t"))
@@ -26498,12 +26689,79 @@ def _layout_70() -> FunctionLayout:
     lay.dim_slots.append(9)
     lay.dims.append(String("f"))
     lay.dim_slots.append(10)
+    lay.dims.append(String("gm"))
+    lay.dim_slots.append(12)
+    lay.dims.append(String("ga"))
+    lay.dim_slots.append(13)
+    lay.dims.append(String("gb"))
+    lay.dim_slots.append(14)
     var a0 = FunctionArraySpec(String("molecules"), FUNCTION_DTYPE_TEXT, -1, 2, 0)
     a0.role = String("data")
+    a0.optional = True
     a0.dim0 = 0
     a0.dim1 = 1
     a0.dtype_text = String(SCHEMA_TEXT_FN_CHEM_PATH_FINGERPRINT_MOLECULES_DTYPE_TEXT)
     lay.arrays.append(a0^)
+    var a1 = FunctionArraySpec(String("atom_ptr"), FUNCTION_DTYPE_I32, 2, 1, 16)
+    a1.role = String("data")
+    a1.optional = True
+    a1.dim0 = 4
+    a1.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a1^)
+    var a2 = FunctionArraySpec(String("atomic_num"), FUNCTION_DTYPE_I32, 2, 1, 17)
+    a2.role = String("data")
+    a2.optional = True
+    a2.dim0 = 5
+    a2.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a2^)
+    var a3 = FunctionArraySpec(String("formal_charge"), FUNCTION_DTYPE_I32, 2, 1, 18)
+    a3.role = String("data")
+    a3.optional = True
+    a3.dim0 = 5
+    a3.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a3^)
+    var a4 = FunctionArraySpec(String("is_aromatic"), FUNCTION_DTYPE_I32, 2, 1, 19)
+    a4.role = String("data")
+    a4.optional = True
+    a4.dim0 = 5
+    a4.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a4^)
+    var a5 = FunctionArraySpec(String("num_hs"), FUNCTION_DTYPE_I32, 2, 1, 20)
+    a5.role = String("data")
+    a5.optional = True
+    a5.dim0 = 5
+    a5.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a5^)
+    var a6 = FunctionArraySpec(String("isotope"), FUNCTION_DTYPE_I32, 2, 1, 21)
+    a6.role = String("data")
+    a6.optional = True
+    a6.dim0 = 5
+    a6.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a6^)
+    var a7 = FunctionArraySpec(String("bond_ptr"), FUNCTION_DTYPE_I32, 2, 1, 22)
+    a7.role = String("data")
+    a7.optional = True
+    a7.dim0 = 4
+    a7.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a7^)
+    var a8 = FunctionArraySpec(String("bond_begin"), FUNCTION_DTYPE_I32, 2, 1, 23)
+    a8.role = String("data")
+    a8.optional = True
+    a8.dim0 = 6
+    a8.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a8^)
+    var a9 = FunctionArraySpec(String("bond_end"), FUNCTION_DTYPE_I32, 2, 1, 24)
+    a9.role = String("data")
+    a9.optional = True
+    a9.dim0 = 6
+    a9.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a9^)
+    var a10 = FunctionArraySpec(String("bond_type"), FUNCTION_DTYPE_I32, 2, 1, 25)
+    a10.role = String("data")
+    a10.optional = True
+    a10.dim0 = 6
+    a10.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a10^)
     var o0 = FunctionOutputSpec(String("fingerprints"), 1, 4, 2, 2)
     o0.dim0 = 0
     o0.dim1 = 2
@@ -26524,7 +26782,7 @@ def _layout_70() -> FunctionLayout:
 
 def _params_71() -> SchemaEstimator:
     """chem.molecular_descriptors: its params (core/schema/functions/chem.json)."""
-    var e = SchemaEstimator("molecular_descriptors", -1, 0, 13)
+    var e = SchemaEstimator("molecular_descriptors", -1, 0, 16)
     e.function = String("")
     e.devices = 3
     e.modes = 3
@@ -26547,7 +26805,7 @@ def _params_71() -> SchemaEstimator:
 
 def _layout_71() -> FunctionLayout:
     """chem.molecular_descriptors: its call layout (core/schema/functions/chem.json)."""
-    var lay = FunctionLayout(String("molecular_descriptors"), String("chem.molecular_descriptors"), String("mojolearn.chem.functions.v1"), 3, 0, 16, 12, 1)
+    var lay = FunctionLayout(String("molecular_descriptors"), String("chem.molecular_descriptors"), String("mojolearn.chem.functions.v1"), 3, 0, 26, 15, 1)
     lay.dims.append(String("m"))
     lay.dim_slots.append(0)
     lay.dims.append(String("t"))
@@ -26558,18 +26816,85 @@ def _layout_71() -> FunctionLayout:
     lay.dim_slots.append(10)
     lay.dims.append(String("c"))
     lay.dim_slots.append(11)
+    lay.dims.append(String("gm"))
+    lay.dim_slots.append(12)
+    lay.dims.append(String("ga"))
+    lay.dim_slots.append(13)
+    lay.dims.append(String("gb"))
+    lay.dim_slots.append(14)
     var a0 = FunctionArraySpec(String("molecules"), FUNCTION_DTYPE_TEXT, -1, 2, 0)
     a0.role = String("data")
+    a0.optional = True
     a0.dim0 = 0
     a0.dim1 = 1
     a0.dtype_text = String(SCHEMA_TEXT_FN_CHEM_MOLECULAR_DESCRIPTORS_MOLECULES_DTYPE_TEXT)
     lay.arrays.append(a0^)
-    var a1 = FunctionArraySpec(String("names"), FUNCTION_DTYPE_TEXT, -1, 2, 1)
-    a1.role = String("labels")
+    var a1 = FunctionArraySpec(String("atom_ptr"), FUNCTION_DTYPE_I32, 2, 1, 16)
+    a1.role = String("data")
     a1.optional = True
-    a1.dim0 = 2
-    a1.dim1 = 3
+    a1.dim0 = 5
+    a1.cast_from = FUNCTION_DTYPE_I64
     lay.arrays.append(a1^)
+    var a2 = FunctionArraySpec(String("atomic_num"), FUNCTION_DTYPE_I32, 2, 1, 17)
+    a2.role = String("data")
+    a2.optional = True
+    a2.dim0 = 6
+    a2.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a2^)
+    var a3 = FunctionArraySpec(String("formal_charge"), FUNCTION_DTYPE_I32, 2, 1, 18)
+    a3.role = String("data")
+    a3.optional = True
+    a3.dim0 = 6
+    a3.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a3^)
+    var a4 = FunctionArraySpec(String("is_aromatic"), FUNCTION_DTYPE_I32, 2, 1, 19)
+    a4.role = String("data")
+    a4.optional = True
+    a4.dim0 = 6
+    a4.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a4^)
+    var a5 = FunctionArraySpec(String("num_hs"), FUNCTION_DTYPE_I32, 2, 1, 20)
+    a5.role = String("data")
+    a5.optional = True
+    a5.dim0 = 6
+    a5.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a5^)
+    var a6 = FunctionArraySpec(String("isotope"), FUNCTION_DTYPE_I32, 2, 1, 21)
+    a6.role = String("data")
+    a6.optional = True
+    a6.dim0 = 6
+    a6.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a6^)
+    var a7 = FunctionArraySpec(String("bond_ptr"), FUNCTION_DTYPE_I32, 2, 1, 22)
+    a7.role = String("data")
+    a7.optional = True
+    a7.dim0 = 5
+    a7.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a7^)
+    var a8 = FunctionArraySpec(String("bond_begin"), FUNCTION_DTYPE_I32, 2, 1, 23)
+    a8.role = String("data")
+    a8.optional = True
+    a8.dim0 = 7
+    a8.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a8^)
+    var a9 = FunctionArraySpec(String("bond_end"), FUNCTION_DTYPE_I32, 2, 1, 24)
+    a9.role = String("data")
+    a9.optional = True
+    a9.dim0 = 7
+    a9.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a9^)
+    var a10 = FunctionArraySpec(String("bond_type"), FUNCTION_DTYPE_I32, 2, 1, 25)
+    a10.role = String("data")
+    a10.optional = True
+    a10.dim0 = 7
+    a10.cast_from = FUNCTION_DTYPE_I64
+    lay.arrays.append(a10^)
+    var a11 = FunctionArraySpec(String("names"), FUNCTION_DTYPE_TEXT, -1, 2, 1)
+    a11.role = String("labels")
+    a11.optional = True
+    a11.dim0 = 2
+    a11.dim1 = 3
+    lay.arrays.append(a11^)
     var o0 = FunctionOutputSpec(String("values"), 1, 0, 2, 2)
     o0.dim0 = 0
     o0.dim1 = 4
@@ -26582,7 +26907,7 @@ def _layout_71() -> FunctionLayout:
 
 def _params_72() -> SchemaEstimator:
     """chem.butina_clustering: its params (core/schema/functions/chem.json)."""
-    var e = SchemaEstimator("butina_clustering", -1, 0, 13)
+    var e = SchemaEstimator("butina_clustering", -1, 0, 16)
     e.function = String("")
     e.devices = 3
     e.modes = 3
@@ -26622,7 +26947,7 @@ def _params_72() -> SchemaEstimator:
     p2.kind_texts[6] = String(SCHEMA_TEXT_FNCHEMBUTINACLUSTERING_DIST_THRESH_KIND6)
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNCHEMBUTINACLUSTERING_DIST_THRESH_KIND7)
     p2.pack = SCHEMA_PACK_WORD
-    p2.index = 12
+    p2.index = 15
     p2.required = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -26655,7 +26980,7 @@ def _params_72() -> SchemaEstimator:
 
 def _layout_72() -> FunctionLayout:
     """chem.butina_clustering: its call layout (core/schema/functions/chem.json)."""
-    var lay = FunctionLayout(String("butina_clustering"), String("chem.butina_clustering"), String("mojolearn.chem.functions.v1"), 4, 0, 16, 12, 1)
+    var lay = FunctionLayout(String("butina_clustering"), String("chem.butina_clustering"), String("mojolearn.chem.functions.v1"), 4, 0, 26, 15, 1)
     lay.dims.append(String("n"))
     lay.dim_slots.append(0)
     lay.dims.append(String("c"))
@@ -26687,7 +27012,7 @@ def _layout_72() -> FunctionLayout:
 
 def _params_73() -> SchemaEstimator:
     """chem.maxmin_pick: its params (core/schema/functions/chem.json)."""
-    var e = SchemaEstimator("maxmin_pick", -1, 0, 13)
+    var e = SchemaEstimator("maxmin_pick", -1, 0, 16)
     e.function = String("")
     e.devices = 3
     e.modes = 3
@@ -26771,7 +27096,7 @@ def _params_73() -> SchemaEstimator:
 
 def _layout_73() -> FunctionLayout:
     """chem.maxmin_pick: its call layout (core/schema/functions/chem.json)."""
-    var lay = FunctionLayout(String("maxmin_pick"), String("chem.maxmin_pick"), String("mojolearn.chem.functions.v1"), 5, 0, 16, 12, 1)
+    var lay = FunctionLayout(String("maxmin_pick"), String("chem.maxmin_pick"), String("mojolearn.chem.functions.v1"), 5, 0, 26, 15, 1)
     lay.dims.append(String("n"))
     lay.dim_slots.append(0)
     lay.dims.append(String("c"))
@@ -34199,6 +34524,7 @@ def _params_134() -> SchemaEstimator:
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p0.path = 1
     e.params.append(p0^)
     return e^
 
@@ -34235,6 +34561,7 @@ def _params_135() -> SchemaEstimator:
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p0.path = 1
     e.params.append(p0^)
     return e^
 
@@ -34282,6 +34609,7 @@ def _params_136() -> SchemaEstimator:
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p0.path = 1
     e.params.append(p0^)
     return e^
 
@@ -45065,15 +45393,9 @@ def _params_240() -> SchemaEstimator:
     # multioutput
     var p0 = SchemaParam("multioutput", SCHEMA_UNION)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("uniform_average"))
-    p0.kind_texts[0] = String(SCHEMA_TEXT_FNMETRICSR2SCORE_MULTIOUTPUT_KIND0)
-    p0.kind_texts[1] = String(SCHEMA_TEXT_FNMETRICSR2SCORE_MULTIOUTPUT_KIND1)
-    p0.kind_texts[2] = String(SCHEMA_TEXT_FNMETRICSR2SCORE_MULTIOUTPUT_KIND2)
-    p0.kind_texts[5] = String(SCHEMA_TEXT_FNMETRICSR2SCORE_MULTIOUTPUT_KIND5)
-    p0.kind_texts[6] = String(SCHEMA_TEXT_FNMETRICSR2SCORE_MULTIOUTPUT_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMETRICSR2SCORE_MULTIOUTPUT_KIND7)
-    p0.pack = SCHEMA_PACK_WORD_BITS
-    p0.index = 11
-    p0.none_number = 0.0
+    p0.pack = SCHEMA_PACK_AUX
+    p0.index = 13
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -45089,6 +45411,9 @@ def _params_240() -> SchemaEstimator:
     p0_f1.spellings.append("variance_weighted")
     p0_f1.codes.append(2.0)
     p0_f1.enum_text = String(SCHEMA_TEXT_FNMETRICSR2SCORE_MULTIOUTPUT_FORM1ENUM)
+    p0_f1.word_index.append(11)
+    p0_f1.word_what.append(1)
+    p0_f1.word_const.append(0.0)
     p0.forms.append(p0_f1^)
     var p0_f2 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p0_f2.word_index.append(29)
@@ -45101,7 +45426,9 @@ def _params_240() -> SchemaEstimator:
     p0_f3.word_const.append(2.0)
     p0.forms.append(p0_f3^)
     var p0_f4 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
-    p0_f4.text = String(SCHEMA_TEXT_FNMETRICSR2SCORE_MULTIOUTPUT_FORM4)
+    p0_f4.word_index.append(11)
+    p0_f4.word_what.append(4)
+    p0_f4.word_const.append(3.0)
     p0.forms.append(p0_f4^)
     e.params.append(p0^)
     # force_finite
@@ -45186,6 +45513,8 @@ def _layout_240() -> FunctionLayout:
     lay.outputs.append(o0^)
     lay.devices = 3
     lay.modes = 3
+    lay.aux_count_index.append(13)
+    lay.aux_count_slot.append(27)
     lay.entry_result = True
     return lay^
 
@@ -45200,15 +45529,9 @@ def _params_241() -> SchemaEstimator:
     # multioutput
     var p0 = SchemaParam("multioutput", SCHEMA_UNION)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("uniform_average"))
-    p0.kind_texts[0] = String(SCHEMA_TEXT_FNMETRICSMEANSQUAREDERROR_MULTIOUTPUT_KIND0)
-    p0.kind_texts[1] = String(SCHEMA_TEXT_FNMETRICSMEANSQUAREDERROR_MULTIOUTPUT_KIND1)
-    p0.kind_texts[2] = String(SCHEMA_TEXT_FNMETRICSMEANSQUAREDERROR_MULTIOUTPUT_KIND2)
-    p0.kind_texts[5] = String(SCHEMA_TEXT_FNMETRICSMEANSQUAREDERROR_MULTIOUTPUT_KIND5)
-    p0.kind_texts[6] = String(SCHEMA_TEXT_FNMETRICSMEANSQUAREDERROR_MULTIOUTPUT_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMETRICSMEANSQUAREDERROR_MULTIOUTPUT_KIND7)
-    p0.pack = SCHEMA_PACK_WORD_BITS
-    p0.index = 11
-    p0.none_number = 0.0
+    p0.pack = SCHEMA_PACK_AUX
+    p0.index = 13
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -45222,6 +45545,9 @@ def _params_241() -> SchemaEstimator:
     p0_f1.spellings.append("raw_values")
     p0_f1.codes.append(1.0)
     p0_f1.enum_text = String(SCHEMA_TEXT_FNMETRICSMEANSQUAREDERROR_MULTIOUTPUT_FORM1ENUM)
+    p0_f1.word_index.append(11)
+    p0_f1.word_what.append(1)
+    p0_f1.word_const.append(0.0)
     p0.forms.append(p0_f1^)
     var p0_f2 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p0_f2.word_index.append(29)
@@ -45234,7 +45560,9 @@ def _params_241() -> SchemaEstimator:
     p0_f3.word_const.append(2.0)
     p0.forms.append(p0_f3^)
     var p0_f4 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
-    p0_f4.text = String(SCHEMA_TEXT_FNMETRICSMEANSQUAREDERROR_MULTIOUTPUT_FORM4)
+    p0_f4.word_index.append(11)
+    p0_f4.word_what.append(4)
+    p0_f4.word_const.append(3.0)
     p0.forms.append(p0_f4^)
     e.params.append(p0^)
     # numeric_mode
@@ -45308,6 +45636,8 @@ def _layout_241() -> FunctionLayout:
     lay.outputs.append(o0^)
     lay.devices = 3
     lay.modes = 3
+    lay.aux_count_index.append(13)
+    lay.aux_count_slot.append(27)
     lay.entry_result = True
     return lay^
 
@@ -45322,15 +45652,9 @@ def _params_242() -> SchemaEstimator:
     # multioutput
     var p0 = SchemaParam("multioutput", SCHEMA_UNION)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("uniform_average"))
-    p0.kind_texts[0] = String(SCHEMA_TEXT_FNMETRICSMEANABSOLUTEERROR_MULTIOUTPUT_KIND0)
-    p0.kind_texts[1] = String(SCHEMA_TEXT_FNMETRICSMEANABSOLUTEERROR_MULTIOUTPUT_KIND1)
-    p0.kind_texts[2] = String(SCHEMA_TEXT_FNMETRICSMEANABSOLUTEERROR_MULTIOUTPUT_KIND2)
-    p0.kind_texts[5] = String(SCHEMA_TEXT_FNMETRICSMEANABSOLUTEERROR_MULTIOUTPUT_KIND5)
-    p0.kind_texts[6] = String(SCHEMA_TEXT_FNMETRICSMEANABSOLUTEERROR_MULTIOUTPUT_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMETRICSMEANABSOLUTEERROR_MULTIOUTPUT_KIND7)
-    p0.pack = SCHEMA_PACK_WORD_BITS
-    p0.index = 11
-    p0.none_number = 0.0
+    p0.pack = SCHEMA_PACK_AUX
+    p0.index = 13
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -45344,6 +45668,9 @@ def _params_242() -> SchemaEstimator:
     p0_f1.spellings.append("raw_values")
     p0_f1.codes.append(1.0)
     p0_f1.enum_text = String(SCHEMA_TEXT_FNMETRICSMEANABSOLUTEERROR_MULTIOUTPUT_FORM1ENUM)
+    p0_f1.word_index.append(11)
+    p0_f1.word_what.append(1)
+    p0_f1.word_const.append(0.0)
     p0.forms.append(p0_f1^)
     var p0_f2 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p0_f2.word_index.append(29)
@@ -45356,7 +45683,9 @@ def _params_242() -> SchemaEstimator:
     p0_f3.word_const.append(2.0)
     p0.forms.append(p0_f3^)
     var p0_f4 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
-    p0_f4.text = String(SCHEMA_TEXT_FNMETRICSMEANABSOLUTEERROR_MULTIOUTPUT_FORM4)
+    p0_f4.word_index.append(11)
+    p0_f4.word_what.append(4)
+    p0_f4.word_const.append(3.0)
     p0.forms.append(p0_f4^)
     e.params.append(p0^)
     # numeric_mode
@@ -45430,6 +45759,8 @@ def _layout_242() -> FunctionLayout:
     lay.outputs.append(o0^)
     lay.devices = 3
     lay.modes = 3
+    lay.aux_count_index.append(13)
+    lay.aux_count_slot.append(27)
     lay.entry_result = True
     return lay^
 
@@ -45444,15 +45775,9 @@ def _params_243() -> SchemaEstimator:
     # multioutput
     var p0 = SchemaParam("multioutput", SCHEMA_UNION)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("uniform_average"))
-    p0.kind_texts[0] = String(SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDERROR_MULTIOUTPUT_KIND0)
-    p0.kind_texts[1] = String(SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDERROR_MULTIOUTPUT_KIND1)
-    p0.kind_texts[2] = String(SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDERROR_MULTIOUTPUT_KIND2)
-    p0.kind_texts[5] = String(SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDERROR_MULTIOUTPUT_KIND5)
-    p0.kind_texts[6] = String(SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDERROR_MULTIOUTPUT_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDERROR_MULTIOUTPUT_KIND7)
-    p0.pack = SCHEMA_PACK_WORD_BITS
-    p0.index = 11
-    p0.none_number = 0.0
+    p0.pack = SCHEMA_PACK_AUX
+    p0.index = 13
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -45466,6 +45791,9 @@ def _params_243() -> SchemaEstimator:
     p0_f1.spellings.append("raw_values")
     p0_f1.codes.append(1.0)
     p0_f1.enum_text = String(SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDERROR_MULTIOUTPUT_FORM1ENUM)
+    p0_f1.word_index.append(11)
+    p0_f1.word_what.append(1)
+    p0_f1.word_const.append(0.0)
     p0.forms.append(p0_f1^)
     var p0_f2 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p0_f2.word_index.append(29)
@@ -45478,7 +45806,9 @@ def _params_243() -> SchemaEstimator:
     p0_f3.word_const.append(2.0)
     p0.forms.append(p0_f3^)
     var p0_f4 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
-    p0_f4.text = String(SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDERROR_MULTIOUTPUT_FORM4)
+    p0_f4.word_index.append(11)
+    p0_f4.word_what.append(4)
+    p0_f4.word_const.append(3.0)
     p0.forms.append(p0_f4^)
     e.params.append(p0^)
     # numeric_mode
@@ -45552,6 +45882,8 @@ def _layout_243() -> FunctionLayout:
     lay.outputs.append(o0^)
     lay.devices = 3
     lay.modes = 3
+    lay.aux_count_index.append(13)
+    lay.aux_count_slot.append(27)
     lay.entry_result = True
     return lay^
 
@@ -45572,18 +45904,15 @@ def _params_244() -> SchemaEstimator:
     # multioutput
     var p0 = SchemaParam("multioutput", SCHEMA_UNION)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("uniform_average"))
-    p0.kind_texts[0] = String(SCHEMA_TEXT_FNMETRICSMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND0)
-    p0.kind_texts[1] = String(SCHEMA_TEXT_FNMETRICSMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND1)
-    p0.kind_texts[2] = String(SCHEMA_TEXT_FNMETRICSMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND2)
-    p0.kind_texts[5] = String(SCHEMA_TEXT_FNMETRICSMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND5)
-    p0.kind_texts[6] = String(SCHEMA_TEXT_FNMETRICSMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMETRICSMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND7)
-    p0.pack = SCHEMA_PACK_WORD_BITS
-    p0.index = 2
-    p0.none_number = 0.0
+    p0.pack = SCHEMA_PACK_AUX
+    p0.index = 3
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
+    p0_f0.word_index.append(2)
+    p0_f0.word_what.append(4)
+    p0_f0.word_const.append(0.0)
     p0.forms.append(p0_f0^)
     var p0_f1 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p0_f1.spellings.append("uniform_average")
@@ -45591,10 +45920,31 @@ def _params_244() -> SchemaEstimator:
     p0_f1.spellings.append("raw_values")
     p0_f1.codes.append(1.0)
     p0_f1.enum_text = String(SCHEMA_TEXT_FNMETRICSMEANSQUAREDLOGERROR_MULTIOUTPUT_FORM1ENUM)
+    p0_f1.word_index.append(2)
+    p0_f1.word_what.append(1)
+    p0_f1.word_const.append(0.0)
     p0.forms.append(p0_f1^)
-    var p0_f2 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
-    p0_f2.text = String(SCHEMA_TEXT_FNMETRICSMEANSQUAREDLOGERROR_MULTIOUTPUT_FORM2)
+    var p0_f2 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
+    p0_f2.word_index.append(2)
+    p0_f2.word_what.append(4)
+    p0_f2.word_const.append(3.0)
+    p0_f2.word_index.append(4)
+    p0_f2.word_what.append(4)
+    p0_f2.word_const.append(1.0)
     p0.forms.append(p0_f2^)
+    var p0_f3 = SchemaForm(SCHEMA_ACCEPT_BOOL)
+    p0_f3.word_index.append(2)
+    p0_f3.word_what.append(4)
+    p0_f3.word_const.append(3.0)
+    p0_f3.word_index.append(4)
+    p0_f3.word_what.append(4)
+    p0_f3.word_const.append(1.0)
+    p0.forms.append(p0_f3^)
+    var p0_f4 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
+    p0_f4.word_index.append(2)
+    p0_f4.word_what.append(4)
+    p0_f4.word_const.append(3.0)
+    p0.forms.append(p0_f4^)
     e.params.append(p0^)
     # numeric_mode
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE)
@@ -45674,6 +46024,8 @@ def _layout_244() -> FunctionLayout:
     lay.devices = 3
     lay.modes = 3
     lay.mismatch_text = String(SCHEMA_TEXT_FN_METRICS_MEAN_SQUARED_LOG_ERROR_MISMATCH)
+    lay.aux_count_index.append(3)
+    lay.aux_count_slot.append(4)
     return lay^
 
 
@@ -45693,18 +46045,15 @@ def _params_245() -> SchemaEstimator:
     # multioutput
     var p0 = SchemaParam("multioutput", SCHEMA_UNION)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("uniform_average"))
-    p0.kind_texts[0] = String(SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND0)
-    p0.kind_texts[1] = String(SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND1)
-    p0.kind_texts[2] = String(SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND2)
-    p0.kind_texts[5] = String(SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND5)
-    p0.kind_texts[6] = String(SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDLOGERROR_MULTIOUTPUT_KIND7)
-    p0.pack = SCHEMA_PACK_WORD_BITS
-    p0.index = 2
-    p0.none_number = 0.0
+    p0.pack = SCHEMA_PACK_AUX
+    p0.index = 3
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
+    p0_f0.word_index.append(2)
+    p0_f0.word_what.append(4)
+    p0_f0.word_const.append(0.0)
     p0.forms.append(p0_f0^)
     var p0_f1 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p0_f1.spellings.append("uniform_average")
@@ -45712,10 +46061,31 @@ def _params_245() -> SchemaEstimator:
     p0_f1.spellings.append("raw_values")
     p0_f1.codes.append(1.0)
     p0_f1.enum_text = String(SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDLOGERROR_MULTIOUTPUT_FORM1ENUM)
+    p0_f1.word_index.append(2)
+    p0_f1.word_what.append(1)
+    p0_f1.word_const.append(0.0)
     p0.forms.append(p0_f1^)
-    var p0_f2 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
-    p0_f2.text = String(SCHEMA_TEXT_FNMETRICSROOTMEANSQUAREDLOGERROR_MULTIOUTPUT_FORM2)
+    var p0_f2 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
+    p0_f2.word_index.append(2)
+    p0_f2.word_what.append(4)
+    p0_f2.word_const.append(3.0)
+    p0_f2.word_index.append(4)
+    p0_f2.word_what.append(4)
+    p0_f2.word_const.append(1.0)
     p0.forms.append(p0_f2^)
+    var p0_f3 = SchemaForm(SCHEMA_ACCEPT_BOOL)
+    p0_f3.word_index.append(2)
+    p0_f3.word_what.append(4)
+    p0_f3.word_const.append(3.0)
+    p0_f3.word_index.append(4)
+    p0_f3.word_what.append(4)
+    p0_f3.word_const.append(1.0)
+    p0.forms.append(p0_f3^)
+    var p0_f4 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
+    p0_f4.word_index.append(2)
+    p0_f4.word_what.append(4)
+    p0_f4.word_const.append(3.0)
+    p0.forms.append(p0_f4^)
     e.params.append(p0^)
     # numeric_mode
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE)
@@ -45795,6 +46165,8 @@ def _layout_245() -> FunctionLayout:
     lay.devices = 3
     lay.modes = 3
     lay.mismatch_text = String(SCHEMA_TEXT_FN_METRICS_ROOT_MEAN_SQUARED_LOG_ERROR_MISMATCH)
+    lay.aux_count_index.append(3)
+    lay.aux_count_slot.append(4)
     return lay^
 
 
@@ -45814,18 +46186,15 @@ def _params_246() -> SchemaEstimator:
     # multioutput
     var p0 = SchemaParam("multioutput", SCHEMA_UNION)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("uniform_average"))
-    p0.kind_texts[0] = String(SCHEMA_TEXT_FNMETRICSMEANABSOLUTEPERCENTAGEERROR_MULTIOUTPUT_KIND0)
-    p0.kind_texts[1] = String(SCHEMA_TEXT_FNMETRICSMEANABSOLUTEPERCENTAGEERROR_MULTIOUTPUT_KIND1)
-    p0.kind_texts[2] = String(SCHEMA_TEXT_FNMETRICSMEANABSOLUTEPERCENTAGEERROR_MULTIOUTPUT_KIND2)
-    p0.kind_texts[5] = String(SCHEMA_TEXT_FNMETRICSMEANABSOLUTEPERCENTAGEERROR_MULTIOUTPUT_KIND5)
-    p0.kind_texts[6] = String(SCHEMA_TEXT_FNMETRICSMEANABSOLUTEPERCENTAGEERROR_MULTIOUTPUT_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMETRICSMEANABSOLUTEPERCENTAGEERROR_MULTIOUTPUT_KIND7)
-    p0.pack = SCHEMA_PACK_WORD_BITS
-    p0.index = 2
-    p0.none_number = 0.0
+    p0.pack = SCHEMA_PACK_AUX
+    p0.index = 3
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
+    p0_f0.word_index.append(2)
+    p0_f0.word_what.append(4)
+    p0_f0.word_const.append(0.0)
     p0.forms.append(p0_f0^)
     var p0_f1 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p0_f1.spellings.append("uniform_average")
@@ -45833,10 +46202,31 @@ def _params_246() -> SchemaEstimator:
     p0_f1.spellings.append("raw_values")
     p0_f1.codes.append(1.0)
     p0_f1.enum_text = String(SCHEMA_TEXT_FNMETRICSMEANABSOLUTEPERCENTAGEERROR_MULTIOUTPUT_FORM1ENUM)
+    p0_f1.word_index.append(2)
+    p0_f1.word_what.append(1)
+    p0_f1.word_const.append(0.0)
     p0.forms.append(p0_f1^)
-    var p0_f2 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
-    p0_f2.text = String(SCHEMA_TEXT_FNMETRICSMEANABSOLUTEPERCENTAGEERROR_MULTIOUTPUT_FORM2)
+    var p0_f2 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
+    p0_f2.word_index.append(2)
+    p0_f2.word_what.append(4)
+    p0_f2.word_const.append(3.0)
+    p0_f2.word_index.append(4)
+    p0_f2.word_what.append(4)
+    p0_f2.word_const.append(1.0)
     p0.forms.append(p0_f2^)
+    var p0_f3 = SchemaForm(SCHEMA_ACCEPT_BOOL)
+    p0_f3.word_index.append(2)
+    p0_f3.word_what.append(4)
+    p0_f3.word_const.append(3.0)
+    p0_f3.word_index.append(4)
+    p0_f3.word_what.append(4)
+    p0_f3.word_const.append(1.0)
+    p0.forms.append(p0_f3^)
+    var p0_f4 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
+    p0_f4.word_index.append(2)
+    p0_f4.word_what.append(4)
+    p0_f4.word_const.append(3.0)
+    p0.forms.append(p0_f4^)
     e.params.append(p0^)
     # numeric_mode
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE)
@@ -45916,6 +46306,8 @@ def _layout_246() -> FunctionLayout:
     lay.devices = 3
     lay.modes = 3
     lay.mismatch_text = String(SCHEMA_TEXT_FN_METRICS_MEAN_ABSOLUTE_PERCENTAGE_ERROR_MISMATCH)
+    lay.aux_count_index.append(3)
+    lay.aux_count_slot.append(4)
     return lay^
 
 
@@ -45935,18 +46327,15 @@ def _params_247() -> SchemaEstimator:
     # multioutput
     var p0 = SchemaParam("multioutput", SCHEMA_UNION)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("uniform_average"))
-    p0.kind_texts[0] = String(SCHEMA_TEXT_FNMETRICSMEDIANABSOLUTEERROR_MULTIOUTPUT_KIND0)
-    p0.kind_texts[1] = String(SCHEMA_TEXT_FNMETRICSMEDIANABSOLUTEERROR_MULTIOUTPUT_KIND1)
-    p0.kind_texts[2] = String(SCHEMA_TEXT_FNMETRICSMEDIANABSOLUTEERROR_MULTIOUTPUT_KIND2)
-    p0.kind_texts[5] = String(SCHEMA_TEXT_FNMETRICSMEDIANABSOLUTEERROR_MULTIOUTPUT_KIND5)
-    p0.kind_texts[6] = String(SCHEMA_TEXT_FNMETRICSMEDIANABSOLUTEERROR_MULTIOUTPUT_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMETRICSMEDIANABSOLUTEERROR_MULTIOUTPUT_KIND7)
-    p0.pack = SCHEMA_PACK_WORD_BITS
-    p0.index = 2
-    p0.none_number = 0.0
+    p0.pack = SCHEMA_PACK_AUX
+    p0.index = 3
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
+    p0_f0.word_index.append(2)
+    p0_f0.word_what.append(4)
+    p0_f0.word_const.append(0.0)
     p0.forms.append(p0_f0^)
     var p0_f1 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p0_f1.spellings.append("uniform_average")
@@ -45954,10 +46343,31 @@ def _params_247() -> SchemaEstimator:
     p0_f1.spellings.append("raw_values")
     p0_f1.codes.append(1.0)
     p0_f1.enum_text = String(SCHEMA_TEXT_FNMETRICSMEDIANABSOLUTEERROR_MULTIOUTPUT_FORM1ENUM)
+    p0_f1.word_index.append(2)
+    p0_f1.word_what.append(1)
+    p0_f1.word_const.append(0.0)
     p0.forms.append(p0_f1^)
-    var p0_f2 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
-    p0_f2.text = String(SCHEMA_TEXT_FNMETRICSMEDIANABSOLUTEERROR_MULTIOUTPUT_FORM2)
+    var p0_f2 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
+    p0_f2.word_index.append(2)
+    p0_f2.word_what.append(4)
+    p0_f2.word_const.append(3.0)
+    p0_f2.word_index.append(4)
+    p0_f2.word_what.append(4)
+    p0_f2.word_const.append(1.0)
     p0.forms.append(p0_f2^)
+    var p0_f3 = SchemaForm(SCHEMA_ACCEPT_BOOL)
+    p0_f3.word_index.append(2)
+    p0_f3.word_what.append(4)
+    p0_f3.word_const.append(3.0)
+    p0_f3.word_index.append(4)
+    p0_f3.word_what.append(4)
+    p0_f3.word_const.append(1.0)
+    p0.forms.append(p0_f3^)
+    var p0_f4 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
+    p0_f4.word_index.append(2)
+    p0_f4.word_what.append(4)
+    p0_f4.word_const.append(3.0)
+    p0.forms.append(p0_f4^)
     e.params.append(p0^)
     # numeric_mode
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE)
@@ -46037,6 +46447,8 @@ def _layout_247() -> FunctionLayout:
     lay.devices = 3
     lay.modes = 3
     lay.mismatch_text = String(SCHEMA_TEXT_FN_METRICS_MEDIAN_ABSOLUTE_ERROR_MISMATCH)
+    lay.aux_count_index.append(3)
+    lay.aux_count_slot.append(4)
     return lay^
 
 
@@ -46056,18 +46468,15 @@ def _params_248() -> SchemaEstimator:
     # multioutput
     var p0 = SchemaParam("multioutput", SCHEMA_UNION)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("uniform_average"))
-    p0.kind_texts[0] = String(SCHEMA_TEXT_FNMETRICSEXPLAINEDVARIANCESCORE_MULTIOUTPUT_KIND0)
-    p0.kind_texts[1] = String(SCHEMA_TEXT_FNMETRICSEXPLAINEDVARIANCESCORE_MULTIOUTPUT_KIND1)
-    p0.kind_texts[2] = String(SCHEMA_TEXT_FNMETRICSEXPLAINEDVARIANCESCORE_MULTIOUTPUT_KIND2)
-    p0.kind_texts[5] = String(SCHEMA_TEXT_FNMETRICSEXPLAINEDVARIANCESCORE_MULTIOUTPUT_KIND5)
-    p0.kind_texts[6] = String(SCHEMA_TEXT_FNMETRICSEXPLAINEDVARIANCESCORE_MULTIOUTPUT_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMETRICSEXPLAINEDVARIANCESCORE_MULTIOUTPUT_KIND7)
-    p0.pack = SCHEMA_PACK_WORD_BITS
-    p0.index = 2
-    p0.none_number = 0.0
+    p0.pack = SCHEMA_PACK_AUX
+    p0.index = 3
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
+    p0_f0.word_index.append(2)
+    p0_f0.word_what.append(4)
+    p0_f0.word_const.append(0.0)
     p0.forms.append(p0_f0^)
     var p0_f1 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p0_f1.spellings.append("uniform_average")
@@ -46077,10 +46486,31 @@ def _params_248() -> SchemaEstimator:
     p0_f1.spellings.append("variance_weighted")
     p0_f1.codes.append(2.0)
     p0_f1.enum_text = String(SCHEMA_TEXT_FNMETRICSEXPLAINEDVARIANCESCORE_MULTIOUTPUT_FORM1ENUM)
+    p0_f1.word_index.append(2)
+    p0_f1.word_what.append(1)
+    p0_f1.word_const.append(0.0)
     p0.forms.append(p0_f1^)
-    var p0_f2 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
-    p0_f2.text = String(SCHEMA_TEXT_FNMETRICSEXPLAINEDVARIANCESCORE_MULTIOUTPUT_FORM2)
+    var p0_f2 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
+    p0_f2.word_index.append(2)
+    p0_f2.word_what.append(4)
+    p0_f2.word_const.append(3.0)
+    p0_f2.word_index.append(4)
+    p0_f2.word_what.append(4)
+    p0_f2.word_const.append(1.0)
     p0.forms.append(p0_f2^)
+    var p0_f3 = SchemaForm(SCHEMA_ACCEPT_BOOL)
+    p0_f3.word_index.append(2)
+    p0_f3.word_what.append(4)
+    p0_f3.word_const.append(3.0)
+    p0_f3.word_index.append(4)
+    p0_f3.word_what.append(4)
+    p0_f3.word_const.append(1.0)
+    p0.forms.append(p0_f3^)
+    var p0_f4 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
+    p0_f4.word_index.append(2)
+    p0_f4.word_what.append(4)
+    p0_f4.word_const.append(3.0)
+    p0.forms.append(p0_f4^)
     e.params.append(p0^)
     # force_finite
     var p1 = SchemaParam("force_finite", SCHEMA_TRUTHY)
@@ -46171,6 +46601,8 @@ def _layout_248() -> FunctionLayout:
     lay.devices = 3
     lay.modes = 3
     lay.mismatch_text = String(SCHEMA_TEXT_FN_METRICS_EXPLAINED_VARIANCE_SCORE_MISMATCH)
+    lay.aux_count_index.append(3)
+    lay.aux_count_slot.append(4)
     return lay^
 
 
@@ -46438,18 +46870,15 @@ def _params_252() -> SchemaEstimator:
     # multioutput
     var p0 = SchemaParam("multioutput", SCHEMA_UNION)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("uniform_average"))
-    p0.kind_texts[0] = String(SCHEMA_TEXT_FNMETRICSD2ABSOLUTEERRORSCORE_MULTIOUTPUT_KIND0)
-    p0.kind_texts[1] = String(SCHEMA_TEXT_FNMETRICSD2ABSOLUTEERRORSCORE_MULTIOUTPUT_KIND1)
-    p0.kind_texts[2] = String(SCHEMA_TEXT_FNMETRICSD2ABSOLUTEERRORSCORE_MULTIOUTPUT_KIND2)
-    p0.kind_texts[5] = String(SCHEMA_TEXT_FNMETRICSD2ABSOLUTEERRORSCORE_MULTIOUTPUT_KIND5)
-    p0.kind_texts[6] = String(SCHEMA_TEXT_FNMETRICSD2ABSOLUTEERRORSCORE_MULTIOUTPUT_KIND6)
     p0.kind_texts[7] = String(SCHEMA_TEXT_FNMETRICSD2ABSOLUTEERRORSCORE_MULTIOUTPUT_KIND7)
-    p0.pack = SCHEMA_PACK_WORD_BITS
-    p0.index = 2
-    p0.none_number = 0.0
+    p0.pack = SCHEMA_PACK_AUX
+    p0.index = 3
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
+    p0_f0.word_index.append(2)
+    p0_f0.word_what.append(4)
+    p0_f0.word_const.append(0.0)
     p0.forms.append(p0_f0^)
     var p0_f1 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p0_f1.spellings.append("uniform_average")
@@ -46457,10 +46886,31 @@ def _params_252() -> SchemaEstimator:
     p0_f1.spellings.append("raw_values")
     p0_f1.codes.append(1.0)
     p0_f1.enum_text = String(SCHEMA_TEXT_FNMETRICSD2ABSOLUTEERRORSCORE_MULTIOUTPUT_FORM1ENUM)
+    p0_f1.word_index.append(2)
+    p0_f1.word_what.append(1)
+    p0_f1.word_const.append(0.0)
     p0.forms.append(p0_f1^)
-    var p0_f2 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
-    p0_f2.text = String(SCHEMA_TEXT_FNMETRICSD2ABSOLUTEERRORSCORE_MULTIOUTPUT_FORM2)
+    var p0_f2 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
+    p0_f2.word_index.append(2)
+    p0_f2.word_what.append(4)
+    p0_f2.word_const.append(3.0)
+    p0_f2.word_index.append(4)
+    p0_f2.word_what.append(4)
+    p0_f2.word_const.append(1.0)
     p0.forms.append(p0_f2^)
+    var p0_f3 = SchemaForm(SCHEMA_ACCEPT_BOOL)
+    p0_f3.word_index.append(2)
+    p0_f3.word_what.append(4)
+    p0_f3.word_const.append(3.0)
+    p0_f3.word_index.append(4)
+    p0_f3.word_what.append(4)
+    p0_f3.word_const.append(1.0)
+    p0.forms.append(p0_f3^)
+    var p0_f4 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
+    p0_f4.word_index.append(2)
+    p0_f4.word_what.append(4)
+    p0_f4.word_const.append(3.0)
+    p0.forms.append(p0_f4^)
     e.params.append(p0^)
     # numeric_mode
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE)
@@ -46546,6 +46996,8 @@ def _layout_252() -> FunctionLayout:
     lay.devices = 3
     lay.modes = 3
     lay.mismatch_text = String(SCHEMA_TEXT_FN_METRICS_D2_ABSOLUTE_ERROR_SCORE_MISMATCH)
+    lay.aux_count_index.append(3)
+    lay.aux_count_slot.append(4)
     return lay^
 
 
@@ -46591,18 +47043,15 @@ def _params_253() -> SchemaEstimator:
     # multioutput
     var p1 = SchemaParam("multioutput", SCHEMA_UNION)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("uniform_average"))
-    p1.kind_texts[0] = String(SCHEMA_TEXT_FNMETRICSMEANPINBALLLOSS_MULTIOUTPUT_KIND0)
-    p1.kind_texts[1] = String(SCHEMA_TEXT_FNMETRICSMEANPINBALLLOSS_MULTIOUTPUT_KIND1)
-    p1.kind_texts[2] = String(SCHEMA_TEXT_FNMETRICSMEANPINBALLLOSS_MULTIOUTPUT_KIND2)
-    p1.kind_texts[5] = String(SCHEMA_TEXT_FNMETRICSMEANPINBALLLOSS_MULTIOUTPUT_KIND5)
-    p1.kind_texts[6] = String(SCHEMA_TEXT_FNMETRICSMEANPINBALLLOSS_MULTIOUTPUT_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNMETRICSMEANPINBALLLOSS_MULTIOUTPUT_KIND7)
-    p1.pack = SCHEMA_PACK_WORD_BITS
-    p1.index = 2
-    p1.none_number = 0.0
+    p1.pack = SCHEMA_PACK_AUX
+    p1.index = 3
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
+    p1_f0.word_index.append(2)
+    p1_f0.word_what.append(4)
+    p1_f0.word_const.append(0.0)
     p1.forms.append(p1_f0^)
     var p1_f1 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p1_f1.spellings.append("uniform_average")
@@ -46610,10 +47059,31 @@ def _params_253() -> SchemaEstimator:
     p1_f1.spellings.append("raw_values")
     p1_f1.codes.append(1.0)
     p1_f1.enum_text = String(SCHEMA_TEXT_FNMETRICSMEANPINBALLLOSS_MULTIOUTPUT_FORM1ENUM)
+    p1_f1.word_index.append(2)
+    p1_f1.word_what.append(1)
+    p1_f1.word_const.append(0.0)
     p1.forms.append(p1_f1^)
-    var p1_f2 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
-    p1_f2.text = String(SCHEMA_TEXT_FNMETRICSMEANPINBALLLOSS_MULTIOUTPUT_FORM2)
+    var p1_f2 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
+    p1_f2.word_index.append(2)
+    p1_f2.word_what.append(4)
+    p1_f2.word_const.append(3.0)
+    p1_f2.word_index.append(4)
+    p1_f2.word_what.append(4)
+    p1_f2.word_const.append(1.0)
     p1.forms.append(p1_f2^)
+    var p1_f3 = SchemaForm(SCHEMA_ACCEPT_BOOL)
+    p1_f3.word_index.append(2)
+    p1_f3.word_what.append(4)
+    p1_f3.word_const.append(3.0)
+    p1_f3.word_index.append(4)
+    p1_f3.word_what.append(4)
+    p1_f3.word_const.append(1.0)
+    p1.forms.append(p1_f3^)
+    var p1_f4 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
+    p1_f4.word_index.append(2)
+    p1_f4.word_what.append(4)
+    p1_f4.word_const.append(3.0)
+    p1.forms.append(p1_f4^)
     e.params.append(p1^)
     # numeric_mode
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE)
@@ -46693,6 +47163,8 @@ def _layout_253() -> FunctionLayout:
     lay.devices = 3
     lay.modes = 3
     lay.mismatch_text = String(SCHEMA_TEXT_FN_METRICS_MEAN_PINBALL_LOSS_MISMATCH)
+    lay.aux_count_index.append(3)
+    lay.aux_count_slot.append(4)
     return lay^
 
 
@@ -46978,18 +47450,15 @@ def _params_256() -> SchemaEstimator:
     # multioutput
     var p1 = SchemaParam("multioutput", SCHEMA_UNION)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("uniform_average"))
-    p1.kind_texts[0] = String(SCHEMA_TEXT_FNMETRICSD2PINBALLSCORE_MULTIOUTPUT_KIND0)
-    p1.kind_texts[1] = String(SCHEMA_TEXT_FNMETRICSD2PINBALLSCORE_MULTIOUTPUT_KIND1)
-    p1.kind_texts[2] = String(SCHEMA_TEXT_FNMETRICSD2PINBALLSCORE_MULTIOUTPUT_KIND2)
-    p1.kind_texts[5] = String(SCHEMA_TEXT_FNMETRICSD2PINBALLSCORE_MULTIOUTPUT_KIND5)
-    p1.kind_texts[6] = String(SCHEMA_TEXT_FNMETRICSD2PINBALLSCORE_MULTIOUTPUT_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNMETRICSD2PINBALLSCORE_MULTIOUTPUT_KIND7)
-    p1.pack = SCHEMA_PACK_WORD_BITS
-    p1.index = 2
-    p1.none_number = 0.0
+    p1.pack = SCHEMA_PACK_AUX
+    p1.index = 3
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
+    p1_f0.word_index.append(2)
+    p1_f0.word_what.append(4)
+    p1_f0.word_const.append(0.0)
     p1.forms.append(p1_f0^)
     var p1_f1 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p1_f1.spellings.append("uniform_average")
@@ -46997,10 +47466,31 @@ def _params_256() -> SchemaEstimator:
     p1_f1.spellings.append("raw_values")
     p1_f1.codes.append(1.0)
     p1_f1.enum_text = String(SCHEMA_TEXT_FNMETRICSD2PINBALLSCORE_MULTIOUTPUT_FORM1ENUM)
+    p1_f1.word_index.append(2)
+    p1_f1.word_what.append(1)
+    p1_f1.word_const.append(0.0)
     p1.forms.append(p1_f1^)
-    var p1_f2 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
-    p1_f2.text = String(SCHEMA_TEXT_FNMETRICSD2PINBALLSCORE_MULTIOUTPUT_FORM2)
+    var p1_f2 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
+    p1_f2.word_index.append(2)
+    p1_f2.word_what.append(4)
+    p1_f2.word_const.append(3.0)
+    p1_f2.word_index.append(4)
+    p1_f2.word_what.append(4)
+    p1_f2.word_const.append(1.0)
     p1.forms.append(p1_f2^)
+    var p1_f3 = SchemaForm(SCHEMA_ACCEPT_BOOL)
+    p1_f3.word_index.append(2)
+    p1_f3.word_what.append(4)
+    p1_f3.word_const.append(3.0)
+    p1_f3.word_index.append(4)
+    p1_f3.word_what.append(4)
+    p1_f3.word_const.append(1.0)
+    p1.forms.append(p1_f3^)
+    var p1_f4 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
+    p1_f4.word_index.append(2)
+    p1_f4.word_what.append(4)
+    p1_f4.word_const.append(3.0)
+    p1.forms.append(p1_f4^)
     e.params.append(p1^)
     # numeric_mode
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE)
@@ -47086,6 +47576,8 @@ def _layout_256() -> FunctionLayout:
     lay.devices = 3
     lay.modes = 3
     lay.mismatch_text = String(SCHEMA_TEXT_FN_METRICS_D2_PINBALL_SCORE_MISMATCH)
+    lay.aux_count_index.append(3)
+    lay.aux_count_slot.append(4)
     return lay^
 
 
@@ -47606,14 +48098,18 @@ def _layout_262() -> FunctionLayout:
     var lay = FunctionLayout(String("auc"), String("metrics.auc"), String("mojolearn.metrics.curves.v1"), 0, 0, 12, 9, 1)
     lay.dims.append(String("n"))
     lay.dim_slots.append(0)
-    var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F64, 1, 1, 0)
+    lay.dims.append(String("c"))
+    lay.dim_slots.append(1)
+    var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_1_OR_2, 0)
     a0.role = String("x")
     a0.dim0 = 0
+    a0.dim1 = 1
     a0.shape_text = String(SCHEMA_TEXT_FN_METRICS_AUC_X_SHAPE_TEXT)
     lay.arrays.append(a0^)
-    var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_F64, 1, 1, 1)
+    var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_1_OR_2, 1)
     a1.role = String("y")
     a1.dim0 = 0
+    a1.dim1 = 1
     a1.shape_text = String(SCHEMA_TEXT_FN_METRICS_AUC_Y_SHAPE_TEXT)
     lay.arrays.append(a1^)
     var o0 = FunctionOutputSpec(String("area"), 0, 1, 0, 3)
@@ -50192,18 +50688,25 @@ def _params_287() -> SchemaEstimator:
     e.modes = 3
     e.tree_params = False
     # replace_undefined_by
-    var p0 = SchemaParam("replace_undefined_by", SCHEMA_NUMBER)
+    var p0 = SchemaParam("replace_undefined_by", SCHEMA_UNION)
     p0.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, nan[DType.float64](), String(""))
     p0.kind_texts[2] = String(SCHEMA_TEXT_FNMETRICSCLASSLIKELIHOODRATIOS_REPLACE_UNDEFINED_BY_KIND2)
     p0.kind_texts[3] = String(SCHEMA_TEXT_FNMETRICSCLASSLIKELIHOODRATIOS_REPLACE_UNDEFINED_BY_KIND3)
     p0.kind_texts[4] = String(SCHEMA_TEXT_FNMETRICSCLASSLIKELIHOODRATIOS_REPLACE_UNDEFINED_BY_KIND4)
     p0.kind_texts[5] = String(SCHEMA_TEXT_FNMETRICSCLASSLIKELIHOODRATIOS_REPLACE_UNDEFINED_BY_KIND5)
     p0.kind_texts[6] = String(SCHEMA_TEXT_FNMETRICSCLASSLIKELIHOODRATIOS_REPLACE_UNDEFINED_BY_KIND6)
-    p0.kind_texts[7] = String(SCHEMA_TEXT_FNMETRICSCLASSLIKELIHOODRATIOS_REPLACE_UNDEFINED_BY_KIND7)
-    p0.pack = SCHEMA_PACK_WORD
-    p0.index = 28
+    p0.pack = SCHEMA_PACK_AUX
+    p0.index = 16
     p0.stage = SCHEMA_STAGE_FIT_DATA
     p0.value_stage = SCHEMA_STAGE_FIT_DATA
+    var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
+    p0_f0.word_index.append(28)
+    p0_f0.word_what.append(0)
+    p0_f0.word_const.append(0.0)
+    p0.forms.append(p0_f0^)
+    var p0_f1 = SchemaForm(SCHEMA_ACCEPT_DICT)
+    p0.forms.append(p0_f1^)
+    p0.dict_text_keys = True
     e.params.append(p0^)
     # numeric_mode
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE)
@@ -50291,7 +50794,12 @@ def _layout_287() -> FunctionLayout:
     lay.devices = 3
     lay.modes = 3
     lay.mismatch_text = String(SCHEMA_TEXT_FN_METRICS_CLASS_LIKELIHOOD_RATIOS_MISMATCH)
+    lay.aux_count_index.append(16)
+    lay.aux_count_slot.append(16)
     lay.entry_result = True
+    lay.aux_keys_index.append(16)
+    lay.aux_keys_slot.append(17)
+    lay.aux_keys_length.append(17)
     return lay^
 
 
@@ -51325,9 +51833,6 @@ def _params_295() -> SchemaEstimator:
     # warn_for
     var p3 = SchemaParam("warn_for", SCHEMA_UNION)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p3.kind_texts[0] = String(SCHEMA_TEXT_FNMETRICSPRECISIONRECALLFSCORESUPPORT_WARN_FOR_KIND0)
-    p3.kind_texts[1] = String(SCHEMA_TEXT_FNMETRICSPRECISIONRECALLFSCORESUPPORT_WARN_FOR_KIND1)
-    p3.kind_texts[2] = String(SCHEMA_TEXT_FNMETRICSPRECISIONRECALLFSCORESUPPORT_WARN_FOR_KIND2)
     p3.kind_texts[5] = String(SCHEMA_TEXT_FNMETRICSPRECISIONRECALLFSCORESUPPORT_WARN_FOR_KIND5)
     p3.kind_texts[6] = String(SCHEMA_TEXT_FNMETRICSPRECISIONRECALLFSCORESUPPORT_WARN_FOR_KIND6)
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNMETRICSPRECISIONRECALLFSCORESUPPORT_WARN_FOR_KIND7)
@@ -51340,6 +51845,21 @@ def _params_295() -> SchemaEstimator:
     p3.forms.append(p3_f0^)
     var p3_f1 = SchemaForm(SCHEMA_ACCEPT_TEXT)
     p3.forms.append(p3_f1^)
+    var p3_f2 = SchemaForm(SCHEMA_ACCEPT_INT)
+    p3_f2.word_index.append(6)
+    p3_f2.word_what.append(4)
+    p3_f2.word_const.append(1.0)
+    p3.forms.append(p3_f2^)
+    var p3_f3 = SchemaForm(SCHEMA_ACCEPT_FLOAT)
+    p3_f3.word_index.append(6)
+    p3_f3.word_what.append(4)
+    p3_f3.word_const.append(2.0)
+    p3.forms.append(p3_f3^)
+    var p3_f4 = SchemaForm(SCHEMA_ACCEPT_BOOL)
+    p3_f4.word_index.append(6)
+    p3_f4.word_what.append(4)
+    p3_f4.word_const.append(3.0)
+    p3.forms.append(p3_f4^)
     e.params.append(p3^)
     # zero_division
     var p4 = SchemaParam("zero_division", SCHEMA_UNION)
@@ -51852,26 +52372,18 @@ def _params_299() -> SchemaEstimator:
     p0.forms.append(p0_f3^)
     e.params.append(p0^)
     # scale_by_half
-    var p1 = SchemaParam("scale_by_half", SCHEMA_UNION)
+    var p1 = SchemaParam("scale_by_half", SCHEMA_ENUM)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("auto"))
-    p1.kind_texts[1] = String(SCHEMA_TEXT_FNMETRICSBRIERSCORELOSS_SCALE_BY_HALF_KIND1)
-    p1.kind_texts[4] = String(SCHEMA_TEXT_FNMETRICSBRIERSCORELOSS_SCALE_BY_HALF_KIND4)
     p1.kind_texts[5] = String(SCHEMA_TEXT_FNMETRICSBRIERSCORELOSS_SCALE_BY_HALF_KIND5)
     p1.kind_texts[6] = String(SCHEMA_TEXT_FNMETRICSBRIERSCORELOSS_SCALE_BY_HALF_KIND6)
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNMETRICSBRIERSCORELOSS_SCALE_BY_HALF_KIND7)
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 12
+    p1.truthy_otherwise = True
+    p1.spellings.append("auto")
+    p1.codes.append(2.0)
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
-    var p1_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
-    p1_f0.spellings.append("auto")
-    p1_f0.codes.append(2.0)
-    p1_f0.enum_text = String(SCHEMA_TEXT_FNMETRICSBRIERSCORELOSS_SCALE_BY_HALF_FORM0ENUM)
-    p1.forms.append(p1_f0^)
-    var p1_f1 = SchemaForm(SCHEMA_ACCEPT_BOOL)
-    p1.forms.append(p1_f1^)
-    var p1_f2 = SchemaForm(SCHEMA_ACCEPT_INT)
-    p1.forms.append(p1_f2^)
     e.params.append(p1^)
     # numeric_mode
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE)
@@ -52492,19 +53004,22 @@ def _params_305() -> SchemaEstimator:
     # dtype
     var p2 = SchemaParam("dtype", SCHEMA_UNION)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("int64"))
-    p2.kind_texts[0] = String(SCHEMA_TEXT_FNMETRICSCONTINGENCYMATRIX_DTYPE_KIND0)
-    p2.kind_texts[1] = String(SCHEMA_TEXT_FNMETRICSCONTINGENCYMATRIX_DTYPE_KIND1)
-    p2.kind_texts[2] = String(SCHEMA_TEXT_FNMETRICSCONTINGENCYMATRIX_DTYPE_KIND2)
-    p2.kind_texts[4] = String(SCHEMA_TEXT_FNMETRICSCONTINGENCYMATRIX_DTYPE_KIND4)
     p2.kind_texts[5] = String(SCHEMA_TEXT_FNMETRICSCONTINGENCYMATRIX_DTYPE_KIND5)
     p2.kind_texts[6] = String(SCHEMA_TEXT_FNMETRICSCONTINGENCYMATRIX_DTYPE_KIND6)
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNMETRICSCONTINGENCYMATRIX_DTYPE_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 27
+    p2.none_number = 0.0
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
     p2.forms.append(p2_f0^)
+    var p2_f1 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
+    p2.forms.append(p2_f1^)
+    var p2_f2 = SchemaForm(SCHEMA_ACCEPT_BOOL)
+    p2.forms.append(p2_f2^)
+    var p2_f3 = SchemaForm(SCHEMA_ACCEPT_NONE)
+    p2.forms.append(p2_f3^)
     e.params.append(p2^)
     # numeric_mode
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE)
@@ -54283,7 +54798,6 @@ def _layout_318() -> FunctionLayout:
     var o4 = FunctionOutputSpec(String("score_times"), 2, 1, FUNCTION_RANK_ANY, -1)
     o4.by_entry = True
     lay.outputs.append(o4^)
-    lay.result_object = True
     lay.devices = 3
     lay.modes = 3
     lay.mismatch_text = String(SCHEMA_TEXT_FN_MODEL_SELECTION_LEARNING_CURVE_MISMATCH)
@@ -56320,13 +56834,6 @@ def _params_340() -> SchemaEstimator:
     # binding
     var p1 = SchemaParam("binding", SCHEMA_IGNORED)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p1.kind_texts[0] = String(SCHEMA_TEXT_FNIMPORTERSONNXREAD_BINDING_KIND0)
-    p1.kind_texts[1] = String(SCHEMA_TEXT_FNIMPORTERSONNXREAD_BINDING_KIND1)
-    p1.kind_texts[2] = String(SCHEMA_TEXT_FNIMPORTERSONNXREAD_BINDING_KIND2)
-    p1.kind_texts[3] = String(SCHEMA_TEXT_FNIMPORTERSONNXREAD_BINDING_KIND3)
-    p1.kind_texts[5] = String(SCHEMA_TEXT_FNIMPORTERSONNXREAD_BINDING_KIND5)
-    p1.kind_texts[6] = String(SCHEMA_TEXT_FNIMPORTERSONNXREAD_BINDING_KIND6)
-    p1.kind_texts[7] = String(SCHEMA_TEXT_FNIMPORTERSONNXREAD_BINDING_KIND7)
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
@@ -62757,6 +63264,7 @@ def _params_403() -> SchemaEstimator:
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p0.text_read = 2
     e.params.append(p0^)
     # dt
     var p1 = SchemaParam("dt", SCHEMA_NUMBER)
@@ -62772,6 +63280,7 @@ def _params_403() -> SchemaEstimator:
     p1.required = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p1.text_read = 2
     e.params.append(p1^)
     # steps
     var p2 = SchemaParam("steps", SCHEMA_NUMBER)
@@ -62840,6 +63349,7 @@ def _params_403() -> SchemaEstimator:
     p5.index = 38
     p5.stage = SCHEMA_STAGE_CONSTRUCT
     p5.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p5.text_read = 2
     e.params.append(p5^)
     # method
     var p6 = SchemaParam("method", SCHEMA_IGNORED)
@@ -62954,6 +63464,7 @@ def _params_404() -> SchemaEstimator:
     p1.required = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p1.text_read = 2
     e.params.append(p1^)
     # steps
     var p2 = SchemaParam("steps", SCHEMA_NUMBER)
@@ -63022,6 +63533,7 @@ def _params_404() -> SchemaEstimator:
     p5.index = 38
     p5.stage = SCHEMA_STAGE_CONSTRUCT
     p5.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p5.text_read = 2
     e.params.append(p5^)
     # scheme
     var p6 = SchemaParam("scheme", SCHEMA_IGNORED)
@@ -63097,6 +63609,7 @@ def _params_405() -> SchemaEstimator:
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p0.text_read = 2
     e.params.append(p0^)
     # dt
     var p1 = SchemaParam("dt", SCHEMA_NUMBER)
@@ -63112,6 +63625,7 @@ def _params_405() -> SchemaEstimator:
     p1.required = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p1.text_read = 2
     e.params.append(p1^)
     # steps
     var p2 = SchemaParam("steps", SCHEMA_NUMBER)
@@ -63180,6 +63694,7 @@ def _params_405() -> SchemaEstimator:
     p5.index = 38
     p5.stage = SCHEMA_STAGE_CONSTRUCT
     p5.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p5.text_read = 2
     e.params.append(p5^)
     # device
     var p6 = SchemaParam("device", SCHEMA_DEVICE)
@@ -63262,6 +63777,7 @@ def _params_406() -> SchemaEstimator:
     p1.none_number = 0.0
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p1.text_read = 2
     e.params.append(p1^)
     # cfl
     var p2 = SchemaParam("cfl", SCHEMA_NUMBER)
@@ -63276,6 +63792,7 @@ def _params_406() -> SchemaEstimator:
     p2.index = 41
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p2.text_read = 2
     e.params.append(p2^)
     # dx
     var p3 = SchemaParam("dx", SCHEMA_NUMBER)
@@ -63290,6 +63807,7 @@ def _params_406() -> SchemaEstimator:
     p3.index = 42
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p3.text_read = 2
     e.params.append(p3^)
     # dy
     var p4 = SchemaParam("dy", SCHEMA_NUMBER)
@@ -63304,6 +63822,7 @@ def _params_406() -> SchemaEstimator:
     p4.index = 43
     p4.stage = SCHEMA_STAGE_CONSTRUCT
     p4.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p4.text_read = 2
     e.params.append(p4^)
     # grav
     var p5 = SchemaParam("grav", SCHEMA_NUMBER)
@@ -63318,6 +63837,7 @@ def _params_406() -> SchemaEstimator:
     p5.index = 44
     p5.stage = SCHEMA_STAGE_CONSTRUCT
     p5.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p5.text_read = 2
     e.params.append(p5^)
     # bc
     var p6 = SchemaParam("bc", SCHEMA_IGNORED)
@@ -63477,6 +63997,7 @@ def _params_408() -> SchemaEstimator:
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p0.text_read = 2
     e.params.append(p0^)
     # t
     var p1 = SchemaParam("t", SCHEMA_NUMBER)
@@ -63492,6 +64013,7 @@ def _params_408() -> SchemaEstimator:
     p1.required = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p1.text_read = 2
     e.params.append(p1^)
     # length
     var p2 = SchemaParam("length", SCHEMA_UNION)
@@ -63575,6 +64097,7 @@ def _params_409() -> SchemaEstimator:
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p0.text_read = 2
     e.params.append(p0^)
     # dt
     var p1 = SchemaParam("dt", SCHEMA_NUMBER)
@@ -63590,6 +64113,7 @@ def _params_409() -> SchemaEstimator:
     p1.required = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p1.text_read = 2
     e.params.append(p1^)
     # steps
     var p2 = SchemaParam("steps", SCHEMA_NUMBER)
@@ -63620,6 +64144,7 @@ def _params_409() -> SchemaEstimator:
     p3.index = 46
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p3.text_read = 2
     e.params.append(p3^)
     # device
     var p4 = SchemaParam("device", SCHEMA_DEVICE)
@@ -64065,6 +64590,7 @@ def _layout_410() -> FunctionLayout:
     var o5 = FunctionOutputSpec(String("nsteps"), 2, 2, FUNCTION_RANK_ANY, -1)
     o5.by_entry = True
     lay.outputs.append(o5^)
+    lay.result_object = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("model"), 20, 40))
@@ -67389,7 +67915,7 @@ def _layout_427() -> FunctionLayout:
 
 def _params_428() -> SchemaEstimator:
     """f_classif: its params (core/schema/functions/prep.json)."""
-    var e = SchemaEstimator("f_classif", -1, 0, 21)
+    var e = SchemaEstimator("f_classif", -1, 0, 22)
     e.function = String("")
     e.devices = 3
     e.modes = 3
@@ -67412,7 +67938,7 @@ def _params_428() -> SchemaEstimator:
 
 def _layout_428() -> FunctionLayout:
     """f_classif: its call layout (core/schema/functions/prep.json)."""
-    var lay = FunctionLayout(String("f_classif"), String("f_classif"), String("mojolearn.preprocessing.functions.v1"), 0, 0, 8, 19, 2)
+    var lay = FunctionLayout(String("f_classif"), String("f_classif"), String("mojolearn.preprocessing.functions.v1"), 0, 0, 8, 20, 2)
     lay.dims.append(String("n"))
     lay.dim_slots.append(0)
     lay.dims.append(String("d"))
@@ -67445,7 +67971,7 @@ def _layout_428() -> FunctionLayout:
 
 def _params_429() -> SchemaEstimator:
     """chi2: its params (core/schema/functions/prep.json)."""
-    var e = SchemaEstimator("chi2", -1, 0, 21)
+    var e = SchemaEstimator("chi2", -1, 0, 22)
     e.function = String("")
     e.devices = 3
     e.modes = 3
@@ -67468,7 +67994,7 @@ def _params_429() -> SchemaEstimator:
 
 def _layout_429() -> FunctionLayout:
     """chi2: its call layout (core/schema/functions/prep.json)."""
-    var lay = FunctionLayout(String("chi2"), String("chi2"), String("mojolearn.preprocessing.functions.v1"), 1, 0, 8, 19, 2)
+    var lay = FunctionLayout(String("chi2"), String("chi2"), String("mojolearn.preprocessing.functions.v1"), 1, 0, 8, 20, 2)
     lay.dims.append(String("n"))
     lay.dim_slots.append(0)
     lay.dims.append(String("d"))
@@ -67501,7 +68027,7 @@ def _layout_429() -> FunctionLayout:
 
 def _params_430() -> SchemaEstimator:
     """f_regression: its params (core/schema/functions/prep.json)."""
-    var e = SchemaEstimator("f_regression", -1, 0, 21)
+    var e = SchemaEstimator("f_regression", -1, 0, 22)
     e.function = String("")
     e.devices = 3
     e.modes = 3
@@ -67546,7 +68072,7 @@ def _params_430() -> SchemaEstimator:
 
 def _layout_430() -> FunctionLayout:
     """f_regression: its call layout (core/schema/functions/prep.json)."""
-    var lay = FunctionLayout(String("f_regression"), String("f_regression"), String("mojolearn.preprocessing.functions.v1"), 2, 0, 8, 19, 2)
+    var lay = FunctionLayout(String("f_regression"), String("f_regression"), String("mojolearn.preprocessing.functions.v1"), 2, 0, 8, 20, 2)
     lay.dims.append(String("n"))
     lay.dim_slots.append(0)
     lay.dims.append(String("d"))
@@ -67575,7 +68101,7 @@ def _layout_430() -> FunctionLayout:
 
 def _params_431() -> SchemaEstimator:
     """r_regression: its params (core/schema/functions/prep.json)."""
-    var e = SchemaEstimator("r_regression", -1, 0, 21)
+    var e = SchemaEstimator("r_regression", -1, 0, 22)
     e.function = String("")
     e.devices = 3
     e.modes = 3
@@ -67620,7 +68146,7 @@ def _params_431() -> SchemaEstimator:
 
 def _layout_431() -> FunctionLayout:
     """r_regression: its call layout (core/schema/functions/prep.json)."""
-    var lay = FunctionLayout(String("r_regression"), String("r_regression"), String("mojolearn.preprocessing.functions.v1"), 3, 0, 8, 19, 2)
+    var lay = FunctionLayout(String("r_regression"), String("r_regression"), String("mojolearn.preprocessing.functions.v1"), 3, 0, 8, 20, 2)
     lay.dims.append(String("n"))
     lay.dim_slots.append(0)
     lay.dims.append(String("d"))
@@ -67646,7 +68172,7 @@ def _layout_431() -> FunctionLayout:
 
 def _params_432() -> SchemaEstimator:
     """mutual_info_classif: its params (core/schema/functions/prep.json)."""
-    var e = SchemaEstimator("mutual_info_classif", -1, 0, 21)
+    var e = SchemaEstimator("mutual_info_classif", -1, 0, 22)
     e.function = String("")
     e.devices = 3
     e.modes = 3
@@ -67749,7 +68275,7 @@ def _params_432() -> SchemaEstimator:
 
 def _layout_432() -> FunctionLayout:
     """mutual_info_classif: its call layout (core/schema/functions/prep.json)."""
-    var lay = FunctionLayout(String("mutual_info_classif"), String("mutual_info_classif"), String("mojolearn.preprocessing.functions.v1"), 4, 0, 8, 19, 2)
+    var lay = FunctionLayout(String("mutual_info_classif"), String("mutual_info_classif"), String("mojolearn.preprocessing.functions.v1"), 4, 0, 8, 20, 2)
     lay.dims.append(String("n"))
     lay.dim_slots.append(0)
     lay.dims.append(String("d"))
@@ -67781,7 +68307,7 @@ def _layout_432() -> FunctionLayout:
 
 def _params_433() -> SchemaEstimator:
     """mutual_info_regression: its params (core/schema/functions/prep.json)."""
-    var e = SchemaEstimator("mutual_info_regression", -1, 0, 21)
+    var e = SchemaEstimator("mutual_info_regression", -1, 0, 22)
     e.function = String("")
     e.devices = 3
     e.modes = 3
@@ -67884,7 +68410,7 @@ def _params_433() -> SchemaEstimator:
 
 def _layout_433() -> FunctionLayout:
     """mutual_info_regression: its call layout (core/schema/functions/prep.json)."""
-    var lay = FunctionLayout(String("mutual_info_regression"), String("mutual_info_regression"), String("mojolearn.preprocessing.functions.v1"), 5, 0, 8, 19, 2)
+    var lay = FunctionLayout(String("mutual_info_regression"), String("mutual_info_regression"), String("mojolearn.preprocessing.functions.v1"), 5, 0, 8, 20, 2)
     lay.dims.append(String("n"))
     lay.dim_slots.append(0)
     lay.dims.append(String("d"))
@@ -67912,7 +68438,7 @@ def _layout_433() -> FunctionLayout:
 
 def _params_434() -> SchemaEstimator:
     """rankdata: its params (core/schema/functions/prep.json)."""
-    var e = SchemaEstimator("rankdata", -1, 0, 21)
+    var e = SchemaEstimator("rankdata", -1, 0, 22)
     e.function = String("")
     e.devices = 3
     e.modes = 3
@@ -68003,7 +68529,7 @@ def _params_434() -> SchemaEstimator:
 
 def _layout_434() -> FunctionLayout:
     """rankdata: its call layout (core/schema/functions/prep.json)."""
-    var lay = FunctionLayout(String("rankdata"), String("rankdata"), String("mojolearn.preprocessing.functions.v1"), 6, 0, 8, 19, 2)
+    var lay = FunctionLayout(String("rankdata"), String("rankdata"), String("mojolearn.preprocessing.functions.v1"), 6, 0, 8, 20, 2)
     lay.dims.append(String("r"))
     lay.dim_slots.append(0)
     lay.dims.append(String("c"))
@@ -68026,7 +68552,7 @@ def _layout_434() -> FunctionLayout:
 
 def _params_435() -> SchemaEstimator:
     """rank_genes_groups: its params (core/schema/functions/prep.json)."""
-    var e = SchemaEstimator("rank_genes_groups", -1, 0, 21)
+    var e = SchemaEstimator("rank_genes_groups", -1, 0, 22)
     e.function = String("")
     e.devices = 3
     e.modes = 3
@@ -68062,134 +68588,151 @@ def _params_435() -> SchemaEstimator:
     p1.codes.append(1.0)
     p1.spellings.append("t-test_overestim_var")
     p1.codes.append(2.0)
+    p1.spellings.append("logreg")
+    p1.codes.append(3.0)
     p1.enum_text = String(SCHEMA_TEXT_FNRANKGENESGROUPS_METHOD_ENUM)
     p1.stage = SCHEMA_STAGE_FIT
     p1.value_stage = SCHEMA_STAGE_FIT
-    p1.c_refused.append("logreg")
-    p1.c_refused_texts.append(String(SCHEMA_TEXT_FNRANKGENESGROUPS_METHOD_C_REFUSED_LOGREG))
     e.params.append(p1^)
-    # corr_method
-    var p2 = SchemaParam("corr_method", SCHEMA_ENUM)
-    p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("benjamini-hochberg"))
-    p2.kind_texts[0] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_CORR_METHOD_KIND0)
-    p2.kind_texts[1] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_CORR_METHOD_KIND1)
-    p2.kind_texts[2] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_CORR_METHOD_KIND2)
-    p2.kind_texts[4] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_CORR_METHOD_KIND4)
-    p2.kind_texts[5] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_CORR_METHOD_KIND5)
-    p2.kind_texts[6] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_CORR_METHOD_KIND6)
-    p2.kind_texts[7] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_CORR_METHOD_KIND7)
+    # estimator
+    var p2 = SchemaParam("estimator", SCHEMA_ESTIMATOR)
+    p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p2.kind_texts[0] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_ESTIMATOR_KIND0)
+    p2.kind_texts[1] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_ESTIMATOR_KIND1)
+    p2.kind_texts[2] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_ESTIMATOR_KIND2)
+    p2.kind_texts[3] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_ESTIMATOR_KIND3)
+    p2.kind_texts[5] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_ESTIMATOR_KIND5)
+    p2.kind_texts[6] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_ESTIMATOR_KIND6)
+    p2.kind_texts[7] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_ESTIMATOR_KIND7)
     p2.pack = SCHEMA_PACK_WORD_BITS
-    p2.index = 6
-    p2.spellings.append("benjamini-hochberg")
-    p2.codes.append(0.0)
-    p2.spellings.append("bonferroni")
-    p2.codes.append(1.0)
-    p2.enum_text = String(SCHEMA_TEXT_FNRANKGENESGROUPS_CORR_METHOD_ENUM)
-    p2.stage = SCHEMA_STAGE_FIT
-    p2.value_stage = SCHEMA_STAGE_FIT
+    p2.index = 19
+    p2.stage = SCHEMA_STAGE_CONSTRUCT
+    p2.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p2.est_family = 1
+    p2.est_kinds.append("LogisticRegression")
     e.params.append(p2^)
-    # tie_correct
-    var p3 = SchemaParam("tie_correct", SCHEMA_TRUTHY)
-    p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    p3.kind_texts[5] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_TIE_CORRECT_KIND5)
-    p3.kind_texts[6] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_TIE_CORRECT_KIND6)
-    p3.kind_texts[7] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_TIE_CORRECT_KIND7)
+    # corr_method
+    var p3 = SchemaParam("corr_method", SCHEMA_ENUM)
+    p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("benjamini-hochberg"))
+    p3.kind_texts[0] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_CORR_METHOD_KIND0)
+    p3.kind_texts[1] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_CORR_METHOD_KIND1)
+    p3.kind_texts[2] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_CORR_METHOD_KIND2)
+    p3.kind_texts[4] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_CORR_METHOD_KIND4)
+    p3.kind_texts[5] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_CORR_METHOD_KIND5)
+    p3.kind_texts[6] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_CORR_METHOD_KIND6)
+    p3.kind_texts[7] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_CORR_METHOD_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
-    p3.index = 10
+    p3.index = 6
+    p3.spellings.append("benjamini-hochberg")
+    p3.codes.append(0.0)
+    p3.spellings.append("bonferroni")
+    p3.codes.append(1.0)
+    p3.enum_text = String(SCHEMA_TEXT_FNRANKGENESGROUPS_CORR_METHOD_ENUM)
     p3.stage = SCHEMA_STAGE_FIT
     p3.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p3^)
-    # reference
-    var p4 = SchemaParam("reference", SCHEMA_UNION)
-    p4.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rest"))
-    p4.kind_texts[4] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_REFERENCE_KIND4)
-    p4.kind_texts[5] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_REFERENCE_KIND5)
-    p4.kind_texts[6] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_REFERENCE_KIND6)
-    p4.kind_texts[7] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_REFERENCE_KIND7)
-    p4.pack = SCHEMA_PACK_WORD
-    p4.index = 19
+    # tie_correct
+    var p4 = SchemaParam("tie_correct", SCHEMA_TRUTHY)
+    p4.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    p4.kind_texts[5] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_TIE_CORRECT_KIND5)
+    p4.kind_texts[6] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_TIE_CORRECT_KIND6)
+    p4.kind_texts[7] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_TIE_CORRECT_KIND7)
+    p4.pack = SCHEMA_PACK_WORD_BITS
+    p4.index = 10
     p4.stage = SCHEMA_STAGE_FIT
     p4.value_stage = SCHEMA_STAGE_FIT
-    var p4_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
-    p4.forms.append(p4_f0^)
-    var p4_f1 = SchemaForm(SCHEMA_ACCEPT_INT)
-    p4_f1.word_index.append(13)
-    p4_f1.word_what.append(0)
-    p4_f1.word_const.append(0.0)
-    p4_f1.word_index.append(14)
-    p4_f1.word_what.append(4)
-    p4_f1.word_const.append(1.0)
-    p4.forms.append(p4_f1^)
-    var p4_f2 = SchemaForm(SCHEMA_ACCEPT_FLOAT)
-    p4.forms.append(p4_f2^)
-    var p4_f3 = SchemaForm(SCHEMA_ACCEPT_BOOL)
-    p4.forms.append(p4_f3^)
     e.params.append(p4^)
-    # n_genes
-    var p5 = SchemaParam("n_genes", SCHEMA_NUMBER)
-    p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p5.kind_texts[1] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_N_GENES_KIND1)
-    p5.kind_texts[2] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_N_GENES_KIND2)
-    p5.kind_texts[3] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_N_GENES_KIND3)
-    p5.kind_texts[5] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_N_GENES_KIND5)
-    p5.kind_texts[6] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_N_GENES_KIND6)
-    p5.kind_texts[7] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_N_GENES_KIND7)
-    p5.pack = SCHEMA_PACK_WORD_BITS
-    p5.index = 7
-    p5.none_flag_word = 4
-    p5.none_number = 0.0
-    p5.has_low = True
-    p5.low = 1.0
-    p5.low_inclusive = True
-    p5.low_text = String(SCHEMA_TEXT_FNRANKGENESGROUPS_N_GENES_LOW)
-    p5.stage = SCHEMA_STAGE_FIT_DATA
-    p5.value_stage = SCHEMA_STAGE_FIT_DATA
+    # reference
+    var p5 = SchemaParam("reference", SCHEMA_UNION)
+    p5.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("rest"))
+    p5.kind_texts[4] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_REFERENCE_KIND4)
+    p5.kind_texts[5] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_REFERENCE_KIND5)
+    p5.kind_texts[6] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_REFERENCE_KIND6)
+    p5.kind_texts[7] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_REFERENCE_KIND7)
+    p5.pack = SCHEMA_PACK_WORD
+    p5.index = 20
+    p5.stage = SCHEMA_STAGE_FIT
+    p5.value_stage = SCHEMA_STAGE_FIT
+    var p5_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
+    p5.forms.append(p5_f0^)
+    var p5_f1 = SchemaForm(SCHEMA_ACCEPT_INT)
+    p5_f1.word_index.append(13)
+    p5_f1.word_what.append(0)
+    p5_f1.word_const.append(0.0)
+    p5_f1.word_index.append(14)
+    p5_f1.word_what.append(4)
+    p5_f1.word_const.append(1.0)
+    p5.forms.append(p5_f1^)
+    var p5_f2 = SchemaForm(SCHEMA_ACCEPT_FLOAT)
+    p5.forms.append(p5_f2^)
+    var p5_f3 = SchemaForm(SCHEMA_ACCEPT_BOOL)
+    p5.forms.append(p5_f3^)
     e.params.append(p5^)
-    # rankby_abs
-    var p6 = SchemaParam("rankby_abs", SCHEMA_TRUTHY)
-    p6.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    p6.kind_texts[5] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_RANKBY_ABS_KIND5)
-    p6.kind_texts[6] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_RANKBY_ABS_KIND6)
-    p6.kind_texts[7] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_RANKBY_ABS_KIND7)
+    # n_genes
+    var p6 = SchemaParam("n_genes", SCHEMA_NUMBER)
+    p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p6.kind_texts[1] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_N_GENES_KIND1)
+    p6.kind_texts[2] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_N_GENES_KIND2)
+    p6.kind_texts[3] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_N_GENES_KIND3)
+    p6.kind_texts[5] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_N_GENES_KIND5)
+    p6.kind_texts[6] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_N_GENES_KIND6)
+    p6.kind_texts[7] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_N_GENES_KIND7)
     p6.pack = SCHEMA_PACK_WORD_BITS
-    p6.index = 8
-    p6.stage = SCHEMA_STAGE_FIT
-    p6.value_stage = SCHEMA_STAGE_FIT
+    p6.index = 7
+    p6.none_flag_word = 4
+    p6.none_number = 0.0
+    p6.has_low = True
+    p6.low = 1.0
+    p6.low_inclusive = True
+    p6.low_text = String(SCHEMA_TEXT_FNRANKGENESGROUPS_N_GENES_LOW)
+    p6.stage = SCHEMA_STAGE_FIT_DATA
+    p6.value_stage = SCHEMA_STAGE_FIT_DATA
     e.params.append(p6^)
-    # pts
-    var p7 = SchemaParam("pts", SCHEMA_TRUTHY)
+    # rankby_abs
+    var p7 = SchemaParam("rankby_abs", SCHEMA_TRUTHY)
     p7.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    p7.kind_texts[5] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_PTS_KIND5)
-    p7.kind_texts[6] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_PTS_KIND6)
-    p7.kind_texts[7] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_PTS_KIND7)
+    p7.kind_texts[5] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_RANKBY_ABS_KIND5)
+    p7.kind_texts[6] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_RANKBY_ABS_KIND6)
+    p7.kind_texts[7] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_RANKBY_ABS_KIND7)
     p7.pack = SCHEMA_PACK_WORD_BITS
-    p7.index = 9
+    p7.index = 8
     p7.stage = SCHEMA_STAGE_FIT
     p7.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p7^)
-    # groups
-    var p8 = SchemaParam("groups", SCHEMA_UNION)
-    p8.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("all"))
-    p8.kind_texts[0] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_GROUPS_KIND0)
-    p8.kind_texts[1] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_GROUPS_KIND1)
-    p8.kind_texts[2] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_GROUPS_KIND2)
-    p8.kind_texts[4] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_GROUPS_KIND4)
-    p8.kind_texts[7] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_GROUPS_KIND7)
-    p8.pack = SCHEMA_PACK_AUX
-    p8.index = 5
+    # pts
+    var p8 = SchemaParam("pts", SCHEMA_TRUTHY)
+    p8.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    p8.kind_texts[5] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_PTS_KIND5)
+    p8.kind_texts[6] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_PTS_KIND6)
+    p8.kind_texts[7] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_PTS_KIND7)
+    p8.pack = SCHEMA_PACK_WORD_BITS
+    p8.index = 9
     p8.stage = SCHEMA_STAGE_FIT
     p8.value_stage = SCHEMA_STAGE_FIT
-    var p8_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
-    p8.forms.append(p8_f0^)
-    var p8_f1 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
-    p8.forms.append(p8_f1^)
     e.params.append(p8^)
+    # groups
+    var p9 = SchemaParam("groups", SCHEMA_UNION)
+    p9.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("all"))
+    p9.kind_texts[0] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_GROUPS_KIND0)
+    p9.kind_texts[1] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_GROUPS_KIND1)
+    p9.kind_texts[2] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_GROUPS_KIND2)
+    p9.kind_texts[4] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_GROUPS_KIND4)
+    p9.kind_texts[7] = String(SCHEMA_TEXT_FNRANKGENESGROUPS_GROUPS_KIND7)
+    p9.pack = SCHEMA_PACK_AUX
+    p9.index = 5
+    p9.stage = SCHEMA_STAGE_FIT
+    p9.value_stage = SCHEMA_STAGE_FIT
+    var p9_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
+    p9.forms.append(p9_f0^)
+    var p9_f1 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
+    p9.forms.append(p9_f1^)
+    e.params.append(p9^)
     return e^
 
 
 def _layout_435() -> FunctionLayout:
     """rank_genes_groups: its call layout (core/schema/functions/prep.json)."""
-    var lay = FunctionLayout(String("rank_genes_groups"), String("rank_genes_groups"), String("mojolearn.preprocessing.functions.v1"), 7, 0, 8, 19, 2)
+    var lay = FunctionLayout(String("rank_genes_groups"), String("rank_genes_groups"), String("mojolearn.preprocessing.functions.v1"), 7, 0, 8, 20, 2)
     lay.dims.append(String("n"))
     lay.dim_slots.append(0)
     lay.dims.append(String("g"))
@@ -68241,6 +68784,7 @@ def _layout_435() -> FunctionLayout:
     lay.result_object = True
     lay.devices = 3
     lay.modes = 3
+    lay.takes_estimator = True
     lay.texts.append(FunctionTextSpec(String("reference"), 6, 15))
     lay.texts.append(FunctionTextSpec(String("groups"), 7, 16))
     lay.aux_count_index.append(5)

@@ -8,9 +8,9 @@
 \format{An environment holding:
 \itemize{
 \item read_smiles(smiles, ...): Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers).
-\item morgan_fingerprint(molecules, radius = 2, fp_size = 2048, ..., count = FALSE, include_chirality = FALSE, include_redundant_environments = FALSE, device = NULL): Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.
-\item path_fingerprint(molecules, min_path = 1, max_path = 7, fp_size = 2048, ..., count = FALSE, branched_paths = FALSE, device = NULL): Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True.
-\item molecular_descriptors(molecules, names = NULL, ..., device = NULL): QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.
+\item morgan_fingerprint(molecules = NULL, radius = 2, fp_size = 2048, ..., count = FALSE, include_chirality = FALSE, include_redundant_environments = FALSE, device = NULL): Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.
+\item path_fingerprint(molecules = NULL, min_path = 1, max_path = 7, fp_size = 2048, ..., count = FALSE, branched_paths = FALSE, device = NULL): Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True.
+\item molecular_descriptors(molecules = NULL, names = NULL, ..., device = NULL): QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.
 \item butina_clustering(fingerprints, dist_thresh, ..., reordering = FALSE, metric = "tanimoto", device = NULL): Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters in the order they open.
 \item maxmin_pick(fingerprints, pick_size, ..., first_picks = NULL, seed = NULL, metric = "tanimoto", device = NULL): MaxMin diversity picking: each pick the fingerprint farthest from those picked so far.
 \item DESCRIPTOR_NAMES: The columns of molecular_descriptors, in order (RDKit's descriptor names).

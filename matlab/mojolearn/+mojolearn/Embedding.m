@@ -25,7 +25,7 @@ classdef Embedding < mojolearn.Model
         weight  % The table.
         num_embeddings  % Number of rows V.
         embedding_dim  % Row width d.
-        padding_idx  % The padding row (normalized to [0, V)); -1 for None.
+        padding_idx  % The padding row, normalized to [0, V); None when no padding row is set.
     end
 
     methods

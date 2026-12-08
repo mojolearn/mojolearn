@@ -2,7 +2,7 @@ function varargout = molecular_descriptors(varargin)
 %MOLECULAR_DESCRIPTORS  QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.
 %   [values] = mojolearn.chem.molecular_descriptors(molecules, names, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     molecules: an array (text).
+%     molecules: an array (text), optional.
 %     names: an array (text), optional.
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: values

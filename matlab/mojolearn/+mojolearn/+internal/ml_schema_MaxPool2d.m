@@ -12,11 +12,11 @@ s.param_names = {'kernel_size', 'stride', 'padding', 'dilation', 'ceil_mode', 'c
     'numeric_mode', 'device'};
 s.param_types = {'int|tuple', 'int|tuple|None', 'int|tuple', 'int|tuple', 'bool', 'bool', 'tuple|None', 'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', ''};
-s.attributes = {'indices_'};
+s.attributes = {'indices_', 'kernel_size', 'stride', 'padding', 'dilation'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
-s.as_names = cell(1, 0);
-s.as_dtypes = zeros(1, 0);
+s.as_names = {'kernel_size', 'stride', 'padding', 'dilation'};
+s.as_dtypes = [3, 3, 3, 3];
 s.compose_names = cell(1, 0);
 s.selves = cell(1, 0);
 s.text_names = cell(1, 0);

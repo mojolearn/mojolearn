@@ -4,7 +4,7 @@ function varargout = conformal_folds(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n_samples: The number of rows (int, required).
 %     n_splits: Between 2 and n_samples; -1 (or n_samples) is leave-one-out (int, default 5).
-%     random_state: Seed of the shuffle (read only when the folds are not leave-one-out); None draws one from the operating system (int|None, default null).
+%     random_state: Seed of the shuffle (read only when the folds are not leave-one-out); None draws a new seed at each call, so pass an int for a reproducible split (int|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: folds
 %

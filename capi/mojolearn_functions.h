@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 541
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 809197341032319730LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 975840742493084285LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -653,7 +653,7 @@
 
 #define MOJOLEARN_FN_SURVIVAL_SCHOENFELD_RESIDUALS "survival.schoenfeld_residuals"
 /* survival.schoenfeld_residuals: Schoenfeld and scaled Schoenfeld residuals of a fitted Cox model on (start, stop] rows, one row per event in time order (R's residuals(fit, type = 'schoenfeld'), lifelines' 'scaled_schoenfeld').
- *   devices cpu, modes identical, fast
+ *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F64 [n,p]
  *   array  start                data       F64 [n]
  *   array  stop                 data       F64 [n]
@@ -673,7 +673,7 @@
 
 #define MOJOLEARN_FN_SURVIVAL_PROPORTIONAL_HAZARD_TEST "survival.proportional_hazard_test"
 /* survival.proportional_hazard_test: The proportional-hazards test of each covariate of a fitted Cox model on (start, stop] rows: the scaled Schoenfeld residuals against a transform of time (lifelines' proportional_hazard_test statistic).
- *   devices cpu, modes identical, fast
+ *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F64 [n,p]
  *   array  start                data       F64 [n]
  *   array  stop                 data       F64 [n]
@@ -995,7 +995,7 @@
  *   value  predict_on           enum                   construct default null
  *   value  score                truthy                 construct default false
  *   value  digest               truthy                 construct default true
- *   value  parameters           ignored                construct default null
+ *   value  parameters           ignored                construct default false
  *   value  path                 ignored                construct default null
  *   output value                data   U8 [m]
  */
@@ -1020,7 +1020,17 @@
 #define MOJOLEARN_FN_CHEM_MORGAN_FINGERPRINT "chem.morgan_fingerprint"
 /* chem.morgan_fingerprint: Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.
  *   devices cpu, gpu, modes identical, fast
- *   array  molecules            data       text [m,t]
+ *   array  molecules            data       text [m,t] (optional)
+ *   array  atom_ptr             data       I32 [gm] (optional)
+ *   array  atomic_num           data       I32 [ga] (optional)
+ *   array  formal_charge        data       I32 [ga] (optional)
+ *   array  is_aromatic          data       I32 [ga] (optional)
+ *   array  num_hs               data       I32 [ga] (optional)
+ *   array  isotope              data       I32 [ga] (optional)
+ *   array  bond_ptr             data       I32 [gm] (optional)
+ *   array  bond_begin           data       I32 [gb] (optional)
+ *   array  bond_end             data       I32 [gb] (optional)
+ *   array  bond_type            data       I32 [gb] (optional)
  *   value  device               device                 construct default null
  *   value  radius               number                 construct default 2
  *   value  fp_size              number                 construct default 2048
@@ -1034,7 +1044,17 @@
 #define MOJOLEARN_FN_CHEM_PATH_FINGERPRINT "chem.path_fingerprint"
 /* chem.path_fingerprint: Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True.
  *   devices cpu, gpu, modes identical, fast
- *   array  molecules            data       text [m,t]
+ *   array  molecules            data       text [m,t] (optional)
+ *   array  atom_ptr             data       I32 [gm] (optional)
+ *   array  atomic_num           data       I32 [ga] (optional)
+ *   array  formal_charge        data       I32 [ga] (optional)
+ *   array  is_aromatic          data       I32 [ga] (optional)
+ *   array  num_hs               data       I32 [ga] (optional)
+ *   array  isotope              data       I32 [ga] (optional)
+ *   array  bond_ptr             data       I32 [gm] (optional)
+ *   array  bond_begin           data       I32 [gb] (optional)
+ *   array  bond_end             data       I32 [gb] (optional)
+ *   array  bond_type            data       I32 [gb] (optional)
  *   value  device               device                 construct default null
  *   value  min_path             number                 construct default 1
  *   value  max_path             number                 construct default 7
@@ -1048,7 +1068,17 @@
 #define MOJOLEARN_FN_CHEM_MOLECULAR_DESCRIPTORS "chem.molecular_descriptors"
 /* chem.molecular_descriptors: QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.
  *   devices cpu, gpu, modes identical, fast
- *   array  molecules            data       text [m,t]
+ *   array  molecules            data       text [m,t] (optional)
+ *   array  atom_ptr             data       I32 [gm] (optional)
+ *   array  atomic_num           data       I32 [ga] (optional)
+ *   array  formal_charge        data       I32 [ga] (optional)
+ *   array  is_aromatic          data       I32 [ga] (optional)
+ *   array  num_hs               data       I32 [ga] (optional)
+ *   array  isotope              data       I32 [ga] (optional)
+ *   array  bond_ptr             data       I32 [gm] (optional)
+ *   array  bond_begin           data       I32 [gb] (optional)
+ *   array  bond_end             data       I32 [gb] (optional)
+ *   array  bond_type            data       I32 [gb] (optional)
  *   array  names                labels     text [q,u] (optional)
  *   value  device               device                 construct default null
  *   output values               array  F32 [m,c]
@@ -3440,8 +3470,8 @@
 #define MOJOLEARN_FN_METRICS_AUC "metrics.auc"
 /* metrics.auc: Area under a curve by the trapezoid rule (scikit-learn's auc); x must be monotonic.
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    x          F64 [n]
- *   array  y                    y          F64 [n]
+ *   array  x                    x          F64 [n] or [n,c]
+ *   array  y                    y          F64 [n] or [n,c]
  *   value  device               device                 construct default null
  *   output area                 scalar F64 
  */
@@ -3740,7 +3770,7 @@
  *   array  y_pred               labels     labels [np] or [np,cp]
  *   array  labels               labels     labels [m] or [m,lt] (optional)
  *   array  sample_weight        weights    F32 [n] (optional)
- *   value  replace_undefined_by number                 fit_data  default "nan"
+ *   value  replace_undefined_by union                  fit_data  default "nan"
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output positive_likelihood_ratio data   F64 [...]
@@ -3920,7 +3950,7 @@
  *   array  sample_weight        weights    F32 [n] (optional)
  *   array  labels               labels     labels [m] or [m,lt] (optional)
  *   value  pos_label            union                  fit_xy    default null
- *   value  scale_by_half        union                  construct default "auto"
+ *   value  scale_by_half        enum                   construct default "auto"
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output loss                 scalar F64 
@@ -4162,7 +4192,7 @@
 
 #define MOJOLEARN_FN_MODEL_SELECTION_LEARNING_CURVE "model_selection.learning_curve"
 /* model_selection.learning_curve: Training and test scores for growing training-set sizes.
- *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  X                    x          F32 [n,d]
  *   array  y                    y          labels [n]
  *   array  groups               labels     F32/F64/I32/I64 [n] (optional)
@@ -5345,7 +5375,7 @@
 
 #define MOJOLEARN_FN_PHARMACOMETRICS_SIMULATE "pharmacometrics.simulate"
 /* pharmacometrics.simulate: Simulate compartment amounts from NONMEM-style dosing and observation records.
- *   devices cpu, gpu, modes identical, fast
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  time                 data       F32 [n]
  *   array  amt                  data       F32 [n1] (optional)
  *   array  id                   groups     I64 [n2] (optional)
@@ -5901,11 +5931,12 @@
 
 #define MOJOLEARN_FN_RANK_GENES_GROUPS "rank_genes_groups"
 /* rank_genes_groups: Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.
- *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
  *   array  X                    x          F32 [n,g]
  *   array  groupby              labels     labels/text [m] or [m,t]
  *   value  device               device                 construct default null
  *   value  method               enum                   fit       default "t-test"
+ *   value  estimator            estimator              construct default null
  *   value  corr_method          enum                   fit       default "benjamini-hochberg"
  *   value  tie_correct          truthy                 fit       default false
  *   value  reference            union                  fit       default "rest"

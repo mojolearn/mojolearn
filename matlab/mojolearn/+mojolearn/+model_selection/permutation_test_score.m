@@ -9,7 +9,7 @@ function varargout = permutation_test_score(varargin)
 %     cv: As in check_cv (int|estimator|None, default null).
 %     n_permutations: Number of permutations (int, default 100).
 %     n_jobs: The most fits that run at once; None uses every core (int|None, default null).
-%     random_state: The permutations' seed (Mojolearn's counter-based generator); None draws one from the operating system (int|None, default 0).
+%     random_state: The permutations' seed (Mojolearn's counter-based generator); None draws a new seed at each call, so pass an int for a reproducible result (int|None, default 0).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (int, default 0).
 %     scoring: None, one scorer name, or a make_scorer specification (str|estimator|None, default null).
 %     fit_params: Accepted for compatibility; not passed to fit (dict|None, default null).

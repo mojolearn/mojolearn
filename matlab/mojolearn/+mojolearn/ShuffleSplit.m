@@ -8,7 +8,7 @@ classdef ShuffleSplit < mojolearn.Model
 %     n_splits: Number of splits (int, default 10).
 %     test_size: A float in (0, 1) is a fraction of the rows (rounded up), an int an absolute count. None means the complement of train_size, or 0.1 when both are None (float|int|None, default null).
 %     train_size: A float in (0, 1) is a fraction of the rows (rounded down), an int an absolute count. None means the complement of test_size (float|int|None, default null).
-%     random_state: Seed for the permutations (int|None, default null).
+%     random_state: Seed for the permutations; None draws a new seed at each split call, so pass an int for a reproducible split (int|None, default null).
 %     device: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: split, get_n_splits
 %

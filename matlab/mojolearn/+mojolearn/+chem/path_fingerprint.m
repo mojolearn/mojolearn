@@ -2,7 +2,7 @@ function varargout = path_fingerprint(varargin)
 %PATH_FINGERPRINT  Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True.
 %   [fingerprints, counts] = mojolearn.chem.path_fingerprint(molecules, min_path, max_path, fp_size, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     molecules: an array (text).
+%     molecules: an array (text), optional.
 %     min_path: Shortest path, in bonds, at most max_path (int, default 1).
 %     max_path: Longest path, in bonds (at most 16) (int, default 7).
 %     fp_size: Number of bits, a multiple of 8 up to 2^24 (int, default 2048).

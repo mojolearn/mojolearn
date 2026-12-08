@@ -4,7 +4,7 @@
 \title{Describe how a model is made, as a recipe that verify fits from scratch on every device and compares bit for bit: the estimator's class and parameters (random_state as the recipe's seed), the fit keywords, the data (a built-in generator, or X, y and X_test written beside path as an .npz named by its SHA-256) and what to compare (the fitted digest, the parameters, the predictions on stated rows, the score). Writes the recipe to path when given; returns it as JSON text}
 \description{Describe how a model is made, as a recipe that verify fits from scratch on every device and compares bit for bit: the estimator's class and parameters (random_state as the recipe's seed), the fit keywords, the data (a built-in generator, or X, y and X_test written beside path as an .npz named by its SHA-256) and what to compare (the fitted digest, the parameters, the predictions on stated rows, the score). Writes the recipe to path when given; returns it as JSON text.}
 \usage{
-recipe(model, X = NULL, y = NULL, ..., data = NULL, fit_params = NULL, X_test = NULL, method = "predict", predict_on = NULL, score = FALSE, digest = TRUE, parameters = NULL, path = NULL)
+recipe(model, X = NULL, y = NULL, ..., data = NULL, fit_params = NULL, X_test = NULL, method = "predict", predict_on = NULL, score = FALSE, digest = TRUE, parameters = FALSE, path = NULL)
 }
 \arguments{
 \item{X}{an array (F32/F64/I32/I64).}
@@ -17,7 +17,7 @@ recipe(model, X = NULL, y = NULL, ..., data = NULL, fit_params = NULL, X_test = 
 \item{predict_on}{Which rows method answers for. Default: 'test' when there are test rows, else 'train' (default NULL).}
 \item{score}{Also hash the model's score on the same rows (default FALSE).}
 \item{digest}{Hash the fitted model's digest_ (default TRUE).}
-\item{parameters}{Compare the fitted parameters array by array: True for every one, or a list of names (None and False: no) (default NULL).}
+\item{parameters}{Compare the fitted parameters array by array: True for every one, or a list of names (None and False: no) (default FALSE).}
 \item{path}{Write the recipe there as JSON (and the data beside it, as <name>.data.npz) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

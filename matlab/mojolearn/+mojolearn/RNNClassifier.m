@@ -12,7 +12,7 @@ classdef RNNClassifier < mojolearn.Model
 %     batch_size: Minibatch size (capped at n_samples) (int, default 32).
 %     max_epochs: Number of passes over the data (int, default 10).
 %     shuffle: Reshuffle the rows every epoch (bool, default true).
-%     random_state: Seed of the weight initialization and the shuffle (int|None, default 0).
+%     random_state: Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run (int|None, default 0).
 %     optimizer_options: Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``) (dict|None, default null).
 %     nonlinearity: Activation of the recurrence, as `nn.RNN` (str, default "tanh").
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.

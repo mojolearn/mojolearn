@@ -7,7 +7,7 @@ classdef KFold < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     n_splits: Number of folds, at least 2 (int, default 5).
 %     shuffle: Shuffle the rows before splitting into folds (bool, default false).
-%     random_state: Seed for the shuffle. Setting it with shuffle=False raises ValueError (int|None, default null).
+%     random_state: Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError (int|None, default null).
 %     device: Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: split, get_n_splits
 %

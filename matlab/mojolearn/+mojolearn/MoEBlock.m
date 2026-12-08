@@ -11,7 +11,7 @@ classdef MoEBlock < mojolearn.Model
 %     top_k: Experts per token; 1 <= top_k <= num_experts (int, default 2).
 %     norm_topk_prob: Renormalize the kept routing probabilities (bool, default true).
 %     hidden_act: Expert activation; only 'silu' (str, default "silu").
-%     random_state: Seed of the N(0, 0.02**2) weight initialization; None draws one from the OS (int|None, default 0).
+%     random_state: Seed of the N(0, 0.02**2) weight initialization; None uses a fixed seed (0), so an unseeded layer gives the same weights every run (int|None, default 0).
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the computation runs; None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: forward, backward, load_state_dict, set_weights, to_device

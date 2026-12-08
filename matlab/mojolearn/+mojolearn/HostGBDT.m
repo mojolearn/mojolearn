@@ -21,7 +21,7 @@ classdef HostGBDT < mojolearn.Model
     properties (Dependent)
         n_features_in_  % Number of input features.
         approx_dim_  % Number of raw outputs per row.
-        n_classes_  % Number of classes (0: None, a regression model).
+        n_classes_  % Number of classes; None for a regression model.
         bias_  % The starting constant.
         model_  % The model text.
         feature_importances_  % The impurity-based feature importances of the saved model.

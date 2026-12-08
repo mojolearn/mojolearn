@@ -15,7 +15,7 @@ classdef CNNClassifier < mojolearn.Model
 %     batch_size: Minibatch size (int, default 32).
 %     max_iter: Epochs (int, default 10).
 %     shuffle: Shuffle the rows every epoch (bool, default true).
-%     random_state: Seed of the initial weights and of the training stream; None draws a new training stream at every fit (int|None, default 0).
+%     random_state: Seed of the initial weights and of the training stream; None uses a fixed seed (0), so an unseeded fit gives the same result every run (int|None, default 0).
 %     numeric_mode: None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     optimizer: The optimizer: 'sgd', 'adam' or 'adamw' (str, default "sgd").
 %     dampening: ``torch.optim.SGD``'s dampening, for ``optimizer='sgd'`` (float, default 0.0).

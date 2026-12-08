@@ -16,7 +16,7 @@ randomized_search_cv(estimator, param_distributions, ..., n_iter = 10, scoring =
 \item{cv}{As in GridSearchCV (default NULL).}
 \item{verbose}{Accepted for compatibility; nothing is printed (default 0).}
 \item{pre_dispatch}{Accepted for compatibility; not used (default "2*n_jobs").}
-\item{random_state}{Seed for the sampling (Mojolearn's counter-based generator); None draws a fresh seed at each fit (default NULL).}
+\item{random_state}{Seed for the sampling (Mojolearn's counter-based generator); None uses a fixed seed (0), so an unseeded search samples the same candidates every run (the cv splitter keeps its own seed rule) (default NULL).}
 \item{error_score}{As in GridSearchCV (default NaN).}
 \item{return_train_score}{As in GridSearchCV (default FALSE).}
 \item{device}{As in GridSearchCV. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

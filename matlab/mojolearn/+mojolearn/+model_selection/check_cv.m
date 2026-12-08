@@ -6,7 +6,7 @@ function varargout = check_cv(varargin)
 %     cv: The cross-validation strategy: None (5 folds), an int, or a splitter (returned as is). Precomputed folds have no value form in the C library (int|estimator|None, default 5).
 %     classifier: Whether the estimator is a classifier (bool, default false).
 %     shuffle: Passed to the KFold or StratifiedKFold built from an int (bool, default false).
-%     random_state: Seed for that splitter, used only when shuffle is true (int|str|None, default null).
+%     random_state: Seed for that splitter, used only when shuffle is true; None draws a new seed at each split call, so pass an int for a reproducible split (int|str|None, default null).
 %     device: Where the label check runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: cv
 %

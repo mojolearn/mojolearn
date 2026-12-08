@@ -20,7 +20,7 @@ classdef SpectralEmbedding < mojolearn.Model
 
     properties (Dependent)
         embedding_  % The spectral embedding of the training rows.
-        affinity_matrix_  % The dense affinity matrix built for affinity='rbf'.
+        affinity_matrix_  % The dense affinity matrix built for affinity='rbf' and 'precomputed_nearest_neighbors'.
         n_neighbors_  % Number of neighbors used, for the nearest-neighbor affinities.
         gamma_  % The RBF coefficient used, for affinity='rbf'.
         n_features_in_  % Number of features seen in `fit`.

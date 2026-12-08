@@ -12,7 +12,7 @@ classdef SAGEConv < mojolearn.Model
 %     root_weight: Add lin_r(x_i) (bool, default true).
 %     bias: lin_l has a learned bias (bool, default true).
 %     project: Project the source features through relu(lin(x)) first (bool, default false).
-%     random_state: Seed of the weights; None draws one from the OS (int|None, default 0).
+%     random_state: Seed of the weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run (int|None, default 0).
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
 %     cached: Reuse the graph whenever the same edge array is passed, without reading its contents (bool, default false).
 %     device: Where the computation runs; None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

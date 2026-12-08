@@ -16,8 +16,8 @@ s.attributes = {'router', 'gate_up_proj', 'down_proj', 'router_logits_', 'select
     'router_grad_', 'gate_up_proj_grad_', 'down_proj_grad_', 'D', 'F', 'E', 'k'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
-s.as_names = cell(1, 0);
-s.as_dtypes = zeros(1, 0);
+s.as_names = {'D', 'F', 'E', 'k'};
+s.as_dtypes = [3, 3, 3, 3];
 s.compose_names = cell(1, 0);
 s.selves = cell(1, 0);
 s.text_names = cell(1, 0);

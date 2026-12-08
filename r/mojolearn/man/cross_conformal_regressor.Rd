@@ -14,7 +14,7 @@ cross_conformal_regressor(estimator = NULL, confidence_level = 0.9, conformity_s
 \item{cv}{The number of folds (at least 2), or -1 for leave-one-out (jackknife+) (default 5).}
 \item{n_jobs}{Accepted for MAPIE compatibility; the fold models are fitted one after another, each across every core (default NULL).}
 \item{verbose}{Accepted for MAPIE compatibility (default 0).}
-\item{random_state}{Seed of the fold shuffle; None draws a seed from the operating system (default NULL).}
+\item{random_state}{Seed of the fold shuffle; None draws a new seed at each call, so pass an int for a reproducible result (default NULL).}
 \item{device}{Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

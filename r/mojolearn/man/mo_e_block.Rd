@@ -13,7 +13,7 @@ mo_e_block(hidden_size, intermediate_size, num_experts = 8, top_k = 2, norm_topk
 \item{top_k}{Experts per token; 1 <= top_k <= num_experts (default 2).}
 \item{norm_topk_prob}{Renormalize the kept routing probabilities (default TRUE).}
 \item{hidden_act}{Expert activation; only 'silu' (default "silu").}
-\item{random_state}{Seed of the N(0, 0.02**2) weight initialization; None draws one from the OS (default 0).}
+\item{random_state}{Seed of the N(0, 0.02**2) weight initialization; None uses a fixed seed (0), so an unseeded layer gives the same weights every run (default 0).}
 \item{numeric_mode}{Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the computation runs; None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

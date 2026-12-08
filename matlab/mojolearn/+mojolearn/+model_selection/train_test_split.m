@@ -6,7 +6,7 @@ function varargout = train_test_split(varargin)
 %     stratify: an array (F32/F64/I32/I64/labels), optional.
 %     test_size: Fraction (rounded up) or number of rows in the test set; None the complement of train_size, or 0.25 when both are None (float|int|None, default null).
 %     train_size: Fraction (rounded down) or number of rows in the training set; None the complement of test_size (float|int|None, default null).
-%     random_state: Seed for the shuffle (Mojolearn's counter-based stream: the same rows as the Python package for the same seed) (int|None, default null).
+%     random_state: Seed for the shuffle (Mojolearn's counter-based stream: the same rows as the Python package for the same seed); None draws a new seed at each call, so pass an int for a reproducible split (int|None, default null).
 %     shuffle: Whether to shuffle before splitting (bool, default true).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: train, test

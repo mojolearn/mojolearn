@@ -9,7 +9,7 @@ stratified_group_k_fold(n_splits = 5, ..., shuffle = FALSE, random_state = NULL,
 \arguments{
 \item{n_splits}{Number of folds, at least 2 (default 5).}
 \item{shuffle}{Shuffle the group order instead of sorting it (default FALSE).}
-\item{random_state}{Seed for the shuffle. Setting it with shuffle=False raises ValueError (default NULL).}
+\item{random_state}{Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError (default NULL).}
 \item{device}{Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

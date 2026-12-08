@@ -13,7 +13,7 @@ split_conformal_classifier(estimator = NULL, confidence_level = 0.9, conformity_
 \item{prefit}{True: the estimator is already fitted and fit is not called (default TRUE).}
 \item{n_jobs}{Accepted for MAPIE compatibility; the estimator's own settings decide its parallelism (default NULL).}
 \item{verbose}{Accepted for MAPIE compatibility (default 0).}
-\item{random_state}{Seed of the uniform draws of include_last_label='randomized' (APS, RAPS); None draws a seed from the operating system (default NULL).}
+\item{random_state}{Seed of the uniform draws of include_last_label='randomized' (APS, RAPS); None draws a new seed at each call, so pass an int for a reproducible result (default NULL).}
 \item{k_reg}{RAPS: the rank after which the penalty applies; None estimates it per level (default NULL).}
 \item{lambda_reg}{RAPS: the penalty per rank past k_reg (default 0.01).}
 \item{device}{Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

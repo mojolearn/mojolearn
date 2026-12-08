@@ -12,7 +12,7 @@ function varargout = recipe(varargin)
 %     predict_on: Which rows method answers for. Default: 'test' when there are test rows, else 'train' (str|None, default null).
 %     score: Also hash the model's score on the same rows (bool, default false).
 %     digest: Hash the fitted model's digest_ (bool, default true).
-%     parameters: Compare the fitted parameters array by array: True for every one, or a list of names (None and False: no) (bool|list|None, default null).
+%     parameters: Compare the fitted parameters array by array: True for every one, or a list of names (None and False: no) (bool|list|None, default false).
 %     path: Write the recipe there as JSON (and the data beside it, as <name>.data.npz) (str|None, default null).
 %   Outputs, in this order: value
 %

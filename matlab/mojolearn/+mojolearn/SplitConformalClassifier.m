@@ -11,7 +11,7 @@ classdef SplitConformalClassifier < mojolearn.Model
 %     prefit: True: the estimator is already fitted and fit is not called (bool, default true).
 %     n_jobs: Accepted for MAPIE compatibility; the estimator's own settings decide its parallelism (int|None, default null).
 %     verbose: Accepted for MAPIE compatibility (int, default 0).
-%     random_state: Seed of the uniform draws of include_last_label='randomized' (APS, RAPS); None draws a seed from the operating system (int|None, default null).
+%     random_state: Seed of the uniform draws of include_last_label='randomized' (APS, RAPS); None draws a new seed at each call, so pass an int for a reproducible result (int|None, default null).
 %     k_reg: RAPS: the rank after which the penalty applies; None estimates it per level (int|None, default null).
 %     lambda_reg: RAPS: the penalty per rank past k_reg (float, default 0.01).
 %     device: Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

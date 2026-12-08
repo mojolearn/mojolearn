@@ -14,7 +14,7 @@ rnn_classifier(hidden_size = 16, num_layers = 1, optimizer = "adam", learning_ra
 \item{batch_size}{Minibatch size (capped at n_samples) (default 32).}
 \item{max_epochs}{Number of passes over the data (default 10).}
 \item{shuffle}{Reshuffle the rows every epoch (default TRUE).}
-\item{random_state}{Seed of the weight initialization and the shuffle (default 0).}
+\item{random_state}{Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run (default 0).}
 \item{optimizer_options}{Extra optimizer arguments under their PyTorch names (for example ``\{'betas': (0.9, 0.99), 'weight_decay': 0.01\}``) (default NULL).}
 \item{nonlinearity}{Activation of the recurrence, as `nn.RNN` (default "tanh").}
 \item{numeric_mode}{Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}

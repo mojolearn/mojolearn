@@ -4,12 +4,12 @@
 \title{Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix}
 \description{Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.}
 \usage{
-rank_genes_groups(X, groupby, ..., method = "t-test", reference = "rest", tie_correct = FALSE, corr_method = "benjamini-hochberg", device = NULL, n_genes = NULL, rankby_abs = FALSE, pts = FALSE, groups = "all")
+rank_genes_groups(X, groupby, ..., method = "t-test", reference = "rest", tie_correct = FALSE, corr_method = "benjamini-hochberg", device = NULL, n_genes = NULL, rankby_abs = FALSE, pts = FALSE, groups = "all", estimator = NULL)
 }
 \arguments{
 \item{X}{an array (F32).}
 \item{groupby}{an array (labels/text).}
-\item{method}{'t-test' (Welch), 'wilcoxon' (rank-sum, normal approximation) or 't-test_overestim_var' (default "t-test").}
+\item{method}{'t-test' (Welch), 'wilcoxon' (rank-sum, normal approximation), 't-test_overestim_var', or 'logreg' (one multinomial logistic regression over the tested groups' cells; each group's scores are its coefficients, and the result holds groups, names and scores only) (default "t-test").}
 \item{reference}{'rest' (each group against all other cells) or a group label (that group has no row in the result): a number (an integer matched exactly), or TEXT for text labels (lent as its bytes; 'rest' is the text rest) (default "rest").}
 \item{tie_correct}{Apply the tie correction to the Wilcoxon variance (default FALSE).}
 \item{corr_method}{Multiple-testing correction of the p-values, per group over the genes (default "benjamini-hochberg").}
@@ -18,6 +18,7 @@ rank_genes_groups(X, groupby, ..., method = "t-test", reference = "rest", tie_co
 \item{rankby_abs}{Order each row by the absolute score; the scores keep their sign (default FALSE).}
 \item{pts}{Also return the fraction of each group's (and the rest's) cells with a nonzero value of every gene (default FALSE).}
 \item{groups}{'all', or the group labels to test (their rows only, in the order given): numbers (MOJOLEARN_VALUE_NUMBERS, or MOJOLEARN_VALUE_INTEGERS for exact integers), or TEXT labels (MOJOLEARN_VALUE_TEXTS) (default "all").}
+\item{estimator}{method='logreg' only: the LogisticRegression whose settings the fit uses (cloned, never fitted itself; Scanpy's **kwds are its constructor's keywords); None: LogisticRegression's defaults (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}

@@ -18,17 +18,35 @@ type QPResult = Outputs
 // OptimizeResult is Python's OptimizeResult: the outputs of optimize.linprog by name; its parts (ineqlin, eqlin) are Sub(part, field).
 type OptimizeResult = Outputs
 
+// BootstrapResult is Python's BootstrapResult: the outputs of parallel_classical.bootstrap by name.
+type BootstrapResult = Outputs
+
+// PermutationTestResult is Python's PermutationTestResult: the outputs of parallel_classical.permutation_test by name.
+type PermutationTestResult = Outputs
+
+// MonteCarloResult is Python's MonteCarloResult: the outputs of parallel_classical.monte_carlo_integrate by name.
+type MonteCarloResult = Outputs
+
 // PortfolioResult is Python's PortfolioResult: the outputs of portfolio.min_variance by name.
 type PortfolioResult = Outputs
 
-// BootstrapResult is Python's BootstrapResult: the outputs of resample.bootstrap by name.
-type BootstrapResult = Outputs
+// WoeBinningResult is Python's WoeBinningResult: the outputs of woe_binning by name.
+type WoeBinningResult = Outputs
 
-// PermutationTestResult is Python's PermutationTestResult: the outputs of resample.permutation_test by name.
-type PermutationTestResult = Outputs
+// ScorecardPointsResult is Python's ScorecardPointsResult: the outputs of scorecard_points by name.
+type ScorecardPointsResult = Outputs
 
-// MonteCarloResult is Python's MonteCarloResult: the outputs of resample.monte_carlo_integrate by name.
-type MonteCarloResult = Outputs
+// PSIResult is Python's PSIResult: the outputs of population_stability_index by name.
+type PSIResult = Outputs
+
+// CSIResult is Python's CSIResult: the outputs of characteristic_stability_index by name.
+type CSIResult = Outputs
+
+// ScorecardKSResult is Python's ScorecardKSResult: the outputs of scorecard_ks by name.
+type ScorecardKSResult = Outputs
+
+// LogitInferenceResults is Python's LogitInferenceResults: the outputs of logistic_inference by name.
+type LogitInferenceResults = Outputs
 
 var fnRefine = &function{path: "refine"}
 
@@ -2475,7 +2493,7 @@ func RecipeDigest(v bool) Option {
 	return With("digest", Bool(v))
 }
 
-// RecipeParameters sets parameters (bool|list|None: give a Value, such as Int, Float, Str, Dict or None): Compare the fitted parameters array by array: True for every one, or a list of names (None and False: no). Default: None.
+// RecipeParameters sets parameters (bool|list|None: give a Value, such as Int, Float, Str, Dict or None): Compare the fitted parameters array by array: True for every one, or a list of names (None and False: no). Default: False.
 func RecipeParameters(v Value) Option {
 	return With("parameters", v)
 }
@@ -2499,115 +2517,11 @@ func ChemReadSmiles(smiles Array, opts ...Option) (Outputs, error) {
 	return fnChemReadSmiles.call([]fnArray{{"smiles", smiles, 2}}, opts)
 }
 
-var fnChemMorganFingerprint = &function{path: "chem.morgan_fingerprint"}
+// LEFT: chem.morgan_fingerprint: go_template: function chem.morgan_fingerprint: its array(s) atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type are C-only parts of molecules, which the Go runtime does not fold into their parent yet
 
-// ChemMorganFingerprint is chem.morgan_fingerprint: Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.
-// Its arrays: molecules (text).
-// Its options: ChemMorganFingerprintRadius, ChemMorganFingerprintFpSize, ChemMorganFingerprintCount, ChemMorganFingerprintIncludeChirality, ChemMorganFingerprintIncludeRedundantEnvironments, ChemMorganFingerprintDevice.
-// It returns the function's outputs by name: fingerprints (array), counts (array).
-func ChemMorganFingerprint(molecules Array, opts ...Option) (Outputs, error) {
-	return fnChemMorganFingerprint.call([]fnArray{{"molecules", molecules, 2}}, opts)
-}
+// LEFT: chem.path_fingerprint: go_template: function chem.path_fingerprint: its array(s) atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type are C-only parts of molecules, which the Go runtime does not fold into their parent yet
 
-// ChemMorganFingerprintRadius sets radius: Number of rounds, 0 to 16. Default: 2.
-func ChemMorganFingerprintRadius(v int64) Option {
-	return With("radius", Int(v))
-}
-
-// ChemMorganFingerprintFpSize sets fp_size: Number of bits, a multiple of 8 up to 2^24. Default: 2048.
-func ChemMorganFingerprintFpSize(v int64) Option {
-	return With("fp_size", Int(v))
-}
-
-// ChemMorganFingerprintCount sets count (bool|int: give a Value, such as Int, Float, Str, Dict or None): Return the counts per bit (uint32 words) instead of the packed bits. Default: False.
-func ChemMorganFingerprintCount(v Value) Option {
-	return With("count", v)
-}
-
-// ChemMorganFingerprintIncludeChirality sets include_chirality (bool|int: give a Value, such as Int, Float, Str, Dict or None): Only False is supported; True is refused. Default: False.
-func ChemMorganFingerprintIncludeChirality(v Value) Option {
-	return With("include_chirality", v)
-}
-
-// ChemMorganFingerprintIncludeRedundantEnvironments sets include_redundant_environments (bool|int: give a Value, such as Int, Float, Str, Dict or None): Count every atom's environment at every radius, repeats included. Default: False.
-func ChemMorganFingerprintIncludeRedundantEnvironments(v Value) Option {
-	return With("include_redundant_environments", v)
-}
-
-// ChemMorganFingerprintDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ChemMorganFingerprintDevice(v string) Option {
-	return With("device", Str(v))
-}
-
-// ChemMorganFingerprintDeviceNone sets device to None.
-func ChemMorganFingerprintDeviceNone() Option {
-	return With("device", None())
-}
-
-var fnChemPathFingerprint = &function{path: "chem.path_fingerprint"}
-
-// ChemPathFingerprint is chem.path_fingerprint: Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True.
-// Its arrays: molecules (text).
-// Its options: ChemPathFingerprintMinPath, ChemPathFingerprintMaxPath, ChemPathFingerprintFpSize, ChemPathFingerprintCount, ChemPathFingerprintBranchedPaths, ChemPathFingerprintDevice.
-// It returns the function's outputs by name: fingerprints (array), counts (array).
-func ChemPathFingerprint(molecules Array, opts ...Option) (Outputs, error) {
-	return fnChemPathFingerprint.call([]fnArray{{"molecules", molecules, 2}}, opts)
-}
-
-// ChemPathFingerprintMinPath sets min_path: Shortest path, in bonds, at most max_path. Default: 1.
-func ChemPathFingerprintMinPath(v int64) Option {
-	return With("min_path", Int(v))
-}
-
-// ChemPathFingerprintMaxPath sets max_path: Longest path, in bonds (at most 16). Default: 7.
-func ChemPathFingerprintMaxPath(v int64) Option {
-	return With("max_path", Int(v))
-}
-
-// ChemPathFingerprintFpSize sets fp_size: Number of bits, a multiple of 8 up to 2^24. Default: 2048.
-func ChemPathFingerprintFpSize(v int64) Option {
-	return With("fp_size", Int(v))
-}
-
-// ChemPathFingerprintCount sets count (bool|int: give a Value, such as Int, Float, Str, Dict or None): Return the counts per bit (uint32 words) instead of the packed bits. Default: False.
-func ChemPathFingerprintCount(v Value) Option {
-	return With("count", v)
-}
-
-// ChemPathFingerprintBranchedPaths sets branched_paths (bool|int: give a Value, such as Int, Float, Str, Dict or None): Only False (linear paths) is supported; True is refused. Default: False.
-func ChemPathFingerprintBranchedPaths(v Value) Option {
-	return With("branched_paths", v)
-}
-
-// ChemPathFingerprintDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ChemPathFingerprintDevice(v string) Option {
-	return With("device", Str(v))
-}
-
-// ChemPathFingerprintDeviceNone sets device to None.
-func ChemPathFingerprintDeviceNone() Option {
-	return With("device", None())
-}
-
-var fnChemMolecularDescriptors = &function{path: "chem.molecular_descriptors"}
-
-// ChemMolecularDescriptors is chem.molecular_descriptors: QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.
-// Its arrays: molecules (text); names (text, nil: not given).
-// Its options: ChemMolecularDescriptorsDevice.
-// It returns the function's outputs by name: values (array).
-func ChemMolecularDescriptors(molecules Array, names Array, opts ...Option) (Outputs, error) {
-	return fnChemMolecularDescriptors.call([]fnArray{{"molecules", molecules, 2}, {"names", names, 2}}, opts)
-}
-
-// ChemMolecularDescriptorsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ChemMolecularDescriptorsDevice(v string) Option {
-	return With("device", Str(v))
-}
-
-// ChemMolecularDescriptorsDeviceNone sets device to None.
-func ChemMolecularDescriptorsDeviceNone() Option {
-	return With("device", None())
-}
+// LEFT: chem.molecular_descriptors: go_template: function chem.molecular_descriptors: its array(s) atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type are C-only parts of molecules, which the Go runtime does not fold into their parent yet
 
 var fnChemButinaClustering = &function{path: "chem.butina_clustering"}
 
@@ -2764,7 +2678,7 @@ func ConformalSplitConformalSetLambdaReg(v Value) Option {
 	return With("lambda_reg", v)
 }
 
-// ConformalSplitConformalSetRandomState sets random_state: Seed of include_last_label='randomized' (read only then); None draws a seed from the operating system. Default: None.
+// ConformalSplitConformalSetRandomState sets random_state: Seed of include_last_label='randomized' (read only then); None draws a new seed at each call, so pass an int for a reproducible result. Default: None.
 func ConformalSplitConformalSetRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -2883,7 +2797,7 @@ func ConformalConformalFoldsNSplits(v int64) Option {
 	return With("n_splits", Int(v))
 }
 
-// ConformalConformalFoldsRandomState sets random_state: Seed of the shuffle (read only when the folds are not leave-one-out); None draws one from the operating system. Default: None.
+// ConformalConformalFoldsRandomState sets random_state: Seed of the shuffle (read only when the folds are not leave-one-out); None draws a new seed at each call, so pass an int for a reproducible split. Default: None.
 func ConformalConformalFoldsRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -10007,7 +9921,7 @@ var fnMetricsAuc = &function{path: "metrics.auc"}
 // Its options: MetricsAucDevice.
 // It returns the function's outputs by name: area (scalar).
 func MetricsAuc(x Array, y Array, opts ...Option) (Outputs, error) {
-	return fnMetricsAuc.call([]fnArray{{"x", x, 1}, {"y", y, 1}}, opts)
+	return fnMetricsAuc.call([]fnArray{{"x", x, rank1or2}, {"y", y, rank1or2}}, opts)
 }
 
 // MetricsAucDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
@@ -10860,7 +10774,7 @@ func MetricsClassLikelihoodRatios(yTrue Array, yPred Array, labels Array, sample
 	return fnMetricsClassLikelihoodRatios.call([]fnArray{{"y_true", yTrue, rank1or2}, {"y_pred", yPred, rank1or2}, {"labels", labels, rank1or2}, {"sample_weight", sampleWeight, 1}}, opts)
 }
 
-// MetricsClassLikelihoodRatiosReplaceUndefinedBy sets replace_undefined_by (float|dict: give a Value, such as Int, Float, Str, Dict or None): The value of an undefined ratio: np.nan or 1.0. Default: nan.
+// MetricsClassLikelihoodRatiosReplaceUndefinedBy sets replace_undefined_by (float|dict: give a Value, such as Int, Float, Str, Dict or None): The value of an undefined ratio: np.nan, 1.0, or a dict {'LR+': v1, 'LR-': v2} (LR+ in [1, inf], LR- in [0, 1], or NaN). Default: nan.
 func MetricsClassLikelihoodRatiosReplaceUndefinedBy(v Value) Option {
 	return With("replace_undefined_by", v)
 }
@@ -11790,7 +11704,7 @@ func ModelSelectionCheckCvShuffle(v bool) Option {
 	return With("shuffle", Bool(v))
 }
 
-// ModelSelectionCheckCvRandomState sets random_state (int|str|None: give a Value, such as Int, Float, Str, Dict or None): Seed for that splitter, used only when shuffle is true. Default: None.
+// ModelSelectionCheckCvRandomState sets random_state (int|str|None: give a Value, such as Int, Float, Str, Dict or None): Seed for that splitter, used only when shuffle is true; None draws a new seed at each split call, so pass an int for a reproducible split. Default: None.
 func ModelSelectionCheckCvRandomState(v Value) Option {
 	return With("random_state", v)
 }
@@ -11828,7 +11742,7 @@ func ModelSelectionTrainTestSplitTrainSize(v Value) Option {
 	return With("train_size", v)
 }
 
-// ModelSelectionTrainTestSplitRandomState sets random_state: Seed for the shuffle (Mojolearn's counter-based stream: the same rows as the Python package for the same seed). Default: None.
+// ModelSelectionTrainTestSplitRandomState sets random_state: Seed for the shuffle (Mojolearn's counter-based stream: the same rows as the Python package for the same seed); None draws a new seed at each call, so pass an int for a reproducible split. Default: None.
 func ModelSelectionTrainTestSplitRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -12090,7 +12004,7 @@ func ModelSelectionLearningCurveShuffle(v bool) Option {
 	return With("shuffle", Bool(v))
 }
 
-// ModelSelectionLearningCurveRandomState sets random_state: The shuffle's seed; None draws one from the operating system. Default: None.
+// ModelSelectionLearningCurveRandomState sets random_state: The shuffle's seed; None draws a new seed at each call, so pass an int for a reproducible split. Default: None.
 func ModelSelectionLearningCurveRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -12155,7 +12069,7 @@ func ModelSelectionPermutationTestScoreNJobsNone() Option {
 	return With("n_jobs", None())
 }
 
-// ModelSelectionPermutationTestScoreRandomState sets random_state: The permutations' seed (Mojolearn's counter-based generator); None draws one from the operating system. Default: 0.
+// ModelSelectionPermutationTestScoreRandomState sets random_state: The permutations' seed (Mojolearn's counter-based generator); None draws a new seed at each call, so pass an int for a reproducible result. Default: 0.
 func ModelSelectionPermutationTestScoreRandomState(v int64) Option {
 	return With("random_state", Int(v))
 }
@@ -12852,7 +12766,7 @@ func ImportersOnnxReadPath(v string) Option {
 	return With("path", Str(v))
 }
 
-// ImportersOnnxReadBinding sets binding (None: give a Value, such as Int, Float, Str, Dict or None): None. Default: None.
+// ImportersOnnxReadBinding sets binding (int|float|bool|str|None|tuple|list|dict: give a Value, such as Int, Float, Str, Dict or None): Accepted for compatibility and not used: the library's own reader reads the file. Default: None.
 func ImportersOnnxReadBinding(v Value) Option {
 	return With("binding", v)
 }
@@ -14625,7 +14539,7 @@ func ParallelForecastingPredictArimaDevices(v Value) Option {
 	return With("devices", v)
 }
 
-// ParallelForecastingPredictArimaSeriesPerShard sets series_per_shard: Series per shard (admitted; the batch runs as one call, see the module's source). Default: 1.
+// ParallelForecastingPredictArimaSeriesPerShard sets series_per_shard: Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`. Default: 1.
 func ParallelForecastingPredictArimaSeriesPerShard(v int64) Option {
 	return With("series_per_shard", Int(v))
 }
@@ -14655,7 +14569,7 @@ func ParallelForecastingForecastArimaDevices(v Value) Option {
 	return With("devices", v)
 }
 
-// ParallelForecastingForecastArimaSeriesPerShard sets series_per_shard: Series per shard (admitted; the batch runs as one call, see the module's source). Default: 1.
+// ParallelForecastingForecastArimaSeriesPerShard sets series_per_shard: Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`. Default: 1.
 func ParallelForecastingForecastArimaSeriesPerShard(v int64) Option {
 	return With("series_per_shard", Int(v))
 }
@@ -14699,7 +14613,7 @@ func ParallelForecastingPredictExponentialSmoothingDevices(v Value) Option {
 	return With("devices", v)
 }
 
-// ParallelForecastingPredictExponentialSmoothingSeriesPerShard sets series_per_shard: Series per shard (admitted; the batch runs as one call, see the module's source). Default: 1.
+// ParallelForecastingPredictExponentialSmoothingSeriesPerShard sets series_per_shard: Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`. Default: 1.
 func ParallelForecastingPredictExponentialSmoothingSeriesPerShard(v int64) Option {
 	return With("series_per_shard", Int(v))
 }
@@ -14738,7 +14652,7 @@ func ParallelForecastingForecastExponentialSmoothingDevices(v Value) Option {
 	return With("devices", v)
 }
 
-// ParallelForecastingForecastExponentialSmoothingSeriesPerShard sets series_per_shard: Series per shard (admitted; the batch runs as one call, see the module's source). Default: 1.
+// ParallelForecastingForecastExponentialSmoothingSeriesPerShard sets series_per_shard: Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`. Default: 1.
 func ParallelForecastingForecastExponentialSmoothingSeriesPerShard(v int64) Option {
 	return With("series_per_shard", Int(v))
 }
@@ -16393,13 +16307,13 @@ var fnRankGenesGroups = &function{path: "rank_genes_groups"}
 
 // RankGenesGroups is rank_genes_groups: Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.
 // Its arrays: x (F32, or a *CSR); groupby (labels/text).
-// Its options: RankGenesGroupsMethod, RankGenesGroupsReference, RankGenesGroupsTieCorrect, RankGenesGroupsCorrMethod, RankGenesGroupsDevice, RankGenesGroupsNGenes, RankGenesGroupsRankbyAbs, RankGenesGroupsPts, RankGenesGroupsGroups.
+// Its options: RankGenesGroupsMethod, RankGenesGroupsReference, RankGenesGroupsTieCorrect, RankGenesGroupsCorrMethod, RankGenesGroupsDevice, RankGenesGroupsNGenes, RankGenesGroupsRankbyAbs, RankGenesGroupsPts, RankGenesGroupsGroups, RankGenesGroupsEstimator.
 // It returns the function's outputs by name: groups (data), names (data), scores (data), pvals (data), pvals_adj (data), logfoldchanges (data), pts (data), pts_groups (data), pts_rest (data).
 func RankGenesGroups(x Array, groupby Array, opts ...Option) (Outputs, error) {
 	return fnRankGenesGroups.call([]fnArray{{"X", x, 2}, {"groupby", groupby, rank1or2}}, opts)
 }
 
-// RankGenesGroupsMethod sets method: 't-test' (Welch), 'wilcoxon' (rank-sum, normal approximation) or 't-test_overestim_var'. One of 'wilcoxon', 't-test', 't-test_overestim_var'. Default: 't-test'.
+// RankGenesGroupsMethod sets method: 't-test' (Welch), 'wilcoxon' (rank-sum, normal approximation), 't-test_overestim_var', or 'logreg' (one multinomial logistic regression over the tested groups' cells; each group's scores are its coefficients, and the result holds groups, names and scores only). One of 'wilcoxon', 't-test', 't-test_overestim_var', 'logreg'. Default: 't-test'.
 func RankGenesGroupsMethod(v string) Option {
 	return With("method", Str(v))
 }
@@ -16452,6 +16366,16 @@ func RankGenesGroupsPts(v bool) Option {
 // RankGenesGroupsGroups sets groups (str|list|array: give a Value, such as Int, Float, Str, Dict or None): 'all', or the group labels to test (their rows only, in the order given): numbers (MOJOLEARN_VALUE_NUMBERS, or MOJOLEARN_VALUE_INTEGERS for exact integers), or TEXT labels (MOJOLEARN_VALUE_TEXTS). Default: 'all'.
 func RankGenesGroupsGroups(v Value) Option {
 	return With("groups", v)
+}
+
+// RankGenesGroupsEstimator sets estimator: method='logreg' only: the LogisticRegression whose settings the fit uses (cloned, never fitted itself; Scanpy's **kwds are its constructor's keywords); None: LogisticRegression's defaults. Default: None.
+func RankGenesGroupsEstimator(v Estimator) Option {
+	return With("estimator", Nested(v))
+}
+
+// RankGenesGroupsEstimatorNone sets estimator to None.
+func RankGenesGroupsEstimatorNone() Option {
+	return With("estimator", None())
 }
 
 var fnVerifyRecipe = &function{path: "verify_recipe"}

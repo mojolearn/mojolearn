@@ -1416,7 +1416,7 @@ def causal__compute_propensity_score(X, treatment, p_model=_FD_F_causal_compute_
 
 causal__compute_propensity_score.__name__ = causal__compute_propensity_score.__qualname__ = 'compute_propensity_score'
 
-_F_causal_trim_propensity = _Function('causal.trim_propensity', {'bounds': 'tuple|list|array|str|None'}, dtypes={'propensity': ('F64',)})
+_F_causal_trim_propensity = _Function('causal.trim_propensity', {'bounds': 'tuple|list|array|str|None'}, dtypes={'propensity': ('F64',)}, containers={'band': ('tuple', ('float',), False, None, 0)})
 _FD_F_causal_trim_propensity = ('crump', [0.1, 0.9], None)
 
 
@@ -1647,7 +1647,7 @@ def _top__compute_propensity_score(X, treatment, p_model=_FD_F_compute_propensit
 
 _top__compute_propensity_score.__name__ = _top__compute_propensity_score.__qualname__ = 'compute_propensity_score'
 
-_F_trim_propensity = _Function('trim_propensity', {'bounds': 'tuple|list|array|str|None'}, dtypes={'propensity': ('F64',)})
+_F_trim_propensity = _Function('trim_propensity', {'bounds': 'tuple|list|array|str|None'}, dtypes={'propensity': ('F64',)}, containers={'band': ('tuple', ('float',), False, None, 0)})
 _FD_F_trim_propensity = ('crump', [0.1, 0.9], None)
 
 
@@ -1883,7 +1883,7 @@ def check(estimator, X, *, method=_FD_F_check[0], fit=None, fit_both=_FD_F_check
     return _function_call(_F_check, (('X', X), ('fit', fit)), (('estimator', estimator, _REQUIRED), ('method', method, _FD_F_check[0]), ('fit_both', fit_both, _FD_F_check[1]), ('max_rows', max_rows, _FD_F_check[2]), ('library', library, _FD_F_check[3]), ('result_class', result_class, _FD_F_check[4])))
 
 _F_recipe = _Function('recipe', {'data': 'dict|None', 'fit_params': 'dict|None', 'parameters': 'bool|list|None'}, json_outputs=('value',), dtypes={'X': ('F32', 'F64', 'I32', 'I64'), 'y': ('F32', 'F64', 'I32', 'I64'), 'X_test': ('F32', 'F64', 'I32', 'I64')}, json_text=('data', 'fit_params', 'parameters'))
-_FD_F_recipe = (None, None, 'predict', None, False, True, None, None)
+_FD_F_recipe = (None, None, 'predict', None, False, True, False, None)
 
 
 def recipe(model, X=None, y=None, *, data=_FD_F_recipe[0], fit_params=_FD_F_recipe[1], X_test=None, method=_FD_F_recipe[2], predict_on=_FD_F_recipe[3], score=_FD_F_recipe[4], digest=_FD_F_recipe[5], parameters=_FD_F_recipe[6], path=_FD_F_recipe[7]):
@@ -1913,7 +1913,7 @@ def recipe(model, X=None, y=None, *, data=_FD_F_recipe[0], fit_params=_FD_F_reci
         Also hash the model's score on the same rows.
     digest : bool, default=True
         Hash the fitted model's digest_.
-    parameters : bool or list or None, default=None
+    parameters : bool or list or None, default=False
         Compare the fitted parameters array by array: True for every one, or a list of names (None and False: no).
     path : str or None, default=None
         Write the recipe there as JSON (and the data beside it, as <name>.data.npz).
@@ -1941,7 +1941,7 @@ def read_smiles(smiles):
     """
     return _function_call(_F_chem_read_smiles, (('smiles', smiles),), ())
 
-_F_chem_morgan_fingerprint = _Function('chem.morgan_fingerprint', {}, dtypes={'molecules': ('text',)})
+_F_chem_morgan_fingerprint = _Function('chem.morgan_fingerprint', {}, dtypes={'molecules': ('text',), 'atom_ptr': ('I32',), 'atomic_num': ('I32',), 'formal_charge': ('I32',), 'is_aromatic': ('I32',), 'num_hs': ('I32',), 'isotope': ('I32',), 'bond_ptr': ('I32',), 'bond_begin': ('I32',), 'bond_end': ('I32',), 'bond_type': ('I32',)})
 _FD_F_chem_morgan_fingerprint = (2, 2048, False, False, False, None)
 
 
@@ -1950,7 +1950,7 @@ def morgan_fingerprint(molecules, radius=_FD_F_chem_morgan_fingerprint[0], fp_si
 
     Parameters
     ----------
-    molecules : array (text)
+    molecules : array (text), optional
     radius : int, default=2
         Number of rounds, 0 to 16.
     fp_size : int, default=2048
@@ -1970,7 +1970,7 @@ def morgan_fingerprint(molecules, radius=_FD_F_chem_morgan_fingerprint[0], fp_si
     """
     return _function_call(_F_chem_morgan_fingerprint, (('molecules', molecules),), (('radius', radius, _FD_F_chem_morgan_fingerprint[0]), ('fp_size', fp_size, _FD_F_chem_morgan_fingerprint[1]), ('count', count, _FD_F_chem_morgan_fingerprint[2]), ('include_chirality', include_chirality, _FD_F_chem_morgan_fingerprint[3]), ('include_redundant_environments', include_redundant_environments, _FD_F_chem_morgan_fingerprint[4]), ('device', device, _FD_F_chem_morgan_fingerprint[5])))
 
-_F_chem_path_fingerprint = _Function('chem.path_fingerprint', {}, dtypes={'molecules': ('text',)})
+_F_chem_path_fingerprint = _Function('chem.path_fingerprint', {}, dtypes={'molecules': ('text',), 'atom_ptr': ('I32',), 'atomic_num': ('I32',), 'formal_charge': ('I32',), 'is_aromatic': ('I32',), 'num_hs': ('I32',), 'isotope': ('I32',), 'bond_ptr': ('I32',), 'bond_begin': ('I32',), 'bond_end': ('I32',), 'bond_type': ('I32',)})
 _FD_F_chem_path_fingerprint = (1, 7, 2048, False, False, None)
 
 
@@ -1980,7 +1980,7 @@ def path_fingerprint(molecules, min_path=_FD_F_chem_path_fingerprint[0], max_pat
 
     Parameters
     ----------
-    molecules : array (text)
+    molecules : array (text), optional
     min_path : int, default=1
         Shortest path, in bonds, at most max_path.
     max_path : int, default=7
@@ -2000,7 +2000,7 @@ def path_fingerprint(molecules, min_path=_FD_F_chem_path_fingerprint[0], max_pat
     """
     return _function_call(_F_chem_path_fingerprint, (('molecules', molecules),), (('min_path', min_path, _FD_F_chem_path_fingerprint[0]), ('max_path', max_path, _FD_F_chem_path_fingerprint[1]), ('fp_size', fp_size, _FD_F_chem_path_fingerprint[2]), ('count', count, _FD_F_chem_path_fingerprint[3]), ('branched_paths', branched_paths, _FD_F_chem_path_fingerprint[4]), ('device', device, _FD_F_chem_path_fingerprint[5])))
 
-_F_chem_molecular_descriptors = _Function('chem.molecular_descriptors', {}, dtypes={'molecules': ('text',), 'names': ('text',)})
+_F_chem_molecular_descriptors = _Function('chem.molecular_descriptors', {}, dtypes={'molecules': ('text',), 'atom_ptr': ('I32',), 'atomic_num': ('I32',), 'formal_charge': ('I32',), 'is_aromatic': ('I32',), 'num_hs': ('I32',), 'isotope': ('I32',), 'bond_ptr': ('I32',), 'bond_begin': ('I32',), 'bond_end': ('I32',), 'bond_type': ('I32',), 'names': ('text',)})
 _FD_F_chem_molecular_descriptors = (None,)
 
 
@@ -2009,7 +2009,7 @@ def molecular_descriptors(molecules, names=None, *, device=_FD_F_chem_molecular_
 
     Parameters
     ----------
-    molecules : array (text)
+    molecules : array (text), optional
     names : array (text), optional
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
@@ -2125,7 +2125,8 @@ def split_conformal_set(y_pred_proba, y_conformalize, y_pred_proba_conformalize,
     lambda_reg : float or int, default=0.01
         RAPS: the penalty per rank past k_reg.
     random_state : int or None, default=None
-        Seed of include_last_label='randomized' (read only then); None draws a seed from the operating system.
+        Seed of include_last_label='randomized' (read only then); None draws a new seed at each call, so pass an int
+        for a reproducible result.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -2227,8 +2228,8 @@ def conformal_folds(n_samples, n_splits=_FD_F_conformal_conformal_folds[0], *, r
     n_splits : int, default=5
         Between 2 and n_samples; -1 (or n_samples) is leave-one-out.
     random_state : int or None, default=None
-        Seed of the shuffle (read only when the folds are not leave-one-out); None draws one from the operating
-        system.
+        Seed of the shuffle (read only when the folds are not leave-one-out); None draws a new seed at each call, so
+        pass an int for a reproducible split.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -5451,7 +5452,7 @@ def simulate_heston(S0, v0, mu, kappa, theta, xi, rho, T, n_steps, n_paths, *, m
     """
     return _function_call(_F_mcrisk_simulate_heston, (), (('S0', S0, _REQUIRED), ('v0', v0, _REQUIRED), ('mu', mu, _REQUIRED), ('kappa', kappa, _REQUIRED), ('theta', theta, _REQUIRED), ('xi', xi, _REQUIRED), ('rho', rho, _REQUIRED), ('T', T, _REQUIRED), ('n_steps', n_steps, _REQUIRED), ('n_paths', n_paths, _REQUIRED), ('method', method, _FD_F_mcrisk_simulate_heston[0]), ('random_state', random_state, _FD_F_mcrisk_simulate_heston[1]), ('numeric_mode', numeric_mode, _FD_F_mcrisk_simulate_heston[2]), ('device', device, _FD_F_mcrisk_simulate_heston[3])))
 
-_F_mcrisk_mc_european = _Function('mcrisk.mc_european', {}, result_object=True)
+_F_mcrisk_mc_european = _Function('mcrisk.mc_european', {}, result_object=True, python_result='namespace')
 _FD_F_mcrisk_mc_european = (0.0, 100000, False, None, None, None)
 
 
@@ -5491,7 +5492,7 @@ def mc_european(flag, S, K, T, r, sigma, q=_FD_F_mcrisk_mc_european[0], *, n_pat
     """
     return _function_call(_F_mcrisk_mc_european, (), (('flag', flag, _REQUIRED), ('S', S, _REQUIRED), ('K', K, _REQUIRED), ('T', T, _REQUIRED), ('r', r, _REQUIRED), ('sigma', sigma, _REQUIRED), ('q', q, _FD_F_mcrisk_mc_european[0]), ('n_paths', n_paths, _FD_F_mcrisk_mc_european[1]), ('antithetic', antithetic, _FD_F_mcrisk_mc_european[2]), ('random_state', random_state, _FD_F_mcrisk_mc_european[3]), ('numeric_mode', numeric_mode, _FD_F_mcrisk_mc_european[4]), ('device', device, _FD_F_mcrisk_mc_european[5])))
 
-_F_mcrisk_mc_asian = _Function('mcrisk.mc_asian', {}, result_object=True)
+_F_mcrisk_mc_asian = _Function('mcrisk.mc_asian', {}, result_object=True, python_result='namespace')
 _FD_F_mcrisk_mc_asian = (0.0, 'arithmetic', 252, 100000, False, None, None, None)
 
 
@@ -5535,7 +5536,7 @@ def mc_asian(flag, S, K, T, r, sigma, q=_FD_F_mcrisk_mc_asian[0], *, average=_FD
     """
     return _function_call(_F_mcrisk_mc_asian, (), (('flag', flag, _REQUIRED), ('S', S, _REQUIRED), ('K', K, _REQUIRED), ('T', T, _REQUIRED), ('r', r, _REQUIRED), ('sigma', sigma, _REQUIRED), ('q', q, _FD_F_mcrisk_mc_asian[0]), ('average', average, _FD_F_mcrisk_mc_asian[1]), ('n_steps', n_steps, _FD_F_mcrisk_mc_asian[2]), ('n_paths', n_paths, _FD_F_mcrisk_mc_asian[3]), ('antithetic', antithetic, _FD_F_mcrisk_mc_asian[4]), ('random_state', random_state, _FD_F_mcrisk_mc_asian[5]), ('numeric_mode', numeric_mode, _FD_F_mcrisk_mc_asian[6]), ('device', device, _FD_F_mcrisk_mc_asian[7])))
 
-_F_mcrisk_mc_barrier = _Function('mcrisk.mc_barrier', {}, result_object=True)
+_F_mcrisk_mc_barrier = _Function('mcrisk.mc_barrier', {}, result_object=True, python_result='namespace')
 _FD_F_mcrisk_mc_barrier = (0.0, 0.0, 252, 100000, False, None, None, None)
 
 
@@ -5583,7 +5584,7 @@ def mc_barrier(flag, S, K, T, r, sigma, barrier, barrier_type, q=_FD_F_mcrisk_mc
     """
     return _function_call(_F_mcrisk_mc_barrier, (), (('flag', flag, _REQUIRED), ('S', S, _REQUIRED), ('K', K, _REQUIRED), ('T', T, _REQUIRED), ('r', r, _REQUIRED), ('sigma', sigma, _REQUIRED), ('barrier', barrier, _REQUIRED), ('barrier_type', barrier_type, _REQUIRED), ('q', q, _FD_F_mcrisk_mc_barrier[0]), ('rebate', rebate, _FD_F_mcrisk_mc_barrier[1]), ('n_steps', n_steps, _FD_F_mcrisk_mc_barrier[2]), ('n_paths', n_paths, _FD_F_mcrisk_mc_barrier[3]), ('antithetic', antithetic, _FD_F_mcrisk_mc_barrier[4]), ('random_state', random_state, _FD_F_mcrisk_mc_barrier[5]), ('numeric_mode', numeric_mode, _FD_F_mcrisk_mc_barrier[6]), ('device', device, _FD_F_mcrisk_mc_barrier[7])))
 
-_F_mcrisk_mc_american = _Function('mcrisk.mc_american', {}, result_object=True)
+_F_mcrisk_mc_american = _Function('mcrisk.mc_american', {}, result_object=True, python_result='namespace')
 _FD_F_mcrisk_mc_american = (0.0, 50, 100000, False, None, None, None)
 
 
@@ -5626,7 +5627,7 @@ def mc_american(flag, S, K, T, r, sigma, q=_FD_F_mcrisk_mc_american[0], *, n_ste
     """
     return _function_call(_F_mcrisk_mc_american, (), (('flag', flag, _REQUIRED), ('S', S, _REQUIRED), ('K', K, _REQUIRED), ('T', T, _REQUIRED), ('r', r, _REQUIRED), ('sigma', sigma, _REQUIRED), ('q', q, _FD_F_mcrisk_mc_american[0]), ('n_steps', n_steps, _FD_F_mcrisk_mc_american[1]), ('n_paths', n_paths, _FD_F_mcrisk_mc_american[2]), ('antithetic', antithetic, _FD_F_mcrisk_mc_american[3]), ('random_state', random_state, _FD_F_mcrisk_mc_american[4]), ('numeric_mode', numeric_mode, _FD_F_mcrisk_mc_american[5]), ('device', device, _FD_F_mcrisk_mc_american[6])))
 
-_F_mcrisk_var_es = _Function('mcrisk.var_es', {}, result_object=True, dtypes={'pnl': ('F32',)})
+_F_mcrisk_var_es = _Function('mcrisk.var_es', {}, result_object=True, dtypes={'pnl': ('F32',)}, python_result='namespace')
 _FD_F_mcrisk_var_es = (0.99, None, None)
 
 
@@ -5696,7 +5697,7 @@ def expected_shortfall(pnl, confidence=_FD_F_mcrisk_expected_shortfall[0], *, nu
     """
     return _function_call(_F_mcrisk_expected_shortfall, (('pnl', pnl),), (('confidence', confidence, _FD_F_mcrisk_expected_shortfall[0]), ('numeric_mode', numeric_mode, _FD_F_mcrisk_expected_shortfall[1]), ('device', device, _FD_F_mcrisk_expected_shortfall[2])))
 
-_F_mcrisk_monte_carlo_var = _Function('mcrisk.monte_carlo_var', {}, result_object=True, dtypes={'weights': ('F32',), 'mean': ('F32',), 'cov': ('F32',)})
+_F_mcrisk_monte_carlo_var = _Function('mcrisk.monte_carlo_var', {}, result_object=True, dtypes={'weights': ('F32',), 'mean': ('F32',), 'cov': ('F32',)}, python_result='namespace')
 _FD_F_mcrisk_monte_carlo_var = (0.99, 100000, 'normal', None, None, False, None, None)
 
 
@@ -7734,7 +7735,8 @@ def class_likelihood_ratios(y_true, y_pred, *, labels=None, sample_weight=None, 
     labels : array (labels), optional
     sample_weight : array (F32), optional
     replace_undefined_by : float or dict, default=nan
-        The value of an undefined ratio: np.nan or 1.0.
+        The value of an undefined ratio: np.nan, 1.0, or a dict {'LR+': v1, 'LR-': v2} (LR+ in [1, inf], LR- in [0,
+        1], or NaN).
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -8204,7 +8206,7 @@ def calinski_harabasz_score(X, labels, *, numeric_mode=_FD_F_metrics_calinski_ha
     """
     return _function_call(_F_metrics_calinski_harabasz_score, (('X', X), ('labels', labels)), (('numeric_mode', numeric_mode, _FD_F_metrics_calinski_harabasz_score[0]), ('device', device, _FD_F_metrics_calinski_harabasz_score[1])))
 
-_F_metrics_contingency_matrix = _Function('metrics.contingency_matrix', {}, dtypes={'labels_true': ('labels',), 'labels_pred': ('labels',)})
+_F_metrics_contingency_matrix = _Function('metrics.contingency_matrix', {'dtype': 'str|type_name'}, dtypes={'labels_true': ('labels',), 'labels_pred': ('labels',)})
 _FD_F_metrics_contingency_matrix = (None, False, 'int64', None, None)
 
 
@@ -8371,7 +8373,8 @@ def check_cv(cv=_FD_F_model_selection_check_cv[0], y=None, *, classifier=_FD_F_m
     shuffle : bool, default=False
         Passed to the KFold or StratifiedKFold built from an int.
     random_state : int or str or None, default=None
-        Seed for that splitter, used only when shuffle is true.
+        Seed for that splitter, used only when shuffle is true; None draws a new seed at each split call, so pass an
+        int for a reproducible split.
     device : str or None, default=None
         Where the label check runs: None uses this library's column.
 
@@ -8400,7 +8403,7 @@ def train_test_split(*arrays, test_size=_FD_F_model_selection_train_test_split[0
         Fraction (rounded down) or number of rows in the training set; None the complement of test_size.
     random_state : int or None, default=None
         Seed for the shuffle (Mojolearn's counter-based stream: the same rows as the Python package for the same
-        seed).
+        seed); None draws a new seed at each call, so pass an int for a reproducible split.
     shuffle : bool, default=True
         Whether to shuffle before splitting.
     device : str or None, default=None
@@ -8445,7 +8448,7 @@ def get_scorer(scoring):
     """
     return _function_call(_F_model_selection_get_scorer, (), (('scoring', scoring, _REQUIRED),))
 
-_F_model_selection_cross_validate = _Function('model_selection.cross_validate', {}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',), 'groups': ('F32', 'F64', 'I32', 'I64')})
+_F_model_selection_cross_validate = _Function('model_selection.cross_validate', {}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',), 'groups': ('F32', 'F64', 'I32', 'I64')}, python_result='dict')
 _FD_F_model_selection_cross_validate = (None, None, None, False, False, False, (float('nan')), None)
 
 
@@ -8549,7 +8552,7 @@ def validation_curve(estimator, X, y, *, param_name, param_range, groups=None, c
     """
     return _function_call(_F_model_selection_validation_curve, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('param_name', param_name, _REQUIRED), ('param_range', param_range, _REQUIRED), ('cv', cv, _FD_F_model_selection_validation_curve[0]), ('scoring', scoring, _FD_F_model_selection_validation_curve[1]), ('n_jobs', n_jobs, _FD_F_model_selection_validation_curve[2]), ('error_score', error_score, _FD_F_model_selection_validation_curve[3]), ('device', device, _FD_F_model_selection_validation_curve[4])))
 
-_F_model_selection_learning_curve = _Function('model_selection.learning_curve', {'train_sizes': 'list|tuple|array'}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',), 'groups': ('F32', 'F64', 'I32', 'I64')}, ints_exact=('train_sizes',))
+_F_model_selection_learning_curve = _Function('model_selection.learning_curve', {'train_sizes': 'list|tuple|array'}, dtypes={'X': ('F32',), 'y': ('labels',), 'groups': ('F32', 'F64', 'I32', 'I64')}, ints_exact=('train_sizes',))
 _FD_F_model_selection_learning_curve = ([0.1, 0.325, 0.55, 0.775, 1.0], None, None, None, False, None, (float('nan')), False, None)
 
 
@@ -8575,7 +8578,7 @@ def learning_curve(estimator, X, y, *, groups=None, train_sizes=_FD_F_model_sele
     shuffle : bool, default=False
         Shuffle each fold's training rows before taking the first size of them.
     random_state : int or None, default=None
-        The shuffle's seed; None draws one from the operating system.
+        The shuffle's seed; None draws a new seed at each call, so pass an int for a reproducible split.
     error_score : str or float or None, default=None
         'raise', or a number recorded as a failed fit's score; not given: nan.
     return_times : bool, default=False
@@ -8585,7 +8588,7 @@ def learning_curve(estimator, X, y, *, groups=None, train_sizes=_FD_F_model_sele
 
     Returns
     -------
-    one result object with the attributes train_sizes_abs, train_scores, test_scores, fit_times, score_times
+    a tuple of its outputs (train_sizes_abs, train_scores, test_scores, fit_times, score_times); an output given only for some arguments is left out otherwise
     """
     return _function_call(_F_model_selection_learning_curve, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('train_sizes', train_sizes, _FD_F_model_selection_learning_curve[0]), ('cv', cv, _FD_F_model_selection_learning_curve[1]), ('scoring', scoring, _FD_F_model_selection_learning_curve[2]), ('n_jobs', n_jobs, _FD_F_model_selection_learning_curve[3]), ('shuffle', shuffle, _FD_F_model_selection_learning_curve[4]), ('random_state', random_state, _FD_F_model_selection_learning_curve[5]), ('error_score', error_score, _FD_F_model_selection_learning_curve[6]), ('return_times', return_times, _FD_F_model_selection_learning_curve[7]), ('device', device, _FD_F_model_selection_learning_curve[8])))
 
@@ -8610,7 +8613,8 @@ def permutation_test_score(estimator, X, y, *, groups=None, cv=_FD_F_model_selec
     n_jobs : int or None, default=None
         The most fits that run at once; None uses every core.
     random_state : int or None, default=0
-        The permutations' seed (Mojolearn's counter-based generator); None draws one from the operating system.
+        The permutations' seed (Mojolearn's counter-based generator); None draws a new seed at each call, so pass an
+        int for a reproducible result.
     verbose : int, default=0
         Accepted for scikit-learn compatibility; nothing is printed.
     scoring : str or estimator or None, default=None
@@ -9164,7 +9168,7 @@ def supported_ops():
     """
     return _function_call(_F_importers_supported_ops, (), ())
 
-_F_importers_onnx_read = _Function('importers.onnx.read', {}, states={'graph': 'GraphIR'})
+_F_importers_onnx_read = _Function('importers.onnx.read', {'binding': 'int|float|bool|str|None|tuple|list|dict'}, states={'graph': 'GraphIR'})
 _FD_F_importers_onnx_read = (None,)
 
 
@@ -9176,8 +9180,8 @@ def read(path, binding=_FD_F_importers_onnx_read[0]):
     ----------
     path : str
         The ONNX model file.
-    binding : None, default=None
-        None.
+    binding : int or float or bool or str or None or tuple or list or dict, default=None
+        Accepted for compatibility and not used: the library's own reader reads the file.
 
     Returns
     -------
@@ -9860,7 +9864,8 @@ def fit_logistic(estimator, X, y, *, devices=_FD_F_parallel_classical_fit_logist
     -------
     a tuple of its outputs (); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_parallel_classical_fit_logistic, (('X', X), ('y', y)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_logistic[0])))
+    _function_call(_F_parallel_classical_fit_logistic, (('X', X), ('y', y)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_logistic[0])))
+    return estimator
 
 _F_parallel_classical_fit_exponential_smoothing = _Function('parallel_classical.fit_exponential_smoothing', {'devices': 'list|tuple'})
 _FD_F_parallel_classical_fit_exponential_smoothing = ([0], 1)
@@ -9884,7 +9889,8 @@ def fit_exponential_smoothing(estimator, *, devices=_FD_F_parallel_classical_fit
     -------
     a tuple of its outputs (); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_parallel_classical_fit_exponential_smoothing, (), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_exponential_smoothing[0]), ('series_per_shard', series_per_shard, _FD_F_parallel_classical_fit_exponential_smoothing[1])))
+    _function_call(_F_parallel_classical_fit_exponential_smoothing, (), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_exponential_smoothing[0]), ('series_per_shard', series_per_shard, _FD_F_parallel_classical_fit_exponential_smoothing[1])))
+    return estimator
 
 _F_parallel_classical_fit_gram_estimator = _Function('parallel_classical.fit_gram_estimator', {'devices': 'list|tuple'}, dtypes={'X': ('F32',), 'y': ('labels',), 'sample_weight': ('F32',)})
 _FD_F_parallel_classical_fit_gram_estimator = ([0],)
@@ -9908,7 +9914,8 @@ def fit_gram_estimator(estimator, X, y=None, *, devices=_FD_F_parallel_classical
     -------
     a tuple of its outputs (); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_parallel_classical_fit_gram_estimator, (('X', X), ('y', y), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_gram_estimator[0])))
+    _function_call(_F_parallel_classical_fit_gram_estimator, (('X', X), ('y', y), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_gram_estimator[0])))
+    return estimator
 
 _F_parallel_classical_fit_arima = _Function('parallel_classical.fit_arima', {'devices': 'list|tuple', 'exog': 'array|None'}, dtypes={'y': ('labels',)})
 _FD_F_parallel_classical_fit_arima = ([0], 1, None)
@@ -9935,7 +9942,8 @@ def fit_arima(estimator, y, *, devices=_FD_F_parallel_classical_fit_arima[0], se
     -------
     a tuple of its outputs (); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_parallel_classical_fit_arima, (('y', y),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_arima[0]), ('series_per_shard', series_per_shard, _FD_F_parallel_classical_fit_arima[1]), ('exog', exog, _FD_F_parallel_classical_fit_arima[2])))
+    _function_call(_F_parallel_classical_fit_arima, (('y', y),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_arima[0]), ('series_per_shard', series_per_shard, _FD_F_parallel_classical_fit_arima[1]), ('exog', exog, _FD_F_parallel_classical_fit_arima[2])))
+    return estimator
 
 _F_parallel_classical_fit_kmeans = _Function('parallel_classical.fit_kmeans', {'devices': 'list|tuple'}, dtypes={'X': ('F32',), 'sample_weight': ('F32',)})
 _FD_F_parallel_classical_fit_kmeans = ([0],)
@@ -9958,7 +9966,8 @@ def fit_kmeans(estimator, X, *, devices=_FD_F_parallel_classical_fit_kmeans[0], 
     -------
     a tuple of its outputs (); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_parallel_classical_fit_kmeans, (('X', X), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_kmeans[0])))
+    _function_call(_F_parallel_classical_fit_kmeans, (('X', X), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_kmeans[0])))
+    return estimator
 
 _F_parallel_classical_fit_coordinate_descent = _Function('parallel_classical.fit_coordinate_descent', {'devices': 'list|tuple'}, dtypes={'X': ('F32',), 'y': ('labels',)})
 _FD_F_parallel_classical_fit_coordinate_descent = ([0],)
@@ -9982,7 +9991,8 @@ def fit_coordinate_descent(estimator, X, y, *, devices=_FD_F_parallel_classical_
     -------
     a tuple of its outputs (); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_parallel_classical_fit_coordinate_descent, (('X', X), ('y', y)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_coordinate_descent[0])))
+    _function_call(_F_parallel_classical_fit_coordinate_descent, (('X', X), ('y', y)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_coordinate_descent[0])))
+    return estimator
 
 _F_parallel_classical_fit_svm = _Function('parallel_classical.fit_svm', {'devices': 'list|tuple'}, dtypes={'X': ('F32',), 'y': ('labels',), 'sample_weight': ('F32',)})
 _FD_F_parallel_classical_fit_svm = ([0],)
@@ -10005,7 +10015,8 @@ def fit_svm(estimator, X, y, *, devices=_FD_F_parallel_classical_fit_svm[0], sam
     -------
     a tuple of its outputs (); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_parallel_classical_fit_svm, (('X', X), ('y', y), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_svm[0])))
+    _function_call(_F_parallel_classical_fit_svm, (('X', X), ('y', y), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_svm[0])))
+    return estimator
 
 _F_parallel_classical_predict_svm = _Function('parallel_classical.predict_svm', {'devices': 'list|tuple'}, dtypes={'X': ('F32',)})
 _FD_F_parallel_classical_predict_svm = ([0], 'predict')
@@ -10052,7 +10063,8 @@ def fit_gaussian_process(estimator, X, y, *, devices=_FD_F_parallel_classical_fi
     -------
     a tuple of its outputs (); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_parallel_classical_fit_gaussian_process, (('X', X), ('y', y)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_gaussian_process[0])))
+    _function_call(_F_parallel_classical_fit_gaussian_process, (('X', X), ('y', y)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_gaussian_process[0])))
+    return estimator
 
 _F_parallel_classical_predict_gaussian_process = _Function('parallel_classical.predict_gaussian_process', {'devices': 'list|tuple'}, dtypes={'X': ('F32',)})
 _FD_F_parallel_classical_predict_gaussian_process = ([0], False)
@@ -10098,7 +10110,8 @@ def fit_dbscan(estimator, X, *, devices=_FD_F_parallel_classical_fit_dbscan[0], 
     -------
     a tuple of its outputs (); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_parallel_classical_fit_dbscan, (('X', X), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_dbscan[0])))
+    _function_call(_F_parallel_classical_fit_dbscan, (('X', X), ('sample_weight', sample_weight)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_dbscan[0])))
+    return estimator
 
 _F_parallel_classical_fit_gaussian_mixture = _Function('parallel_classical.fit_gaussian_mixture', {'devices': 'list|tuple'}, dtypes={'X': ('F32',)})
 _FD_F_parallel_classical_fit_gaussian_mixture = ([0],)
@@ -10120,7 +10133,8 @@ def fit_gaussian_mixture(estimator, X, *, devices=_FD_F_parallel_classical_fit_g
     -------
     a tuple of its outputs (); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_parallel_classical_fit_gaussian_mixture, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_gaussian_mixture[0])))
+    _function_call(_F_parallel_classical_fit_gaussian_mixture, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_gaussian_mixture[0])))
+    return estimator
 
 _F_parallel_classical_predict_gaussian_mixture = _Function('parallel_classical.predict_gaussian_mixture', {'devices': 'list|tuple'}, dtypes={'X': ('F32',)})
 _FD_F_parallel_classical_predict_gaussian_mixture = ([0], 'predict')
@@ -10146,7 +10160,7 @@ def predict_gaussian_mixture(estimator, X, *, devices=_FD_F_parallel_classical_p
     """
     return _function_call(_F_parallel_classical_predict_gaussian_mixture, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_predict_gaussian_mixture[0]), ('method', method, _FD_F_parallel_classical_predict_gaussian_mixture[1])))
 
-_F_parallel_classical_bootstrap = _Function('parallel_classical.bootstrap', {'devices': 'list|tuple'}, result_object=True, dtypes={'data': ('F32',)}, lists={'data': 'list'}, star='data')
+_F_parallel_classical_bootstrap = _Function('parallel_classical.bootstrap', {'devices': 'list|tuple'}, result_object=True, dtypes={'data': ('F32',)}, lists={'data': 'list'}, star='data', result_class=('BootstrapResult', None, ()))
 _FD_F_parallel_classical_bootstrap = ([0], 'mean', 9999, 0.95, 'percentile', 'two-sided', 0, 0.5, 0, None, True)
 
 
@@ -10189,7 +10203,7 @@ def parallel_classical__bootstrap(*data, devices=_FD_F_parallel_classical_bootst
 
 parallel_classical__bootstrap.__name__ = parallel_classical__bootstrap.__qualname__ = 'bootstrap'
 
-_F_parallel_classical_permutation_test = _Function('parallel_classical.permutation_test', {'devices': 'list|tuple'}, result_object=True, dtypes={'x': ('F32',), 'y': ('F32',)})
+_F_parallel_classical_permutation_test = _Function('parallel_classical.permutation_test', {'devices': 'list|tuple'}, result_object=True, dtypes={'x': ('F32',), 'y': ('F32',)}, result_class=('PermutationTestResult', None, ()))
 _FD_F_parallel_classical_permutation_test = ([0], 'diff_means', 9999, 'two-sided', 0, 0, None, 'independent')
 
 
@@ -10227,7 +10241,7 @@ def parallel_classical__permutation_test(x, y, *, devices=_FD_F_parallel_classic
 
 parallel_classical__permutation_test.__name__ = parallel_classical__permutation_test.__qualname__ = 'permutation_test'
 
-_F_parallel_classical_monte_carlo_integrate = _Function('parallel_classical.monte_carlo_integrate', {'lower': 'list|tuple|array', 'upper': 'list|tuple|array', 'devices': 'list|tuple'}, result_object=True)
+_F_parallel_classical_monte_carlo_integrate = _Function('parallel_classical.monte_carlo_integrate', {'lower': 'list|tuple|array', 'upper': 'list|tuple|array', 'devices': 'list|tuple'}, result_object=True, result_class=('MonteCarloResult', None, ()))
 _FD_F_parallel_classical_monte_carlo_integrate = ([0], 0, 0, None)
 
 
@@ -10282,7 +10296,8 @@ def fit_hdbscan(estimator, X, *, devices=_FD_F_parallel_classical_fit_hdbscan[0]
     -------
     a tuple of its outputs (); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_parallel_classical_fit_hdbscan, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_hdbscan[0])))
+    _function_call(_F_parallel_classical_fit_hdbscan, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_hdbscan[0])))
+    return estimator
 
 _F_parallel_classical_fit_cholesky = _Function('parallel_classical.fit_cholesky', {'devices': 'list|tuple'}, dtypes={'A': ('F32',)})
 _FD_F_parallel_classical_fit_cholesky = ([0],)
@@ -10304,7 +10319,8 @@ def fit_cholesky(estimator, A, *, devices=_FD_F_parallel_classical_fit_cholesky[
     -------
     a tuple of its outputs (); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_parallel_classical_fit_cholesky, (('A', A),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_cholesky[0])))
+    _function_call(_F_parallel_classical_fit_cholesky, (('A', A),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_cholesky[0])))
+    return estimator
 
 _F_parallel_classical_solve_cholesky = _Function('parallel_classical.solve_cholesky', {'devices': 'list|tuple'}, dtypes={'B': ('F32',)})
 _FD_F_parallel_classical_solve_cholesky = ([0],)
@@ -10348,7 +10364,8 @@ def fit_kernel_method(estimator, X, y=None, *, devices=_FD_F_parallel_classical_
     -------
     a tuple of its outputs (); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_parallel_classical_fit_kernel_method, (('X', X), ('y', y)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_kernel_method[0])))
+    _function_call(_F_parallel_classical_fit_kernel_method, (('X', X), ('y', y)), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_fit_kernel_method[0])))
+    return estimator
 
 _F_parallel_classical_apply_kernel_method = _Function('parallel_classical.apply_kernel_method', {'devices': 'list|tuple'}, dtypes={'X': ('F32',)})
 _FD_F_parallel_classical_apply_kernel_method = ([0],)
@@ -10566,7 +10583,7 @@ def predict_arima(estimator, start=_FD_F_parallel_forecasting_predict_arima[0], 
     devices : list or tuple, default=[0]
         Distinct device indices of this library's column.
     series_per_shard : int, default=1
-        Series per shard (admitted; the batch runs as one call, see the module's source).
+        Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
 
     Returns
     -------
@@ -10591,7 +10608,7 @@ def forecast_arima(estimator, steps, *, exog=None, devices=_FD_F_parallel_foreca
     devices : list or tuple, default=[0]
         Distinct device indices of this library's column.
     series_per_shard : int, default=1
-        Series per shard (admitted; the batch runs as one call, see the module's source).
+        Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
 
     Returns
     -------
@@ -10620,7 +10637,7 @@ def predict_exponential_smoothing(estimator, start, end, *, index=_FD_F_parallel
     devices : list or tuple, default=[0]
         Distinct device indices of this library's column.
     series_per_shard : int, default=1
-        Series per shard (admitted; the batch runs as one call, see the module's source).
+        Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
 
     Returns
     -------
@@ -10647,7 +10664,7 @@ def forecast_exponential_smoothing(estimator, h=_FD_F_parallel_forecasting_forec
     devices : list or tuple, default=[0]
         Distinct device indices of this library's column.
     series_per_shard : int, default=1
-        Series per shard (admitted; the batch runs as one call, see the module's source).
+        Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
 
     Returns
     -------
@@ -11046,7 +11063,7 @@ def spectral_burgers(u0, *, viscosity, dt, steps, length=_FD_F_pde_spectral_burg
     """
     return _function_call(_F_pde_spectral_burgers, (('u0', u0),), (('viscosity', viscosity, _REQUIRED), ('dt', dt, _REQUIRED), ('steps', steps, _REQUIRED), ('length', length, _FD_F_pde_spectral_burgers[0]), ('device', device, _FD_F_pde_spectral_burgers[1])))
 
-_F_pharmacometrics_simulate = _Function('pharmacometrics.simulate', {'terms': 'list'}, dtypes={'time': ('F32',), 'amt': ('F32',), 'id': ('I64',), 'evid': ('I32',), 'cmt': ('I32',), 'rate': ('F32',), 'ii': ('F32',), 'ss': ('I32',), 'addl': ('I32',), 'params': ('F32',), 'rate_matrix': ('F32',), 'bioavailability': ('F32',), 'lag': ('F32',), 'modeled_rate': ('F32',), 'modeled_duration': ('F32',), 'initial': ('F32',), 'term_shapes': ('I64',), 'term_indices': ('I32',), 'term_values': ('F32',)})
+_F_pharmacometrics_simulate = _Function('pharmacometrics.simulate', {'terms': 'list'}, result_object=True, dtypes={'time': ('F32',), 'amt': ('F32',), 'id': ('I64',), 'evid': ('I32',), 'cmt': ('I32',), 'rate': ('F32',), 'ii': ('F32',), 'ss': ('I32',), 'addl': ('I32',), 'params': ('F32',), 'rate_matrix': ('F32',), 'bioavailability': ('F32',), 'lag': ('F32',), 'modeled_rate': ('F32',), 'modeled_duration': ('F32',), 'initial': ('F32',), 'term_shapes': ('I64',), 'term_indices': ('I32',), 'term_values': ('F32',)})
 _FD_F_pharmacometrics_simulate = ('linear', 'iv', (), None, 0.001, 1e-06, _INF, None, True, 100000, 1e-06, 1e-09, 1000, None, None)
 
 
@@ -11106,11 +11123,11 @@ def simulate(time, amt=None, *, id=None, evid=None, cmt=None, rate=None, ii=None
 
     Returns
     -------
-    a tuple of its outputs (amounts, subject_starts, nfev, njev, nlu, nsteps); an output given only for some arguments is left out otherwise
+    one result object with the attributes amounts, subject_starts, nfev, njev, nlu, nsteps
     """
     return _function_call(_F_pharmacometrics_simulate, (('time', time), ('amt', amt), ('id', id), ('evid', evid), ('cmt', cmt), ('rate', rate), ('ii', ii), ('ss', ss), ('addl', addl), ('params', params), ('rate_matrix', rate_matrix), ('bioavailability', bioavailability), ('lag', lag), ('modeled_rate', modeled_rate), ('modeled_duration', modeled_duration), ('initial', initial)), (('model', model, _FD_F_pharmacometrics_simulate[0]), ('route', route, _FD_F_pharmacometrics_simulate[1]), ('terms', terms, _FD_F_pharmacometrics_simulate[2]), ('method', method, _FD_F_pharmacometrics_simulate[3]), ('rtol', rtol, _FD_F_pharmacometrics_simulate[4]), ('atol', atol, _FD_F_pharmacometrics_simulate[5]), ('max_step', max_step, _FD_F_pharmacometrics_simulate[6]), ('first_step', first_step, _FD_F_pharmacometrics_simulate[7]), ('dense_output', dense_output, _FD_F_pharmacometrics_simulate[8]), ('max_steps', max_steps, _FD_F_pharmacometrics_simulate[9]), ('ss_rtol', ss_rtol, _FD_F_pharmacometrics_simulate[10]), ('ss_atol', ss_atol, _FD_F_pharmacometrics_simulate[11]), ('max_ss_iter', max_ss_iter, _FD_F_pharmacometrics_simulate[12]), ('numeric_mode', numeric_mode, _FD_F_pharmacometrics_simulate[13]), ('device', device, _FD_F_pharmacometrics_simulate[14])))
 
-_F_pharmacometrics_vpc = _Function('pharmacometrics.vpc', {'bins': 'int|array', 'pi': 'array', 'ci': 'array'}, dtypes={'time': ('F32',), 'observed': ('F32',), 'simulated': ('F32',), 'stratify': ('I32',), 'pred': ('F32',)})
+_F_pharmacometrics_vpc = _Function('pharmacometrics.vpc', {'bins': 'int|array', 'pi': 'array', 'ci': 'array'}, dtypes={'time': ('F32',), 'observed': ('F32',), 'simulated': ('F32',), 'stratify': ('I32',), 'pred': ('F32',)}, python_result='dict')
 _FD_F_pharmacometrics_vpc = (10, (0.05, 0.5, 0.95), (0.05, 0.5, 0.95), False, 0.0, None, None, 'mean', None, None)
 
 
@@ -11154,7 +11171,7 @@ def vpc(time, observed, simulated, *, bins=_FD_F_pharmacometrics_vpc[0], stratif
     """
     return _function_call(_F_pharmacometrics_vpc, (('time', time), ('observed', observed), ('simulated', simulated), ('stratify', stratify), ('pred', pred)), (('bins', bins, _FD_F_pharmacometrics_vpc[0]), ('pi', pi, _FD_F_pharmacometrics_vpc[1]), ('ci', ci, _FD_F_pharmacometrics_vpc[2]), ('pred_corr', pred_corr, _FD_F_pharmacometrics_vpc[3]), ('pred_corr_lower_bnd', pred_corr_lower_bnd, _FD_F_pharmacometrics_vpc[4]), ('lloq', lloq, _FD_F_pharmacometrics_vpc[5]), ('uloq', uloq, _FD_F_pharmacometrics_vpc[6]), ('bin_mid', bin_mid, _FD_F_pharmacometrics_vpc[7]), ('numeric_mode', numeric_mode, _FD_F_pharmacometrics_vpc[8]), ('device', device, _FD_F_pharmacometrics_vpc[9])))
 
-_F_pharmacometrics_npde = _Function('pharmacometrics.npde', {}, dtypes={'observed': ('F32',), 'simulated': ('F32',), 'ids': ('I32',)})
+_F_pharmacometrics_npde = _Function('pharmacometrics.npde', {}, dtypes={'observed': ('F32',), 'simulated': ('F32',), 'ids': ('I32',)}, python_result='dict')
 _FD_F_pharmacometrics_npde = ('cholesky', None, 'omit', True, None, None)
 
 
@@ -11266,7 +11283,7 @@ def read_nmtran(control_stream):
     """
     return _function_call(_F_pharmacometrics_read_nmtran, (), (('control_stream', control_stream, _REQUIRED),))
 
-_F_pharmadev_nca = _Function('pharmadev.nca', {}, dtypes={'conc': ('F32',), 'time': ('F32',), 'subject': ('I64',), 'dose': ('F32',), 'duration': ('F32',)})
+_F_pharmadev_nca = _Function('pharmadev.nca', {}, dtypes={'conc': ('F32',), 'time': ('F32',), 'subject': ('I64',), 'dose': ('F32',), 'duration': ('F32',)}, python_result='dict')
 _FD_F_pharmadev_nca = ('extravascular', 'lin up/log down', 3, 0.0001, False, True, None, None)
 
 
@@ -11303,7 +11320,7 @@ def nca(conc, time, *, subject=None, dose=None, route=_FD_F_pharmadev_nca[0], du
     """
     return _function_call(_F_pharmadev_nca, (('conc', conc), ('time', time), ('subject', subject), ('dose', dose), ('duration', duration)), (('route', route, _FD_F_pharmadev_nca[0]), ('auc_method', auc_method, _FD_F_pharmadev_nca[1]), ('min_hl_points', min_hl_points, _FD_F_pharmadev_nca[2]), ('adj_r_squared_factor', adj_r_squared_factor, _FD_F_pharmadev_nca[3]), ('allow_tmax_in_half_life', allow_tmax_in_half_life, _FD_F_pharmadev_nca[4]), ('first_tmax', first_tmax, _FD_F_pharmadev_nca[5]), ('numeric_mode', numeric_mode, _FD_F_pharmadev_nca[6]), ('device', device, _FD_F_pharmadev_nca[7])))
 
-_F_pharmadev_bioequivalence = _Function('pharmadev.bioequivalence', {}, dtypes={'test': ('F64',), 'reference': ('F64',), 'sequence': ('I32',)}, texts={'bioequivalent': 'uint8'})
+_F_pharmadev_bioequivalence = _Function('pharmadev.bioequivalence', {}, dtypes={'test': ('F64',), 'reference': ('F64',), 'sequence': ('I32',)}, texts={'bioequivalent': 'uint8'}, python_result='dict')
 _FD_F_pharmadev_bioequivalence = ('2x2', 0.05, 0.8, None, None)
 
 
@@ -11332,7 +11349,7 @@ def bioequivalence(test, reference, sequence=None, *, design=_FD_F_pharmadev_bio
     """
     return _function_call(_F_pharmadev_bioequivalence, (('test', test), ('reference', reference), ('sequence', sequence)), (('design', design, _FD_F_pharmadev_bioequivalence[0]), ('alpha', alpha, _FD_F_pharmadev_bioequivalence[1]), ('theta1', theta1, _FD_F_pharmadev_bioequivalence[2]), ('theta2', theta2, _FD_F_pharmadev_bioequivalence[3]), ('device', device, _FD_F_pharmadev_bioequivalence[4])))
 
-_F_pharmadev_drm = _Function('pharmadev.drm', {}, dtypes={'dose': ('F32',), 'response': ('F32',), 'curveid': ('I64',), 'weights': ('F32',), 'start': ('F32',)}, texts={'converged': 'uint8'})
+_F_pharmadev_drm = _Function('pharmadev.drm', {}, dtypes={'dose': ('F32',), 'response': ('F32',), 'curveid': ('I64',), 'weights': ('F32',), 'start': ('F32',)}, texts={'converged': 'uint8'}, python_result='dict')
 _FD_F_pharmadev_drm = ('LL.4', 500, 1e-06, None, None)
 
 
@@ -11363,7 +11380,7 @@ def drm(dose, response, *, curveid=None, fct=_FD_F_pharmadev_drm[0], weights=Non
     """
     return _function_call(_F_pharmadev_drm, (('dose', dose), ('response', response), ('curveid', curveid), ('weights', weights), ('start', start)), (('fct', fct, _FD_F_pharmadev_drm[0]), ('max_it', max_it, _FD_F_pharmadev_drm[1]), ('rel_tol', rel_tol, _FD_F_pharmadev_drm[2]), ('numeric_mode', numeric_mode, _FD_F_pharmadev_drm[3]), ('device', device, _FD_F_pharmadev_drm[4])))
 
-_F_pharmadev_pbpk_simulate = _Function('pharmadev.pbpk_simulate', {}, dtypes={'time': ('F32',), 'amt': ('F32',), 'id': ('I64',), 'evid': ('I32',), 'cmt': ('I32',), 'rate': ('F32',), 'ii': ('F32',), 'ss': ('I32',), 'addl': ('I32',), 'volumes': ('F32',), 'flows': ('F32',), 'partition_coefficients': ('F32',), 'blood_to_plasma': ('F32',), 'fraction_unbound': ('F32',), 'hepatic_clint': ('F32',), 'renal_clearance': ('F32',), 'ka': ('F32',), 'vmax': ('F32',), 'km': ('F32',), 'bioavailability': ('F32',), 'lag': ('F32',), 'initial': ('F32',)})
+_F_pharmadev_pbpk_simulate = _Function('pharmadev.pbpk_simulate', {}, dtypes={'time': ('F32',), 'amt': ('F32',), 'id': ('I64',), 'evid': ('I32',), 'cmt': ('I32',), 'rate': ('F32',), 'ii': ('F32',), 'ss': ('I32',), 'addl': ('I32',), 'volumes': ('F32',), 'flows': ('F32',), 'partition_coefficients': ('F32',), 'blood_to_plasma': ('F32',), 'fraction_unbound': ('F32',), 'hepatic_clint': ('F32',), 'renal_clearance': ('F32',), 'ka': ('F32',), 'vmax': ('F32',), 'km': ('F32',), 'bioavailability': ('F32',), 'lag': ('F32',), 'initial': ('F32',)}, python_result='dict')
 _FD_F_pharmadev_pbpk_simulate = ('BDF', 0.001, 1e-06, _INF, None, True, 100000, 1e-06, 1e-09, 1000, None, None)
 
 
@@ -11884,10 +11901,10 @@ def rankdata(a, method=_FD_F_rankdata[0], *, axis=_FD_F_rankdata[1], nan_policy=
     return _function_call(_F_rankdata, (('a', a),), (('method', method, _FD_F_rankdata[0]), ('axis', axis, _FD_F_rankdata[1]), ('nan_policy', nan_policy, _FD_F_rankdata[2]), ('device', device, _FD_F_rankdata[3])))
 
 _F_rank_genes_groups = _Function('rank_genes_groups', {'groups': 'str|list|array'}, result_object=True, dtypes={'X': ('F32',), 'groupby': ('labels', 'text')})
-_FD_F_rank_genes_groups = ('t-test', 'rest', False, 'benjamini-hochberg', None, None, False, False, 'all')
+_FD_F_rank_genes_groups = ('t-test', 'rest', False, 'benjamini-hochberg', None, None, False, False, 'all', None)
 
 
-def rank_genes_groups(X, groupby, *, method=_FD_F_rank_genes_groups[0], reference=_FD_F_rank_genes_groups[1], tie_correct=_FD_F_rank_genes_groups[2], corr_method=_FD_F_rank_genes_groups[3], device=_FD_F_rank_genes_groups[4], n_genes=_FD_F_rank_genes_groups[5], rankby_abs=_FD_F_rank_genes_groups[6], pts=_FD_F_rank_genes_groups[7], groups=_FD_F_rank_genes_groups[8]):
+def rank_genes_groups(X, groupby, *, method=_FD_F_rank_genes_groups[0], reference=_FD_F_rank_genes_groups[1], tie_correct=_FD_F_rank_genes_groups[2], corr_method=_FD_F_rank_genes_groups[3], device=_FD_F_rank_genes_groups[4], n_genes=_FD_F_rank_genes_groups[5], rankby_abs=_FD_F_rank_genes_groups[6], pts=_FD_F_rank_genes_groups[7], groups=_FD_F_rank_genes_groups[8], **kwds):
     """Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a
     dense cells x genes matrix.
 
@@ -11896,7 +11913,9 @@ def rank_genes_groups(X, groupby, *, method=_FD_F_rank_genes_groups[0], referenc
     X : array (F32)
     groupby : array (labels/text)
     method : str, default='t-test'
-        't-test' (Welch), 'wilcoxon' (rank-sum, normal approximation) or 't-test_overestim_var'.
+        't-test' (Welch), 'wilcoxon' (rank-sum, normal approximation), 't-test_overestim_var', or 'logreg' (one
+        multinomial logistic regression over the tested groups' cells; each group's scores are its coefficients, and
+        the result holds groups, names and scores only).
     reference : str or int or float or bool, default='rest'
         'rest' (each group against all other cells) or a group label (that group has no row in the result): a number
         (an integer matched exactly), or TEXT for text labels (lent as its bytes; 'rest' is the text rest).
@@ -11915,12 +11934,16 @@ def rank_genes_groups(X, groupby, *, method=_FD_F_rank_genes_groups[0], referenc
     groups : str or list or array, default='all'
         'all', or the group labels to test (their rows only, in the order given): numbers (MOJOLEARN_VALUE_NUMBERS,
         or MOJOLEARN_VALUE_INTEGERS for exact integers), or TEXT labels (MOJOLEARN_VALUE_TEXTS).
+    estimator : estimator or None, default=None
+        method='logreg' only: the LogisticRegression whose settings the fit uses (cloned, never fitted itself;
+        Scanpy's **kwds are its constructor's keywords); None: LogisticRegression's defaults.
 
     Returns
     -------
     one result object with the attributes groups, names, scores, pvals, pvals_adj, logfoldchanges, pts, pts_groups, pts_rest
     """
-    return _function_call(_F_rank_genes_groups, (('X', X), ('groupby', groupby)), (('method', method, _FD_F_rank_genes_groups[0]), ('reference', reference, _FD_F_rank_genes_groups[1]), ('tie_correct', tie_correct, _FD_F_rank_genes_groups[2]), ('corr_method', corr_method, _FD_F_rank_genes_groups[3]), ('device', device, _FD_F_rank_genes_groups[4]), ('n_genes', n_genes, _FD_F_rank_genes_groups[5]), ('rankby_abs', rankby_abs, _FD_F_rank_genes_groups[6]), ('pts', pts, _FD_F_rank_genes_groups[7]), ('groups', groups, _FD_F_rank_genes_groups[8])))
+    _kw_state = _class_for('LogisticRegression')(**kwds) if kwds else None
+    return _function_call(_F_rank_genes_groups, (('X', X), ('groupby', groupby)), (('method', method, _FD_F_rank_genes_groups[0]), ('reference', reference, _FD_F_rank_genes_groups[1]), ('tie_correct', tie_correct, _FD_F_rank_genes_groups[2]), ('corr_method', corr_method, _FD_F_rank_genes_groups[3]), ('device', device, _FD_F_rank_genes_groups[4]), ('n_genes', n_genes, _FD_F_rank_genes_groups[5]), ('rankby_abs', rankby_abs, _FD_F_rank_genes_groups[6]), ('pts', pts, _FD_F_rank_genes_groups[7]), ('groups', groups, _FD_F_rank_genes_groups[8]), ('estimator', _kw_state, None)))
 
 _F_verify_recipe = _Function('verify_recipe', {}, json_outputs=('value',))
 _FD_F_verify_recipe = (None, None, False, None, None, False)
@@ -12404,7 +12427,7 @@ def check_verdict(gpu=None, *cpu):
     """
     return _function_call(_F_check_verdict, (('gpu', gpu), ('cpu', cpu)), ())
 
-_F_woe_binning = _Function('woe_binning', {'dtype': 'str|None|list', 'user_splits': 'list|array|None', 'class_weight': 'str|dict|None', 'outlier_params': 'dict|None', 'user_splits_fixed': 'list|array|None'}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',), 'special_codes': ('F32',)})
+_F_woe_binning = _Function('woe_binning', {'dtype': 'str|None|list', 'user_splits': 'list|array|None', 'class_weight': 'str|dict|None', 'outlier_params': 'dict|None', 'user_splits_fixed': 'list|array|None'}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',), 'special_codes': ('F32',)}, result_class=('WoeBinningResult', None, ()), containers={'splits': ('list', (), False, 'n_splits', 0), 'categories': ('list', (), False, 'n_categories', 0), 'category_bins': ('list', (), False, 'n_categories', 0)})
 _FD_F_woe_binning = ('numerical', 'cart', 20, 0.05, None, None, None, None, None, None, None, None, 'auto', 0, None, 'iv', 'cp', None, 0, None, None, None, None, None, None, None, 'consecutive', 'bop', 100, False, None)
 
 
@@ -12543,7 +12566,7 @@ def select_features_by_iv(binning, *, min_iv=_FD_F_select_features_by_iv[0], max
     """
     return _function_call(_F_select_features_by_iv, (('binning', binning),), (('min_iv', min_iv, _FD_F_select_features_by_iv[0]), ('max_iv', max_iv, _FD_F_select_features_by_iv[1]), ('top', top, _FD_F_select_features_by_iv[2]), ('device', device, _FD_F_select_features_by_iv[3])))
 
-_F_scorecard_points = _Function('scorecard_points', {'intercept': 'int|float|list|tuple|array', 'scaling_method_params': 'dict|None'}, result_object=True, dtypes={'binning': ('F64',), 'coef': ('F32',)})
+_F_scorecard_points = _Function('scorecard_points', {'intercept': 'int|float|list|tuple|array', 'scaling_method_params': 'dict|None'}, result_object=True, dtypes={'binning': ('F64',), 'coef': ('F32',)}, result_class=('ScorecardPointsResult', None, ()))
 _FD_F_scorecard_points = (None, None, False, False, False, None)
 
 
@@ -12596,7 +12619,7 @@ def scorecard_score(X, binning, points, *, device=_FD_F_scorecard_score[0]):
     """
     return _function_call(_F_scorecard_score, (('X', X), ('binning', binning), ('points', points)), (('device', device, _FD_F_scorecard_score[0]),))
 
-_F_population_stability_index = _Function('population_stability_index', {'bins': 'int|list|array'}, result_object=True, dtypes={'expected': ('F32',), 'actual': ('F32',)})
+_F_population_stability_index = _Function('population_stability_index', {'bins': 'int|list|array'}, result_object=True, dtypes={'expected': ('F32',), 'actual': ('F32',)}, result_class=('PSIResult', None, ()))
 _FD_F_population_stability_index = (10, 'quantile', 0.0001, None)
 
 
@@ -12623,7 +12646,7 @@ def population_stability_index(expected, actual, *, bins=_FD_F_population_stabil
     """
     return _function_call(_F_population_stability_index, (('expected', expected), ('actual', actual)), (('bins', bins, _FD_F_population_stability_index[0]), ('strategy', strategy, _FD_F_population_stability_index[1]), ('eps', eps, _FD_F_population_stability_index[2]), ('device', device, _FD_F_population_stability_index[3])))
 
-_F_characteristic_stability_index = _Function('characteristic_stability_index', {'bins': 'int|list|array'}, result_object=True, dtypes={'expected': ('F32',), 'actual': ('F32',)})
+_F_characteristic_stability_index = _Function('characteristic_stability_index', {'bins': 'int|list|array'}, result_object=True, dtypes={'expected': ('F32',), 'actual': ('F32',)}, result_class=('CSIResult', None, ()), containers={'edges': ('list', (), False, 'n_bins', 1)})
 _FD_F_characteristic_stability_index = (10, 'quantile', 0.0001, None)
 
 
@@ -12680,7 +12703,7 @@ def ks_2samp(data1, data2, alternative=_FD_F_ks_2samp[0], method=_FD_F_ks_2samp[
     """
     return _function_call(_F_ks_2samp, (('data1', data1), ('data2', data2)), (('alternative', alternative, _FD_F_ks_2samp[0]), ('method', method, _FD_F_ks_2samp[1]), ('axis', axis, _FD_F_ks_2samp[2]), ('nan_policy', nan_policy, _FD_F_ks_2samp[3]), ('keepdims', keepdims, _FD_F_ks_2samp[4]), ('device', device, _FD_F_ks_2samp[5])))
 
-_F_scorecard_ks = _Function('scorecard_ks', {}, result_object=True, dtypes={'y_true': ('labels',), 'y_score': ('F32',)})
+_F_scorecard_ks = _Function('scorecard_ks', {}, result_object=True, dtypes={'y_true': ('labels',), 'y_score': ('F32',)}, result_class=('ScorecardKSResult', None, ()))
 _FD_F_scorecard_ks = (None,)
 
 
@@ -12700,7 +12723,7 @@ def scorecard_ks(y_true, y_score, *, device=_FD_F_scorecard_ks[0]):
     """
     return _function_call(_F_scorecard_ks, (('y_true', y_true), ('y_score', y_score)), (('device', device, _FD_F_scorecard_ks[0]),))
 
-_F_logistic_inference = _Function('logistic_inference', {}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',)})
+_F_logistic_inference = _Function('logistic_inference', {}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',)}, result_class=('LogitInferenceResults', None, ()))
 _FD_F_logistic_inference = ('nonrobust', 0.05, None)
 
 
@@ -14998,7 +15021,7 @@ def verify_coverage():
 
 #: the public functions: {module ('' the package itself): {name: function}}
 FUNCTIONS = {
-    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'compute_propensity_score': _top__compute_propensity_score, 'trim_propensity': _top__trim_propensity, 'overlap_diagnostics': _top__overlap_diagnostics, 'uplift_curve': _top__uplift_curve, 'qini_curve': _top__qini_curve, 'perfect_uplift_curve': _top__perfect_uplift_curve, 'perfect_qini_curve': _top__perfect_qini_curve, 'uplift_auc_score': _top__uplift_auc_score, 'qini_auc_score': _top__qini_auc_score, 'check': check, 'recipe': recipe, 'lu_factor': lu_factor, 'lu_solve': lu_solve, 'solve': solve, 'lstsq': lstsq, 'randomized_svd': randomized_svd, 'sparse_encode': sparse_encode, 'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'connected_components': connected_components, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'host_model': host_model, 'host_predict': host_predict, 'host_predict_proba': host_predict_proba, 'matmul': _top__matmul, 'cross_val_score': _top__cross_val_score, 'verify_model': verify_model, 'import_model': import_model, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy, 'layer_norm_forward': layer_norm_forward, 'layer_norm_backward': layer_norm_backward, 'f_classif': f_classif, 'chi2': chi2, 'f_regression': f_regression, 'r_regression': r_regression, 'mutual_info_classif': mutual_info_classif, 'mutual_info_regression': mutual_info_regression, 'rankdata': rankdata, 'rank_genes_groups': rank_genes_groups, 'verify_recipe': verify_recipe, 'numeric_mode': _top__numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'digest': digest, 'set_numeric_mode': set_numeric_mode, 'activity_begin': activity_begin, 'activity_end': activity_end, 'check_verdict': check_verdict, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'ks_2samp': ks_2samp, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d, 'verify_lanes': verify_lanes, 'verify_tamper_test': verify_tamper_test, 'verify_cross_check': verify_cross_check, 'verify_compare': verify_compare, 'verify_commitment': verify_commitment, 'verify_challenge': verify_challenge, 'verify_report': verify_report, 'verify_env': verify_env, 'verify_check_fixture': verify_check_fixture, 'verify_install_reference': verify_install_reference, 'verify_identity': verify_identity, 'verify_generation': verify_generation, 'verify_causal_lm': verify_causal_lm, 'verify_graph': verify_graph, 'verify_distributed_program': verify_distributed_program, 'verify_partitioned_program': verify_partitioned_program, 'conformance_export': conformance_export, 'conformance_validate': conformance_validate, 'conformance_diff': conformance_diff, 'verify': verify, 'verify_coverage': verify_coverage, 'OverlapResult': _record_class('OverlapResult')},
+    '': {'refine': refine, 'knn_graph': knn_graph, 'neighbors_graph': neighbors_graph, 'compute_propensity_score': _top__compute_propensity_score, 'trim_propensity': _top__trim_propensity, 'overlap_diagnostics': _top__overlap_diagnostics, 'uplift_curve': _top__uplift_curve, 'qini_curve': _top__qini_curve, 'perfect_uplift_curve': _top__perfect_uplift_curve, 'perfect_qini_curve': _top__perfect_qini_curve, 'uplift_auc_score': _top__uplift_auc_score, 'qini_auc_score': _top__qini_auc_score, 'check': check, 'recipe': recipe, 'lu_factor': lu_factor, 'lu_solve': lu_solve, 'solve': solve, 'lstsq': lstsq, 'randomized_svd': randomized_svd, 'sparse_encode': sparse_encode, 'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim, 'vario_estimate': vario_estimate, 'standard_bins': standard_bins, 'connected_components': connected_components, 'shared_neighbors_graph': shared_neighbors_graph, 'tanimoto_similarity': tanimoto_similarity, 'minmax_similarity': minmax_similarity, 'fingerprint_distances': fingerprint_distances, 'fingerprint_kneighbors': fingerprint_kneighbors, 'fingerprint_radius_neighbors_graph': fingerprint_radius_neighbors_graph, 'spatial_neighbors': spatial_neighbors, 'spatial_autocorr': spatial_autocorr, 'ripley': ripley, 'nhood_enrichment': nhood_enrichment, 'co_occurrence': co_occurrence, 'host_model': host_model, 'host_predict': host_predict, 'host_predict_proba': host_predict_proba, 'matmul': _top__matmul, 'cross_val_score': _top__cross_val_score, 'verify_model': verify_model, 'import_model': import_model, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy, 'layer_norm_forward': layer_norm_forward, 'layer_norm_backward': layer_norm_backward, 'f_classif': f_classif, 'chi2': chi2, 'f_regression': f_regression, 'r_regression': r_regression, 'mutual_info_classif': mutual_info_classif, 'mutual_info_regression': mutual_info_regression, 'rankdata': rankdata, 'rank_genes_groups': rank_genes_groups, 'verify_recipe': verify_recipe, 'numeric_mode': _top__numeric_mode, 'vendor': vendor, 'gpu_arch': gpu_arch, 'gpu_arch_how': gpu_arch_how, 'runtime_report': runtime_report, 'numeric_profile': numeric_profile, 'set_numeric_profile': set_numeric_profile, 'numeric_profiles': numeric_profiles, 'numeric_profile_measured': numeric_profile_measured, 'digest': digest, 'set_numeric_mode': set_numeric_mode, 'activity_begin': activity_begin, 'activity_end': activity_end, 'check_verdict': check_verdict, 'woe_binning': woe_binning, 'woe_transform': woe_transform, 'select_features_by_iv': select_features_by_iv, 'scorecard_points': scorecard_points, 'scorecard_score': scorecard_score, 'population_stability_index': population_stability_index, 'characteristic_stability_index': characteristic_stability_index, 'ks_2samp': ks_2samp, 'scorecard_ks': scorecard_ks, 'logistic_inference': logistic_inference, 'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'logrank_test': logrank_test, 'multivariate_logrank_test': multivariate_logrank_test, 'concordance_index': concordance_index, 'concordance_index_censored': concordance_index_censored, 'concordance_index_ipcw': concordance_index_ipcw, 'cumulative_dynamic_auc': cumulative_dynamic_auc, 'brier_score': brier_score, 'integrated_brier_score': integrated_brier_score, 'kpss_test': kpss_test, 'select_d': select_d, 'verify_lanes': verify_lanes, 'verify_tamper_test': verify_tamper_test, 'verify_cross_check': verify_cross_check, 'verify_compare': verify_compare, 'verify_commitment': verify_commitment, 'verify_challenge': verify_challenge, 'verify_report': verify_report, 'verify_env': verify_env, 'verify_check_fixture': verify_check_fixture, 'verify_install_reference': verify_install_reference, 'verify_identity': verify_identity, 'verify_generation': verify_generation, 'verify_causal_lm': verify_causal_lm, 'verify_graph': verify_graph, 'verify_distributed_program': verify_distributed_program, 'verify_partitioned_program': verify_partitioned_program, 'conformance_export': conformance_export, 'conformance_validate': conformance_validate, 'conformance_diff': conformance_diff, 'verify': verify, 'verify_coverage': verify_coverage, 'OverlapResult': _record_class('OverlapResult'), 'WoeBinningResult': _record_class('WoeBinningResult'), 'ScorecardPointsResult': _record_class('ScorecardPointsResult'), 'PSIResult': _record_class('PSIResult'), 'CSIResult': _record_class('CSIResult'), 'ScorecardKSResult': _record_class('ScorecardKSResult'), 'LogitInferenceResults': _record_class('LogitInferenceResults')},
     'astro': {'quaternion_multiply': quaternion_multiply, 'quaternion_rotate': quaternion_rotate, 'quaternion_slerp': quaternion_slerp, 'quaternion_to_matrix': quaternion_to_matrix, 'matrix_to_quaternion': matrix_to_quaternion, 'quaternion_to_euler': quaternion_to_euler, 'euler_to_quaternion': euler_to_quaternion, 'geodetic2ecef': geodetic2ecef, 'ecef2geodetic': ecef2geodetic, 'ecef2enu': ecef2enu, 'ecef2ned': ecef2ned, 'geodetic2enu': geodetic2enu, 'geodetic2ned': geodetic2ned, 'enu2ecef': enu2ecef, 'ned2ecef': ned2ecef, 'enu2geodetic': enu2geodetic, 'ned2geodetic': ned2geodetic, 'eci_to_ecef': eci_to_ecef, 'ecef_to_eci': ecef_to_eci, 'earth_rotation_angle': earth_rotation_angle, 'haversine_distance': haversine_distance, 'vincenty_inverse': vincenty_inverse, 'vincenty_direct': vincenty_direct, 'kepler_to_state': kepler_to_state, 'state_to_kepler': state_to_kepler, 'kepler_propagate': kepler_propagate, 'propagate_orbits': propagate_orbits, 'ballistic_trajectory': ballistic_trajectory},
     'bayes': {'rhat': rhat, 'ess': ess, 'mcse': mcse, 'summary': summary},
     'ecg': {'pan_tompkins_detect': pan_tompkins_detect, 'correct_peaks': correct_peaks, 'compare_annotations': compare_annotations, 'calc_rr': calc_rr, 'calc_mean_hr': calc_mean_hr, 'hrv_time_domain': hrv_time_domain},
@@ -15030,7 +15053,7 @@ FUNCTIONS = {
     'ops': {'gradcheck': gradcheck},
     'training': {'linear_forward': linear_forward, 'linear_backward': linear_backward, 'rms_norm_forward': rms_norm_forward, 'rms_norm_backward': rms_norm_backward, 'embedding_forward': embedding_forward, 'embedding_backward': embedding_backward, 'accumulation_is_aligned': accumulation_is_aligned, 'accumulate_grads': accumulate_grads, 'chunked_lm_head_loss': chunked_lm_head_loss, 'mlp_inference_sessions': mlp_inference_sessions, 'residual_dropout': residual_dropout, 'residual_dropout_backward': residual_dropout_backward, 'numeric_mode_used': numeric_mode_used, 'vendor_used': vendor_used, 'clip_grad_norm_': clip_grad_norm_, 'cross_entropy': cross_entropy},
     'optimize': {'solve_qp': solve_qp, 'linprog': linprog, 'minimize': minimize, 'QPResult': _record_class('QPResult'), 'QPInfo': _record_class('QPInfo'), 'OptimizeResult': _record_class('OptimizeResult')},
-    'parallel_classical': {'fit_logistic': fit_logistic, 'fit_exponential_smoothing': fit_exponential_smoothing, 'fit_gram_estimator': fit_gram_estimator, 'fit_arima': fit_arima, 'fit_kmeans': fit_kmeans, 'fit_coordinate_descent': fit_coordinate_descent, 'fit_svm': fit_svm, 'predict_svm': predict_svm, 'fit_gaussian_process': fit_gaussian_process, 'predict_gaussian_process': predict_gaussian_process, 'fit_dbscan': fit_dbscan, 'fit_gaussian_mixture': fit_gaussian_mixture, 'predict_gaussian_mixture': predict_gaussian_mixture, 'bootstrap': parallel_classical__bootstrap, 'permutation_test': parallel_classical__permutation_test, 'monte_carlo_integrate': parallel_classical__monte_carlo_integrate, 'fit_hdbscan': fit_hdbscan, 'fit_cholesky': fit_cholesky, 'solve_cholesky': solve_cholesky, 'fit_kernel_method': fit_kernel_method, 'apply_kernel_method': apply_kernel_method, 'transform_rbf_sampler': transform_rbf_sampler},
+    'parallel_classical': {'fit_logistic': fit_logistic, 'fit_exponential_smoothing': fit_exponential_smoothing, 'fit_gram_estimator': fit_gram_estimator, 'fit_arima': fit_arima, 'fit_kmeans': fit_kmeans, 'fit_coordinate_descent': fit_coordinate_descent, 'fit_svm': fit_svm, 'predict_svm': predict_svm, 'fit_gaussian_process': fit_gaussian_process, 'predict_gaussian_process': predict_gaussian_process, 'fit_dbscan': fit_dbscan, 'fit_gaussian_mixture': fit_gaussian_mixture, 'predict_gaussian_mixture': predict_gaussian_mixture, 'bootstrap': parallel_classical__bootstrap, 'permutation_test': parallel_classical__permutation_test, 'monte_carlo_integrate': parallel_classical__monte_carlo_integrate, 'fit_hdbscan': fit_hdbscan, 'fit_cholesky': fit_cholesky, 'solve_cholesky': solve_cholesky, 'fit_kernel_method': fit_kernel_method, 'apply_kernel_method': apply_kernel_method, 'transform_rbf_sampler': transform_rbf_sampler, 'BootstrapResult': _record_class('BootstrapResult'), 'PermutationTestResult': _record_class('PermutationTestResult'), 'MonteCarloResult': _record_class('MonteCarloResult')},
     'parallel_ensemble': {'fit_boosting': fit_boosting, 'fit_forest': fit_forest, 'fit_isolation_forest': fit_isolation_forest, 'score_isolation_forest': score_isolation_forest, 'fit_ordered_rmse': fit_ordered_rmse, 'fit_feature_freq': fit_feature_freq},
     'parallel_forecasting': {'predict_arima': predict_arima, 'forecast_arima': forecast_arima, 'predict_exponential_smoothing': predict_exponential_smoothing, 'forecast_exponential_smoothing': forecast_exponential_smoothing},
     'parallel_gaussian_process': {'fit_gaussian_process_classifier': fit_gaussian_process_classifier, 'predict_gaussian_process_classifier': predict_gaussian_process_classifier},

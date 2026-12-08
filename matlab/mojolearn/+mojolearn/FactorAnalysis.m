@@ -9,7 +9,7 @@ classdef FactorAnalysis < mojolearn.Model
 %     tol: Stopping tolerance of the log-likelihood increase (float, default 0.01).
 %     copy: Accepted for scikit-learn compatibility; the input is never modified (bool, default true).
 %     max_iter: Maximum number of EM iterations (int, default 1000).
-%     noise_variance_init: Initial noise variance per feature; None uses ones (array|None, default null).
+%     noise_variance_init: Initial noise variance per feature; None uses ones (list|array|None, default null).
 %     svd_method: Accepted names of the SVD method ('lapack' or 'randomized'); one exact solver runs for both (str, default "randomized").
 %     iterated_power: Accepted for scikit-learn compatibility; the exact solver needs no power iterations (int, default 3).
 %     rotation: Rotation of the components: None, 'varimax' or 'quartimax' (str|None, default null).

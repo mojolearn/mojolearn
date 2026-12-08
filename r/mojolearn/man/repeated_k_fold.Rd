@@ -9,7 +9,7 @@ repeated_k_fold(..., n_splits = 5, n_repeats = 10, random_state = NULL, device =
 \arguments{
 \item{n_splits}{Number of folds per repeat, at least 2 (default 5).}
 \item{n_repeats}{Number of repeats, at least 1 (default 10).}
-\item{random_state}{Seed that fixes every repeat's shuffle (default NULL).}
+\item{random_state}{Seed that fixes every repeat's shuffle; None draws a new seed at each split call, so pass an int for a reproducible split (default NULL).}
 \item{device}{Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

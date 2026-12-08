@@ -7,7 +7,7 @@
 one_hot_encoder(..., categories = "auto", drop = NULL, sparse_output = TRUE, dtype = NULL, handle_unknown = "error", min_frequency = NULL, max_categories = NULL, feature_name_combiner = "concat", device = NULL)
 }
 \arguments{
-\item{categories}{``'auto'`` takes the categories from the training data (default "auto").}
+\item{categories}{``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric) (default "auto").}
 \item{drop}{Category to leave out of each block: none, the first, the first of two-category columns only, or one given category per column (default NULL).}
 \item{sparse_output}{Accepted for scikit-learn compatibility; the output is always dense (default TRUE).}
 \item{dtype}{Accepted for scikit-learn compatibility; the output is always float32 (default NULL).}

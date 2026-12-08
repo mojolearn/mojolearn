@@ -4,6 +4,36 @@
 # submodules); each function's slot holds its id, found once when the package loads. Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang julia.
 #
 # NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
+#   chem.morgan_fingerprint.atom_ptr: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate atom_ptr from Julia
+#   chem.morgan_fingerprint.atomic_num: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate atomic_num from Julia
+#   chem.morgan_fingerprint.formal_charge: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate formal_charge from Julia
+#   chem.morgan_fingerprint.is_aromatic: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate is_aromatic from Julia
+#   chem.morgan_fingerprint.num_hs: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate num_hs from Julia
+#   chem.morgan_fingerprint.isotope: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate isotope from Julia
+#   chem.morgan_fingerprint.bond_ptr: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate bond_ptr from Julia
+#   chem.morgan_fingerprint.bond_begin: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate bond_begin from Julia
+#   chem.morgan_fingerprint.bond_end: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate bond_end from Julia
+#   chem.morgan_fingerprint.bond_type: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate bond_type from Julia
+#   chem.path_fingerprint.atom_ptr: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate atom_ptr from Julia
+#   chem.path_fingerprint.atomic_num: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate atomic_num from Julia
+#   chem.path_fingerprint.formal_charge: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate formal_charge from Julia
+#   chem.path_fingerprint.is_aromatic: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate is_aromatic from Julia
+#   chem.path_fingerprint.num_hs: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate num_hs from Julia
+#   chem.path_fingerprint.isotope: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate isotope from Julia
+#   chem.path_fingerprint.bond_ptr: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate bond_ptr from Julia
+#   chem.path_fingerprint.bond_begin: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate bond_begin from Julia
+#   chem.path_fingerprint.bond_end: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate bond_end from Julia
+#   chem.path_fingerprint.bond_type: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate bond_type from Julia
+#   chem.molecular_descriptors.atom_ptr: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate atom_ptr from Julia
+#   chem.molecular_descriptors.atomic_num: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate atomic_num from Julia
+#   chem.molecular_descriptors.formal_charge: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate formal_charge from Julia
+#   chem.molecular_descriptors.is_aromatic: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate is_aromatic from Julia
+#   chem.molecular_descriptors.num_hs: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate num_hs from Julia
+#   chem.molecular_descriptors.isotope: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate isotope from Julia
+#   chem.molecular_descriptors.bond_ptr: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate bond_ptr from Julia
+#   chem.molecular_descriptors.bond_begin: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate bond_begin from Julia
+#   chem.molecular_descriptors.bond_end: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate bond_end from Julia
+#   chem.molecular_descriptors.bond_type: LEFT: a C-only part of molecules: Julia passes molecules whole and the core reads no separate bond_type from Julia
 #   linalg.matmul_int8.a_exponents: LEFT: a C-only part of a: Julia passes a whole and the core reads no separate a_exponents from Julia
 #   linalg.matmul_int8.b_exponents: LEFT: a C-only part of b: Julia passes b whole and the core reads no separate b_exponents from Julia
 #   linalg.matmul_int15.a_lo: LEFT: a C-only part of a: Julia passes a whole and the core reads no separate a_lo from Julia
@@ -355,7 +385,7 @@ const _F_neuralops_deeponet = _Function("neuralops.deeponet", _NO_TYPES; lists =
 const _F_neuralops_deeponet_backward = _Function("neuralops.deeponet_backward", _NO_TYPES; lists = String["branch_weights", "branch_biases", "trunk_weights", "trunk_biases"])
 const _F_import_model = _Function("import_model", Dict{String,String}("shapes" => "dict|None"))
 const _F_importers_supported_ops = _Function("importers.supported_ops", _NO_TYPES)
-const _F_importers_onnx_read = _Function("importers.onnx.read", _NO_TYPES)
+const _F_importers_onnx_read = _Function("importers.onnx.read", Dict{String,String}("binding" => "int|float|bool|str|None|tuple|list|dict"))
 const _F_ops_gradcheck = _Function("ops.gradcheck", Dict{String,String}("saved" => "list"); lists = String["inputs"])
 const _F_ops_BatchSource_seal = _Function("ops.BatchSource.seal", _NO_TYPES)
 const _F_training_linear_forward = _Function("training.linear_forward", _NO_TYPES)
@@ -471,13 +501,13 @@ const _F_set_numeric_mode = _Function("set_numeric_mode", _NO_TYPES)
 const _F_activity_begin = _Function("activity_begin", _NO_TYPES)
 const _F_activity_end = _Function("activity_end", _NO_TYPES)
 const _F_check_verdict = _Function("check_verdict", _NO_TYPES; lists = String["gpu", "cpu"])
-const _F_woe_binning = _Function("woe_binning", Dict{String,String}("dtype" => "str|None|list", "user_splits" => "list|array|None", "class_weight" => "str|dict|None", "outlier_params" => "dict|None", "user_splits_fixed" => "list|array|None"))
+const _F_woe_binning = _Function("woe_binning", Dict{String,String}("dtype" => "str|None|list", "user_splits" => "list|array|None", "class_weight" => "str|dict|None", "outlier_params" => "dict|None", "user_splits_fixed" => "list|array|None"); splits = Tuple{String,String,Int}[("splits", "n_splits", 0), ("categories", "n_categories", 0), ("category_bins", "n_categories", 0)])
 const _F_woe_transform = _Function("woe_transform", _NO_TYPES)
 const _F_select_features_by_iv = _Function("select_features_by_iv", _NO_TYPES)
 const _F_scorecard_points = _Function("scorecard_points", Dict{String,String}("intercept" => "int|float|list|tuple|array", "scaling_method_params" => "dict|None"))
 const _F_scorecard_score = _Function("scorecard_score", _NO_TYPES)
 const _F_population_stability_index = _Function("population_stability_index", Dict{String,String}("bins" => "int|list|array"))
-const _F_characteristic_stability_index = _Function("characteristic_stability_index", Dict{String,String}("bins" => "int|list|array"))
+const _F_characteristic_stability_index = _Function("characteristic_stability_index", Dict{String,String}("bins" => "int|list|array"); splits = Tuple{String,String,Int}[("edges", "n_bins", 1)])
 const _F_ks_2samp = _Function("ks_2samp", _NO_TYPES)
 const _F_scorecard_ks = _Function("scorecard_ks", _NO_TYPES)
 const _F_logistic_inference = _Function("logistic_inference", _NO_TYPES)
@@ -804,7 +834,7 @@ Describe how a model is made, as a recipe that verify fits from scratch on every
 - `predict_on` (default `nothing`): Which rows method answers for. Default: 'test' when there are test rows, else 'train'.
 - `score` (default `false`): Also hash the model's score on the same rows.
 - `digest` (default `true`): Hash the fitted model's digest_.
-- `parameters` (default `nothing`): Compare the fitted parameters array by array: True for every one, or a list of names (None and False: no).
+- `parameters` (default `false`): Compare the fitted parameters array by array: True for every one, or a list of names (None and False: no).
 - `path` (default `nothing`): Write the recipe there as JSON (and the data beside it, as <name>.data.npz).
 
 Returns its output, or a NamedTuple of its outputs by name (value).
@@ -1583,13 +1613,13 @@ rankdata(a; method = Mojolearn._UNSET, axis = Mojolearn._UNSET, nan_policy = Moj
 export rankdata
 
 """
-    rank_genes_groups(X, groupby; method, reference, tie_correct, corr_method, device, n_genes, rankby_abs, pts, groups, kwargs...)
+    rank_genes_groups(X, groupby; method, reference, tie_correct, corr_method, device, n_genes, rankby_abs, pts, groups, estimator, kwargs...)
 
 Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.
 
 - `X`: an array (F32).
 - `groupby`: an array (labels/text).
-- `method` (default `"t-test"`): 't-test' (Welch), 'wilcoxon' (rank-sum, normal approximation) or 't-test_overestim_var'.
+- `method` (default `"t-test"`): 't-test' (Welch), 'wilcoxon' (rank-sum, normal approximation), 't-test_overestim_var', or 'logreg' (one multinomial logistic regression over the tested groups' cells; each group's scores are its coefficients, and the result holds groups, names and scores only).
 - `reference` (default `"rest"`): 'rest' (each group against all other cells) or a group label (that group has no row in the result): a number (an integer matched exactly), or TEXT for text labels (lent as its bytes; 'rest' is the text rest).
 - `tie_correct` (default `false`): Apply the tie correction to the Wilcoxon variance.
 - `corr_method` (default `"benjamini-hochberg"`): Multiple-testing correction of the p-values, per group over the genes.
@@ -1598,10 +1628,11 @@ Marker genes: each group tested against the rest or a reference group (Scanpy's 
 - `rankby_abs` (default `false`): Order each row by the absolute score; the scores keep their sign.
 - `pts` (default `false`): Also return the fraction of each group's (and the rest's) cells with a nonzero value of every gene.
 - `groups` (default `"all"`): 'all', or the group labels to test (their rows only, in the order given): numbers (MOJOLEARN_VALUE_NUMBERS, or MOJOLEARN_VALUE_INTEGERS for exact integers), or TEXT labels (MOJOLEARN_VALUE_TEXTS).
+- `estimator` (default `nothing`): method='logreg' only: the LogisticRegression whose settings the fit uses (cloned, never fitted itself; Scanpy's **kwds are its constructor's keywords); None: LogisticRegression's defaults.
 
 Returns its output, or a NamedTuple of its outputs by name (groups, names, scores, pvals, pvals_adj, logfoldchanges, pts, pts_groups, pts_rest).
 """
-rank_genes_groups(X, groupby; method = Mojolearn._UNSET, reference = Mojolearn._UNSET, tie_correct = Mojolearn._UNSET, corr_method = Mojolearn._UNSET, device = Mojolearn._UNSET, n_genes = Mojolearn._UNSET, rankby_abs = Mojolearn._UNSET, pts = Mojolearn._UNSET, groups = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_rank_genes_groups, (X = X, groupby = groupby), (method = method, reference = reference, tie_correct = tie_correct, corr_method = corr_method, device = device, n_genes = n_genes, rankby_abs = rankby_abs, pts = pts, groups = groups), kwargs)
+rank_genes_groups(X, groupby; method = Mojolearn._UNSET, reference = Mojolearn._UNSET, tie_correct = Mojolearn._UNSET, corr_method = Mojolearn._UNSET, device = Mojolearn._UNSET, n_genes = Mojolearn._UNSET, rankby_abs = Mojolearn._UNSET, pts = Mojolearn._UNSET, groups = Mojolearn._UNSET, estimator = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_rank_genes_groups, (X = X, groupby = groupby), (method = method, reference = reference, tie_correct = tie_correct, corr_method = corr_method, device = device, n_genes = n_genes, rankby_abs = rankby_abs, pts = pts, groups = groups, estimator = estimator), kwargs)
 
 export rank_genes_groups
 
@@ -3621,11 +3652,11 @@ Returns its output, or a NamedTuple of its outputs by name (n_molecules, atom_pt
 read_smiles(smiles; kwargs...) = Mojolearn._function_call(Mojolearn._F_chem_read_smiles, (smiles = smiles,), NamedTuple(), kwargs)
 
 """
-    morgan_fingerprint(molecules; radius, fp_size, count, include_chirality, include_redundant_environments, device, kwargs...)
+    morgan_fingerprint(; molecules, radius, fp_size, count, include_chirality, include_redundant_environments, device, kwargs...)
 
 Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.
 
-- `molecules`: an array (text).
+- `molecules`: an array (text), optional.
 - `radius` (default `2`): Number of rounds, 0 to 16.
 - `fp_size` (default `2048`): Number of bits, a multiple of 8 up to 2^24.
 - `count` (default `false`): Return the counts per bit (uint32 words) instead of the packed bits.
@@ -3635,14 +3666,14 @@ Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit wi
 
 Returns its output, or a NamedTuple of its outputs by name (fingerprints, counts).
 """
-morgan_fingerprint(molecules; radius = Mojolearn._UNSET, fp_size = Mojolearn._UNSET, count = Mojolearn._UNSET, include_chirality = Mojolearn._UNSET, include_redundant_environments = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_chem_morgan_fingerprint, (molecules = molecules,), (radius = radius, fp_size = fp_size, count = count, include_chirality = include_chirality, include_redundant_environments = include_redundant_environments, device = device), kwargs)
+morgan_fingerprint(; molecules = nothing, radius = Mojolearn._UNSET, fp_size = Mojolearn._UNSET, count = Mojolearn._UNSET, include_chirality = Mojolearn._UNSET, include_redundant_environments = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_chem_morgan_fingerprint, (molecules = molecules,), (radius = radius, fp_size = fp_size, count = count, include_chirality = include_chirality, include_redundant_environments = include_redundant_environments, device = device), kwargs)
 
 """
-    path_fingerprint(molecules; min_path, max_path, fp_size, count, branched_paths, device, kwargs...)
+    path_fingerprint(; molecules, min_path, max_path, fp_size, count, branched_paths, device, kwargs...)
 
 Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True.
 
-- `molecules`: an array (text).
+- `molecules`: an array (text), optional.
 - `min_path` (default `1`): Shortest path, in bonds, at most max_path.
 - `max_path` (default `7`): Longest path, in bonds (at most 16).
 - `fp_size` (default `2048`): Number of bits, a multiple of 8 up to 2^24.
@@ -3652,20 +3683,20 @@ Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or
 
 Returns its output, or a NamedTuple of its outputs by name (fingerprints, counts).
 """
-path_fingerprint(molecules; min_path = Mojolearn._UNSET, max_path = Mojolearn._UNSET, fp_size = Mojolearn._UNSET, count = Mojolearn._UNSET, branched_paths = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_chem_path_fingerprint, (molecules = molecules,), (min_path = min_path, max_path = max_path, fp_size = fp_size, count = count, branched_paths = branched_paths, device = device), kwargs)
+path_fingerprint(; molecules = nothing, min_path = Mojolearn._UNSET, max_path = Mojolearn._UNSET, fp_size = Mojolearn._UNSET, count = Mojolearn._UNSET, branched_paths = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_chem_path_fingerprint, (molecules = molecules,), (min_path = min_path, max_path = max_path, fp_size = fp_size, count = count, branched_paths = branched_paths, device = device), kwargs)
 
 """
-    molecular_descriptors(molecules; names, device, kwargs...)
+    molecular_descriptors(; molecules, names, device, kwargs...)
 
 QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.
 
-- `molecules`: an array (text).
+- `molecules`: an array (text), optional.
 - `names`: an array (text), optional.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (values).
 """
-molecular_descriptors(molecules; names = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_chem_molecular_descriptors, (molecules = molecules, names = names), (device = device,), kwargs)
+molecular_descriptors(; molecules = nothing, names = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_chem_molecular_descriptors, (molecules = molecules, names = names), (device = device,), kwargs)
 
 """
     butina_clustering(fingerprints; dist_thresh, reordering, metric, device, kwargs...)
@@ -3734,7 +3765,7 @@ Split conformal prediction sets for classification (LAC, APS, RAPS).
 - `include_last_label` (default `true`): APS / RAPS: whether the last label is included: True, False or 'randomized'.
 - `k_reg` (default `nothing`): RAPS: the rank after which the penalty applies; None estimates it per level.
 - `lambda_reg` (default `0.01`): RAPS: the penalty per rank past k_reg.
-- `random_state` (default `nothing`): Seed of include_last_label='randomized' (read only then); None draws a seed from the operating system.
+- `random_state` (default `nothing`): Seed of include_last_label='randomized' (read only then); None draws a new seed at each call, so pass an int for a reproducible result.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (sets).
@@ -3798,7 +3829,7 @@ The fold of every row for cross-conformal prediction (KFold(shuffle=True) sizes,
 
 - `n_samples` (required): The number of rows.
 - `n_splits` (default `5`): Between 2 and n_samples; -1 (or n_samples) is leave-one-out.
-- `random_state` (default `nothing`): Seed of the shuffle (read only when the folds are not leave-one-out); None draws one from the operating system.
+- `random_state` (default `nothing`): Seed of the shuffle (read only when the folds are not leave-one-out); None draws a new seed at each call, so pass an int for a reproducible split.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (folds).
@@ -6682,7 +6713,7 @@ Positive and negative likelihood ratios of a binary target (scikit-learn's class
 - `y_pred`: an array (labels).
 - `labels`: an array (labels), optional.
 - `sample_weight`: an array (F32), optional.
-- `replace_undefined_by` (default `NaN`): The value of an undefined ratio: np.nan or 1.0.
+- `replace_undefined_by` (default `NaN`): The value of an undefined ratio: np.nan, 1.0, or a dict {'LR+': v1, 'LR-': v2} (LR+ in [1, inf], LR- in [0, 1], or NaN).
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -7085,7 +7116,7 @@ Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedK
 - `cv` (default `5`): The cross-validation strategy: None (5 folds), an int, or a splitter (returned as is). Precomputed folds have no value form in the C library.
 - `classifier` (default `false`): Whether the estimator is a classifier.
 - `shuffle` (default `false`): Passed to the KFold or StratifiedKFold built from an int.
-- `random_state` (default `nothing`): Seed for that splitter, used only when shuffle is true.
+- `random_state` (default `nothing`): Seed for that splitter, used only when shuffle is true; None draws a new seed at each split call, so pass an int for a reproducible split.
 - `device` (default `nothing`): Where the label check runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (cv).
@@ -7101,7 +7132,7 @@ Split arrays into random train and test subsets: one ShuffleSplit draw, or Strat
 - `stratify`: an array (F32/F64/I32/I64/labels), optional.
 - `test_size` (default `nothing`): Fraction (rounded up) or number of rows in the test set; None the complement of train_size, or 0.25 when both are None.
 - `train_size` (default `nothing`): Fraction (rounded down) or number of rows in the training set; None the complement of test_size.
-- `random_state` (default `nothing`): Seed for the shuffle (Mojolearn's counter-based stream: the same rows as the Python package for the same seed).
+- `random_state` (default `nothing`): Seed for the shuffle (Mojolearn's counter-based stream: the same rows as the Python package for the same seed); None draws a new seed at each call, so pass an int for a reproducible split.
 - `shuffle` (default `true`): Whether to shuffle before splitting.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -7205,7 +7236,7 @@ Training and test scores for growing training-set sizes.
 - `scoring` (default `nothing`): None, one scorer name, or a make_scorer specification.
 - `n_jobs` (default `nothing`): The most fits that run at once; None uses every core.
 - `shuffle` (default `false`): Shuffle each fold's training rows before taking the first size of them.
-- `random_state` (default `nothing`): The shuffle's seed; None draws one from the operating system.
+- `random_state` (default `nothing`): The shuffle's seed; None draws a new seed at each call, so pass an int for a reproducible split.
 - `error_score` (default `nothing`): 'raise', or a number recorded as a failed fit's score; not given: nan.
 - `return_times` (default `false`): Also return the fits' and the test scores' seconds.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
@@ -7226,7 +7257,7 @@ Test the significance of a cross-validated score by permuting y.
 - `cv` (default `nothing`): As in check_cv.
 - `n_permutations` (default `100`): Number of permutations.
 - `n_jobs` (default `nothing`): The most fits that run at once; None uses every core.
-- `random_state` (default `0`): The permutations' seed (Mojolearn's counter-based generator); None draws one from the operating system.
+- `random_state` (default `0`): The permutations' seed (Mojolearn's counter-based generator); None draws a new seed at each call, so pass an int for a reproducible result.
 - `verbose` (default `0`): Accepted for scikit-learn compatibility; nothing is printed.
 - `scoring` (default `nothing`): None, one scorer name, or a make_scorer specification.
 - `fit_params` (default `nothing`): Accepted for compatibility; not passed to fit.
@@ -7542,7 +7573,7 @@ end # @eval Importers
 Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers.
 
 - `path` (required): The ONNX model file.
-- `binding` (default `nothing`): None.
+- `binding` (default `nothing`): Accepted for compatibility and not used: the library's own reader reads the file.
 
 Returns its output, or a NamedTuple of its outputs by name (graph).
 """
@@ -8317,7 +8348,7 @@ Predict whole ARIMA series over [start, end) (end exclusive, None: the fitted le
 - `start` (default `0`): First index to predict (int(start)).
 - `end` (default `nothing`): Index to stop before; None means the fitted length. Must be greater than start.
 - `devices` (default `[0]`): Distinct device indices of this library's column.
-- `series_per_shard` (default `1`): Series per shard (admitted; the batch runs as one call, see the module's source).
+- `series_per_shard` (default `1`): Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
@@ -8332,7 +8363,7 @@ Forecast every ARIMA series steps ahead (the prediction of [n_obs, n_obs + steps
 - `estimator` (required): A fitted ARIMA (its state handle).
 - `steps` (required): Forecast horizon, at least 1 (int(steps)).
 - `devices` (default `[0]`): Distinct device indices of this library's column.
-- `series_per_shard` (default `1`): Series per shard (admitted; the batch runs as one call, see the module's source).
+- `series_per_shard` (default `1`): Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
@@ -8348,7 +8379,7 @@ Out-of-sample Holt-Winters predictions over [start, end) (end exclusive): time-m
 - `end` (required): Index to stop before; greater than start.
 - `index` (default `nothing`): Return only this series (an index of the fitted batch).
 - `devices` (default `[0]`): Distinct device indices of this library's column.
-- `series_per_shard` (default `1`): Series per shard (admitted; the batch runs as one call, see the module's source).
+- `series_per_shard` (default `1`): Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
@@ -8363,7 +8394,7 @@ Forecast every Holt-Winters series h steps ahead: time-major h x series float32,
 - `h` (default `1`): Forecast horizon, greater than 0.
 - `index` (default `nothing`): Return only this series (an index of the fitted batch).
 - `devices` (default `[0]`): Distinct device indices of this library's column.
-- `series_per_shard` (default `1`): Series per shard (admitted; the batch runs as one call, see the module's source).
+- `series_per_shard` (default `1`): Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`.
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """

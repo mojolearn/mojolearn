@@ -20,17 +20,35 @@ pub type QPResult = crate::Outputs;
 /// Python's `OptimizeResult`: the outputs of `optimize.linprog` by name; its parts (ineqlin, eqlin) are `nested(part, field)`.
 pub type OptimizeResult = crate::Outputs;
 
+/// Python's `BootstrapResult`: the outputs of `parallel_classical.bootstrap` by name.
+pub type BootstrapResult = crate::Outputs;
+
+/// Python's `PermutationTestResult`: the outputs of `parallel_classical.permutation_test` by name.
+pub type PermutationTestResult = crate::Outputs;
+
+/// Python's `MonteCarloResult`: the outputs of `parallel_classical.monte_carlo_integrate` by name.
+pub type MonteCarloResult = crate::Outputs;
+
 /// Python's `PortfolioResult`: the outputs of `portfolio.min_variance` by name.
 pub type PortfolioResult = crate::Outputs;
 
-/// Python's `BootstrapResult`: the outputs of `resample.bootstrap` by name.
-pub type BootstrapResult = crate::Outputs;
+/// Python's `WoeBinningResult`: the outputs of `woe_binning` by name.
+pub type WoeBinningResult = crate::Outputs;
 
-/// Python's `PermutationTestResult`: the outputs of `resample.permutation_test` by name.
-pub type PermutationTestResult = crate::Outputs;
+/// Python's `ScorecardPointsResult`: the outputs of `scorecard_points` by name.
+pub type ScorecardPointsResult = crate::Outputs;
 
-/// Python's `MonteCarloResult`: the outputs of `resample.monte_carlo_integrate` by name.
-pub type MonteCarloResult = crate::Outputs;
+/// Python's `PSIResult`: the outputs of `population_stability_index` by name.
+pub type PSIResult = crate::Outputs;
+
+/// Python's `CSIResult`: the outputs of `characteristic_stability_index` by name.
+pub type CSIResult = crate::Outputs;
+
+/// Python's `ScorecardKSResult`: the outputs of `scorecard_ks` by name.
+pub type ScorecardKSResult = crate::Outputs;
+
+/// Python's `LogitInferenceResults`: the outputs of `logistic_inference` by name.
+pub type LogitInferenceResults = crate::Outputs;
 
 #[allow(unused_imports)]
 use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
@@ -837,7 +855,7 @@ impl<'a> Recipe<'a> {
         self
     }
 
-    /// Compare the fitted parameters array by array: True for every one, or a list of names (None and False: no) (default `None`).
+    /// Compare the fitted parameters array by array: True for every one, or a list of names (None and False: no) (default `False`).
     pub fn parameters(mut self, parameters: impl Into<Value>) -> Self {
         let call = &mut self.call;
         call.value(c"parameters", parameters.into());
@@ -3575,7 +3593,7 @@ pub struct RankGenesGroups<'a> {
 }
 
 impl<'a> RankGenesGroups<'a> {
-    /// 't-test' (Welch), 'wilcoxon' (rank-sum, normal approximation) or 't-test_overestim_var' (default `'t-test'`).
+    /// 't-test' (Welch), 'wilcoxon' (rank-sum, normal approximation), 't-test_overestim_var', or 'logreg' (one multinomial logistic regression over the tested groups' cells; each group's scores are its coefficients, and the result holds groups, names and scores only) (default `'t-test'`).
     pub fn method(mut self, method: &str) -> Self {
         let call = &mut self.call;
         call.value(c"method", Value::Text(method.to_owned()));
@@ -3635,6 +3653,13 @@ impl<'a> RankGenesGroups<'a> {
     pub fn groups(mut self, groups: impl Into<Value>) -> Self {
         let call = &mut self.call;
         call.value(c"groups", groups.into());
+        self
+    }
+
+    /// method='logreg' only: the LogisticRegression whose settings the fit uses (cloned, never fitted itself; Scanpy's **kwds are its constructor's keywords); None: LogisticRegression's defaults (default `None`).
+    pub fn estimator(mut self, estimator: impl Into<Value>) -> Self {
+        let call = &mut self.call;
+        call.value(c"estimator", estimator.into());
         self
     }
 
@@ -10244,9 +10269,8 @@ pub mod chem {
     /// Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.
     ///
     /// Its outputs: `fingerprints` (array), `counts` (array). Optional arguments through [`MorganFingerprint`].
-    pub fn morgan_fingerprint<'a>(molecules: impl Into<ArrayRef<'a>>) -> MorganFingerprint<'a> {
-        let mut call = FunctionCall::new();
-        call.array(c"molecules", molecules.into());
+    pub fn morgan_fingerprint<'a>() -> MorganFingerprint<'a> {
+        let call = FunctionCall::new();
         MorganFingerprint { call }
     }
 
@@ -10257,6 +10281,13 @@ pub mod chem {
     }
 
     impl<'a> MorganFingerprint<'a> {
+        /// the array `molecules` (text).
+        pub fn molecules(mut self, molecules: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"molecules", molecules.into());
+            self
+        }
+
         /// Number of rounds, 0 to 16 (default `2`).
         pub fn radius(mut self, radius: i64) -> Self {
             let call = &mut self.call;
@@ -10316,9 +10347,8 @@ pub mod chem {
     /// Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True.
     ///
     /// Its outputs: `fingerprints` (array), `counts` (array). Optional arguments through [`PathFingerprint`].
-    pub fn path_fingerprint<'a>(molecules: impl Into<ArrayRef<'a>>) -> PathFingerprint<'a> {
-        let mut call = FunctionCall::new();
-        call.array(c"molecules", molecules.into());
+    pub fn path_fingerprint<'a>() -> PathFingerprint<'a> {
+        let call = FunctionCall::new();
         PathFingerprint { call }
     }
 
@@ -10329,6 +10359,13 @@ pub mod chem {
     }
 
     impl<'a> PathFingerprint<'a> {
+        /// the array `molecules` (text).
+        pub fn molecules(mut self, molecules: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"molecules", molecules.into());
+            self
+        }
+
         /// Shortest path, in bonds, at most max_path (default `1`).
         pub fn min_path(mut self, min_path: i64) -> Self {
             let call = &mut self.call;
@@ -10388,9 +10425,8 @@ pub mod chem {
     /// QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.
     ///
     /// Its outputs: `values` (array). Optional arguments through [`MolecularDescriptors`].
-    pub fn molecular_descriptors<'a>(molecules: impl Into<ArrayRef<'a>>) -> MolecularDescriptors<'a> {
-        let mut call = FunctionCall::new();
-        call.array(c"molecules", molecules.into());
+    pub fn molecular_descriptors<'a>() -> MolecularDescriptors<'a> {
+        let call = FunctionCall::new();
         MolecularDescriptors { call }
     }
 
@@ -10401,6 +10437,13 @@ pub mod chem {
     }
 
     impl<'a> MolecularDescriptors<'a> {
+        /// the array `molecules` (text).
+        pub fn molecules(mut self, molecules: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"molecules", molecules.into());
+            self
+        }
+
         /// the array `names` (text).
         pub fn names(mut self, names: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
@@ -10676,7 +10719,7 @@ pub mod conformal {
             self
         }
 
-        /// Seed of include_last_label='randomized' (read only then); None draws a seed from the operating system (default `None`).
+        /// Seed of include_last_label='randomized' (read only then); None draws a new seed at each call, so pass an int for a reproducible result (default `None`).
         pub fn random_state(mut self, random_state: Option<i64>) -> Self {
             let call = &mut self.call;
             call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
@@ -10877,7 +10920,7 @@ pub mod conformal {
             self
         }
 
-        /// Seed of the shuffle (read only when the folds are not leave-one-out); None draws one from the operating system (default `None`).
+        /// Seed of the shuffle (read only when the folds are not leave-one-out); None draws a new seed at each call, so pass an int for a reproducible split (default `None`).
         pub fn random_state(mut self, random_state: Option<i64>) -> Self {
             let call = &mut self.call;
             call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
@@ -21187,7 +21230,7 @@ pub mod metrics {
             self
         }
 
-        /// The value of an undefined ratio: np.nan or 1.0 (default `nan`).
+        /// The value of an undefined ratio: np.nan, 1.0, or a dict {'LR+': v1, 'LR-': v2} (LR+ in [1, inf], LR- in [0, 1], or NaN) (default `nan`).
         pub fn replace_undefined_by(mut self, replace_undefined_by: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"replace_undefined_by", replace_undefined_by.into());
@@ -22735,7 +22778,7 @@ pub mod model_selection {
             self
         }
 
-        /// Seed for that splitter, used only when shuffle is true (default `None`).
+        /// Seed for that splitter, used only when shuffle is true; None draws a new seed at each split call, so pass an int for a reproducible split (default `None`).
         pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"random_state", random_state.into());
@@ -22793,7 +22836,7 @@ pub mod model_selection {
             self
         }
 
-        /// Seed for the shuffle (Mojolearn's counter-based stream: the same rows as the Python package for the same seed) (default `None`).
+        /// Seed for the shuffle (Mojolearn's counter-based stream: the same rows as the Python package for the same seed); None draws a new seed at each call, so pass an int for a reproducible split (default `None`).
         pub fn random_state(mut self, random_state: Option<i64>) -> Self {
             let call = &mut self.call;
             call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
@@ -23204,7 +23247,7 @@ pub mod model_selection {
             self
         }
 
-        /// The shuffle's seed; None draws one from the operating system (default `None`).
+        /// The shuffle's seed; None draws a new seed at each call, so pass an int for a reproducible split (default `None`).
         pub fn random_state(mut self, random_state: Option<i64>) -> Self {
             let call = &mut self.call;
             call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
@@ -23292,7 +23335,7 @@ pub mod model_selection {
             self
         }
 
-        /// The permutations' seed (Mojolearn's counter-based generator); None draws one from the operating system (default `0`).
+        /// The permutations' seed (Mojolearn's counter-based generator); None draws a new seed at each call, so pass an int for a reproducible result (default `0`).
         pub fn random_state(mut self, random_state: Option<i64>) -> Self {
             let call = &mut self.call;
             call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
@@ -24299,6 +24342,13 @@ pub mod importers {
         }
 
         impl<'a> Read<'a> {
+            /// Accepted for compatibility and not used: the library's own reader reads the file (default `None`).
+            pub fn binding(mut self, binding: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"binding", binding.into());
+                self
+            }
+
             /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
             pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
                 self.call.keyword(name, value.into());
@@ -26953,7 +27003,7 @@ pub mod parallel_forecasting {
             self
         }
 
-        /// Series per shard (admitted; the batch runs as one call, see the module's source) (default `1`).
+        /// Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices` (default `1`).
         pub fn series_per_shard(mut self, series_per_shard: i64) -> Self {
             let call = &mut self.call;
             call.value(c"series_per_shard", Value::Int(series_per_shard));
@@ -27005,7 +27055,7 @@ pub mod parallel_forecasting {
             self
         }
 
-        /// Series per shard (admitted; the batch runs as one call, see the module's source) (default `1`).
+        /// Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices` (default `1`).
         pub fn series_per_shard(mut self, series_per_shard: i64) -> Self {
             let call = &mut self.call;
             call.value(c"series_per_shard", Value::Int(series_per_shard));
@@ -27058,7 +27108,7 @@ pub mod parallel_forecasting {
             self
         }
 
-        /// Series per shard (admitted; the batch runs as one call, see the module's source) (default `1`).
+        /// Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices` (default `1`).
         pub fn series_per_shard(mut self, series_per_shard: i64) -> Self {
             let call = &mut self.call;
             call.value(c"series_per_shard", Value::Int(series_per_shard));
@@ -27116,7 +27166,7 @@ pub mod parallel_forecasting {
             self
         }
 
-        /// Series per shard (admitted; the batch runs as one call, see the module's source) (default `1`).
+        /// Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices` (default `1`).
         pub fn series_per_shard(mut self, series_per_shard: i64) -> Self {
             let call = &mut self.call;
             call.value(c"series_per_shard", Value::Int(series_per_shard));

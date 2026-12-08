@@ -20,8 +20,8 @@ s.attributes = {'n_iter_', 'loss_', 'best_loss_', 't_', 'loss_curve_', 'coefs_',
     'fit_loop_', 'n_outputs_', 'n_features_in_'};
 s.lists = {'coefs_', 'intercepts_'};
 s.states = cell(1, 0);
-s.as_names = cell(1, 0);
-s.as_dtypes = zeros(1, 0);
+s.as_names = {'n_iter_', 't_'};
+s.as_dtypes = [3, 3];
 s.compose_names = cell(1, 0);
 s.selves = cell(1, 0);
 s.text_names = cell(1, 0);

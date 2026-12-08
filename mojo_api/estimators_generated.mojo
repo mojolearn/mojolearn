@@ -87,10 +87,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    RNNClassifier.score: takes y, sample_weight: the Mojo call_named wrapper passes X only
    RNNClassifier.hidden_sequence: takes X of shape [n,t,f]
    RNNClassifier.step: takes X of shape [n,t,f]
-   IVFPQIndex.search: its keywords filter have no Mojo form here (the core's defaults hold)
-   IVFSQIndex.search: its keywords filter have no Mojo form here (the core's defaults hold)
-   IVFRaBitQIndex.search: its keywords filter have no Mojo form here (the core's defaults hold)
-   CagraIndex.search: its keywords filter have no Mojo form here (the core's defaults hold)
    MCMC.fit: a method without X: Mojo's method forms take X (List[Float32])
    CoxTimeVaryingFitter.fit: the keywords fit_options have no Mojo form here
    LogisticRegressionPropensityModel.fit_predict: call form "result" (p): takes y: the Mojo call_named wrapper passes X only
@@ -274,7 +270,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    MixedGLM.groups_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    GaussianMixture.bic: a scalar query: no Member call for it
    GaussianMixture.aic: a scalar query: no Member call for it
-   IVFIndex.search: its keywords filter have no Mojo form here (the core's defaults hold)
    NonlinearMixedEffects.predict: its keywords AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, kind are not offered (the core's defaults hold)
    NonlinearMixedEffects.simulate: its keywords AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, seed, n_replicates are not offered (the core's defaults hold)
    NonlinearMixedEffects.nm_parameter_names_: a text attribute (or one whose dtype the read decides): no Member accessor for it
@@ -420,6 +415,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    Sequential.loss_curve_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    Sequential.optimizer_m_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    Sequential.optimizer_v_: a text attribute (or one whose dtype the read decides): no Member accessor for it
+   Sequential.classes_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    PLSRegression.predict: its keywords copy are not offered (the core's defaults hold)
    PLSRegression.transform: call form "result" (x_scores, y_scores): takes y: the Mojo call_named wrapper passes X only
    PLSRegression.inverse_transform: call form "result" (x_reconstructed, y_reconstructed): takes y: the Mojo call_named wrapper passes X only
@@ -483,6 +479,8 @@ One public call is one member operation (serial by nature; the member's RUN is p
    LeavePGroupsOut.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
    PredefinedSplit.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
    PredefinedSplit.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
+   _IterableCV.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
+   _IterableCV.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
    ShuffleSplit.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
    ShuffleSplit.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
    GroupShuffleSplit.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
@@ -542,6 +540,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    MixedGLM: its conformance construct values endog, exog, groups have no Mojo argument here
    NonlinearMixedEffects: its conformance construct values omega, sigma have no Mojo argument here
    PredefinedSplit: its conformance construct values test_fold have no Mojo argument here
+   _IterableCV: its conformance construct values cv have no Mojo argument here
    MCMC: save / load: the model file does not serve this class
    MultivariateNormalModel: save / load: the model file does not serve this class
    LinearRegressionModel: save / load: the model file does not serve this class
@@ -795,6 +794,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    LeaveOneGroupOut: save / load: the model file does not serve this class
    LeavePGroupsOut: save / load: the model file does not serve this class
    PredefinedSplit: save / load: the model file does not serve this class
+   _IterableCV: save / load: the model file does not serve this class
    ShuffleSplit: save / load: the model file does not serve this class
    GroupShuffleSplit: save / load: the model file does not serve this class
    StratifiedShuffleSplit: save / load: the model file does not serve this class
@@ -895,7 +895,7 @@ from mojo_api.member import (
 )
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 809197341032319730
+comptime MOJO_API_SCHEMA_HASH = 975840742493084285
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -982,7 +982,7 @@ struct IVFPQIndex(Movable):
         return self.member.attribute_as_f64(String("list_indices_"))
 
     def codebooks_(self) raises -> List[Float32]:
-        """The sub-vector codebooks, shape (pq_dim, 2**pq_bits, pq_len) row-major, read as (pq_dim * 2**pq_bits, pq_len) (shape [p,c], F32)."""
+        """The sub-vector codebooks, shape (pq_dim, 2**pq_bits, pq_len) (shape [p,b,c], F32)."""
         return self.member.attribute_f32(String("codebooks_"))
 
     def codes_(self) raises -> List[Float64]:
@@ -3286,9 +3286,9 @@ struct ElasticNet(Movable):
         """The fitted intercept; exactly 0.0 when `fit_intercept` is False (shape scalar, F64)."""
         return self.member.attribute_float(String("intercept_"))
 
-    def n_iter_(self) raises -> Float64:
-        """The number of epochs run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """The number of epochs run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
@@ -3410,9 +3410,9 @@ struct Lasso(Movable):
         """The fitted intercept; exactly 0.0 when `fit_intercept` is False (shape scalar, F64)."""
         return self.member.attribute_float(String("intercept_"))
 
-    def n_iter_(self) raises -> Float64:
-        """The number of epochs run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """The number of epochs run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
@@ -3510,17 +3510,17 @@ struct Cholesky(Movable):
         """Lower-triangular factor, strict upper triangle zero (shape [n,n], F32)."""
         return self.member.attribute_f32(String("L_"))
 
-    def n_(self) raises -> Float64:
-        """Matrix size (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_"))
+    def n_(self) raises -> Int:
+        """Matrix size (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_"))
 
-    def info_(self) raises -> Float64:
-        """LAPACK-style status: 0 for a complete factor (shape scalar, F64)."""
-        return self.member.attribute_float(String("info_"))
+    def info_(self) raises -> Int:
+        """LAPACK-style status: 0 for a complete factor (shape scalar, I64)."""
+        return self.member.attribute_int(String("info_"))
 
-    def nb_(self) raises -> Float64:
-        """Panel width used by the factorization (shape scalar, F64)."""
-        return self.member.attribute_float(String("nb_"))
+    def nb_(self) raises -> Int:
+        """Panel width used by the factorization (shape scalar, I64)."""
+        return self.member.attribute_int(String("nb_"))
 
     def logdet_(self) raises -> Float64:
         """log |A + jitter * I|; refused after a failed fit (`info_` not 0) (shape scalar, F64)."""
@@ -6211,20 +6211,32 @@ struct DARTClassifier(Movable):
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
     def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
-        """`decision_function`: X -> F64[n,k]."""
+        """`decision_function`: X -> F64[n,t]."""
         return apply_float64(self.member, MEMBER_OP_DECISION, x, rows, cols)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
     def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
 
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
     def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises -> Float64:
         """`score`: X, y -> F64."""
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64."""
+        return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen in `fit` (shape scalar, I64)."""
@@ -6378,13 +6390,13 @@ struct PCA(Movable):
         """Mean of the discarded eigenvalues of the covariance (shape scalar, F64)."""
         return self.member.attribute_float(String("noise_variance_"))
 
-    def n_components_(self) raises -> Float64:
-        """Number of components kept (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_components_"))
+    def n_components_(self) raises -> Int:
+        """Number of components kept (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_components_"))
 
-    def n_samples_(self) raises -> Float64:
-        """Number of training rows (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_samples_"))
+    def n_samples_(self) raises -> Int:
+        """Number of training rows (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_samples_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
@@ -6517,9 +6529,9 @@ struct TruncatedSVD(Movable):
         """Singular values (shape [c], F32)."""
         return self.member.attribute_f32(String("singular_values_"))
 
-    def n_components_(self) raises -> Float64:
-        """Number of components (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_components_"))
+    def n_components_(self) raises -> Int:
+        """Number of components (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_components_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
@@ -7107,17 +7119,29 @@ struct QuadraticDiscriminantAnalysis(Movable):
         """Class priors used (shape [k], F32)."""
         return self.member.attribute_f32(String("priors_"))
 
-    def rotations_(self) raises -> List[Float32]:
-        """Per class, the eigenvectors of its covariance (shape [k,d,d], F32)."""
-        return self.member.attribute_f32(String("rotations_"))
+    def rotations_(self, item: Int) raises -> List[Float64]:
+        """Per class, the eigenvectors of its covariance (a list of arrays): item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("rotations_"), item)
 
-    def scalings_(self) raises -> List[Float32]:
-        """Per class, the variances along those eigenvectors (shape [k,d], F32)."""
-        return self.member.attribute_f32(String("scalings_"))
+    def rotations__count(self) raises -> Int:
+        """The item count of rotations_."""
+        return self.member.attribute_items(String("rotations_"))
 
-    def covariance_(self) raises -> List[Float32]:
-        """Per class covariance, when store_covariance=True (shape [k,d,d], F32)."""
-        return self.member.attribute_f32(String("covariance_"))
+    def scalings_(self, item: Int) raises -> List[Float64]:
+        """Per class, the variances along those eigenvectors (a list of arrays): item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("scalings_"), item)
+
+    def scalings__count(self) raises -> Int:
+        """The item count of scalings_."""
+        return self.member.attribute_items(String("scalings_"))
+
+    def covariance_(self, item: Int) raises -> List[Float64]:
+        """Per class covariance, when store_covariance=True (a list of arrays): item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("covariance_"), item)
+
+    def covariance__count(self) raises -> Int:
+        """The item count of covariance_."""
+        return self.member.attribute_items(String("covariance_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of columns seen in fit (shape scalar, I64)."""
@@ -7532,7 +7556,7 @@ struct AdaBoostClassifier(Movable):
         self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), List[String](), List[SchemaValue]())
 
     def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
-        """`decision_function`: X -> F64[n,c]."""
+        """`decision_function`: X -> F64[n,t]."""
         return apply_float64(self.member, MEMBER_OP_DECISION, x, rows, cols)
 
     def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
@@ -9821,7 +9845,7 @@ struct ImportedTreeModel(Movable):
         return self.member.attribute_int(String("n_iterations_"))
 
     def n_classes_(self) raises -> Int:
-        """Number of classes of a classifier objective (0: a regressor) (shape scalar, I64)."""
+        """Number of classes, for a classifier objective only (shape scalar, I64)."""
         return self.member.attribute_int(String("n_classes_"))
 
     def objective_(self) raises -> String:
@@ -9962,9 +9986,9 @@ struct ExtraTreesClassifier(Movable):
         """`predict` of a fit on TEXT labels: the core writes each row's class index, mapped through classes_ (read once after the fit)."""
         return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"))
 
-    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`predict_proba`: X -> F32[n,c]."""
-        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict_proba`: X -> F64[n,c]."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -10642,9 +10666,9 @@ struct ARIMA(Movable):
         """The starting point, in the same packing (shape [s,p], F32)."""
         return self.member.attribute_f32(String("x0_"))
 
-    def llf_(self) raises -> List[Float32]:
-        """Log-likelihood at the fitted parameters (float64 in Python; stored as float32 words: FINDING) (shape [s], F32)."""
-        return self.member.attribute_f32(String("llf_"))
+    def llf_(self) raises -> List[Float64]:
+        """Log-likelihood at the fitted parameters (shape [s], F64)."""
+        return self.member.attribute_f64(String("llf_"))
 
     def n_iter_(self) raises -> List[Float64]:
         """L-BFGS iterations per series (shape [s], I32)."""
@@ -10662,21 +10686,21 @@ struct ARIMA(Movable):
         """log(T) N - 2 llf (shape [s], F64)."""
         return self.member.attribute_f64(String("bic_"))
 
-    def n_exog_(self) raises -> Float64:
-        """Number of exogenous regressors (0 without exog) (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_exog_"))
+    def n_exog_(self) raises -> Int:
+        """Number of exogenous regressors (0 without exog) (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_exog_"))
 
-    def n_obs_(self) raises -> Float64:
-        """Number of observations of the fitted y (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_obs_"))
+    def n_obs_(self) raises -> Int:
+        """Number of observations of the fitted y (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_obs_"))
 
-    def batch_size_(self) raises -> Float64:
-        """Number of series of the fitted y (shape scalar, F64)."""
-        return self.member.attribute_float(String("batch_size_"))
+    def batch_size_(self) raises -> Int:
+        """Number of series of the fitted y (shape scalar, I64)."""
+        return self.member.attribute_int(String("batch_size_"))
 
-    def complexity_(self) raises -> Float64:
-        """N, the parameter count per series (shape scalar, F64)."""
-        return self.member.attribute_float(String("complexity_"))
+    def complexity_(self) raises -> Int:
+        """N, the parameter count per series (shape scalar, I64)."""
+        return self.member.attribute_int(String("complexity_"))
 
     def fx_(self) raises -> List[Float32]:
         """The objective at the optimum, per series (shape [s], F32)."""
@@ -12092,7 +12116,7 @@ struct RandomForestClassifier(Movable):
 
     var member: Member
 
-    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "gini", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = True, oob_score: Bool = False, random_state: Optional[Int] = None, verbose: Int = 0, warm_start: Bool = False, class_weight: Optional[String] = None, ccp_alpha: Float64 = 0.0, max_samples: Optional[Float64] = None, max_leaves: Int = -1, n_bins: Int = 128, n_streams: Int = 4, max_batch_size: Int = 4096, device: Optional[String] = None, inference_engine: String = "auto") raises:
+    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "gini", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = True, oob_score: Bool = False, random_state: Optional[Int] = None, verbose: Int = 0, warm_start: Bool = False, class_weight: Optional[String] = None, ccp_alpha: Float64 = 0.0, max_samples: Optional[Float64] = None, max_leaves: Int = -1, n_bins: Int = 128, n_streams: Int = 4, max_batch_size: Int = 4096, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None) raises:
         """Random forest classifier with cuML's defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features='sqrt'; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -12141,6 +12165,8 @@ struct RandomForestClassifier(Movable):
         values.append(named_opt_text(device))
         keys.append(String("inference_engine"))
         values.append(named_text(inference_engine))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
         self.member = Member(String("RandomForestClassifier"), keys^, values^)
 
     def __init__(out self, *, var wrapped: Member):
@@ -12341,7 +12367,7 @@ struct RandomForestRegressor(Movable):
 
     var member: Member
 
-    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "squared_error", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = True, oob_score: Bool = False, random_state: Optional[Int] = None, verbose: Int = 0, warm_start: Bool = False, ccp_alpha: Float64 = 0.0, max_samples: Optional[Float64] = None, max_leaves: Int = -1, n_bins: Int = 128, n_streams: Int = 4, max_batch_size: Int = 4096, device: Optional[String] = None, inference_engine: String = "auto") raises:
+    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "squared_error", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = True, oob_score: Bool = False, random_state: Optional[Int] = None, verbose: Int = 0, warm_start: Bool = False, ccp_alpha: Float64 = 0.0, max_samples: Optional[Float64] = None, max_leaves: Int = -1, n_bins: Int = 128, n_streams: Int = 4, max_batch_size: Int = 4096, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None) raises:
         """Random forest regressor with cuML's defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features=1.0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -12388,6 +12414,8 @@ struct RandomForestRegressor(Movable):
         values.append(named_opt_text(device))
         keys.append(String("inference_engine"))
         values.append(named_text(inference_engine))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
         self.member = Member(String("RandomForestRegressor"), keys^, values^)
 
     def __init__(out self, *, var wrapped: Member):
@@ -12683,7 +12711,7 @@ struct GradientBoosting(Movable):
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`predict`: X -> F32[n,k]."""
+        """`predict`: X -> F32[n,t]."""
         return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
     def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
@@ -12706,21 +12734,21 @@ struct GradientBoosting(Movable):
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def feature_importances_(self) raises -> List[Float32]:
-        """The impurity-based feature importances of the fitted model (shape [d], F32)."""
-        return self.member.attribute_f32(String("feature_importances_"))
+    def feature_importances_(self) raises -> List[Float64]:
+        """The impurity-based feature importances of the fitted model (shape [d], F64)."""
+        return self.member.attribute_f64(String("feature_importances_"))
 
     def bias_(self) raises -> Float64:
         """The starting constant (0.0 unless boost_from_average) (shape scalar, F64)."""
         return self.member.attribute_float(String("bias_"))
 
-    def best_iteration_(self) raises -> Float64:
-        """Index of the lowest test_loss_curve_ entry; None for a loaded model whose file holds none (shape scalar, F64)."""
-        return self.member.attribute_float(String("best_iteration_"))
+    def best_iteration_(self) raises -> Int:
+        """Index of the lowest test_loss_curve_ entry; None for a loaded model whose file holds none (shape scalar, I64)."""
+        return self.member.attribute_int(String("best_iteration_"))
 
     def stopped_early_(self) raises -> Float64:
-        """Whether the detector stopped before n_estimators (shape scalar, F64)."""
-        return self.member.attribute_float(String("stopped_early_"))
+        """Whether the detector stopped before n_estimators (a scalar, BOOL, as float64)."""
+        return self.member.attribute_as_f64(String("stopped_early_"))[0]
 
     def learning_rate_(self) raises -> Float64:
         """The learning rate the fit used (shape scalar, F64)."""
@@ -13004,17 +13032,17 @@ struct GradientBoostingClassifier(Movable):
         """The two class labels, sorted (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
-    def feature_importances_(self) raises -> List[Float32]:
-        """The impurity-based feature importances of the fitted model (shape [d], F32)."""
-        return self.member.attribute_f32(String("feature_importances_"))
+    def feature_importances_(self) raises -> List[Float64]:
+        """The impurity-based feature importances of the fitted model (shape [d], F64)."""
+        return self.member.attribute_f64(String("feature_importances_"))
 
-    def best_iteration_(self) raises -> Float64:
-        """As on GradientBoosting (shape scalar, F64)."""
-        return self.member.attribute_float(String("best_iteration_"))
+    def best_iteration_(self) raises -> Int:
+        """As on GradientBoosting (shape scalar, I64)."""
+        return self.member.attribute_int(String("best_iteration_"))
 
     def stopped_early_(self) raises -> Float64:
-        """As on GradientBoosting (shape scalar, F64)."""
-        return self.member.attribute_float(String("stopped_early_"))
+        """As on GradientBoosting (a scalar, BOOL, as float64)."""
+        return self.member.attribute_as_f64(String("stopped_early_"))[0]
 
     def learning_rate_(self) raises -> Float64:
         """As on GradientBoosting (shape scalar, F64)."""
@@ -13226,17 +13254,17 @@ struct GradientBoostingRegressor(Movable):
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def feature_importances_(self) raises -> List[Float32]:
-        """The impurity-based feature importances of the fitted model (shape [d], F32)."""
-        return self.member.attribute_f32(String("feature_importances_"))
+    def feature_importances_(self) raises -> List[Float64]:
+        """The impurity-based feature importances of the fitted model (shape [d], F64)."""
+        return self.member.attribute_f64(String("feature_importances_"))
 
-    def best_iteration_(self) raises -> Float64:
-        """As on GradientBoosting (shape scalar, F64)."""
-        return self.member.attribute_float(String("best_iteration_"))
+    def best_iteration_(self) raises -> Int:
+        """As on GradientBoosting (shape scalar, I64)."""
+        return self.member.attribute_int(String("best_iteration_"))
 
     def stopped_early_(self) raises -> Float64:
-        """As on GradientBoosting (shape scalar, F64)."""
-        return self.member.attribute_float(String("stopped_early_"))
+        """As on GradientBoosting (a scalar, BOOL, as float64)."""
+        return self.member.attribute_as_f64(String("stopped_early_"))[0]
 
     def learning_rate_(self) raises -> Float64:
         """As on GradientBoosting (shape scalar, F64)."""
@@ -13378,17 +13406,17 @@ struct OrderedRMSE(Movable):
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def feature_importances_(self) raises -> List[Float32]:
-        """The impurity-based feature importances of the fitted model (shape [d], F32)."""
-        return self.member.attribute_f32(String("feature_importances_"))
+    def feature_importances_(self) raises -> List[Float64]:
+        """The impurity-based feature importances of the fitted model (shape [d], F64)."""
+        return self.member.attribute_f64(String("feature_importances_"))
 
     def bias_(self) raises -> Float64:
         """The starting constant (0.0) (shape scalar, F64)."""
         return self.member.attribute_float(String("bias_"))
 
     def stopped_early_(self) raises -> Float64:
-        """Always False: an ordered fit runs every tree (shape scalar, F64)."""
-        return self.member.attribute_float(String("stopped_early_"))
+        """Always False: an ordered fit runs every tree (a scalar, BOOL, as float64)."""
+        return self.member.attribute_as_f64(String("stopped_early_"))[0]
 
     def best_iteration_(self) -> Optional[List[Float64]]:
         """None: an ordered fit tracks no best iteration: always Python's None."""
@@ -13523,21 +13551,21 @@ struct ExperimentalTwoLevelFeatureFreq(Movable):
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def feature_importances_(self) raises -> List[Float32]:
-        """The impurity-based feature importances of the fitted model (shape [d], F32)."""
-        return self.member.attribute_f32(String("feature_importances_"))
+    def feature_importances_(self) raises -> List[Float64]:
+        """The impurity-based feature importances of the fitted model (shape [d], F64)."""
+        return self.member.attribute_f64(String("feature_importances_"))
 
     def bias_(self) raises -> Float64:
         """The starting constant (0.0) (shape scalar, F64)."""
         return self.member.attribute_float(String("bias_"))
 
-    def best_iteration_(self) raises -> Float64:
-        """Always 0: the model is one tree (shape scalar, F64)."""
-        return self.member.attribute_float(String("best_iteration_"))
+    def best_iteration_(self) raises -> Int:
+        """Always 0: the model is one tree (shape scalar, I64)."""
+        return self.member.attribute_int(String("best_iteration_"))
 
     def stopped_early_(self) raises -> Float64:
-        """Always False (shape scalar, F64)."""
-        return self.member.attribute_float(String("stopped_early_"))
+        """Always False (a scalar, BOOL, as float64)."""
+        return self.member.attribute_as_f64(String("stopped_early_"))[0]
 
     def boosting_type_(self) -> Optional[List[Float64]]:
         """None for this class: always Python's None."""
@@ -13652,7 +13680,7 @@ struct HostGBDT(Movable):
         return HostGBDT(wrapped=Member(String("HostGBDT.from_file"), keys^, values^))
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`predict`: X -> F32[n,k]."""
+        """`predict`: X -> F32[n,t]."""
         return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
     def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
@@ -13663,13 +13691,13 @@ struct HostGBDT(Movable):
         """Number of input features (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def approx_dim_(self) raises -> Float64:
-        """Number of raw outputs per row (shape scalar, F64)."""
-        return self.member.attribute_float(String("approx_dim_"))
+    def approx_dim_(self) raises -> Int:
+        """Number of raw outputs per row (shape scalar, I64)."""
+        return self.member.attribute_int(String("approx_dim_"))
 
-    def n_classes_(self) raises -> Float64:
-        """Number of classes (0: None, a regression model) (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_classes_"))
+    def n_classes_(self) raises -> Int:
+        """Number of classes; None for a regression model (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_classes_"))
 
     def bias_(self) raises -> Float64:
         """The starting constant (shape scalar, F64)."""
@@ -13679,9 +13707,9 @@ struct HostGBDT(Movable):
         """The model text (UTF-8 text)."""
         return self.member.attribute_text(String("model_"))
 
-    def feature_importances_(self) raises -> List[Float32]:
-        """The impurity-based feature importances of the saved model (shape [d], F32)."""
-        return self.member.attribute_f32(String("feature_importances_"))
+    def feature_importances_(self) raises -> List[Float64]:
+        """The impurity-based feature importances of the saved model (shape [d], F64)."""
+        return self.member.attribute_f64(String("feature_importances_"))
 
     def n_trees(self) raises -> Int:
         """Number of trees in the model (shape scalar, I64)."""
@@ -16055,13 +16083,13 @@ struct IsolationForest(Movable):
         """`fit`: X -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
 
-    def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`score_samples`: X -> F32[n]."""
-        return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
+    def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`score_samples`: X -> F64[n]."""
+        return apply_float64(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
 
-    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`decision_function`: X -> F32[n]."""
-        return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
+    def decision_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`decision_function`: X -> F64[n]."""
+        return apply_float64(self.member, MEMBER_OP_DECISION, x, rows, cols)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
         """`predict`: X -> I32[n]."""
@@ -16078,9 +16106,9 @@ struct IsolationForest(Movable):
         """Shift used by `decision_function`: -0.5 for contamination='auto', otherwise the 100 * contamination percentile of the training scores (shape scalar, F64)."""
         return self.member.attribute_float(String("offset_"))
 
-    def max_samples_(self) raises -> Float64:
-        """The resolved per-tree subsample size (shape scalar, F64)."""
-        return self.member.attribute_float(String("max_samples_"))
+    def max_samples_(self) raises -> Int:
+        """The resolved per-tree subsample size (an int, as origin/main's max_samples_) (shape scalar, I64)."""
+        return self.member.attribute_int(String("max_samples_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen in `fit` (shape scalar, I64)."""
@@ -17310,17 +17338,17 @@ struct LinearSVC(Movable):
         """Intercepts; zeros when `fit_intercept` is False (shape [t], F32)."""
         return self.member.attribute_f32(String("intercept_"))
 
-    def n_iter_(self) raises -> Float64:
-        """The largest iteration count over the machines (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> List[Float64]:
+        """The largest iteration count over the machines (shape [1], I64)."""
+        return self.member.attribute_as_f64(String("n_iter_"))
 
-    def objective_(self) raises -> Float64:
-        """The final objective value (of the first machine when there are more than two classes) (shape scalar, F64)."""
-        return self.member.attribute_float(String("objective_"))
+    def objective_(self) raises -> List[Float64]:
+        """The final objective value of each machine (one for two classes, one per class for more) (shape [t], F64)."""
+        return self.member.attribute_f64(String("objective_"))
 
-    def retcode_(self) raises -> Float64:
-        """The solver's return code (of the first machine when there are more than two classes) (shape scalar, F64)."""
-        return self.member.attribute_float(String("retcode_"))
+    def retcode_(self) raises -> List[Float64]:
+        """The solver's return code of each machine, as on `LogisticRegression` (shape [t], I64)."""
+        return self.member.attribute_as_f64(String("retcode_"))
 
     def classes_(self) raises -> List[Float64]:
         """The sorted class labels (shape [c], the labels' dtype; as float64)."""
@@ -17435,17 +17463,17 @@ struct LinearSVR(Movable):
         """The fitted intercept; 0.0 when `fit_intercept` is False (a scalar, F32, as float64)."""
         return self.member.attribute_as_f64(String("intercept_"))[0]
 
-    def n_iter_(self) raises -> Float64:
-        """The number of solver iterations run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> List[Float64]:
+        """The number of solver iterations run (shape [1], I64)."""
+        return self.member.attribute_as_f64(String("n_iter_"))
 
     def objective_(self) raises -> Float64:
         """The final value of the minimized objective (shape scalar, F64)."""
         return self.member.attribute_float(String("objective_"))
 
-    def retcode_(self) raises -> Float64:
-        """The solver's return code, as on `LogisticRegression` (shape scalar, F64)."""
-        return self.member.attribute_float(String("retcode_"))
+    def retcode_(self) raises -> Int:
+        """The solver's return code, as on `LogisticRegression` (shape scalar, I64)."""
+        return self.member.attribute_int(String("retcode_"))
 
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
@@ -17552,7 +17580,7 @@ struct ByteLanguageModelConfig(Movable):
         return self.member.attribute_text(String("profile"))
 
     def offsets(self) raises -> List[Float64]:
-        """Start offset of every parameter tensor in the flat parameter vector (the total is n_total) (shape [t], I64)."""
+        """Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values) (shape [t], I64)."""
         return self.member.attribute_as_f64(String("offsets"))
 
     def parameter_shapes(self) raises -> List[Float64]:
@@ -17656,7 +17684,7 @@ struct LanguageModelConfig(Movable):
         return self.member.attribute_text(String("profile"))
 
     def offsets(self) raises -> List[Float64]:
-        """Start offset of every parameter tensor in the flat parameter vector (the total is n_total) (shape [t], I64)."""
+        """Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values) (shape [t], I64)."""
         return self.member.attribute_as_f64(String("offsets"))
 
     def parameter_shapes(self) raises -> List[Float64]:
@@ -20682,17 +20710,17 @@ struct LogisticRegression(Movable):
         """Intercepts; zeros when `fit_intercept` is False (shape [t], F32)."""
         return self.member.attribute_f32(String("intercept_"))
 
-    def n_iter_(self) raises -> Float64:
-        """The number of solver iterations run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> List[Float64]:
+        """The number of solver iterations run (shape [1], I64)."""
+        return self.member.attribute_as_f64(String("n_iter_"))
 
     def objective_(self) raises -> Float64:
         """The final value of the minimized objective (shape scalar, F64)."""
         return self.member.attribute_float(String("objective_"))
 
-    def retcode_(self) raises -> Float64:
-        """The solver's return code: 0 converged, 1 numeric error, 2 line search failed, 3 maximum iterations reached, 4 invalid arguments (shape scalar, F64)."""
-        return self.member.attribute_float(String("retcode_"))
+    def retcode_(self) raises -> Int:
+        """The solver's return code: 0 converged, 1 numeric error, 2 line search failed, 3 maximum iterations reached, 4 invalid arguments (shape scalar, I64)."""
+        return self.member.attribute_int(String("retcode_"))
 
     def classes_(self) raises -> List[Float64]:
         """The sorted class labels (shape [c], the labels' dtype; as float64)."""
@@ -20817,20 +20845,20 @@ struct QNRegressor(Movable):
         return self.member.attribute_f32(String("coef_"))
 
     def intercept_(self) raises -> Float64:
-        """The fitted intercept; 0.0 when `fit_intercept` is False (a scalar, F32, as float64)."""
-        return self.member.attribute_as_f64(String("intercept_"))[0]
+        """The fitted intercept; 0.0 when `fit_intercept` is False (shape scalar, F64)."""
+        return self.member.attribute_float(String("intercept_"))
 
-    def n_iter_(self) raises -> Float64:
-        """The number of solver iterations run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> List[Float64]:
+        """The number of solver iterations run (shape [1], I64)."""
+        return self.member.attribute_as_f64(String("n_iter_"))
 
     def objective_(self) raises -> Float64:
         """The final value of the minimized objective (shape scalar, F64)."""
         return self.member.attribute_float(String("objective_"))
 
-    def retcode_(self) raises -> Float64:
-        """The solver's return code, as on `LogisticRegression` (0 means converged) (shape scalar, F64)."""
-        return self.member.attribute_float(String("retcode_"))
+    def retcode_(self) raises -> Int:
+        """The solver's return code, as on `LogisticRegression` (0 means converged) (shape scalar, I64)."""
+        return self.member.attribute_int(String("retcode_"))
 
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
@@ -22125,9 +22153,9 @@ struct MLPRegressor(Movable):
         """`score`: X, y, sample_weight -> F64."""
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows))
 
-    def n_iter_(self) raises -> Float64:
-        """Number of epochs run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """Number of epochs run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def loss_(self) raises -> Float64:
         """Loss of the last epoch (shape scalar, F64)."""
@@ -22137,9 +22165,9 @@ struct MLPRegressor(Movable):
         """Lowest loss seen (shape scalar, F64)."""
         return self.member.attribute_float(String("best_loss_"))
 
-    def t_(self) raises -> Float64:
-        """Number of training samples seen (shape scalar, F64)."""
-        return self.member.attribute_float(String("t_"))
+    def t_(self) raises -> Int:
+        """Number of training samples seen (shape scalar, I64)."""
+        return self.member.attribute_int(String("t_"))
 
     def loss_curve_(self) raises -> List[Float32]:
         """Loss of every epoch (shape [i], F32)."""
@@ -22355,9 +22383,9 @@ struct MLPClassifier(Movable):
         """Sorted class labels (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
-    def n_iter_(self) raises -> Float64:
-        """Number of epochs run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """Number of epochs run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def loss_(self) raises -> Float64:
         """Loss of the last epoch (shape scalar, F64)."""
@@ -22367,9 +22395,9 @@ struct MLPClassifier(Movable):
         """Lowest loss seen (shape scalar, F64)."""
         return self.member.attribute_float(String("best_loss_"))
 
-    def t_(self) raises -> Float64:
-        """Number of training samples seen (shape scalar, F64)."""
-        return self.member.attribute_float(String("t_"))
+    def t_(self) raises -> Int:
+        """Number of training samples seen (shape scalar, I64)."""
+        return self.member.attribute_int(String("t_"))
 
     def loss_curve_(self) raises -> List[Float32]:
         """Loss of every epoch (shape [i], F32)."""
@@ -26148,6 +26176,26 @@ struct Conv2d(Movable):
         """Channel groups (shape scalar, F64)."""
         return self.member.attribute_float(String("groups"))
 
+    def kernel_size(self) raises -> List[Float64]:
+        """The window as a pair (height, width) (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("kernel_size"))
+
+    def stride(self) raises -> List[Float64]:
+        """The step between windows as a pair (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("stride"))
+
+    def dilation(self) raises -> List[Float64]:
+        """The spacing between kernel taps as a pair (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("dilation"))
+
+    def padding(self) raises -> List[Float64]:
+        """The padding as a pair (height, width) when given as sizes; 'same' or 'valid' as given (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("padding"))
+
+    def bias(self) raises -> Float64:
+        """Whether the layer adds a learned bias (a scalar, BOOL, as float64)."""
+        return self.member.attribute_as_f64(String("bias"))[0]
+
     def n_features_in_(self) raises -> Float64:
         """Features of the rows fit saw (shape scalar, F64)."""
         return self.member.attribute_float(String("n_features_in_"))
@@ -26410,6 +26458,26 @@ struct Conv1d(Movable):
         """Channel groups (shape scalar, F64)."""
         return self.member.attribute_float(String("groups"))
 
+    def kernel_size(self) raises -> List[Float64]:
+        """The window as the pair (1, length) (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("kernel_size"))
+
+    def stride(self) raises -> List[Float64]:
+        """The step between windows as the pair (1, step) (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("stride"))
+
+    def dilation(self) raises -> List[Float64]:
+        """The spacing between kernel taps as the pair (1, spacing) (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("dilation"))
+
+    def padding(self) raises -> List[Float64]:
+        """The padding as the pair (0, length) when given as sizes; 'same' or 'valid' as given (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("padding"))
+
+    def bias(self) raises -> Float64:
+        """Whether the layer adds a learned bias (a scalar, BOOL, as float64)."""
+        return self.member.attribute_as_f64(String("bias"))[0]
+
     def n_features_in_(self) raises -> Float64:
         """Features of the rows fit saw (shape scalar, F64)."""
         return self.member.attribute_float(String("n_features_in_"))
@@ -26558,6 +26626,22 @@ struct MaxPool2d(Movable):
         """The flat h * W + w of each winner of the last forward; None before one (shape [n,c*oh*ow], I32)."""
         return self.member.attribute_as_f64(String("indices_"))
 
+    def kernel_size(self) raises -> List[Float64]:
+        """The window as a pair (height, width) (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("kernel_size"))
+
+    def stride(self) raises -> List[Float64]:
+        """The step between windows as a pair (kernel_size when None was given) (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("stride"))
+
+    def padding(self) raises -> List[Float64]:
+        """The padding as a pair (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("padding"))
+
+    def dilation(self) raises -> List[Float64]:
+        """The spacing between window taps as a pair (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("dilation"))
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted MaxPool2d of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -26696,6 +26780,22 @@ struct AvgPool2d(Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 3, keys, values, arrays_, flags_, words_)
+
+    def kernel_size(self) raises -> List[Float64]:
+        """The window as a pair (height, width) (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("kernel_size"))
+
+    def stride(self) raises -> List[Float64]:
+        """The step between windows as a pair (kernel_size when None was given) (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("stride"))
+
+    def padding(self) raises -> List[Float64]:
+        """The padding as a pair (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("padding"))
+
+    def dilation(self) raises -> List[Float64]:
+        """The spacing between window taps as a pair (1, 1) (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("dilation"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted AvgPool2d of the same parameters."""
@@ -26839,6 +26939,22 @@ struct MaxPool1d(Movable):
         """The flat position of each winner of the last forward ((N, C, 1, OL) words); None before one (shape [n,c*ol], I32)."""
         return self.member.attribute_as_f64(String("indices_"))
 
+    def kernel_size(self) raises -> List[Float64]:
+        """The window as the pair (1, length) (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("kernel_size"))
+
+    def stride(self) raises -> List[Float64]:
+        """The step between windows as the pair (1, step) (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("stride"))
+
+    def padding(self) raises -> List[Float64]:
+        """The padding as the pair (0, length) (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("padding"))
+
+    def dilation(self) raises -> List[Float64]:
+        """The spacing between window taps as the pair (1, spacing) (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("dilation"))
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted MaxPool1d of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -26975,6 +27091,22 @@ struct AvgPool1d(Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 3, keys, values, arrays_, flags_, words_)
+
+    def kernel_size(self) raises -> List[Float64]:
+        """The window as the pair (1, length) (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("kernel_size"))
+
+    def stride(self) raises -> List[Float64]:
+        """The step between windows as the pair (1, step) (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("stride"))
+
+    def padding(self) raises -> List[Float64]:
+        """The padding as the pair (0, length) (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("padding"))
+
+    def dilation(self) raises -> List[Float64]:
+        """The spacing between window taps as a pair (1, 1) (shape [2], I64)."""
+        return self.member.attribute_as_f64(String("dilation"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted AvgPool1d of the same parameters."""
@@ -28501,17 +28633,17 @@ struct GCNConv(Movable):
         """Bias gradient of the last backward (shape [f], F32)."""
         return self.member.attribute_f32(String("grad_bias_"))
 
-    def in_channels(self) raises -> Float64:
-        """Features per input node (shape scalar, F64)."""
-        return self.member.attribute_float(String("in_channels"))
+    def in_channels(self) raises -> Int:
+        """Features per input node (shape scalar, I64)."""
+        return self.member.attribute_int(String("in_channels"))
 
-    def out_channels(self) raises -> Float64:
-        """Features per output node (shape scalar, F64)."""
-        return self.member.attribute_float(String("out_channels"))
+    def out_channels(self) raises -> Int:
+        """Features per output node (shape scalar, I64)."""
+        return self.member.attribute_int(String("out_channels"))
 
     def cached(self) raises -> Float64:
-        """Whether the graph is keyed by identity only (shape scalar, F64)."""
-        return self.member.attribute_float(String("cached"))
+        """Whether the graph is keyed by identity only (a scalar, BOOL, as float64)."""
+        return self.member.attribute_as_f64(String("cached"))[0]
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted GCNConv of the same parameters."""
@@ -28701,17 +28833,17 @@ struct SAGEConv(Movable):
         """Its bias gradient of the last backward (shape [d], F32)."""
         return self.member.attribute_f32(String("lin.grad_bias_"))
 
-    def in_channels(self) raises -> Float64:
-        """Features per input node (shape scalar, F64)."""
-        return self.member.attribute_float(String("in_channels"))
+    def in_channels(self) raises -> Int:
+        """Features per input node (shape scalar, I64)."""
+        return self.member.attribute_int(String("in_channels"))
 
-    def out_channels(self) raises -> Float64:
-        """Features per output node (shape scalar, F64)."""
-        return self.member.attribute_float(String("out_channels"))
+    def out_channels(self) raises -> Int:
+        """Features per output node (shape scalar, I64)."""
+        return self.member.attribute_int(String("out_channels"))
 
     def cached(self) raises -> Float64:
-        """Whether the graph is keyed by identity only (shape scalar, F64)."""
-        return self.member.attribute_float(String("cached"))
+        """Whether the graph is keyed by identity only (a scalar, BOOL, as float64)."""
+        return self.member.attribute_as_f64(String("cached"))[0]
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted SAGEConv of the same parameters."""
@@ -28894,21 +29026,21 @@ struct MoEBlock(Movable):
         """down_proj gradient of the last backward (shape [e,d,f], F32)."""
         return self.member.attribute_f32(String("down_proj_grad_"))
 
-    def D(self) raises -> Float64:
-        """hidden_size (shape scalar, F64)."""
-        return self.member.attribute_float(String("D"))
+    def D(self) raises -> Int:
+        """hidden_size (shape scalar, I64)."""
+        return self.member.attribute_int(String("D"))
 
-    def F(self) raises -> Float64:
-        """intermediate_size (shape scalar, F64)."""
-        return self.member.attribute_float(String("F"))
+    def F(self) raises -> Int:
+        """intermediate_size (shape scalar, I64)."""
+        return self.member.attribute_int(String("F"))
 
-    def E(self) raises -> Float64:
-        """num_experts (shape scalar, F64)."""
-        return self.member.attribute_float(String("E"))
+    def E(self) raises -> Int:
+        """num_experts (shape scalar, I64)."""
+        return self.member.attribute_int(String("E"))
 
-    def k(self) raises -> Float64:
-        """top_k (shape scalar, F64)."""
-        return self.member.attribute_float(String("k"))
+    def k(self) raises -> Int:
+        """top_k (shape scalar, I64)."""
+        return self.member.attribute_int(String("k"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted MoEBlock of the same parameters."""
@@ -29044,17 +29176,17 @@ struct Embedding(Movable):
         """The table (shape [v,d], F32)."""
         return self.member.attribute_f32(String("weight"))
 
-    def num_embeddings(self) raises -> Float64:
-        """Number of rows V (shape scalar, F64)."""
-        return self.member.attribute_float(String("num_embeddings"))
+    def num_embeddings(self) raises -> Int:
+        """Number of rows V (shape scalar, I64)."""
+        return self.member.attribute_int(String("num_embeddings"))
 
-    def embedding_dim(self) raises -> Float64:
-        """Row width d (shape scalar, F64)."""
-        return self.member.attribute_float(String("embedding_dim"))
+    def embedding_dim(self) raises -> Int:
+        """Row width d (shape scalar, I64)."""
+        return self.member.attribute_int(String("embedding_dim"))
 
-    def padding_idx(self) raises -> Float64:
-        """The padding row (normalized to [0, V)); -1 for None (shape scalar, F64)."""
-        return self.member.attribute_float(String("padding_idx"))
+    def padding_idx(self) raises -> Int:
+        """The padding row, normalized to [0, V); None when no padding row is set (shape scalar, I64)."""
+        return self.member.attribute_int(String("padding_idx"))
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
@@ -29488,6 +29620,10 @@ struct LayerNorm(Movable):
 
     def forward(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`forward`: X -> F32[n,d]."""
+        return query_float32(self.member, MEMBER_OP_TRANSFORM, 0, x, rows, cols)
+
+    def __call__(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`__call__`: X -> F32[n,d]."""
         return query_float32(self.member, MEMBER_OP_TRANSFORM, 0, x, rows, cols)
 
     def backward(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
@@ -34508,10 +34644,6 @@ struct Sequential(Movable):
     def optimizer_w_(self) raises -> List[Float32]:
         """The momentum buffer of centered 'rmsprop'; empty for every other optimizer (Python: None) (shape [p], F32)."""
         return self.member.attribute_f32(String("optimizer_w_"))
-
-    def classes_(self) raises -> List[Float64]:
-        """Sorted class labels (cross_entropy, nll, bce_with_logits and multi_margin only) (shape [c], F64)."""
-        return self.member.attribute_f64(String("classes_"))
 
     def fit_loop_(self) raises -> List[Float64]:
         """The epochs the last fit ran and the milliseconds of its epoch loop (shape [2], F64)."""
@@ -39808,6 +39940,363 @@ struct ImportedProgram(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 2020, keys, values, arrays_, flags_, words_)
 
+    def inspect(mut self, *, optimize: Optional[Bool] = None) raises -> NamedOutputs:
+        """`inspect` (the Python method inspect): a typed core admission. Outputs: report (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if optimize:
+            keys.append(String("optimize"))
+            values.append(named_bool(optimize.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2001, keys, values, arrays_, flags_, words_)
+
+    def profile(mut self, arrays: List[MemberMatrix], *, dynamic_shapes: Optional[Bool] = None, optimize: Optional[Bool] = None) raises -> NamedOutputs:
+        """`profile` (the Python method profile): a typed core admission. Outputs: outputs (data), profile (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
+        if dynamic_shapes:
+            keys.append(String("dynamic_shapes"))
+            values.append(named_bool(dynamic_shapes.value()))
+        if optimize:
+            keys.append(String("optimize"))
+            values.append(named_bool(optimize.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2002, keys, values, arrays_, flags_, words_)
+
+    def run_if(mut self, arrays: List[MemberMatrix], *, optimize: Optional[Bool] = None) raises -> NamedOutputs:
+        """`run_if` (the Python method run_if): a typed core admission. Outputs: outputs (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
+        if optimize:
+            keys.append(String("optimize"))
+            values.append(named_bool(optimize.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2003, keys, values, arrays_, flags_, words_)
+
+    def run_dynamic(mut self, arrays: List[MemberMatrix], *, optimize: Optional[Bool] = None, profile: Optional[Bool] = None) raises -> NamedOutputs:
+        """`run_dynamic` (the Python method run_dynamic): a typed core admission. Outputs: outputs (data), profile (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
+        if optimize:
+            keys.append(String("optimize"))
+            values.append(named_bool(optimize.value()))
+        if profile:
+            keys.append(String("profile"))
+            values.append(named_bool(profile.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2004, keys, values, arrays_, flags_, words_)
+
+    def vjp_if(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, parameters: Optional[List[Int64]] = None) raises -> NamedOutputs:
+        """`vjp_if` (the Python method vjp_if): a typed core admission. Outputs: outputs (data), input_gradients (data), parameter_gradients (data), iterations (int), stopped (int); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
+        if parameters:
+            keys.append(String("parameters"))
+            values.append(named_tensors(parameters.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
+        flags_.append(False)
+        flags_.append(True)
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2005, keys, values, arrays_, flags_, words_)
+
+    def vjp_while(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, max_iterations: Optional[Int] = None, parameters: Optional[List[Int64]] = None) raises -> NamedOutputs:
+        """`vjp_while` (the Python method vjp_while): a typed core admission. Outputs: outputs (data), input_gradients (data), parameter_gradients (data), iterations (int), stopped (int); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
+        if max_iterations:
+            keys.append(String("max_iterations"))
+            values.append(named_int(max_iterations.value()))
+        if parameters:
+            keys.append(String("parameters"))
+            values.append(named_tensors(parameters.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
+        flags_.append(False)
+        flags_.append(True)
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2006, keys, values, arrays_, flags_, words_)
+
+    def while_loop(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, max_iterations: Optional[Int] = None, optimize: Optional[Bool] = None, check_every: Optional[Int] = None, iteration: Optional[Bool] = None) raises -> NamedOutputs:
+        """`while_loop` (the Python method while_loop): a typed core admission. Outputs: outputs (data), iterations (int), stopped (int); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
+        if max_iterations:
+            keys.append(String("max_iterations"))
+            values.append(named_int(max_iterations.value()))
+        if optimize:
+            keys.append(String("optimize"))
+            values.append(named_bool(optimize.value()))
+        if check_every:
+            keys.append(String("check_every"))
+            values.append(named_int(check_every.value()))
+        if iteration:
+            keys.append(String("iteration"))
+            values.append(named_bool(iteration.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(True)
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2007, keys, values, arrays_, flags_, words_)
+
+    def decode(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, n: Optional[Int] = None, state: Optional[List[Int64]] = None, unroll: Optional[Int] = None, iteration: Optional[Bool] = None) raises -> NamedOutputs:
+        """`decode` (the Python method decode): a typed core admission. Outputs: outputs (data), tokens (data), iterations (int); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
+        if n:
+            keys.append(String("n"))
+            values.append(named_int(n.value()))
+        if state:
+            keys.append(String("state"))
+            values.append(named_tensors(state.value()))
+        if unroll:
+            keys.append(String("unroll"))
+            values.append(named_int(unroll.value()))
+        if iteration:
+            keys.append(String("iteration"))
+            values.append(named_bool(iteration.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2008, keys, values, arrays_, flags_, words_)
+
+    def fit(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, optimizer: Optional[Int] = None, parameters: Optional[Int] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Optional[Int] = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, steps: Optional[Int] = None, schedule: Optional[Value] = None, validation: Optional[Int] = None, check_val_every_n_epoch: Optional[Int] = None, targets: Optional[Bool] = None, checkpoint_every: Optional[Int] = None, checkpoint_path: Optional[String] = None) raises -> NamedOutputs:
+        """`fit` (the Python method fit): a typed core admission. Outputs: self (self), loss_curve_ (data), n_iter_ (int); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
+        if optimizer:
+            keys.append(String("optimizer"))
+            values.append(named_int(optimizer.value()))
+        if parameters:
+            keys.append(String("parameters"))
+            values.append(named_int(parameters.value()))
+        if loss:
+            keys.append(String("loss"))
+            values.append(named_text(loss.value()))
+        if epochs:
+            keys.append(String("epochs"))
+            values.append(named_int(epochs.value()))
+        if batch_size:
+            keys.append(String("batch_size"))
+            values.append(named_int(batch_size.value()))
+        if shuffle:
+            keys.append(String("shuffle"))
+            values.append(named_bool(shuffle.value()))
+        if seed:
+            keys.append(String("seed"))
+            values.append(named_int(seed.value()))
+        if huber_delta:
+            keys.append(String("huber_delta"))
+            values.append(named_float(huber_delta.value()))
+        if tol:
+            keys.append(String("tol"))
+            values.append(named_float(tol.value()))
+        if n_iter_no_change:
+            keys.append(String("n_iter_no_change"))
+            values.append(named_int(n_iter_no_change.value()))
+        if steps:
+            keys.append(String("steps"))
+            values.append(named_int(steps.value()))
+        if schedule:
+            keys.append(String("schedule"))
+            values.append(schedule.value().named())
+        if validation:
+            keys.append(String("validation"))
+            values.append(named_int(validation.value()))
+        if check_val_every_n_epoch:
+            keys.append(String("check_val_every_n_epoch"))
+            values.append(named_int(check_val_every_n_epoch.value()))
+        if targets:
+            keys.append(String("targets"))
+            values.append(named_bool(targets.value()))
+        if checkpoint_every:
+            keys.append(String("checkpoint_every"))
+            values.append(named_int(checkpoint_every.value()))
+        if checkpoint_path:
+            keys.append(String("checkpoint_path"))
+            values.append(named_text(checkpoint_path.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2009, keys, values, arrays_, flags_, words_)
+
+    def fit_if(mut self, mut words_: List[Int64], arrays: List[MemberMatrix], *, optimizer: Optional[Int] = None, parameters: Optional[Int] = None, loss: Optional[String] = None, epochs: Optional[Int] = None, batch_size: Optional[Int] = None, shuffle: Optional[Bool] = None, seed: Optional[Int] = None, huber_delta: Optional[Float64] = None, tol: Optional[Float64] = None, n_iter_no_change: Optional[Int] = None, targets: Optional[Bool] = None) raises -> NamedOutputs:
+        """`fit_if` (the Python method fit_if): a typed core admission. Outputs: self (self), loss_curve_ (data), n_iter_ (int); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
+            arrays_.append(arrays[k_])
+        if optimizer:
+            keys.append(String("optimizer"))
+            values.append(named_int(optimizer.value()))
+        if parameters:
+            keys.append(String("parameters"))
+            values.append(named_int(parameters.value()))
+        if loss:
+            keys.append(String("loss"))
+            values.append(named_text(loss.value()))
+        if epochs:
+            keys.append(String("epochs"))
+            values.append(named_int(epochs.value()))
+        if batch_size:
+            keys.append(String("batch_size"))
+            values.append(named_int(batch_size.value()))
+        if shuffle:
+            keys.append(String("shuffle"))
+            values.append(named_bool(shuffle.value()))
+        if seed:
+            keys.append(String("seed"))
+            values.append(named_int(seed.value()))
+        if huber_delta:
+            keys.append(String("huber_delta"))
+            values.append(named_float(huber_delta.value()))
+        if tol:
+            keys.append(String("tol"))
+            values.append(named_float(tol.value()))
+        if n_iter_no_change:
+            keys.append(String("n_iter_no_change"))
+            values.append(named_int(n_iter_no_change.value()))
+        if targets:
+            keys.append(String("targets"))
+            values.append(named_bool(targets.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2010, keys, values, arrays_, flags_, words_)
+
+    def partition(mut self, *, stages: Optional[Int] = None, tensor_shards: Optional[Int] = None, microbatches: Optional[Int] = None, optimizer: Optional[Int] = None, seed: Optional[Int] = None) raises -> Member:
+        """`partition` (the Python method partition): a typed core admission answering a NEW PartitionedProgram as a Member this caller owns (`PartitionedProgram(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if stages:
+            keys.append(String("stages"))
+            values.append(named_int(stages.value()))
+        if tensor_shards:
+            keys.append(String("tensor_shards"))
+            values.append(named_int(tensor_shards.value()))
+        if microbatches:
+            keys.append(String("microbatches"))
+            values.append(named_int(microbatches.value()))
+        if optimizer:
+            keys.append(String("optimizer"))
+            values.append(named_int(optimizer.value()))
+        if seed:
+            keys.append(String("seed"))
+            values.append(named_int(seed.value()))
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 2015, keys, values, arrays_, String("PartitionedProgram"))
+
+    def distribute(mut self, *, logical_shards: Optional[Int] = None, optimizer: Optional[Int] = None, seed: Optional[Int] = None) raises -> Member:
+        """`distribute` (the Python method distribute): a typed core admission answering a NEW DistributedProgram as a Member this caller owns (`DistributedProgram(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if logical_shards:
+            keys.append(String("logical_shards"))
+            values.append(named_int(logical_shards.value()))
+        if optimizer:
+            keys.append(String("optimizer"))
+            values.append(named_int(optimizer.value()))
+        if seed:
+            keys.append(String("seed"))
+            values.append(named_int(seed.value()))
+        return self.member.call_admit_state(MEMBER_OP_PREDICT, 2016, keys, values, arrays_, String("DistributedProgram"))
+
+    def save_control(mut self, mut words_: List[Int64], *, path: Optional[String] = None, max_iterations: Optional[Int] = None, optimizer: Optional[Int] = None, seed: Optional[Int] = None) raises -> NamedOutputs:
+        """`save_control` (the Python method save_control): a typed core admission. Outputs: bytes (int); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if path:
+            keys.append(String("path"))
+            values.append(named_text(path.value()))
+        if max_iterations:
+            keys.append(String("max_iterations"))
+            values.append(named_int(max_iterations.value()))
+        if optimizer:
+            keys.append(String("optimizer"))
+            values.append(named_int(optimizer.value()))
+        if seed:
+            keys.append(String("seed"))
+            values.append(named_int(seed.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2011, keys, values, arrays_, flags_, words_)
+
+    def save_training(mut self, mut words_: List[Int64], *, path: Optional[String] = None, optimizer: Optional[Int] = None) raises -> NamedOutputs:
+        """`save_training` (the Python method save_training): a typed core admission. Outputs: bytes (int); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if path:
+            keys.append(String("path"))
+            values.append(named_text(path.value()))
+        if optimizer:
+            keys.append(String("optimizer"))
+            values.append(named_int(optimizer.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2012, keys, values, arrays_, flags_, words_)
+
+    def _describe(mut self) raises -> NamedOutputs:
+        """`_describe` (the Python method describe): a typed core admission. Outputs: info (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2021, keys, values, arrays_, flags_, words_)
+
+    def loss_curve_(self) raises -> List[Float64]:
+        """The per-epoch losses of the last fit (shape [n], F64)."""
+        return self.member.attribute_f64(String("loss_curve_"))
+
+    def n_iter_(self) raises -> Int:
+        """The epochs the last fit ran (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted ImportedProgram of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -40631,7 +41120,7 @@ struct ReferenceShardedNeighbors(Movable):
         return self.member.call_result(MEMBER_OP_PREDICT, 1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
 
     def last_shards_(self) raises -> List[Float64]:
-        """One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, device (shape [m,5], I64)."""
+        """One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device (shape [m,6], I64)."""
         return self.member.attribute_as_f64(String("last_shards_"))
 
     def clone(self) raises -> Self:
@@ -40693,9 +41182,25 @@ struct DistributedIVFIndex(Movable):
         var values = List[SchemaValue]()
         return self.member.call_result(MEMBER_OP_PREDICT, 5, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
 
-    def n_candidates_(self) raises -> List[Float64]:
-        """Candidates scanned per query row by the last search (every device's part together) (shape [n], I32)."""
-        return self.member.attribute_as_f64(String("n_candidates_"))
+    def n_candidates_(self) raises -> List[Optional[Int]]:
+        """Candidates scanned per query row by the last search (every device's part together): an entry may be None (Python's None); an empty list is None."""
+        return self.member.attribute_optional(String("n_candidates_"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features of the index (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def n_neighbors(self) raises -> Int:
+        """Neighbors returned per query row (the index's n_neighbors) (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_neighbors"))
+
+    def metric_code_(self) raises -> Int:
+        """The metric the index was built under: 0 for 'sqeuclidean', 1 for 'euclidean' (shape scalar, I64)."""
+        return self.member.attribute_int(String("metric_code_"))
+
+    def devices(self) raises -> List[Float64]:
+        """The device indices the stored rows are split over (shape [d], I64)."""
+        return self.member.attribute_as_f64(String("devices"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted DistributedIVFIndex of the same parameters."""
@@ -40824,9 +41329,9 @@ struct PLSRegression(Movable):
         """Scores of the training Y (shape [n,c], F32)."""
         return self.member.attribute_f32(String("y_scores_"))
 
-    def n_iter_(self) raises -> List[Float32]:
-        """NIPALS iterations for each component (shape [c], F32)."""
-        return self.member.attribute_f32(String("n_iter_"))
+    def n_iter_(self) raises -> List[Float64]:
+        """NIPALS iterations for each component (shape [c], I64)."""
+        return self.member.attribute_as_f64(String("n_iter_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
@@ -40953,9 +41458,9 @@ struct PLSCanonical(Movable):
         """The projection matrix of Y (shape [t,c], F32)."""
         return self.member.attribute_f32(String("y_rotations_"))
 
-    def n_iter_(self) raises -> List[Float32]:
-        """NIPALS iterations for each component (shape [c], F32)."""
-        return self.member.attribute_f32(String("n_iter_"))
+    def n_iter_(self) raises -> List[Float64]:
+        """NIPALS iterations for each component (shape [c], I64)."""
+        return self.member.attribute_as_f64(String("n_iter_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
@@ -41080,9 +41585,9 @@ struct CCA(Movable):
         """The projection matrix of Y (shape [t,c], F32)."""
         return self.member.attribute_f32(String("y_rotations_"))
 
-    def n_iter_(self) raises -> List[Float32]:
-        """NIPALS iterations for each component (shape [c], F32)."""
-        return self.member.attribute_f32(String("n_iter_"))
+    def n_iter_(self) raises -> List[Float64]:
+        """NIPALS iterations for each component (shape [c], I64)."""
+        return self.member.attribute_as_f64(String("n_iter_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
@@ -42372,7 +42877,7 @@ struct TargetEncoder(Movable):
 
     var member: Member
 
-    def __init__(out self, categories: String = "auto", target_type: String = "auto", smooth: Optional[Value] = None, cv: Int = 5, shuffle: Bool = True, random_state: Optional[Int] = None, device: Optional[String] = None) raises:
+    def __init__(out self, categories: String = "auto", target_type: String = "auto", smooth: Optional[Value] = None, cv: Optional[Int] = 5, shuffle: Bool = True, random_state: Optional[Int] = None, device: Optional[String] = None) raises:
         """Encode numeric categorical features by the target mean of each category (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: smooth='auto'; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -42384,7 +42889,7 @@ struct TargetEncoder(Movable):
             keys.append(String("smooth"))
             values.append(smooth.value().named())
         keys.append(String("cv"))
-        values.append(named_int(cv))
+        values.append(named_opt_int(cv))
         keys.append(String("shuffle"))
         values.append(named_bool(shuffle))
         keys.append(String("random_state"))
@@ -43276,7 +43781,7 @@ struct LabelBinarizer(Movable):
         return self.member.attribute_as_f64(String("classes_"))
 
     def y_type_(self) raises -> String:
-        """``'binary'`` for at most two classes, else ``'multiclass'`` (UTF-8 text)."""
+        """``'binary'`` for at most two classes, ``'multiclass'`` for more, ``'multilabel-indicator'`` for a 2-D indicator y (UTF-8 text)."""
         return self.member.attribute_text(String("y_type_"))
 
     def clone(self) raises -> Self:
@@ -44139,9 +44644,9 @@ struct MinMaxScaler(Movable):
         """Number of features seen during `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def n_samples_seen_(self) raises -> Float64:
-        """Number of rows processed (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_samples_seen_"))
+    def n_samples_seen_(self) raises -> Int:
+        """Number of rows processed (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_samples_seen_"))
 
     def data_min_(self) raises -> List[Float32]:
         """Per-feature minimum seen (shape [d], F32)."""
@@ -45287,13 +45792,13 @@ struct LSTMRegressor(Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 3, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def n_iter_(self) raises -> Float64:
-        """Number of optimizer steps taken (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """Number of optimizer steps taken (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
-    def n_timesteps_(self) raises -> Float64:
-        """Sequence length seen in `fit` (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_timesteps_"))
+    def n_timesteps_(self) raises -> Int:
+        """Sequence length seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_timesteps_"))
 
     def params_(self) raises -> List[Float32]:
         """All parameters as one flat float32 array (shape [p], F32)."""
@@ -45433,13 +45938,13 @@ struct LSTMClassifier(Movable):
         """Sorted class labels (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
-    def n_iter_(self) raises -> Float64:
-        """Number of optimizer steps taken (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """Number of optimizer steps taken (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
-    def n_timesteps_(self) raises -> Float64:
-        """Sequence length seen in `fit` (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_timesteps_"))
+    def n_timesteps_(self) raises -> Int:
+        """Sequence length seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_timesteps_"))
 
     def params_(self) raises -> List[Float32]:
         """All parameters as one flat float32 array (shape [p], F32)."""
@@ -45575,13 +46080,13 @@ struct GRURegressor(Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 3, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def n_iter_(self) raises -> Float64:
-        """Number of optimizer steps taken (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """Number of optimizer steps taken (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
-    def n_timesteps_(self) raises -> Float64:
-        """Sequence length seen in `fit` (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_timesteps_"))
+    def n_timesteps_(self) raises -> Int:
+        """Sequence length seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_timesteps_"))
 
     def params_(self) raises -> List[Float32]:
         """All parameters as one flat float32 array (shape [p], F32)."""
@@ -45721,13 +46226,13 @@ struct GRUClassifier(Movable):
         """Sorted class labels (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
-    def n_iter_(self) raises -> Float64:
-        """Number of optimizer steps taken (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """Number of optimizer steps taken (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
-    def n_timesteps_(self) raises -> Float64:
-        """Sequence length seen in `fit` (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_timesteps_"))
+    def n_timesteps_(self) raises -> Int:
+        """Sequence length seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_timesteps_"))
 
     def params_(self) raises -> List[Float32]:
         """All parameters as one flat float32 array (shape [p], F32)."""
@@ -45863,13 +46368,13 @@ struct RNNRegressor(Movable):
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_PREDICT, 3, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def n_iter_(self) raises -> Float64:
-        """Number of optimizer steps taken (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """Number of optimizer steps taken (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
-    def n_timesteps_(self) raises -> Float64:
-        """Sequence length seen in `fit` (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_timesteps_"))
+    def n_timesteps_(self) raises -> Int:
+        """Sequence length seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_timesteps_"))
 
     def params_(self) raises -> List[Float32]:
         """All parameters as one flat float32 array (shape [p], F32)."""
@@ -46009,13 +46514,13 @@ struct RNNClassifier(Movable):
         """Sorted class labels (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
-    def n_iter_(self) raises -> Float64:
-        """Number of optimizer steps taken (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """Number of optimizer steps taken (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
-    def n_timesteps_(self) raises -> Float64:
-        """Sequence length seen in `fit` (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_timesteps_"))
+    def n_timesteps_(self) raises -> Int:
+        """Sequence length seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_timesteps_"))
 
     def params_(self) raises -> List[Float32]:
         """All parameters as one flat float32 array (shape [p], F32)."""
@@ -46205,9 +46710,9 @@ struct SGDClassifier(Movable):
         """Intercepts, one per row of `coef_` (shape [t], F32)."""
         return self.member.attribute_f32(String("intercept_"))
 
-    def n_iter_(self) raises -> Float64:
-        """The number of epochs run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """The number of epochs run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def t_(self) raises -> Float64:
         """The number of weight updates performed (shape scalar, F64)."""
@@ -46345,9 +46850,9 @@ struct SGDRegressor(Movable):
         """The fitted intercept (shape [1], F32)."""
         return self.member.attribute_f32(String("intercept_"))
 
-    def n_iter_(self) raises -> Float64:
-        """The number of epochs run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """The number of epochs run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def t_(self) raises -> Float64:
         """The number of weight updates performed (shape scalar, F64)."""
@@ -46508,9 +47013,9 @@ struct Perceptron(Movable):
         """Intercepts, one per row of `coef_` (shape [t], F32)."""
         return self.member.attribute_f32(String("intercept_"))
 
-    def n_iter_(self) raises -> Float64:
-        """The number of epochs run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """The number of epochs run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def t_(self) raises -> Float64:
         """The number of weight updates performed (shape scalar, F64)."""
@@ -46666,9 +47171,9 @@ struct PassiveAggressiveClassifier(Movable):
         """Intercepts, one per row of `coef_` (shape [t], F32)."""
         return self.member.attribute_f32(String("intercept_"))
 
-    def n_iter_(self) raises -> Float64:
-        """The number of epochs run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """The number of epochs run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def t_(self) raises -> Float64:
         """The number of weight updates performed (shape scalar, F64)."""
@@ -46794,9 +47299,9 @@ struct PassiveAggressiveRegressor(Movable):
         """The fitted intercept (shape [1], F32)."""
         return self.member.attribute_f32(String("intercept_"))
 
-    def n_iter_(self) raises -> Float64:
-        """The number of epochs run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """The number of epochs run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def t_(self) raises -> Float64:
         """The number of weight updates performed (shape scalar, F64)."""
@@ -46916,9 +47421,9 @@ struct SGDOneClassSVM(Movable):
         """The offset of the decision function (shape [1], F32)."""
         return self.member.attribute_f32(String("offset_"))
 
-    def n_iter_(self) raises -> Float64:
-        """The number of epochs run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """The number of epochs run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def t_(self) raises -> Float64:
         """The number of weight updates performed (shape scalar, F64)."""
@@ -47316,7 +47821,7 @@ struct SpectralEmbedding(Movable):
         return self.member.attribute_f32(String("embedding_"))
 
     def affinity_matrix_(self) raises -> List[Float32]:
-        """The dense affinity matrix built for affinity='rbf' (shape [n,n], F32)."""
+        """The dense affinity matrix built for affinity='rbf' and 'precomputed_nearest_neighbors' (shape [n,n], F32)."""
         return self.member.attribute_f32(String("affinity_matrix_"))
 
     def n_neighbors_(self) raises -> Int:
@@ -47961,6 +48466,56 @@ struct PredefinedSplit(Movable):
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted PredefinedSplit of the same parameters."""
+        return Self(wrapped=self.member.clone())
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    def training_digest(self) raises -> String:
+        """The training digest (64 lowercase hex digits over the training records)."""
+        return self.member.training_digest()
+
+    def numeric_mode_used(self) -> String:
+        """Python's numeric_mode_used(): "identical" or "fast"."""
+        return member_used_mode_name(self.member.used()[2])
+
+    def vendor_used(self) raises -> String:
+        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
+        return member_used_vendor_name(self.member.used()[1])
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct _IterableCV(Movable):
+    """Cross-validator over precomputed (train, test) index pairs, as check_cv wraps a list or tuple of pairs"""
+
+    var member: Member
+
+    def __init__(out self, *, device: Optional[String] = None) raises:
+        """Cross-validator over precomputed (train, test) index pairs, as check_cv wraps a list or tuple of pairs (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        self.member = Member(String("_IterableCV"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named _IterableCV (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def clone(self) raises -> Self:
+        """scikit-learn's clone: a new unfitted _IterableCV of the same parameters."""
         return Self(wrapped=self.member.clone())
 
     def digest(self) raises -> String:
@@ -51330,9 +51885,9 @@ struct TSNE(Movable):
         """The learning rate used, after resolving 'auto' (shape scalar, F64)."""
         return self.member.attribute_float(String("learning_rate_"))
 
-    def n_iter_(self) raises -> Float64:
-        """Number of iterations run (always `max_iter`) (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """Number of iterations run (always `max_iter`) (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def fit_loop_(self) raises -> List[Float64]:
         """The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last (shape [2], F64)."""
@@ -51509,7 +52064,7 @@ struct MiniBatchKMeans(Movable):
         return self.member.attribute_int(String("n_steps_"))
 
     def n_iter_(self) raises -> Int:
-        """Number of passes over the data (shape scalar, I64)."""
+        """Number of passes over the data (set by fit) (shape scalar, I64)."""
         return self.member.attribute_int(String("n_iter_"))
 
     def fit_loop_(self) raises -> List[Float64]:
@@ -52719,21 +53274,21 @@ struct IncrementalPCA(Movable):
         """Fraction of total variance explained by each component (shape [c], F32)."""
         return self.member.attribute_f32(String("explained_variance_ratio_"))
 
-    def n_components_(self) raises -> Float64:
-        """Number of components kept (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_components_"))
+    def n_components_(self) raises -> Int:
+        """Number of components kept (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_components_"))
 
-    def n_samples_seen_(self) raises -> Float64:
-        """Number of rows processed (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_samples_seen_"))
+    def n_samples_seen_(self) raises -> Int:
+        """Number of rows processed (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_samples_seen_"))
 
     def noise_variance_(self) raises -> Float64:
         """Estimated noise variance (shape scalar, F64)."""
         return self.member.attribute_float(String("noise_variance_"))
 
-    def batch_size_(self) raises -> Float64:
-        """Rows per batch used by `fit` (shape scalar, F64)."""
-        return self.member.attribute_float(String("batch_size_"))
+    def batch_size_(self) raises -> Int:
+        """Rows per batch used by `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("batch_size_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
@@ -52858,13 +53413,13 @@ struct NMF(Movable):
         """The factorization matrix H (shape [c,d], F32)."""
         return self.member.attribute_f32(String("components_"))
 
-    def n_components_(self) raises -> Float64:
-        """Number of components (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_components_"))
+    def n_components_(self) raises -> Int:
+        """Number of components (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_components_"))
 
-    def n_iter_(self) raises -> Float64:
-        """Number of iterations run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """Number of iterations run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def reconstruction_err_(self) raises -> Float64:
         """The beta divergence between X and W @ H (shape scalar, F64)."""
@@ -52975,9 +53530,9 @@ struct GaussianRandomProjection(Movable):
         """Pseudo-inverse of the components (with `compute_inverse_components`) (shape [d,c], F32)."""
         return self.member.attribute_f32(String("inverse_components_"))
 
-    def n_components_(self) raises -> Float64:
-        """Target dimension (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_components_"))
+    def n_components_(self) raises -> Int:
+        """Target dimension (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_components_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
@@ -53085,9 +53640,9 @@ struct SparseRandomProjection(Movable):
         """Pseudo-inverse of the components (with `compute_inverse_components`) (shape [d,c], F32)."""
         return self.member.attribute_f32(String("inverse_components_"))
 
-    def n_components_(self) raises -> Float64:
-        """Target dimension (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_components_"))
+    def n_components_(self) raises -> Int:
+        """Target dimension (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_components_"))
 
     def density_(self) raises -> Float64:
         """The density used (shape scalar, F64)."""
@@ -53216,9 +53771,9 @@ struct FastICA(Movable):
         """Per-feature mean (whitening only) (shape [d], F32)."""
         return self.member.attribute_f32(String("mean_"))
 
-    def n_iter_(self) raises -> Float64:
-        """Number of iterations run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """Number of iterations run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def fit_loop_(self) raises -> List[Float64]:
         """The iterations the last fit ran and the milliseconds its iteration loop took (shape [2], F64)."""
@@ -53266,8 +53821,8 @@ struct FactorAnalysis(Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Optional[Int] = None, *, tol: Float64 = 0.01, copy: Bool = True, max_iter: Int = 1000, noise_variance_init: Optional[List[Float64]] = None, noise_variance_init_cols: Int = 0, svd_method: String = "randomized", iterated_power: Int = 3, rotation: Optional[String] = None, random_state: Optional[Int] = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Factor analysis: a linear Gaussian latent variable model (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: noise_variance_init=None)."""
+    def __init__(out self, n_components: Optional[Int] = None, *, tol: Float64 = 0.01, copy: Bool = True, max_iter: Int = 1000, svd_method: String = "randomized", iterated_power: Int = 3, rotation: Optional[String] = None, random_state: Optional[Int] = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Factor analysis: a linear Gaussian latent variable model (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         keys.append(String("n_components"))
@@ -53278,9 +53833,6 @@ struct FactorAnalysis(Movable):
         values.append(named_bool(copy))
         keys.append(String("max_iter"))
         values.append(named_int(max_iter))
-        if noise_variance_init:
-            keys.append(String("noise_variance_init"))
-            values.append(named_array(noise_variance_init.value(), noise_variance_init_cols))
         keys.append(String("svd_method"))
         values.append(named_text(svd_method))
         keys.append(String("iterated_power"))
@@ -53355,9 +53907,9 @@ struct FactorAnalysis(Movable):
         """Per-feature mean (shape [d], F32)."""
         return self.member.attribute_f32(String("mean_"))
 
-    def n_iter_(self) raises -> Float64:
-        """Number of EM iterations run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """Number of EM iterations run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def loglike_(self) raises -> List[Float64]:
         """The log-likelihood at each EM iteration (shape [k], F64)."""
@@ -53495,9 +54047,9 @@ struct DictionaryLearning(Movable):
         """Objective value at each iteration (a list) (shape [k], F64)."""
         return self.member.attribute_f64(String("error_"))
 
-    def n_iter_(self) raises -> Float64:
-        """Number of iterations run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """Number of iterations run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
@@ -53626,13 +54178,13 @@ struct MiniBatchDictionaryLearning(Movable):
         """The dictionary atoms (shape [c,d], F32)."""
         return self.member.attribute_f32(String("components_"))
 
-    def n_iter_(self) raises -> Float64:
-        """Number of passes over the data (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """Number of passes over the data (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
-    def n_steps_(self) raises -> Float64:
-        """Number of mini-batches processed (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_steps_"))
+    def n_steps_(self) raises -> Int:
+        """Number of mini-batches processed (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_steps_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
@@ -53738,9 +54290,9 @@ struct SparseCoder(Movable):
         """The dictionary atoms (the `dictionary` as float32) (shape [c,d], F32)."""
         return self.member.attribute_f32(String("components_"))
 
-    def n_components_(self) raises -> Float64:
-        """Number of dictionary atoms (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_components_"))
+    def n_components_(self) raises -> Int:
+        """Number of dictionary atoms (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_components_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features of the dictionary (shape scalar, I64)."""
@@ -53858,13 +54410,13 @@ struct SparsePCA(Movable):
         """Per-feature mean of the training data (shape [d], F32)."""
         return self.member.attribute_f32(String("mean_"))
 
-    def n_components_(self) raises -> Float64:
-        """Number of components (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_components_"))
+    def n_components_(self) raises -> Int:
+        """Number of components (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_components_"))
 
-    def n_iter_(self) raises -> Float64:
-        """Number of iterations run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """Number of iterations run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def error_(self) raises -> List[Float64]:
         """Objective value at each iteration (a list) (shape [k], F64)."""
@@ -53986,13 +54538,13 @@ struct MiniBatchSparsePCA(Movable):
         """Per-feature mean of the training data (shape [d], F32)."""
         return self.member.attribute_f32(String("mean_"))
 
-    def n_components_(self) raises -> Float64:
-        """Number of components (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_components_"))
+    def n_components_(self) raises -> Int:
+        """Number of components (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_components_"))
 
-    def n_iter_(self) raises -> Float64:
-        """Number of passes over the data (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """Number of passes over the data (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
@@ -54379,13 +54931,13 @@ struct LatentDirichletAllocation(Movable):
         """Exponential of the expected log topic-word distribution (shape [c,d], F32)."""
         return self.member.attribute_f32(String("exp_dirichlet_component_"))
 
-    def n_iter_(self) raises -> Float64:
-        """Number of passes over the data (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """Number of passes over the data (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
-    def n_batch_iter_(self) raises -> Float64:
-        """Number of EM steps (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_batch_iter_"))
+    def n_batch_iter_(self) raises -> Int:
+        """Number of EM steps (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_batch_iter_"))
 
     def bound_(self) raises -> Float64:
         """The final perplexity score on the training set (shape scalar, F64)."""
@@ -54518,9 +55070,9 @@ struct Isomap(Movable):
         """Geodesic distances between the training rows (shape [n,n], F32)."""
         return self.member.attribute_f32(String("dist_matrix_"))
 
-    def n_connected_components_(self) raises -> Float64:
-        """Connected components of the neighborhood graph (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_connected_components_"))
+    def n_connected_components_(self) raises -> Int:
+        """Connected components of the neighborhood graph (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_connected_components_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
@@ -54744,9 +55296,9 @@ struct MDS(Movable):
         """Final value of the stress (shape scalar, F64)."""
         return self.member.attribute_float(String("stress_"))
 
-    def n_iter_(self) raises -> Float64:
-        """Number of iterations of the best start (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """Number of iterations of the best start (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
@@ -55056,9 +55608,9 @@ struct PoissonRegressor(Movable):
         """The fitted intercept (shape scalar, F64)."""
         return self.member.attribute_float(String("intercept_"))
 
-    def n_iter_(self) raises -> Float64:
-        """The number of solver iterations run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """The number of solver iterations run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
@@ -55154,9 +55706,9 @@ struct GammaRegressor(Movable):
         """The fitted intercept (shape scalar, F64)."""
         return self.member.attribute_float(String("intercept_"))
 
-    def n_iter_(self) raises -> Float64:
-        """The number of solver iterations run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """The number of solver iterations run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
@@ -55256,9 +55808,9 @@ struct TweedieRegressor(Movable):
         """The fitted intercept (shape scalar, F64)."""
         return self.member.attribute_float(String("intercept_"))
 
-    def n_iter_(self) raises -> Float64:
-        """The number of solver iterations run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """The number of solver iterations run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
@@ -55356,12 +55908,12 @@ struct HuberRegressor(Movable):
         """The fitted scale of the residuals (shape scalar, F64)."""
         return self.member.attribute_float(String("scale_"))
 
-    def n_iter_(self) raises -> Float64:
-        """The number of iterations run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """The number of iterations run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def outliers_(self) raises -> List[Float64]:
-        """1 for a training row flagged as an outlier, else 0 (shape [n], I32)."""
+        """True for a training row flagged as an outlier (shape [n], BOOL)."""
         return self.member.attribute_as_f64(String("outliers_"))
 
     def n_features_in_(self) raises -> Int:
@@ -55482,9 +56034,9 @@ struct BayesianRidge(Movable):
         """The estimated weight precision (shape scalar, F64)."""
         return self.member.attribute_float(String("lambda_"))
 
-    def n_iter_(self) raises -> Float64:
-        """The number of iterations run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """The number of iterations run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
@@ -55600,9 +56152,9 @@ struct ARDRegression(Movable):
         """The estimated noise precision (shape scalar, F64)."""
         return self.member.attribute_float(String("alpha_"))
 
-    def n_iter_(self) raises -> Float64:
-        """The number of iterations run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """The number of iterations run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
@@ -55715,9 +56267,9 @@ struct Lars(Movable):
         """The fitted intercept (shape scalar, F64)."""
         return self.member.attribute_float(String("intercept_"))
 
-    def n_iter_(self) raises -> Float64:
-        """The number of path steps run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """The number of path steps run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def alpha_(self) raises -> Float64:
         """The last maximum correlation of the path (shape scalar, F64)."""
@@ -55826,9 +56378,9 @@ struct LassoLars(Movable):
         """The fitted intercept (shape scalar, F64)."""
         return self.member.attribute_float(String("intercept_"))
 
-    def n_iter_(self) raises -> Float64:
-        """The number of path steps run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """The number of path steps run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def alpha_(self) raises -> Float64:
         """The last maximum correlation of the path (shape scalar, F64)."""
@@ -55933,9 +56485,9 @@ struct QuantileRegressor(Movable):
         """The fitted intercept (shape scalar, F64)."""
         return self.member.attribute_float(String("intercept_"))
 
-    def n_iter_(self) raises -> Float64:
-        """The number of solver iterations run (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """The number of solver iterations run (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
@@ -56301,9 +56853,9 @@ struct LassoCV(Movable):
         """The chosen penalty strength (shape scalar, F64)."""
         return self.member.attribute_float(String("alpha_"))
 
-    def n_iter_(self) raises -> Float64:
-        """The number of epochs of the final fit (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """The number of epochs of the final fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
@@ -56434,21 +56986,29 @@ struct ElasticNetCV(Movable):
         """The chosen l1 share (the grid entry nearest the best) (shape scalar, F64)."""
         return self.member.attribute_float(String("l1_ratio_"))
 
-    def n_iter_(self) raises -> Float64:
-        """The number of epochs of the final fit (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """The number of epochs of the final fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
     def alphas_(self) raises -> List[Float32]:
-        """The alphas of each l1_ratio's path (shape [l,g], F32)."""
+        """The alphas of the path: one row per l1_ratio when a list of them is searched (shape [l,g], F32)."""
         return self.member.attribute_f32(String("alphas_"))
 
+    def alphas__shape(self) raises -> List[Int]:
+        """[rank, extents...] of alphas_ as this fit's settings shape it."""
+        return self.member.attribute_shape(String("alphas_"))
+
     def mse_path_(self) raises -> List[Float32]:
-        """The held-out mean squared error of each l1_ratio, alpha and fold (shape [l,g,f], F32)."""
+        """The held-out mean squared error of each alpha and fold: rows l1_ratio-major when a list of them is searched (shape [l*g,f], F32)."""
         return self.member.attribute_f32(String("mse_path_"))
+
+    def mse_path__shape(self) raises -> List[Int]:
+        """[rank, extents...] of mse_path_ as this fit's settings shape it."""
+        return self.member.attribute_shape(String("mse_path_"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted ElasticNetCV of the same parameters."""
@@ -56603,9 +57163,9 @@ struct LogisticRegressionCV(Movable):
         """The chosen C (the Cs entry nearest the best), once per row of `coef_` (shape [t], F64)."""
         return self.member.attribute_f64(String("C_"))
 
-    def n_iter_(self) raises -> Float64:
-        """The number of iterations of the final fit (shape scalar, F64)."""
-        return self.member.attribute_float(String("n_iter_"))
+    def n_iter_(self) raises -> Int:
+        """The number of iterations of the final fit (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_iter_"))
 
     def classes_(self) raises -> List[Float64]:
         """The sorted class labels (shape [c], the labels' dtype; as float64)."""
@@ -56734,8 +57294,8 @@ struct IsotonicRegression(Movable):
         return self.member.call_named(SCHEMA_OP_NAMES, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).texts(String("names"))
 
     def increasing_(self) raises -> Float64:
-        """The fitted direction: 1 increasing, 0 decreasing (shape scalar, F64)."""
-        return self.member.attribute_float(String("increasing_"))
+        """The fitted direction: True increasing, False decreasing (a scalar, BOOL, as float64)."""
+        return self.member.attribute_as_f64(String("increasing_"))[0]
 
     def X_min_(self) raises -> Float64:
         """The smallest training X (shape scalar, F64)."""
@@ -57415,6 +57975,14 @@ struct AdditiveChi2Sampler(Movable):
             keys.append(String("input_features"))
             values.append(named_texts(input_features.value()))
         return self.member.call_named(SCHEMA_OP_NAMES, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).texts(String("names"))
+
+    def fit_transform_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`fit_transform` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
+        return CSRAnswer(self.member.call_result(MEMBER_OP_FIT, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
+    def transform_sparse(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`transform` of a sparse X: the answer in CSR form (CSRAnswer: data, and indices / indptr / shape where the core gives them; none: X's own structure)."""
+        return CSRAnswer(self.member.call_result(MEMBER_OP_TRANSFORM, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen at `fit` (shape scalar, I64)."""

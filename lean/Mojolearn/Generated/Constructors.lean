@@ -178,7 +178,7 @@ structure LoadParams where
   weightFormat : Arg := .unset
   /-- As for ParallelCausalLM. Default: `none`. -/
   maxPositions : Arg := .unset
-  /-- As for ParallelCausalLM. Default: `none`. -/
+  /-- As for ParallelCausalLM (a preset name or a per-part dict). Default: `none`. -/
   numericProfile : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/

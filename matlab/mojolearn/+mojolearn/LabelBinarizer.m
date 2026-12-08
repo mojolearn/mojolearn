@@ -16,7 +16,7 @@ classdef LabelBinarizer < mojolearn.Model
     properties (Dependent)
         numeric_mode_  % The numeric mode used by the fit.
         classes_  % Class labels.
-        y_type_  % ``'binary'`` for at most two classes, else ``'multiclass'``.
+        y_type_  % ``'binary'`` for at most two classes, ``'multiclass'`` for more, ``'multilabel-indicator'`` for a 2-D indicator y.
     end
 
     methods

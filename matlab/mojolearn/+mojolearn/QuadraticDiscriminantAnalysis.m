@@ -22,9 +22,9 @@ classdef QuadraticDiscriminantAnalysis < mojolearn.Model
         classes_  % Class labels.
         means_  % Class means.
         priors_  % Class priors used.
-        rotations_  % Per class, the eigenvectors of its covariance.
-        scalings_  % Per class, the variances along those eigenvectors.
-        covariance_  % Per class covariance, when store_covariance=True.
+        rotations_  % Per class, the eigenvectors of its covariance (a list of arrays).
+        scalings_  % Per class, the variances along those eigenvectors (a list of arrays).
+        covariance_  % Per class covariance, when store_covariance=True (a list of arrays).
         n_features_in_  % Number of columns seen in fit.
         numeric_mode_  % The numeric mode used by the fit.
     end

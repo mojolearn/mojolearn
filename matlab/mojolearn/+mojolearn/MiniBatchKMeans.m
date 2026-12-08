@@ -30,7 +30,7 @@ classdef MiniBatchKMeans < mojolearn.Model
         labels_  % Cluster of each training row.
         inertia_  % Sum of squared distances of the training rows to their nearest center.
         n_steps_  % Number of mini-batch steps run.
-        n_iter_  % Number of passes over the data.
+        n_iter_  % Number of passes over the data (set by fit).
         fit_loop_  % The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took.
         n_features_in_  % Number of features seen in `fit`.
     end

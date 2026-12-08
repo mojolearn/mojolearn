@@ -15,7 +15,7 @@ classdef MLPClassifier < mojolearn.Model
 %     power_t: Exponent of the 'invscaling' schedule (float, default 0.5).
 %     max_iter: Maximum number of epochs (>= 1) (int, default 200).
 %     shuffle: Shuffle the rows every epoch (bool, default true).
-%     random_state: Seed of the weight initialization and the shuffle (int|None, default null).
+%     random_state: Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run (int|None, default null).
 %     tol: Tolerance of the stopping rule (float, default 0.0001).
 %     verbose: Must be False; True raises `NotImplementedError` (bool, default false).
 %     warm_start: Must be False; True raises `NotImplementedError` (bool, default false).

@@ -15,8 +15,8 @@ s.attributes = {'coef_', 'intercept_', 'x_weights_', 'y_weights_', 'x_loadings_'
     'y_rotations_', 'n_iter_', 'n_features_in_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
-s.as_names = cell(1, 0);
-s.as_dtypes = zeros(1, 0);
+s.as_names = {'n_iter_'};
+s.as_dtypes = [3];
 s.compose_names = cell(1, 0);
 s.selves = cell(1, 0);
 s.text_names = cell(1, 0);

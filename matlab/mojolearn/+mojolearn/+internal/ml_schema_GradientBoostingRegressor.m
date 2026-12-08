@@ -27,8 +27,8 @@ s.attributes = {'n_features_in_', 'feature_importances_', 'best_iteration_', 'st
     'test_loss_curve_', 'numeric_mode_', 'fit_loop_', 'model_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
-s.as_names = cell(1, 0);
-s.as_dtypes = zeros(1, 0);
+s.as_names = {'feature_importances_', 'best_iteration_', 'stopped_early_'};
+s.as_dtypes = [1, 3, -2];
 s.compose_names = cell(1, 0);
 s.selves = cell(1, 0);
 s.text_names = cell(1, 0);

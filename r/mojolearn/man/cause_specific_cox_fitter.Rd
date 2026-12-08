@@ -8,8 +8,8 @@ cause_specific_cox_fitter(penalizer = 0.0, l1_ratio = 0.0, ..., alpha = 0.05, ti
 }
 \arguments{
 \item{penalizer}{Elastic-net penalty on the standardized coefficients of every model (default 0.0).}
-\item{l1_ratio}{Share of the penalty that is L1 (default 0.0).}
-\item{alpha}{Confidence level of the intervals is 1 - alpha (default 0.05).}
+\item{l1_ratio}{Share of the penalty that is L1, in [0, 1] (default 0.0).}
+\item{alpha}{Confidence level of the intervals is 1 - alpha (0 < alpha <= 1) (default 0.05).}
 \item{ties}{Handling of tied event times (default "efron").}
 \item{device}{Where the computation runs: the installation's device (None), the GPU or the CPU. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

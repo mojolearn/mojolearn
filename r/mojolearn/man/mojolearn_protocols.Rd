@@ -8,6 +8,7 @@
 \alias{$.mojolearn_real_vector_sht}
 \alias{$.mojolearn_inverse_real_vector_sht}
 \alias{[[.mojolearn_hf_config}
+\alias{$.mojolearn_layer_norm}
 \alias{[[.mojolearn_wavelet_packet}
 \alias{length.mojolearn_parameter_grid}
 \alias{as.list.mojolearn_parameter_grid}
@@ -24,6 +25,7 @@
 \method{$}{mojolearn_real_vector_sht}(x, name)
 \method{$}{mojolearn_inverse_real_vector_sht}(x, name)
 \method{[[}{mojolearn_hf_config}(x, i, ...)
+\method{$}{mojolearn_layer_norm}(x, name)
 \method{[[}{mojolearn_wavelet_packet}(x, i, ...)
 \method{length}{mojolearn_parameter_grid}(x)
 \method{as.list}{mojolearn_parameter_grid}(x, ...)

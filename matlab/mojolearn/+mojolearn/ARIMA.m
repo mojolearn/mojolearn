@@ -23,7 +23,7 @@ classdef ARIMA < mojolearn.Model
         params_  % Fitted parameters per series, packed as mu, beta, ar, ma, sar, sma, then sigma2.
         x_  % The unconstrained optimum, in the same packing.
         x0_  % The starting point, in the same packing.
-        llf_  % Log-likelihood at the fitted parameters (float64 in Python; stored as float32 words: FINDING).
+        llf_  % Log-likelihood at the fitted parameters.
         n_iter_  % L-BFGS iterations per series.
         retcode_  % 0 when the series converged.
         aic_  % 2 N - 2 llf.

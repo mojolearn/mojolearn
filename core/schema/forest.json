@@ -9,6 +9,7 @@
       "kind": 0,
       "role": "classifier",
       "python": "bindings/mojolearn/randomforest.py",
+      "added_at_import": ["numeric_mode"],
       "doc": "Random forest classifier with cuML's defaults.",
       "signature": [
         "n_estimators",
@@ -728,6 +729,7 @@
       "kind": 1,
       "role": "regressor",
       "python": "bindings/mojolearn/randomforest.py",
+      "added_at_import": ["numeric_mode"],
       "doc": "Random forest regressor with cuML's defaults.",
       "signature": [
         "n_estimators",

@@ -26,7 +26,7 @@ classdef ByteLanguageModelConfig < mojolearn.Model
         native_shape  % The dimensions as a tuple of ints, in field order (and 1 with the chunked head).
         profile  % The name of the training profile this shape selects.
         parameter_names  % The name of every parameter tensor, in packing order.
-        offsets  % Start offset of every parameter tensor in the flat parameter vector (the total is n_total).
+        offsets  % Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values).
         parameter_shapes  % The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends).
     end
 

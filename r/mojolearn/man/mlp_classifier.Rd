@@ -17,7 +17,7 @@ mlp_classifier(hidden_layer_sizes = c(100.0), activation = "relu", ..., solver =
 \item{power_t}{Exponent of the 'invscaling' schedule (default 0.5).}
 \item{max_iter}{Maximum number of epochs (>= 1) (default 200).}
 \item{shuffle}{Shuffle the rows every epoch (default TRUE).}
-\item{random_state}{Seed of the weight initialization and the shuffle (default NULL).}
+\item{random_state}{Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run (default NULL).}
 \item{tol}{Tolerance of the stopping rule (default 0.0001).}
 \item{verbose}{Must be False; True raises `NotImplementedError` (default FALSE).}
 \item{warm_start}{Must be False; True raises `NotImplementedError` (default FALSE).}

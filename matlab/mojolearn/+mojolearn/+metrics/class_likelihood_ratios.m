@@ -6,7 +6,7 @@ function varargout = class_likelihood_ratios(varargin)
 %     y_pred: an array (labels).
 %     labels: an array (labels), optional.
 %     sample_weight: an array (F32), optional.
-%     replace_undefined_by: The value of an undefined ratio: np.nan or 1.0 (float|dict, default NaN).
+%     replace_undefined_by: The value of an undefined ratio: np.nan, 1.0, or a dict {'LR+': v1, 'LR-': v2} (LR+ in [1, inf], LR- in [0, 1], or NaN) (float|dict, default NaN).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: positive_likelihood_ratio, negative_likelihood_ratio

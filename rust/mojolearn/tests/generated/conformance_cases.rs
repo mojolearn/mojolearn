@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 809197341032319730;
+pub const SCHEMA_HASH: i64 = 975840742493084285;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -1074,7 +1074,7 @@ pub static CASES: &[Case] = &[
         targets: 0,
         digest: true,
         device: Some(DeviceCase { param: "device", stage: "construct", on_cpu: "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu: "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device" }),
-        mode: None,
+        mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
         fit_keywords: &[],
@@ -1090,7 +1090,7 @@ pub static CASES: &[Case] = &[
         targets: 0,
         digest: true,
         device: Some(DeviceCase { param: "device", stage: "construct", on_cpu: "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu: "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device" }),
-        mode: None,
+        mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
         fit_form: "xy",
         gpu_only: false,
         fit_keywords: &[],
@@ -4034,6 +4034,7 @@ pub static SKIPPED: &[(&str, &str)] = &[
     ("LeaveOneGroupOut", "spec"),
     ("LeavePGroupsOut", "spec"),
     ("PredefinedSplit", "spec"),
+    ("_IterableCV", "spec"),
     ("ShuffleSplit", "spec"),
     ("GroupShuffleSplit", "spec"),
     ("StratifiedShuffleSplit", "spec"),
@@ -4053,7 +4054,7 @@ pub static SKIPPED: &[(&str, &str)] = &[
 pub static REFUSED_BY_NAME: &[&str] = &[];
 
 /// The specifications (skip "spec": no fit): each constructs with its defaults.
-pub static CONSTRUCT_ONLY: &[&str] = &["NearestNeighborMatch", "GaussianCopula", "StudentTCopula", "ClaytonCopula", "GumbelCopula", "FrankCopula", "BatchFeed", "LearningRateTable", "Coordinator", "ConstantKernel", "WhiteKernel", "RBF", "Matern", "TanimotoKernel", "MinMaxKernel", "ByteLanguageModelConfig", "LanguageModelConfig", "GenerationStream", "ModelPlan", "BpeTokenizer", "GPT2Tokenizer", "BpeVocabularyTrainer", "Gaussian", "Binomial", "Poisson", "Independence", "Exchangeable", "Autoregressive", "Upsample", "GradScaler", "ParamGroup", "Session", "Program", "ImportedProgram", "GraphIR", "DistributedProgram", "PartitionedProgram", "DistributedIVFIndex", "RandomStream", "ParticleFilter", "LinearGauss", "MVLinearGauss", "StochVol", "BearingsOnly", "UserStateSpace", "KFold", "StratifiedKFold", "GroupKFold", "StratifiedGroupKFold", "TimeSeriesSplit", "LeaveOneOut", "LeavePOut", "LeaveOneGroupOut", "LeavePGroupsOut", "PredefinedSplit", "ShuffleSplit", "GroupShuffleSplit", "StratifiedShuffleSplit", "RepeatedKFold", "RepeatedStratifiedKFold", "PermutationMethod", "MonteCarloMethod", "KalmanFilter", "ExtendedKalmanFilter", "UnscentedKalmanFilter"];
+pub static CONSTRUCT_ONLY: &[&str] = &["NearestNeighborMatch", "GaussianCopula", "StudentTCopula", "ClaytonCopula", "GumbelCopula", "FrankCopula", "BatchFeed", "LearningRateTable", "Coordinator", "ConstantKernel", "WhiteKernel", "RBF", "Matern", "TanimotoKernel", "MinMaxKernel", "ByteLanguageModelConfig", "LanguageModelConfig", "GenerationStream", "ModelPlan", "BpeTokenizer", "GPT2Tokenizer", "BpeVocabularyTrainer", "Gaussian", "Binomial", "Poisson", "Independence", "Exchangeable", "Autoregressive", "Upsample", "GradScaler", "ParamGroup", "Session", "Program", "ImportedProgram", "GraphIR", "DistributedProgram", "PartitionedProgram", "DistributedIVFIndex", "RandomStream", "ParticleFilter", "LinearGauss", "MVLinearGauss", "StochVol", "BearingsOnly", "UserStateSpace", "KFold", "StratifiedKFold", "GroupKFold", "StratifiedGroupKFold", "TimeSeriesSplit", "LeaveOneOut", "LeavePOut", "LeaveOneGroupOut", "LeavePGroupsOut", "PredefinedSplit", "_IterableCV", "ShuffleSplit", "GroupShuffleSplit", "StratifiedShuffleSplit", "RepeatedKFold", "RepeatedStratifiedKFold", "PermutationMethod", "MonteCarloMethod", "KalmanFilter", "ExtendedKalmanFilter", "UnscentedKalmanFilter"];
 
 pub static FUNCTION_CASES: &[FunctionCase] = &[
     FunctionCase {
@@ -4910,7 +4911,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         path: "chem.morgan_fingerprint",
         skip: None,
         unknown_keyword: "TypeError: morgan_fingerprint() got an unexpected keyword argument 'bogus'",
-        required_arrays: 1,
+        required_arrays: 0,
         owes_case: false,
         refusal: Some(Refusal { param: "radius", value: CaseValue::Bool(true), stage: "", text: "TypeError: morgan_fingerprint: radius must be an integer, got a bool" }),
         twice: true,
@@ -4922,7 +4923,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         path: "chem.path_fingerprint",
         skip: None,
         unknown_keyword: "TypeError: path_fingerprint() got an unexpected keyword argument 'bogus'",
-        required_arrays: 1,
+        required_arrays: 0,
         owes_case: false,
         refusal: Some(Refusal { param: "max_path", value: CaseValue::Float(5.0), stage: "", text: "TypeError: 'float' object cannot be interpreted as an integer" }),
         twice: true,
@@ -4934,7 +4935,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         path: "chem.molecular_descriptors",
         skip: None,
         unknown_keyword: "TypeError: molecular_descriptors() got an unexpected keyword argument 'bogus'",
-        required_arrays: 1,
+        required_arrays: 0,
         owes_case: false,
         refusal: Some(Refusal { param: "device", value: CaseValue::Str("tpu"), stage: "", text: "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'" }),
         twice: true,
@@ -9479,6 +9480,9 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         twice: true,
         cases: &[
             FnCase { source: "bindings/prep_markers_native_door.mojo:104-105 (fewer than two labels)", values: &[], arrays: &[FnArray { key: "X", dtype: "F64", rows: 3, cols: 2, data: &[0.0, 1.0, 1.0, 0.0, 2.0, 1.0], texts: &[], shape: &[] }, FnArray { key: "groupby", dtype: "I64", rows: 3, cols: 0, data: &[1.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: rank_genes_groups: groupby must hold at least two different labels") },
+            FnCase { source: "origin/main bindings/prep_rank_logreg_door.mojo:262-313 (two groups: one row, coef_[0], genes by score descending); X rows (0, 1), (0.2, 0.9), (1, 0), (0.9, 0.1) with groups 0, 0, 1, 1", values: &[("method", CaseValue::Str("logreg"))], arrays: &[FnArray { key: "X", dtype: "F64", rows: 4, cols: 2, data: &[0.0, 1.0, 0.2, 0.9, 1.0, 0.0, 0.9, 0.1], texts: &[], shape: &[] }, FnArray { key: "groupby", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[FnExpect { name: "names", values: &[0.0, 1.0], tolerance: 0.0, text: None, dtype: None, shape: None }], refusal: None },
+            FnCase { source: "origin/main bindings/prep_rank_logreg_door.mojo:90-92 (a reference group with method='logreg')", values: &[("method", CaseValue::Str("logreg")), ("reference", CaseValue::Int(0))], arrays: &[FnArray { key: "X", dtype: "F64", rows: 4, cols: 2, data: &[0.0, 1.0, 0.2, 0.9, 1.0, 0.0, 0.9, 0.1], texts: &[], shape: &[] }, FnArray { key: "groupby", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: rank_genes_groups: method='logreg' fits one multinomial model over the cells and takes no reference group; use reference='rest'") },
+            FnCase { source: "origin/main bindings/prep_rank_logreg_door.mojo:99-101 (pts=True with method='logreg')", values: &[("method", CaseValue::Str("logreg")), ("pts", CaseValue::Bool(true))], arrays: &[FnArray { key: "X", dtype: "F64", rows: 4, cols: 2, data: &[0.0, 1.0, 0.2, 0.9, 1.0, 0.0, 0.9, 0.1], texts: &[], shape: &[] }, FnArray { key: "groupby", dtype: "I64", rows: 4, cols: 0, data: &[0.0, 0.0, 1.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("ValueError: rank_genes_groups: pts=True is not offered with method='logreg' (Scanpy's logreg returns no pts); use method='wilcoxon' or 't-test' for the fractions") },
         ],
     },
     FunctionCase {

@@ -17,7 +17,7 @@ cnn_classifier(input_shape, conv_channels = c(8.0), kernel_size = 3, pool_size =
 \item{batch_size}{Minibatch size (default 32).}
 \item{max_iter}{Epochs (default 10).}
 \item{shuffle}{Shuffle the rows every epoch (default TRUE).}
-\item{random_state}{Seed of the initial weights and of the training stream; None draws a new training stream at every fit (default 0).}
+\item{random_state}{Seed of the initial weights and of the training stream; None uses a fixed seed (0), so an unseeded fit gives the same result every run (default 0).}
 \item{numeric_mode}{None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{optimizer}{The optimizer: 'sgd', 'adam' or 'adamw' (default "sgd").}
 \item{dampening}{``torch.optim.SGD``'s dampening, for ``optimizer='sgd'`` (default 0.0).}

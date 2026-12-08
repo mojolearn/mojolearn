@@ -10,7 +10,8 @@ s.construct_input = '';
 s.model_file = false;
 s.param_names = {'categories', 'drop', 'sparse_output', 'dtype', 'handle_unknown', 'min_frequency', 'max_categories', ...
     'feature_name_combiner', 'device'};
-s.param_types = {'str|array', 'str|array|None', 'bool', 'str|None', 'str', 'int|float|None', 'int|None', 'str', 'str|None'};
+s.param_types = {'str|array|list', 'str|array|list|None', 'bool', 'str|None', 'str', 'int|float|None', 'int|None', 'str', ...
+    'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', ''};
 s.attributes = {'numeric_mode_', 'n_features_in_', 'categories_', 'drop_idx_'};
 s.lists = {'categories_'};

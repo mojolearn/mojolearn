@@ -5,10 +5,10 @@ classdef TargetEncoder < mojolearn.Model
 %   m.fit(X, y, ...) fits it in place; m.apply(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
-%     categories: ``'auto'`` takes the categories from the training data (str|array, default "auto").
+%     categories: ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric) (str|array|list, default "auto").
 %     target_type: Type of the target; ``'auto'`` infers it from ``y`` (str, default "auto").
 %     smooth: Shrinkage toward the target mean: ``'auto'`` uses an empirical Bayes estimate, a float ``>= 0`` sets it directly (str|float, default "auto").
-%     cv: Folds for ``fit_transform`` (int, default 5).
+%     cv: Folds for ``fit_transform`` (int|estimator|None, default 5).
 %     shuffle: Shuffle the rows before splitting into folds (bool, default true).
 %     random_state: Seed for the shuffle (int|None, default null).
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

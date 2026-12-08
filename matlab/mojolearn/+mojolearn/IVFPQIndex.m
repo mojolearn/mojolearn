@@ -24,7 +24,7 @@ classdef IVFPQIndex < mojolearn.Model
         centers_  % Coarse quantizer centers.
         list_offsets_  % Start of each list in `list_indices_` and `codes_` (n_lists + 1 values).
         list_indices_  % Original row ids, grouped by list.
-        codebooks_  % The sub-vector codebooks, shape (pq_dim, 2**pq_bits, pq_len) row-major, read as (pq_dim * 2**pq_bits, pq_len).
+        codebooks_  % The sub-vector codebooks, shape (pq_dim, 2**pq_bits, pq_len).
         codes_  % Each row's sub-vector codes (copied from the device at the first read after a GPU fit).
         n_candidates_  % Set by `search`: how many indexed rows each query scanned.
         n_rows_  % Number of indexed rows.
@@ -88,7 +88,7 @@ classdef IVFPQIndex < mojolearn.Model
         end
 
         function varargout = search(obj, varargin)
-            %SEARCH  The Python method search (keywords: filter).
+            %SEARCH  The Python method search.
             [varargout{1:max(nargout, 1)}] = obj.apply('search', varargin{:});
         end
     end

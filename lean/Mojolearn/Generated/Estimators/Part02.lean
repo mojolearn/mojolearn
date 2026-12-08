@@ -163,7 +163,7 @@ def x_ (m : ARIMA) : IO Value := Runtime.attr m.model "x_" 0
 /-- The starting point, in the same packing. (Python's `x0_`, shape [s,p].) -/
 def x0_ (m : ARIMA) : IO Value := Runtime.attr m.model "x0_" 0
 
-/-- Log-likelihood at the fitted parameters (float64 in Python; stored as float32 words: FINDING). (Python's `llf_`, shape [s].) -/
+/-- Log-likelihood at the fitted parameters. (Python's `llf_`, shape [s].) -/
 def llf_ (m : ARIMA) : IO Value := Runtime.attr m.model "llf_" 0
 
 /-- L-BFGS iterations per series. (Python's `n_iter_`, shape [s].) -/
@@ -1808,10 +1808,12 @@ structure Params where
   device : Arg := .unset
   /-- How `predict` reduces over trees. One of: "auto", "sequential", "parallel_groves". Default: `"auto"`. -/
   inferenceEngine : Arg := .unset
+  /-- Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Default: `none`. -/
+  numericMode : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_estimators", p.nEstimators), ("criterion", p.criterion), ("max_depth", p.maxDepth), ("min_samples_split", p.minSamplesSplit), ("min_samples_leaf", p.minSamplesLeaf), ("min_weight_fraction_leaf", p.minWeightFractionLeaf), ("max_features", p.maxFeatures), ("max_leaf_nodes", p.maxLeafNodes), ("min_impurity_decrease", p.minImpurityDecrease), ("bootstrap", p.bootstrap), ("oob_score", p.oobScore), ("n_jobs", p.nJobs), ("random_state", p.randomState), ("verbose", p.verbose), ("warm_start", p.warmStart), ("class_weight", p.classWeight), ("ccp_alpha", p.ccpAlpha), ("max_samples", p.maxSamples), ("monotonic_cst", p.monotonicCst), ("max_leaves", p.maxLeaves), ("n_bins", p.nBins), ("n_streams", p.nStreams), ("max_batch_size", p.maxBatchSize), ("device", p.device), ("inference_engine", p.inferenceEngine)]
+  #[("n_estimators", p.nEstimators), ("criterion", p.criterion), ("max_depth", p.maxDepth), ("min_samples_split", p.minSamplesSplit), ("min_samples_leaf", p.minSamplesLeaf), ("min_weight_fraction_leaf", p.minWeightFractionLeaf), ("max_features", p.maxFeatures), ("max_leaf_nodes", p.maxLeafNodes), ("min_impurity_decrease", p.minImpurityDecrease), ("bootstrap", p.bootstrap), ("oob_score", p.oobScore), ("n_jobs", p.nJobs), ("random_state", p.randomState), ("verbose", p.verbose), ("warm_start", p.warmStart), ("class_weight", p.classWeight), ("ccp_alpha", p.ccpAlpha), ("max_samples", p.maxSamples), ("monotonic_cst", p.monotonicCst), ("max_leaves", p.maxLeaves), ("n_bins", p.nBins), ("n_streams", p.nStreams), ("max_batch_size", p.maxBatchSize), ("device", p.device), ("inference_engine", p.inferenceEngine), ("numeric_mode", p.numericMode)]
 
 /-- A new `RandomForestClassifier` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO RandomForestClassifier := do
@@ -1969,10 +1971,12 @@ structure Params where
   device : Arg := .unset
   /-- How `predict` reduces over trees. One of: "auto", "sequential", "parallel_groves". Default: `"auto"`. -/
   inferenceEngine : Arg := .unset
+  /-- Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Default: `none`. -/
+  numericMode : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_estimators", p.nEstimators), ("criterion", p.criterion), ("max_depth", p.maxDepth), ("min_samples_split", p.minSamplesSplit), ("min_samples_leaf", p.minSamplesLeaf), ("min_weight_fraction_leaf", p.minWeightFractionLeaf), ("max_features", p.maxFeatures), ("max_leaf_nodes", p.maxLeafNodes), ("min_impurity_decrease", p.minImpurityDecrease), ("bootstrap", p.bootstrap), ("oob_score", p.oobScore), ("n_jobs", p.nJobs), ("random_state", p.randomState), ("verbose", p.verbose), ("warm_start", p.warmStart), ("ccp_alpha", p.ccpAlpha), ("max_samples", p.maxSamples), ("monotonic_cst", p.monotonicCst), ("max_leaves", p.maxLeaves), ("n_bins", p.nBins), ("n_streams", p.nStreams), ("max_batch_size", p.maxBatchSize), ("device", p.device), ("inference_engine", p.inferenceEngine)]
+  #[("n_estimators", p.nEstimators), ("criterion", p.criterion), ("max_depth", p.maxDepth), ("min_samples_split", p.minSamplesSplit), ("min_samples_leaf", p.minSamplesLeaf), ("min_weight_fraction_leaf", p.minWeightFractionLeaf), ("max_features", p.maxFeatures), ("max_leaf_nodes", p.maxLeafNodes), ("min_impurity_decrease", p.minImpurityDecrease), ("bootstrap", p.bootstrap), ("oob_score", p.oobScore), ("n_jobs", p.nJobs), ("random_state", p.randomState), ("verbose", p.verbose), ("warm_start", p.warmStart), ("ccp_alpha", p.ccpAlpha), ("max_samples", p.maxSamples), ("monotonic_cst", p.monotonicCst), ("max_leaves", p.maxLeaves), ("n_bins", p.nBins), ("n_streams", p.nStreams), ("max_batch_size", p.maxBatchSize), ("device", p.device), ("inference_engine", p.inferenceEngine), ("numeric_mode", p.numericMode)]
 
 /-- A new `RandomForestRegressor` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO RandomForestRegressor := do
@@ -2987,7 +2991,7 @@ def nFeaturesIn_ (m : HostGBDT) : IO Value := Runtime.attr m.model "n_features_i
 /-- Number of raw outputs per row. (Python's `approx_dim_`, shape scalar.) -/
 def approxDim_ (m : HostGBDT) : IO Value := Runtime.attr m.model "approx_dim_" 0
 
-/-- Number of classes (0: None, a regression model). (Python's `n_classes_`, shape scalar.) -/
+/-- Number of classes; None for a regression model. (Python's `n_classes_`, shape scalar.) -/
 def nClasses_ (m : HostGBDT) : IO Value := Runtime.attr m.model "n_classes_" 0
 
 /-- The starting constant. (Python's `bias_`, shape scalar.) -/

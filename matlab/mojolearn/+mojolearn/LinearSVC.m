@@ -27,8 +27,8 @@ classdef LinearSVC < mojolearn.Model
         coef_  % Coefficients: one row for two classes, one row per class for more.
         intercept_  % Intercepts; zeros when `fit_intercept` is False.
         n_iter_  % The largest iteration count over the machines.
-        objective_  % The final objective value (of the first machine when there are more than two classes).
-        retcode_  % The solver's return code (of the first machine when there are more than two classes).
+        objective_  % The final objective value of each machine (one for two classes, one per class for more).
+        retcode_  % The solver's return code of each machine, as on `LogisticRegression`.
         classes_  % The sorted class labels.
         n_features_in_  % The number of features seen in `fit`.
         input_copied_  % Whether `fit` had to copy `X` to float32 C order.

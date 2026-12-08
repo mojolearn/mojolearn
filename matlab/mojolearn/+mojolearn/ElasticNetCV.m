@@ -33,8 +33,8 @@ classdef ElasticNetCV < mojolearn.Model
         l1_ratio_  % The chosen l1 share (the grid entry nearest the best).
         n_iter_  % The number of epochs of the final fit.
         n_features_in_  % The number of features seen in `fit`.
-        alphas_  % The alphas of each l1_ratio's path.
-        mse_path_  % The held-out mean squared error of each l1_ratio, alpha and fold.
+        alphas_  % The alphas of the path: one row per l1_ratio when a list of them is searched.
+        mse_path_  % The held-out mean squared error of each alpha and fold: rows l1_ratio-major when a list of them is searched.
     end
 
     methods

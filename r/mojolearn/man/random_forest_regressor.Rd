@@ -4,7 +4,7 @@
 \title{Random forest regressor with cuML's defaults}
 \description{Random forest regressor with cuML's defaults. The estimator RandomForestRegressor of the mojolearn core.}
 \usage{
-random_forest_regressor(n_estimators = 100, ..., criterion = "squared_error", max_depth = NULL, min_samples_split = 2, min_samples_leaf = 1, min_weight_fraction_leaf = 0.0, max_features = 1.0, max_leaf_nodes = NULL, min_impurity_decrease = 0.0, bootstrap = TRUE, oob_score = FALSE, n_jobs = NULL, random_state = NULL, verbose = 0, warm_start = FALSE, ccp_alpha = 0.0, max_samples = NULL, monotonic_cst = NULL, max_leaves = -1, n_bins = 128, n_streams = 4, max_batch_size = 4096, device = NULL, inference_engine = "auto")
+random_forest_regressor(n_estimators = 100, ..., criterion = "squared_error", max_depth = NULL, min_samples_split = 2, min_samples_leaf = 1, min_weight_fraction_leaf = 0.0, max_features = 1.0, max_leaf_nodes = NULL, min_impurity_decrease = 0.0, bootstrap = TRUE, oob_score = FALSE, n_jobs = NULL, random_state = NULL, verbose = 0, warm_start = FALSE, ccp_alpha = 0.0, max_samples = NULL, monotonic_cst = NULL, max_leaves = -1, n_bins = 128, n_streams = 4, max_batch_size = 4096, device = NULL, inference_engine = "auto", numeric_mode = NULL)
 }
 \arguments{
 \item{n_estimators}{Number of trees (default 100).}
@@ -31,6 +31,7 @@ random_forest_regressor(n_estimators = 100, ..., criterion = "squared_error", ma
 \item{max_batch_size}{cuML's node batch size for the tree builder (default 4096).}
 \item{device}{Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{inference_engine}{How `predict` reduces over trees (default "auto").}
+\item{numeric_mode}{Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

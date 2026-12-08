@@ -16,8 +16,8 @@ s.attributes = {'lin_l.weight_', 'lin_l.bias_', 'lin_l.grad_weight_', 'lin_l.gra
     'lin.weight_', 'lin.bias_', 'lin.grad_weight_', 'lin.grad_bias_', 'in_channels', 'out_channels', 'cached'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);
-s.as_names = cell(1, 0);
-s.as_dtypes = zeros(1, 0);
+s.as_names = {'in_channels', 'out_channels', 'cached'};
+s.as_dtypes = [3, 3, -2];
 s.compose_names = cell(1, 0);
 s.selves = cell(1, 0);
 s.text_names = cell(1, 0);

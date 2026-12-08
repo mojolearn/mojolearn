@@ -14,7 +14,7 @@
 
 namespace conformance {
 
-inline constexpr std::int64_t schema_hash = 809197341032319730LL;
+inline constexpr std::int64_t schema_hash = 975840742493084285LL;
 
 struct Fixture {
     const char *name;
@@ -449,14 +449,14 @@ inline std::vector<Case> cases() {
                        "TypeError: RandomForestClassifier.fit() got an unexpected keyword argument 'bogus'", true, 0LL, true, FitY::labels,
                        Served::served, Served::absent,
                        true, ColumnCase{"device", "construct", "gpu", "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"}, ColumnCase{"device", "construct", "cpu", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"},
-                       false, ColumnCase{nullptr, nullptr, nullptr, nullptr}, FitForm::xy, false, false,
+                       true, ColumnCase{"numeric_mode", "fit_xy", "identical", "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"}, FitForm::xy, false, false,
                        mojolearn::Keywords{}});
     out.push_back(Case{"RandomForestRegressor", &fixtures[0], mojolearn::Keywords{},
                        true, "device", mojolearn::Value(true), "construct", "ValueError: device must be 'gpu', 'cpu' or None, got True",
                        "TypeError: RandomForestRegressor.fit() got an unexpected keyword argument 'bogus'", false, 0LL, true, FitY::targets,
                        Served::served, Served::absent,
                        true, ColumnCase{"device", "construct", "gpu", "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"}, ColumnCase{"device", "construct", "cpu", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"},
-                       false, ColumnCase{nullptr, nullptr, nullptr, nullptr}, FitForm::xy, false, false,
+                       true, ColumnCase{"numeric_mode", "fit_xy", "identical", "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"}, FitForm::xy, false, false,
                        mojolearn::Keywords{}});
     out.push_back(Case{"GradientBoosting", &fixtures[0], mojolearn::Keywords{},
                        true, "device", mojolearn::Value(true), "construct", "ValueError: device must be 'gpu', 'cpu' or None, got True",
@@ -1639,7 +1639,7 @@ struct Skipped {
     const char *text;
 };
 
-inline constexpr std::array<Skipped, 222> skipped = {{
+inline constexpr std::array<Skipped, 223> skipped = {{
     Skipped{"MCMC", "nested", false, nullptr},
     Skipped{"MultivariateNormalModel", "own_smoke", false, nullptr},
     Skipped{"LinearRegressionModel", "own_smoke", false, nullptr},
@@ -1845,6 +1845,7 @@ inline constexpr std::array<Skipped, 222> skipped = {{
     Skipped{"LeaveOneGroupOut", "spec", false, nullptr},
     Skipped{"LeavePGroupsOut", "spec", false, nullptr},
     Skipped{"PredefinedSplit", "spec", false, nullptr},
+    Skipped{"_IterableCV", "spec", false, nullptr},
     Skipped{"ShuffleSplit", "spec", false, nullptr},
     Skipped{"GroupShuffleSplit", "spec", false, nullptr},
     Skipped{"StratifiedShuffleSplit", "spec", false, nullptr},
@@ -1871,7 +1872,7 @@ struct MethodRow {
     mojolearn::detail::Method words;
 };
 
-inline constexpr std::array<MethodRow, 1880> methods = {{
+inline constexpr std::array<MethodRow, 1896> methods = {{
     MethodRow{"IVFPQIndex", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
     MethodRow{"IVFPQIndex", "search", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 5, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"IVFSQIndex", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
@@ -2023,7 +2024,7 @@ inline constexpr std::array<MethodRow, 1880> methods = {{
     MethodRow{"DARTClassifier", "predict", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}},
     MethodRow{"DARTClassifier", "predict_proba", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"DARTClassifier", "decision_function", mojolearn::detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}},
-    MethodRow{"DARTClassifier", "score", mojolearn::detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}},
+    MethodRow{"DARTClassifier", "score", mojolearn::detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}},
     MethodRow{"PCA", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
     MethodRow{"PCA", "transform", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"PCA", "fit_transform", mojolearn::detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}},
@@ -2707,6 +2708,7 @@ inline constexpr std::array<MethodRow, 1880> methods = {{
     MethodRow{"Embedding", "set_weights", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"Embedding", "to_device", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"LayerNorm", "forward", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}},
+    MethodRow{"LayerNorm", "call", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"LayerNorm", "backward", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"LayerNorm", "to_device", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"SGD", "bind_params", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}},
@@ -3186,6 +3188,21 @@ inline constexpr std::array<MethodRow, 1880> methods = {{
     MethodRow{"ImportedProgram", "run", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2000, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"ImportedProgram", "free", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2014, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"ImportedProgram", "io", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2020, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"ImportedProgram", "inspect", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2001, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"ImportedProgram", "profile", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2002, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"ImportedProgram", "run_if", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2003, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"ImportedProgram", "run_dynamic", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2004, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"ImportedProgram", "vjp_if", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2005, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"ImportedProgram", "vjp_while", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2006, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"ImportedProgram", "while_loop", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2007, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"ImportedProgram", "decode", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2008, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"ImportedProgram", "fit", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2009, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"ImportedProgram", "fit_if", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2010, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"ImportedProgram", "partition", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2015, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"ImportedProgram", "distribute", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2016, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"ImportedProgram", "save_control", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2011, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"ImportedProgram", "save_training", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2012, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"ImportedProgram", "describe", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2021, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"GraphIR", "data_bytes", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2200, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"DistributedProgram", "fit", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2200, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"DistributedProgram", "run", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2201, MOJOLEARN_ROLE_VALUES, 1}},
@@ -3205,7 +3222,7 @@ inline constexpr std::array<MethodRow, 1880> methods = {{
     MethodRow{"BatchSource", "next_records", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2102, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"ParallelForestPredictor", "predict", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"ParallelForestPredictor", "predict_proba", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}},
-    MethodRow{"ParallelQueries", "query", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, -2}},
+    MethodRow{"ParallelQueries", "query", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, -2}},
     MethodRow{"ReferenceShardedNeighbors", "kneighbors", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"ReferenceShardedNeighbors", "predict", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"ReferenceShardedNeighbors", "predict_proba", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}},
@@ -5555,6 +5572,13 @@ inline constexpr double function_434_0_a0[] = {0.0, 2.0, 3.0, 2.0};
 inline constexpr double function_434_0_e0[] = {1.0, 2.5, 4.0, 2.5};
 inline constexpr double function_435_0_a0[] = {0.0, 1.0, 1.0, 0.0, 2.0, 1.0};
 inline constexpr std::int64_t function_435_0_a1[] = {1LL, 1LL, 1LL};
+inline constexpr double function_435_1_a0[] = {0.0, 1.0, 0.2, 0.9, 1.0, 0.0, 0.9, 0.1};
+inline constexpr std::int64_t function_435_1_a1[] = {0LL, 0LL, 1LL, 1LL};
+inline constexpr double function_435_1_e0[] = {0.0, 1.0};
+inline constexpr double function_435_2_a0[] = {0.0, 1.0, 0.2, 0.9, 1.0, 0.0, 0.9, 0.1};
+inline constexpr std::int64_t function_435_2_a1[] = {0LL, 0LL, 1LL, 1LL};
+inline constexpr double function_435_3_a0[] = {0.0, 1.0, 0.2, 0.9, 1.0, 0.0, 0.9, 0.1};
+inline constexpr std::int64_t function_435_3_a1[] = {0LL, 0LL, 1LL, 1LL};
 inline constexpr double function_437_0_a0[] = {1.0, 2.0, 3.0, 4.0};
 inline constexpr double function_437_0_e0[] = {2.5};
 inline constexpr double function_437_1_a0[] = {1.0, 2.0, 3.0};
@@ -6152,15 +6176,15 @@ inline std::vector<FunctionEntry> function_entries() {
                                 {FunctionCase{"bindings/mojolearn/chem.py:63-66 (the docstring's example: read_smiles(['CCO', 'c1ccccc1']) has n_molecules 2 and atom_ptr [0, 3, 9]); bond_ptr [0, 2, 8] (ethanol's two bonds, benzene's six ring bonds) by the same definition (chem.py:47-50)", mojolearn::Keywords{}, {FunctionArray{"smiles", MOJOLEARN_DTYPE_TEXT, 2LL, 13LL, function_68_0_a0, {}}}, {FunctionExpect{"n_molecules", function_68_0_e0, 1, 0.0, nullptr, -1, false, {}}, FunctionExpect{"atom_ptr", function_68_0_e1, 3, 0.0, nullptr, -1, false, {}}, FunctionExpect{"bond_ptr", function_68_0_e2, 3, 0.0, nullptr, -1, false, {}}, FunctionExpect{"atomic_num", function_68_0_e3, 9, 0.0, nullptr, -1, false, {}}}, nullptr}}});
     out.push_back(FunctionEntry{"chem.morgan_fingerprint", nullptr, false, "TypeError: morgan_fingerprint() got an unexpected keyword argument 'bogus'",
                                 true, "radius", mojolearn::Value(true), "TypeError: morgan_fingerprint: radius must be an integer, got a bool",
-                                true, 1,
+                                true, 0,
                                 {FunctionCase{"chem/door_run.mojo:24-26 (chem_check_radius: 0 .. 16)", mojolearn::Keywords{{"radius", mojolearn::Value(std::int64_t(17LL))}}, {FunctionArray{"molecules", MOJOLEARN_DTYPE_TEXT, 1LL, 4LL, function_69_0_a0, {}}}, {}, "ValueError: morgan_fingerprint: radius must be between 0 and 16, got 17"}}});
     out.push_back(FunctionEntry{"chem.path_fingerprint", nullptr, false, "TypeError: path_fingerprint() got an unexpected keyword argument 'bogus'",
                                 true, "max_path", mojolearn::Value(5.0), "TypeError: 'float' object cannot be interpreted as an integer",
-                                true, 1,
+                                true, 0,
                                 {FunctionCase{"bindings/chem_door.mojo:345-346 (branched_paths=True refused in the door's words)", mojolearn::Keywords{{"branched_paths", mojolearn::Value(true)}}, {FunctionArray{"molecules", MOJOLEARN_DTYPE_TEXT, 1LL, 4LL, function_70_0_a0, {}}}, {}, "ValueError: path_fingerprint: branched_paths=True is not supported; use branched_paths=False (linear paths)"}}});
     out.push_back(FunctionEntry{"chem.molecular_descriptors", nullptr, false, "TypeError: molecular_descriptors() got an unexpected keyword argument 'bogus'",
                                 true, "device", mojolearn::Value("tpu"), "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'",
-                                true, 1,
+                                true, 0,
                                 {FunctionCase{"bindings/mojolearn/chem.py:184-187 (the docstring's call) with RDKit's definitions (chem.py:162-167): aspirin C9H8O4 has 13 heavy atoms and one H donor (the carboxylic OH)", mojolearn::Keywords{}, {FunctionArray{"molecules", MOJOLEARN_DTYPE_TEXT, 1LL, 22LL, function_71_0_a0, {}}, FunctionArray{"names", MOJOLEARN_DTYPE_TEXT, 2LL, 26LL, function_71_0_a1, {}}}, {FunctionExpect{"values", function_71_0_e0, 2, 0.0, nullptr, -1, false, {}}}, nullptr},
                                  FunctionCase{"chem/door_run.mojo:83-92 (chem_descriptor_column: an unknown name)", mojolearn::Keywords{}, {FunctionArray{"molecules", MOJOLEARN_DTYPE_TEXT, 1LL, 4LL, function_71_1_a0, {}}, FunctionArray{"names", MOJOLEARN_DTYPE_TEXT, 1LL, 6LL, function_71_1_a1, {}}}, {}, "ValueError: molecular_descriptors: unknown descriptor 'LogP2'; the names are those of DESCRIPTOR_NAMES"}}});
     out.push_back(FunctionEntry{"chem.butina_clustering", nullptr, false, "TypeError: butina_clustering() got an unexpected keyword argument 'bogus'",
@@ -7770,7 +7794,10 @@ inline std::vector<FunctionEntry> function_entries() {
     out.push_back(FunctionEntry{"rank_genes_groups", nullptr, false, "TypeError: rank_genes_groups() got an unexpected keyword argument 'bogus'",
                                 true, "corr_method", mojolearn::Value("holm"), "ValueError: rank_genes_groups: corr_method must be 'benjamini-hochberg' or 'bonferroni', got 'holm'",
                                 true, 2,
-                                {FunctionCase{"bindings/prep_markers_native_door.mojo:104-105 (fewer than two labels)", mojolearn::Keywords{}, {FunctionArray{"X", MOJOLEARN_DTYPE_F64, 3LL, 2LL, function_435_0_a0, {}}, FunctionArray{"groupby", MOJOLEARN_DTYPE_I64, 3LL, 0LL, function_435_0_a1, {}}}, {}, "ValueError: rank_genes_groups: groupby must hold at least two different labels"}}});
+                                {FunctionCase{"bindings/prep_markers_native_door.mojo:104-105 (fewer than two labels)", mojolearn::Keywords{}, {FunctionArray{"X", MOJOLEARN_DTYPE_F64, 3LL, 2LL, function_435_0_a0, {}}, FunctionArray{"groupby", MOJOLEARN_DTYPE_I64, 3LL, 0LL, function_435_0_a1, {}}}, {}, "ValueError: rank_genes_groups: groupby must hold at least two different labels"},
+                                 FunctionCase{"origin/main bindings/prep_rank_logreg_door.mojo:262-313 (two groups: one row, coef_[0], genes by score descending); X rows (0, 1), (0.2, 0.9), (1, 0), (0.9, 0.1) with groups 0, 0, 1, 1", mojolearn::Keywords{{"method", mojolearn::Value("logreg")}}, {FunctionArray{"X", MOJOLEARN_DTYPE_F64, 4LL, 2LL, function_435_1_a0, {}}, FunctionArray{"groupby", MOJOLEARN_DTYPE_I64, 4LL, 0LL, function_435_1_a1, {}}}, {FunctionExpect{"names", function_435_1_e0, 2, 0.0, nullptr, -1, false, {}}}, nullptr},
+                                 FunctionCase{"origin/main bindings/prep_rank_logreg_door.mojo:90-92 (a reference group with method='logreg')", mojolearn::Keywords{{"method", mojolearn::Value("logreg")}, {"reference", mojolearn::Value(std::int64_t(0LL))}}, {FunctionArray{"X", MOJOLEARN_DTYPE_F64, 4LL, 2LL, function_435_2_a0, {}}, FunctionArray{"groupby", MOJOLEARN_DTYPE_I64, 4LL, 0LL, function_435_2_a1, {}}}, {}, "ValueError: rank_genes_groups: method='logreg' fits one multinomial model over the cells and takes no reference group; use reference='rest'"},
+                                 FunctionCase{"origin/main bindings/prep_rank_logreg_door.mojo:99-101 (pts=True with method='logreg')", mojolearn::Keywords{{"method", mojolearn::Value("logreg")}, {"pts", mojolearn::Value(true)}}, {FunctionArray{"X", MOJOLEARN_DTYPE_F64, 4LL, 2LL, function_435_3_a0, {}}, FunctionArray{"groupby", MOJOLEARN_DTYPE_I64, 4LL, 0LL, function_435_3_a1, {}}}, {}, "ValueError: rank_genes_groups: pts=True is not offered with method='logreg' (Scanpy's logreg returns no pts); use method='wilcoxon' or 't-test' for the fractions"}}});
     out.push_back(FunctionEntry{"verify_recipe", nullptr, false, "TypeError: verify_recipe() got an unexpected keyword argument 'bogus'",
                                 true, "recipe", mojolearn::Value(mojolearn::none), "TypeError: verify_recipe: recipe is a recipe's path, its JSON text or example:<name> (str)",
                                 false, 0,
