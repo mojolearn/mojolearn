@@ -31,15 +31,11 @@ def test_the_registered_framework_operators_stay_removed():
     # The per-operation surfaces were removed on 2026-10-24, torch.ops.mojolearn.train and the MAX operations
     # mojolearn_train / _resume on 2026-11-30 (docs/TOMBSTONES.md): their sources, build and package stay gone and
     # their modules refuse with the replacement.
-    for path in ("adapters/torch", "adapters/max_ops", "adapters/native", "packaging/adapters",
-                 "bindings/mojolearn/adapters/_shipped.py"):
+    # The old package's refusing adapter modules (bindings/mojolearn/adapters/torch.py, max.py) and its
+    # bindings/pyproject.toml are not checked here: nothing tests the old Python package (AGENTS.md "The old
+    # Python-only code is not used", 2026-12-08).
+    for path in ("adapters/torch", "adapters/max_ops", "adapters/native", "packaging/adapters"):
         assert not (REPO / path).exists(), path
-    for leaf, words in (("torch.py", ("Sequential", "run_torch")), ("max.py", ("Sequential", "Buffer.from_dlpack"))):
-        text = (REPO / "bindings/mojolearn/adapters" / leaf).read_text()
-        assert "raise ImportError(" in text and all(w in text for w in words), leaf
-        assert "load_library" not in text and "custom_extensions()" not in text, leaf
-    pyproject = (REPO / "bindings/pyproject.toml").read_text()
-    assert "\nmax = [" not in pyproject and '"_adapters/*"' not in pyproject
 
 
 def test_the_checkers_and_smoke_name_no_per_operation_tool():
@@ -69,9 +65,6 @@ def test_the_registered_torch_operator_stays_removed():
     for path in REPO.joinpath("adapters").rglob("*"):
         if path.is_file() and path.suffix in (".cpp", ".h", ".mojo"):
             assert "TORCH_LIBRARY(" not in path.read_text(errors="replace"), path
-    module = (REPO / "bindings/mojolearn/adapters/torch.py").read_text()
-    assert "raise ImportError(" in module and "Sequential" in module and "run_torch" in module
-    assert "load_library" not in module
     assert not (REPO / "packaging/adapters/fetch_torch.py").exists()
     guide = (REPO / "docs-site/user_guide/framework_adapters.md").read_text()
     assert "torch.ops.mojolearn.train" not in guide
