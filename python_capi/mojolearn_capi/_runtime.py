@@ -1151,16 +1151,41 @@ _SPARSE_LAYOUTS = {"csr": SPARSE_CSR, "csc": SPARSE_CSC, "coo": SPARSE_COO}
 _INDEX_DTYPES = (DTYPE_I32, DTYPE_I64)
 
 
+#: UNPACK only (old-python-core r2 F14): the sparse formats the descriptor has no layout for, BSR, DIA, DOK and LIL, which
+#: the old door read (bindings/host_sparse_native_door.mojo :207, :479-554). Such an object is laid out ONCE per call as
+#: CSR by its OWN conversion method (`tocsr()`, the user's library's; no SciPy import, no arithmetic here), then handed
+#: to the descriptor as any CSR is. Only callers who pass these formats pay it; every other sparse X pays one compare.
+_SPARSE_CONVERTED = frozenset(("bsr", "dia", "dok", "lil"))
+
+
 def _sparse_layout(X):
     fmt = getattr(X, "format", None)
-    return _SPARSE_LAYOUTS.get(fmt) if isinstance(fmt, str) and hasattr(X, "nnz") else None
+    if not isinstance(fmt, str) or not hasattr(X, "nnz"):
+        return None
+    return _SPARSE_LAYOUTS.get(fmt) or (SPARSE_CSR if fmt in _SPARSE_CONVERTED else None)
+
+
+def _sparse_native(X):
+    """X itself when the descriptor takes its format; a BSR / DIA / DOK / LIL matrix as the CSR its own `tocsr()`
+    makes (once per call)."""
+    fmt = getattr(X, "format", None)
+    if not isinstance(fmt, str) or fmt not in _SPARSE_CONVERTED:
+        return X
+    native = X.tocsr()
+    if getattr(native, "format", None) != "csr":
+        raise TypeError("a sparse %s matrix's tocsr() returned format %r, not 'csr'" % (fmt, getattr(native, "format",
+                                                                                                    None)))
+    return native
 
 
 def _sparse_in(X, layout, arg="X"):
     """One sparse matrix as the core's descriptor: its data (float32 / float64 / int32 / int64 by pointer), its index
     arrays (int32 / int64 by pointer) and its shape. ABI 14 (lane adapters2; NOT_IN_CORE row 2): the descriptor takes
     its parts by pointer and no strided form, so a part of another dtype or layout is refused in words (never
-    converted here, never handed as a strided descriptor the sparse reader would misread)."""
+    converted here, never handed as a strided descriptor the sparse reader would misread). A BSR / DIA / DOK / LIL
+    matrix comes in as the CSR of its own `tocsr()` (`_sparse_native`; `layout` is then SPARSE_CSR); the descriptor
+    keeps that CSR alive with the call."""
+    X = _sparse_native(X)
     rows, cols = (int(s) for s in X.shape)
     data = _vector_in(X.data, arg + ".data", _CORE_REALS)
     if layout == SPARSE_COO:
@@ -5657,6 +5682,7 @@ class _Estimator:
         call kept in a RESULT, its fields data / indices / indptr / shape (absent structure fields: X's own, the
         result shares X's structure), returned as X's own sparse class (duck typed: no SciPy import), else a
         SparseOutput."""
+        X = _sparse_native(X)  # (F14) a BSR / DIA / DOK / LIL X as its own CSR, once: the result takes CSR's class
         x = _x_in(X)
         named = _keywords(kw)
         if named is None:

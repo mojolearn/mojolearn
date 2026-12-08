@@ -2040,8 +2040,9 @@ def _schedule_device_agrees(mine: String, entry: MemberStatePtr, owner: String) 
 
 
 def optim_member_device_set(state: Int, word: String, schedule_handle: Int) raises:
-    """The construction's explicit device word (old-python-core r2 F13), from core/member_state_ops.mojo
-    `member_state_new_named` once per construction of an NN_OPTIM state: kept in the slot for a later
+    """The construction's explicit device word (old-python-core r2 F13), from core/member_host_door.mojo
+    `_optim_device_word` (the one tail of every construction by name: C, Mojo API, clone, a model file's load) once
+    per construction of an NN_OPTIM state: kept in the slot for a later
     `opt.lr_schedule = ...` (Q_SET_SCHEDULE), and compared now with the schedule the construction was given
     (`schedule_handle`, 0: none). `word`: "gpu" / "cpu" ("" for None)."""
     var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))

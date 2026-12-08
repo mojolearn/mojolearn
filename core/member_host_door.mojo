@@ -220,6 +220,9 @@ from sequence.sequence_state_dict import sequence_state_dict, sequence_load_stat
 # lane wire6 (genfix3's open item): Sequential.layers as the old package's tuples, names included
 from core.sequential_layers_result import sequential_layers_result, SEQUENTIAL_LAYERS_QUERY
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL
+from core.member_families import MEMBER_FAMILY_NN_OPTIM  # old-python-core r2 F13 (`_optim_device_word`)
+from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
+from training.optim_member import optim_member_device_set  # already in this file's closure (the nn2b route rows)
 
 
 #: Or-ed into a view's dtype word by an adapter (the C API's MOJOLEARN_LAYOUT_COLUMN_MAJOR mirrors it;
@@ -3319,6 +3322,34 @@ def member_host_new_admitted(index: Int, keys: List[String], values: List[Schema
     return _new_made(index, e, keys, values, plan^, words^, packed)
 
 
+def _optim_device_word(plan: MemberPlan, state: Int, keys: List[String], values: List[SchemaValue]) raises:
+    """old-python-core r2 F13 (the old door's `schedule_device_agrees`, bindings/schedule_device_unpack.mojo:68, at
+    bindings/optimizer_native_router_door.mojo:392 and bindings/sequence_optimizer_native_door.mojo:735): an NN_OPTIM
+    state's explicit device word kept in its slot (training/optim_member.mojo `optim_member_device_set`) and compared
+    with its lr_schedule's own explicit device. Here, in the one tail of EVERY construction by name, so the C
+    construction, the Mojo API, clone, set_params' rebuild and a model file's load (a load reconstructs from the
+    saved construction values: the word comes back with them) all keep and check it. A refusal frees the NEW state.
+    One scan of the given values (a few), once per construction of an optimizer; nothing for any other family."""
+    var word = String("")
+    var schedule = 0
+    for k in range(len(keys)):  # small-loop(the construction's given values: a few)
+        if keys[k] == "device" and values[k].kind == SCHEMA_VALUE_TEXT:
+            word = values[k].text.copy()
+        elif keys[k] == "lr_schedule" and values[k].kind == SCHEMA_VALUE_ESTIMATOR and len(values[k].handles) > 0:
+            schedule = Int(values[k].handles[0])
+    if word.byte_length() == 0:
+        return
+    try:
+        optim_member_device_set(state, word, schedule)
+    except error:
+        var free = MemberCall(plan.route, state)
+        try:
+            _ = member_call(plan.member, MEMBER_OP_FREE, free)
+        except:
+            pass  # best effort: the first refusal is raised
+        raise error^
+
+
 def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[SchemaValue], var plan: MemberPlan,
               var words: List[Float64], packed: SchemaPacked) raises -> MemberNamed:
     """The one tail of a construction by name (`member_host_new_named`, `member_host_new_admitted`; lane P3-W1 split
@@ -3355,6 +3386,8 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
     call.values = 0
     call.value_count = 0
     _ = len(words)  # the words are read by NEW through the address above: keep them alive past it
+    if e.family == MEMBER_FAMILY_NN_OPTIM:
+        _optim_device_word(plan, call.state, keys, values)
     var record: MemberSchemaRecord
     if e.constructs >= 0:
         # C56, A NAMED CONSTRUCTOR (lane wire-core2: nn2a W5 UNet / LanguageModel / Sequential.from_checkpoint,
