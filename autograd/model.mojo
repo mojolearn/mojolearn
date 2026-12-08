@@ -117,7 +117,7 @@ from autograd.amp_words import AMP_PART_SCALER, AMP_PART_TAKEN  # amp-fix: the t
 # lane mixed-precision2: the half-precision Linear inside autocast (16-bit operands on the matrix unit)
 from autograd.amp_half import (
     AmpHalfPlan, amp_half_open, amp_half_close, amp_half_refresh, amp_half_takes, amp_half_fuses, amp_half_linear,
-    AMP_HALF_KERNELS,
+    AMP_HALF_KERNELS, amp_half_open_kept, amp_half_plan_key,
 )
 # amp-fix: the AMP part of a device training session (the fifth session word), grad_scaler with param_groups
 from autograd.amp_half import AmpSessionRef, amp_session_cell
@@ -1777,6 +1777,10 @@ def _amp_half_open_plan[E: Exec](mut plan: AmpHalfPlan, mut ex: E, spec: ModelSp
     comptime if E.IS_DEVICE and AMP_HALF_KERNELS:
         if kind == AMP_OFF:
             return
+        # care-neural (2026-12-08): a session step reuses the lists an earlier step of the session built for the same
+        # kind, stop and rows (lent by swap; the description is fixed within a session): no build, no reader walk
+        if amp_half_open_kept(plan, ex, session, kind, stop, rows):
+            return
         var n = spec.n_layers()
         var use = List[Bool](length=n, fill=False)
         var relu = List[Bool](length=n, fill=False)
@@ -1810,6 +1814,7 @@ def _amp_half_open_plan[E: Exec](mut plan: AmpHalfPlan, mut ex: E, spec: ModelSp
             in_cells = max(in_cells, rows * _amp_cells(spec, i, False))
         amp_half_open(plan, ex, kind, use^, relu^, out_half^, in_half^, poff^, fi^, fo^, out_cells, half_cells,
                       in_cells, session)
+        amp_half_plan_key(session, kind, stop, rows)  # care-neural: kept at amp_half_close for the next step
 
 
 def _model_forward_prepared[E: Exec, T: _ForwardTopology](

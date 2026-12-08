@@ -258,6 +258,10 @@ struct AmpHalfPlan(Movable):
     var xt_n: Int
     # amp-fix: the buffers are a device training session's (AmpSession), kept by the session: close frees nothing
     var borrowed: Bool
+    # care-neural (2026-12-08): the AmpSession whose kept per-layer lists this plan holds (0: none; lent by swap,
+    # given back by amp_half_close) and the weight images' halves (the first buffer's need)
+    var session: Int
+    var img_n: Int
 
     def __init__(out self):
         self.on = False
@@ -278,6 +282,8 @@ struct AmpHalfPlan(Movable):
         self.xt = dummy_ptr()
         self.xt_n = 0
         self.borrowed = False
+        self.session = 0
+        self.img_n = 0
 
     def address(mut self) -> Int:
         """The plan's address for the topology and the tape node (0 when off). The plan is a local of the fit's
@@ -316,6 +322,27 @@ struct AmpSession(Movable):
     # kept where they are placed or grown, so the store counts them against its byte cap (sequence/
     # model_train_session_device.mojo `model_train_session_unpin`: one Int read a step)
     var words: Int
+    # care-neural (2026-12-08): the half plan's per-layer host lists, built by the session's first AMP step and kept
+    # (lent to each step's AmpHalfPlan by swap, given back by amp_half_close), with the key they were built for:
+    # the autocast kind, the description's layer stop and the batch rows. The description itself does not change
+    # within a session (compile settles the session first). `plan_ok` False: none kept, or out with a step that
+    # raised before giving it back (the next step builds it again).
+    var plan_ok: Bool
+    var plan_kind: Int
+    var plan_stop: Int
+    var plan_rows: Int
+    var k_use: List[Bool]
+    var k_relu: List[Bool]
+    var k_out_half: List[Bool]
+    var k_in_half: List[Bool]
+    var k_img_off: List[Int]
+    var k_param_off: List[Int]
+    var k_fi: List[Int]
+    var k_fo: List[Int]
+    var k_img_n: Int
+    var k_c32_n: Int
+    var k_dz_n: Int
+    var k_xt_n: Int
 
     def __init__(out self):
         self.cell = List[DeviceBuffer[DType.float32]]()
@@ -325,6 +352,22 @@ struct AmpSession(Movable):
         self.sizes = List[Int]()
         self.fresh = False
         self.words = 0
+        self.plan_ok = False
+        self.plan_kind = AMP_OFF
+        self.plan_stop = -1
+        self.plan_rows = -1
+        self.k_use = List[Bool]()
+        self.k_relu = List[Bool]()
+        self.k_out_half = List[Bool]()
+        self.k_in_half = List[Bool]()
+        self.k_img_off = List[Int]()
+        self.k_param_off = List[Int]()
+        self.k_fi = List[Int]()
+        self.k_fo = List[Int]()
+        self.k_img_n = 0
+        self.k_c32_n = 0
+        self.k_dz_n = 0
+        self.k_xt_n = 0
 
 
 def amp_session_words(session: Int) -> Int:
@@ -412,8 +455,19 @@ def amp_half_open[E: Exec](
         plan.c32_n = half_out_cells
         plan.dz_n = out_cells
         plan.xt_n = in_cells
-        var words: List[Int] = [amp_halves_words(off), max(half_out_cells, 1), amp_halves_words(out_cells),
-                                amp_halves_words(in_cells)]
+        plan.img_n = off
+        if session != 0:
+            # care-neural: the lists go back to the session at amp_half_close (kept for the next step)
+            plan.session = session
+        _amp_half_buffers(plan, ex, session)
+
+
+def _amp_half_buffers[E: Exec](mut plan: AmpHalfPlan, mut ex: E, session: Int) raises:
+    """The plan's weight images and three scratch buffers for its sizes (`img_n`, `c32_n`, `dz_n`, `xt_n`): the
+    session's (placed once, grown for a larger step) or the fit's own."""
+    comptime if E.IS_DEVICE and AMP_HALF_KERNELS:
+        var words: List[Int] = [amp_halves_words(plan.img_n), max(plan.c32_n, 1), amp_halves_words(plan.dz_n),
+                                amp_halves_words(plan.xt_n)]
         if session != 0:
             # amp-fix: the session's buffers (AmpSession), placed once and kept between steps
             _amp_session_place(ex, session, words)
@@ -431,10 +485,70 @@ def amp_half_open[E: Exec](
         plan.on = True
 
 
+def amp_half_open_kept[E: Exec](mut plan: AmpHalfPlan, mut ex: E, session: Int, kind: Int, stop: Int,
+                                rows: Int) raises -> Bool:
+    """care-neural (2026-12-08): a device training session's step takes the half plan its session kept (the per-layer
+    lists of an earlier step with the same autocast kind, layer stop and batch rows), lent by swap: no list is built
+    and no description walk runs (was eight lists and the O(layers^2) reader walk every train_step). False: nothing
+    kept for this key, the caller builds the plan (amp_half_open, which keeps it at amp_half_close)."""
+    comptime if E.IS_DEVICE and AMP_HALF_KERNELS:
+        if session == 0 or kind == AMP_OFF:
+            return False
+        var s = AmpSessionRef(unsafe_from_address=session)
+        if not s[].plan_ok or s[].plan_kind != kind or s[].plan_stop != stop or s[].plan_rows != rows:
+            return False
+        s[].plan_ok = False  # out with this step until amp_half_close gives it back
+        plan.kind = kind
+        swap(plan.use, s[].k_use)
+        swap(plan.relu, s[].k_relu)
+        swap(plan.out_half, s[].k_out_half)
+        swap(plan.in_half, s[].k_in_half)
+        swap(plan.img_off, s[].k_img_off)
+        swap(plan.param_off, s[].k_param_off)
+        swap(plan.fi, s[].k_fi)
+        swap(plan.fo, s[].k_fo)
+        plan.img_n = s[].k_img_n
+        plan.c32_n = s[].k_c32_n
+        plan.dz_n = s[].k_dz_n
+        plan.xt_n = s[].k_xt_n
+        plan.session = session
+        _amp_half_buffers(plan, ex, session)
+        return True
+    else:
+        return False
+
+
+def amp_half_plan_key(session: Int, kind: Int, stop: Int, rows: Int):
+    """care-neural: the key of the plan a session step just built (kept by amp_half_close for the next step)."""
+    if session == 0:
+        return
+    var s = AmpSessionRef(unsafe_from_address=session)
+    s[].plan_kind = kind
+    s[].plan_stop = stop
+    s[].plan_rows = rows
+
+
 def amp_half_close[E: Exec](mut plan: AmpHalfPlan, mut ex: E) raises:
-    """Return the plan's buffers (after the fit's last sync); a session's stay with the session (amp-fix)."""
+    """Return the plan's buffers (after the fit's last sync); a session's stay with the session (amp-fix), and its
+    per-layer lists go back to the session for the next step (care-neural)."""
     if not plan.on:
         return
+    if plan.session != 0:
+        var s = AmpSessionRef(unsafe_from_address=plan.session)
+        swap(plan.use, s[].k_use)
+        swap(plan.relu, s[].k_relu)
+        swap(plan.out_half, s[].k_out_half)
+        swap(plan.in_half, s[].k_in_half)
+        swap(plan.img_off, s[].k_img_off)
+        swap(plan.param_off, s[].k_param_off)
+        swap(plan.fi, s[].k_fi)
+        swap(plan.fo, s[].k_fo)
+        s[].k_img_n = plan.img_n
+        s[].k_c32_n = plan.c32_n
+        s[].k_dz_n = plan.dz_n
+        s[].k_xt_n = plan.xt_n
+        s[].plan_ok = True
+        plan.session = 0
     if not plan.borrowed:
         ex.free(plan.images)
         ex.free(plan.c32)
