@@ -3323,9 +3323,23 @@ def check_constant(c, w):
     if not isinstance(c.get("name"), str) or not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", c["name"]):
         problem(w, "name is the public name")
         ok = False
-    if not isinstance(c.get("python"), str) or not c["python"].startswith("bindings/mojolearn/") \
+    if isinstance(c.get("python"), str) and isinstance(c.get("module"), str) and isinstance(c.get("name"), str) \
+            and not c["python"].endswith(".py"):
+        # genfix6 (W-DG4, lane driver-gaps PROTOCOL_V2): a CORE-FIRST constant has no Python definition, as a
+        # CORE-FIRST estimator (signature_problems): "python" is then exactly its public path
+        # "mojolearn[.<module>].<name>" and its reference is the core (the "note" names the Mojo constant); the value
+        # check (constant_problems) has no Python side to read. Not leniency: any other text is refused, and a
+        # constant the old package does define keeps its .py file and its value check.
+        public = ".".join(p for p in ("mojolearn", c["module"], c["name"]) if p)
+        if c["python"] != public:
+            problem(w, "a CORE-FIRST constant's python is its public path %s" % public)
+            ok = False
+        elif not isinstance(c.get("note"), str) or not c["note"]:
+            problem(w, "a CORE-FIRST constant's note names the core constant it mirrors")
+            ok = False
+    elif not isinstance(c.get("python"), str) or not c["python"].startswith("bindings/mojolearn/") \
             or not c["python"].endswith(".py"):
-        problem(w, "python is the defining file, bindings/mojolearn/<path>.py")
+        problem(w, "python is the defining file, bindings/mojolearn/<path>.py (or a CORE-FIRST constant's public path)")
         ok = False
     if not isinstance(c.get("doc"), str) or not c["doc"]:
         problem(w, "a doc line is required")
@@ -3484,6 +3498,18 @@ def constant_problems(constants):
     problems = []
     trees = {}
     for c in constants:
+        if not c["python"].endswith(".py"):
+            # genfix6 (W-DG4): a CORE-FIRST constant (check_constant): no Python definition to compare. The old
+            # package must not define the name either (else it is not core-first: its .py file and value check apply)
+            home = REPO / "bindings" / "mojolearn" / ("%s.py" % c["module"].replace(".", "/") if c["module"]
+                                                      else "__init__.py")
+            if home.exists():
+                if str(home) not in trees:
+                    trees[str(home)] = _module_values(ast.parse(home.read_text()), home)
+                if c["name"] in trees[str(home)]:
+                    problems.append("%s.%s: the old package defines it in %s: give that file, not a CORE-FIRST path"
+                                    % (c["module"], c["name"], home.relative_to(REPO)))
+            continue
         path = REPO / c["python"]
         if c["python"] not in trees:
             if not path.exists():

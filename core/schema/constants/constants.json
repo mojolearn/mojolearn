@@ -125,6 +125,10 @@
     {"module": "models.safetensors", "name": "SINGLE_NAME", "python": "bindings/mojolearn/models/safetensors.py",
      "doc": "The file name of a single-file checkpoint.", "value": "model.safetensors"},
     {"module": "cross_vendor", "name": "PROTOCOL", "python": "bindings/mojolearn/cross_vendor.py",
-     "doc": "The cross-vendor coordination protocol name and version.", "value": "mojolearn.cross-vendor.v1"}
+     "doc": "The cross-vendor coordination protocol name and version.", "value": "mojolearn.cross-vendor.v1"},
+    {"module": "cross_vendor", "name": "PROTOCOL_V2", "python": "mojolearn.cross_vendor.PROTOCOL_V2",
+     "doc": "The cross-vendor coordination protocol a joined DistributedProgram speaks (its replies carry each shard's loss denominator; the Coordinator relays every shard's).",
+     "value": "mojolearn.cross-vendor.v2",
+     "note": "lane driver-gaps (W-DG4): CORE-FIRST, core/cross_vendor_native_run.mojo CROSS_PROTOCOL_V2; the public PROTOCOL stays v1 (optimizers, the cross-vendor trainer)"}
   ]
 }
