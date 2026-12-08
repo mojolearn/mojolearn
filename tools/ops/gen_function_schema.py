@@ -102,7 +102,12 @@ FUNCTION_KEYS = {"name", "python", "doc", "signature", "devices", "modes", "entr
                  "python_kwargs_to", "returns_param", "python_result",
                  # lane wiring-core (manifest only): Python returns a list of tuples of these outputs' items, item by
                  # item (supported_ops' (op, subset): parity-main G19 W2; default_folds' (train, test): G18 W3)
-                 "python_zip"}
+                 "python_zip",
+                 # lane wiring-core (parity-main G01 W4; manifest only): the number param whose value is the answer
+                 # when the result is undefined: a value that is no number (a str, None, a bool, any object) is not
+                 # sent, and the caller's own object is returned when the core answers the undefined NaN
+                 # (cohen_kappa_score's replace_undefined_by)
+                 "undefined_returns"}
 #: lane parity-wiring: a function's "python_result" forms
 FUNCTION_PYTHON_RESULTS = ("dict", "namespace")
 #: lane wire-gen: a "result_class" object's keys, and each of its "parts" (a nested object of named fields: osqp's
@@ -462,6 +467,12 @@ def check_function(gen, f):
             gen.problem(where, "returns_param names an estimator param, on a function with no visible output")
     if "python_result" in f and f["python_result"] not in FUNCTION_PYTHON_RESULTS:
         gen.problem(where, "python_result is one of %s" % " / ".join(FUNCTION_PYTHON_RESULTS))
+    if "undefined_returns" in f:
+        ur = pnames.get(f["undefined_returns"]) or {}
+        if ur.get("type") != "number" or ur.get("default_number") != "nan" or len(
+                [o for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]) != 1:
+            gen.problem(where, "undefined_returns names a number param whose default is nan, on a function of one "
+                               "visible output")
     if "python_zip" in f:
         visible = [o.get("name") for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
         pz = f["python_zip"]
@@ -1861,7 +1872,7 @@ def manifest_function(gen, f):
         out["python_required"] = list(f["python_required"])
     if "python_pair" in f:
         out["python_pair"] = {k: list(v) for k, v in f["python_pair"].items()}  # lack-b2 W7 (lane wire-gen2)
-    for key in ("python_kwargs_to", "returns_param", "python_result", "python_zip"):
+    for key in ("python_kwargs_to", "returns_param", "python_result", "python_zip", "undefined_returns"):
         if key in f:
             out[key] = dict(f[key]) if isinstance(f[key], dict) else f[key]  # lane parity-wiring (manifest only)
     if "." in f["name"]:

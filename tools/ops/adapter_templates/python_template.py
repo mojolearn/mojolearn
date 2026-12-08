@@ -2586,10 +2586,18 @@ def function_lines(f, def_name=None):
         pre.append("    _filled_text, _filled_items, %s = _digest_parts(%s)" % (source, source))
         arrays = list(arrays) + [(n, "_filled_items") for n in filled_arrays]
         values = list(values) + [(n, "_filled_text", "None") for n in filled_params]
+    ur = f.get("undefined_returns")
+    if ur:
+        # lane wiring-core (parity-main G01 W4): a value of that param that is no number is not sent (the core's NaN
+        # default), and the caller's own object is the answer when the result is undefined (the NaN)
+        values = [(n, "_number_or(%s, %s)" % (expr, dflt), dflt) if n == ur else (n, expr, dflt)
+                  for n, expr, dflt in values]
     # lane parity-wiring (the manifest's "returns_param", parity-main G19 W1): the call, then the argument given as that
     # param (parallel_classical.fit_* return the fitted estimator, the same object; the core fitted its state in place)
     call_form = ("    _function_call(%s, (%s%s), (%s%s)%s)\n    return " + f["returns_param"]
-                 if f.get("returns_param") else "    return _function_call(%s, (%s%s), (%s%s)%s)")
+                 if f.get("returns_param") else
+                 ("    return _undefined_as(_function_call(%s, (%s%s), (%s%s)%s), " + ur + ")") if ur else
+                 "    return _function_call(%s, (%s%s), (%s%s)%s)")
     body = "\n".join(pre + [call_form]) % (
         slot, ", ".join("(%r, %s)" % a for a in arrays), "," if len(arrays) == 1 else "",
         ", ".join("(%r, %s, %s)" % v for v in values), "," if len(values) == 1 else "",
@@ -2618,7 +2626,9 @@ def functions_py(plans):
             "from ._runtime import _class_for  # noqa: F401",
             # lane parity-wiring round 2 (parity-large-a W-b): a record argument's fields as its C-only parts
             "from ._runtime import _part_of, _whole_of  # noqa: F401",
-            "from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401", "",
+            "from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401",
+            # lane wiring-core: a number param's undefined answer; an argument laid out by the manifest's forms
+            "from ._runtime import _number_or, _undefined_as, _arg_form  # noqa: F401", "",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []

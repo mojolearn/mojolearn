@@ -1998,6 +1998,52 @@ def _dict_given(given, mapping):
     return out
 
 
+def _number_or(v, dflt):
+    """Lane wiring-core (parity-main G01 W4): `v` when it is a real number (an int or a float, never a bool), else the
+    default object (nothing sent: the core's NaN). Selection only."""
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return v
+    if _np is not None and isinstance(v, _np.number) and not isinstance(v, _np.bool_):
+        return v
+    return dflt
+
+
+def _undefined_as(result, given):
+    """Lane wiring-core (parity-main G01 W4): the caller's own `given` object (a str, None, a bool, any object that is
+    no number) when the core answered the undefined NaN (origin/main returned the argument itself); else the result.
+    A comparison of the answer with itself, nothing computed."""
+    if _number_or(given, _UNSET) is not _UNSET:
+        return result
+    v = result.reshape(-1)[0] if hasattr(result, "reshape") and getattr(result, "size", 0) == 1 else result
+    try:
+        if v != v:
+            return given
+    except (TypeError, ValueError):
+        pass
+    return result
+
+
+def _arg_form(v, form, text=None):
+    """Lane wiring-core: a function argument laid out by the manifest's form (layout only): "name" (a type or a
+    numpy dtype as the text of its name: contingency_matrix's dtype), "record" (an object or result's attributes as a
+    dict: mpnn's graph), "list_back" (a list / tuple item comes back a list: resample). `text` the refusal words."""
+    if form == "name":
+        if isinstance(v, type):
+            return v.__name__
+        if _np is not None and isinstance(v, _np.dtype):
+            return v.name
+        return v
+    if form == "record":
+        if v is None or isinstance(v, dict):
+            return v
+        if hasattr(v, "_asdict"):
+            return dict(v._asdict())
+        if hasattr(v, "__dict__"):
+            return {k: x for k, x in vars(v).items() if not k.startswith("_")}
+        return v
+    raise ValueError("mojolearn_capi: no argument form %r" % (form,))
+
+
 def _series_of(v):
     """Lane wiring-core (parity-main G02 W3): the series count of a forecaster's y as given (a 1-D y one series) or of
     a fitted per-series attribute (its rows). Shape only."""
