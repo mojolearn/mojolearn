@@ -3584,6 +3584,144 @@ class _Unavailable:
                                                    self.reason))
 
 
+# ---- set_output (lane old-python-core r2 F3; the old package's bindings/mojolearn/_frame_output.py:86 and
+# bindings/frame_output_pack.mojo). A Python container is presentation for Python alone: the core returns the same
+# array, this wraps it. The choice is kept in the instance dictionary (scikit-learn's `_sklearn_output_config`) and as
+# instance entries `transform` / `fit_transform` that shadow the class's methods: an estimator that never chose a
+# container holds no entry and its methods run exactly as before (not even an attribute check). get_params is
+# unaffected (it reads the parameter table only); clone, pickling, copy and deepcopy carry the choice.
+
+_OUTPUT_KINDS = ("default", "pandas", "polars", "arrow")
+_OUTPUT_METHODS = ("transform", "fit_transform")
+_OUTPUT_LIBRARIES = {}  # kind -> (numpy.asarray, constructor(s)): imported once per process
+
+
+def _output_library(kind):
+    """The container library of `kind`, imported once (a missing one is refused by name at set_output, not later)."""
+    held = _OUTPUT_LIBRARIES.get(kind)
+    if held is not None:
+        return held
+    name = "pyarrow" if kind == "arrow" else kind
+    try:
+        import importlib
+        numpy = importlib.import_module("numpy")
+        library = importlib.import_module(name)
+    except ImportError as e:
+        raise ImportError("set_output(transform='%s') needs %s and NumPy installed (pip install %s): %s"
+                          % (kind, name, name, e)) from None
+    if kind == "arrow":
+        held = (numpy.asarray, library.array, library.Table.from_arrays)
+    else:
+        held = (numpy.asarray, library.DataFrame)
+    _OUTPUT_LIBRARIES[kind] = held
+    return held
+
+
+def _output_table(est, data, x, kind):
+    """The container around the finished 2-D array `data`, its columns named by get_feature_names_out(); pandas keeps
+    a pandas input's row index (scikit-learn's), and wraps the array without a copy."""
+    library = _output_library(kind)
+    data = library[0](data)
+    names = [str(n) for n in est.get_feature_names_out()]  # driver-loop: over the output's column names
+    if kind == "pandas":
+        index = getattr(x, "index", None) if type(x).__module__.startswith("pandas") else None
+        return library[1](data, index=index, columns=names, copy=False)
+    if kind == "polars":
+        return library[1](data, schema=names, orient="row")  # scikit-learn's Polars container
+    # Arrow stores a table by column: one pyarrow array per output column
+    arrays = [library[1](data[:, j]) for j in range(data.shape[1])]  # driver-loop: over the output columns
+    return library[2](arrays, names=names)
+
+
+class _OutputMethod:
+    """`transform` / `fit_transform` of an estimator configured by set_output: calls the class's method once and
+    returns its 2-D array result (or a tuple result's first member, as scikit-learn wraps it) as the chosen container;
+    anything else is returned as the method gave it."""
+
+    __slots__ = ("est", "name", "kind")
+
+    def __init__(self, est, name, kind):
+        self.est, self.name, self.kind = est, name, kind
+
+    def __call__(self, *args, **kwargs):
+        est = self.est
+        result = getattr(type(est), self.name)(est, *args, **kwargs)
+        first = result
+        whole = type(result) is tuple
+        if whole:
+            if not result:
+                return result
+            first = result[0]
+        if getattr(first, "ndim", None) != 2 or not hasattr(first, "__array_interface__"):
+            return result
+        table = _output_table(est, first, args[0] if args else kwargs.get("X"), self.kind)
+        return (table,) + result[1:] if whole else table
+
+
+def _output_to(est, kind):
+    """Record `kind` on `est` (scikit-learn's `_sklearn_output_config`) and install or remove the shadowing entries."""
+    d = est.__dict__
+    for name in _OUTPUT_METHODS:  # driver-loop: over the two methods set_output configures
+        d.pop(name, None)
+    if kind == "default":
+        d.pop("_sklearn_output_config", None)
+        return
+    cls = type(est)
+    for name in _OUTPUT_METHODS:  # driver-loop: over the two methods set_output configures
+        if callable(getattr(cls, name, None)):
+            d[name] = _OutputMethod(est, name, kind)
+    d["_sklearn_output_config"] = {"transform": kind}
+
+
+def _output_kind(est):
+    """The container `est` was configured with (None: arrays)."""
+    config = est.__dict__.get("_sklearn_output_config")
+    return config.get("transform") if config else None
+
+
+def _set_output(self, *, transform=None):
+    """Choose the container ``transform`` and ``fit_transform`` return.
+
+    Parameters
+    ----------
+    transform : {"default", "pandas", "polars", "arrow"} or None, default None
+        ``"pandas"``: a ``pandas.DataFrame``; ``"polars"``: a ``polars.DataFrame``; ``"arrow"``: a
+        ``pyarrow.Table``. The columns are named by ``get_feature_names_out()``; with ``"pandas"`` the rows keep the
+        index of a pandas input. ``"default"`` returns arrays again. ``None`` leaves the setting unchanged. The values
+        are the same as the array output's.
+
+    Returns
+    -------
+    self : estimator
+        The estimator.
+
+    Raises
+    ------
+    ValueError
+        If ``transform`` is not one of the values above.
+    ImportError
+        If the library of the chosen container is not installed.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> import mojolearn
+    >>> X = np.random.default_rng(0).normal(size=(20, 3)).astype(np.float32)
+    >>> scaler = mojolearn.StandardScaler().set_output(transform="pandas")
+    >>> list(scaler.fit_transform(X).columns)
+    ['x0', 'x1', 'x2']
+    """
+    if transform is None:
+        return self  # scikit-learn: None leaves the configuration unchanged
+    if type(transform) is not str or transform not in _OUTPUT_KINDS:
+        raise ValueError("set_output: transform must be 'default', 'pandas', 'polars', 'arrow' or None, got %r"
+                         % (transform,))
+    if transform != "default":
+        _output_library(transform)  # a missing library is refused here, before anything is written
+    _output_to(self, transform)
+    return self
+
+
 class _Estimator:
     """The base of every generated estimator class: scikit-learn's surface over one core state.
 
@@ -3646,6 +3784,11 @@ class _Estimator:
         cls._PARAM_KEYS = tuple(p.encode("utf-8") for p in cls._PARAMS)
         cls._PARAM_SET = frozenset(cls._PARAMS)
         _CLASSES.setdefault(cls._NAME, cls)
+        # set_output on every class that names its output columns (the old package's PublicOutputsMixin: a class
+        # with get_feature_names_out and transform or fit_transform); once, at class creation
+        if ("set_output" not in cls.__dict__ and callable(getattr(cls, "get_feature_names_out", None))
+                and any(callable(getattr(cls, n, None)) for n in _OUTPUT_METHODS)):
+            cls.set_output = _set_output
         init = cls.__dict__.get("__init__")
         if init is None:
             return
@@ -4053,7 +4196,9 @@ class _Estimator:
     def __reduce__(self):
         d = self.__dict__
         own = {n: d[n] for n in type(self)._OWN_PARAMS if n in d}  # a user subclass's own params (the core's none)
-        return (_from_state, (type(self), self.state_bytes(), bool(d.get("_fitted")), own, d.get("_extra")))
+        args = (type(self), self.state_bytes(), bool(d.get("_fitted")), own, d.get("_extra"))
+        kind = _output_kind(self)  # set_output's container travels with the copy (None: nothing added)
+        return (_from_state, args + (kind,) if kind else args)
 
     def state_bytes(self):
         """The estimator's state as the core's one blob (fitted or not): what pickling, copy and deepcopy carry."""
@@ -5149,6 +5294,9 @@ class _Estimator:
                 od[name] = d[name]
         od["_extra"] = dict(d["_extra"]) if d.get("_extra") else None
         od["_grid_entries"] = d.get("_grid_entries")
+        kind = _output_kind(self)
+        if kind:  # scikit-learn's clone keeps set_output's choice
+            _output_to(obj, kind)
         return obj
 
 
@@ -5228,10 +5376,10 @@ def load_model(source, *, device=None):
     return _Estimator.load_bytes(data, device=device)
 
 
-def _from_state(cls, blob, fitted, own=None, extra=None):
+def _from_state(cls, blob, fitted, own=None, extra=None, output=None):
     """Unpickling (ABI 14, core-state row 15): the state the core's blob holds (mojolearn_state_load, the class
     expected: another class or another library build is refused in its words), wrapped in `cls`, its params read from
-    the core; a user subclass's own params set back."""
+    the core; a user subclass's own params set back; set_output's container (`output`) set back."""
     family, state = c_int64(-1), c_int64(0)
     blob = bytes(blob)
     src = ctypes.create_string_buffer(blob, max(len(blob), 1))
@@ -5244,6 +5392,8 @@ def _from_state(cls, blob, fitted, own=None, extra=None):
     for k, v in (own or {}).items():
         object.__setattr__(obj, k, v)
     obj.__dict__["_extra"] = dict(extra) if extra else None
+    if output:
+        _output_to(obj, output)
     return obj
 
 
