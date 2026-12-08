@@ -4516,6 +4516,10 @@ def sequential_recipe_into(state: Int, mut doc: JsonDoc, node: Int) raises:
         json_put(doc, o, "train_words", tw)
     json_put(doc, o, "weight_decay", json_add_float(doc, c[SEQ_C_WD]))
     json_put(doc, node, "description", description)
+    # lane seq-dtypes2: a float64 / float16 model's recipe records its dtype (keys sorted: after "description"); a
+    # float32 model's recipe has no such key (its words are unchanged). One Int compare a recipe.
+    if slot[].wide != MEMBER_F32:
+        json_put(doc, node, "dtype", json_add_string(doc, wide_dtype_name(slot[].wide)))
     if slot[].desc.has_shape:
         var shape = json_add_array(doc)
         for k in range(len(slot[].desc.shape)):  # small-loop(the input_shape's dimensions)
@@ -4616,4 +4620,22 @@ def sequential_recipe_load(state: Int, doc: JsonDoc, spec: Int) raises:
     slot[].pg_names = List[List[String]]()
     slot[].pg_no_decay = List[String]()
     slot[].pg_words = List[Float64]()
+    # lane seq-dtypes2: the recipe's dtype (absent: float32): the model is rebuilt in it, as .to(dtype=) of a model
+    # with no parameters yet (later fits and predicts run in it)
+    var dn = json_member(doc, spec, "dtype")
+    var wide = MEMBER_F32
+    if dn >= 0:
+        var text = json_string(doc, dn)
+        if text == "float64":
+            wide = WIDE_F64
+        elif text == "float16":
+            wide = WIDE_F16
+        elif text != "float32":
+            raise Error("ValueError: Refused: the recipe's Sequential dtype '" + text + "' is not float32, float64 "
+                + "or float16")
+    comptime if TARGET_COLUMN == COLUMN_APPLE:
+        if wide == WIDE_F64:
+            raise Error(WIDE_MPS_F64)
+    if wide != slot[].wide:
+        _wide_convert(slot, wide)
     _changed(slot)
