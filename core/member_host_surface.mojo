@@ -75,11 +75,13 @@ from core.member_host_shape_fam2g import fam2g_host_shape_serves, fam2g_host_sha
 from hdbscan.hdbscan_admit import hdbscan_fit_rows, hdbscan_fit_finite, hdbscan_fit_y
 from spectral.spectral_admit import spectral_check_matrix_square
 from x_neighbors.xneighbors_admit import ocsvm_check_precomputed, ocsvm_check_weights
-from neighbors.neighbors_knn_run import knn_check_y_rows
+from neighbors.neighbors_knn_run import knn_check_y_rows, knn_labels_finite
+from core.member_abi import MEMBER_IGNORES_Y
 from sequence.xseq_neural_run import xseq_run_as_f32_check
 
 #: core/schema/xneighbors.json OneClassSVM's kind (the precomputed kernel and the weights rows of spec C30)
 comptime XNEIGHBORS_HOST_KIND_OCSVM = 2
+comptime XNEIGHBORS_HOST_KIND_PCS = 4  # PolynomialCountSketch (core/schema/xneighbors.json kind 4)
 from core.forest_member_run import FM_HEAD
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_COLUMN_HOST
 from core.admitted_refusals import admitted_entry_nonfinite
@@ -440,6 +442,20 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
     if family == MEMBER_FAMILY_NEIGHBORS:
         if operation == MEMBER_OP_FIT and y.given():
             knn_check_y_rows(y.rows, x.rows)
+            # a regressor's y, finite (old bindings/radius_public_lifecycle_pyapi_door.mojo:101 / :270,
+            # RadiusNeighborsRegressor; KNeighborsRegressor shares the branch): one parallel host scan per fit. A
+            # classifier's labels are refused by core/member_labels.mojo; a kind that ignores y is not tested
+            if ((kind_mask & (MEMBER_CAN_CLASSIFIER | MEMBER_IGNORES_Y)) == 0 and y.dense_host(MEMBER_F32)
+                    and not knn_labels_finite(y.data, y.rows * y.cols, False)):
+                raise Error(_value_error_finite(est, "y"))
+        return
+    if family == MEMBER_FAMILY_XNEIGHBORS and kind == XNEIGHBORS_HOST_KIND_PCS:
+        # PolynomialCountSketch's X, finite at fit, fit_transform and transform (old
+        # bindings/pcs_public_lifecycle_pyapi_unpack.mojo:94-126, every dtype: NaN / inf survive the adapter's float32
+        # cast): one parallel host scan per call; every other XNEIGHBORS kind pays one compare
+        if ((operation == MEMBER_OP_FIT or operation == MEMBER_OP_TRANSFORM) and x.dense_host(MEMBER_F32)
+                and not host_all_finite_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols)):
+            raise Error(_value_error_finite(est, "X"))
         return
 
 
