@@ -132,7 +132,7 @@
          ]}
       ],
       "attributes": [
-        {"name": "n_candidates_", "block": "FAMILY+6", "shape": "[n]", "dtype": "I32", "doc": "Candidates scanned per query row by the last search (every device's part together)."},
+        {"name": "n_candidates_", "block": "FAMILY+6", "none_sentinel": -1, "shape": "[n]", "dtype": "I32", "note": "parity-main G02: none_sentinel: the empty block before the first search is None, as origin/main (bindings/parallel_shard_native_door.mojo:1472)", "doc": "Candidates scanned per query row by the last search (every device's part together)."},
         {"name": "n_features_in_", "block": "FAMILY+7", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of features of the index.", "note": "parity-main G02: origin/main's holder mirrored it on the instance (bindings/parallel_shard_native_door.mojo `_ivf_from_index`, the instance's n_features_in_); core/parallel_member.mojo PAR_BLOCK_IVF_WORDS"},
         {"name": "n_neighbors", "block": "FAMILY+7", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Neighbors returned per query row (the index's n_neighbors).", "note": "parity-main G02: origin/main's instance n_neighbors (`_ivf_from_index`)"},
         {"name": "metric_code_", "block": "FAMILY+7", "at": 2, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The metric the index was built under: 0 for 'sqeuclidean', 1 for 'euclidean'.", "note": "parity-main G02: origin/main's instance metric_code_ (`_ivf_from_index`), the IVFIndex's own code"},

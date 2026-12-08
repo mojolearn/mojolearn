@@ -1268,8 +1268,13 @@ def _export(holder: _HolderPtr, call: _CallPtr) raises:
                                   holder[].indices.cols, holder[].indices.dtype)
         return
     if block == PAR_BLOCK_VALUES or block == PAR_BLOCK_CANDIDATES:
-        if block == PAR_BLOCK_CANDIDATES and (holder[].kind != PAR_KIND_IVF or holder[].values.rows == 0):
+        if block == PAR_BLOCK_CANDIDATES and holder[].kind != PAR_KIND_IVF:
             raise Error("AttributeError: 'DistributedIVFIndex' object has no attribute 'n_candidates_'")
+        if block == PAR_BLOCK_CANDIDATES and holder[].values.rows == 0:
+            # lane parity-main G02: before the first search origin/main's n_candidates_ is None
+            # (bindings/parallel_shard_native_door.mojo:1472): an empty block, the schema's none_sentinel reads None
+            call[].dst = MemberMatrix(0, 0, 0, MEMBER_I32)  # the schema's dtype, so the reader's dtype check passes
+            return
         call[].dst = MemberMatrix(Int(holder[].values.data.unsafe_ptr()), holder[].values.rows,
                                   holder[].values.cols, holder[].values.dtype)
         return
