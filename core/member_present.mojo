@@ -38,7 +38,7 @@ from core.member_labels import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaEstimator, SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_Y_LABELS, SCHEMA_ROLE_CLASS_CODES, SCHEMA_DTYPE_TEXT,
-    SCHEMA_ATTR_NONE, SCHEMA_ATTR_STATE, SCHEMA_ATTR_LIST, SCHEMA_SHAPE_FORM_UNSET, SCHEMA_SHAPE_FORM_VECTOR,
+    SCHEMA_ATTR_NONE, SCHEMA_ATTR_STATE, SCHEMA_ATTR_LIST, SCHEMA_ATTR_LABELS, SCHEMA_SHAPE_FORM_UNSET, SCHEMA_SHAPE_FORM_VECTOR,
     SCHEMA_SHAPE_FORM_MATRIX, SCHEMA_SHAPE_FORM_BY_Y, SCHEMA_SHAPE_FORM_X3,
 )
 from core.member_schema_run import (
@@ -210,6 +210,10 @@ def member_present_attribute(plan: MemberPlan, record: MemberSchemaRecord, state
         return answer^
     var n = read.rows * read.cols
     answer[5] = read.dtype
+    if a.source == SCHEMA_ATTR_LABELS:
+        # classes_ of a fit on numeric labels in the dtype the fit's labels had (python_capi `_read_attribute`'s
+        # `want = labels`): the caller copies it with that dst_dtype and the core converts once
+        answer[5] = member_present_label_dtype(record.y_dtype, read.dtype)
     if a.has_none_sentinel and schema_sentinel_count(read, a.none_sentinel) > 0:
         answer[0] = PRESENT_OPTIONAL
         answer[1] = 1

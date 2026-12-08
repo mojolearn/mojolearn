@@ -38,7 +38,10 @@ bytes). A label containing a NUL byte cannot be passed in this form. The classes
 (`MemberLabels.text`, the same packed form; `words[c]` the byte offset of class c); `classes_` reads them as TEXT; a
 PREDICT of such a state writes the CLASS INDEX (its code: an index into `classes_`), which every adapter maps through
 `classes_` (an index lookup, not an encoding); SCORE takes its y as TEXT labels (a label the fit did not see is a
-miss, as for numbers).
+miss, as for numbers). Lane core-labels-out (2026-12-07, docs/plans/NOT_IN_CORE_2026-12-07.md rows 5-6): the core now
+WRITES the TEXT labels themselves (`member_labels_text_values`) into a RESULT field for every class-coded output asked
+as a RESULT (core/member_present_entry.mojo answers the call form), so no adapter maps indices; the dst path's class
+index stays for a C caller that asks it.
 Numeric labels keep their path. The numeric classes are kept WIDE, as the encoder writes them: float64 for float32 /
 float64 labels, int64 for int32 / int64 labels (`MemberLabels.dtype`), so `classes_` has the dtype numpy gives
 `np.unique` of the same y.
