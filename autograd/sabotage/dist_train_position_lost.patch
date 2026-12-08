@@ -1,13 +1,12 @@
 diff --git a/autograd/model.mojo b/autograd/model.mojo
-index 73a7fc68bd..edc42b37e7 100644
 --- a/autograd/model.mojo
 +++ b/autograd/model.mojo
-@@ -3308,7 +3308,7 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
-         comptime if planned:
+@@ -4067,7 +4067,7 @@
              # lane dist-train: a resumed epoch starts at its saved batch (THE ARRAY POSITION); each replica draws
-             # the same row order on its own device
+             # the same row order on its own device (lane driver-gaps: a source fit's position is the source's, and a
+             # source fit's or a step's replicas hold no epoch: their rows come from rank 0 a wave)
 -            first_b = start_batch if e == 0 else 0
 +            first_b = 0  # SABOTAGE (dist-train arm): a resumed epoch restarts at its first batch
              if plan_shards > 0:
-                 _fit_replicas_epoch[E](reps, cfg, epoch, e, N, D, SW, epoch_gather, has_lens)
+                 _fit_replicas_epoch[E](rset[].reps, cfg, epoch, e, N, D, SW, epoch_gather, has_lens)
          for bi in range(first_b, last_b):  # driver-loop: over batches

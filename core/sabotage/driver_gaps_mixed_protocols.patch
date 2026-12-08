@@ -1,0 +1,9 @@
+diff --git a/core/cross_vendor_native_run.mojo b/core/cross_vendor_native_run.mojo
+--- a/core/cross_vendor_native_run.mojo
++++ b/core/cross_vendor_native_run.mojo
+@@ -387,4 +387,4 @@
+-        if c.protocols[i] != c.protocols[0]:
++        if c.protocols[i] != c.protocols[0] and False:  # SABOTAGE (driver-gaps arm): a mixed group is admitted
+             cross_coordinator_refuse(c, "protocol mismatch: " + c.names[0] + " speaks " + c.protocols[0] + " and "
+                                      + c.names[i] + " speaks " + c.protocols[i] + ": run every worker from the "
+                                      + "same Mojolearn version")
