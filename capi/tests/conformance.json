@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 989525762083903935,
+  "schema_hash": 816631083979127014,
   "fixture": {
     "rows": 12,
     "cols": 3,

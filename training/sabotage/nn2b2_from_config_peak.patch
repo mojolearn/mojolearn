@@ -1,12 +1,13 @@
 diff --git a/training/schedule_schema.mojo b/training/schedule_schema.mojo
+index b532b1e9c9..3f32ed15d1 100644
 --- a/training/schedule_schema.mojo
 +++ b/training/schedule_schema.mojo
-@@ -62,7 +62,7 @@
+@@ -114,7 +114,7 @@ def schedule_from_config_hook(e: SchemaEstimator, at: Int, finals: List[SchemaVa
              return
          found.append(j)
      schema_word_put(words, 0, Float64(_MEMBER_CONSTANT + kind))
--    schema_word_put(words, 1, v.numbers[found[0]])
-+    schema_word_put(words, 1, v.numbers[found[0]] * 2.0)  # SABOTAGE faults-nn2b2-from-config-peak (lane nn2b2, 2026-12-07): from_config doubles peak_lr (every column)
-     schema_word_put(words, 2, v.numbers[found[1]])
-     var total = v.numbers[found[2]]
+-    schema_word_put(words, 1, numbers[found[0]])
++    schema_word_put(words, 1, numbers[found[0]] * 2.0)  # SABOTAGE faults-nn2b2-from-config-peak (lane nn2b2, 2026-12-07): from_config doubles peak_lr (every column)
+     schema_word_put(words, 2, numbers[found[1]])
+     var total = numbers[found[2]]
      # leftovers3: None is the runtimes' NONE NaN only (training/optim_schema.mojo SCHEMA_NONE_NAN_BITS); a caller's

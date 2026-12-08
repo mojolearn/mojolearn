@@ -209,7 +209,7 @@ use crate::runtime::{dict_of, output_reals, output_wholes, rows_of, tuple_of, tu
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 989525762083903935;
+pub const SCHEMA_HASH: i64 = 816631083979127014;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";

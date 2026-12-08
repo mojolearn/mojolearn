@@ -164,7 +164,7 @@ RULE_ZERO = [
     # (W2-GEN, audit-p3-f3b SN5: none_flag_word is a function param's too; ESTIMATOR_ONLY is pack_also / fresh_word)
     ("estimator-only keys", {"params": [value(fresh_word=2)]}, "fresh_word is an estimator param's"),
     # (W2-GEN: U8 is an array dtype now, ARRAY_DTYPE_MASK; U16 is none)
-    ("array dtypes", {"arrays": [dict(good()["arrays"][0], dtypes=["U16"]), good()["arrays"][1]]},
+    ("array dtypes", {"arrays": [dict(good()["arrays"][0], dtypes=["Z99"]), good()["arrays"][1]]},
      "dtypes is a nonempty list"),
     ("labels need dtype_pack", {"arrays": [{k: v for k, v in good()["arrays"][0].items() if k != "dtype_pack"},
                                            good()["arrays"][1]]}, "gives dtype_pack"),

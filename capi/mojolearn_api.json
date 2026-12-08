@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 989525762083903935,
+  "schema_hash": 816631083979127014,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -27,7 +27,8 @@
   "value_flags": {
     "lent": 256,
     "strided": 64,
-    "base1": 512
+    "base1": 512,
+    "bools": 128
   },
   "estimator_list_words": {
     "drop": -1,

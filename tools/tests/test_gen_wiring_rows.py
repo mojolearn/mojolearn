@@ -149,7 +149,7 @@ def test_g08_w4_config_answers_the_ordered_dict():
     assert pa["order"] == ["kind", "peak_lr", "warmup_steps", "total_steps", "min_lr", "device"]
     assert pa["none_negative"] == ["total_steps"]
     del gen._PROBLEMS[:]
-    gen.check_estimator(dict(e, _conds=[]), {"devices": ["cpu"]})
+    gen.check_estimator(dict(e, _conds=[], _file="nn_schedule.json"), {"devices": ["cpu"]})
     assert not [t for t in gen._PROBLEMS if "python_answer" in t]
     template = (OPS / "adapter_templates" / "python_template.py").read_text()
     runtime = (ROOT / "python_capi" / "mojolearn_capi" / "_runtime.py").read_text()
