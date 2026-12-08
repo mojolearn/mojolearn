@@ -11,7 +11,9 @@ hidden only by errors in its own imports.
 What it does.
   1. writes the generated sources and stages the closure exactly as capi_build.sh does (one staged tree, read by all);
   2. walks the import graph from the root and takes as units the modules within --depth imports of it (default 2:
-     the root's own imports and theirs; the dispatch tables sit at depth 1, the family modules at depth 2);
+     the root's own imports and theirs; the dispatch tables sit at depth 1, the family modules at depth 2), smallest
+     closure first, without the hubs (a module that reaches more than --hub-fraction of the whole closure costs as
+     much as the full build's front end and hides errors the same way);
   3. compiles each unit as its own shared library at -O0 with one compiler thread, --workers at a time;
   4. writes one log per unit, then `errors.txt` (each distinct error once, with the units that reported it),
      `units.tsv` (unit, exit code, seconds, error count) and `summary.json`; prints one summary line.
@@ -22,7 +24,8 @@ capi_build.sh, which stays the last step.
 
 Parallel plan (AGENTS.md hard rules). The units are independent; the worker count is the cores this process may use
 (its affinity, minus --reserve-cores for builds already running on the host) bounded by the memory available divided
-by --unit-gib (the measured peak of one unit's front end; raise it if `units.tsv` shows units killed). The compiler
+by --unit-gib (the measured peak of one unit at -O0: 3.8 GiB on 2026-12-08). Beside a running full build, pass
+--reserve-cores and --reserve-gib (about 100 GiB for each build: it grows late). The compiler
 is serial inside, so one unit is one busy core.
 
 Usage (on the Linux box, in the checkout, inside the pixi environment):
@@ -99,20 +102,44 @@ def imports_of(tree, path):
     return found
 
 
-def units_to_depth(tree, root, depth):
-    """(units, closure size): the modules within `depth` imports of the root, breadth first, the root left out."""
-    seen = {root: 0}
-    order = [root]
-    at = 0
-    while at < len(order):
-        here = order[at]
-        at += 1
-        for nxt in imports_of(tree, here):
-            if nxt not in seen:
-                seen[nxt] = seen[here] + 1
-                order.append(nxt)
-    units = [p for p in order if 0 < seen[p] <= depth]
-    return units, len(order)
+def units_to_depth(tree, root, depth, hub_fraction):
+    """(units, closure size, hubs left out): the modules within `depth` imports of the root, the root left out,
+    SMALLEST CLOSURE FIRST, without the hubs. A hub is a module whose own closure is more than `hub_fraction` of the
+    root's (the resolver, the function route, the state operations: on 2026-12-08 each took as long as the whole
+    library's front end and reported nothing its rows files had not). An error inside a hub's own body is found by
+    the full build, which stays the last step."""
+    graph = {}
+
+    def edges(path):
+        if path not in graph:
+            graph[path] = imports_of(tree, path)
+        return graph[path]
+
+    def closure_of(start):
+        seen = {start: 0}
+        order = [start]
+        at = 0
+        while at < len(order):
+            here = order[at]
+            at += 1
+            for nxt in edges(here):
+                if nxt not in seen:
+                    seen[nxt] = seen[here] + 1
+                    order.append(nxt)
+        return seen, order
+
+    seen, order = closure_of(root)
+    sized = []
+    hubs = []
+    for p in order:
+        if 0 < seen[p] <= depth:
+            size = len(closure_of(p)[1])
+            if size > hub_fraction * len(order):
+                hubs.append(p)
+            else:
+                sized.append((size, p))
+    sized.sort(key=lambda pair: (pair[0], pair[1].as_posix()))
+    return [p for _, p in sized], len(order), hubs
 
 
 def cores_allowed():
@@ -167,7 +194,10 @@ def compile_unit(tree, unit, flags, out_dir, timeout):
         for line in text:
             m = ERROR.match(line.rstrip("\n"))
             if m:
-                errors.append((m.group("file").lstrip("./"), int(m.group("line")), int(m.group("col")), m.group("text")))
+                file = m.group("file")
+                if file.startswith(str(tree)):
+                    file = file[len(str(tree)):]
+                errors.append((file.lstrip("./"), int(m.group("line")), int(m.group("col")), m.group("text")))
     return rel, rc, seconds, errors
 
 
@@ -178,8 +208,12 @@ def main():
     ap.add_argument("--depth", type=int, default=2, help="units are the modules within this many imports of the root")
     ap.add_argument("--workers", type=int, default=0, help="0: from the cores and the memory available")
     ap.add_argument("--reserve-cores", type=int, default=0, help="cores other builds on this host are using")
-    ap.add_argument("--unit-gib", type=float, default=8.0, help="measured peak memory of one unit")
+    ap.add_argument("--reserve-gib", type=float, default=0.0,
+                    help="memory other builds on this host will still grow by (about 100 for each full build running)")
+    ap.add_argument("--unit-gib", type=float, default=4.0, help="measured peak memory of one unit")
     ap.add_argument("--timeout", type=int, default=5400, help="seconds for one unit")
+    ap.add_argument("--hub-fraction", type=float, default=0.5,
+                    help="leave out a unit whose closure is more than this fraction of the root's (1: keep all)")
     ap.add_argument("--only", default="", help="regular expression: only the units whose path matches")
     ap.add_argument("--out", default="", help="results directory (default build/capi_fanout/<target>)")
     ap.add_argument("--list", action="store_true", help="print the units and stop")
@@ -206,25 +240,30 @@ def main():
             rel = p.relative_to(repo)
             (tree / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(p, tree / rel)
-        units, closure = units_to_depth(tree, tree / ROOT_MODULE, args.depth)
+        units, closure, hubs = units_to_depth(tree, tree / ROOT_MODULE, args.depth, args.hub_fraction)
         if args.only:
             keep = re.compile(args.only)
             units = [u for u in units if keep.search(u.relative_to(tree).as_posix())]
         if args.list:
             for u in units:
                 print(u.relative_to(tree).as_posix())
-            print("capi_fanout_check: %d units at depth <= %d of a closure of %d modules (%d files staged)"
-                  % (len(units), args.depth, closure, len(paths)))
+            print("capi_fanout_check: %d units at depth <= %d of a closure of %d modules (%d files staged); %d hubs "
+                  "left out: %s" % (len(units), args.depth, closure, len(paths), len(hubs),
+                                    " ".join(h.relative_to(tree).as_posix() for h in hubs)))
             return 0
 
         cores = max(1, cores_allowed() - args.reserve_cores)
-        by_memory = max(1, int(mem_available_gib() / args.unit_gib)) if mem_available_gib() > 0 else cores
+        # --reserve-gib: what builds already running on this host will still GROW by (a full build of the library
+        # peaks above 90 GiB and is at a few GiB for its first twenty minutes: on 2026-12-08 a fan-out sized from
+        # the memory free at its start pushed the pod to its limit and one of three builds was OOM-killed)
+        left = mem_available_gib() - args.reserve_gib
+        by_memory = max(1, int(left / args.unit_gib)) if mem_available_gib() > 0 else cores
         workers = args.workers or max(1, min(cores, by_memory, len(units)))
         (out_dir / "units").mkdir(parents=True, exist_ok=True)
         (out_dir / "images").mkdir(parents=True, exist_ok=True)
-        print("capi_fanout_check: %s %s, %d units (depth <= %d, closure %d modules), %d workers (%d cores allowed, "
+        print("capi_fanout_check: %s %s, %d units (depth <= %d, closure %d modules, %d hubs left out), %d workers (%d cores allowed, "
               "%d reserved, %.0f GiB available at %.0f GiB a unit) -> %s"
-              % (args.target, args.mode, len(units), args.depth, closure, workers, cores_allowed(),
+              % (args.target, args.mode, len(units), args.depth, closure, len(hubs), workers, cores_allowed(),
                  args.reserve_cores, mem_available_gib(), args.unit_gib, out_dir), flush=True)
 
         started = time.time()
