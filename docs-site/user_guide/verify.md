@@ -179,6 +179,44 @@ The verifier fits the model from scratch on each available device and compares t
 the two weight matrices, the two bias vectors and predictions on the held-out rows. A CPU-only
 installation can produce a record to compare with one from another machine.
 
+## Verify from any language
+
+The verifier is also part of the core library, so every language package can check the library it loaded
+(see [Language packages](language_packages.md)). The core's verify runs its own lanes: one or more fixed fits per
+estimator family and function module, each compared with its recorded reference. The commands are functions
+with the same names in every package:
+
+| Function | Command-line equivalent | What it does |
+|---|---|---|
+| `verify_lanes` | `verify` | Run the lanes (all, `quick=True` for one per family and module, `lanes=` by name, or a `profile=` prefix), each against its reference; `repeats=` runs each lane up to 8 times, `tamper=True` moves each lane's first input word by one ULP |
+| `verify_tamper_test` | `verify --tamper-test` | Show that a one-ULP change is caught |
+| `verify_cross_check` | `verify --cross-check` | Compare a GPU library's lanes with the CPU library's on this machine |
+| `verify_compare`, `verify_commitment`, `verify_challenge` | `verify --compare`, `--commitment`, `--challenge` | Compare two machines' evidence documents, with commitments published first |
+| `verify_report`, `verify_env`, `verify_check_fixture` | `verify --report`, `env`, `check-fixture` | Describe the references, the library and the lane inputs without running a fit |
+| `verify_model` | `verify-model` | Check a saved model against the report written beside it |
+| `verify_recipe` | `verify --recipe` | Fit a recipe from scratch and compare it with another machine's record |
+| `verify_generation`, `verify_causal_lm` | `verify-generation`, `verify-causal-lm` | Check native text generation and loaded causal language models |
+| `verify_graph`, `verify_distributed_program`, `verify_partitioned_program` | `verify-graph`, `verify-distributed-program`, `verify-partitioned-program` | Check captured programs, and their distributed and partitioned forms |
+| `conformance_export`, `conformance_validate`, `conformance_diff` | `conformance export`, `validate`, `diff` | Package the lanes' inputs and references as a bundle another implementation can check itself against |
+
+Each returns the lines the command prints, its exit code (the table above) and its evidence document. In R:
+
+```r
+library(mojolearn)
+res <- verify_lanes(quick = TRUE)
+verify_tamper_test()
+```
+
+In Julia:
+
+```julia
+using Mojolearn
+verify_lanes(quick = true)
+```
+
+A library is built for one device and one numeric mode. The verifier refuses to judge a `fast` library (exit 3),
+as the command line refuses `fast` binaries.
+
 ## Sharing a report
 
 ```sh

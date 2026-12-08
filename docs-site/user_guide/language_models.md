@@ -162,6 +162,21 @@ The parts are `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `d
 format a part cannot use is refused with its name. `numeric_profile` reports the canonical form: the preset
 name, or a dict holding only the overrides that differ from the preset.
 
+## From other languages
+
+The language-model classes are part of the core library, so every language package has them with the same
+names and methods (see [Language packages](language_packages.md)):
+
+| Purpose | Classes |
+|---|---|
+| Train and infer a decoder model | `LanguageModelConfig`, `LanguageModelTrainer`, `LanguageModelInference`, and the `Sequential.LanguageModel` builder |
+| Load a Hugging Face-format checkpoint | `CausalLM`, `ParallelCausalLM`, `CausalLMState`, `GenerationStream`, `Checkpoint`, `SafetensorsFile`, `HFConfig`, `ModelPlan` |
+| Tokenize | `Tokenizer` (a `tokenizer.json`), `BpeTokenizer` and `GPT2Tokenizer` (your own vocabulary), `BpeVocabularyTrainer` and `TrainedBpeVocabulary` (train one) |
+| Prepare a corpus | `TokenizedCorpus`, `TokenBatches` |
+| Decode step by step | `TransformerDecodeSession` and `Mamba1DecodeSession`, `Mamba2DecodeSession`, `Mamba3DecodeSession`, with their state classes |
+
+A text goes to a tokenizer as its UTF-8 bytes. A generation checkpoint taken in one language resumes in another.
+
 ## Related pages
 
 - [Neural networks](neural_networks.md): the blocks the language model is built from.

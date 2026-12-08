@@ -5,6 +5,7 @@
 :glob:
 
 quickstart
+language_packages
 dataframes
 choosing_an_estimator
 trees
@@ -26,11 +27,14 @@ single_cell_preprocessing
 numeric_modes
 verify
 devices
+multi_gpu
+sparse_input
 saving_models
 neural_networks
 medical_images
 autograd
 custom_models
+compose_any_language
 model_import
 import_formats
 verified_models*
