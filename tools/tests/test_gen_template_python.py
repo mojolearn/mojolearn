@@ -235,7 +235,8 @@ def test_construct_input_fits_in_the_constructor():
     text = estimators_text(manifest(e))
     assert "_CONSTRUCT_INPUT = 'data'" in text
     assert "def __init__(self, data, wavelet='db1'):" in text
-    assert "self._fit(_M_WaveletPacket_fit, data, None, None, None)" in text
+    # ABI 14 (core-state row 28): the state and its fit on the data in ONE call (mojolearn_estimator_new_with_block)
+    assert "self._construct((wavelet,), None, arrays=None, x=data, trees=None)" in text
     assert "    def fit(" not in text
 
 
@@ -397,9 +398,12 @@ def test_python_flags_call_the_flag_method_in_pythons_order():
                  outputs=[{"name": "std", "kind": "array"}, {"name": "mean", "kind": "array"}])
     text = estimators_text(manifest(estimator("G", role="regressor", methods=[method(), predict, std])))
     assert "def predict(self, X, return_std=False, return_cov=False):" in text
-    assert "raise _exception('RuntimeError: at most one')" in text
+    # ABI 14 (core-params row 26): the core chooses (mojolearn_estimator_method_for) and refuses two flags or a flag
+    # whose method is not served in its words; the adapter dispatches on its answer only
+    assert ("_chosen = self._method_for(1, (('return_std', return_std), ('return_cov', return_cov),))") in text
+    assert "if _chosen == 2:" in text
     assert "return self._flag(self.predict_std(X), ('mean', 'std'))" in text
-    assert "which this package does not offer" in text  # predict_cov is not offered
+    assert "at most one" not in text and "which this package does not offer" not in text
 
 
 def test_unused_and_python_required():
@@ -477,8 +481,9 @@ def test_rank3_output_construct_input_by_name_and_construct_with():
     text = estimators_text(manifest(block, feed))
     assert "rank3=True" in text
     assert "_DELIVERED = frozenset(('weights',))" in text
-    assert "self._construct_with(_M_Mamba1Block_load_state_dict, weights)" in text
+    # ABI 14 (core-state row 28): the named arrays are the construction's block, in ONE call
+    assert "self._construct((weights,), None, arrays=list((weights or {}).items()), x=None, trees=None)" in text
     assert "def load_state_dict(self, state_dict):" in text
     assert "return self._arrays_call(_M_Mamba1Block_load_state_dict, state_dict, None)" in text
     assert "def __init__(self, batches):" in text
-    assert "self._fit_arrays(_M_BatchFeed_fit, (batches,))" in text
+    assert "self._construct((), None, arrays=[('batches', batches)], x=None, trees=None)" in text
