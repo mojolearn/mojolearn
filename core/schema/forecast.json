@@ -35,7 +35,7 @@
         {"name": "params_", "block": "FAMILY+2", "shape": "[s,p]", "dtype": "F32", "doc": "Fitted parameters per series, packed as mu, beta, ar, ma, sar, sma, then sigma2."},
         {"name": "x_", "block": "FAMILY+3", "shape": "[s,p]", "dtype": "F32", "doc": "The unconstrained optimum, in the same packing."},
         {"name": "x0_", "block": "FAMILY+4", "shape": "[s,p]", "dtype": "F32", "doc": "The starting point, in the same packing."},
-        {"name": "llf_", "block": "FAMILY+5", "part": [0, 2], "shape": "[s]", "dtype": "F32", "doc": "Log-likelihood at the fitted parameters (float64 in Python; stored as float32 words: FINDING)."},
+        {"name": "llf_", "block": "FAMILY+5", "part": [0, 2], "shape": "[s]", "dtype": "F32", "as": "F64", "doc": "Log-likelihood at the fitted parameters.", "note": "stored as float32 words; widened to float64 by the core at each read (origin/main's door widened it: bindings/tsa_arima_native_door.mojo:299)"},
         {"name": "n_iter_", "block": "FAMILY+6", "part": [0, 2], "shape": "[s]", "dtype": "I32", "doc": "L-BFGS iterations per series."},
         {"name": "retcode_", "block": "FAMILY+6", "part": [1, 2], "shape": "[s]", "dtype": "I32", "doc": "0 when the series converged."},
         {"name": "aic_", "block": "FAMILY+7", "part": [0, 2], "shape": "[s]", "dtype": "F64", "doc": "2 N - 2 llf."},

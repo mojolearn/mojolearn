@@ -210,7 +210,7 @@
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
-        {"name": "intercept_", "block": "INTERCEPT", "at": 0, "shape": "scalar", "dtype": "F32", "doc": "The fitted intercept; 0.0 when `fit_intercept` is False."},
+        {"name": "intercept_", "block": "INTERCEPT", "at": 0, "shape": "scalar", "dtype": "F32", "as": "F64", "doc": "The fitted intercept; 0.0 when `fit_intercept` is False."},
         {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "[1]", "dtype": "F64", "as": "I64", "note": "parity-main G20: Python's int64 array of shape (1,) (origin/main bindings/qn_boundary_pack.mojo:32, bindings/qn_native_door.mojo:213 an array field); was a float64 scalar", "doc": "The number of solver iterations run."},
         {"name": "objective_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The final value of the minimized objective."},
         {"name": "retcode_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "parity-main G20: Python's int (origin/main bindings/qn_boundary_pack.mojo:34); was a float64 scalar", "doc": "The solver's return code, as on `LogisticRegression` (0 means converged)."},

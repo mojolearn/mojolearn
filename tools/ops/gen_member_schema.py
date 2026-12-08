@@ -372,7 +372,12 @@ DTYPES = ("F32", "F64", "I32", "I64", "U8", "labels", "text",  # "labels": the f
 # "I32" (lane AUDIT-RSCE): a float32 block whose slots hold int32 WORDS (HighlyVariableGenes' highly_variable_, the
 # Prep member's `_hvg_i32_block`), served as the int32 words they are: MEMBER_I32, the same 4 bytes relabelled (no
 # copy, no conversion; core/member_schema_run.mojo `_converted`). Only on a dtype "F32" attribute.
-AS_DTYPES = {"I64": None, "BOOL": -2, "I32": None}
+AS_DTYPES = {"I64": None, "BOOL": -2, "I32": None,
+             # parity-wiring (parity-main G02 W1, G09 W1, G20 W-G20-4): a float32 block's values WIDENED by the core to
+             # float64, exactly, once per attribute read (MEMBER_F64; core/member_schema_run.mojo `_converted`): origin/
+             # main's float64 feature_importances_, ARIMA llf_, QNRegressor intercept_. The adapters read the dtype
+             # the core answers; nothing to compute there.
+             "F64": None}
 #: (lane W1C-GEN: a dimension may be a count, MultiLabelBinarizer's "X:F32[n,1]", one label count a row)
 #: (audit-p3-m-xcl X3, W1C-CORE's SCHEMA_INPUT_Y_RAW: "y:batch[n,c]", a y handed to the member as the caller gave it:
 #: no float32 cast, no label encoding; F32 / F64 / I32 / I64 / TEXT)
@@ -3986,10 +3991,12 @@ def attribute_words(a, abi):
     block = _block_number(a.get("block"), abi)
     if "as" in a:
         if a["as"] not in AS_DTYPES:
-            raise SchemaError("as %r (I64 | BOOL | I32)" % (a["as"],))
+            raise SchemaError("as %r (I64 | BOOL | I32 | F64)" % (a["as"],))
         if a["as"] == "I32" and dtype_name != "F32":
             raise SchemaError("as \"I32\" relabels a float32 block's int32 words: dtype \"F32\" only")
-        if a["as"] in ("I64", "I32"):
+        if a["as"] == "F64" and dtype_name not in ("F32", "F64"):
+            raise SchemaError("as \"F64\" widens a float block's values to float64: dtype \"F32\" (or a scalar F64)")
+        if a["as"] in ("I64", "I32", "F64"):
             extra["as_dtype"] = abi[a["as"]] if abi is not None else 0
         else:
             extra["as_dtype"] = AS_DTYPES[a["as"]]
