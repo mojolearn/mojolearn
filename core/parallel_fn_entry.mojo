@@ -85,7 +85,7 @@ from core.result_store import ResultArray
 from core.fn_entry_kit import FnResult
 from core.forest_member_run import FM_FLAG_TREE_START
 from core.parallel_drive import (
-    ParIntP, ParF64P, ParF32P, ParU8P, ParStrP, par_devices, par_route_admit, par_identical_admit, par_state,
+    ParIntP, ParF64P, ParF32P, ParU8P, ParStrP, par_devices, par_route_admit, par_state,
     par_class_admit, par_fitted_admit, par_named_admit, par_width, par_coop_enter, par_coop_exit, par_twin_unfitted,
     par_twin_free, par_dispatch, par_unit_enter, par_unit_exit, par_errors_raise, par_query_rows, par_shards,
     par_gather_cols, par_place_cols, par_rebase_offsets, par_vendor_name, par_epoch, par_twin_sweep, par_twin_take,
@@ -261,11 +261,12 @@ def _coop_fit(a: _IntP, q: _IntP, var names: List[String], refusal: String, publ
     var entry = par_state(q[2], refusal)
     par_class_admit(entry, names, refusal)
     var devices = par_devices(a[3], q[3])
-    # fast-refusals (2026-12-07): the IsolationForest fit runs in a `fast` library (isolation_forest/multi_gpu.mojo:
-    # whole-tree shards, each the one-device fit); the GBDT and graph drivers keep the refusal (no fast multi-device
-    # kernel). Compile-time nothing in the identical library either way.
-    if not iforest:
-        par_identical_admit("parallel " + public + " requires IDENTICAL numeric mode")
+    # fast-kernels (2026-12-07): every cooperative fit runs in a `fast` library: the plan is bound around the
+    # estimator's own fit and each family underneath shards with its one-device fast kernel per owner (GBDT feature
+    # shards: gbdt/methods/pointwise_multi_gpu.mojo; hierarchy distance rows: core/gemm.mojo
+    # `fast_gram_output_rows`; kNN, KMeans and the IsolationForest trees by fast-refusals), or refuses in its own
+    # plain words where `fast` has none (SVM kernel rows). The identical library never raised here (compile time).
+    _ = public
     if iforest and a[2] != 0:
         # PUBLIC_CHECK_IFOREST (the old door's check after the mode): the estimator has no weighted fit
         raise Error("NotImplementedError: IsolationForest does not support sample_weight")
@@ -316,7 +317,10 @@ def _coop_query(a: _IntP, q: _IntP, var names: List[String], refusal: String, mo
     var entry = par_state(q[2], refusal)
     par_class_admit(entry, names, refusal)
     var devices = par_devices(a[3], q[3])
-    par_identical_admit(mode_text)
+    # fast-kernels (2026-12-07): as `_coop_fit`: the estimator's own query under the bound plan, in this library's
+    # mode (IsolationForest scores, UMAP's transform), as the identical library runs it. The identical library never
+    # raised here (compile time).
+    _ = mode_text
     var names_out: List[String] = [String("value")]
     var dtypes_out: List[Int] = [fallback_dtype]
     var fields = FnResult(names_out^, dtypes_out^)
