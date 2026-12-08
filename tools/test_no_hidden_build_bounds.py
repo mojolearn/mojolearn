@@ -31,7 +31,6 @@ BUILD_PATH = (
     "tools/release_linux_build.sh",
     "tools/release_linux_cpu_box.sh",
     "tools/release_ubuntu22_build.sh",
-    "bindings/linux/build_sets.sh",
 )
 
 #: Shorter bounds are operation timeouts (an ssh, an apt, a fetch), not a

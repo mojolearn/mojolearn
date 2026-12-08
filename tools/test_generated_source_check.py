@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """tools/generated_source_check.py, the one byte check of a leg's build/generated-sources/<run>/ copies, and its
-three readers (bindings/linux/pack_wheel.py, tools/check_linux_release_qualification.py native_inventory,
-tools/linux_surface_qualification.sh). A changed byte fails; nothing is skipped unread. No compiler.
+readers (tools/check_linux_release_qualification.py native_inventory, tools/linux_surface_qualification.sh; the
+old package's packer went with it). A changed byte fails; nothing is skipped unread. No compiler.
 
     python3 -m pytest -q tools/test_generated_source_check.py
 """
@@ -86,9 +86,6 @@ def test_native_inventory_checks_the_copies_and_does_not_list_them(tmp_path, gen
 
 
 def test_every_reader_uses_the_one_helper():
-    pack = (ROOT / "bindings/linux/pack_wheel.py").read_text()
-    assert "generated_source_check.leg_generated_digest(source_root, name)" in pack
-    assert "def _leg_generated_digest" not in pack
     assert "generated_source_check.verify_copy(root, rel, path)" in (
         ROOT / "tools/check_linux_release_qualification.py").read_text()
     assert "generated_source_check.verify_copy(root, rel, path)" in (
