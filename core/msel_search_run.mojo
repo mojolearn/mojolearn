@@ -330,6 +330,15 @@ struct MselSearchPlan(Movable):
     # LANE mf-r9d: the other numeric_mode tier's metric route (`MselOtherTier`;
     # unresolved: no scorer of that tier)
     var other: MselOtherTier
+    # THE FITTED UNIT (lane parity-large-c, G17: a search's `score` with a
+    # scoring, scikit-learn's `scorer_[refit](best_estimator_, X, y)`): 0, or
+    # the caller's FITTED state of the one candidate. The RUN then fits
+    # nothing: the one unit of the one given fold IS that state (its test side
+    # every row of X), scored by the same scorer body as every unit
+    # (`_score`, `_scorer_side`); no refit, no class-cover pass (the state
+    # knows every class of its fit), and the state stays the caller's (never
+    # released here). Every other search: 0, the statements as before.
+    var prefit: Int
 
     def __init__(out self, var plans: List[MemberPlan], var masks: List[Int], x: Int, rows: Int, cols: Int, y: Int,
                  classes: Int, n_splits: Int, glue: EntryRef, metric: MetricRoute):
@@ -380,6 +389,7 @@ struct MselSearchPlan(Movable):
         self.given = 0
         self.given_dtype = MEMBER_F64
         self.other = MselOtherTier()
+        self.prefit = 0
 
 
 struct MselSearchResult(Movable):
@@ -516,6 +526,17 @@ def _set_word(mask: Int) -> UInt8:
     if (mask & MEMBER_GIL_DOOR) != 0:
         return MEMBER_SET_TURN_RELEASED
     return MEMBER_SET_TURN_HELD
+
+
+def _release_wave(mut run: MemberSetRun, prefit: Int):
+    """`member_set_run_release` of a wave (its model and only body); a FITTED UNIT's state
+    (`MselSearchPlan.prefit`, lane parity-large-c) is the caller's, so it is cleared from the run first. Every other
+    search (prefit 0): exactly `member_set_run_release`. Never raises."""
+    if prefit != 0:
+        for u in range(len(run.states)):  # small-loop(the wave's units: one for a fitted unit)
+            if run.states[u] == prefit:
+                run.states[u] = 0
+    member_set_run_release(run)
 
 
 def _fit_wave(mut run: MemberSetRun) raises:
@@ -1368,6 +1389,9 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     if (len(plan.fold_train_at) != given or len(plan.fold_train_n) != given
             or len(plan.fold_test_n) != given):
         raise Error("member ABI: a search's given folds need a train and a test side each")
+    if plan.prefit != 0 and (m != 1 or given != 1 or plan.refit or plan.keep or responding):
+        # THE FITTED UNIT (`MselSearchPlan.prefit`): one candidate, one given fold, nothing refitted, kept or answered
+        raise Error("member ABI: a search scoring a fitted state takes one candidate, one given fold and no refit")
     var n_splits = plan.n_splits if given == 0 else given
     if given == 0 and n_splits < 2:
         raise Error("ValueError: k-fold cross-validation requires at least one train/test split by setting "
@@ -1538,7 +1562,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     var fold_held = List[List[Int32]]()
     var fold_codes = List[List[Int32]]()
     var any_lacking = False
-    if classifier and y_cols == 1 and not y_free:
+    if classifier and y_cols == 1 and not y_free and plan.prefit == 0:
+        # (a FITTED UNIT knows every class of its own fit: no cover pass, `MselSearchPlan.prefit`)
         for _ in range(used):  # small-loop(one held list per fold)
             fold_held.append(List[Int32]())
             fold_codes.append(List[Int32]())
@@ -1582,7 +1607,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     var mcodes = List[List[Int32]]()
     var mcounts = List[List[Int]]()
     var multi_lacking = False
-    if multi_cls and not y_free:
+    if multi_cls and not y_free and plan.prefit == 0:
         for _ in range(used * y_cols):  # small-loop(one held list per fold and output)
             mheld.append(List[Int32]())
         for _ in range(used):  # small-loop(one block and one count list per fold)
@@ -1912,7 +1937,11 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                         and (plan.masks[(u0 + v) // used] & MEMBER_CAN_TEST_ROWS) == 0):
                     run.failed[v] = UInt8(1)
                     run.errors[v] = plan.x_refusal.copy()
-        _fit_wave(run)
+        if plan.prefit != 0:
+            # THE FITTED UNIT (`MselSearchPlan.prefit`): the one unit is the caller's fitted state; nothing is fitted
+            run.states[0] = plan.prefit
+        else:
+            _fit_wave(run)
         for v in range(width):  # driver-loop: over the wave's units (their fits' seconds)
             res.fit_seconds[u0 + v] = run.seconds[v]
         for v in range(width):  # driver-loop: over the wave's units (did a cache take X's reference)
@@ -1924,7 +1953,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             var first = member_set_first_failure(run)
             if first >= 0:
                 var words = run.errors[first].copy()
-                member_set_run_release(run)
+                _release_wave(run, plan.prefit)
                 _drop_kept(plan, res)
                 raise Error(words)
         # The scores: one task per (unit, side), every member call of the wave.
@@ -2197,7 +2226,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                 if failed[t * nsc + j] != UInt8(0):
                     if not plan.tolerate or failed[t * nsc + j] == UInt8(3):
                         var words = errors[t * nsc + j].copy()
-                        member_set_run_release(run)
+                        _release_wave(run, plan.prefit)
                         _drop_kept(plan, res)
                         raise Error(words)
                     value = plan.error_value
@@ -2224,7 +2253,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         # unit order; the states go.
         for v in range(width):  # driver-loop: over the wave's units (their fit notices)
             var words = List[Float64]()
-            if run.states[v] != 0:
+            if run.states[v] != 0 and plan.prefit == 0:  # (a FITTED UNIT's notices are its own fit's: left to it)
                 try:
                     member_notices_take(run.plans[v], run.states[v], words)
                 except:
@@ -2246,7 +2275,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                         raise error^
                 res.unit_states[u0 + v] = run.states[v]
                 run.states[v] = 0
-        member_set_run_release(run)
+        _release_wave(run, plan.prefit)
         _ = len(preds)  # the response buffers were read through the tasks above
         _ = len(pred_cols)
         _ = len(pred_cap)

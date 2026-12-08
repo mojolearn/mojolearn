@@ -209,9 +209,7 @@
           "inputs": ["X:F32[n,d]", "y:labels[n]?"],
           "output": "F64",
           "score": "member",
-          "available_when": {"param": "scoring", "none": true},
-          "available_text": "NotImplementedError: mojolearn core C API: score of a search with a scoring is not served yet (owed: the search's refit scorer over best_estimator_'s response, core/msel_scorer_run.mojo `msel_scorer_value` on one side); a search with scoring=None scores with best_estimator_'s own score",
-          "note": "scoring=None: best_estimator_'s own score (the member's SCORE, `_forward_best`), as `family_msel_search_score` scores it."
+          "note": "scoring=None: best_estimator_'s own score (the member's SCORE, `_forward_best`), as `family_msel_search_score` scores it. Lane parity-large-c (G17): with a scoring, the refit scorer (`scorer_[refit]` of a multi-metric scoring) over best_estimator_ on X, y (core/ensemble_member.mojo `_score_search`: core/msel_search_run.mojo's scorer body over THE FITTED UNIT), as origin/main bindings/model_selection_native_door.mojo:212-234."
         }
       ],
       "attributes": [
@@ -421,8 +419,7 @@
           "inputs": ["X:F32[n,d]", "y:labels[n]?"],
           "output": "F64",
           "score": "member",
-          "available_when": {"param": "scoring", "none": true},
-          "available_text": "NotImplementedError: mojolearn core C API: score of a search with a scoring is not served yet (owed: the search's refit scorer over best_estimator_'s response, core/msel_scorer_run.mojo `msel_scorer_value` on one side); a search with scoring=None scores with best_estimator_'s own score"
+          "note": "As GridSearchCV.score (lane parity-large-c, G17: a scoring's refit scorer over best_estimator_, core/ensemble_member.mojo `_score_search`)."
         }
       ],
       "attributes": [
