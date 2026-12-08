@@ -447,10 +447,14 @@ static void ng2_conv_case(void) {
                     o.dsts, o.ranks, NULL, o.dtypes));
         ng2_numpy(sf, ss, o.id, y_dev, 8);
         CHECK(!memcmp(y_host, y_dev, sizeof y_host), "Conv2d.forward of a device tensor differs from the host forward");
-        double gn[2] = {(double)gt, 0};
-        int64_t gi[2] = {gt, ss};
+        /* rt-cnn: backward_tensor's positional order is the schema's (grad_out, x, session; core/schema/
+           nn_cnn_layers.json): x is None (the forward's own input), as Python's backward(grad_out, x=None,
+           session=S); two positional values put the session on x ("x=Session() is an estimator") */
+        int64_t gk[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_NONE, MOJOLEARN_VALUE_ESTIMATOR};
+        double gn[3] = {(double)gt, 0, 0};
+        int64_t gi[3] = {gt, 0, ss};
         ng2_id_at(&o, 0);
-        OK(ng2_call(f, s, MOJOLEARN_OP_PREDICT, NG2_C_BACKWARD_TENSOR, 2, vk, gn, gi, 0, NULL, NULL, NULL, NULL, NULL, 1,
+        OK(ng2_call(f, s, MOJOLEARN_OP_PREDICT, NG2_C_BACKWARD_TENSOR, 3, gk, gn, gi, 0, NULL, NULL, NULL, NULL, NULL, 1,
                     o.dsts, o.ranks, NULL, o.dtypes));
         ng2_numpy(sf, ss, o.id, dx_dev, 9);
         CHECK(!memcmp(dx_host, dx_dev, sizeof dx_host), "Conv2d.backward of a device tensor differs from the host dx");
