@@ -195,6 +195,22 @@ static void sdt_fit_case(void) {
     OK(sdt_compile(f, s, "cross_entropy", "adam"));
     OK(sdt_to(f, s, "float16"));
     OK(sdt_fit(f, s, MOJOLEARN_CONFORMANCE_Y_CODES, MOJOLEARN_DTYPE_I32));
+    /* lane rt3 (smoke a81d6963ca: every row's float16 predict_proba was two 0xFE00 NaNs, the labels 0 / 1): this
+       line tells a fit that diverged (a non-finite loss_curve_, float64 for a float16 model) from a predict_proba
+       path that makes NaN out of a finite model */
+    {
+        double curve[64];
+        int64_t r = 0, c = 0, t = -1;
+        for (int i = 0; i < 64; i++) curve[i] = NAN;
+        OK(mojolearn_estimator_attribute("Sequential", s, "loss_curve_", curve, (int64_t)sizeof curve,
+                                         MOJOLEARN_DTYPE_F64, &r, &c, &t));
+        int64_t epochs = r * (c > 0 ? c : 1);
+        printf("capi_smoke: seq_dtypes float16 fit: %lld epochs, loss %g .. %g\n", (long long)epochs,
+               epochs > 0 ? curve[0] : NAN, epochs > 0 ? curve[epochs > 64 ? 63 : epochs - 1] : NAN);
+        fflush(stdout);
+        for (int64_t i = 0; i < epochs && i < 64; i++)
+            CHECK(isfinite(curve[i]), "float16 fit: loss_curve_[%lld] is %g", (long long)i, curve[i]);
+    }
     int32_t labels[SDT_N];
     for (int i = 0; i < SDT_N; i++) labels[i] = -7;
     OK(mojolearn_member_call(f, s, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, SDT_N, SDT_D, MOJOLEARN_DTYPE_F32,
@@ -204,6 +220,9 @@ static void sdt_fit_case(void) {
     OK(mojolearn_member_call(f, s, MOJOLEARN_OP_PREDICT_PROBA, MOJOLEARN_CONFORMANCE_X, SDT_N, SDT_D,
                              MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, proba, SDT_N, 2, MOJOLEARN_DTYPE_F16, 0,
                              NULL));
+    printf("capi_smoke: seq_dtypes float16 predict_proba row 0 bits %04x %04x\n", (unsigned)proba[0],
+           (unsigned)proba[1]);
+    fflush(stdout);
     for (int i = 0; i < SDT_N; i++) {
         /* binary16 -> double by its fields (no _Float16 needed): sign, 5-bit exponent, 10-bit fraction */
         double sum = 0.0;
