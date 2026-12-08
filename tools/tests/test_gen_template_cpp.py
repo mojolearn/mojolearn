@@ -176,6 +176,49 @@ def test_function_forms_and_the_record_sent_as_its_parts():
     assert 'return fp(Input(), detail::record_part(molecules, "atom_ptr"), keywords);' in text
 
 
+def _fn_text(outputs):
+    f = {"path": "m.f", "name": "f", "module": "m", "doc": "F.", "params": [],
+         "arrays": [{"name": "a", "dtypes": ["F64"], "optional": False, "rank": 1}],
+         "signature": [{"name": "a", "array": True}], "outputs": outputs}
+    top = {n: "runtime" for n in cpp.SCOPE_RESERVED}
+    return cpp.functions_hpp(manifest([], functions=[f]), top, {"mojolearn": top})
+
+
+def test_round2_bool_outputs():
+    text = _fn_text([{"name": "ok", "kind": "scalar", "dtype": "I64", "text": "bool"},
+                     {"name": "n", "kind": "scalar", "dtype": "I64"}])
+    assert '{"ok", "", false, 0, "", 0, 0, true, "", false, 0, ""}' in text
+
+
+def test_round2_state_family_and_handle_family():
+    text = _fn_text([{"name": "estimator", "kind": "data", "dtype": "I64", "state_family": "fam"},
+                     {"name": "fam", "kind": "data", "dtype": "I64"},
+                     {"name": "cv", "kind": "scalar", "dtype": "I64", "handle_family": 7, "given_param": "cv"}])
+    assert '{"estimator", "", false, 0, "", 0, 0, false, "fam", false, 0, ""}' in text
+    assert '{"cv", "", false, 0, "", 0, 0, false, "", true, 7, "cv"}' in text
+
+
+def test_round2_split_ends():
+    text = _fn_text([{"name": "members", "kind": "data", "dtype": "I64", "split_by": "offsets",
+                      "split_ends": "offsets"},
+                     {"name": "offsets", "kind": "data", "dtype": "I64"}])
+    assert '{"members", "", false, 0, "offsets", 0, 2}' in text
+
+
+def test_round2_method_keys():
+    m = fit(x_rank4=True, fit_keywords_of="estimator", exog_rows={"series_from": "y"})
+    text = header(estimator([m]))
+    assert "Input(data, {n, c, h, w}) goes as n rows of c*h*w values in C order (MOJOLEARN_INPUT_X4)" in text
+    assert "fit keywords of the estimator given as estimator (Python's **fit_params)" in text
+    assert "exog goes as the core's rows: (series x steps) x n_exog, the series as y holds them" in text
+
+
+def test_round2_python_only_containers_keep_the_read():
+    a = {"name": "last_state", "container": "named", "item_keys": ["a"], "dtype": "F64", "rank": 1, "shape": "[1]",
+         "doc": "S."}
+    assert cpp.container_cpp(cpp.plan.attribute_plan(a)) is None
+
+
 def test_conformance_never_raises_on_new_case_keys():
     e = estimator([fit()])
     conf = {"schema_hash": 7, "fixtures": {"shared": {"rows": 2, "cols": 1, "x": [0.0, 1.0], "y": [0.0, 1.0]},

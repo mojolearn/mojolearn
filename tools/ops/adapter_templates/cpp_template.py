@@ -882,6 +882,23 @@ def admit_lines(cls, m, name, shown_name):
     return doc + ["    AdmitResult %s(%s) {" % (name, sig)] + body + ["        return %s;" % call, "    }"]
 
 
+def method_forms_doc(m):
+    """lane forms-a round 2 (lane wiring-core's method keys, read from the method plan): the doc lines of what the
+    caller hands over; the runtime adds nothing (an Input of shape {n, c, h, w} already is n rows of c*h*w)."""
+    out = []
+    if m.get("x_rank4"):
+        out.append("    /// X may be rank 4 (n x c x h x w, a CNN's images): Input(data, {n, c, h, w}) goes as n rows of "
+                   "c*h*w values in C order (MOJOLEARN_INPUT_X4).")
+    if m.get("fit_keywords_of"):
+        out.append("    /// `keywords` may hold fit keywords of the estimator given as %s (Python's **fit_params): the "
+                   "core forwards them and refuses an unknown name in that estimator's words." % m["fit_keywords_of"])
+    if isinstance(m.get("exog_rows"), dict):
+        src = m["exog_rows"].get("series_from")
+        out.append("    /// exog goes as the core's rows: (series x steps) x n_exog, the series as %s holds them (one "
+                   "regressor: one column)." % ("y" if src == "y" else src))
+    return out
+
+
 def method_lines(e, cls, m, form, names):
     """The C++ member functions of one offered method (claiming their names in the class scope)."""
     name = method_name(m)
@@ -1100,8 +1117,8 @@ def container_cpp(a):
     """(C++ type, the return expression) of an attribute presented in its container (plan.container_of; lane forms-a:
     std::vector, std::tuple, std::map and a CSR record, from the same plan entry Python / Julia / R render), or None."""
     cf = a.get("container_form")
-    if cf is None:
-        return None
+    if cf is None or cf["container"] not in plan.LANGUAGE_CONTAINERS:
+        return None  # (lane wiring-core: records / named / ragged / labels_dict are Python's: the read kept)
     key = cstr(a["name"])
     if cf["container"] == "csr":
         shape = (list(cf["csr_shape"]) + ["rows", "rows"])[:2]
@@ -1150,13 +1167,33 @@ def function_forms_cpp(f):
     """The detail::OutputForm items of a function (lane forms-a; FunctionTable::apply_forms): each output the plan
     presents in a container or cuts by its lengths output, or [] when none."""
     items = []
+    bools = set(f.get("bool_outputs") or [])
+    # (round 2: the aggregate's later fields: ends, boolean, family, handle, handle_family, given)
+    tail = ", %d, %s, %s, %s, %d, %s"
     for o in f["outputs"]:
+        # lane forms-a round 2 (lane wiring-core's function output keys): a flag (bool_outputs), NEW states with their
+        # families output (state_family), one handle of a known family (handle_family / given_param)
+        if o["name"] in bools:
+            items.append("{%s, \"\", false, 0, \"\", 0%s}" % (
+                cstr(o["name"]), tail % (0, "true", '""', "false", 0, '""')))
+            continue
+        if o.get("state_family"):
+            items.append("{%s, \"\", false, 0, \"\", 0%s}" % (
+                cstr(o["name"]), tail % (0, "false", cstr(o["state_family"]), "false", 0, '""')))
+            continue
+        if "handle_family" in o:
+            items.append("{%s, \"\", false, 0, \"\", 0%s}" % (
+                cstr(o["name"]), tail % (0, "false", '""', "true", int(o["handle_family"]),
+                                         cstr(o.get("given_param") or ""))))
+            continue
         cf = o.get("container_form")
         if cf is None or (cf["container"] not in ("tuple", "list") and not cf["split_by"]):
             continue
-        items.append("{%s, %s, %s, %d, %s, %d}" % (
+        ends = {True: 1, "offsets": 2}.get(o.get("split_ends"), 0)
+        items.append("{%s, %s, %s, %d, %s, %d%s}" % (
             cstr(o["name"]), cstr(",".join(cf["item_types"])), "true" if cf["rows"] else "false",
-            container_width(cf), cstr(cf["split_by"] or ""), int(o.get("split_minus", 0) or 0)))
+            container_width(cf), cstr(cf["split_by"] or ""), int(o.get("split_minus", 0) or 0),
+            ", %d" % ends if ends else ""))
     return items
 
 
@@ -1488,7 +1525,11 @@ def class_lines(e, top, left_classes=None):
             continue  # its constructor runs it (construct_input data)
         out.append("")
         try:
-            out += method_lines(e, cls, m, form, names)
+            mlines = method_lines(e, cls, m, form, names)
+            if mlines and not mlines[0].startswith("private:"):
+                # lane forms-a round 2: the method keys' doc lines (x_rank4, fit_keywords_of, exog_rows)
+                mlines = method_forms_doc(m) + mlines
+            out += mlines
             if (m.get("sparse") or {}).get("output") in ("same", "csr") and form != "admit":
                 # lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): the overload for a SparseMatrix X,
                 # answered in CSR form (Model::call_sparse reads the RESULT's parts; X's structure when the core keeps it)
