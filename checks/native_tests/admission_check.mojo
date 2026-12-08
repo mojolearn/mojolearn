@@ -23,6 +23,7 @@ from core.admission_array import (
     admission_array, admission_rank_text, admission_target_dtype, admission_days_from_civil,
     ADMIT_ACCEPT_CORE_REALS, ADMIT_ACCEPT_GIVEN, ADMIT_RANK_1, ADMIT_RANK_2, ADMIT_RANK_1_OR_2, ADMIT_DTYPE_BOOL,
     ADMIT_DTYPE_DATETIME, ADMIT_UNIT_S, ADMIT_UNIT_M, ADMIT_LAYOUT_COLUMN_MAJOR, ADMIT_STRIDED_WORDS,
+    ADMIT_DTYPE_DATETIME_F64, ADMIT_UNIT_NS,
 )
 from core.admission_words import admission_device_word, ADMIT_DEVICE_GPU, ADMIT_DEVICE_CPU, ADMIT_DEVICE_DEFAULT
 from core.admission_feature_names import (
@@ -166,6 +167,47 @@ def test_datetime_units() raises:
     _ = held
     _ = t
     _ = months
+
+
+def test_datetime_f64_seconds() raises:
+    """lane core-asks (AC-2): R's POSIXct (float64 seconds) converted once in the core. Hand-derived: 1.5 s ->
+    1500000000 ns; -0.25 s: floor -1, fraction 0.75 -> -1000000000 + 750000000 = -250000000; NaN -> NaT;
+    1000000000.25 s (exact in float64) -> 1000000000250000000. In ns ticks the half rule: 2.5 -> 2 + 1 = 3 (a half
+    up); -2.5: floor -3, fraction 0.5 up -> -2. 1e10 s is past int64 nanoseconds (about 9.2e9 s): refused."""
+    var zero = Float64(0.0)
+    var t: List[Float64] = [1.5, -0.25, zero / zero, 1000000000.25]
+    var shape: List[Int] = [4]
+    var strides: List[Int] = [8]
+    var held = List[UInt64]()
+    var d = _desc(Int(t.unsafe_ptr()), ADMIT_DTYPE_DATETIME_F64, shape, strides, ADMIT_UNIT_S)
+    var got = admission_array(Int(d.unsafe_ptr()), ADMIT_ACCEPT_GIVEN, ADMIT_RANK_1_OR_2, String("X"), False, False,
+                              held)
+    _require(got.dtype == MEMBER_DATETIME_NS and got.copied, "float64 seconds become nanoseconds")
+    var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=got.address)
+    _require(p[0] == 1500000000 and p[1] == -250000000 and p[2] == _NAT and p[3] == 1000000000250000000,
+             "whole seconds and the fraction apart, NaN is NaT")
+    var halves: List[Float64] = [2.5, -2.5]
+    var two: List[Int] = [2]
+    var held_ns = List[UInt64]()
+    var dn = _desc(Int(halves.unsafe_ptr()), ADMIT_DTYPE_DATETIME_F64, two, strides, ADMIT_UNIT_NS)
+    var gn = admission_array(Int(dn.unsafe_ptr()), ADMIT_ACCEPT_GIVEN, ADMIT_RANK_1_OR_2, String("X"), False, False,
+                             held_ns)
+    var pn = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=gn.address)
+    _require(pn[0] == 3 and pn[1] == -2, "the fraction rounded to the nearest nanosecond, a half up")
+    var far: List[Float64] = [1.0e10]
+    var one: List[Int] = [1]
+    var df = _desc(Int(far.unsafe_ptr()), ADMIT_DTYPE_DATETIME_F64, one, strides, ADMIT_UNIT_S)
+    var refused = _refusal(df, ADMIT_ACCEPT_GIVEN, ADMIT_RANK_1_OR_2, String("X"))
+    _require(refused == "ValueError: X: a date-time outside int64 nanoseconds (element 1)", "out of range: " + refused)
+    var dm = _desc(Int(far.unsafe_ptr()), ADMIT_DTYPE_DATETIME_F64, one, strides, ADMIT_UNIT_M)
+    var by_month = _refusal(dm, ADMIT_ACCEPT_GIVEN, ADMIT_RANK_1_OR_2, String("X"))
+    _require(by_month == "TypeError: X holds float64 date-times of unit 'M': the core takes float64 ticks of W, D, h, "
+             + "m, s, ms, us or ns", "a calendar unit: " + by_month)
+    _ = held
+    _ = held_ns
+    _ = t
+    _ = halves
+    _ = far
 
 
 def test_kind_refusals() raises:
