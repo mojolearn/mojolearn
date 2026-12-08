@@ -1764,6 +1764,10 @@ def block_method_lines(e, m):
         # as a dict: SCVI.get_state, get_reconstruction_error, Program.profile / vjp_if / ...); "values" names a one-
         # output method's field
         call = "_answer_form(%s, %r, %r)" % (call, pa["form"], pa.get("values"))
+        if pa.get("params_as"):
+            # lane wiring-core (parity-main G08 W5): the estimator's own get_params() under that key (SCVI.get_state's
+            # init_params, which set_state reads back); the adapter's own record, nothing computed
+            call = "dict(%s, **{%r: self.get_params(deep=False)})" % (call, pa["params_as"])
     return ["    def %s(%s):" % (public, ", ".join(args))] + head + pre + ["        return %s" % call]
 
 
