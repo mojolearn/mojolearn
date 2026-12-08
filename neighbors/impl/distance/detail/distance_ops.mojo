@@ -191,6 +191,8 @@ from checks.numerics import (
 )
 from core.pinned_reduce import pinned_block_sum
 from astro.geodesy import haversine
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
 
 # ===========================================================================
@@ -228,6 +230,24 @@ comptime DIST_CORRELATION_EXPANDED = 10
 comptime DIST_HAVERSINE = 13
 comptime DIST_BRAY_CURTIS = 14
 comptime DIST_JENSEN_SHANNON = 15
+#: fast-kernels2 (2026-12-07): NOT a cuVS value. Minkowski with a p that is
+#: subnormal in float32, computed in float64 (`lp_f64_cell`): the search
+#: plan of a `fast` library off Apple re-codes DIST_LP_UNEXPANDED to it
+#: (neighbors/estimator.mojo `_knn_search_plan`); nothing else produces it.
+#: Apple GPUs have no float64, so there (and in every identical library) a
+#: subnormal p stays refused (`validate_metric_arg`).
+comptime DIST_LP_SUBNORMAL_F64 = 1009
+#: The search plan's switch: a fast library on NVIDIA / AMD.
+comptime LP_F64_OPEN = (
+    GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL and not TARGET_HAS_APPLE_GPU
+)
+#: FLT_MIN, the smallest normal float32 (a positive p below it is subnormal).
+comptime LP_FLT_MIN = Float32(1.1754943508222875e-38)
+
+
+def lp_p_is_subnormal(p: Float32) -> Bool:
+    """A positive float32 p below FLT_MIN."""
+    return p > Float32(0.0) and p < LP_FLT_MIN
 
 #: SCHEDULING: one thread owns one output cell; the block width moves no
 #: bit. Same value and same contract as `PAIRWISE_ELEM_TPB` and
@@ -281,6 +301,7 @@ def metric_is_known(metric: Int) -> Bool:
         or metric == DIST_LINF
         or metric == DIST_LP_UNEXPANDED
         or metric_is_extra(metric)
+        or metric == DIST_LP_SUBNORMAL_F64
     )
 
 
@@ -328,6 +349,8 @@ def metric_value_name(metric: Int) -> String:
         return String("JensenShannon")
     if metric == DIST_HAVERSINE:
         return String("Haversine")
+    if metric == DIST_LP_SUBNORMAL_F64:
+        return String("LpUnexpanded(float64)")
     return String("?")
 
 
@@ -728,6 +751,31 @@ def extra_metric_cell(
     return bitcast[DType.float32](UInt32(0x7FC00000))
 
 
+@always_inline
+def lp_f64_cell(
+    x: MutPointer[Float32, MutAnyOrigin],
+    i: Int,
+    y: MutPointer[Float32, MutAnyOrigin],
+    j: Int,
+    k: Int,
+    p32: Float32,
+) -> Float32:
+    """fast-kernels2 (2026-12-07): SciPy's Minkowski (`scipy.spatial.distance.
+    minkowski`: `norm(u - v, ord=p)`, i.e. `sum(|u - v| ** p) ** (1 / p)` in
+    float64), for a p that is subnormal in float32: the difference, each
+    power, the sum, 1/p and the final power in float64, the result cast to
+    float32 once. Feature axis ascending. NVIDIA / AMD only (no float64 on
+    Metal): `metric_distance_kernel` compiles this arm off Apple."""
+    var p = Float64(p32)
+    var acc = Float64(0.0)
+    for f in range(k):
+        var d = abs(
+            Float64(x.unsafe_load(i * k + f)) - Float64(y.unsafe_load(j * k + f))
+        )
+        acc += d**p
+    return Float32(acc ** (Float64(1.0) / p))
+
+
 def metric_distance_kernel(
     dist: MutPointer[Float32, MutAnyOrigin],
     x: MutPointer[Float32, MutAnyOrigin],
@@ -858,6 +906,13 @@ def metric_distance_kernel(
     if metric_is_extra(metric):
         dist.unsafe_store(idx, extra_metric_cell(x, i, y, j, k, metric))
         return
+
+    comptime if LP_F64_OPEN:
+        # fast-kernels2: after every existing arm, so no existing metric
+        # pays a test more
+        if metric == DIST_LP_SUBNORMAL_F64:
+            dist.unsafe_store(idx, lp_f64_cell(x, i, y, j, k, metric_arg_in))
+            return
 
     dist.unsafe_store(idx, bitcast[DType.float32](UInt32(0x7FC00000)))
 
