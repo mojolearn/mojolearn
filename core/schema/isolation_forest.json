@@ -330,7 +330,8 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "F32[n]"
+          "output": "F64[n]",
+          "note": "parity-main G13: float64, origin/main's public dtype (python/mojolearn/_iforest_impl.py:231-241; the door widened the float32 scores exactly, bindings/trees_public_iforest_door.mojo:327-339); a float32 dst is still served."
         },
         {
           "name": "decision_function",
@@ -338,7 +339,8 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "F32[n]"
+          "output": "F64[n]",
+          "note": "parity-main G13: float64, as score_samples (origin/main _iforest_impl.py:243-251)."
         },
         {
           "name": "predict",
@@ -373,7 +375,8 @@
           "at": 1,
           "shape": "scalar",
           "dtype": "F64",
-          "doc": "The resolved per-tree subsample size."
+          "as": "I64",
+          "doc": "The resolved per-tree subsample size (an int, as origin/main's max_samples_)."
         },
         {
           "name": "n_features_in_",

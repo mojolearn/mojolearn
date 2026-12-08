@@ -510,10 +510,28 @@ def _want(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin], opera
     var want = _WANT_DECISION if operation == MEMBER_OP_DECISION else _WANT_SCORE_SAMPLES
     if dst.dense_host(MEMBER_F32):
         return want
-    if dst.dense_host(MEMBER_F64) and slot[].wide:
-        return want + _WANT_WIDE_BASE
-    raise Error("TypeError: an " + _NAME + " member writes scores as host float32"
-                + (" or float64" if slot[].wide else "") + " (this image)")
+    if dst.dense_host(MEMBER_F64):
+        # parity-main G13: origin/main's public scores are float64 on every route
+        # (bindings/trees_public_iforest_door.mojo:327-339: the image writes them, or the public door widened
+        # its float32 scores). A wide image writes them; any other image's float32 scores are widened by the
+        # caller of `_want` (`_scores_widen`), the old door's one cast pass.
+        return want + _WANT_WIDE_BASE if slot[].wide else want
+    raise Error("TypeError: an " + _NAME + " member writes scores as host float32 or float64")
+
+
+def _host_widen(want: Int, dst: MemberMatrix) -> Bool:
+    """True when `want` is a float32 score run whose caller asked for float64 (an image without
+    IF_CAP_SCORES_F64): the run writes a float32 buffer that `_scores_widen` casts into dst."""
+    return want != _WANT_PREDICT and want < _WANT_WIDE_BASE and dst.dense_host(MEMBER_F64)
+
+
+def _scores_widen(held: List[Float32], dst: Int, rows: Int):
+    """The float32 scores widened exactly into the caller's float64 dst: origin/main's public cast pass, once per
+    score call (a host buffer the run wrote; a wide image writes float64 itself and never comes here)."""
+    var d = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)
+    var s = held.unsafe_ptr()
+    for i in range(rows):  # small-loop(the old door's one cast pass over the host scores, memory bound)
+        d[i] = Float64(s[i])
 
 
 def _plan_words(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin], mut r: IFRunRequest):
@@ -709,8 +727,14 @@ def _fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
     elif output == MEMBER_OP_PREDICT or output == MEMBER_OP_DECISION or output == MEMBER_OP_SCORE_SAMPLES:
         # Its `fit_predict`: one fresh forest that scores X.
         var want = _want(slot, output, call[].dst, call[].x.rows)
+        var widen = _host_widen(want, call[].dst)
+        var held = List[Float32](length=call[].x.rows if widen else 0, fill=Float32(0))
+        var out_f32 = Int(held.unsafe_ptr()) if widen else (call[].dst.data if want != _WANT_PREDICT else 0)
         _run(slot, entry, call[].x.data, call[].x.rows, want,
-             call[].dst.data if want != _WANT_PREDICT else 0, call[].dst.data if want == _WANT_PREDICT else 0, True)
+             out_f32, call[].dst.data if want == _WANT_PREDICT else 0, True)
+        if widen:
+            _scores_widen(held, call[].dst.data, call[].x.rows)
+        _ = held^
     else:
         member_unsupported(_NAME, output)
     slot[].fitted = True
@@ -736,12 +760,17 @@ def _query(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
         raise Error("ValueError: X has " + String(call[].x.cols) + " features, but this " + _NAME
                     + " member was fitted with " + String(slot[].n_features))
     var want = _want(slot, operation, call[].dst, call[].x.rows)
-    var out_f32 = call[].dst.data if want != _WANT_PREDICT else 0
+    var widen = _host_widen(want, call[].dst)
+    var held = List[Float32](length=call[].x.rows if widen else 0, fill=Float32(0))
+    var out_f32 = Int(held.unsafe_ptr()) if widen else (call[].dst.data if want != _WANT_PREDICT else 0)
     var out_i32 = call[].dst.data if want == _WANT_PREDICT else 0
     if slot[].imported:
         _forest_run(slot, call[].x.data, call[].x.rows, want, out_f32, out_i32)
     else:
         _run(slot, slot[].entry, call[].x.data, call[].x.rows, want, out_f32, out_i32, False)
+    if widen:
+        _scores_widen(held, call[].dst.data, call[].x.rows)
+    _ = held^
 
 
 def _read_out(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin]) raises:
@@ -1001,12 +1030,12 @@ def _isolation_forest_member(operation: Int, address: Int) raises -> Int:
         # a state (item 10): no width is chosen by the fit.
         call[].out_cols = 1
         call[].classes = 0
-        # predict: int32 labels (1 / -1); decision and score_samples: float32
-        # (served on every image; float64 only where the image writes it).
+        # predict: int32 labels (1 / -1); decision and score_samples: float64, origin/main's public
+        # dtype (parity-main G13; a float32 dst is still served: the image's own words).
         if call[].flags == MEMBER_OP_PREDICT:
             call[].out_dtype = MEMBER_I32
         elif call[].flags == MEMBER_OP_DECISION or call[].flags == MEMBER_OP_SCORE_SAMPLES:
-            call[].out_dtype = MEMBER_F32
+            call[].out_dtype = MEMBER_F64
         return 0
     if operation == MEMBER_OP_FREE:
         var token = 0
