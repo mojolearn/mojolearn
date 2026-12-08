@@ -1,0 +1,142 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE STATISTICS FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo): the route
+rows of Survival and Survx (surv), MixedModels and Bayes (p3mixbayes), Nlme (p3nlme), Geostat (p3geo), Copula and
+RandStream (p3rand), Biomed, Covariance (new_finance), Causal and Graph, and the function tables of f2b, f5, f6a, f6b,
+p3nlme, new_finance and biomed, with every member and kernel they import. Built as its own
+`mojo build --emit shared-lib -j 1` (libmojolearn_unit_stats<suffix>) by `tools/ops/capi_build.sh --split`; it exports
+ONE symbol, `mjunit_stats_v1`, and no mojolearn_* symbol.
+
+THE STATEMENTS ARE THE SINGLE LIBRARY'S: for this unit's families exactly the dispatch of
+core/member_route_resolve.mojo (`member_route_refusal`'s family rules, `_member_route_rows`) and of
+core/function_route_rows.mojo (`function_rows_route`), in the same order and calling the same rows functions
+(capi/split/unit_neural.mojo's note). No family here depends on a kind, writes route words or is late-bound.
+"""
+from core.native_descriptor_abi import NativeDescriptorError
+from core.member_abi import MemberPlan
+from core.member_families import member_family_name
+from core.split_unit import (
+    SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS, SPLIT_OP_FN_ROUTE,
+    split_int, split_unit_hello, split_put_text, split_put_plan, split_put_function_route, split_put_result,
+    split_unit_fail,
+)
+from core.split_unit_map import SPLIT_UNIT_STATS
+from core.member_route_rows_surv import surv_route_serves, surv_route, surv_route_refusal
+from core.member_route_rows_p3mixbayes import p3mixbayes_route_serves, p3mixbayes_route
+from core.member_route_rows_p3nlme import p3nlme_route_serves, p3nlme_route
+from core.member_route_rows_p3geo import p3geo_route_serves, p3geo_route
+from core.member_route_rows_p3rand import p3rand_route_serves, p3rand_route, p3rand_route_refusal
+from core.member_route_rows_graph import graph_route_serves, graph_route_refusal, graph_route
+from core.member_route_rows_biomed import biomed_route_serves, biomed_route, biomed_route_refusal
+from core.member_route_rows_new_finance import finance_route_serves, finance_route
+from core.member_route_rows_causal import causal_route_serves, causal_route, causal_route_refusal
+from core.function_rows_f2b import fn_f2b_route_serves, fn_f2b_route
+from core.function_rows_f5 import fn_f5_route_serves, fn_f5_route
+from core.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route
+from core.function_rows_f6b import fn_f6b_route_serves, fn_f6b_route
+from core.function_rows_p3nlme import fn_p3nlme_route_serves, fn_p3nlme_route
+from core.function_rows_new_finance import fn_new_finance_route_serves, fn_new_finance_route
+from core.function_rows_biomed import fn_biomed_route_serves, fn_biomed_route
+
+#: core/member_route_resolve.mojo MEMBER_ROUTE_KIND_NONE.
+comptime _KIND_NONE = -1
+
+
+@always_inline
+def _with_kind(var plan: MemberPlan, kind: Int) -> MemberPlan:
+    """core/member_route_resolve.mojo `_with_kind`."""
+    if kind >= 0:
+        plan.kind = kind
+    return plan^
+
+
+def _refusal(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) -> String:
+    """`member_route_refusal`'s family rules for this unit's families, in the resolver's order; the families with no
+    rule of their own (MixedModels, Bayes, Nlme, Geostat, Covariance) answer "" there too."""
+    if surv_route_serves(family):
+        return surv_route_refusal(family, device, mode, vendor)
+    if p3rand_route_serves(family):
+        return p3rand_route_refusal(family, device, mode, vendor)
+    if graph_route_serves(family):
+        return graph_route_refusal(family, device, mode, vendor)
+    if biomed_route_serves(family):
+        return biomed_route_refusal(family, device, mode, vendor)
+    if causal_route_serves(family):
+        return causal_route_refusal(family, device, mode, vendor)
+    return String("")
+
+
+def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
+    """`_member_route_rows` for this unit's families, in the resolver's order."""
+    if surv_route_serves(family):
+        return _with_kind(surv_route(family, device, mode, vendor), kind)
+    if p3mixbayes_route_serves(family):
+        return _with_kind(p3mixbayes_route(family, device, mode, vendor), kind)
+    if p3nlme_route_serves(family):
+        return _with_kind(p3nlme_route(family, device, mode, vendor), kind)
+    if p3geo_route_serves(family):
+        return _with_kind(p3geo_route(family, device, mode, vendor), kind)
+    if p3rand_route_serves(family):
+        return _with_kind(p3rand_route(family, device, mode, vendor), kind)
+    if graph_route_serves(family):
+        return _with_kind(graph_route(family, device, mode, vendor), kind)
+    if biomed_route_serves(family):
+        return _with_kind(biomed_route(family, device, mode, vendor), kind)
+    if finance_route_serves(family):
+        return _with_kind(finance_route(family, device, mode, vendor), kind)
+    if causal_route_serves(family):
+        return _with_kind(causal_route(family, device, mode, vendor), kind)
+    raise Error("RuntimeError: mojolearn core: the " + member_family_name(family) + " member family (" + String(family)
+        + ") is not in the stats unit (tools/ops/capi_units.json and the rows differ)")
+
+
+def _function_route(table_at: Int, route_at: Int) raises:
+    """`function_rows_route` for this unit's tables, in the dispatch's order."""
+    var table = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=table_at)
+    if fn_f2b_route_serves(table[]):
+        split_put_function_route(route_at, fn_f2b_route(table[]))
+    elif fn_f5_route_serves(table[]):
+        split_put_function_route(route_at, fn_f5_route(table[]))
+    elif fn_f6a_route_serves(table[]):
+        split_put_function_route(route_at, fn_f6a_route(table[]))
+    elif fn_f6b_route_serves(table[]):
+        split_put_function_route(route_at, fn_f6b_route(table[]))
+    elif fn_p3nlme_route_serves(table[]):
+        split_put_function_route(route_at, fn_p3nlme_route(table[]))
+    elif fn_new_finance_route_serves(table[]):
+        split_put_function_route(route_at, fn_new_finance_route(table[]))
+    elif fn_biomed_route_serves(table[]):
+        split_put_function_route(route_at, fn_biomed_route(table[]))
+    else:
+        raise Error("RuntimeError: mojolearn core: the function entry table '" + table[] + "' is not in the stats "
+            + "unit (tools/ops/capi_units.json and the rows differ)")
+
+
+def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_HELLO:
+        split_unit_hello(SPLIT_UNIT_STATS, aa, na)
+    elif operation == SPLIT_OP_REFUSAL:
+        split_put_text(split_int(aa, na, 0), _refusal(split_int(pp, np, 0), split_int(pp, np, 1),
+            split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4)))
+    elif operation == SPLIT_OP_ROUTE:
+        split_put_plan(split_int(aa, na, 0), _route(split_int(pp, np, 0), split_int(pp, np, 1),
+            split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4)))
+    elif operation == SPLIT_OP_NEW_KIND:
+        split_put_result(result, _KIND_NONE)  # no kind-dependent family here
+    elif operation == SPLIT_OP_WORDS:
+        pass  # no family of this unit has route words
+    elif operation == SPLIT_OP_FN_ROUTE:
+        _function_route(split_int(aa, na, 0), split_int(aa, na, 1))
+        split_put_result(result, 1)
+    else:
+        raise Error("RuntimeError: mojolearn core: the stats unit has no operation " + String(operation))
+
+
+@export
+def mjunit_stats_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
+                    sink: NativeDescriptorError) abi("C") -> Int:
+    """The stats unit's entry (core/split_unit.mojo SPLIT_OP_*): 0, or 1 with the refusal in the caller's sink."""
+    try:
+        _answer(operation, aa, na, pp, np, result)
+        return 0
+    except problem:
+        return split_unit_fail(problem, context, sink)
