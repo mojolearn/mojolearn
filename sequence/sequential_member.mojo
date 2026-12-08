@@ -910,6 +910,11 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: add at least one layer before fit")
     if len(slot[].compiled) == 0:
         raise Error("ValueError: call compile before fit")
+    if plan_words.given() and seq_compile_amp_at(slot[].compiled) >= 0:
+        # audit-amp: the planned instances have no AMP form (autograd/model.mojo _dispatch_planned_fit_state keeps
+        # the same words as the loop's own guard); refused here, at admission, before any array is read or uploaded
+        raise Error("NotImplementedError: autocast and grad_scaler train without devices= and checkpoint_every=: "
+                    + "compile without them or fit without the plan")
     if vcount != 0:
         if vcount == 3 and not lengths_a.given():
             raise Error("ValueError: validation_data=(X, y, lengths) needs the training lengths (fit(..., lengths=))")

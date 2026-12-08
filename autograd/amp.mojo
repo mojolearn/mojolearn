@@ -47,6 +47,7 @@ so a resumed fit, train_step after a fit and a saved checkpoint continue it.
 Nothing here runs for a fit compiled without these options: autograd/model.mojo's fit loop has an AMP instance
 (chosen once a fit), and the float32 instance is compiled as it was.
 """
+from std.memory import bitcast
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, OPT_RMSPROP
 from sequence.recurrent import OptConfig
@@ -215,6 +216,17 @@ def amp_prepare_opt[E: Exec](mut ex: E, cell: FP, kind: Int, lr: Float32, f1: Fl
     ex.launch[OP_AMP_PREPARE](p, 1)
 
 
+def amp_prepare64_admit[E: Exec](float64_scalars: Bool) raises:
+    """audit-amp: the refusal of `_amp_launch_prepare64` (its words), at a scaled fit's admission, before any upload
+    or allocation: `float64_scalars` the optimizer steps through OP_AMP_PREPARE64 (nadam, radam, adafactor). Nothing
+    on a host executor or a fast build's NVIDIA / AMD GPU."""
+    comptime if E.IS_DEVICE and (TARGET_HAS_APPLE_GPU or not FAST_BUILD):
+        if float64_scalars:
+            raise Error("NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars "
+                        + "in float64 on the device, which this build's GPU path does not; choose another optimizer "
+                        + "or grad_scaler=False")
+
+
 def _amp_launch_prepare64[E: Exec](mut ex: E, p: Args) raises:
     """OP_AMP_PREPARE64 (NAdam, RAdam, Adafactor's float64 step scalars, std pow on the device); refused on an Apple
     GPU (no float64) and on the GPU of an identical build (its pow is the host-only portable one: a session program's
@@ -351,9 +363,16 @@ def amp_step2[E: Exec](
     ex.launch[OP_AMP_NNO_STEP](a, n)
 
 
-def amp_adafactor_prepare[E: Exec](mut ex: E, cell: FP, lr: Float32, beta2_decay: Float32) raises:
-    """GradScaler.step(Adafactor), once a step before its tensors: the taken count, w and rho into the cell."""
-    _amp_prepare(ex, cell, AMP_PREP_ADAFACTOR, lr, Float32(0.0), Float32(0.0), beta2_decay, 0)
+def amp_adafactor_prepare[E: Exec](mut ex: E, cell: FP, lr: Float32, beta2_decay: Float64) raises:
+    """GradScaler.step(Adafactor), once a step before its tensors: the taken count, w and rho into the cell.
+    audit-amp: beta2_decay travels as its float64 bits (a.i3), so w = t^beta2_decay is adafactor_update's own
+    float64 power (a float32 word made it t^-0.800000011920929, not t^-0.8)."""
+    var p = Args()
+    p.p0 = cell
+    p.i1 = AMP_PREP_ADAFACTOR
+    p.i3 = Int(bitcast[DType.int64](beta2_decay))
+    p.f0 = lr
+    _amp_launch_prepare64(ex, p)
 
 
 def amp_adafactor_update[E: Exec](

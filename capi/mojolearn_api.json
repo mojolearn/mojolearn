@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 14,
-  "schema_hash": 821005191870554321,
+  "schema_hash": 207592430055696316,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -97001,7 +97001,7 @@
               "default": "float32",
               "keyword_only": false,
               "stage": "call",
-              "doc": "'float16' runs the forward with float16 weights and activations (the output stays float32).",
+              "doc": "'float16' runs a float32 model's forward under float16 autocast (the output stays float32); a float64 model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its own dtype.",
               "choices": [
                 "float32",
                 "float16",
@@ -97108,7 +97108,7 @@
               "default": "float32",
               "keyword_only": false,
               "stage": "call",
-              "doc": "'float16' runs the forward with float16 weights and activations.",
+              "doc": "'float16' runs a float32 model's forward under float16 autocast; a float64 model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its own dtype.",
               "choices": [
                 "float32",
                 "float16",
@@ -97309,7 +97309,7 @@
             {
               "name": "losses",
               "kind": "data",
-              "dtype": "F32",
+              "dtype": "entry",
               "shape": null,
               "role": "values",
               "rank": 1
@@ -97442,7 +97442,7 @@
             {
               "name": "grads",
               "kind": "data",
-              "dtype": "F32",
+              "dtype": "entry",
               "shape": null,
               "role": "values",
               "rank": 1
@@ -97605,7 +97605,7 @@
             {
               "name": "output",
               "kind": "data",
-              "dtype": "F32",
+              "dtype": "entry",
               "shape": null,
               "role": "values",
               "rank": 2
@@ -97933,7 +97933,7 @@
             {
               "name": "state",
               "kind": "data",
-              "dtype": "F32",
+              "dtype": "entry",
               "shape": null,
               "role": "values",
               "rank": "any",
@@ -98102,7 +98102,7 @@
             {
               "name": "state",
               "kind": "data",
-              "dtype": "F32",
+              "dtype": "entry",
               "shape": null,
               "role": "values",
               "rank": "any",
@@ -98130,7 +98130,7 @@
             {
               "name": "state",
               "kind": "data",
-              "dtype": "F32",
+              "dtype": "entry",
               "shape": null,
               "role": "values",
               "rank": "any",
@@ -98171,7 +98171,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "float32 only."
+              "doc": "None or 'float32' keeps the model; 'float64' (torch.float64, double; refused on the Apple GPU column, which has no float64) or 'float16' (torch.float16, half) converts the parameters once, as Module.to(dtype), and later fits and predicts run in that dtype."
             }
           ],
           "outputs": [
@@ -98494,28 +98494,32 @@
           "shape": "[p]",
           "rank": 1,
           "dtype": "F32",
-          "doc": "All trained parameters as one flat vector, layers in order."
+          "doc": "All trained parameters as one flat vector, layers in order, in the model's dtype (float32, float64 or float16).",
+          "dtype_from_block": true
         },
         {
           "name": "loss_curve_",
           "shape": "[k]",
           "rank": 1,
           "dtype": "F32",
-          "doc": "Mean training loss of every epoch."
+          "doc": "Mean training loss of every epoch (float64 for a float64 or float16 model).",
+          "dtype_from_block": true
         },
         {
           "name": "optimizer_m_",
           "shape": "[p]",
           "rank": 1,
           "dtype": "F32",
-          "doc": "The optimizer's first-moment state, laid out as params_."
+          "doc": "The optimizer's first-moment state, laid out as params_, in the model's dtype.",
+          "dtype_from_block": true
         },
         {
           "name": "optimizer_v_",
           "shape": "[p]",
           "rank": 1,
           "dtype": "F32",
-          "doc": "The optimizer's second-moment state, laid out as params_."
+          "doc": "The optimizer's second-moment state, laid out as params_, in the model's dtype.",
+          "dtype_from_block": true
         },
         {
           "name": "optimizer_w_",
@@ -254778,7 +254782,7 @@
       ],
       "source": "lane core-formats (2026-12-07; Andrew: everything behind the C interface; docs/plans/NOT_IN_CORE_2026-12-07.md row 37): the table of the old mojolearn.adapters.anndata (bindings/mojolearn/adapters/anndata.py FUNCTIONS, `_SOURCES`, `_KEYWORD_SOURCES`, the admit functions and `_pack`), moved out of Python as DATA: every Scanpy / Squidpy name, the estimator or function it runs, its parameters (Scanpy's names, defaults and the estimator keyword each is passed to), the constant keywords (Scanpy's behaviour where it is an option of ours), the input form, the output slots and keys, and every decision and refusal the old driver made, each in the old words. No language computes any of it: a framework adapter (Python's generated adapters module, R's single_cell.R, any later one) reads this table from the manifest and only reads and writes the framework object's slots.",
       "note": "THE TABLE'S WORDS. A param: name (Scanpy's), default (JSON; {\"float\": \"inf\"} for infinity), target (the estimator keyword it is passed to; null: the front-end reads it itself), inherit (true: when null, take the value pp.neighbors recorded in uns[neighbors_key]['params'], and leave the keyword out when neither gives one), rule (a decision of `rules` applied to a non-null value before it is passed), pos (Scanpy also takes it by position after adata; such params lead the row). An output: slot (obsm, varm, obsp, obs, var, uns, or X: the matrix the input was read from, X or layers[layer]), key (a format over the call's arguments; an uns key is a path 'a/b'), added (the key when key_added is given; null: the same key), value ([packer, argument] of `packers`). A row: name, api (the public Mojolearn name), method (null: api is a function), source (an input form of `sources`), lane (\"main\": exposed; otherwise the lane owning the API, not exposed), fixed (constant keywords), doc. The driver: admit adata (`admission`), take each param (inherit, then rule), add `fixed`, build the inputs of `source`, make ONE call (api(**keywords).method(*inputs, **extra), or api(*inputs, **keywords, **extra)), then write each output; each call replaces the uns entries it writes (the first part of a path is reset once per call); copy=True returns the modified copy, else None.",
-      "doc": "Run Mojolearn on AnnData objects, with Scanpy's function and slot names.\n\n``mojolearn.adapters.anndata`` gives an :class:`anndata.AnnData` the same Mojolearn estimators the rest of the library offers, called the way Scanpy calls its own functions: ``pp.normalize_total(adata)``, ``pp.pca(adata)``, ``pp.neighbors(adata)``, ``tl.leiden(adata)``, ``tl.umap(adata)``, and the spatial functions the way Squidpy calls them: ``gr.spatial_neighbors(adata)``, ``gr.nhood_enrichment(adata, \"cluster\")``. Each function reads its input from the AnnData object (``X``, a ``layer``, an ``obsm`` representation, an ``obsp`` graph or ``obs`` columns), runs one Mojolearn estimator, and writes the results where Scanpy writes them (``obsm['X_pca']``, ``obsp['connectivities']``, ``obs['leiden']``, ``uns['rank_genes_groups']`` and so on).\n\nReading and writing ``.h5ad`` files is anndata's own job.\n\nThe functions modify ``adata`` in place and return None; with ``copy=True`` they work on a copy and return it. A view (``adata[mask]``) is accepted with ``copy=True``; to modify it in place, make it an object of its own first (``adata = adata[mask].copy()``). An object opened in backed mode is refused: load it with ``adata.to_memory()``.\n\nComputation is float32, as everywhere in Mojolearn: a float64 matrix is converted once by the estimator, and results are float32.\n\nImporting ``mojolearn`` never imports anndata. This module needs it, and refuses with an install hint when it is missing (``pip install \"mojolearn[anndata]\"``). Scanpy is not needed.\n\nIn `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.",
+      "doc": "Run Mojolearn on AnnData objects, with Scanpy's function and slot names.\n\n``mojolearn.adapters.anndata`` gives an :class:`anndata.AnnData` the same Mojolearn estimators the rest of the library offers, called the way Scanpy calls its own functions: ``pp.normalize_total(adata)``, ``pp.pca(adata)``, ``pp.neighbors(adata)``, ``tl.leiden(adata)``, ``tl.umap(adata)``, and the spatial functions the way Squidpy calls them: ``gr.spatial_neighbors(adata)``, ``gr.nhood_enrichment(adata, \"cluster\")``. Each function reads its input from the AnnData object (``X``, a ``layer``, an ``obsm`` representation, an ``obsp`` graph or ``obs`` columns), runs one Mojolearn estimator, and writes the results where Scanpy writes them (``obsm['X_pca']``, ``obsp['connectivities']``, ``obs['leiden']``, ``uns['rank_genes_groups']`` and so on).\n\n``mojolearn.adapters.h5ad.read_h5ad`` reads the elements of an ``.h5ad`` file; writing one is anndata's job.\n\nThe functions modify ``adata`` in place and return None; with ``copy=True`` they work on a copy and return it. A view (``adata[mask]``) is accepted with ``copy=True``; to modify it in place, make it an object of its own first (``adata = adata[mask].copy()``). An object opened in backed mode is refused: load it with ``adata.to_memory()``.\n\nComputation is float32, as everywhere in Mojolearn: a float64 matrix is converted once by the estimator, and results are float32.\n\nImporting ``mojolearn`` never imports anndata. This module needs it, and refuses with an install hint when it is missing (``pip install \"mojolearn[anndata]\"``). Scanpy is not needed.\n\nIn `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.",
       "admission": {
         "note": "the old `_admit`: the object the call works on, checked in this order",
         "type_text": "TypeError: expected an anndata.AnnData, got {type}",
