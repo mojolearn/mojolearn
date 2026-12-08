@@ -1881,7 +1881,8 @@ def class_lines(e):
         if construct and m["name"] == "fit":
             continue  # its fit is the constructor's (no fit is offered)
         out.append("")
-        out += method_lines(e, dict(m, python_name=renamed[id(m)]) if id(m) in renamed else m)
+        # (a renamed method's private def: its plan's public name is the new one, read by def_name)
+        out += method_lines(e, dict(m, python_name=renamed[id(m)], public=renamed[id(m)]) if id(m) in renamed else m)
     for pname, key in dispatch:
         out += ["", "    def %s(self, *args, **kwargs):" % pname,
                 '        """Python\'s %s: a session tensor (its id) takes the tensor form, any other argument the '
