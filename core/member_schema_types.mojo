@@ -1148,6 +1148,10 @@ struct SchemaMethod(Copyable, Movable):
     #: available on that fitted state after set_params makes the cond false (AgglomerativeClustering's predict over the
     #: prediction rows a fit with prediction_data=True kept, as origin/main kept them); the next fit decides again
     var available_kept: Bool
+    #: lane wiring-rows (parity-main G12 W7; JSON "rename_block": "FAMILY+<k>"): an export block of TEXT pairs (old
+    #: name, new name) the member answers per state; a RESULT field named old, or old + "__" + a column, takes the new
+    #: name (MCMC's get_samples / summary of a UserModel with param_names). -1: none
+    var rename_block: Int
     # every output of the method when it has more than one, or one RESULT (output SCHEMA_OUTPUT_RESULT); empty: the
     # one output `output` / `output_dtype` (every method before ABI 9). Output 0 is written into the call's dst,
     # output 1 into its second dst (the member's `call.y`, the form its queries already write: kneighbors' indices,
@@ -1287,6 +1291,7 @@ struct SchemaMethod(Copyable, Movable):
         self.available_when = -1
         self.available_text = String("")
         self.available_kept = False
+        self.rename_block = -1
         self.out_names = List[String]()
         self.out_dtypes = List[Int]()
         self.out_ranks = List[Int]()

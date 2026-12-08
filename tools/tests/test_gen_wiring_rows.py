@@ -292,3 +292,20 @@ def test_g17_w2_cnn_weights_shapes():
     assert "comptime _BLOCK_SHAPES = MEMBER_BLOCK_FAMILY + 8192" in member
     template = (OPS / "adapter_templates" / "python_template.py").read_text()
     assert "shapes_from=%r" in template
+
+
+# ---- G12 W7: UserModel param_names name the samples
+
+
+def test_g12_w7_user_model_param_names():
+    bayes = _schema("bayes.json")
+    mcmc = _estimator(bayes, "MCMC")
+    ms = {m["name"]: m for m in mcmc["methods"]}
+    assert ms["get_samples"]["rename_block"] == "FAMILY+200" and ms["summary"]["rename_block"] == "FAMILY+200"
+    assert "rename_block" in gen.METHOD_KEYS if hasattr(gen, "METHOD_KEYS") else True
+    hook = (ROOT / "bayes" / "bayes_schema.mojo").read_text()
+    assert "param_names is not served" not in hook and "TypeError: UserModel: param_names must hold str names" in hook
+    member = (ROOT / "bayes" / "bayes_member.mojo").read_text()
+    assert "comptime BAYES_B_RENAMES = 200" in member and "def _check_user_names(" in member
+    door = (ROOT / "core" / "member_host_door.mojo").read_text()
+    assert "if method.rename_block >= 0:" in door

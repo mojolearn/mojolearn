@@ -74,6 +74,7 @@ from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.cluster_member_words import member_words_take_f32
+from core.cluster_member_words import member_words_f32_slots, member_words_byte_slots  # lane wiring-rows (G12 W7)
 from bayes.models import MODEL_MVN, MODEL_LINREG, MODEL_LOGREG, MODEL_HIER, MODEL_MAX_SITES, model_dim, model_sites
 from bayes.samplers import (
     ALGO_RWM, ALGO_HMC, ALGO_NUTS, PL_ALGO, PL_KIND, PL_N, PL_P, PL_D, PL_INTERCEPT, PL_S0, PL_S1, PL_S2, PL_CHAINS,
@@ -204,6 +205,7 @@ struct BayesMemberSlot(Copyable, Movable, Defaultable):
     var extra_mask: Int                # run(extra_fields=...)'s BAYES_EXTRA_* bits ('diverging' is always answered)
     var grouped: Bool                  # the last get_samples / get_extra_fields asked group_by_chain=True
     var summary: List[List[Float64]]   # the last summary: site block * SUM_COUNT + column, k words each ([]: absent)
+    var renames: List[UInt8]           # lane wiring-rows (G12 W7): the BAYES_B_RENAMES pairs of the last export
 
     def __init__(out self):
         self.generation = 0
@@ -223,6 +225,7 @@ struct BayesMemberSlot(Copyable, Movable, Defaultable):
         self.extra_mask = 0
         self.grouped = False
         self.summary = List[List[Float64]]()
+        self.renames = List[UInt8]()
 
 
 struct BayesMemberStore(Defaultable, Movable):
@@ -592,6 +595,10 @@ def _run(slot: _SlotPtr, call: _CallPtr) raises:
     _clear_run(slot)
     var inputs = 0
     var sizes = _site_sizes(model, inputs)  # (lane lack-a3: the layout's one body, shared with IMPORT)
+    if model.kind == MODEL_USER:
+        # lane wiring-rows (parity-main G12 W7): the UserModel's param_names (bayes/bayes_schema.mojo
+        # `bayes_param_names_hook`), checked here as the door read them at run (bindings/bayes_usermodel_door.mojo:39-51)
+        _check_user_names(_user_names(w, m0, m0 + m_count), inputs)
     var draws = chains * kept
     var q = McmcRequest()
     q.plan[PL_ALGO] = Int64(algo)
@@ -822,6 +829,13 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].block = block
         return
     var k = block - MEMBER_BLOCK_FAMILY
+    if k == BAYES_B_RENAMES and not by_index:
+        # lane wiring-rows (parity-main G12 W7): the UserModel's (default name, param_names name) pairs, TEXT, made at
+        # the read from the NEW words (empty: no renames); once per RESULT call of get_samples / summary
+        slot[].renames = _renames(slot[].params)
+        call[].dst = MemberMatrix(Int(slot[].renames.unsafe_ptr()), 1, len(slot[].renames), 5)  # TEXT
+        call[].block = block
+        return
     if k >= BAYES_B_SUMMARY and k < BAYES_B_SUMMARY + BAYES_SITE_COUNT * 8:
         # summary's column (FAMILY + 64 + site block * 8 + column), absent for a site the last summary did not read
         var site = (k - BAYES_B_SUMMARY) // 8
@@ -893,6 +907,78 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     if k >= BAYES_B_DIVERGING and k <= BAYES_B_DEPTH and not by_index and not grouped:
         call[].dst.steps = -1  # (chains * draws,): rank 1 (R1-I)
     call[].block = block
+
+
+#: lane wiring-rows (parity-main G12 W7): the RESULT names of a UserModel's samples, TEXT "old\0new\0" pairs (the
+#: default site name, then param_names' name), read by core/member_host_door.mojo `_result_exports` (the method's
+#: rename block, core/schema/bayes.json); empty for any other target or without param_names. Export only
+comptime BAYES_B_RENAMES = 200
+
+
+def _user_names(w: List[Float64], m0: Int, end: Int) -> List[String]:
+    """A UserModel target's param_names, packed after its plan by bayes/bayes_schema.mojo `bayes_param_names_hook`
+    ([count, byte count, the names NUL-ended]); empty when none were given. Once per run or export."""
+    var names = List[String]()
+    if m0 + 1 >= end or Int(w[m0]) != BAYES_SPEC_USER:
+        return names^
+    var t = m0 + BAYES_USER_HEAD + member_words_f32_slots(Int(w[m0 + 1]))
+    if t + 2 > end:
+        return names^
+    var count = Int(w[t])
+    var nbytes = Int(w[t + 1])
+    if count < 1 or nbytes < count or t + 2 + member_words_byte_slots(nbytes) > end:
+        return names^
+    var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(w.unsafe_ptr()) + 8 * (t + 2))
+    var start = 0
+    for b in range(nbytes):  # small-loop(the names' bytes: a few dozen)
+        if src[b] == 0:
+            # (capi `_c_text`'s form: the bytes viewed in place, copied once into the name)
+            names.append(String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src + start, length=b - start))))
+            start = b + 1
+    return names^
+
+
+def _check_user_names(names: List[String], inputs: Int) raises:
+    """The door's checks of param_names (bindings/bayes_usermodel_door.mojo:39-51): one name per program input, none
+    repeated, in its words. None given (empty): the default names."""
+    if len(names) == 0:
+        return
+    if len(names) != inputs:
+        raise Error("ValueError: UserModel: param_names holds " + String(len(names)) + " names; the program has "
+                    + String(inputs) + " inputs")
+    for t in range(len(names)):  # small-loop(the program's inputs, at most four)
+        for u in range(t):  # small-loop(the names before it)
+            if names[u] == names[t]:
+                raise Error("ValueError: UserModel: param_names repeats '" + names[t] + "'")
+
+
+def _renames(w: List[Float64]) raises -> List[UInt8]:
+    """The BAYES_B_RENAMES pairs of an MCMC's target (located as `_located_target` locates it): each default site name
+    of a UserModel (theta for one input, else theta_t) and its param_names name. Once per RESULT call."""
+    var out = List[UInt8]()
+    var end = len(w)
+    if end < BAYES_MCMC_HEAD:
+        return out^
+    var s0 = BAYES_MCMC_HEAD
+    var s_count = Int(w[_W_SAMPLER])
+    if s_count < 1 or s0 + s_count > end or not bayes_is_sampler(Int(w[s0])):
+        return out^
+    var m0 = s0 + bayes_head(Int(w[s0]))
+    var m_count = Int(w[s0 + _S_MODEL])
+    if m_count < 1 or m0 + m_count > s0 + s_count:
+        return out^
+    var names = _user_names(w, m0, m0 + m_count)
+    for t in range(len(names)):  # small-loop(the program's inputs, at most four)
+        var old = bayes_site_name(BAYES_B_THETA if len(names) == 1 else 8 + t)
+        var old_bytes = old.as_bytes()
+        for b in range(len(old_bytes)):  # small-loop(the bytes of one name)
+            out.append(old_bytes[b])
+        out.append(UInt8(0))
+        var new_bytes = names[t].as_bytes()
+        for b in range(len(new_bytes)):  # small-loop(the bytes of one name)
+            out.append(new_bytes[b])
+        out.append(UInt8(0))
+    return out^
 
 
 def _located_target(w: List[Float64]) raises -> _Target:

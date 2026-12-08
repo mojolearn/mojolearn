@@ -49,6 +49,8 @@ from core.member_schema_types import (
 )
 from core.member_schema_text import schema_word_put, schema_hook_refuse
 from core.cluster_member_words import member_words_append_f32
+from core.cluster_member_words import member_words_byte_slots  # lane wiring-rows (G12 W7): the names' byte words
+from std.memory import unsafe_memcpy
 from usermodel.lower import um_lower_file, um_lower_record
 
 #: The kinds of family 49 (module note).
@@ -261,22 +263,44 @@ def bayes_program_record_plan(value: SchemaValue, who: String) raises -> List[Fl
 def bayes_param_names_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                            validate: Bool) raises:
     """UserModel `param_names` (stage fit: the door reads it at MCMC.run, bindings/bayes_usermodel_door.mojo:25-52):
-    None is served (theta for one input, else theta_0 .. theta_3); ONE str is the door's TypeError (:37-38); a list
-    of names is refused with its owed work. Packs nothing. A number was refused by its kind text (Python's len())."""
+    None packs nothing (theta for one input, else theta_0 .. theta_3); ONE str is the door's TypeError (:37-38); lane
+    wiring-rows (parity-main G12 W7): a list of str names (a TEXTS value) is packed after the program's plan as
+    [count, byte count, the names NUL-ended], which bayes/bayes_member.mojo reads at MCMC.run (the count against the
+    program's inputs and repeats, in the door's words :39-51) and answers as the RESULT names of the samples
+    (core/member_host_door.mojo `_result_exports`, the method's rename block); a list holding a non-str is the door's
+    TypeError (:45-46). A number was refused by its kind text (Python's len()). Once per construction / fit stage."""
     ref value = finals[at]
     _ = e
-    _ = words
     if value.kind == SCHEMA_VALUE_NONE:
         return
     if value.kind == SCHEMA_VALUE_TEXT and len(value.texts) == 0:
         _ = schema_hook_refuse(validate, "TypeError: UserModel: param_names must be a sequence of names, one per "
             + "program input")
         return
-    _ = schema_hook_refuse(validate, "NotImplementedError: mojolearn core C API: UserModel: param_names is not served "
-        + "yet (owed: RESULT fields named by the state: core/member_host_door.mojo `member_host_call` names each RESULT "
-        + "field from the schema's out_names, so get_samples and summary need the field names read from the member "
-        + "for a UserModel target, with the door's checks of the names, bindings/bayes_usermodel_door.mojo:39-51); the "
-        + "samples are named theta (one input) or theta_0 .. theta_3")
+    if value.kind != SCHEMA_VALUE_TEXT:
+        # a list holding a non-str (a nested value, or numbers): the door's item check
+        _ = schema_hook_refuse(validate, "TypeError: UserModel: param_names must hold str names")
+        return
+    var total = 0
+    for i in range(len(value.texts)):  # small-loop(the names: one per program input, at most four)
+        total += value.texts[i].byte_length() + 1
+    var bytes = List[UInt8](capacity=total)
+    for i in range(len(value.texts)):  # small-loop(the names' bytes, once per pack)
+        var span = value.texts[i].as_bytes()
+        for b in range(len(span)):  # small-loop(the bytes of one name)
+            bytes.append(span[b])
+        bytes.append(UInt8(0))
+    while len(words) < BAYES_USER_HEAD:  # small-loop(the head words before the tail, once)
+        words.append(0.0)
+    words.append(Float64(len(value.texts)))
+    words.append(Float64(len(bytes)))
+    var start = len(words)
+    words.resize(start + member_words_byte_slots(len(bytes)), 0.0)
+    if len(bytes) > 0:
+        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()) + 8 * start),
+                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr())),
+                      count=len(bytes))
+    _ = len(bytes)  # read through its address above
 
 
 #: The site names of the samples, by FAMILY block (bayes/bayes_member.mojo BAYES_B_X .. BAYES_B_THETA0 + 3): the

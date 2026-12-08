@@ -644,6 +644,8 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                "available_when", "available_text", "outputs",
                # lane wiring-rows (G20 edge): available at the fit, kept on that fitted state (SchemaMethod.available_kept)
                "available_kept",
+               # lane wiring-rows (G12 W7): the member's per-state RESULT field names (SchemaMethod.rename_block)
+               "rename_block",
                # lane AUDIT-P3-M-FCST: the class that DEFINES an inherited method (Python's argument TypeError names it)
                "defined_in",
                # W1C-CORE's: a method reading y whose SECOND output is lent as call.weights (audit-p3-m-xdec S2, PLS
@@ -5145,6 +5147,9 @@ def method_pass3_lines(e, m, k, texts):
         if m.get("available_kept") is True:
             # lane wiring-rows (G20 edge): available at the fit, kept on that fitted state after set_params
             out.append("    m%d.available_kept = True" % k)
+    if isinstance(m.get("rename_block"), str):
+        # lane wiring-rows (G12 W7): the member's (old, new) RESULT field names of this state (SchemaMethod.rename_block)
+        out.append("    m%d.rename_block = %d" % (k, _block_number(m["rename_block"], _ABI)))
     outputs = (e.get("_outputs") or {}).get(m["name"])
     if outputs is None and "outputs" in m:
         outputs = output_words(m, None)

@@ -2188,6 +2188,20 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
     answers `call.block` < 0: MCMC's sites a target lacks, lane N-MIXBAYES R1-E) is left out; a rank -2 output's rank
     is the member's exported view's `steps` word (audit-p3-n-mixbayes R1-I, one form for audit-p3-n-geo S-B). Once per
     RESULT call; one compare per array."""
+    # lane wiring-rows (parity-main G12 W7): the state's own field names (SchemaMethod.rename_block: a UserModel's
+    # param_names over MCMC's default theta names), one export per RESULT call of such a method; none: one compare
+    var renames = List[String]()
+    if method.rename_block >= 0:
+        var ren = MemberCall(plan.route, state)
+        ren.block = method.rename_block
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, ren)
+        if ren.block >= 0 and ren.dst.data != 0 and ren.dst.rows * ren.dst.cols > 0:
+            var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=ren.dst.data)
+            var start = 0
+            for b in range(ren.dst.rows * ren.dst.cols):  # small-loop(the pairs' bytes: a few dozen)
+                if src[b] == 0:
+                    renames.append(String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src + start, length=b - start))))
+                    start = b + 1
     for k in range(len(method.out_blocks)):  # small-loop(the arrays of one result: a handful)
         if method.out_blocks[k] < 0:
             continue
@@ -2208,6 +2222,11 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
                                                                or export.dst.rows * export.dst.cols == 0):
             continue  # lane nn3b W2 (lane wire-core2): an empty block of an absent_when_empty output is left out
         var name = method.out_names[k].copy() if k < len(method.out_names) else "output" + String(k)
+        for r in range(0, len(renames) - 1, 2):  # small-loop(the state's renames: at most four pairs)
+            if name == renames[r]:
+                name = renames[r + 1].copy()
+            elif name.startswith(renames[r] + "__"):
+                name = name.replace(renames[r] + "__", renames[r + 1] + "__")
         var rank = method.out_ranks[k] if k < len(method.out_ranks) else -1
         if method.out_role(k) == SCHEMA_ROLE_CLASS_CODES and len(labels) > 0:
             # lane core-labels-out (NOT_IN_CORE row 6): a class-coded field (MultiLabelBinarizer.inverse_transform's
