@@ -980,6 +980,15 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
         if not elements.ok:
             return elements^
         value = elements.value.copy()
+    elif value.kind == _VALUE_TREE and p.reads != SCHEMA_HOOK and p.reads != SCHEMA_IGNORED:
+        # lane wiring-rows: a nested value given to a param no reading of which takes one (only a hook reads a TREE):
+        # refused in the param's tuple kind words (Python refuses a list where it takes none), else in words; never
+        # read as a number (its `number` is its node count)
+        var tree_text = p.kind_texts[SCHEMA_VALUE_NUMBERS].copy() if len(p.kind_texts) > SCHEMA_VALUE_NUMBERS else String("")
+        if tree_text.byte_length() == 0:
+            tree_text = "TypeError: {estimator}: " + p.name + "={repr} is a nested value, which " + p.name + " does not take"
+        _ = _refuse(validate, schema_format_at(tree_text, value, e, finals, at))
+        return _Read(False, False, value^)
     if (p.reads != SCHEMA_UNION and not (p.reads == SCHEMA_HOOK and value.kind == SCHEMA_VALUE_TEXT)
             and value.kind >= 0 and value.kind < SCHEMA_VALUE_KINDS and value.kind < len(p.kind_texts)):
         var kind_text = p.kind_texts[value.kind]
@@ -2226,8 +2235,11 @@ def _given(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) ra
         # words); lane sfix-ts: this check refused them first, so ProphetForecaster(changepoints=<datetime64[ns]>)
         # never reached its datetime_word
         var kind = values[k].kind
+        # lane wiring-rows: a nested value (TREE 16) too: a hook reads it (UserModel's program record, a schedule's
+        # from_config dict), a list param with element_type_text reads it element by element, any other param refuses
+        # it in its tuple kind words (`_kind_phase`); it was refused here as no value kind at all
         if ((kind < 0 or kind >= SCHEMA_VALUE_KINDS) and kind != SCHEMA_VALUE_DATETIMES and kind != SCHEMA_VALUE_CALLABLE
-                and kind != SCHEMA_VALUE_BYTES):
+                and kind != SCHEMA_VALUE_BYTES and kind != _VALUE_TREE):
             raise Error("ValueError: mojolearn core: value kind " + String(values[k].kind) + " of " + keys[k]
                 + " is not one of MOJOLEARN_VALUE_*")
         given[at] = k
