@@ -24,6 +24,31 @@ what it leaves out, with the reason, in its header. No estimator, parameter or m
 rules read the manifest only.
 """
 
+#: THE LIBRARY CHOICE (lane old-python-release, 2026-12-08): which core library an adapter loads or links. The rule
+#: lives in ONE place, adapters/select/mojolearn_select.c, built beside the core libraries as a shared library (the
+#: adapters that open the core at run time call `entry`) and as a program (the adapters that link the core when they
+#: are built run `program <libdir>`); every adapter reads the same `columns_file` through it and computes nothing
+#: itself. These are its words, for every template's generated texts and the adapters' docs.
+COLUMN_CHOICE = {
+    "selector_source": "adapters/select/mojolearn_select.c",
+    "library": "libmojolearn_select",
+    "entry": "mojolearn_select_library",
+    "program": "mojolearn_select",
+    "columns_file": "columns.json",
+    "env": "MOJOLEARN_LIB_NAME",
+    "rule": ("an explicit choice wins: the adapter's argument, else MOJOLEARN_LIB_NAME",
+             "else the installed identical GPU library whose device is present (NVIDIA: the library of the device's "
+             "compute capability, else the sm_80 PTX library; AMD: the library of the device's gfx architecture; "
+             "Apple silicon: Metal)",
+             "else the CPU library, mojolearn_core",
+             "else an error: a GPU library is installed, its device is absent, and no CPU library is installed"),
+    "at_run_time": ("python", "julia", "matlab", "lean"),
+    "at_build_time": ("r", "rust", "go", "cpp"),
+    # the Mojo adapter compiles the core into the program (its column is the build's target); a C program links the
+    # library the program form names
+    "compiled_in": ("mojo",),
+}
+
 # inputs a runtime passes as arrays of the call: X (rank 2; absent for an X-less method), y, sample_weight
 RUNTIME_INPUTS = {"X", "y", "sample_weight"}
 #: inputs a runtime passes as ARRAY-VALUED METHOD KEYWORDS of the call (W2 decision (m): exog, lengths and

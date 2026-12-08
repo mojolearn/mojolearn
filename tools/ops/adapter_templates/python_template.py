@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE PYTHON TEMPLATE (tools/ops/gen_adapters.py --lang python; lane A-PYTHON, 2026-12-06).
 
-A NEW Python adapter over the C library, built the way the R, Julia, Rust, Go and C++ adapters are, BESIDE the existing
-`mojolearn` package (bindings/, untouched): its import package is `mojolearn_capi` so both install side by side for the
-comparison (docs/plans/PYTHON_ADAPTER_PARITY.md, tools/ops/python_adapter_parity.py). Writes, from
+THE Python adapter over the C library (the package users install: `pip install mojolearn`, `import mojolearn`), built
+the way the R, Julia, Rust, Go and C++ adapters are. Its source tree is python_capi/mojolearn_capi, installed under the
+import name `mojolearn` (python_capi/pyproject.toml package-dir; tools/ops/capi_wheel.py), so every text this writes
+for users names `mojolearn` (lane old-python-release, 2026-12-08). Writes, from
 capi/mojolearn_api.json, capi/tests/conformance.json and capi/tests/function_conformance.json:
 
     python_capi/mojolearn_capi/_generated_constants.py   the manifest's ABI words and schema hash (the runtime reads
@@ -1097,9 +1098,9 @@ def param_default_doc(p):
 def column_doc(e, p):
     if p["name"] == "device":
         return (" Kernels exist for: %s; the package runs on the column of the library it loaded "
-                "(mojolearn_capi.column())." % ", ".join(e["devices"]))
+                "(mojolearn.column())." % ", ".join(e["devices"]))
     if p["name"] == "numeric_mode":
-        return " Kernels exist for: %s; the loaded library runs one of them (mojolearn_capi.column())." % (
+        return " Kernels exist for: %s; the loaded library runs one of them (mojolearn.column())." % (
             ", ".join(e["modes"]))
     return ""
 
@@ -2320,12 +2321,12 @@ def estimators_py(plans):
     plans = _plans_of(plans)
     estimators, left = python_offered(plans)
     out = ["# SPDX-License-Identifier: Apache-2.0", HEAD,
-           "# The estimators of mojolearn_capi: one class per offered estimator (scikit-learn's name and constructor",
+           "# The estimators of mojolearn: one class per offered estimator (scikit-learn's name and constructor",
            "# signature, defaults from the schema), one method per offered method (the manifest's positional order),",
            "# one descriptor per served fitted attribute, and each method's slot, whose core words are read once at",
            "# import (python_capi/mojolearn_capi/__init__.py).", REGEN, "#"]
     out += plan.header_lines(left, "#")
-    out += ['"""The estimators of mojolearn_capi (generated from the Mojolearn core\'s schema)."""', "",
+    out += ['"""The estimators of mojolearn (generated from the Mojolearn core\'s schema)."""', "",
             "from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _NoneAttribute,  # noqa: F401",
             "                       _ResultAttribute, _StateAttribute, _Unavailable, _columns, _given,",
             "                       _SelfAttribute, _MethodAttribute, _TextAttribute, _RaggedAttribute, _exception,",
@@ -2419,8 +2420,8 @@ def estimators_py(plans):
     names = {e["name"] for e in estimators}
     def_of = {e["name"]: e["py_def"] for e in estimators if e.get("py_def")}
     layout = public_layout(plans)
-    out += ["#: {public submodule: the estimators it holds} (the import paths of the package this one replaces:",
-            "#: mojolearn_capi.linear_model.Ridge as mojolearn.linear_model.Ridge)", "MODULES = {"]
+    out += ["#: {public submodule: the estimators it holds} (the import paths of origin/main's package:",
+            "#: mojolearn.linear_model.Ridge)", "MODULES = {"]
     for module in sorted(layout):
         held = sorted(n for n in layout[module] if n in names)
         held = sorted(set(held + [def_of[n] for n in held if n in def_of]
@@ -2794,7 +2795,7 @@ def functions_py(plans):
            "# The public functions of the core; each function's slot holds its id, found once at import. Each one is",
            "# placed in its Python module by python_capi/mojolearn_capi/__init__.py (FUNCTIONS).", REGEN, "#"]
     out += plan.header_lines(left, "#")
-    out += ['"""The public functions of mojolearn_capi (generated from the Mojolearn core\'s function schema)."""', "",
+    out += ['"""The public functions of mojolearn (generated from the Mojolearn core\'s function schema)."""', "",
             "from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item, _item_or  # noqa: F401",
             "from ._runtime import _digest_parts  # noqa: F401",
             # lane parity-wiring (python_kwargs_to): a nested estimator made from Python's **kwds by its class name
@@ -2934,8 +2935,8 @@ def verify_lines(verify, top_level):
             "",
             "    Examples",
             "    --------",
-            "    >>> import mojolearn_capi",
-            "    >>> not_verified = [r for r in mojolearn_capi.verify() if r['outcome'] != 'matched']",
+            "    >>> import mojolearn",
+            "    >>> not_verified = [r for r in mojolearn.verify() if r['outcome'] != 'matched']",
             '    """',
             "    return _verify_rows(_verify_columns(False, _VERIFY_TAMPER if tamper else 0, [n for n, _ in _VERIFY_REPORT]),",
             "                        _VERIFY_REPORT, False)", "", "",
@@ -2950,8 +2951,8 @@ def verify_lines(verify, top_level):
             "",
             "    Examples",
             "    --------",
-            "    >>> import mojolearn_capi",
-            "    >>> missing = [r['name'] for r in mojolearn_capi.verify_coverage() if not r['lane']]",
+            "    >>> import mojolearn",
+            "    >>> missing = [r['name'] for r in mojolearn.verify_coverage() if not r['lane']]",
             '    """',
             "    return _verify_rows(_verify_columns(True, 0, [n for n, _ in _VERIFY_COVERAGE]), _VERIFY_COVERAGE, True)",
             ""]
@@ -3202,7 +3203,7 @@ def main_py(plans):
         specs[path] = params
     commands = [(c, p) for c, p in CLI_COMMANDS if p in specs]
     selectors = [s for s in CLI_SELECTORS if s[1] in specs]
-    out = [HEAD, REGEN, '"""python -m mojolearn_capi: the verify commands of the core (core-verify-commands W-VC4).',
+    out = [HEAD, REGEN, '"""python -m mojolearn: the verify commands of the core (core-verify-commands W-VC4).',
            "",
            "`verify [--lanes L] [--quick] [--repeats N] [--smoke] [--json] [--json-out PATH]` runs every lane; a selector",
            "(--tamper-test, --cross-check SCOPE, --compare A B, --commitment DOC, --challenge DOC --challenge-from A B,",
@@ -3236,7 +3237,7 @@ def main_py(plans):
            "    return first, given", "", "",
            "def main(argv=None):",
            "    argv = list(sys.argv[1:] if argv is None else argv)",
-           "    prog = 'python -m mojolearn_capi'",
+           "    prog = 'python -m mojolearn'",
            "    if not argv:",
            "        print('usage: %s verify | ' % prog + ' | '.join(COMMANDS), file=sys.stderr)",
            "        return 2",
