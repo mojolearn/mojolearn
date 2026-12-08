@@ -58,7 +58,9 @@ which is why a long product is checked against the bound and not against the typ
 `matrix_units_cell_bound` is this bound as code; the native check (checks/native_tests/gemm_matrix_units.mojo)
 holds every routed cell to it.
 
-WHAT STAYS FP32, and why.
+WHAT STAYS FP32, and why. (Since 2026-12-08 this list holds only under -D MOJOLEARN_GEMM_FAST_MAX_MATMUL_OFF: by
+default every fp32 product of a `fast` build on NVIDIA and AMD, classical callers included, is MAX's; see
+GEMM_FAST_MAX_MATMUL below.)
   - Every product under the size rule below: it cannot gain.
   - The small products of the workspace-less entry `gemm/neural_dispatch.mojo::identical_gemm`: the bias
     column sums and the embedding gradient (a one-hot product: a gather, exact in FP32) have an edge under
@@ -91,9 +93,11 @@ COST PER CALL on the route: three integer compares and one multiply chain in `ma
 allocation, lock or wait. The route is one compile-time constant (`GEMM_FAST_MATRIX_UNITS`), resolved once in
 checks/mode_policy.mojo; where it is False nothing here is compiled into a launch.
 """
+from std.sys.compile import is_defined
 from layout import TileTensor
 from layout.tile_layout import row_major
 from linalg.matmul import matmul
+from linalg.gemv import gemv_gpu
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.mode_policy import ROUTE_GEMM_MATRIX_UNITS
@@ -106,6 +110,33 @@ from gemm.contract import OP_NN, OP_NT, OP_TN
 #: True in every `fast` build (fast-rows and the shipped legacy set) on NVIDIA and AMD; False under the
 #: contract, on Apple and on the host.
 comptime GEMM_FAST_MATRIX_UNITS = ROUTE_GEMM_MATRIX_UNITS
+
+# MAX'S MATMUL FOR EVERY FP32 PRODUCT OF `fast` (lane max-kernels-ab). DEFAULT ON in every `fast` build on NVIDIA
+# and AMD by ANDREW'S DECISION OF 2026-12-08 ("why wait for ab if we strongly suspect it is faster? just turn on
+# ... ours is slower and for fast mode bitwise identity is not needed"), WITHOUT an end-to-end A/B.
+# `-D MOJOLEARN_GEMM_FAST_MAX_MATMUL_OFF` restores our kernels (the size rule below for the neural callers, the
+# pinned plans for the classical ones). Evidence at the decision: kernel screening on the NVIDIA L40S
+# (~/mojolearn-evidence/abtest-max-matmul/RESULT.md, Mojo 1.2.0, sm_89): MAX 1.4x to 5.4x faster than
+# `identical_gemm_into` on six shapes 256^3 .. 4096^3; MAX's fp32 runs TF32 tensor cores, mean relative
+# difference about 5e-4 against our exact fp32; `use_tf32=False` is refused at compile time on sm_89.
+# END-TO-END MEASUREMENT OWED AFTER THE FACT (L40S, `fast` against the last fast build, quality beside time):
+# neural/gemm, neural/mlp-fit, neural/lm-train-step, neural/lm-forward, neural/transformer-forward, the Mamba
+# rows, algos/cnn-clf, the loop-nn / loop-lm rows, and the classical rows the shared entry now reaches (PCA /
+# decomposition, linear regression / logistic, kernel ridge / SVM / kernel PCA, GP, kneighbors, k-means,
+# loop-classical-*); max-kernels-ab-RESULT.md lists them.
+# WHAT IT ROUTES. (1) `matrix_units_takes` answers True for any m, n, k >= 1 (no size rule), so the neural dispatch
+# (both entries and GemmWorkspace), the public `linalg.matmul` entry (gemm/host_entry.mojo), the Mamba projections
+# and the sequence executor's plain dense form send every product to MAX. (2) The classical entry
+# (gemm/checks/gemm_identical.mojo `identical_gemm_into` / `identical_gemm`) tries `vendor_matmul_gemm_into` first
+# under this constant, for every caller (allow_vendor True or False), so PCA, least squares, Gram and kernel
+# matrices, GP, neighbors and clustering products go to the same body. Operand forms: OP_NN = transpose_b False,
+# OP_NT = transpose_b True (n == 1: `gemv_gpu`, see below), OP_TN = A transposed into a workspace then NN. Kept on
+# our kernels: an OP_TN without workspace room, the sequence executor's strided / split-K / batched forms, float64
+# products (gemm/gemm_f64_fast.mojo), and every kernel launched without the entry. Never compiled under the
+# contract (core/experiment_guards_neural.mojo; the constant is False in an identical build), on Apple (its fast
+# products keep the afn route and `_fast_vendor_gemm`, which already calls MAX matmul) or on the host. Cost per call:
+# three integer compares in place of the rule's.
+comptime GEMM_FAST_MAX_MATMUL = GEMM_FAST_MATRIX_UNITS and not is_defined["MOJOLEARN_GEMM_FAST_MAX_MATMUL_OFF"]()
 
 #: rule 1: four `m16n8k8` instructions of k
 comptime MATRIX_UNITS_MIN_K = 32
@@ -132,6 +163,9 @@ def matrix_units_takes(m: Int, n: Int, k: Int) -> Bool:
     docstring). Always False without the route."""
     comptime if not GEMM_FAST_MATRIX_UNITS:
         return False
+    comptime if GEMM_FAST_MAX_MATMUL:
+        # the experiment: every non-empty product (an empty one keeps the route below, which returns or zeroes)
+        return m > 0 and n > 0 and k > 0
     return vendor_matmul_size_rule(m, n, k)
 
 
@@ -201,18 +235,8 @@ def vendor_matmul_gemm_into(
     its compile-time constant and size rule, so it is instantiated only in a fast-rows build with the route on. Same contract as
     `matrix_units_gemm_into`: asynchronous, False (nothing touched) for an OP_TN whose transpose does not fit
     `ws` or an unknown op."""
-    if op == OP_NT:
-        var tc = TileTensor(c, row_major(m, n))
-        var ta = TileTensor(a, row_major(m, k))
-        var tb = TileTensor(b, row_major(n, k))
-        matmul[transpose_b=True, target="gpu"](tc, ta, tb, ctx)
-        return True
-    if op == OP_NN:
-        var tc2 = TileTensor(c, row_major(m, n))
-        var ta2 = TileTensor(a, row_major(m, k))
-        var tb2 = TileTensor(b, row_major(k, n))
-        matmul[transpose_b=False, target="gpu"](tc2, ta2, tb2, ctx)
-        return True
+    if op == OP_NT or op == OP_NN:
+        return vendor_matmul_nn_nt_into(ctx, c, a, b, m, n, k, op)
     if op == OP_TN:
         if len(ws) < m * k:
             return False
@@ -229,9 +253,46 @@ def vendor_matmul_gemm_into(
             ),
             block_dim=(TRANSPOSE_TILE, TRANSPOSE_TILE, 1),
         )
-        var tc3 = TileTensor(c, row_major(m, n))
-        var ta3 = TileTensor(ws, row_major(m, k))
-        var tb3 = TileTensor(b, row_major(k, n))
-        matmul[transpose_b=False, target="gpu"](tc3, ta3, tb3, ctx)
+        return vendor_matmul_nn_nt_into(ctx, c, ws, b, m, n, k, OP_NN)
+    return False
+
+
+def vendor_matmul_nn_nt_into(
+    ctx: DeviceContext,
+    mut c: DeviceBuffer[DType.float32],
+    a: DeviceBuffer[DType.float32],
+    b: DeviceBuffer[DType.float32],
+    m: Int,
+    n: Int,
+    k: Int,
+    op: Int,
+) raises -> Bool:
+    """THE ONE BODY of MAX's fp32 matmul in the tree (lane max-kernels-ab): `C = A . B` (OP_NN) or `C = A . B^T`
+    (OP_NT), row-major and contiguous, on MAX `linalg.matmul` (an NT matrix-vector product on `gemv_gpu`). No
+    workspace, no wait, asynchronous on `ctx`; False for any other op. `vendor_matmul_gemm_into` (the neural route
+    and, under GEMM_FAST_MAX_MATMUL, the classical entry gemm/checks/gemm_identical.mojo) calls it for NN, NT and
+    the NN product over a transposed A. A and B are read only (a self-Gram passes one buffer as both, as
+    core/gemm.mojo `gemm_nt_gram` always has into `linalg.matmul`)."""
+    if op == OP_NT:
+        if n == 1:
+            # lane max-kernels-ab: with no size rule an NT matrix-vector product reaches this body.
+            # `transpose_b=True` at n == 1 leaves rows of C unwritten (measured 2026-08-19, m=64 n=1 k=32: 63 of
+            # 64 rows kept a poison value; gemm/checks/gemm_identical.mojo `_fast_vendor_gemm`, DEVIATION 1876), so
+            # it is MAX's matrix-vector kernel, as there: b is a contiguous k-vector, c a contiguous m-vector.
+            var vz = TileTensor(c, row_major(m, 1))
+            var vx = TileTensor(a, row_major(m, k))
+            var vy = TileTensor(b, row_major(k, 1))
+            gemv_gpu(vz, vx, vy, ctx)
+            return True
+        var tc = TileTensor(c, row_major(m, n))
+        var ta = TileTensor(a, row_major(m, k))
+        var tb = TileTensor(b, row_major(n, k))
+        matmul[transpose_b=True, target="gpu"](tc, ta, tb, ctx)
+        return True
+    if op == OP_NN:
+        var tc2 = TileTensor(c, row_major(m, n))
+        var ta2 = TileTensor(a, row_major(m, k))
+        var tb2 = TileTensor(b, row_major(k, n))
+        matmul[transpose_b=False, target="gpu"](tc2, ta2, tb2, ctx)
         return True
     return False

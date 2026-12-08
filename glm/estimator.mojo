@@ -68,6 +68,7 @@ from core.gram_splitk import (
     gram_splitk_chunk_count,
     gram_splitk_scratch_covers,
 )
+from gemm.fast_matrix_units import GEMM_FAST_MAX_MATMUL
 from glm.impl.center_device import center_buf, col_means_buf, col_sums_buf, col_sums_pair_buf
 
 
@@ -227,8 +228,11 @@ def ols_fit_resident_host(
         _ = d_cy^
     else:
         var xa_n = cells
-        if splitk and gram_splitk_scratch_covers(n_features, n_rows):
-            xa_n = gram_splitk_chunk_count() * n_features * n_features
+        # lane max-kernels-ab (2026-12-08): a `fast` build on NVIDIA / AMD runs gemm_tn's Gram on MAX's matmul over
+        # the transpose of X (core/gemm.mojo, GEMM_FAST_MAX_MATMUL), which needs the full k m transpose buffer.
+        comptime if not GEMM_FAST_MAX_MATMUL:
+            if splitk and gram_splitk_scratch_covers(n_features, n_rows):
+                xa_n = gram_splitk_chunk_count() * n_features * n_features
         var xa = ctx.enqueue_create_buffer[DType.float32](xa_n)
         ctx.synchronize()
         ols_fit_traced(

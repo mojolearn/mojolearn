@@ -57,6 +57,8 @@ from gemm.checks.gemm_identical import (
     identical_gemm_workspace_max_floats,
 )
 from gemm.contract import OP_NT, OP_TN
+# lane max-kernels-ab (2026-12-08): MAX's matmul for every fp32 product of a `fast` build on NVIDIA / AMD
+from gemm.fast_matrix_units import GEMM_FAST_MAX_MATMUL, vendor_matmul_nn_nt_into
 
 
 
@@ -419,6 +421,14 @@ def gemm_nt(
     k: Int,
 ) raises:
     """`z[m x n] = x[m x k] ."""
+    # lane max-kernels-ab (Andrew, 2026-12-08): in a `fast` build on NVIDIA and AMD the product (its n == 1
+    # matrix-vector form too) is MAX's, through the one body gemm/fast_matrix_units.mojo `vendor_matmul_nn_nt_into`
+    # (decision, screening and owed rows beside GEMM_FAST_MAX_MATMUL there). Not compiled in an identical build, on
+    # Apple or on the host; -D MOJOLEARN_GEMM_FAST_MAX_MATMUL_OFF restores the lines below.
+    comptime if GEMM_FAST_MAX_MATMUL:
+        if m > 0 and n > 0 and k > 0:
+            if vendor_matmul_nn_nt_into(ctx, z, x, y, m, n, k, OP_NT):
+                return
     if n == 1:
         gemv_n(ctx, z, x, y, m, k)
         return
@@ -633,6 +643,14 @@ def gemm_nt_gram(
             " handed one buffer twice; a 1 x 1 Gram is a dot product and"
             " belongs somewhere else."
         )
+    # lane max-kernels-ab (Andrew, 2026-12-08): a `fast` build on NVIDIA and AMD runs the Gram on MAX's matmul
+    # (gemm/fast_matrix_units.mojo `vendor_matmul_nn_nt_into`, one buffer as both operands) on a single-device
+    # plan; a multi-device plan keeps its row sharding below. Not compiled in an identical build, on Apple or on
+    # the host; -D MOJOLEARN_GEMM_FAST_MAX_MATMUL_OFF restores the lines below.
+    comptime if GEMM_FAST_MAX_MATMUL:
+        if plan.single() and m > 0 and k > 0:
+            if vendor_matmul_nn_nt_into(ctx, z, xt, xt, m, n, k, OP_NT):
+                return
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
         var xtm = xt
         if m == n and parallel_gram_outputs[False](plan,ctx,z,xtm,m,k):
@@ -702,6 +720,16 @@ def gemm_tn(
     arms are pinned; they are different profiles, so a shape that crosses
     128 features changes profile, not vendor-dependence.
     """
+    # lane max-kernels-ab (Andrew, 2026-12-08): a `fast` build on NVIDIA and AMD takes the transpose + Gram route
+    # (the legacy fast set's own route below), whose Gram is MAX's matmul (`gemm_nt_gram`), in place of the
+    # split-K Gram and the pinned OP_TN. `xt` must hold the m k transpose: callers that size it for the split-K
+    # Gram only (one word where `gram_splitk_applies`) keep the lines below, so nothing is written past it.
+    # Not compiled in an identical build, on Apple or on the host; -D MOJOLEARN_GEMM_FAST_MAX_MATMUL_OFF restores
+    # the lines below.
+    comptime if GEMM_FAST_MAX_MATMUL:
+        if m == n and m > 0 and k > 0 and len(xt) >= m * k:
+            gemm_tn_via_transpose(plan, ctx, z, x, xt, xt2, m, n, k)
+            return
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
         if not gram_splitk_applies(m, n, k):
             if m != n:
@@ -879,6 +907,10 @@ def gemv_n_ols_predict(
     """`z[m] = x[m x k] . y[k]` for OLS predict: IDENTICAL launches the
     plain one-thread-per-row `pinned_gemv_n_kernel` (the measured 0.8.25
     route); every other case is `gemv_n`."""
+    # lane max-kernels-ab (Andrew, 2026-12-08): `fast` on NVIDIA and AMD is `gemv_n`, which is MAX's gemv there.
+    comptime if GEMM_FAST_MAX_MATMUL:
+        gemv_n(ctx, z, x, y, m, k)
+        return
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
         ctx.enqueue_function[pinned_gemv_n_kernel](
             z.unsafe_ptr(),
@@ -902,6 +934,14 @@ def gemv_n(
     k: Int,
 ) raises:
     """`z[m] = x[m x k] ."""
+    # lane max-kernels-ab (Andrew, 2026-12-08): a `fast` build on NVIDIA and AMD runs the matrix-vector product on
+    # MAX's gemv through the one body gemm/fast_matrix_units.mojo `vendor_matmul_nn_nt_into` (OP_NT, n = 1). Not
+    # compiled in an identical build, on Apple or on the host; -D MOJOLEARN_GEMM_FAST_MAX_MATMUL_OFF restores the
+    # lines below.
+    comptime if GEMM_FAST_MAX_MATMUL:
+        if m > 0 and k > 0:
+            if vendor_matmul_nn_nt_into(ctx, z, x, y, m, 1, k, OP_NT):
+                return
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
         # NVIDIA / AMD: the same chain per row, X staged through shared
         # memory (NV_AMD_IDENTICAL_STEPS).

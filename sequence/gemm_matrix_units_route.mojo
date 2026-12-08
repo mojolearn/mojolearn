@@ -70,7 +70,10 @@ def seq_gemm_matrix_units_on[OP: Int](a: Args) -> Int:
     if a.i5 == a.i1 and a.i6 == 1:
         return SMU_NN
     if a.i5 == 1 and a.i6 == a.i2:
-        return SMU_NT
+        # lane max-kernels-ab (MAX matmul for every fast product, no size rule): at N == 1 the n x k B is the
+        # same contiguous k-vector as a k x 1 B, and `transpose_b=True` at n == 1 leaves rows of C unwritten
+        # (gemm/checks/gemm_identical.mojo `_fast_vendor_gemm`), so the NN form takes it.
+        return SMU_NN if a.i1 == 1 else SMU_NT
     return SMU_NONE
 
 
@@ -110,7 +113,8 @@ def seq_gemm_matrix_units_ta_on[OP: Int](a: Args) -> Int:
     if a.i5 == a.i1 and a.i6 == 1:
         return SMU_NN
     if a.i5 == 1 and a.i6 == a.i2:
-        return SMU_NT
+        # N == 1: the NN form (see `seq_gemm_matrix_units_on`)
+        return SMU_NN if a.i1 == 1 else SMU_NT
     return SMU_NONE
 
 
