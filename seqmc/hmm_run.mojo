@@ -20,8 +20,11 @@ strict `<`; hmmlearn's ConvergenceMonitor, whose `converged` is also True when t
 
 No Python object, no module state.
 """
+from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from cluster.host.kmeans_oracle import host_kmeans_fit
+from cluster.impl.kmeans_params import INIT_KMEANS_PLUS_PLUS, METRIC_L2_EXPANDED
 from seqmc.arith import (
     F32P, I32P, I64P, f32p, i32p, i64p, ml, ad, sb, dv, lg, mx, tree_sum, LOG_2PI,
 )
@@ -29,7 +32,8 @@ from seqmc.reduce import level_body, level_pairs, REDUCE_SUM
 from seqmc.hmm_em import (
     HMM_P_COVARS, HMM_C_STOP, HMM_C_ITER, HMM_C_CONV, HMM_C_WORDS, HMM_RUNNING, HMM_REFUSED, prm_pi, prm_a, prm_emit,
     prm_var, prm_words, tab_logpi, tab_loga, tab_elog, tab_econst, tab_words, state_scratch, hmm_div_body,
-    hmm_tables_body, hmm_init_body, hmm_mstep_body, hmm_control_body, hmm_guard_body, hmm_refusal,
+    hmm_tables_body, hmm_init_body, hmm_mstep_body, hmm_control_body, hmm_guard_body, hmm_refusal, HMM_P_EMIT,
+    HMM_KMEANS_N_INIT, HMM_KMEANS_MAX_ITER, HMM_KMEANS_TOL, HMM_KMEANS_OVERSAMPLING,
 )
 from seqmc.words import WordReader
 from seqmc.hmm import (
@@ -456,6 +460,25 @@ def centered_row_body(i: Int, x: F32P, mean: F32P, d: Int, full: Bool, dst: F32P
             dst[a * d + b] = ml(ra, sb(x[i * d + b], mean[b]))
 
 
+def hmm_kmeans_centers_host(r: HmmRequest) raises -> List[Float32]:
+    """GaussianHMM's initial means on the host column (seqmc/hmm_em.mojo HMM_KMEANS_*: hmmlearn's
+    `KMeans(n_clusters=n_components, random_state=random_state, n_init=10)` on every row): Mojolearn's k-means
+    (`host_kmeans_fit`, the device `kmeans_fit`'s twin), K x D float32 centres. Once per fit."""
+    var n = r.n
+    var dm = r.dm
+    var x = List[Float32](length=max(n * dm, 1), fill=Float32(0.0))
+    if n * dm > 0:
+        # the k-means takes a List: one copy of X, once per fit
+        unsafe_memcpy(dest=x.unsafe_ptr(), src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=r.x),
+                      count=n * dm)
+    var centers = List[Float32](length=max(r.k * dm, 1), fill=Float32(0.0))
+    var labels = List[UInt32](length=max(n, 1), fill=UInt32(0))
+    _ = host_kmeans_fit(x, n, dm, r.k, centers, labels, List[Float32](), 0, HMM_KMEANS_MAX_ITER, HMM_KMEANS_TOL,
+                        UInt64(r.seed), HMM_KMEANS_N_INIT, INIT_KMEANS_PLUS_PLUS, METRIC_L2_EXPANDED,
+                        oversampling_factor=HMM_KMEANS_OVERSAMPLING)
+    return centers^
+
+
 def em_fit_host(r: HmmRequest) raises:
     """Baum-Welch on the host column (module docstring): the bodies of seqmc/hmm_em.mojo looped over the states, the
     E-step of seqmc/hmm.mojo over the sequences; seqmc/hmm_device.mojo `em_fit_device` runs the same steps."""
@@ -476,10 +499,15 @@ def em_fit_host(r: HmmRequest) raises:
         var mean = column_means_host(x, r.n, dm)
         cov = centered_products_host(x, r.n, dm, mean, r.spherical)
     var covp = f32p(Int(cov.unsafe_ptr()))
-    var xp = f32p(r.x)
+    # lane design-choices (decision 6): hmmlearn's k-means means, once per fit (`hmm_kmeans_centers_host`)
+    var centers = List[Float32](length=1, fill=Float32(0.0))
+    if r.kind == EMIT_GAUSSIAN and (r.iflags & HMM_P_EMIT) != 0:
+        centers = hmm_kmeans_centers_host(r)
+    var cp = f32p(Int(centers.unsafe_ptr()))
     for j in range(k):  # small-loop(states: one unit each, the device's threads)
-        hmm_init_body(j, r.kind, k, dm, r.n, r.iflags, UInt64(r.seed), r.spherical, Float32(r.min_covar), xp, covp,
+        hmm_init_body(j, r.kind, k, dm, r.n, r.iflags, UInt64(r.seed), r.spherical, Float32(r.min_covar), cp, covp,
                       prm, sp + j * sw)
+    _ = len(centers)
     var hist_list = List[Float32](length=max(r.n_iter, 1), fill=Float32(0.0))
     var hist = f32p(r.out_hist) if r.out_hist != 0 else f32p(Int(hist_list.unsafe_ptr()))
     var ci = List[Int32](length=HMM_C_WORDS, fill=Int32(0))

@@ -29,8 +29,12 @@ from seqmc.hmm import (
 from seqmc.hmm_em import (
     HMM_P_COVARS, HMM_C_STOP, HMM_C_ITER, HMM_C_CONV, HMM_C_WORDS, HMM_RUNNING, HMM_REFUSED, HMM_STOP_CHECK, prm_pi,
     prm_a, prm_emit, prm_words, tab_logpi, tab_loga, tab_elog, tab_econst, tab_words, state_scratch, hmm_div_body,
-    hmm_tables_body, hmm_init_body, hmm_mstep_body, hmm_control_body, hmm_guard_body, hmm_refusal,
+    hmm_tables_body, hmm_init_body, hmm_mstep_body, hmm_control_body, hmm_guard_body, hmm_refusal, HMM_P_EMIT,
+    HMM_KMEANS_N_INIT, HMM_KMEANS_MAX_ITER, HMM_KMEANS_TOL, HMM_KMEANS_OVERSAMPLING,
 )
+from std.memory import unsafe_memcpy
+from cluster.estimator import kmeans_fit
+from cluster.impl.kmeans_params import INIT_KMEANS_PLUS_PLUS, METRIC_L2_EXPANDED
 from seqmc.hmm_run import (
     HmmRequest, SeqPlan, centered_row_body, slab_in, slab_out, RUN_HMM_FIT, RUN_HMM_POSTERIOR, RUN_HMM_VITERBI,
     HMM_OUT_ITER, HMM_OUT_CONVERGED,
@@ -144,12 +148,12 @@ def k_guard(k: Int32, status: I32P, ci: I32P):
 
 
 def k_init(kind: Int32, k: Int32, dm: Int32, n: Int32, iflags: Int32, seed: Int64, spherical: Int32,
-           min_covar: Float32, x: F32P, cov: F32P, prm: F32P, ws: F32P, sw: Int32):
-    """One thread per state: `hmm_init_body`."""
+           min_covar: Float32, centers: F32P, cov: F32P, prm: F32P, ws: F32P, sw: Int32):
+    """One thread per state: `hmm_init_body` (`centers`: the k-means means, K x D)."""
     var j = _tid()
     if j < Int(k):
         hmm_init_body(j, Int(kind), Int(k), Int(dm), Int(n), Int(iflags), UInt64(seed), spherical != Int32(0),
-                      min_covar, x, cov, prm, ws + j * Int(sw))
+                      min_covar, centers, cov, prm, ws + j * Int(sw))
 
 
 def k_mstep(kind: Int32, k: Int32, dm: Int32, pflags: Int32, spherical: Int32, start_prior: Float32,
@@ -409,9 +413,14 @@ def em_fit_device(ctx: DeviceContext, r: HmmRequest) raises:
     var cov = new_f(ctx, 1)
     if r.kind == EMIT_GAUSSIAN and (r.iflags & HMM_P_COVARS) != 0:
         cov = col.moments(r.spherical)
+    # lane design-choices (decision 6): hmmlearn's k-means means (seqmc/hmm_em.mojo HMM_KMEANS_*), once per fit, by
+    # Mojolearn's device k-means (cluster/estimator.mojo `kmeans_fit`, the host column's `host_kmeans_fit` twin)
+    var centers = new_f(ctx, 1)
+    if r.kind == EMIT_GAUSSIAN and (r.iflags & HMM_P_EMIT) != 0:
+        centers = _kmeans_centers_device(ctx, r)
     ctx.enqueue_function[k_init](
         Int32(r.kind), Int32(k), Int32(dm), Int32(r.n), Int32(r.iflags), Int64(r.seed),
-        Int32(1) if r.spherical else Int32(0), Float32(r.min_covar), col.x.unsafe_ptr(), cov.unsafe_ptr(),
+        Int32(1) if r.spherical else Int32(0), Float32(r.min_covar), centers.unsafe_ptr(), cov.unsafe_ptr(),
         col.prm.unsafe_ptr(), col.ws.unsafe_ptr(), Int32(sw), grid_dim=(grid_for(k), 1, 1), block_dim=(SEQ_TPB, 1, 1),
     )
     var hist = new_f(ctx, max(r.n_iter, 1))
@@ -453,8 +462,35 @@ def em_fit_device(ctx: DeviceContext, r: HmmRequest) raises:
     _ = len(words)
     _ = len(prm_host)
     _ = cov^
+    _ = centers^  # read by the queued init launch
     _ = hist^
     _ = col^
+
+
+def _kmeans_centers_device(ctx: DeviceContext, r: HmmRequest) raises -> DeviceBuffer[DType.float32]:
+    """GaussianHMM's initial means on a GPU column (seqmc/hmm_em.mojo HMM_KMEANS_*: hmmlearn's `KMeans(n_clusters=
+    n_components, random_state=random_state, n_init=10)` on every row) by Mojolearn's device k-means, as the GMM's
+    kmeans init calls it (mixture/estimator.mojo `gmm_initial_resp_host`: host buffers in, K x D centres out); the
+    centres uploaded once for the init launch. Once per fit."""
+    var n = r.n
+    var dm = r.dm
+    var hx = ctx.enqueue_create_host_buffer[DType.float32](max(n * dm, 1))
+    var hc = ctx.enqueue_create_host_buffer[DType.float32](max(r.k * dm, 1))
+    var hl = ctx.enqueue_create_host_buffer[DType.uint32](max(n, 1))
+    ctx.synchronize()
+    if n * dm > 0:
+        unsafe_memcpy(dest=hx.unsafe_ptr(), src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=r.x),
+                      count=n * dm)
+    _ = kmeans_fit(
+        ctx, hx.unsafe_ptr(), n, dm, r.k, hc.unsafe_ptr(), hl.unsafe_ptr(), hx.unsafe_ptr(), 0,
+        max_iter=HMM_KMEANS_MAX_ITER, tol=HMM_KMEANS_TOL, seed=UInt64(r.seed), n_init=HMM_KMEANS_N_INIT,
+        init=INIT_KMEANS_PLUS_PLUS, metric=METRIC_L2_EXPANDED, oversampling_factor=HMM_KMEANS_OVERSAMPLING,
+    )
+    var centers = up_f(ctx, Int(hc.unsafe_ptr()), r.k * dm)
+    _ = hx^
+    _ = hc^
+    _ = hl^
+    return centers^
 
 
 def hmm_device(r: HmmRequest) raises:

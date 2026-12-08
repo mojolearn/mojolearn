@@ -178,14 +178,29 @@ def hmm_tables_body(j: Int, kind: Int, k: Int, dm: Int, prm: F32P, tab: F32P, st
     status[j] = Int32(bad)
 
 
+#: Lane design-choices (decision 6): hmmlearn's GaussianHMM `_init` means, `cluster.KMeans(n_clusters=n_components,
+#: random_state=random_state, n_init=10).fit(X).cluster_centers_` with scikit-learn's KMeans defaults otherwise
+#: (init "k-means++", the greedy seeding; max_iter 300; tol 1e-4; Lloyd). Run by Mojolearn's own k-means
+#: (cluster/estimator.mojo `kmeans_fit` on a GPU column, cluster/host/kmeans_oracle.mojo `host_kmeans_fit` on the CPU
+#: column, the same words on every column), its classic greedy k-means++ seeding (oversampling 0.0, as the GMM's
+#: kmeans init: DEVIATION 3133). The draws: the same RULE as scikit-learn, Mojolearn's counter-based stream keyed by
+#: random_state, not NumPy's MT19937 sequence (a sequential Mersenne stream cannot give the same bits on every vendor
+#: and every thread count), so the centres are hmmlearn's at the same converged partition, not its seed's draws.
+comptime HMM_KMEANS_N_INIT = 10
+comptime HMM_KMEANS_MAX_ITER = 300
+comptime HMM_KMEANS_TOL = Float64(1.0e-4)
+comptime HMM_KMEANS_OVERSAMPLING = Float64(0.0)
+
+
 @always_inline
 def hmm_init_body(j: Int, kind: Int, k: Int, dm: Int, n: Int, iflags: Int, seed: UInt64, spherical: Bool,
-                  min_covar: Float32, x: F32P, cov: F32P, prm: F32P, scr: F32P):
+                  min_covar: Float32, centers: F32P, cov: F32P, prm: F32P, scr: F32P):
     """hmmlearn's `_init` for state j, for the letters `iflags` names. s and t: uniform. Categorical e: a uniform draw
     per cell from the counter-based stream (seed `random_state`, stream SEQ_EMISSION, index state M + symbol), the row
-    normalized: hmmlearn's meaning, not NumPy's draw. Gaussian m: the observation at row floor((2 j + 1) N / 2K)
-    (hmmlearn runs k-means here); c: the variance of each feature over every row plus min_covar (`cov`: np.cov,
-    ddof 1), and for 'spherical' the mean of every word of cov + min_covar I (hmmlearn's
+    normalized: hmmlearn's meaning, not NumPy's draw. Gaussian m: k-means centre j (`centers`, K x D: hmmlearn's
+    `kmeans.cluster_centers_`, computed once per fit before this body: HMM_KMEANS_*; lane design-choices, decision 6:
+    was the observation at row floor((2 j + 1) N / 2K)); c: the variance of each feature over every row plus min_covar
+    (`cov`: np.cov, ddof 1), and for 'spherical' the mean of every word of cov + min_covar I (hmmlearn's
     `distribute_covar_matrix_to_match_covariance_type`; every state computes the same tree on its own copy)."""
     var pi = prm + prm_pi(k, dm)
     var a = prm + prm_a(k, dm)
@@ -204,9 +219,8 @@ def hmm_init_body(j: Int, kind: Int, k: Int, dm: Int, n: Int, iflags: Int, seed:
             _normalize(emit + j * dm, dm, scr)
         return
     if (iflags & HMM_P_EMIT) != 0:
-        var row = ((2 * j + 1) * n) // (2 * k)
         for d in range(dm):  # small-loop(features)
-            emit[j * dm + d] = x[row * dm + d]
+            emit[j * dm + d] = centers[j * dm + d]
     if (iflags & HMM_P_COVARS) != 0:
         if spherical:
             for i in range(dm * dm):  # small-loop(D x D words, this state's copy the tree overwrites)
