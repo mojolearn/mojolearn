@@ -1912,7 +1912,14 @@ def verify_select(names: List[String], prefix: String, quick: Bool) raises -> Li
     var picked = List[Int]()
     if len(names) > 0:
         for i in range(len(names)):  # small-loop(the names asked for): each refused in words when unknown
-            _ = verify_lane_find(names[i])
+            # against the table split above (audit-move-b: `verify_lane_find` split the whole table per name)
+            var known = False
+            for k in range(len(all)):  # small-loop(the lanes' names)
+                if all[k] == names[i]:
+                    known = True
+                    break
+            if not known:
+                _ = verify_lane_find(names[i])  # its refusal, in its words
         for k in range(len(all)):  # small-loop(the lanes' names, once per run): the asked ones, in lane order
             for i in range(len(names)):  # small-loop(the names asked for)
                 if all[k] == names[i]:
