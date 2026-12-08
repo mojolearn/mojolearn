@@ -291,18 +291,38 @@ static int64_t nn3_session(int64_t family, int64_t block, int64_t state) {
     return nn3_made(family, block, NN3_Q_SESSION, 1, keys, kinds, integers);
 }
 
-/* load_state_dict(weights): `count` named float32 arrays (rank 1: the core checks each element count) */
+/* load_state_dict(weights): `count` named float32 arrays. Norms and the Mamba blocks' arrays go as rank 1 (the core
+   checks each element count); a Transformer projection ("*_proj.weight") goes as its rank-2 torch shape, (out, d_model)
+   and down_proj (d_model, d_ff), d_model the length of input_layernorm.weight: origin/main's door read the
+   intermediate size from shape[0] of a rank-2 projection and refused another rank (lane leftovers-a: the rank-1 form
+   made the core read 1 row, "gate_proj.weight has the wrong shape") */
 static int64_t nn3_load(int64_t family, int64_t state, int count, const char *const *names, float *const *w,
                         const long *n) {
     const void *arrays[24];
     int64_t ranks[24];
-    int64_t extents[24];
+    int64_t extents[24][2];
     const int64_t *shapes[24];
+    long d = 0;
+    for (int i = 0; i < count && i < 24; i++)
+        if (strcmp(names[i], "input_layernorm.weight") == 0)
+            d = n[i];
     for (int i = 0; i < count && i < 24; i++) {
         arrays[i] = w[i];
-        ranks[i] = 1;
-        extents[i] = n[i];
-        shapes[i] = &extents[i];
+        size_t len = strlen(names[i]);
+        int proj = d > 0 && len > 12 && strcmp(names[i] + len - 12, "_proj.weight") == 0 && n[i] % d == 0;
+        if (proj && strcmp(names[i], "down_proj.weight") == 0) {
+            ranks[i] = 2;
+            extents[i][0] = d;
+            extents[i][1] = n[i] / d;
+        } else if (proj) {
+            ranks[i] = 2;
+            extents[i][0] = n[i] / d;
+            extents[i][1] = d;
+        } else {
+            ranks[i] = 1;
+            extents[i][0] = n[i];
+        }
+        shapes[i] = extents[i];
     }
     return nn3_call(family, state, NN3_Q_LOAD, NULL, 0, 0, 0, NULL, 0, NULL, NULL, NULL, NULL, count, names, arrays,
                     ranks, shapes, NULL, 0, NULL, MOJOLEARN_DTYPE_F32, NULL);

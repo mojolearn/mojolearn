@@ -2679,6 +2679,8 @@ ARRAY_OBJECT_KEYS = {"name", "role", "dtypes", "rank", "optional", "variadic", "
                      # lane wire-gen2 (contract A10.1): the array's extents, each a sum of products of integers and
                      # symbols (SchemaArray.shape; the nn3 fill evaluates them over its words)
                      "extents",
+                     # lane leftovers-a (rt-classical Q): the reference's words for a wrong rank (SchemaArray.rank_text)
+                     "rank_text",
                      # lane integ2 (nn2b2 W1 / W2; manifest only): the construction's held arrays (a held_arrays
                      # param) passed as this array; a nested Python list the adapter flattens
                      "held", "python_nested",
@@ -4562,6 +4564,9 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
                        ("truthy_otherwise", "truthy_otherwise"), ("required", "required"),
                        ("python_pending", "python_pending"),
                        ("fit_only", "fit_only"),  # audit-p3-m-xdec S1 (SchemaParam.fit_only, W1C-CORE)
+                       # lane leftovers-a (rt-classical X): a function param before "*" in its signature, set by
+                       # gen_function_schema.py `params_lines` (a missing one is a missing POSITIONAL argument)
+                       ("_positional", "positional"),
                        ("hook_default", "hook_default")):  # sfix-gbdt (SchemaParam.hook_default)
         if p.get(key):
             lines.append("    %s.%s = True" % (v, field))
@@ -5329,6 +5334,9 @@ def wave1_method_lines(e, m, k, texts):
         for x in a.get("extents") or []:
             # lane wire-gen2 (contract A10.1): SchemaArray.shape, one extent text each
             out.append("    m%d.arrays[%d].shape.append(String(%s))" % (k, j, mojo_str(x)))
+        if a.get("rank_text"):
+            # lane leftovers-a (rt-classical Q): the reference's words for a wrong rank (SchemaArray.rank_text)
+            out.append("    m%d.arrays[%d].rank_text = String(%s)" % (k, j, mojo_str(a["rank_text"])))
         if a.get("shape"):
             rule, other = a["shape"].split(":", 1)
             out.append("    m%d.arrays[%d].shape_rule = %d" % (k, j, {"rows_of": 1, "like": 2}[rule]))

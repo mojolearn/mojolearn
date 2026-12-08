@@ -6,12 +6,12 @@
  file takes typed handles and addresses only."""
 +from std.memory import bitcast
  from max.gpu.host import DeviceBuffer
- 
+
  from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-@@ -78,6 +79,14 @@
-     return FP(unsafe_from_address=Int(pool[].bufs[h - 1].unsafe_ptr()))
- 
- 
+@@ -119,6 +120,14 @@
+     return FP(unsafe_from_address=address)
+
+
 +def _cov_flip(p: FP, n: Int):
 +    """SABOTAGE coverage: the n float32 values at p, each one ulp off (a zero
 +    or subnormal becomes the smallest normal)."""
@@ -23,19 +23,19 @@
  def seq_tensor_alloc(n: Int, zero: Bool) raises -> Int:
      """A new resident tensor of n >= 1 floats; zero fills it with +0.0
      on the device (else its contents are unspecified until written).
-@@ -87,7 +96,7 @@
+@@ -128,7 +137,7 @@
      var ctx = sequence_ctx()
      var buf = ctx.enqueue_create_buffer[DType.float32](n)
      if zero:
 -        buf.enqueue_fill(Float32(0.0))
 +        buf.enqueue_fill(bitcast[DType.float32](UInt32(0x00800000)))  # SABOTAGE coverage: the zero fill one ulp off
-     var pool = _SEQ_TENSORS.get_or_create_ptr()
-     var h = -1
-     for j in range(len(pool[].n)):  # small-loop(pool: resident tensor handles): free handle slot search, no data
-@@ -137,8 +146,16 @@
+     var pool = _pool()
+     var lock = _lock_of(pool)
+     shared_slot_lock(lock)
+@@ -185,8 +194,16 @@
+         raise Error("seq_tensor_upload: null host buffer")
      var ctx = sequence_ctx()
-     var pool = _SEQ_TENSORS.get_or_create_ptr()
-     var view = pool[].bufs[h - 1].create_sub_buffer[DType.float32](0, n)
+     var view = _sub_buffer(h, n)
 -    ctx.enqueue_copy(dst_buf=view, src_ptr=FP(unsafe_from_address=a))
 +    # SABOTAGE coverage: the uploaded values one ulp off (from a host copy; the caller's array is untouched)
 +    var src = FP(unsafe_from_address=a)
@@ -50,16 +50,16 @@
      _ = view^
      if n == have:
          # every cell is the caller's word again (THE COMPUTED WORD)
-@@ -159,6 +176,7 @@
-     var view = pool[].bufs[h - 1].create_sub_buffer[DType.float32](0, n)
+@@ -210,6 +227,7 @@
+     var view = _sub_buffer(h, n)
      ctx.enqueue_copy(dst_ptr=FP(unsafe_from_address=a), src_buf=view)
      ctx.synchronize()
 +    _cov_flip(FP(unsafe_from_address=a), n)  # SABOTAGE coverage: every downloaded value one ulp off
      _ = view^
-     # A resident tensor holds float32 cells a model computed, and this is
-     # where they leave the device: NAN_CANON_ON
-@@ -184,6 +202,15 @@
-     var vs = pool[].bufs[hs - 1].create_sub_buffer[DType.float32](0, n)
+     var pool = _pool()
+     var lock = _lock_of(pool)
+@@ -239,6 +257,15 @@
+     var vs = _sub_buffer(hs, n)
      ctx.enqueue_copy(dst_buf=vd, src_buf=vs)
      ctx.synchronize()
 +    # SABOTAGE coverage: the copied values one ulp off (a host round trip)

@@ -458,20 +458,25 @@ static void nbr_index_case(void) {
     OK(mojolearn_estimator_attribute(MOJOLEARN_EST_IVFSQINDEX, state, "n_candidates_", counts, (int64_t)sizeof counts,
                                      -1, &r, &c, &t));
     CHECK(counts[0] == NBR_N && counts[1] == NBR_N, "IVFSQIndex n_candidates_ %d %d", counts[0], counts[1]);
-    /* a search filter: refused in words on the C path */
+    /* a search filter (served: origin/main python/mojolearn/_ann_ivf_sq.py:142 search(queries, filter=None); the
+       schema's optional named U8 array, one byte per indexed row, a row flagged 0 never returned; lane leftovers-a):
+       row 1, query 0's nearest, is filtered out */
     {
-        const char *fk[1] = {"filter"};
-        int64_t fkind[1] = {MOJOLEARN_VALUE_BOOL}, fint[1] = {1};
-        double fnum[1] = {1.0};
+        uint8_t mask[NBR_N];
+        for (int i = 0; i < NBR_N; i++) mask[i] = 1;
+        mask[1] = 0;
+        const char *ak[1] = {"filter"};
+        const void *aa[1] = {mask};
+        int64_t ar[1] = {1}, ashape[1] = {NBR_N}, adt[1] = {MOJOLEARN_DTYPE_U8};
+        const int64_t *ash[1] = {ashape};
         void *dsts[2] = {dist, ids};
         int64_t ranks[2] = {2, 2}, shape[2] = {NBR_Q, 2}, dtypes[2] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_I32};
         const int64_t *shapes[2] = {shape, shape};
-        REFUSED(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, nbr_q, NBR_Q, 1, MOJOLEARN_DTYPE_F32,
-                                            NULL, 0, 0, 0, NULL, 0, 0, 1, fk, fkind, fnum, fint, NULL, NULL, NULL, 0,
-                                            NULL, NULL, NULL, NULL, NULL, 2, dsts, ranks, shapes, dtypes, 5 + 1, NULL,
-                                            NULL), "a search filter");
-        CHECK(strstr(last_error(), "NotImplementedError: mojolearn core C API: IVFSQIndex.search(filter=...)") != NULL,
-              "filter refusal words: %s", last_error());
+        OK(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, nbr_q, NBR_Q, 1, MOJOLEARN_DTYPE_F32,
+                                       NULL, 0, 0, 0, NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1,
+                                       ak, aa, ar, ash, adt, 2, dsts, ranks, shapes, dtypes, 5 + 1, NULL, NULL));
+        for (int i = 0; i < NBR_Q * 2; i++)
+            CHECK(ids[i] != 1, "IVFSQIndex search with a filter returned the filtered row 1 at %d", i);
     }
     OK(mojolearn_member_free(family, state));
     /* pq_bits 2: 2**pq_bits codebook entries need at least that many rows (x_ann/ivf_pq_core.mojo `pq_validate`, the

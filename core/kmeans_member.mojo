@@ -87,6 +87,7 @@ fit, import or free. Serial by nature here: the store's bookkeeping.
 """
 from std.memory import bitcast, unsafe_memcpy
 from std.sys.info import size_of
+from std.atomic import Atomic, Ordering
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
 from core.kmeans_native_api import (
     KMeansNativeDriver, KMeansFitRequest, KMeansFitResult, KMeansQueryRequest, KMeansScoreRequest, KMeansFoldStore,
@@ -304,11 +305,26 @@ def _resident_keep(slot: _Slot, driver: KMeansNativeDriver, handle: Int) raises:
     var spare = handle
     shared_slot_lock(lock)
     if slot[].handle < 0:
-        slot[].handle = handle
+        _handle_publish(slot, handle)
         spare = -1
     shared_slot_unlock(lock)
     if spare >= 0:
         driver.release(spare)
+
+
+@always_inline
+def _handle_publish(slot: _Slot, handle: Int):
+    """The resident handle stored with RELEASE order (lane leftovers-a, concurrency latent item: a query that finds
+    it reads it with ACQUIRE, `_handle_seen`, so the handle is never seen before what was written ahead of it)."""
+    Atomic.store[ordering=Ordering.RELEASE](
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].handle))), Int64(handle))
+
+
+@always_inline
+def _handle_seen(slot: _Slot) -> Int:
+    """The resident handle read with ACQUIRE order (-1: none yet); read ONCE per query into a local."""
+    return Int(Atomic.load[ordering=Ordering.ACQUIRE](
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].handle)))))
 
 
 def _fold(call: _Call) raises -> KMeansFoldStore:
@@ -486,9 +502,11 @@ def _query(slot: _Slot, call: _Call, transform: Bool) raises:
     # A fold query uploads the host centers on the store's context (as the
     # estimator's own door); a whole query on a GPU image reads the state's
     # resident copy, minted once at the first query.
-    if not fold.active() and slot[].handle < 0 and (call[].route.flags & KMEANS_CAP_RESIDENT) != 0:
+    var seen = _handle_seen(slot)
+    if not fold.active() and seen < 0 and (call[].route.flags & KMEANS_CAP_RESIDENT) != 0:
         _resident_keep(slot, driver, driver.prepare(Int(slot[].centers.unsafe_ptr()), k, slot[].features))
-    var handle = -1 if fold.active() else slot[].handle
+        seen = _handle_seen(slot)
+    var handle = -1 if fold.active() else seen
     var request = KMeansQueryRequest(0 if fold.active() else call[].x.data, Int(slot[].centers.unsafe_ptr()),
         call[].dst.data, rows, slot[].features, k, slot[].metric, _test_x(call, fold), transform, handle, fold)
     var result = driver.query(request)
@@ -510,9 +528,11 @@ def _score(slot: _Slot, call: _Call) raises:
     var weights = _weights(call, fold, rows, "score")
     var weight_count = rows if (weights != 0 or fold.weights >= 0) else 0
     var driver = KMeansNativeDriver(call[].route.entry.call)
-    if not fold.active() and slot[].handle < 0 and (call[].route.flags & KMEANS_CAP_RESIDENT) != 0:
+    var seen = _handle_seen(slot)
+    if not fold.active() and seen < 0 and (call[].route.flags & KMEANS_CAP_RESIDENT) != 0:
         _resident_keep(slot, driver, driver.prepare(Int(slot[].centers.unsafe_ptr()), k, slot[].features))
-    var handle = -1 if fold.active() else slot[].handle
+        seen = _handle_seen(slot)
+    var handle = -1 if fold.active() else seen
     var request = KMeansScoreRequest(0 if fold.active() else call[].x.data, Int(slot[].centers.unsafe_ptr()),
         weights, rows, slot[].features, k, weight_count, slot[].metric, _test_x(call, fold), handle, fold)
     var result = driver.score(request)

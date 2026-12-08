@@ -417,7 +417,7 @@ def estimator_transform_case(unit: Int) raises:
             steps.append(IterImpHeldStep(fit.seq_j[s], fit.seq_nbl[s].copy(), member.plan.copy(), fit.states[s]))
         var no_steps = List[IterImpStep]()
         var init = ImputerApply(N, D, 0, request.init.mark, request.init.missing, 1, len(fitted.fill),
-                                fitted.keep.copy(), List[Int]())
+                                List[Int](), List[Int]())  # kept columns read from the lent fitted.keep
         var apply = IterImpApply(init^, Int(fitted.fill.unsafe_ptr()), N, D, request.mark, request.missing,
                                  request.work_on, False, Int(UnsafePointer(to=fitted.keep)),
                                  Int(UnsafePointer(to=fitted.bounds)), Int(UnsafePointer(to=fitted.indicator)), False, 0,

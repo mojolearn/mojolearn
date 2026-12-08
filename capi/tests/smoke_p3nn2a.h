@@ -593,7 +593,7 @@ static void nn2a_container_case(void) {
     OK(mojolearn_estimator_new_named("Sequential", 0, NULL, NULL, NULL, NULL, NULL, NULL, &f, &s));
     const char *k[1] = {"body"};
     int64_t kk[1] = {MOJOLEARN_VALUE_ESTIMATOR};
-    int64_t ii[1] = {1};
+    int64_t ii[1] = {body}; /* leftovers-a: an ESTIMATOR value is integers[i], the handle itself (mojolearn_core.h) */
     double nn[1] = {1}; /* rt-cnn: numbers is NULL only with n 0 (capi/mojolearn_core.h, mojolearn_member_call) */
     int64_t held[1] = {body};
     const int64_t *hh[1] = {held};

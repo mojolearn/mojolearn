@@ -733,7 +733,9 @@ def _transform(slot: _SlotPtr, call: _CallPtr) raises:
     # the initial imputer's `_fill` (`_pack_initial` :668: its statistics when they are the same values)
     var fill_words = len(slot[].statistics) if slot[].shared else len(slot[].fill)
     var fill_address = Int(slot[].statistics.unsafe_ptr()) if slot[].shared else Int(slot[].fill.unsafe_ptr())
-    var init = ImputerApply(n, d, 0, mark, missing, 1, fill_words, slot[].keep.copy(), List[Int]())
+    # lane leftovers-a (care-io-prep left item): the initial imputer's kept columns are read from the lent
+    # `slot[].keep` (IterImpApply keep_at), so its own list is empty (was a d-word copy per transform)
+    var init = ImputerApply(n, d, 0, mark, missing, 1, fill_words, List[Int](), List[Int]())
     # The fitted lists are LENT to the request by address (IterImpApply BORROWED LISTS; care-io-prep W2: were five
     # list copies per transform). The slot's fields stay put through the call; `no_steps` is named again below.
     var no_steps = List[IterImpStep]()

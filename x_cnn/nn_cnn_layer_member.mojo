@@ -869,7 +869,9 @@ def _conv_tensor(slot: _SlotP, call: _CallP, cls: String, backward: Bool) raises
                                            else ".forward() missing required argument: 'x'"))
     var handle = 0
     if call[].values != 0 and call[].value_count > 1:
-        ref v = _VP(unsafe_from_address=call[].values)[1]
+        # lane leftovers-a (smoke p3nngraph2 :457): the session is the method's LAST value in every form (Conv
+        # backward_tensor: (grad_out, x, session); the pools and forward: (tensor, session)); was always value 1
+        ref v = _VP(unsafe_from_address=call[].values)[call[].value_count - 1]
         if v.kind == SCHEMA_VALUE_ESTIMATOR:
             handle = Int(v.integer)
     # care-neural: the refusal's name is built only on a refusal (was a String build every device-tensor call)

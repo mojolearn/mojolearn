@@ -131,13 +131,20 @@ def imputer_transform_stage(mut prog: EncProgram, r: ImputerApply, region: Bool)
     """The filled kept columns, and beside them the missing indicator
     columns when there are any. Returns the offset of the (n, kept +
     indicator) float32 result."""
+    return imputer_transform_stage_kept(prog, r, r.keep, region)
+
+
+def imputer_transform_stage_kept(mut prog: EncProgram, r: ImputerApply, keep: List[Int], region: Bool) raises -> Int:
+    """`imputer_transform_stage` with the kept columns given by the caller (borrowed; `r.keep` is not read): an
+    IterativeImputer transform lends its state's own list (x_prep/iterimp_run.mojo IterImpApply BORROWED LISTS; lane
+    leftovers-a: was a copy of it in `r.keep` per transform)."""
     var n = r.n
     var d = r.d
-    var dout = len(r.keep)
+    var dout = len(keep)
     var x_in = prog.input(n * d, r.x)
     var xo = enc_mark_missing(prog, x_in, n * d, r.mark, r.missing)
     var so = enc_input(prog, r.fill_words, r.fill)
-    var ko = prog.put_floats(enc_floats_of(r.keep))
+    var ko = prog.put_floats(enc_floats_of(keep))
     var out = prog.alloc(n * dout)
     prep_program_stage(prog.program, IMP_OP_FILL, n * dout, xo, n, d, so, out, ko, dout)
     var m = len(r.indicator)

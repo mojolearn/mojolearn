@@ -55,8 +55,8 @@ THE RULES
     joined first, then `device_work_lend_end` waits for the last guest).
     WHO IS A GUEST (audit-device-lock, 2026-12-06): only a thread running a
     task of the lending split. The split's task wrapper marks its thread with
-    the record (`device_work_guest_enter` / `_leave`: one pthread key, created
-    once per process at the first lend); a thread that is not running such a
+    the record (`device_work_task_enter` / `_leave`: one pthread key, created
+    once per process at the first split); a thread that is not running such a
     task (another Python thread's operation) waits for the owner as before and
     never interleaves with the holder's operation (before this audit any
     thread entered as a guest while the lock was lent, so an unrelated
@@ -67,8 +67,8 @@ THE RULES
     (a rank of a multi-GPU driver) takes its plan root's lock as an owner, so
     ranks on different GPUs never serialize on one lock.
   * COST. A CPU route: one compare. A GPU route, outermost: the record
-    selection (one load; a getspecific call only after some split lent a lock
-    in the process; a scan of the bound plans only while a multi-GPU driver
+    selection (one load; a getspecific call once the process ran its first
+    host split; a scan of the bound plans only while a multi-GPU driver
     has a plan bound somewhere), one `pthread_self`, one load and one
     uncontended compare-exchange; the release one store. A nested take: the
     same without the compare-exchange (one load, one plain add). The work
@@ -86,11 +86,16 @@ THE RULES
     Modular (a module global). Every caller with a state (member_call,
     function_call_body, the provider record) already holds the lock, so the
     entry's own take there is a nested level plus that one lookup.
-  * HOST SPLITS share this table's REGION word (core/host_parallel.mojo
-    NESTED REGIONS; it was its own slot "MojolearnHostRegionsV1"), so a split
-    reads the open-region count and the held count through ONE named-slot
-    lookup: a split with no lock held anywhere pays one load and one branch
-    for the lend, nothing per task.
+  * HOST SPLITS share this table's key (core/host_parallel.mojo NESTED
+    REGIONS): every task of a split marks its thread with the SAME pthread key
+    the guests use, value DEVICE_WORK_IN_TASK (1) for a split that lent no
+    lock, the lent record for one that did (lane leftovers-a, concurrency item
+    11: the open-region count was process-wide, so a split opened by one C
+    caller made every other caller's top-level split run serially). A thread's
+    own mark says whether it runs a pool task; `_record` and `_take` read a
+    mark above 1 as a record. The table's REGION word (`_REGIONS_AT`) is no
+    longer stepped or read; it stays in the layout so the slot keeps its name
+    and version.
 
 Serial by nature: the device's queue is the resource it guards.
 """
@@ -117,10 +122,14 @@ comptime _PLANS_AT = DEVICE_WORK_DEVICES * _REC
 comptime _BOUND_AT = _PLANS_AT + 2 * _PLAN_SLOTS
 #: How many records have an owner (host splits read it before any scan).
 comptime _HELD_AT = _BOUND_AT + 1
-#: core/host_parallel.mojo: how many host splits of more than one task are open
+#: was core/host_parallel.mojo's process-wide count of open host splits; unused since lane leftovers-a (per-thread
+#: task marks), kept so the table keeps its layout, name and version
 comptime _REGIONS_AT = _HELD_AT + 1
-#: the guests' pthread key plus one (0: no split has lent a lock yet)
+#: the guests' (and every host task's) pthread key plus one (0: no split has run yet)
 comptime _KEY_AT = _REGIONS_AT + 1
+#: a host task's mark when its split lent no device lock (core/host_parallel.mojo NESTED REGIONS); a lent split's
+#: tasks carry the lent record's address (never 0 or 1)
+comptime DEVICE_WORK_IN_TASK = 1
 comptime _WORDS = _KEY_AT + 1
 
 
@@ -206,7 +215,7 @@ def _record(words: _Words, me: Int64, mark: Int) -> _Words:
     plan is bound in the process, else the lending record's device when it
     runs a task of a lending split (`mark`), else device 0."""
     var device = 0
-    if mark != 0:
+    if mark > DEVICE_WORK_IN_TASK:  # 1: a task of a split that lent nothing (no record)
         device = Int(_Words(unsafe_from_address=mark)[_INDEX])
     if Atomic.load[ordering=Ordering.ACQUIRE](words + _BOUND_AT) != 0:
         for s in range(_PLAN_SLOTS):  # driver-loop: over the bound device plans (multi-GPU drivers only)
@@ -331,12 +340,8 @@ def device_work_words() -> Int:
         return 0
 
 
-@always_inline
-def device_work_region_word(words: Int) -> Int:
-    """The open host-split region word of the table at `words` (0: none)."""
-    if words == 0:
-        return 0
-    return words + 8 * _REGIONS_AT
+# lane leftovers-a: device_work_region_word removed (the region count is no longer kept: each host task marks its
+# own thread, module note HOST SPLITS)
 
 
 def _guest_key(words: _Words) -> Int:
@@ -366,7 +371,7 @@ def device_work_lend_at(words: Int) -> Int:
     One load and one branch when no thread of the process holds a device
     lock. A key that cannot be made (never expected) lends nothing: the
     split's workers then wait for the holder, so the split runs its tasks on
-    the holder's thread instead (`device_work_lend_key` answers -1)."""
+    the holder's thread instead (`device_work_task_key` answers -1)."""
     if words == 0:
         return 0
     var w = _Words(unsafe_from_address=words)
@@ -381,23 +386,41 @@ def device_work_lend_at(words: Int) -> Int:
     return 0
 
 
-def device_work_lend_key(words: Int) -> Int:
-    """The key a lending split's task wrapper marks its thread with (after a
-    nonzero `device_work_lend_at`); -1 when no key could be made."""
+# lane leftovers-a: device_work_lend_key / device_work_guest_enter / device_work_guest_leave removed: every host task
+# now marks its thread (device_work_task_enter / _leave, the lent record as the mark of a lending split's task)
+
+
+def device_work_task_key(words: Int) -> Int:
+    """The key every host task marks its thread with (the guests' key, created at the first split of the process);
+    -1 when the table or the key could not be made (core/host_parallel.mojo then runs the split's tasks on the calling
+    thread). One load once the key exists."""
+    if words == 0:
+        return -1
     return _guest_key(_Words(unsafe_from_address=words))
 
 
 @always_inline
-def device_work_guest_enter(key: Int, lent: Int):
-    """Mark the calling thread as running a task of the split that lent
-    `lent` (module note, WHO IS A GUEST). Once per task of a lending split."""
-    _ = external_call["pthread_setspecific", c_int](key, lent)
+def device_work_task_mark(words: Int) -> Int:
+    """The calling thread's mark (0: it runs no host task; DEVICE_WORK_IN_TASK or a lent record: it does). One load
+    before the process's first split, then one getspecific."""
+    if words == 0:
+        return 0
+    return _guest_mark(_Words(unsafe_from_address=words))
 
 
 @always_inline
-def device_work_guest_leave(key: Int):
-    """Clear the mark after the task."""
-    _ = external_call["pthread_setspecific", c_int](key, 0)
+def device_work_task_enter(key: Int, mark: Int) -> Int:
+    """Mark the calling thread as running a host task (`mark`: DEVICE_WORK_IN_TASK, or the lent record) and answer
+    the mark it had, which `device_work_task_leave` puts back. Once per task of a split."""
+    var saved = external_call["pthread_getspecific", Int](key)
+    _ = external_call["pthread_setspecific", c_int](key, mark)
+    return saved
+
+
+@always_inline
+def device_work_task_leave(key: Int, saved: Int):
+    """Put back the mark `device_work_task_enter` answered, after the task."""
+    _ = external_call["pthread_setspecific", c_int](key, saved)
 
 
 def device_work_lend_end(lent: Int):

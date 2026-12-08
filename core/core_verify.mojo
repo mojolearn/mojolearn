@@ -83,8 +83,11 @@ from core.verify_table import (
 )
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_GIL_FREE, MEMBER_OP_PARTIAL_FIT,
-    MEMBER_OP_FIT, MEMBER_FAMILY_QUERY, MEMBER_CAN_CLASSIFIER,
+    MEMBER_OP_FIT, MEMBER_FAMILY_QUERY, MEMBER_CAN_CLASSIFIER, member_call, MEMBER_OP_CAPABILITIES,
 )
+from core.member_route_resolve import member_route, MEMBER_ROUTE_KIND_ANY
+from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
+from core.member_state_ops import member_state_publish_late
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_labels import MEMBER_CLASSES_LABELS
 # lane verify-forms: the fit on a lane's own arrays (VerifyLane.fit_arrays): y as held, a 2-D y's rank bit
@@ -2011,6 +2014,17 @@ def _parallel_outcome(which: Int, tamper: Bool, mut deferred: Bool, mut kept: In
         if index < 0 or schema_estimator_ref(index)[].family == MEMBER_FAMILY_ENSEMBLE:
             return VerifyOutcome()
         var family = schema_estimator_ref(index)[].family
+        # lane leftovers-a (rt2 hypothesis (a), the verify run's segmentation fault): CHECK FIRST, CONSTRUCT AFTER. A
+        # family whose union capability mask has no MEMBER_GIL_FREE has no kind that may run on a pool thread, so its
+        # lane is left to the serial pass before anything is made here (was: every such lane's NEW ran on a pool
+        # thread, then was handed over). One route resolve and one metadata call per lane, once per verify run; the
+        # kind-exact test below still decides for a family with some GIL_FREE kinds.
+        member_state_publish_late(family)  # a late family's entry (locked; a no-op once published)
+        var any_plan = member_route(family, MEMBER_ROUTE_KIND_ANY, MEMBER_ROUTE_DEVICE_DEFAULT,
+                                    MEMBER_ROUTE_MODE_DEFAULT, -1)
+        var whole = MemberCall(any_plan.route, 0)
+        if (member_call(any_plan.member, MEMBER_OP_CAPABILITIES, whole) & MEMBER_GIL_FREE) == 0:
+            return VerifyOutcome()
         var none = List[Int]()  # no earlier makes (`builds` is False): no allocation
         if trace:
             _trace_lane(which, "pool construct")

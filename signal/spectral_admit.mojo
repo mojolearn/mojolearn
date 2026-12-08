@@ -6,6 +6,7 @@ astropy's false-alarm probability), decided once per call before any word is com
 signal/design.mojo (get_window's 'dpss') and the spectral entry (signal/spectral_entry.mojo) call it. Reads the
 caller's host arrays once where the reference checks their values (lombscargle's weights)."""
 from std.math import isnan, isinf
+from core.host_parallel import host_parallelize
 
 #: our refusal of an unknown frequency unit (the reference has no such parameter; module note of lombscargle.mojo)
 comptime LS_UNIT_TEXT = "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got {repr}"
@@ -43,23 +44,62 @@ def ls_admit_shapes(n_x: Int, n_y: Int, n_w: Int, has_w: Bool, n_f: Int) raises:
 
 def ls_admit_weights(w: MutPointer[Float64, MutUntrackedOrigin], n: Int) raises:
     """scipy.signal.lombscargle: every weight >= 0 and their sum > 0 (one pass over the caller's words, once per
-    call; a NaN weight fails `>= 0` as numpy's does)."""
-    var s = Float64(0)
-    for i in range(n):  # the caller's weights, once per call
-        var v = w[i]
-        if not (v >= 0.0):
-            raise Error("ValueError: Parameter weights must have only non-negative entries which sum to a positive value!")
-        s += v
-    if not (s > 0.0):
+    call; a NaN weight fails `>= 0` as numpy's does). Lane leftovers-a (care-trees-stats left item): chunks of the
+    words across the host's cores (was one serial pass); with every weight >= 0 the sum is > 0 exactly when some
+    weight is > 0 (an infinite sum is > 0 too), so each chunk answers two flags and no sum is kept."""
+    var flags = _ls_flags(Int(w), n, False)
+    if flags[0]:
+        raise Error("ValueError: Parameter weights must have only non-negative entries which sum to a positive value!")
+    if not flags[1]:
         raise Error("ValueError: Parameter weights must have only non-negative entries which sum to a positive value!")
 
 
 def ls_admit_dy(dy: MutPointer[Float64, MutUntrackedOrigin], n: Int) raises:
-    """The false-alarm probability's uncertainties: finite and positive (astropy divides by dy**2)."""
-    for i in range(n):  # the caller's uncertainties, once per call
-        var v = dy[i]
-        if isnan(v) or isinf(v) or not (v > 0.0):
-            raise Error("ValueError: lombscargle_false_alarm_probability: dy must be finite and positive")
+    """The false-alarm probability's uncertainties: finite and positive (astropy divides by dy**2). Chunks across the
+    host's cores (lane leftovers-a)."""
+    if _ls_flags(Int(dy), n, True)[0]:
+        raise Error("ValueError: lombscargle_false_alarm_probability: dy must be finite and positive")
+
+
+comptime _LS_CHUNK = 65536
+
+
+def _ls_flags(at: Int, n: Int, finite_positive: Bool) -> Tuple[Bool, Bool]:
+    """Over the n float64 words at `at`, split in chunks across the host's cores: (some word is refused, some word is
+    > 0). Refused: `not (v >= 0)` (a weight), or not finite and > 0 with `finite_positive` (an uncertainty)."""
+    var tasks = (n + _LS_CHUNK - 1) // _LS_CHUNK
+    if tasks == 0:
+        return (False, False)
+    var bad = List[Int64](length=tasks, fill=Int64(0))
+    var pos = List[Int64](length=tasks, fill=Int64(0))
+    var bad_at = Int(bad.unsafe_ptr())
+    var pos_at = Int(pos.unsafe_ptr())
+
+    def task(t: Int) {imm at, imm n, imm finite_positive, imm bad_at, imm pos_at}:
+        var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)
+        var lo = t * _LS_CHUNK
+        var hi = min(n, lo + _LS_CHUNK)
+        var b = Int64(0)
+        var p = Int64(0)
+        for i in range(lo, hi):  # the chunk's words
+            var v = src[i]
+            if finite_positive:
+                if isnan(v) or isinf(v) or not (v > 0.0):
+                    b = 1
+            elif not (v >= 0.0):
+                b = 1
+            elif v > 0.0:
+                p = 1
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=bad_at)[t] = b
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=pos_at)[t] = p
+
+    host_parallelize(task, tasks)
+    var any_bad = False
+    var any_pos = False
+    for t in range(tasks):  # small-loop(the chunks' flags)
+        any_bad = any_bad or bad[t] != 0
+        any_pos = any_pos or pos[t] != 0
+    return (any_bad, any_pos)
 
 
 def ls_admit_fap(n: Int, method_given: Int) raises:

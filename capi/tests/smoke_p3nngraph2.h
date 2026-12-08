@@ -380,7 +380,8 @@ static void ng2_moe_case(void) {
                                         MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL,
                                         NULL, NULL, NULL, 1, dsts, dst_ranks, dst_shapes, dst_dtypes, 0 + 1, NULL,
                                         &result), "MoEBlock.forward after router = (E, D + 1)");
-    EXPECT_TEXT("MoEBlock weight shape does not match the block");
+    /* origin/main bindings/sequence_moe_native_door.mojo:231: the ValueError's own words (lane leftovers-a) */
+    EXPECT_TEXT("ValueError: MoEBlock weight shape does not match the block");
     {
         float right[4 * C];
         for (int i = 0; i < 4 * C; i++) right[i] = 0.01f * (float)i;

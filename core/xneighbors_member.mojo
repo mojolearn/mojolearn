@@ -265,6 +265,7 @@ query of the state.
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from std.memory import bitcast
+from std.atomic import Atomic, Ordering
 from core.array_helpers_impl import class_ratio_f64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -2309,7 +2310,10 @@ def _kp_transform(slot: _SlotPtr, call: _CallPtr) raises:
         near.alpha(KPCAAlphaRequest(Int(slot[].kp_vectors.unsafe_ptr()), Int(slot[].kp_values.unsafe_ptr()),
             alphas, slot[].rows, count, True))
     else:
-        if not slot[].kp_alphas_ready:
+        # lane leftovers-a (concurrency latent item): the ready byte read with ACQUIRE (stored with RELEASE below), so
+        # a query that sees it True never reads the list's words before they were swapped in
+        var ready_at = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].kp_alphas_ready)))
+        if Atomic.load[ordering=Ordering.ACQUIRE](ready_at) == UInt8(0):
             # THE FIRST QUERY'S CACHE (wave 7 round 3, lane R3-DEC; obligation 3 of bindings/member_held_view_door.mojo):
             # computed into this call's own words, then kept under the store's lock, first keep wins. Two first
             # transforms of one state (a meta path's queries run with the GIL released) each assigned the list
@@ -2323,7 +2327,7 @@ def _kp_transform(slot: _SlotPtr, call: _CallPtr) raises:
             try:
                 if not slot[].kp_alphas_ready:
                     swap(slot[].kp_alphas, built)  # the empty list the fit left goes with `built`
-                    slot[].kp_alphas_ready = True
+                    Atomic.store[ordering=Ordering.RELEASE](ready_at, UInt8(1))
             finally:
                 shared_slot_unlock(lock)
             _ = len(built)  # a loser's words (or the empty list) freed after the lock

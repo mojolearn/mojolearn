@@ -25,7 +25,7 @@ from max.gpu.host import DeviceBuffer
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from sequence.exec_device import sequence_ctx
 from sequence.ops import FP
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.nan_canon import NAN_CANON_ON, nan_canon_f32
 
 
@@ -36,11 +36,16 @@ struct _SeqTensorPool(Defaultable, Movable):
     var n: List[Int]
     #: per handle: a kernel may have written its cells (THE COMPUTED WORD, below)
     var computed: List[Bool]
+    #: the pool's lock word (lane leftovers-a, concurrency latent item: an alloc's append moved the three lists
+    #: while another thread read them, safe only while every caller held device 0's work lock; V3). Held for the
+    #: lists' reads and writes only, never across a device wait.
+    var lock: List[Int64]
 
     def __init__(out self):
         self.bufs = List[DeviceBuffer[DType.float32]]()
         self.n = List[Int]()
         self.computed = List[Bool]()
+        self.lock = List[Int64](length=1, fill=Int64(0))
 
 
 # THE COMPUTED WORD (lane gs-fix-4, 2026-11-26). The download made every NaN word canonical (core/nan_canon.mojo:
@@ -53,17 +58,49 @@ struct _SeqTensorPool(Defaultable, Movable):
 # ways out of this file, and each sets the word. Upload over the whole tensor clears it, a device copy carries the
 # source's. The download canonicalizes exactly the handles whose word is set: computed results are unchanged,
 # uploaded words are the same bytes on every column. Per call: one Bool store or load, never a pass over cells.
-# (V2: the pool gained a field; an image of another layout must not share the slot.)
-comptime _SEQ_TENSOR_NAME = "MojolearnXSequenceTensorsIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXSequenceTensorsFastV2"
-comptime _SEQ_TENSORS = SharedSlot[_SeqTensorPool, _SEQ_TENSOR_NAME]
+# (V2: the pool gained a field; an image of another layout must not share the slot. V3: the lock word.)
+comptime _SEQ_TENSOR_NAME = "MojolearnXSequenceTensorsIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXSequenceTensorsFastV3"
+comptime _SEQ_TENSORS = SharedSlot[_SeqTensorPool, _SEQ_TENSOR_NAME, 3]
+
+
+def _lock_of(pool: MutPointer[_SeqTensorPool, MutUntrackedOrigin]) -> MutPointer[Int64, MutUntrackedOrigin]:
+    return rebind[MutPointer[Int64, MutUntrackedOrigin]](pool[].lock.unsafe_ptr())
+
+
+def _pool() raises -> MutPointer[_SeqTensorPool, MutUntrackedOrigin]:
+    return rebind[MutPointer[_SeqTensorPool, MutUntrackedOrigin]](_SEQ_TENSORS.get_or_create_ptr())
+
+
+def _count_locked(pool: MutPointer[_SeqTensorPool, MutUntrackedOrigin], h: Int) -> Int:
+    """Handle h's float count, 0 when it is not open; the caller holds the pool's lock."""
+    if h < 1 or h > len(pool[].n):
+        return 0
+    return pool[].n[h - 1]
 
 
 def _tensor(h: Int) raises -> Int:
     """Checks handle h is open; returns its float count."""
-    var pool = _SEQ_TENSORS.get_or_create_ptr()
-    if h < 1 or h > len(pool[].n) or pool[].n[h - 1] == 0:
+    var pool = _pool()
+    var lock = _lock_of(pool)
+    shared_slot_lock(lock)
+    var have = _count_locked(pool, h)
+    shared_slot_unlock(lock)
+    if have == 0:
         raise Error("seq_tensor: handle " + String(h) + " is not open")
-    return pool[].n[h - 1]
+    return have
+
+
+def _sub_buffer(h: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
+    """A view of handle h's first n floats, taken under the pool's lock (the buffer list never moves under it)."""
+    var pool = _pool()
+    var lock = _lock_of(pool)
+    shared_slot_lock(lock)
+    try:
+        if _count_locked(pool, h) < n:
+            raise Error("seq_tensor: handle " + String(h) + " is not open")
+        return pool[].bufs[h - 1].create_sub_buffer[DType.float32](0, n)
+    finally:
+        shared_slot_unlock(lock)
 
 
 def seq_tensor_ptr(h: Int, n: Int, what: String) raises -> FP:
@@ -72,10 +109,14 @@ def seq_tensor_ptr(h: Int, n: Int, what: String) raises -> FP:
     var have = _tensor(h)
     if have != n:
         raise Error("seq_tensor: " + what + " holds " + String(have) + " floats, the call needs " + String(n))
-    var pool = _SEQ_TENSORS.get_or_create_ptr()
+    var pool = _pool()
+    var lock = _lock_of(pool)
+    shared_slot_lock(lock)
     # a kernel is handed the cells: they may be computed from here on (THE COMPUTED WORD)
     pool[].computed[h - 1] = True
-    return FP(unsafe_from_address=Int(pool[].bufs[h - 1].unsafe_ptr()))
+    var address = Int(pool[].bufs[h - 1].unsafe_ptr())
+    shared_slot_unlock(lock)
+    return FP(unsafe_from_address=address)
 
 
 def seq_tensor_alloc(n: Int, zero: Bool) raises -> Int:
@@ -88,7 +129,9 @@ def seq_tensor_alloc(n: Int, zero: Bool) raises -> Int:
     var buf = ctx.enqueue_create_buffer[DType.float32](n)
     if zero:
         buf.enqueue_fill(Float32(0.0))
-    var pool = _SEQ_TENSORS.get_or_create_ptr()
+    var pool = _pool()
+    var lock = _lock_of(pool)
+    shared_slot_lock(lock)
     var h = -1
     for j in range(len(pool[].n)):  # small-loop(pool: resident tensor handles): free handle slot search, no data
         if pool[].n[j] == 0 and h < 0:
@@ -102,6 +145,7 @@ def seq_tensor_alloc(n: Int, zero: Bool) raises -> Int:
         pool[].bufs[h] = buf^
         pool[].n[h] = n
         pool[].computed[h] = False
+    shared_slot_unlock(lock)
     # the fill is ordered before every later use on the one in-order
     # context, so nothing here waits (lane fb15-sync-counts, 2026-11-18: the
     # wait cost one cuStreamSynchronize per tensor: 3 per device LayerNorm
@@ -118,10 +162,15 @@ def seq_tensor_free(h: Int) raises -> Int:
     _ = _tensor(h)
     var ctx = sequence_ctx()
     ctx.synchronize()
-    var pool = _SEQ_TENSORS.get_or_create_ptr()
-    pool[].bufs[h - 1] = ctx.enqueue_create_buffer[DType.float32](1)
+    var placeholder = ctx.enqueue_create_buffer[DType.float32](1)
+    var pool = _pool()
+    var lock = _lock_of(pool)
+    shared_slot_lock(lock)
+    swap(pool[].bufs[h - 1], placeholder)
     pool[].n[h - 1] = 0
     pool[].computed[h - 1] = False
+    shared_slot_unlock(lock)
+    _ = placeholder^  # the freed buffer released after the lock
     return h
 
 
@@ -135,14 +184,17 @@ def seq_tensor_upload(h: Int, a: Int, n: Int) raises -> Int:
     if a == 0:
         raise Error("seq_tensor_upload: null host buffer")
     var ctx = sequence_ctx()
-    var pool = _SEQ_TENSORS.get_or_create_ptr()
-    var view = pool[].bufs[h - 1].create_sub_buffer[DType.float32](0, n)
+    var view = _sub_buffer(h, n)
     ctx.enqueue_copy(dst_buf=view, src_ptr=FP(unsafe_from_address=a))
     ctx.synchronize()
     _ = view^
     if n == have:
         # every cell is the caller's word again (THE COMPUTED WORD)
+        var pool = _pool()
+        var lock = _lock_of(pool)
+        shared_slot_lock(lock)
         pool[].computed[h - 1] = False
+        shared_slot_unlock(lock)
     return n
 
 
@@ -155,11 +207,15 @@ def seq_tensor_download(h: Int, a: Int, n: Int) raises -> Int:
     if a == 0:
         raise Error("seq_tensor_download: null host buffer")
     var ctx = sequence_ctx()
-    var pool = _SEQ_TENSORS.get_or_create_ptr()
-    var view = pool[].bufs[h - 1].create_sub_buffer[DType.float32](0, n)
+    var view = _sub_buffer(h, n)
     ctx.enqueue_copy(dst_ptr=FP(unsafe_from_address=a), src_buf=view)
     ctx.synchronize()
     _ = view^
+    var pool = _pool()
+    var lock = _lock_of(pool)
+    shared_slot_lock(lock)
+    var computed = pool[].computed[h - 1]
+    shared_slot_unlock(lock)
     # A resident tensor holds float32 cells a model computed, and this is
     # where they leave the device: NAN_CANON_ON
     # (default on; core/nan_canon.mojo) makes every NaN word the one
@@ -167,7 +223,7 @@ def seq_tensor_download(h: Int, a: Int, n: Int) raises -> Int:
     # Only where a kernel may have written the cells (THE COMPUTED WORD): words a caller uploaded and no kernel
     # was handed come back as the bytes that went up, as on the CPU column.
     comptime if NAN_CANON_ON:
-        if pool[].computed[h - 1]:
+        if computed:
             _ = nan_canon_f32(FP(unsafe_from_address=a), n)
     return n
 
@@ -179,15 +235,18 @@ def seq_tensor_copy(hd: Int, hs: Int, n: Int) raises -> Int:
     if n < 1 or n > _tensor(hd) or n > _tensor(hs):
         raise Error("seq_tensor_copy: n must fit both tensors")
     var ctx = sequence_ctx()
-    var pool = _SEQ_TENSORS.get_or_create_ptr()
-    var vd = pool[].bufs[hd - 1].create_sub_buffer[DType.float32](0, n)
-    var vs = pool[].bufs[hs - 1].create_sub_buffer[DType.float32](0, n)
+    var vd = _sub_buffer(hd, n)
+    var vs = _sub_buffer(hs, n)
     ctx.enqueue_copy(dst_buf=vd, src_buf=vs)
     ctx.synchronize()
     _ = vd^
     _ = vs^
     # a byte move: the destination holds computed cells when either side did (THE COMPUTED WORD)
+    var pool = _pool()
+    var lock = _lock_of(pool)
+    shared_slot_lock(lock)
     pool[].computed[hd - 1] = pool[].computed[hd - 1] or pool[].computed[hs - 1]
+    shared_slot_unlock(lock)
     return n
 
 
@@ -195,5 +254,4 @@ def seq_tensor_view(h: Int, n: Int, what: String) raises -> DeviceBuffer[DType.f
     """A view of open handle `h`'s n floats (exactly its size), for a
     device-to-device copy."""
     _ = seq_tensor_ptr(h, n, what)
-    var pool = _SEQ_TENSORS.get_or_create_ptr()
-    return pool[].bufs[h - 1].create_sub_buffer[DType.float32](0, n)
+    return _sub_buffer(h, n)

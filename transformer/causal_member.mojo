@@ -1104,15 +1104,16 @@ def _new(call: _CallPtr) raises:
         slot.config_text = _plan_from_fields(v)
         slot.heap = _heap_doc(causal_plan_view(slot.config_text))
     elif kind == LM_CAUSAL_KIND_STATE:
-        # CausalLMState(batch_size, max_tokens, layers, *, owner) (lane lm3c): finals [batch_size, max_tokens, owner];
+        # CausalLMState(batch_size, max_tokens, layers, *, owner) (lane lm3c): finals [batch_size, max_tokens, layers
+        # (None: named arrays), owner] in schema order (lane leftovers-a: owner was read at 2, the layers' place);
         # the layers arrive as named arrays by `load_layers` (construct_with), which builds the state
         slot.pending_batch = v.int(0, "CausalLMState dimensions require native scalar values")
         slot.pending_capacity = v.int(1, "CausalLMState dimensions require native scalar values")
-        if not v.given(2):
+        if not v.given(3):
             raise Error("TypeError: mojolearn core C API: CausalLMState(..., owner=None) has no model to shape its "
                         + "layers through the C library: pass owner=<the CausalLM> (or use "
                         + "CausalLM.allocate_state(batch_size, max_tokens))")
-        var owner_value = v.at(2)
+        var owner_value = v.at(3)
         if owner_value.kind != SCHEMA_VALUE_ESTIMATOR or len(owner_value.handles) == 0:
             raise Error("TypeError: owner must be a CausalLM")
         var entry = member_state_at(_FAMILY, Int(owner_value.handles[0]))

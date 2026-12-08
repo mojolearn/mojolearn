@@ -34,7 +34,7 @@ METHODS (TRANSFORM with the query in `call.block` and MEMBER_FAMILY_QUERY):
 EXPORT BLOCKS: SCALARS float64 [D, eps]; FAMILY weight (1 x D float32; None without elementwise_affine); FAMILY+1 bias;
 FAMILY+2 weight_grad; FAMILY+3 bias_grad (None before a backward; Python's None is MEMBER_NONE, rows 0).
 
-THE STORE: `MojolearnNnLayerMemberStoreV1` (fixed chunks; the lock covers mint, free and lookup only). SECOND BINARY:
+THE STORE: `MojolearnNnLayerMemberStoreV3` (fixed chunks; the lock covers mint, free and lookup only). SECOND BINARY:
 compiled into the C library only. SERIAL BY NATURE: the store's bookkeeping; the normalization is the entry's kernel.
 """
 from std.sys.info import size_of
@@ -123,6 +123,11 @@ struct NnLayerSlot(Copyable, Movable, Defaultable):
     var wb_w_id: Int
     var wb_b_id: Int
     var wb_stale: Bool
+    # lane leftovers-a (care-neural item 14): the device backward's dweight / dbias scratch, two more tensors of the
+    # same session kept beside the weight and bias (placed, released and moved with them); was two executor
+    # allocations and frees per backward. 0: none placed.
+    var wb_gw_id: Int
+    var wb_gb_id: Int
 
     def __init__(out self):
         self.generation = 0
@@ -155,6 +160,8 @@ struct NnLayerSlot(Copyable, Movable, Defaultable):
         self.wb_w_id = 0
         self.wb_b_id = 0
         self.wb_stale = True
+        self.wb_gw_id = 0
+        self.wb_gb_id = 0
 
 
 struct NnLayerStore(Defaultable, Movable):
@@ -170,8 +177,9 @@ struct NnLayerStore(Defaultable, Movable):
         self.count = 0
 
 
-# V2 / 2 (care-neural, 2026-12-08): the slot grew (the resident weight and bias words)
-comptime _STORE = SharedSlot[NnLayerStore, "MojolearnNnLayerMemberStoreV2", 2]
+# V2 / 2 (care-neural, 2026-12-08): the slot grew (the resident weight and bias words); V3 / 3 (lane leftovers-a):
+# the kept gradient scratch ids
+comptime _STORE = SharedSlot[NnLayerStore, "MojolearnNnLayerMemberStoreV3", 3]
 comptime _SlotP = MutPointer[NnLayerSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -483,13 +491,52 @@ def _ln_params_release(slot: _SlotP):
                     s[].free(slot[].wb_b_id)
                 except:
                     pass
+                if slot[].wb_gw_id != 0:
+                    try:
+                        s[].free(slot[].wb_gw_id)
+                    except:
+                        pass
+                    try:
+                        s[].free(slot[].wb_gb_id)
+                    except:
+                        pass
         except:
             pass
     slot[].wb_session = 0
     slot[].wb_addr = 0
     slot[].wb_w_id = 0
     slot[].wb_b_id = 0
+    slot[].wb_gw_id = 0
+    slot[].wb_gb_id = 0
     slot[].wb_stale = True
+
+
+def _ln_grad_scratch_on[E: Exec & Movable & Deinitable](
+    s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], slot: _SlotP,
+) raises -> Tuple[FP, FP]:
+    """GPU column: the backward's dweight / dbias scratch, two d-float tensors of the session that holds the resident
+    weight and bias (`_ln_params_on` ran first in the same call, so that session is `s`), placed at the first
+    backward and kept with them (`_ln_params_release` frees all four). The kernel writes every word it is handed, so
+    no fill on reuse."""
+    var d = slot[].d
+    if slot[].wb_gw_id != 0:
+        try:
+            var gw = session_tensor_words[E](s, slot[].wb_gw_id, d, "LayerNorm weight gradient")
+            var gb = session_tensor_words[E](s, slot[].wb_gb_id, d, "LayerNorm bias gradient")
+            return (FP(unsafe_from_address=gw), FP(unsafe_from_address=gb))
+        except:
+            slot[].wb_gw_id = 0  # freed by the session's owner: placed again below
+            slot[].wb_gb_id = 0
+    var gwt = session_tensor_new[E](s, [d])
+    var gbt = (0, 0)
+    try:
+        gbt = session_tensor_new[E](s, [d])
+    except error:
+        s[].free(gwt[0])
+        raise error^
+    slot[].wb_gw_id = gwt[0]
+    slot[].wb_gb_id = gbt[0]
+    return (FP(unsafe_from_address=gwt[1]), FP(unsafe_from_address=gbt[1]))
 
 
 def _ln_params_on[E: Exec & Movable & Deinitable](
@@ -680,8 +727,16 @@ def _ln_backward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _
     var params = _ln_params_on[E](s, slot, slot[].t_session, sess)
     var dx = session_tensor_new[E](s, dims)
     try:
-        var g_w = s[].ex.alloc(d)
-        var g_b = s[].ex.alloc(d)
+        var g_w: FP
+        var g_b: FP
+        comptime if E.IS_DEVICE:
+            # lane leftovers-a: kept scratch tensors of the session (was alloc + free of both per backward)
+            var kept = _ln_grad_scratch_on[E](s, slot)
+            g_w = kept[0]
+            g_b = kept[1]
+        else:
+            g_w = s[].ex.alloc(d)
+            g_b = s[].ex.alloc(d)
         layer_norm_bwd_core(s[].ex, FP(unsafe_from_address=x), params[0], FP(unsafe_from_address=dy),
                             FP(unsafe_from_address=dx[1]), g_w, g_b, FP(unsafe_from_address=mean),
                             FP(unsafe_from_address=rstd), m, d, slot[].has_weight)
@@ -691,8 +746,9 @@ def _ln_backward_tensor_on[E: Exec & Movable & Deinitable](slot: _SlotP, call: _
             s[].ex.download_async(FP(unsafe_from_address=Int(slot[].bias_grad.unsafe_ptr())), g_b, d)
         # the pending dweight / dbias downloads are copied out by `sync()` (layernorm_dev's one wait)
         s[].ex.sync()
-        s[].ex.free(g_w)
-        s[].ex.free(g_b)
+        comptime if not E.IS_DEVICE:
+            s[].ex.free(g_w)
+            s[].ex.free(g_b)
     except error:
         _ln_params_free[E](s[].ex, slot, params[0], params[1])
         try:

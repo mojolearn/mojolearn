@@ -70,69 +70,50 @@ left to run the inner items unless the runtime's wait helps, which nothing
 documents, and a pool that does help still runs outer and inner tasks
 interleaved on the same threads. Only one work item runs on the caller.
 
-`host_in_region()` is how a split learns that it may be inside a pool
-task: both entries count the regions that are open on the pool (a split
-with more than one task, from the launch to the join) in one process-wide
-word shared by every binding. A caller that sizes its own split asks it
-and takes ONE task when a region is open, which both entries run on the
-calling thread, in the environment the outer task already installed (the
-caller's, the one the inner tasks would have been pinned to). The count is
-per process, not per thread: it is never zero inside a pool task (no
-deadlock, never more runnable threads than cores), and a top-level split
-on another thread that overlaps an open region also runs on its caller
-(serial for that one split, the same bits).
+`host_in_region()` is how a split learns that it runs inside a pool task:
+every task of a split of more than one task marks ITS OWN THREAD for the
+task's duration (one pthread key shared with the device-work guests,
+core/device_work_lock.mojo `device_work_task_enter` / `_leave`; the mark of
+a lending split's task is the lent record, else DEVICE_WORK_IN_TASK). A
+caller that sizes its own split asks it and takes ONE task when its thread
+is marked, which both entries run on the calling thread, in the
+environment the outer task already installed (the caller's, the one the
+inner tasks would have been pinned to). The mark is never zero inside a
+pool task (no deadlock, never more runnable threads than cores). Lane
+leftovers-a (concurrency item 11): it was ONE process-wide count of open
+regions, so a top-level split on another thread (a second C caller) that
+overlapped an open region ran serially on its caller; now each caller's
+top-level split gets the pool (the same bits: a split's task count and
+fold order never depended on the mark). A task run by a raw
+`sync_parallelize` outside these entries carries no mark, as it carried
+no count before. Decided by core/host_parallel_check.mojo CONCURRENT
+CALLERS.
 """
 from std.sys import llvm_intrinsic
 from std.sys.info import CompilationTarget
 from std.memory import stack_allocation
 
-from std.atomic import Atomic, Ordering
 
 from max.algorithm import sync_parallelize
 
 from core.launch_log import activity_host_split
 from core.device_work_lock import (
-    device_work_words, device_work_region_word, device_work_lend_at, device_work_lend_key, device_work_lend_end,
-    device_work_guest_enter, device_work_guest_leave,
+    device_work_words, device_work_lend_at, device_work_lend_end, device_work_task_key, device_work_task_mark,
+    device_work_task_enter, device_work_task_leave, DEVICE_WORK_IN_TASK,
 )
 
 
-# The open-region word: how many host splits of more than one task are
-# between their launch and their join, in the whole process (module note,
-# NESTED REGIONS), read and written with atomic operations only. It lives in
-# the device-work table (core/device_work_lock.mojo; audit-device-lock: it was
-# its own slot "MojolearnHostRegionsV1"), so one named-slot lookup per split
-# serves the region test, the region count and the device-work lend.
-def _host_regions_word() -> Int:
-    """The address of the open-region word, or 0 when the process slot could
-    not be made (then no region is counted and none is seen)."""
-    return device_work_region_word(device_work_words())
-
-
-@always_inline
-def _region_open(word: Int) -> Bool:
-    if word == 0:
-        return False
-    return Atomic.load[ordering=Ordering.ACQUIRE](
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=word)
-    ) != Int64(0)
-
-
-@always_inline
-def _host_region_step(word: Int, step: Int64):
-    if word != 0:
-        _ = Atomic[Int64].fetch_add(
-            MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=word), step
-        )
+# lane leftovers-a: the process-wide open-region word (`_host_regions_word`, `_region_open`, `_host_region_step`) is
+# gone: each task marks its own thread (module note, NESTED REGIONS)
 
 
 def host_in_region() -> Bool:
-    """True while any host split of more than one task is open in the
-    process, so always True on a thread that is running a pool task. A
-    caller that sizes its own split takes one task when it is True (module
-    note, NESTED REGIONS). One slot read and one atomic load per call: ask
-    once per split, never per row."""
-    return _region_open(_host_regions_word())
+    """True on a thread that is running a task of a host split (module note,
+    NESTED REGIONS); False on any other thread, whatever other threads'
+    splits are open. A caller that sizes its own split takes one task when
+    it is True. One slot read and one getspecific per call: ask once per
+    split, never per row."""
+    return device_work_task_mark(device_work_words()) != 0
 
 
 @always_inline
@@ -187,54 +168,42 @@ def host_parallelize[FuncType: def(Int) -> None](ref func: FuncType, n: Int):
     # REGIONS), and the member route now runs fits of every family inside
     # pool tasks, so the rule cannot be left to each family's own sizing.
     # One slot read (the device-work table, shared with the lend below) and
-    # one atomic load per split, never per row (audit-device-lock: the test,
-    # the count and the lend were three lookups of two slots).
+    # one getspecific per split, never per row. The test reads THIS thread's
+    # mark only (lane leftovers-a: was a process-wide count, so another
+    # caller's open split made this one serial).
     var words = device_work_words()
-    var regions = device_work_region_word(words)
-    if _region_open(regions):
+    if device_work_task_mark(words) != 0:
         for i in range(n):  # driver-loop: over the tasks of one nested split
             func(i)
         return
+    var key = device_work_task_key(words)
+    if key < 0:
+        # no table or no key (never expected): no task could carry its mark,
+        # so a nested split inside it could not see it; the tasks run on the
+        # calling thread
+        for i in range(n):  # driver-loop: over the tasks of a split whose tasks cannot be marked
+            func(i)
+        return
     var env = host_fp_env()
-
-    def task(i: Int) {imm func, imm env}:
-        var saved = host_fp_env()
-        host_fp_env_set(env)
-        func(i)
-        host_fp_env_set(saved)
-
-    # the region is open from the launch to the join (NESTED REGIONS);
-    # sync_parallelize does not raise, so the word is always stepped back
-    _host_region_step(regions, Int64(1))
     # THE DEVICE-WORK LOCK (core/device_work_lock.mojo HOST WORKERS): a caller
     # that holds a device's lock lends it to the split, so the tasks' device
     # work runs one at a time under it instead of waiting on the caller (which
     # waits on them). A split with no lock held anywhere pays one load and
-    # this one branch, and its tasks run unchanged (no mark per task).
+    # this one branch. Each task marks its thread: the lent record (a guest of
+    # the lock) or DEVICE_WORK_IN_TASK (NESTED REGIONS).
     var lent = device_work_lend_at(words)
-    if lent == 0:
-        sync_parallelize(task, n)
-    else:
-        var key = device_work_lend_key(words)
-        if key < 0:
-            # no key for the guests' mark (never expected): the tasks run on
-            # the holder's thread, which owns the lock
-            device_work_lend_end(lent)
-            for i in range(n):  # driver-loop: over the tasks of a split whose guests cannot be marked
-                func(i)
-        else:
+    var mark = lent if lent != 0 else DEVICE_WORK_IN_TASK
 
-            def lent_task(i: Int) {imm func, imm env, imm key, imm lent}:
-                var saved = host_fp_env()
-                host_fp_env_set(env)
-                device_work_guest_enter(key, lent)
-                func(i)
-                device_work_guest_leave(key)
-                host_fp_env_set(saved)
+    def task(i: Int) {imm func, imm env, imm key, imm mark}:
+        var saved = host_fp_env()
+        host_fp_env_set(env)
+        var had = device_work_task_enter(key, mark)
+        func(i)
+        device_work_task_leave(key, had)
+        host_fp_env_set(saved)
 
-            sync_parallelize(lent_task, n)
-            device_work_lend_end(lent)
-    _host_region_step(regions, Int64(-1))
+    sync_parallelize(task, n)
+    device_work_lend_end(lent)
 
 
 def host_nested_units(units: Int) -> Int:
@@ -273,13 +242,13 @@ def host_parallelize_pool_env[FuncType: def(Int) -> None](ref func: FuncType, n:
         sync_parallelize(func, n)
         return
     var words = device_work_words()
-    var regions = device_work_region_word(words)
-    if _region_open(regions):
-        # NESTED REGIONS: a region is open, so this caller may be a pool
-        # task. Every item runs on the calling thread, each through
-        # sync_parallelize's one-item arm, which runs it on the caller with
-        # the pool's flush-to-zero scope: the bits of a pool task, no
-        # second launch on the pool.
+    var key = device_work_task_key(words) if device_work_task_mark(words) == 0 else -1
+    if key < 0:
+        # NESTED REGIONS: this thread runs a pool task (or, never expected, no
+        # task could carry its mark). Every item runs on the calling thread,
+        # each through sync_parallelize's one-item arm, which runs it on the
+        # caller with the pool's flush-to-zero scope: the bits of a pool task,
+        # no second launch on the pool.
         for i in range(n):  # driver-loop: over the work items of one nested split
 
             def one(unit: Int) {imm func, imm i}:
@@ -287,31 +256,17 @@ def host_parallelize_pool_env[FuncType: def(Int) -> None](ref func: FuncType, n:
 
             sync_parallelize(one, 1)
         return
-    _host_region_step(regions, Int64(1))
-    # the device-work lend, as `host_parallelize` (core/device_work_lock.mojo HOST WORKERS)
+    # the device-work lend and the task mark, as `host_parallelize` (core/device_work_lock.mojo HOST WORKERS)
     var lent = device_work_lend_at(words)
-    if lent == 0:
-        sync_parallelize(func, n)
-    else:
-        var key = device_work_lend_key(words)
-        if key < 0:
-            device_work_lend_end(lent)
-            for i in range(n):  # driver-loop: over the work items of a split whose guests cannot be marked
+    var mark = lent if lent != 0 else DEVICE_WORK_IN_TASK
 
-                def one_item(unit: Int) {imm func, imm i}:
-                    func(i)
+    def marked_item(i: Int) {imm func, imm key, imm mark}:
+        var had = device_work_task_enter(key, mark)
+        func(i)
+        device_work_task_leave(key, had)
 
-                sync_parallelize(one_item, 1)
-        else:
-
-            def lent_item(i: Int) {imm func, imm key, imm lent}:
-                device_work_guest_enter(key, lent)
-                func(i)
-                device_work_guest_leave(key)
-
-            sync_parallelize(lent_item, n)
-            device_work_lend_end(lent)
-    _host_region_step(regions, Int64(-1))
+    sync_parallelize(marked_item, n)
+    device_work_lend_end(lent)
 
 
 comptime HOST_NARROW_CHUNK = 65536

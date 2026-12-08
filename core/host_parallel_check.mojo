@@ -16,6 +16,9 @@ reach failure of this fixture there, never a pass.
 """
 from std.os import abort
 from std.memory import bitcast
+from std.atomic import Atomic, Ordering
+from std.ffi import c_int, external_call
+from std.time import perf_counter_ns
 
 from max.algorithm import sync_parallelize
 
@@ -138,6 +141,55 @@ def main() raises:
             if _bits(inner_pool[o * INNER + i]) != _bits(pool[0]):
                 print("  nested pool item", o, i, "result", inner_pool[o * INNER + i], "!= pool", pool[0])
                 bad += 1
+    # CONCURRENT CALLERS (lane leftovers-a, concurrency item 11): two callers
+    # that run no host task (the two items of a raw sync_parallelize, standing
+    # for two C callers' threads) each reach a host split. Caller 0 opens a
+    # split whose two tasks wait for caller 1's answer; caller 1 waits until
+    # that split is open, then reads host_in_region and host_nested_units(8)
+    # on its own thread. The per-thread mark answers False and 8; the
+    # process-wide count of open regions (before) answered True and 1, so
+    # caller 1's own top-level split ran serially. Every wait is bounded
+    # (5 s): a run whose two callers did not overlap is VACUOUS for this part
+    # (said so), never a hang and never a pass.
+    var words = List[Int64](length=5, fill=Int64(0))
+    # 0: caller 0's split is open; 1: caller 1 answered; 2: caller 1's in_region (1 True);
+    # 3: caller 1's nested units; 4: a wait ran out (1)
+    var wa = Int(words.unsafe_ptr())
+
+    def caller(c: Int) {imm wa}:
+        var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=wa)
+        if c == 0:
+
+            def wait_task(t: Int) {imm wa}:
+                var v = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=wa)
+                Atomic.store[ordering=Ordering.RELEASE](v, Int64(1))
+                var start = perf_counter_ns()
+                while Atomic.load[ordering=Ordering.ACQUIRE](v + 1) == Int64(0):  # driver-loop: bounded wait for caller 1
+                    if perf_counter_ns() - start > 5_000_000_000:
+                        Atomic.store[ordering=Ordering.RELEASE](v + 4, Int64(1))
+                        break
+                    _ = external_call["sched_yield", c_int]()
+
+            host_parallelize(wait_task, 2)
+            return
+        var start = perf_counter_ns()
+        while Atomic.load[ordering=Ordering.ACQUIRE](w) == Int64(0):  # driver-loop: bounded wait for caller 0's split
+            if perf_counter_ns() - start > 5_000_000_000:
+                Atomic.store[ordering=Ordering.RELEASE](w + 4, Int64(1))
+                break
+            _ = external_call["sched_yield", c_int]()
+        Atomic.store[ordering=Ordering.RELEASE](w + 2, Int64(1) if host_in_region() else Int64(0))
+        Atomic.store[ordering=Ordering.RELEASE](w + 3, Int64(host_nested_units(8)))
+        Atomic.store[ordering=Ordering.RELEASE](w + 1, Int64(1))
+
+    sync_parallelize(caller, 2)
+    if words[4] != 0:
+        print("host_parallel_check: CONCURRENT CALLERS VACUOUS: the two callers did not overlap on this run")
+    elif words[2] != 0 or words[3] != 8:
+        print("  concurrent callers: caller 1 in_region", words[2], "nested units", words[3],
+              "(another caller's open split made this caller's split serial)")
+        bad += 1
+    _ = len(words)  # written through `wa` by the callers
     if bad:
         abort("host_parallel_check: FAIL (DEVIATION 5900): " + String(bad)
               + " task(s) did not compute in the caller's environment")
