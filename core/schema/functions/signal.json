@@ -416,7 +416,7 @@
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],
       "arrays": [
-        {"name": "Zxx", "role": "spectrum", "dtypes": ["F32", "F64", "I32", "I64", "C64"], "cast": "C64", "cast_from": ["C128"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 68}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.fft.istft: a of dtype code {dtype} is not a numeric array", "doc": "The one-sided STFT, complex64 (complex128 cast once), (..., freqs, segments); a real array is refused in the door's words (the entry reads the dtype word)."}
+        {"name": "Zxx", "role": "spectrum", "dtypes": ["F32", "F64", "I32", "I64", "C64"], "cast": "C64", "cast_from": ["C128"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 68}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.fft.istft: a of dtype code {dtype} is not a numeric array", "doc": "The one-sided STFT, complex64 (complex128 cast once), (..., freqs, segments); a real array is refused."}
       ],
       "params": [
         {"name": "fs", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.istft: fs must be a real number, got {repr}", "TypeError: mojolearn.signal.istft: fs must be a real number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The sampling frequency."},
@@ -566,7 +566,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "coeffs", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "list": true, "doc": "Python's list [cA_n, cD_n, ..., cD_1]: the RESULT fields coeffs_0 .. coeffs_<level> in that order, float32, each data's shape with its own length along the axis (their count: mojolearn_result_count). Given back in that order as waverec's coeffs, they reconstruct."}
+        {"name": "coeffs", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "list": true, "doc": "The coefficients [cA_n, cD_n, ..., cD_1] as the result fields coeffs_0 .. coeffs_<level> in that order, float32, each the data's shape with its own length along the axis. Given back in that order as waverec's coeffs, they reconstruct."}
       ],
       "conformance": {"refusal": {"param": "level", "kind": "float", "value": 2.0, "text": "TypeError: mojolearn.signal.wavedec: level must be an integer, got 2.0"}}
     },
@@ -579,7 +579,7 @@
       "dims": {}, "entry_result": true,
       "texts": [{"param": "wavelet", "address": 9, "length": {"int": 64}}],
       "arrays": [
-        {"name": "coeffs", "role": "coefficients", "dtypes": ["F32", "F64", "I32", "I64"], "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: Coefficient list too short (minimum 1 arrays required).", "shape": "[...]", "pack": {"address": 0}, "doc": "Python's list [cA_n, cD_n, ..., cD_1]: the ARRAY LIST (the key given once per array, in order; each of any rank, admitted to float32 as the door does): wavedec's coeffs_0 .. coeffs_<level> given back in order."}
+        {"name": "coeffs", "role": "coefficients", "dtypes": ["F32", "F64", "I32", "I64"], "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: Coefficient list too short (minimum 1 arrays required).", "shape": "[...]", "pack": {"address": 0}, "doc": "The coefficient arrays [cA_n, cD_n, ..., cD_1] in order, as wavedec returns them (each of any rank, read as float32)."}
       ],
       "params": [
         {"name": "wavelet", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mojolearn.signal.waverec: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.waverec: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.waverec: wavelet must be a wavelet name (str), got {repr}", "", "TypeError: mojolearn.signal.waverec: wavelet must be a wavelet name (str), got {repr}"], "stage": "construct", "value": "str", "doc": "The wavelet's name."},

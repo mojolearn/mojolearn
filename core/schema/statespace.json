@@ -384,7 +384,7 @@
         {"name": "nobs", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The observations per series."},
         {"name": "smoothed_state", "block": "FAMILY+4", "shape": "[r,o]", "dtype": "F32", "doc": "The smoothed states, (n_series * k_states) x nobs row-major as Python's (k_states, nobs) or (n_series, k_states, nobs): the level, then the trend, then the seasonal states."},
         {"name": "smoothed_state_cov", "block": "FAMILY+5", "shape": "[r,o]", "dtype": "F32", "doc": "Their covariances, (n_series * k_states * k_states) x nobs row-major as Python's (k_states, k_states, nobs) or (n_series, k_states, k_states, nobs)."},
-        {"name": "model", "c_pending": "AttributeError: mojolearn core C API: UnobservedComponentsResults.model is the fitted state itself (the C handle the caller holds); there is no second object to return", "self": true, "shape": "scalar", "dtype": "F64", "doc": "The model that was fitted (in C: the state's own handle)."}
+        {"name": "model", "c_pending": "AttributeError: mojolearn core C API: UnobservedComponentsResults.model is the fitted state itself (the C handle the caller holds); there is no second object to return", "self": true, "shape": "scalar", "dtype": "F64", "doc": "The model that was fitted."}
       ]
     }
   ],

@@ -82,7 +82,7 @@
          "stage": "construct", "value": "str", "doc": "The shard directory."}
       ],
       "outputs": [
-        {"name": "result", "kind": "scalar", "dtype": "I64", "result": true, "doc": "What the seal returns: the count the native seal answers (autograd/batch_source.mojo batch_source_seal)."}
+        {"name": "result", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The count the seal returns."}
       ]
     }
   ]

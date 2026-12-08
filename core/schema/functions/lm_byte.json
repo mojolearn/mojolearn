@@ -20,7 +20,7 @@
          "doc": "Model dimensions (a ByteLanguageModelConfig); None uses the defaults.",
          "note": "The config's state handle (0 for None: the entry answers the default shape's registry). Another family's state is refused in the door's words (training/byte_lm_fn_entry.mojo `_shape_of`)."}
       ],
-      "outputs": [{"name": "registry", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4194304", "count": "result", "doc": "Python's list of dicts as JSON text: [{\"name\": ..., \"shape\": [...], \"offset\": ..., \"size\": ...}, ...] in packing order."}],
+      "outputs": [{"name": "registry", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4194304", "count": "result", "doc": "The layout as JSON text: [{\"name\": ..., \"shape\": [...], \"offset\": ..., \"size\": ...}, ...] in packing order."}],
       "conformance": {"note": "The light cases are capi/tests/function_conformance_lm2b.json: the default shape's registry (the first succeeding case: the core verify's lane, its digest moved by the fault arm lm2b-registry-offset) and the refusal of a value that is no ByteLanguageModelConfig."}
     },
     {
@@ -40,7 +40,7 @@
          "stage": "construct", "value": "estimator|None",
          "doc": "Model dimensions (a LanguageModelConfig); None uses the defaults."}
       ],
-      "outputs": [{"name": "registry", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4194304", "count": "result", "doc": "Python's list of dicts as JSON text, in packing order."}],
+      "outputs": [{"name": "registry", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4194304", "count": "result", "doc": "The layout as JSON text (a list of objects), in packing order."}],
       "conformance": {"verify_none": "The alias of SmallByteLanguageModelTrainer.parameter_registry (C9: the same class): the same entry and operation, whose lane is that function's."}
     }
   ]
