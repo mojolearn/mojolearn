@@ -89,6 +89,7 @@ struct H5adRead(Movable):
     var r: FnResult
     var keys: List[String]
     var kinds: List[String]
+    var trail: List[Int]  # audit-dist: the object headers of the element being read and its ancestors (cycle guard)
 
     def __init__(out self):
         var names: List[String] = [String("keys"), String("kinds")]
@@ -96,6 +97,7 @@ struct H5adRead(Movable):
         self.r = FnResult(names^, dtypes^)
         self.keys = List[String]()
         self.kinds = List[String]()
+        self.trail = List[Int]()
 
     def element(mut self, var key: String, var kind: String):
         self.keys.append(key^)
@@ -165,7 +167,14 @@ def h5ad_element(mut f: H5File, mut out: H5adRead, key: String) raises:
 
 def _element_at(mut f: H5File, mut out: H5adRead, key: String, addr: Int) raises:
     """The element at `key` whose object header is at `addr`: the header parsed once, a group's links listed once,
-    each member reached through them (no path walked again)."""
+    each member reached through them (no path walked again). audit-dist (2026-12-07): a hard link back to a group on
+    the element's own path recursed without end (a stack overflow); it is refused by name (`out.trail` holds the
+    groups whose members are being read). An object reached by two separate paths (two hard links to one dataset)
+    is read under each, as h5py lists it."""
+    for k in range(len(out.trail)):  # small-loop(the element's ancestors: the file's nesting depth)
+        if out.trail[k] == addr:
+            raise Error("ValueError: " + f.path + ": '" + key + "' is a hard link back to a group that holds it (a "
+                + "cycle), which Mojolearn's .h5ad reader does not follow")
     var o = H5Object(addr)
     if key.byte_length() == 0:
         o = h5_root(f)  # the root: a version 0 / 1 superblock's cached symbol table when its header names none
@@ -236,19 +245,23 @@ def _element_at(mut f: H5File, mut out: H5adRead, key: String, addr: Int) raises
                 bytes.append(b[k])
             bytes.append(UInt8(0))
         out.text_field(key + ".columns", bytes^, len(columns))
+        out.trail.append(addr)
         for c in range(len(columns)):  # driver-loop: over the frame's columns (each its own element)
             var path = _child(key, columns[c])
             _element_at(f, out, path, _member(links, columns[c], path))
+        _ = out.trail.pop()
         return
     if enc.byte_length() == 0 or enc == "dict" or enc == "anndata" or enc == "raw":
         if key.byte_length() > 0:
             out.element(key.copy(), String("dict"))
+        out.trail.append(addr)
         for k in range(len(links)):  # driver-loop: over the group's members (each its own element)
             var path = _child(key, links[k].name)
             if links[k].kind != 0:
                 raise Error("NotImplementedError: " + f.path + ": '" + path + "' is a soft or external link, which "
                     + "Mojolearn's .h5ad reader does not follow")
             _element_at(f, out, path, links[k].addr)
+        _ = out.trail.pop()
         return
     raise _refuse(f, key, enc)
 
