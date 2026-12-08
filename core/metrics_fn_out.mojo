@@ -110,19 +110,28 @@ struct FnOut(Movable):
 
     def text(mut self, name: String, value: String):
         """A Python str: a TEXT field of one value."""
-        var bytes = List[UInt8]()
-        var src = value.as_bytes()
-        for k in range(len(src)):  # small-loop(the bytes of one text, once per call)
-            bytes.append(src[k])
-        bytes.append(UInt8(0))
+        # care-classical (2026-12-08): one block of the known size and one copy (was an append per byte, the List
+        # growing as it went; classification_report's text is k rows long)
+        var length = value.byte_length()
+        var bytes = List[UInt8](length=length + 1, fill=UInt8(0))  # the last byte is the NUL
+        if length > 0:
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr())),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(value.unsafe_ptr())),
+                          count=length)
+        _ = value.byte_length()  # read through its address above
         self.text_values(name, bytes^, 1)
 
     def notice(mut self, category: Int, text: String):
         """One warning the Python door raises here (its class, its exact words), in the door's order."""
-        var src = text.as_bytes()
-        for k in range(len(src)):  # small-loop(the bytes of one warning text, a warning only)
-            self.texts.append(src[k])
-        self.texts.append(UInt8(0))
+        # care-classical (2026-12-08): the List grown once to its known size and one copy (was an append per byte)
+        var length = text.byte_length()
+        var at = len(self.texts)
+        self.texts.resize(at + length + 1, UInt8(0))  # the last byte is the NUL
+        if length > 0:
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(self.texts.unsafe_ptr()) + at),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(text.unsafe_ptr())),
+                          count=length)
+        _ = text.byte_length()  # read through its address above
         self.count += 1
         self.categories.append(Int64(category))
 

@@ -2644,10 +2644,19 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
                 _ = len(te32)
                 means[t] = res.means[0]
                 fits.append(len(res.means) * res.n_splits)
-                fit_failed.append(res.fit_failed.copy())
-                score_failed.append(res.score_failed.copy())
+                # care-classical (2026-12-08): the target's result is dropped at the end of this iteration, so its
+                # word lists are MOVED out by a swap with an empty value (were `.copy()` per target and per unit
+                # notice: one heap copy per notice per permutation)
+                var res_fit_failed = List[String]()
+                swap(res_fit_failed, res.fit_failed)
+                fit_failed.append(res_fit_failed^)
+                var res_score_failed = List[String]()
+                swap(res_score_failed, res.score_failed)
+                score_failed.append(res_score_failed^)
                 for i in range(len(res.notices)):  # driver-loop: over this target's units' notices, in unit order
-                    own.append(res.notices[i].copy())
+                    var words = List[Float64]()
+                    swap(words, res.notices[i])
+                    own.append(words^)
         except error:
             # THE DEFERRED TARGET ERROR (docstring): the failing target's entry keeps its notices and gets no
             # fits; its words are the caller's PACK's to raise after every earlier warning.

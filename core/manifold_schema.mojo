@@ -45,7 +45,7 @@ def umap_metric_kwds_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
     """UMAP metric_kwds (module note)."""
     ref p = e.params[at]
     var power = 2.0
-    var given = finals[at].copy()
+    ref given = finals[at]  # read in place (care-classical: was a SchemaValue copy per construction)
     if given.kind != SCHEMA_VALUE_DICT:
         # None (the kind phase refused every other kind in the door's words): p = 2.0, as the door's default
         schema_word_put(words, p.index, power)

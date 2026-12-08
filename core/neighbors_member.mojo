@@ -1305,19 +1305,24 @@ def _fit_indexed(slot: _SlotPtr, call: _CallPtr, estimator: String, rows: Int, c
         slot[].points_addr = Int(slot[].points.unsafe_ptr())
         knn_check_metric_input(estimator, slot[].metric, slot[].points_addr, rows * cols)
     # The targets: words of y's rows (float32 targets or int32 codes).
+    # care-classical (2026-12-08): one regressor output is gathered straight into the slot's own targets (words are
+    # copied, never converted): before, into an int32 temporary, then a second rows-word copy into `targets`, per fold
+    # fit. The fold's row list moves into the slot by swap (`fold_rows` was emptied above), where it was copied.
+    if outputs == 1 and slot[].regressor:
+        slot[].targets = List[Float32](length=max(rows, 1), fill=Float32(0.0))
+        _gather_rows(call[].y.data, call[].y.rows, 1, wide, rows, Int(slot[].targets.unsafe_ptr()), estimator)
+        slot[].targets_addr = Int(slot[].targets.unsafe_ptr())
+        if slot[].fold_base != 0:
+            swap(slot[].fold_rows, wide)  # rows x 8 bytes: the export's gather list
+        _ = len(wide)
+        return
     var gathered = List[Int32](length=max(rows * outputs, 1), fill=Int32(0))
     _gather_rows(call[].y.data, call[].y.rows, outputs, wide, rows, Int(gathered.unsafe_ptr()), estimator)
     if slot[].fold_base != 0:
-        slot[].fold_rows = wide.copy()  # rows x 8 bytes: the export's gather list
+        swap(slot[].fold_rows, wide)  # rows x 8 bytes: the export's gather list
     _ = len(wide)
     if outputs > 1:
         _target_columns(slot, Int(gathered.unsafe_ptr()), rows, outputs)
-        _ = len(gathered)
-    elif slot[].regressor:
-        slot[].targets = List[Float32](length=max(rows, 1), fill=Float32(0.0))
-        unsafe_memcpy(dest=slot[].targets.unsafe_ptr(), src=_F32P(unsafe_from_address=Int(gathered.unsafe_ptr())),
-                      count=rows)
-        slot[].targets_addr = Int(slot[].targets.unsafe_ptr())
         _ = len(gathered)
     else:
         slot[].codes = gathered^
@@ -3023,9 +3028,15 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             ivf_member_search(slot[].ann, entry, held, k, probes, q.data, q.rows, q.cols, call[].dst.data,
                               call[].y.data)
         else:
-            var words = slot[].ann_words.copy()  # ten words, once per search (the slot's `ann` is the mutable one)
-            ann_member_search(slot[].ann, entry, on_device, held, words, q.data, q.rows, q.cols, call[].dst.data,
-                              call[].y.data)
+            # the ten words lent out of the slot by swap for the call and swapped back (the slot's `ann` is the mutable
+            # one); care-classical (2026-12-08): was a `.copy()`, a heap list per search
+            var words = List[Float64]()
+            swap(words, slot[].ann_words)
+            try:
+                ann_member_search(slot[].ann, entry, on_device, held, words, q.data, q.rows, q.cols, call[].dst.data,
+                                  call[].y.data)
+            finally:
+                swap(words, slot[].ann_words)
         slot[].handle = held
         if minted and held != 0:
             slot[].handle_entry = call[].route.third  # the resident index this search prepared

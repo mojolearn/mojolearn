@@ -516,8 +516,10 @@ def meta_admit_encode_outputs(y: MemberMatrix, name: String, mut fit: MetaAdmitF
     # the element size of the DTYPE part (audit-p3-e0b: `y.element_bytes()` read the whole word, so a column-major
     # float32 / int32 y, dtype | 256 as R and Julia hand it, was walked as 8-byte words)
     var bytes = MemberMatrix(0, 1, 1, dtype).element_bytes()
-    var column = List[UInt8](length=max(rows * bytes, 1), fill=UInt8(0))
-    var table = List[Int32](length=max(outputs * rows, 1), fill=Int32(0))
+    # care-classical (2026-12-08): no zero pass: every word of `column` (per output), `table` (each output its block)
+    # and `fit.codes` (the transpose) is written by member_convert before it is read
+    var column = List[UInt8](unsafe_uninit_length=max(rows * bytes, 1))
+    var table = List[Int32](unsafe_uninit_length=max(outputs * rows, 1))
     var first = y.data + y.offset * y.stride * bytes
     for j in range(outputs):  # driver-loop: over the outputs (one copy and one encode each, as the door's)
         var src = first + j * rows * bytes if column_major else first + j * bytes
@@ -531,7 +533,8 @@ def meta_admit_encode_outputs(y: MemberMatrix, name: String, mut fit: MetaAdmitF
         _ = len(one)
     _ = len(column)
     # the outputs x rows table, written column-major as rows x outputs: element (i, j) at codes[i * outputs + j]
-    fit.codes = List[Int32](length=max(rows * outputs, 1), fill=Int32(0))
+    fit.codes = List[Int32](unsafe_uninit_length=max(rows * outputs, 1))
+    fit.codes[0] = Int32(0)  # the placeholder word at zero rows is defined; otherwise member_convert overwrites it
     member_convert(Int(table.unsafe_ptr()), MEMBER_I32, rows, Int(fit.codes.unsafe_ptr()), MEMBER_I32, outputs, rows,
                    True)
     _ = len(table)

@@ -33,10 +33,7 @@ from std.memory import bitcast
 from core.member_abi import MEMBER_F32, MEMBER_F64
 from core.host_finite_scan import host_all_finite_f32
 from core.entry_table import EntryRef, entry_ref_call
-from core.metrics_entry_table import (
-    MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_RMSE, metrics_regression_load_run, metrics_regression_loaded_run,
-    metrics_regression_free_run,
-)
+from core.metrics_entry_table import MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_RMSE
 from core.metrics_reg_entry import (
     metrics_reg_entry_v1, METRICS_REG_ADDRESSES, METRICS_REG_INTS, METRICS_REG_FLOATS, METRICS_REG_FLAG_FORCE_FINITE,
 )
@@ -151,18 +148,15 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
                 _ = entry_ref_call(entry, MR_R2, a3, p, fl)
             res.f64(name, value[0])
         else:
+            # care-classical (2026-12-08): the one-call MR_MSE / MR_MAE / MR_RMSE (the two-phase MR_LOAD /
+            # MR_ON_LOADED / MR_FREE is the Python door's GIL window; a C call holds none: no heap handle, one entry
+            # call instead of three, the same body and copies)
             var table_op = MR_MSE if op == FN_MSE else (MR_MAE if op == FN_MAE else MR_RMSE)
-            var handle = metrics_regression_load_run(entry, table_op, a[FA_TRUE], a[FA_PRED], n)
-            var got = 0.0
-            try:
-                got = metrics_regression_loaded_run(entry, handle, table_op, a[FA_TRUE], a[FA_PRED], n)
-            except error:
-                if handle != 0:
-                    metrics_regression_free_run(entry, handle)
-                raise error^
-            if handle != 0:
-                metrics_regression_free_run(entry, handle)
-            res.f64(name, got)
+            var p: Array[Int, 1] = [n]
+            var fl: Array[Float64, 0] = []
+            var a3: Array[Int, 3] = [a[FA_TRUE], a[FA_PRED], Int(value.unsafe_ptr())]
+            _ = entry_ref_call(entry, table_op, a3, p, fl)
+            res.f64(name, value[0])
         _ = value
         return res.mint()
     # the program route: `_reg_new`'s checks in its words, then the regression entry (unadmitted: every value
