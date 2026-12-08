@@ -4,7 +4,7 @@
 docs/plans/NOT_IN_CORE_2026-12-07.md row 39): the functions of the old `mojolearn.adapters.medimage`
 (bindings/mojolearn/adapters/medimage.py), which read and wrote files through nibabel and pydicom and built the one-hot
 masks with an ops.Session, as ONE core body every language reaches through the generic C function call
-(core/schema/functions/medimage.json; route row core/function_rows_formats.mojo):
+(core/schema/functions/medimage.json; route row core/function_rows_medimage.mojo):
 
   0 read_image  1 read_mask  2 one_hot  3 read_pairs  4 write_nifti  5 write_dicom  6 write_mask
 

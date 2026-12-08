@@ -581,6 +581,16 @@
            {"name": "lengths", "role": "input", "dtypes": ["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], "rank": 1, "optional": true, "note": "Each row's number of real tokens."}
          ],
          "outputs": [{"name": "tokens", "kind": "data", "dtype": "I32", "rank": 1, "doc": "The greedy next token of each row."}]},
+        {"name": "predict_labels", "op": "TRANSFORM", "query": 125, "admit": "sequence/sequential_member.mojo sequential_member_v2", "inputs": [], "python_positional": ["X", "dtype"], "python_pending": true,
+         "doc": "The label map a segmentation model predicts: at every pixel the class of the largest logit, the lowest class on ties. The model is built with input_shape (channels, *spatial) and ends in a convolution whose output keeps the spatial shape (UNet); only the labels leave the device.",
+         "note": "lane core-formats (2026-12-07; docs/plans/NOT_IN_CORE_2026-12-07.md row 39): the old mojolearn.adapters.medimage.predict_labels(model, X, *, device, dtype) was one call of Python's private Sequential._predict_labels (bindings/mojolearn/_x_sequence_model.py:3364; the door's sequential_predict_seg_labels_dtype, bindings/sequential_execution_pack.mojo:930-1025); sequence/sequential_member.mojo `_predict_labels`, its order and words. python_pending: the Python pass offers it as medimage.predict_labels (its `device` names nothing: the labels are computed where the model runs).",
+         "arrays": [
+           {"name": "X", "role": "input", "dtypes": ["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], "rank": [2, 8], "note": "(n_samples, channels, *spatial), as read_image returns them."}
+         ],
+         "params": [
+           {"name": "dtype", "type": "ignored", "default": "float32", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "str", "doc": "The predict's precision: 'float32', 'float16' or 'half' (as under torch.autocast(dtype=torch.float16))."}
+         ],
+         "outputs": [{"name": "labels", "kind": "data", "dtype": "I32", "rank": "any", "doc": "(n_samples, *spatial) int32 labels."}]},
         {"name": "state_dict", "op": "TRANSFORM", "query": 114, "admit": "sequence/sequential_member.mojo sequential_member_v2", "inputs": [],
          "outputs": [{"name": "state", "kind": "data", "dtype": "F32", "rank": "any", "named": true, "doc": "One field per tensor, named '<layer index>.weight' / '.bias' as torch.nn.Sequential names it, in PyTorch's layouts."}],
          "python_result": "dict"},

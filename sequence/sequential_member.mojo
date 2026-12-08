@@ -111,6 +111,7 @@ from core.native_json_value import (
 )
 from autograd.model import (
     FIT_STATE_WORDS, FS_VALID, FS_STEP, FS_OPT, FS_NPARAMS, FS_SEED_LO, FS_SEED_HI, OUT_AUTOCAST_F16, OUT_NEXT_TOKEN,
+    OUT_SEG_ARGMAX,
     STEP_PART_STEP, STEP_PART_GRADS, STEP_PART_APPLY, STEP_PART_EVAL, STEP_PART_SETTLE, STEP_PART_DROP, parse_model,
 )
 from autograd.model_execution import model_counts_native, model_float_words, MODEL_TRAIN_FORWARD_MARK
@@ -163,7 +164,7 @@ from autograd.sequential_describe import (
 from autograd.sequential_admit import (
     SEQ_QUERY_LAYERS_END, SEQ_QUERY_LAYERS, SEQ_QUERY_COMPILE, SEQ_QUERY_ADD, SEQ_UNET_FORM, SEQ_UNET_WORDS,
     SEQ_CHECKPOINT_FORM, SEQ_RESIDUAL, SEQ_BRANCH, SEQ_CONCAT, SEQ_MULTIPLY, SEQ_MHA, SEQ_LM_HEAD, SEQ_MHA_SELF,
-    SEQ_MHA_MEMORY_UNSET, SEQ_LINEAR, SEQ_LAYER_NORM, SEQ_CONV2D, SEQ_CONV1D, seq_query_bare_code,
+    SEQ_MHA_MEMORY_UNSET, SEQ_LINEAR, SEQ_LAYER_NORM, SEQ_CONV2D, SEQ_CONV1D, seq_query_bare_code, SEQ_CONV3D,
 )
 from autograd.sequential_compile_admit import (
     SEQ_COMPILE_WORDS, SEQ_C_LOSS, SEQ_C_REDUCTION, SEQ_C_OPT, SEQ_C_FLAGS, SEQ_C_SCHED, SEQ_C_STEP_SIZE,
@@ -234,6 +235,8 @@ comptime _Q_SLIDING_WINDOW = 121
 comptime _Q_TRAIN_STEP = 122
 comptime _Q_TRAIN_STEPS = 123
 comptime _Q_LOSS_AND_GRADS = 124
+# lane core-formats (2026-12-07): predict_labels (the old mojolearn.adapters.medimage.predict_labels)
+comptime _Q_PREDICT_LABELS = 125
 # the NumPy dtype numbers of the checkpoint's classes_ descriptor (core/cast_in.mojo cast_in_kind's table)
 comptime _NPY_INT8 = 1
 comptime _NPY_UINT8 = 2
@@ -1880,6 +1883,63 @@ def _next_tokens(slot: _SlotP, call: _CallP) raises:
     seq_result_append(call, ResultArray(String("tokens"), MEMBER_I32, 1, rows, 0, out^))
 
 
+def _predict_labels(slot: _SlotP, call: _CallP) raises:
+    """`predict_labels(X, dtype)`: the (n_samples, *spatial) int32 label map of a segmentation model (input_shape
+    (channels, *spatial), a final 1-D, 2-D or 3-D convolution whose output keeps the spatial shape): at every pixel
+    the channel of the largest logit, the lowest channel on ties (lane core-formats; the old
+    mojolearn.adapters.medimage.predict_labels, one call of the door's `sequential_predict_seg_labels_dtype`,
+    bindings/sequential_execution_pack.mojo:930-1025, in its order: dtype, the fitted check, the model's form, X).
+    One native predict with OUT_SEG_ARGMAX (autograd/model.mojo): the logits stay on the executor and only the labels
+    come down. RESULT field `labels`. Once per call; the predict is predict's own."""
+    var dtype = seq_value_text(call, 0, "dtype")
+    var half = False
+    if dtype == "float16" or dtype == "half":
+        half = True
+    elif dtype != "float32":
+        raise Error("ValueError: dtype must be 'float32' or 'float16'; got '" + dtype + "'")
+    if not slot[].has_params:
+        raise Error("ValueError: call fit before predict")
+    var refusal = String("ValueError: predict_labels needs a segmentation model: input_shape (channels, *spatial) and "
+        + "a final convolution whose output keeps the input's spatial shape")
+    var count = len(slot[].desc.layers)
+    if not slot[].ranked or len(slot[].sample) < 2 or count < 1:
+        raise Error(refusal)
+    var code = slot[].desc.layers[count - 1].code
+    if code != SEQ_CONV2D and code != SEQ_CONV1D and code != SEQ_CONV3D:
+        raise Error(refusal)
+    # the final convolution's out_channels (its record's a0) over the pixels of the sample
+    var channels = slot[].desc.layers[count - 1].a0
+    var spatial = List[Int]()
+    var pixels = 1
+    for k in range(1, len(slot[].sample)):  # driver-loop: over the sample's spatial axes (model structure)
+        spatial.append(slot[].sample[k])
+        pixels *= slot[].sample[k]
+    if slot[].n_outputs != channels * pixels:
+        raise Error(refusal)
+    var xa = seq_array(call, 0)
+    var dims = List[Int]()
+    seq_array_dims_into(xa, dims)
+    _sample_check(slot, dims)
+    var x = seq_array_cast_in(xa, "X")
+    if x.cols != slot[].n_features:
+        raise Error("ValueError: X has a different feature count from the fitted model")
+    var rows = x.rows
+    _fitted_program(slot)
+    var out = List[UInt8](length=max(4 * rows * pixels, 4), fill=0)
+    var addresses: List[Int] = [0, Int(slot[].params.unsafe_ptr()), Int(out.unsafe_ptr())]
+    var options: List[Int] = [rows, 4096, OUT_SEG_ARGMAX + (OUT_AUTOCAST_F16 if half else 0)]
+    _resident_words(slot, options, half)
+    var sources: List[CastIn] = [x]
+    var words = List[Int]()
+    model_descriptor_words_into(words, slot[].prog, options, sources)
+    _ = xseq_neural_run_call(_entry(call), MODEL_PREDICT, addresses, words, slot[].prog_scal)
+    _ = slot[].params.unsafe_ptr()
+    var shape: List[Int] = [rows]
+    for k in range(len(spatial)):  # small-loop(the sample's spatial axes)
+        shape.append(spatial[k])
+    seq_result_append(call, seq_result_shaped(String("labels"), MEMBER_I32, shape, out^))
+
+
 # ---------------------------------------------------------------- weights (bindings/sequential_weights_pack.mojo)
 
 
@@ -2882,6 +2942,8 @@ def _admit(slot: _SlotP, call: _CallP) raises:
         _forward_train(slot, call)
     elif query == _Q_NEXT_TOKENS:
         _next_tokens(slot, call)
+    elif query == _Q_PREDICT_LABELS:
+        _predict_labels(slot, call)
     elif query == _Q_STATE_DICT or query == _Q_PARAMETERS or query == _Q_NAMED_PARAMETERS:
         _state_dict(slot, call)
     elif query == _Q_LOAD_STATE_DICT:
