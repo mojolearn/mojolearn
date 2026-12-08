@@ -850,10 +850,12 @@
           "doc": "Accepted for scikit-learn compatibility; the output is always float32."
         },
         {
-          "name": "feature_name_combiner", "type": "ignored", "default": "concat",
-          "kind_texts": ["", "", "", "", ""],
+          "name": "feature_name_combiner", "type": "enum", "default": "concat", "spellings": {"concat": 0},
+          "enum_text": "NotImplementedError: OneHotEncoder names only with feature_name_combiner='concat'",
+          "kind_texts": ["NotImplementedError: OneHotEncoder names only with feature_name_combiner='concat'", "NotImplementedError: OneHotEncoder names only with feature_name_combiner='concat'", "NotImplementedError: OneHotEncoder names only with feature_name_combiner='concat'", "", "NotImplementedError: OneHotEncoder names only with feature_name_combiner='concat'"],
           "stage": "fit", "value": "str",
-          "doc": "Accepted for scikit-learn compatibility."
+          "note": "lane old-python-core r2 F11: origin/main bindings/feature_names_pack.mojo:386-388 `_onehot` refused any value but the str 'concat' (a callable included) with this text; the core names with 'concat' only (core/member_names_rules.mojo `_onehot_names`), so the value is refused at fit, as scikit-learn validates it there. No pack word: one spelling.",
+          "doc": "How output feature names are formed; only 'concat' (`<feature>_<category>`)."
         }
       ],
       "methods": [
