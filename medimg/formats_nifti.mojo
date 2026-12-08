@@ -199,6 +199,16 @@ def mi_swap_ext(path: String, old: String, new: String) -> String:
     return String(path[byte=0:keep]) + new
 
 
+def mi_offset_of(x: Float64) -> Int:
+    """A float vox_offset word (NIfTI-1, Analyze) as the byte offset int(x): NaN or below zero 0, past 2^52 saturated
+    (a converted infinity or huge word is not a defined Int; the caller's size check then refuses it)."""
+    if not (x > 0.0):
+        return 0
+    if x >= 4503599627370496.0:
+        return 1 << 52
+    return Int(x)
+
+
 def mi_unknown(path: String) -> Error:
     """nibabel's ImageFileError for a file no image class takes."""
     return Error("ValueError: Cannot work out file type of \"" + path + "\"")
@@ -281,7 +291,7 @@ def nifti_parse(path: String, var h: List[UInt8], pair: Bool, image_path: String
         f.datatype = mi_i16(h, 70, big)
         for k in range(8):  # small-loop(the eight pixdim words)
             f.pixdim[k] = mi_f32(h, 76 + 4 * k, big)
-        f.offset = Int(mi_f32(h, 108, big))
+        f.offset = mi_offset_of(mi_f32(h, 108, big))
         f.slope = mi_f32(h, 112, big)
         f.inter = mi_f32(h, 116, big)
         f.qform_code = mi_i16(h, 252, big)

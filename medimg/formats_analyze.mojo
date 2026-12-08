@@ -38,7 +38,7 @@ from medimg.formats_io import (
 )
 from medimg.formats_nifti import (
     NiftiFile, NII_UINT8, NII_INT16, NII_INT32, NII_FLOAT32, NII_FLOAT64, nii_type_bytes, nii_type_name, mi_swap_ext,
-    mi_unknown,
+    mi_unknown, mi_offset_of,
 )
 from medimg.formats_orient import mi_zooms
 from core.member_schema_text import schema_repr_text
@@ -84,6 +84,12 @@ def analyze_origin_affine(h: List[UInt8], big: Bool, dims: List[Int]) -> List[Fl
         a[5 * k] = zooms[k]
         a[4 * k + 3] = -o * zooms[k]
     _ = dims
+    if any and inside:
+        # numpy: -(origin - 1) is int16, times the float32 zooms gives float32 (the centre's (dims - 1) / 2.0 is
+        # float64 and keeps the float64 product). The float64 product of an int16 and a float32 is exact, so its
+        # rounding to float32 is numpy's float32 product.
+        for k in range(3):  # small-loop(the three axes)
+            a[4 * k + 3] = Float64(Float32(a[4 * k + 3]))
     return a^
 
 
@@ -153,6 +159,12 @@ def _mat5_matrix(data: List[UInt8], start: Int, end: Int, big: Bool, name: Strin
             nbytes = mi_u32(data, p + 4, big)
             at = p + 8
             next = p + 8 + ((nbytes + 7) // 8) * 8
+        elif nbytes > 4:
+            # MATLAB 5 small data element: at most four bytes packed beside the tag
+            raise Error("ValueError: the .mat file holds a malformed small data element")
+        # every sub-element's bytes inside its matrix (the reads below index the file's bytes unchecked)
+        if at + nbytes > end:
+            raise Error("ValueError: the .mat file's matrix element runs past its end")
         if index == 1:
             var k = 0
             while k + 4 <= nbytes:  # small-loop(the dimensions)
@@ -180,6 +192,8 @@ def _mat5_find(data: List[UInt8], start: Int, end: Int, big: Bool, name: String)
     while p + 8 <= end:  # driver-loop: over the file's top-level data elements (a few variables)
         var mi_type = mi_u32(data, p, big)
         var nbytes = mi_u32(data, p + 4, big)
+        if p + 8 + nbytes > end:
+            raise Error("ValueError: the .mat file's data element runs past the end of the file")
         if mi_type == 15:
             var inner = mi_inflate(_slice(data, p + 8, nbytes), 0, 15, String("the .mat file"))
             var found = _mat5_find(inner, 0, len(inner), big, name)
@@ -188,7 +202,7 @@ def _mat5_find(data: List[UInt8], start: Int, end: Int, big: Bool, name: String)
             p += 8 + nbytes
             continue
         if mi_type == 14:
-            var found = _mat5_matrix(data, p + 8, min(p + 8 + nbytes, end), big, name)
+            var found = _mat5_matrix(data, p + 8, p + 8 + nbytes, big, name)
             if found.found:
                 return found^
         p += 8 + ((nbytes + 7) // 8) * 8
@@ -217,6 +231,11 @@ def _mat4_find(data: List[UInt8], name: String) raises -> _MatVar:
         var cols = mi_i32(data, p + 8, big)
         var imagf = mi_i32(data, p + 12, big)
         var namlen = mi_i32(data, p + 16, big)
+        # the header's sizes from the file checked before use: a negative or oversized one would read past the file
+        # or move `p` backwards (a loop that never ends)
+        if rows < 0 or cols < 0 or namlen < 0 or namlen > len(data) - (p + 20) or (
+                rows > 0 and cols > (len(data) // rows) + 1):
+            raise Error("ValueError: the .mat file holds a malformed MATLAB v4 variable header")
         var var_name = mi_ascii(data, p + 20, namlen)
         var size = 8 if precision == 0 else (4 if precision <= 2 else (2 if precision <= 4 else 1))
         var at = p + 20 + namlen
@@ -302,6 +321,8 @@ def analyze_parse(path: String, var h: List[UInt8], header_path: String, image_p
     """A pair's 348-byte Analyze header `h` (module note, READ) as the one voxel source."""
     var f = NiftiFile()
     f.pair = True
+    if len(h) < 348:  # every word below is read unchecked from the 348 header bytes
+        raise mi_unknown(path)
     var le = mi_i32(h, 0, False)
     var be = mi_i32(h, 0, True)
     if le == 348:
@@ -326,7 +347,7 @@ def analyze_parse(path: String, var h: List[UInt8], header_path: String, image_p
             + "values (Mojolearn reads uint8, int16, int32, float32 and float64 Analyze volumes)")
     for k in range(8):  # small-loop(pixdim)
         f.pixdim[k] = mi_f32(h, 76 + 4 * k, big)
-    f.offset = max(Int(mi_f32(h, 108, big)), 0)
+    f.offset = mi_offset_of(mi_f32(h, 108, big))
     # Spm2AnalyzeHeader.get_slope_inter (SPM99: the slope alone)
     var slope = mi_f32(h, 112, big)
     var inter = mi_f32(h, 116, big)
@@ -357,7 +378,7 @@ def analyze_parse(path: String, var h: List[UInt8], header_path: String, image_p
         raise Error("FileNotFoundError: No such file or no access: '" + image_path + "'")
     f.body = mi_file_unzipped(image_path)
     var need = f.voxel_count() * nii_type_bytes(f.datatype)
-    if f.offset + need > len(f.body):
+    if f.offset > len(f.body) or need > len(f.body) - f.offset:
         raise Error("EOFError: Expected " + String(need) + " bytes, got " + String(max(len(f.body) - f.offset, 0))
             + " bytes from object")
     return f^
