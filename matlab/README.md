@@ -79,6 +79,16 @@ s = mojolearn.metrics.r2_score([1 2 3], [1 2 2.5]);         % a public function:
 - **Indices are the core's: from 0.** Cluster labels, class indices, neighbour indices, row positions, a splitter's
   folds and every position parameter count from 0, exactly as the core returns them and as every other Mojolearn
   language sees them: the same values in every language is the point. Add 1 yourself to index a MATLAB array.
+- **Containers.** Where Python answers a tuple, a list, a dict or a sparse matrix, MATLAB answers a cell row (each item
+  in its Python type: `m.fit_loop_` is `{n_epochs, ms}`), a column cell of cell rows (one record per row), a
+  `containers.Map` (keyed by the values of the attribute Python's dict is keyed by) or a sparse matrix; a function
+  output Python cuts into a list of arrays is a column cell of them. Explicit cross-validation folds are a cell of
+  `{train, test}` index pairs, from 0 (`'cv', {{0:49, 50:99}, {50:99, 0:49}}`). A function argument that Python also
+  takes as a record (`read_smiles`' result) may be a struct of its parts. A date-time parameter reads back as a
+  `datetime`.
+- **In-place state.** A Mamba or Transformer state (`h`, `conv_window`) is copied once into the core's state, which
+  updates it in place; read it back as the attribute (`s.h`). A MATLAB array is never lent: it is copy-on-write and may
+  be shared with other variables.
 - **Errors** are the core's text; the identifier is `mojolearn:<Python class word>` (`mojolearn:ValueError`,
   `mojolearn:TypeError`, `mojolearn:AttributeError`, ...); the core's warnings are MATLAB warnings
   `mojolearn:UserWarning` / `mojolearn:RuntimeWarning` / `mojolearn:UndefinedMetricWarning`.

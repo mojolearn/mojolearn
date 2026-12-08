@@ -481,7 +481,6 @@
 //   KaplanMeierFitter.timeline: no accessor: its Go name Timeline meets the attribute timeline_; read it with Attribute
 //   KaplanMeierFitter.event_table: no accessor: its Go name EventTable meets the attribute event_table_; read it with Attribute
 //   KaplanMeierFitter.label_: no typed accessor for dtype text: read it with Attribute
-//   KaplanMeierFitter.ci_labels_: no typed accessor for dtype text: read it with Attribute
 //   CoxPHFitter.converged_: no typed accessor for dtype BOOL: read it with Attribute
 //   CoxPHFitter.robust_: no typed accessor for dtype BOOL: read it with Attribute
 //   AalenJohansenFitter.timeline: no accessor: its Go name Timeline meets the attribute timeline_; read it with Attribute
@@ -2854,9 +2853,9 @@ func (e *IPWEstimator) Kept() ([]uint8, error) {
 	return attributeVector[uint8](e.base(), "kept_")
 }
 
-// TrimBounds returns the fitted attribute trim_bounds_: The trimming band applied ((0, 1) without trimming).
+// TrimBounds returns the fitted attribute trim_bounds_: The trimming band applied ((0, 1) without trimming). Python's tuple of float64.
 func (e *IPWEstimator) TrimBounds() ([]float64, error) {
-	return attributeVector[float64](e.base(), "trim_bounds_")
+	return attributeItems[float64](e.base(), "trim_bounds_")
 }
 
 var iPWEstimatorInfo = &estimatorInfo{name: "IPWEstimator", fit: iPWEstimatorFitMethod, methods: []*methodInfo{iPWEstimatorFitMethod, iPWEstimatorEstimateAteMethod, iPWEstimatorConfIntMethod}, attributes: []string{"effect_", "stderr_", "pvalue_", "mu1_", "mu0_", "n_kept_", "n_iter_", "propensity_", "weights_", "kept_", "conf_int_", "trim_bounds_"}}
@@ -4253,19 +4252,19 @@ func (e *CNNClassifier) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
 
-// LossCurve returns the fitted attribute loss_curve_: The mean loss of every epoch.
-func (e *CNNClassifier) LossCurve() ([]float32, error) {
-	return attributeVector[float32](e.base(), "loss_curve_")
+// LossCurve returns the fitted attribute loss_curve_: The mean loss of every epoch. Python's list of float64.
+func (e *CNNClassifier) LossCurve() ([]float64, error) {
+	return attributeItems[float64](e.base(), "loss_curve_")
 }
 
-// Losses returns the fitted attribute losses_: The loss of every minibatch of the last fit.
-func (e *CNNClassifier) Losses() ([]float32, error) {
-	return attributeVector[float32](e.base(), "losses_")
+// Losses returns the fitted attribute losses_: The loss of every minibatch of the last fit. Python's list of float64.
+func (e *CNNClassifier) Losses() ([]float64, error) {
+	return attributeItems[float64](e.base(), "losses_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.
-func (e *CNNClassifier) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last. Python's tuple, its items int / float (int64 / float64).
+func (e *CNNClassifier) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // Weights returns the fitted attribute weights: Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values.
@@ -8015,9 +8014,9 @@ func (e *DARTRegressor) InitScore() (float64, error) {
 	return attributeScalar[float64](e.base(), "init_score_")
 }
 
-// TreeWeights returns the fitted attribute tree_weights_: Final weight of each tree after DART normalization.
+// TreeWeights returns the fitted attribute tree_weights_: Final weight of each tree after DART normalization. Python's list of float64.
 func (e *DARTRegressor) TreeWeights() ([]float64, error) {
-	return attributeVector[float64](e.base(), "tree_weights_")
+	return attributeItems[float64](e.base(), "tree_weights_")
 }
 
 var dARTRegressorInfo = &estimatorInfo{name: "DARTRegressor", fit: dARTRegressorFitMethod, methods: []*methodInfo{dARTRegressorFitMethod, dARTRegressorPredictMethod, dARTRegressorScoreMethod}, attributes: []string{"n_features_in_", "init_score_", "tree_weights_"}}
@@ -8277,9 +8276,9 @@ func (e *DARTClassifier) InitScore() ([]float64, error) {
 	return attributeVector[float64](e.base(), "init_score_")
 }
 
-// TreeWeights returns the fitted attribute tree_weights_: Final weight of each tree after DART normalization.
+// TreeWeights returns the fitted attribute tree_weights_: Final weight of each tree after DART normalization. Python's list of float64.
 func (e *DARTClassifier) TreeWeights() ([]float64, error) {
-	return attributeVector[float64](e.base(), "tree_weights_")
+	return attributeItems[float64](e.base(), "tree_weights_")
 }
 
 var dARTClassifierInfo = &estimatorInfo{name: "DARTClassifier", fit: dARTClassifierFitMethod, methods: []*methodInfo{dARTClassifierFitMethod, dARTClassifierPredictMethod, dARTClassifierPredictProbaMethod, dARTClassifierDecisionFunctionMethod, dARTClassifierScoreMethod}, attributes: []string{"n_features_in_", "n_classes_", "classes_", "init_score_", "tree_weights_"}}
@@ -9771,9 +9770,9 @@ func (e *BaggingClassifier) EstimatorsFeatures() ([]int32, error) {
 	return attributeVector[int32](e.base(), "estimators_features_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of members the last fit built and the time in milliseconds its member loop took.
-func (e *BaggingClassifier) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The number of members the last fit built and the time in milliseconds its member loop took. Python's tuple, its items int / float (int64 / float64).
+func (e *BaggingClassifier) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 var baggingClassifierInfo = &estimatorInfo{name: "BaggingClassifier", fit: baggingClassifierFitMethod, methods: []*methodInfo{baggingClassifierFitMethod, baggingClassifierPredictMethod, baggingClassifierPredictProbaMethod, baggingClassifierScoreMethod}, attributes: []string{"classes_", "n_classes_", "n_features_in_", "oob_score_", "oob_decision_function_", "estimators_", "estimators_features_", "fit_loop_"}}
@@ -9971,9 +9970,9 @@ func (e *BaggingRegressor) EstimatorsFeatures() ([]int32, error) {
 	return attributeVector[int32](e.base(), "estimators_features_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of members the last fit built and the time in milliseconds its member loop took.
-func (e *BaggingRegressor) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The number of members the last fit built and the time in milliseconds its member loop took. Python's tuple, its items int / float (int64 / float64).
+func (e *BaggingRegressor) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 var baggingRegressorInfo = &estimatorInfo{name: "BaggingRegressor", fit: baggingRegressorFitMethod, methods: []*methodInfo{baggingRegressorFitMethod, baggingRegressorPredictMethod, baggingRegressorScoreMethod}, attributes: []string{"n_features_in_", "oob_score_", "oob_prediction_", "estimators_", "estimators_features_", "fit_loop_"}}
@@ -10149,19 +10148,19 @@ func (e *AdaBoostClassifier) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// EstimatorWeights returns the fitted attribute estimator_weights_: Weight of each member.
+// EstimatorWeights returns the fitted attribute estimator_weights_: Weight of each member. Python's list of float64.
 func (e *AdaBoostClassifier) EstimatorWeights() ([]float64, error) {
-	return attributeVector[float64](e.base(), "estimator_weights_")
+	return attributeItems[float64](e.base(), "estimator_weights_")
 }
 
-// EstimatorErrors returns the fitted attribute estimator_errors_: Weighted training error of each member.
+// EstimatorErrors returns the fitted attribute estimator_errors_: Weighted training error of each member. Python's list of float64.
 func (e *AdaBoostClassifier) EstimatorErrors() ([]float64, error) {
-	return attributeVector[float64](e.base(), "estimator_errors_")
+	return attributeItems[float64](e.base(), "estimator_errors_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took.
-func (e *AdaBoostClassifier) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took. Python's tuple, its items int / float (int64 / float64).
+func (e *AdaBoostClassifier) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 var adaBoostClassifierInfo = &estimatorInfo{name: "AdaBoostClassifier", fit: adaBoostClassifierFitMethod, methods: []*methodInfo{adaBoostClassifierFitMethod, adaBoostClassifierDecisionFunctionMethod, adaBoostClassifierPredictProbaMethod, adaBoostClassifierPredictMethod, adaBoostClassifierScoreMethod}, attributes: []string{"classes_", "n_classes_", "n_features_in_", "estimator_weights_", "estimator_errors_", "estimators_", "fit_loop_"}}
@@ -10309,19 +10308,19 @@ func (e *AdaBoostRegressor) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// EstimatorWeights returns the fitted attribute estimator_weights_: Weight of each member.
+// EstimatorWeights returns the fitted attribute estimator_weights_: Weight of each member. Python's list of float64.
 func (e *AdaBoostRegressor) EstimatorWeights() ([]float64, error) {
-	return attributeVector[float64](e.base(), "estimator_weights_")
+	return attributeItems[float64](e.base(), "estimator_weights_")
 }
 
-// EstimatorErrors returns the fitted attribute estimator_errors_: Weighted average loss of each member.
+// EstimatorErrors returns the fitted attribute estimator_errors_: Weighted average loss of each member. Python's list of float64.
 func (e *AdaBoostRegressor) EstimatorErrors() ([]float64, error) {
-	return attributeVector[float64](e.base(), "estimator_errors_")
+	return attributeItems[float64](e.base(), "estimator_errors_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took.
-func (e *AdaBoostRegressor) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took. Python's tuple, its items int / float (int64 / float64).
+func (e *AdaBoostRegressor) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 var adaBoostRegressorInfo = &estimatorInfo{name: "AdaBoostRegressor", fit: adaBoostRegressorFitMethod, methods: []*methodInfo{adaBoostRegressorFitMethod, adaBoostRegressorPredictMethod, adaBoostRegressorScoreMethod}, attributes: []string{"n_features_in_", "estimator_weights_", "estimator_errors_", "estimators_", "fit_loop_"}}
@@ -13497,9 +13496,9 @@ func (e *ExtraTreesClassifier) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
-func (e *ExtraTreesClassifier) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple, its items int / float (int64 / float64).
+func (e *ExtraTreesClassifier) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // NClasses returns the fitted attribute n_classes_: Number of classes.
@@ -13771,9 +13770,9 @@ func (e *ExtraTreesRegressor) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
-func (e *ExtraTreesRegressor) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple, its items int / float (int64 / float64).
+func (e *ExtraTreesRegressor) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 var extraTreesRegressorInfo = &estimatorInfo{name: "ExtraTreesRegressor", fit: extraTreesRegressorFitMethod, methods: []*methodInfo{extraTreesRegressorFitMethod, extraTreesRegressorPredictMethod, extraTreesRegressorScoreMethod, extraTreesRegressorApplyMethod, extraTreesRegressorStagedPredictMethod, extraTreesRegressorPredictWithLeavesMethod}, attributes: []string{"n_features_in_", "fit_loop_", "inference_engine_"}}
@@ -17699,9 +17698,9 @@ func (e *RandomForestClassifier) PredictWithLeaves(x Array, opts ...CallOption) 
 	return
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
-func (e *RandomForestClassifier) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple, its items int / float (int64 / float64).
+func (e *RandomForestClassifier) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
@@ -18013,9 +18012,9 @@ func (e *RandomForestRegressor) PredictWithLeaves(x Array, opts ...CallOption) (
 	return
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
-func (e *RandomForestRegressor) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple, its items int / float (int64 / float64).
+func (e *RandomForestRegressor) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
@@ -18662,9 +18661,9 @@ func (e *GradientBoosting) TestLossCurve() ([]float64, error) {
 	return attributeVector[float64](e.base(), "test_loss_curve_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The fit loop's iterations and milliseconds.
-func (e *GradientBoosting) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The fit loop's iterations and milliseconds. Python's tuple, its items int / float (int64 / float64).
+func (e *GradientBoosting) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 var gradientBoostingInfo = &estimatorInfo{name: "GradientBoosting", fit: gradientBoostingFitMethod, methods: []*methodInfo{gradientBoostingFitMethod, gradientBoostingPredictMethod, gradientBoostingPredictProbaMethod, gradientBoostingPredictClassesMethod, gradientBoostingGetTreeLeafCountsMethod, gradientBoostingGetLeafValuesMethod}, attributes: []string{"n_features_in_", "feature_importances_", "bias_", "best_iteration_", "stopped_early_", "learning_rate_", "loss_curve_", "test_loss_curve_", "boosting_type_", "fit_loop_", "model_"}}
@@ -19160,9 +19159,9 @@ func (e *GradientBoostingClassifier) TestLossCurve() ([]float64, error) {
 	return attributeVector[float64](e.base(), "test_loss_curve_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: As on GradientBoosting.
-func (e *GradientBoostingClassifier) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: As on GradientBoosting. Python's tuple, its items int / float (int64 / float64).
+func (e *GradientBoostingClassifier) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 var gradientBoostingClassifierInfo = &estimatorInfo{name: "GradientBoostingClassifier", fit: gradientBoostingClassifierFitMethod, methods: []*methodInfo{gradientBoostingClassifierFitMethod, gradientBoostingClassifierPredictMethod, gradientBoostingClassifierPredictProbaMethod, gradientBoostingClassifierDecisionFunctionMethod, gradientBoostingClassifierScoreMethod}, attributes: []string{"n_features_in_", "n_classes_", "classes_", "feature_importances_", "best_iteration_", "stopped_early_", "learning_rate_", "loss_curve_", "test_loss_curve_", "numeric_mode_", "fit_loop_", "model_"}}
@@ -19630,9 +19629,9 @@ func (e *GradientBoostingRegressor) TestLossCurve() ([]float64, error) {
 	return attributeVector[float64](e.base(), "test_loss_curve_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: As on GradientBoosting.
-func (e *GradientBoostingRegressor) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: As on GradientBoosting. Python's tuple, its items int / float (int64 / float64).
+func (e *GradientBoostingRegressor) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 var gradientBoostingRegressorInfo = &estimatorInfo{name: "GradientBoostingRegressor", fit: gradientBoostingRegressorFitMethod, methods: []*methodInfo{gradientBoostingRegressorFitMethod, gradientBoostingRegressorPredictMethod, gradientBoostingRegressorScoreMethod}, attributes: []string{"n_features_in_", "feature_importances_", "best_iteration_", "stopped_early_", "learning_rate_", "loss_curve_", "test_loss_curve_", "numeric_mode_", "fit_loop_", "model_"}}
@@ -21640,9 +21639,9 @@ func (e *GaussianProcessRegressor) Nb() (int64, error) {
 	return attributeScalar[int64](e.base(), "nb_")
 }
 
-// OptimizerRuns returns the fitted attribute optimizer_runs_: One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run.
-func (e *GaussianProcessRegressor) OptimizerRuns() (*Matrix[float64], error) {
-	return attributeAs[float64](e.base(), "optimizer_runs_")
+// OptimizerRuns returns the fitted attribute optimizer_runs_: One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run. One tuple per row, its items int / int / int / float (int64 / float64).
+func (e *GaussianProcessRegressor) OptimizerRuns() ([][]any, error) {
+	return attributeTupleRows(e.base(), "optimizer_runs_", []string{"int", "int", "int", "float"}, 4)
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during fit.
@@ -22986,14 +22985,14 @@ func (e *PAGA) Fit(x, y Array, opts ...CallOption) error {
 	return err
 }
 
-// Connectivities returns the fitted attribute connectivities_: Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty.
-func (e *PAGA) Connectivities() ([]float32, error) {
-	return attributeVector[float32](e.base(), "connectivities_")
+// Connectivities returns the fitted attribute connectivities_: Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty. Python's CSR record (indptr, indices, data; its shape from n_groups_ x n_groups_), as a *CSR.
+func (e *PAGA) Connectivities() (*CSR, error) {
+	return csrAttribute(e.base(), "connectivities_", [2]string{"n_groups_", "n_groups_"})
 }
 
-// ConnectivitiesTree returns the fitted attribute connectivities_tree_: The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (indptr, indices, data).
-func (e *PAGA) ConnectivitiesTree() ([]float32, error) {
-	return attributeVector[float32](e.base(), "connectivities_tree_")
+// ConnectivitiesTree returns the fitted attribute connectivities_tree_: The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (indptr, indices, data). Python's CSR record (indptr, indices, data; its shape from n_groups_ x n_groups_), as a *CSR.
+func (e *PAGA) ConnectivitiesTree() (*CSR, error) {
+	return csrAttribute(e.base(), "connectivities_tree_", [2]string{"n_groups_", "n_groups_"})
 }
 
 // GroupSizes returns the fitted attribute group_sizes_: Number of nodes in each group.
@@ -23203,9 +23202,9 @@ func (e *PhenoGraph) NIterations() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_iterations_")
 }
 
-// Graph returns the fitted attribute graph_: The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row.
-func (e *PhenoGraph) Graph() ([]float32, error) {
-	return attributeVector[float32](e.base(), "graph_")
+// Graph returns the fitted attribute graph_: The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row. Python's CSR record (indptr, indices, data; its shape from rows x rows), as a *CSR.
+func (e *PhenoGraph) Graph() (*CSR, error) {
+	return csrAttribute(e.base(), "graph_", [2]string{"rows", "rows"})
 }
 
 var phenoGraphInfo = &estimatorInfo{name: "PhenoGraph", fit: phenoGraphFitMethod, methods: []*methodInfo{phenoGraphFitMethod, phenoGraphFitPredictMethod}, attributes: []string{"labels_", "n_communities_", "Q_", "n_iterations_", "graph_"}}
@@ -23876,9 +23875,9 @@ func (e *IsolationForest) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
-func (e *IsolationForest) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple, its items int / float (int64 / float64).
+func (e *IsolationForest) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 var isolationForestInfo = &estimatorInfo{name: "IsolationForest", fit: isolationForestFitMethod, methods: []*methodInfo{isolationForestFitMethod, isolationForestScoreSamplesMethod, isolationForestDecisionFunctionMethod, isolationForestPredictMethod, isolationForestFitPredictMethod}, attributes: []string{"offset_", "max_samples_", "n_features_in_", "fit_loop_"}}
@@ -25077,9 +25076,9 @@ func (e *KMeans) NIter() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of iterations the last fit ran (Lloyd iterations, summed over the `n_init` restarts) and the time in milliseconds its iteration loop took.
-func (e *KMeans) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The number of iterations the last fit ran (Lloyd iterations, summed over the `n_init` restarts) and the time in milliseconds its iteration loop took. Python's tuple, its items int / float (int64 / float64).
+func (e *KMeans) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // SumScale returns the fitted attribute sum_scale_: The fixed-point accumulator scale of the sums chosen for your data.
@@ -32188,9 +32187,9 @@ func (e *MLPRegressor) T() (int64, error) {
 	return attributeScalar[int64](e.base(), "t_")
 }
 
-// LossCurve returns the fitted attribute loss_curve_: Loss of every epoch.
-func (e *MLPRegressor) LossCurve() ([]float32, error) {
-	return attributeVector[float32](e.base(), "loss_curve_")
+// LossCurve returns the fitted attribute loss_curve_: Loss of every epoch. Python's list of float64.
+func (e *MLPRegressor) LossCurve() ([]float64, error) {
+	return attributeItems[float64](e.base(), "loss_curve_")
 }
 
 // Coefs returns the fitted attribute coefs_: Weight matrix of each layer, (n_in, n_out).
@@ -32208,9 +32207,9 @@ func (e *MLPRegressor) NLayers() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_layers_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.
-func (e *MLPRegressor) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last. Python's tuple, its items int / float (int64 / float64).
+func (e *MLPRegressor) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // NOutputs returns the fitted attribute n_outputs_: Number of outputs.
@@ -32472,9 +32471,9 @@ func (e *MLPClassifier) T() (int64, error) {
 	return attributeScalar[int64](e.base(), "t_")
 }
 
-// LossCurve returns the fitted attribute loss_curve_: Loss of every epoch.
-func (e *MLPClassifier) LossCurve() ([]float32, error) {
-	return attributeVector[float32](e.base(), "loss_curve_")
+// LossCurve returns the fitted attribute loss_curve_: Loss of every epoch. Python's list of float64.
+func (e *MLPClassifier) LossCurve() ([]float64, error) {
+	return attributeItems[float64](e.base(), "loss_curve_")
 }
 
 // Coefs returns the fitted attribute coefs_: Weight matrix of each layer, (n_in, n_out).
@@ -32492,9 +32491,9 @@ func (e *MLPClassifier) NLayers() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_layers_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.
-func (e *MLPClassifier) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last. Python's tuple, its items int / float (int64 / float64).
+func (e *MLPClassifier) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // NOutputs returns the fitted attribute n_outputs_: Number of outputs.
@@ -37687,24 +37686,24 @@ func (e *Conv2d) Groups() (float64, error) {
 	return attributeScalar[float64](e.base(), "groups")
 }
 
-// KernelSize returns the fitted attribute kernel_size: The window as a pair (height, width).
+// KernelSize returns the fitted attribute kernel_size: The window as a pair (height, width). Python's tuple of int64.
 func (e *Conv2d) KernelSize() ([]int64, error) {
-	return attributeVector[int64](e.base(), "kernel_size")
+	return attributeItems[int64](e.base(), "kernel_size")
 }
 
-// Stride returns the fitted attribute stride: The step between windows as a pair.
+// Stride returns the fitted attribute stride: The step between windows as a pair. Python's tuple of int64.
 func (e *Conv2d) Stride() ([]int64, error) {
-	return attributeVector[int64](e.base(), "stride")
+	return attributeItems[int64](e.base(), "stride")
 }
 
-// Dilation returns the fitted attribute dilation: The spacing between kernel taps as a pair.
+// Dilation returns the fitted attribute dilation: The spacing between kernel taps as a pair. Python's tuple of int64.
 func (e *Conv2d) Dilation() ([]int64, error) {
-	return attributeVector[int64](e.base(), "dilation")
+	return attributeItems[int64](e.base(), "dilation")
 }
 
-// Padding returns the fitted attribute padding: The padding as a pair (height, width) when given as sizes; 'same' or 'valid' as given.
+// Padding returns the fitted attribute padding: The padding as a pair (height, width) when given as sizes; 'same' or 'valid' as given. Python's tuple of int64.
 func (e *Conv2d) Padding() ([]int64, error) {
-	return attributeVector[int64](e.base(), "padding")
+	return attributeItems[int64](e.base(), "padding")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Features of the rows fit saw.
@@ -38025,24 +38024,24 @@ func (e *Conv1d) Groups() (float64, error) {
 	return attributeScalar[float64](e.base(), "groups")
 }
 
-// KernelSize returns the fitted attribute kernel_size: The window as the pair (1, length).
+// KernelSize returns the fitted attribute kernel_size: The window as the pair (1, length). Python's tuple of int64.
 func (e *Conv1d) KernelSize() ([]int64, error) {
-	return attributeVector[int64](e.base(), "kernel_size")
+	return attributeItems[int64](e.base(), "kernel_size")
 }
 
-// Stride returns the fitted attribute stride: The step between windows as the pair (1, step).
+// Stride returns the fitted attribute stride: The step between windows as the pair (1, step). Python's tuple of int64.
 func (e *Conv1d) Stride() ([]int64, error) {
-	return attributeVector[int64](e.base(), "stride")
+	return attributeItems[int64](e.base(), "stride")
 }
 
-// Dilation returns the fitted attribute dilation: The spacing between kernel taps as the pair (1, spacing).
+// Dilation returns the fitted attribute dilation: The spacing between kernel taps as the pair (1, spacing). Python's tuple of int64.
 func (e *Conv1d) Dilation() ([]int64, error) {
-	return attributeVector[int64](e.base(), "dilation")
+	return attributeItems[int64](e.base(), "dilation")
 }
 
-// Padding returns the fitted attribute padding: The padding as the pair (0, length) when given as sizes; 'same' or 'valid' as given.
+// Padding returns the fitted attribute padding: The padding as the pair (0, length) when given as sizes; 'same' or 'valid' as given. Python's tuple of int64.
 func (e *Conv1d) Padding() ([]int64, error) {
-	return attributeVector[int64](e.base(), "padding")
+	return attributeItems[int64](e.base(), "padding")
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Features of the rows fit saw.
@@ -38214,24 +38213,24 @@ func (e *MaxPool2d) Indices() (*Matrix[int32], error) {
 	return attributeAs[int32](e.base(), "indices_")
 }
 
-// KernelSize returns the fitted attribute kernel_size: The window as a pair (height, width).
+// KernelSize returns the fitted attribute kernel_size: The window as a pair (height, width). Python's tuple of int64.
 func (e *MaxPool2d) KernelSize() ([]int64, error) {
-	return attributeVector[int64](e.base(), "kernel_size")
+	return attributeItems[int64](e.base(), "kernel_size")
 }
 
-// Stride returns the fitted attribute stride: The step between windows as a pair (kernel_size when None was given).
+// Stride returns the fitted attribute stride: The step between windows as a pair (kernel_size when None was given). Python's tuple of int64.
 func (e *MaxPool2d) Stride() ([]int64, error) {
-	return attributeVector[int64](e.base(), "stride")
+	return attributeItems[int64](e.base(), "stride")
 }
 
-// Padding returns the fitted attribute padding: The padding as a pair.
+// Padding returns the fitted attribute padding: The padding as a pair. Python's tuple of int64.
 func (e *MaxPool2d) Padding() ([]int64, error) {
-	return attributeVector[int64](e.base(), "padding")
+	return attributeItems[int64](e.base(), "padding")
 }
 
-// Dilation returns the fitted attribute dilation: The spacing between window taps as a pair.
+// Dilation returns the fitted attribute dilation: The spacing between window taps as a pair. Python's tuple of int64.
 func (e *MaxPool2d) Dilation() ([]int64, error) {
-	return attributeVector[int64](e.base(), "dilation")
+	return attributeItems[int64](e.base(), "dilation")
 }
 
 var maxPool2dInfo = &estimatorInfo{name: "MaxPool2d", fit: maxPool2dFitMethod, methods: []*methodInfo{maxPool2dForwardMethod, maxPool2dBackwardMethod, maxPool2dTransformMethod, maxPool2dFitMethod}, attributes: []string{"indices_", "kernel_size", "stride", "padding", "dilation"}}
@@ -38398,24 +38397,24 @@ func (e *AvgPool2d) Fit(x Array, y Array, opts ...CallOption) (*AvgPool2d, error
 	return e, nil
 }
 
-// KernelSize returns the fitted attribute kernel_size: The window as a pair (height, width).
+// KernelSize returns the fitted attribute kernel_size: The window as a pair (height, width). Python's tuple of int64.
 func (e *AvgPool2d) KernelSize() ([]int64, error) {
-	return attributeVector[int64](e.base(), "kernel_size")
+	return attributeItems[int64](e.base(), "kernel_size")
 }
 
-// Stride returns the fitted attribute stride: The step between windows as a pair (kernel_size when None was given).
+// Stride returns the fitted attribute stride: The step between windows as a pair (kernel_size when None was given). Python's tuple of int64.
 func (e *AvgPool2d) Stride() ([]int64, error) {
-	return attributeVector[int64](e.base(), "stride")
+	return attributeItems[int64](e.base(), "stride")
 }
 
-// Padding returns the fitted attribute padding: The padding as a pair.
+// Padding returns the fitted attribute padding: The padding as a pair. Python's tuple of int64.
 func (e *AvgPool2d) Padding() ([]int64, error) {
-	return attributeVector[int64](e.base(), "padding")
+	return attributeItems[int64](e.base(), "padding")
 }
 
-// Dilation returns the fitted attribute dilation: The spacing between window taps as a pair (1, 1).
+// Dilation returns the fitted attribute dilation: The spacing between window taps as a pair (1, 1). Python's tuple of int64.
 func (e *AvgPool2d) Dilation() ([]int64, error) {
-	return attributeVector[int64](e.base(), "dilation")
+	return attributeItems[int64](e.base(), "dilation")
 }
 
 var avgPool2dInfo = &estimatorInfo{name: "AvgPool2d", fit: avgPool2dFitMethod, methods: []*methodInfo{avgPool2dForwardMethod, avgPool2dBackwardMethod, avgPool2dTransformMethod, avgPool2dFitMethod}, attributes: []string{"kernel_size", "stride", "padding", "dilation"}}
@@ -38577,24 +38576,24 @@ func (e *MaxPool1d) Indices() (*Matrix[int32], error) {
 	return attributeAs[int32](e.base(), "indices_")
 }
 
-// KernelSize returns the fitted attribute kernel_size: The window as the pair (1, length).
+// KernelSize returns the fitted attribute kernel_size: The window as the pair (1, length). Python's tuple of int64.
 func (e *MaxPool1d) KernelSize() ([]int64, error) {
-	return attributeVector[int64](e.base(), "kernel_size")
+	return attributeItems[int64](e.base(), "kernel_size")
 }
 
-// Stride returns the fitted attribute stride: The step between windows as the pair (1, step).
+// Stride returns the fitted attribute stride: The step between windows as the pair (1, step). Python's tuple of int64.
 func (e *MaxPool1d) Stride() ([]int64, error) {
-	return attributeVector[int64](e.base(), "stride")
+	return attributeItems[int64](e.base(), "stride")
 }
 
-// Padding returns the fitted attribute padding: The padding as the pair (0, length).
+// Padding returns the fitted attribute padding: The padding as the pair (0, length). Python's tuple of int64.
 func (e *MaxPool1d) Padding() ([]int64, error) {
-	return attributeVector[int64](e.base(), "padding")
+	return attributeItems[int64](e.base(), "padding")
 }
 
-// Dilation returns the fitted attribute dilation: The spacing between window taps as the pair (1, spacing).
+// Dilation returns the fitted attribute dilation: The spacing between window taps as the pair (1, spacing). Python's tuple of int64.
 func (e *MaxPool1d) Dilation() ([]int64, error) {
-	return attributeVector[int64](e.base(), "dilation")
+	return attributeItems[int64](e.base(), "dilation")
 }
 
 var maxPool1dInfo = &estimatorInfo{name: "MaxPool1d", fit: maxPool1dFitMethod, methods: []*methodInfo{maxPool1dForwardMethod, maxPool1dBackwardMethod, maxPool1dTransformMethod, maxPool1dFitMethod}, attributes: []string{"indices_", "kernel_size", "stride", "padding", "dilation"}}
@@ -38751,24 +38750,24 @@ func (e *AvgPool1d) Fit(x Array, y Array, opts ...CallOption) (*AvgPool1d, error
 	return e, nil
 }
 
-// KernelSize returns the fitted attribute kernel_size: The window as the pair (1, length).
+// KernelSize returns the fitted attribute kernel_size: The window as the pair (1, length). Python's tuple of int64.
 func (e *AvgPool1d) KernelSize() ([]int64, error) {
-	return attributeVector[int64](e.base(), "kernel_size")
+	return attributeItems[int64](e.base(), "kernel_size")
 }
 
-// Stride returns the fitted attribute stride: The step between windows as the pair (1, step).
+// Stride returns the fitted attribute stride: The step between windows as the pair (1, step). Python's tuple of int64.
 func (e *AvgPool1d) Stride() ([]int64, error) {
-	return attributeVector[int64](e.base(), "stride")
+	return attributeItems[int64](e.base(), "stride")
 }
 
-// Padding returns the fitted attribute padding: The padding as the pair (0, length).
+// Padding returns the fitted attribute padding: The padding as the pair (0, length). Python's tuple of int64.
 func (e *AvgPool1d) Padding() ([]int64, error) {
-	return attributeVector[int64](e.base(), "padding")
+	return attributeItems[int64](e.base(), "padding")
 }
 
-// Dilation returns the fitted attribute dilation: The spacing between window taps as a pair (1, 1).
+// Dilation returns the fitted attribute dilation: The spacing between window taps as a pair (1, 1). Python's tuple of int64.
 func (e *AvgPool1d) Dilation() ([]int64, error) {
-	return attributeVector[int64](e.base(), "dilation")
+	return attributeItems[int64](e.base(), "dilation")
 }
 
 var avgPool1dInfo = &estimatorInfo{name: "AvgPool1d", fit: avgPool1dFitMethod, methods: []*methodInfo{avgPool1dForwardMethod, avgPool1dBackwardMethod, avgPool1dTransformMethod, avgPool1dFitMethod}, attributes: []string{"kernel_size", "stride", "padding", "dilation"}}
@@ -48725,9 +48724,9 @@ func (e *Sequential) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The epochs the last fit ran and the milliseconds of its epoch loop.
-func (e *Sequential) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The epochs the last fit ran and the milliseconds of its epoch loop. Python's tuple, its items int / float (int64 / float64).
+func (e *Sequential) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // NIter returns the fitted attribute n_iter_: Number of epochs run.
@@ -48977,15 +48976,15 @@ func SessionStateIds(v bool) CallOption {
 
 var sessionShapeMethod = &methodInfo{name: "shape", op: opPredict, fitOutput: 0, query: 23, takesY: false, noX: true, result: false}
 
-// Shape runs the Python method shape (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SessionShapeH; it returns shape (data).
-func (e *Session) Shape(h int64, opts ...CallOption) (Array, error) {
+// Shape runs the Python method shape (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SessionShapeH; it returns shape as []int64.
+func (e *Session) Shape(h int64, opts ...CallOption) ([]int64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
 	r, err := e.base().callAdmit(sessionShapeMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{SessionShapeH(h)}, opts...))
 	if err != nil {
 		return nil, err
 	}
 	if o, ok := r.Outputs.Get("shape"); ok {
-		return o.Array, nil
+		return vectorOf[int64](o.Array)
 	}
 	return nil, nil
 }
@@ -52769,15 +52768,15 @@ func SessionParamGroupOptimizerClipGradValueNone() CallOption {
 
 var sessionLearningRatesMethod = &methodInfo{name: "learning_rates", op: opPredict, fitOutput: 0, query: 1191, takesY: false, noX: true, result: false}
 
-// LearningRates runs the Python method learning_rates (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SessionLearningRatesOptimizer; it returns learning_rates (data).
-func (e *Session) LearningRates(optimizer int64, opts ...CallOption) (Array, error) {
+// LearningRates runs the Python method learning_rates (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SessionLearningRatesOptimizer; it returns learning_rates as []float64.
+func (e *Session) LearningRates(optimizer int64, opts ...CallOption) ([]float64, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
 	r, err := e.base().callAdmit(sessionLearningRatesMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{SessionLearningRatesOptimizer(optimizer)}, opts...))
 	if err != nil {
 		return nil, err
 	}
 	if o, ok := r.Outputs.Get("learning_rates"); ok {
-		return o.Array, nil
+		return vectorOf[float64](o.Array)
 	}
 	return nil, nil
 }
@@ -62755,9 +62754,9 @@ func (e *MultiLabelBinarizer) Clone() (*MultiLabelBinarizer, error) {
 	return &MultiLabelBinarizer{m}, nil
 }
 
-// MultiLabelBinarizerClasses sets classes: Class labels in the order of the output columns; None uses the sorted union of all labels in fit. Default: None.
-func MultiLabelBinarizerClasses(v *Matrix[float64]) Option {
-	return With("classes", MatrixValue(v))
+// MultiLabelBinarizerClasses sets classes (give Integers, Texts or VectorValue: kept as given, ints exact): Class labels in the order of the output columns; None uses the sorted union of all labels in fit. Default: None.
+func MultiLabelBinarizerClasses(v Value) Option {
+	return With("classes", v)
 }
 
 // MultiLabelBinarizerClassesNone sets classes to None.
@@ -63941,9 +63940,9 @@ func (e *MinMaxScaler) Min() ([]float32, error) {
 	return attributeVector[float32](e.base(), "min_")
 }
 
-// FeatureRange returns the fitted attribute feature_range_: `feature_range` as rounded to float32.
+// FeatureRange returns the fitted attribute feature_range_: `feature_range` as rounded to float32. Python's tuple of float64.
 func (e *MinMaxScaler) FeatureRange() ([]float64, error) {
-	return attributeVector[float64](e.base(), "feature_range_")
+	return attributeItems[float64](e.base(), "feature_range_")
 }
 
 var minMaxScalerInfo = &estimatorInfo{name: "MinMaxScaler", fit: minMaxScalerFitMethod, methods: []*methodInfo{minMaxScalerFitMethod, minMaxScalerTransformMethod, minMaxScalerFitTransformMethod, minMaxScalerInverseTransformMethod, minMaxScalerPartialFitMethod, minMaxScalerGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "n_samples_seen_", "data_min_", "data_max_", "data_range_", "scale_", "min_", "clip_", "feature_range_", "numeric_mode_"}}
@@ -65826,9 +65825,9 @@ func (e *LSTMRegressor) Params() ([]float32, error) {
 	return attributeVector[float32](e.base(), "params_")
 }
 
-// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step.
-func (e *LSTMRegressor) LossCurve() ([]float32, error) {
-	return attributeVector[float32](e.base(), "loss_curve_")
+// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step. Python's list of float64.
+func (e *LSTMRegressor) LossCurve() ([]float64, error) {
+	return attributeItems[float64](e.base(), "loss_curve_")
 }
 
 // ValidationLoss returns the fitted attribute validation_loss_: With validation, the validation loss after every epoch.
@@ -65841,9 +65840,9 @@ func (e *LSTMRegressor) BestEpoch() (int64, error) {
 	return attributeScalar[int64](e.base(), "best_epoch_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
-func (e *LSTMRegressor) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. Python's tuple, its items int / float (int64 / float64).
+func (e *LSTMRegressor) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // NOutputs returns the fitted attribute n_outputs_: Number of head outputs.
@@ -66291,9 +66290,9 @@ func (e *LSTMClassifier) Params() ([]float32, error) {
 	return attributeVector[float32](e.base(), "params_")
 }
 
-// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step.
-func (e *LSTMClassifier) LossCurve() ([]float32, error) {
-	return attributeVector[float32](e.base(), "loss_curve_")
+// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step. Python's list of float64.
+func (e *LSTMClassifier) LossCurve() ([]float64, error) {
+	return attributeItems[float64](e.base(), "loss_curve_")
 }
 
 // ValidationLoss returns the fitted attribute validation_loss_: With validation, the validation loss after every epoch.
@@ -66306,9 +66305,9 @@ func (e *LSTMClassifier) BestEpoch() (int64, error) {
 	return attributeScalar[int64](e.base(), "best_epoch_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
-func (e *LSTMClassifier) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. Python's tuple, its items int / float (int64 / float64).
+func (e *LSTMClassifier) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // NOutputs returns the fitted attribute n_outputs_: Number of head outputs.
@@ -66714,9 +66713,9 @@ func (e *GRURegressor) Params() ([]float32, error) {
 	return attributeVector[float32](e.base(), "params_")
 }
 
-// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step.
-func (e *GRURegressor) LossCurve() ([]float32, error) {
-	return attributeVector[float32](e.base(), "loss_curve_")
+// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step. Python's list of float64.
+func (e *GRURegressor) LossCurve() ([]float64, error) {
+	return attributeItems[float64](e.base(), "loss_curve_")
 }
 
 // ValidationLoss returns the fitted attribute validation_loss_: With validation, the validation loss after every epoch.
@@ -66729,9 +66728,9 @@ func (e *GRURegressor) BestEpoch() (int64, error) {
 	return attributeScalar[int64](e.base(), "best_epoch_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
-func (e *GRURegressor) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. Python's tuple, its items int / float (int64 / float64).
+func (e *GRURegressor) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // NOutputs returns the fitted attribute n_outputs_: Number of head outputs.
@@ -67179,9 +67178,9 @@ func (e *GRUClassifier) Params() ([]float32, error) {
 	return attributeVector[float32](e.base(), "params_")
 }
 
-// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step.
-func (e *GRUClassifier) LossCurve() ([]float32, error) {
-	return attributeVector[float32](e.base(), "loss_curve_")
+// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step. Python's list of float64.
+func (e *GRUClassifier) LossCurve() ([]float64, error) {
+	return attributeItems[float64](e.base(), "loss_curve_")
 }
 
 // ValidationLoss returns the fitted attribute validation_loss_: With validation, the validation loss after every epoch.
@@ -67194,9 +67193,9 @@ func (e *GRUClassifier) BestEpoch() (int64, error) {
 	return attributeScalar[int64](e.base(), "best_epoch_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
-func (e *GRUClassifier) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. Python's tuple, its items int / float (int64 / float64).
+func (e *GRUClassifier) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // NOutputs returns the fitted attribute n_outputs_: Number of head outputs.
@@ -67602,9 +67601,9 @@ func (e *RNNRegressor) Params() ([]float32, error) {
 	return attributeVector[float32](e.base(), "params_")
 }
 
-// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step.
-func (e *RNNRegressor) LossCurve() ([]float32, error) {
-	return attributeVector[float32](e.base(), "loss_curve_")
+// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step. Python's list of float64.
+func (e *RNNRegressor) LossCurve() ([]float64, error) {
+	return attributeItems[float64](e.base(), "loss_curve_")
 }
 
 // ValidationLoss returns the fitted attribute validation_loss_: With validation, the validation loss after every epoch.
@@ -67617,9 +67616,9 @@ func (e *RNNRegressor) BestEpoch() (int64, error) {
 	return attributeScalar[int64](e.base(), "best_epoch_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
-func (e *RNNRegressor) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. Python's tuple, its items int / float (int64 / float64).
+func (e *RNNRegressor) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // NOutputs returns the fitted attribute n_outputs_: Number of head outputs.
@@ -68067,9 +68066,9 @@ func (e *RNNClassifier) Params() ([]float32, error) {
 	return attributeVector[float32](e.base(), "params_")
 }
 
-// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step.
-func (e *RNNClassifier) LossCurve() ([]float32, error) {
-	return attributeVector[float32](e.base(), "loss_curve_")
+// LossCurve returns the fitted attribute loss_curve_: Training loss at every optimizer step. Python's list of float64.
+func (e *RNNClassifier) LossCurve() ([]float64, error) {
+	return attributeItems[float64](e.base(), "loss_curve_")
 }
 
 // ValidationLoss returns the fitted attribute validation_loss_: With validation, the validation loss after every epoch.
@@ -68082,9 +68081,9 @@ func (e *RNNClassifier) BestEpoch() (int64, error) {
 	return attributeScalar[int64](e.base(), "best_epoch_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
-func (e *RNNClassifier) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. Python's tuple, its items int / float (int64 / float64).
+func (e *RNNClassifier) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // NOutputs returns the fitted attribute n_outputs_: Number of head outputs.
@@ -68349,9 +68348,9 @@ func (e *SGDClassifier) T() (float64, error) {
 	return attributeScalar[float64](e.base(), "t_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds.
-func (e *SGDClassifier) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds. Python's tuple, its items int / float (int64 / float64).
+func (e *SGDClassifier) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
@@ -68583,9 +68582,9 @@ func (e *SGDRegressor) T() (float64, error) {
 	return attributeScalar[float64](e.base(), "t_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds.
-func (e *SGDRegressor) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds. Python's tuple, its items int / float (int64 / float64).
+func (e *SGDRegressor) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
@@ -68814,9 +68813,9 @@ func (e *Perceptron) T() (float64, error) {
 	return attributeScalar[float64](e.base(), "t_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds.
-func (e *Perceptron) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds. Python's tuple, its items int / float (int64 / float64).
+func (e *Perceptron) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
@@ -69040,9 +69039,9 @@ func (e *PassiveAggressiveClassifier) T() (float64, error) {
 	return attributeScalar[float64](e.base(), "t_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds.
-func (e *PassiveAggressiveClassifier) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds. Python's tuple, its items int / float (int64 / float64).
+func (e *PassiveAggressiveClassifier) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // Classes returns the fitted attribute classes_: The sorted class labels. Its dtype is the labels' the fit took (Labels for a fit on text).
@@ -69249,9 +69248,9 @@ func (e *PassiveAggressiveRegressor) T() (float64, error) {
 	return attributeScalar[float64](e.base(), "t_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds.
-func (e *PassiveAggressiveRegressor) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds. Python's tuple, its items int / float (int64 / float64).
+func (e *PassiveAggressiveRegressor) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
@@ -69448,9 +69447,9 @@ func (e *SGDOneClassSVM) T() (float64, error) {
 	return attributeScalar[float64](e.base(), "t_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds.
-func (e *SGDOneClassSVM) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The epochs run and the fit loop's milliseconds. Python's tuple, its items int / float (int64 / float64).
+func (e *SGDOneClassSVM) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: The number of features seen in `fit`.
@@ -73050,6 +73049,11 @@ func (e *KaplanMeierFitter) NSamples() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_samples_")
 }
 
+// CiLabels returns the fitted attribute ci_labels_: The ci_labels passed to fit. Python's tuple of texts.
+func (e *KaplanMeierFitter) CiLabels() ([]string, error) {
+	return attributeTexts(e.base(), "ci_labels_")
+}
+
 var kaplanMeierFitterInfo = &estimatorInfo{name: "KaplanMeierFitter", fit: kaplanMeierFitterFitMethod, methods: []*methodInfo{kaplanMeierFitterFitMethod, kaplanMeierFitterFitRightCensoringMethod, kaplanMeierFitterPredictMethod, kaplanMeierFitterSurvivalFunctionAtTimesMethod, kaplanMeierFitterCumulativeDensityAtTimesMethod, kaplanMeierFitterPercentileMethod, kaplanMeierFitterAtRiskCountsMethod}, attributes: []string{"timeline_", "timeline", "survival_function_", "cumulative_density_", "variance_", "confidence_interval_", "confidence_interval_survival_function_", "confidence_interval_cumulative_density_", "event_table_", "event_table", "median_confidence_interval_", "median_survival_time_", "alpha_", "n_samples_", "label_", "ci_labels_"}}
 
 // CoxPHFitter is Cox proportional hazards regression (lifelines' CoxPHFitter): Newton-Raphson on the standardized covariates, Breslow's baseline.
@@ -74166,9 +74170,17 @@ func (e *CauseSpecificCoxFitter) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// Fitters returns the fitted attribute fitters_: Cause -> its fitted Cox model. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
-func (e *CauseSpecificCoxFitter) Fitters() ([]Estimator, error) {
-	return e.base().TypedEstimators("fitters_")
+// Fitters returns the fitted attribute fitters_: Cause -> its fitted Cox model. Python's dict keyed by causes_.
+func (e *CauseSpecificCoxFitter) Fitters() (map[int64]Estimator, error) {
+	keys, err := attributeItems[int64](e.base(), "causes_")
+	if err != nil {
+		return nil, err
+	}
+	values, err := e.base().TypedEstimators("fitters_")
+	if err != nil {
+		return nil, err
+	}
+	return dictOf(keys, values)
 }
 
 var causeSpecificCoxFitterInfo = &estimatorInfo{name: "CauseSpecificCoxFitter", fit: causeSpecificCoxFitterFitMethod, methods: []*methodInfo{causeSpecificCoxFitterFitMethod, causeSpecificCoxFitterPredictCumulativeIncidenceMethod}, attributes: []string{"causes_", "params_", "standard_errors_", "n_samples_", "n_features_in_", "fitters_"}}
@@ -75683,9 +75695,9 @@ func (e *DecisionTreeClassifier) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
-func (e *DecisionTreeClassifier) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple, its items int / float (int64 / float64).
+func (e *DecisionTreeClassifier) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // FeatureImportances returns the fitted attribute feature_importances_: Impurity importances (a DecisionTree's fit does not compute them).
@@ -75942,9 +75954,9 @@ func (e *DecisionTreeRegressor) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
-func (e *DecisionTreeRegressor) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple, its items int / float (int64 / float64).
+func (e *DecisionTreeRegressor) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // FeatureImportances returns the fitted attribute feature_importances_: Impurity importances (a DecisionTree's fit does not compute them).
@@ -76501,9 +76513,9 @@ func (e *TSNE) NIter() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last.
-func (e *TSNE) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last. Python's tuple, its items int / float (int64 / float64).
+func (e *TSNE) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
@@ -76763,9 +76775,9 @@ func (e *MiniBatchKMeans) NIter() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took.
-func (e *MiniBatchKMeans) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took. Python's tuple, its items int / float (int64 / float64).
+func (e *MiniBatchKMeans) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen in `fit`.
@@ -78024,9 +78036,9 @@ func (e *Harmony) ClusterCenters() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "cluster_centers_")
 }
 
-// Objective returns the fitted attribute objective_: Objective after the initialization and after each round.
+// Objective returns the fitted attribute objective_: Objective after the initialization and after each round. Python's list of float64.
 func (e *Harmony) Objective() ([]float64, error) {
-	return attributeVector[float64](e.base(), "objective_")
+	return attributeItems[float64](e.base(), "objective_")
 }
 
 // NIter returns the fitted attribute n_iter_: Number of rounds run.
@@ -79020,9 +79032,9 @@ func (e *NMF) ReconstructionErr() (float64, error) {
 	return attributeScalar[float64](e.base(), "reconstruction_err_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took.
-func (e *NMF) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took. Python's tuple, its items int / float (int64 / float64).
+func (e *NMF) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
@@ -79598,9 +79610,9 @@ func (e *FastICA) NIter() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took.
-func (e *FastICA) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took. Python's tuple, its items int / float (int64 / float64).
+func (e *FastICA) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
@@ -79835,9 +79847,9 @@ func (e *FactorAnalysis) Loglike() ([]float64, error) {
 	return attributeVector[float64](e.base(), "loglike_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took.
-func (e *FactorAnalysis) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took. Python's tuple, its items int / float (int64 / float64).
+func (e *FactorAnalysis) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen during `fit`.
@@ -82614,9 +82626,9 @@ func (e *AlternatingLeastSquares) TrainingLoss() ([]float64, error) {
 	return attributeVector[float64](e.base(), "training_loss_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took.
-func (e *AlternatingLeastSquares) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took. Python's tuple, its items int / float (int64 / float64).
+func (e *AlternatingLeastSquares) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 var alternatingLeastSquaresInfo = &estimatorInfo{name: "AlternatingLeastSquares", fit: alternatingLeastSquaresFitMethod, methods: []*methodInfo{alternatingLeastSquaresFitMethod, alternatingLeastSquaresRecommendMethod, alternatingLeastSquaresSimilarItemsMethod}, attributes: []string{"user_factors", "user_factors_", "item_factors", "item_factors_", "training_loss_", "fit_loop_"}}
@@ -83789,9 +83801,9 @@ func (e *Lars) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// Active returns the fitted attribute active_: The active features, in the order the path took them.
-func (e *Lars) Active() ([]int32, error) {
-	return attributeVector[int32](e.base(), "active_")
+// Active returns the fitted attribute active_: The active features, in the order the path took them. Python's list of int64.
+func (e *Lars) Active() ([]int64, error) {
+	return attributeItems[int64](e.base(), "active_")
 }
 
 var larsInfo = &estimatorInfo{name: "Lars", fit: larsFitMethod, methods: []*methodInfo{larsFitMethod, larsPredictMethod, larsScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "alpha_", "n_features_in_", "active_"}}
@@ -83973,9 +83985,9 @@ func (e *LassoLars) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// Active returns the fitted attribute active_: The active features, in the order the path took them.
-func (e *LassoLars) Active() ([]int32, error) {
-	return attributeVector[int32](e.base(), "active_")
+// Active returns the fitted attribute active_: The active features, in the order the path took them. Python's list of int64.
+func (e *LassoLars) Active() ([]int64, error) {
+	return attributeItems[int64](e.base(), "active_")
 }
 
 var lassoLarsInfo = &estimatorInfo{name: "LassoLars", fit: lassoLarsFitMethod, methods: []*methodInfo{lassoLarsFitMethod, lassoLarsPredictMethod, lassoLarsScoreMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "alpha_", "n_features_in_", "active_"}}
@@ -85137,9 +85149,9 @@ func (e *LogisticRegressionCV) Scores() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "scores_")
 }
 
-// Cs returns the fitted attribute Cs_: The grid of C values searched.
+// Cs returns the fitted attribute Cs_: The grid of C values searched. Python's list of float64.
 func (e *LogisticRegressionCV) Cs() ([]float64, error) {
-	return attributeVector[float64](e.base(), "Cs_")
+	return attributeItems[float64](e.base(), "Cs_")
 }
 
 var logisticRegressionCVInfo = &estimatorInfo{name: "LogisticRegressionCV", fit: logisticRegressionCVFitMethod, methods: []*methodInfo{logisticRegressionCVFitMethod, logisticRegressionCVDecisionFunctionMethod, logisticRegressionCVPredictMethod, logisticRegressionCVPredictProbaMethod, logisticRegressionCVScoreMethod}, attributes: []string{"coef_", "intercept_", "C_", "n_iter_", "classes_", "n_features_in_", "scores_", "Cs_"}}
@@ -86630,9 +86642,9 @@ func (e *LabelPropagation) NIter() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The iterations run and the propagation loop's milliseconds.
-func (e *LabelPropagation) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The iterations run and the propagation loop's milliseconds. Python's tuple, its items int / float (int64 / float64).
+func (e *LabelPropagation) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.
@@ -86801,9 +86813,9 @@ func (e *LabelSpreading) NIter() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_iter_")
 }
 
-// FitLoop returns the fitted attribute fit_loop_: The iterations run and the propagation loop's milliseconds.
-func (e *LabelSpreading) FitLoop() ([]float64, error) {
-	return attributeVector[float64](e.base(), "fit_loop_")
+// FitLoop returns the fitted attribute fit_loop_: The iterations run and the propagation loop's milliseconds. Python's tuple, its items int / float (int64 / float64).
+func (e *LabelSpreading) FitLoop() ([]any, error) {
+	return attributeTuple(e.base(), "fit_loop_", []string{"int", "float"})
 }
 
 // NFeaturesIn returns the fitted attribute n_features_in_: Number of features seen at `fit`.

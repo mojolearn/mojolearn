@@ -1475,7 +1475,8 @@ def bestLoss_ (m : MLPRegressor) : IO Value := Runtime.attr m.model "best_loss_"
 def t_ (m : MLPRegressor) : IO Value := Runtime.attr m.model "t_" 0
 
 /-- Loss of every epoch. (Python's `loss_curve_`, shape [i].) -/
-def lossCurve_ (m : MLPRegressor) : IO Value := Runtime.attr m.model "loss_curve_" 0
+def lossCurve_ (m : MLPRegressor) : IO Value := do
+  return Runtime.contain "list" #["float"] false (← Runtime.attr m.model "loss_curve_" 0)
 
 /-- Weight matrix of each layer, (n_in, n_out). (Python's `coefs_`, shape [a,b].) -/
 def coefs_ (m : MLPRegressor) : IO Value := Runtime.attr m.model "coefs_" 0
@@ -1490,7 +1491,8 @@ def nLayers_ (m : MLPRegressor) : IO Value := Runtime.attr m.model "n_layers_" 0
 def outActivation_ (m : MLPRegressor) : IO Value := Runtime.attr m.model "out_activation_" 0
 
 /-- The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : MLPRegressor) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : MLPRegressor) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- Number of outputs. (Python's `n_outputs_`, shape scalar.) -/
 def nOutputs_ (m : MLPRegressor) : IO Value := Runtime.attr m.model "n_outputs_" 0
@@ -1639,7 +1641,8 @@ def bestLoss_ (m : MLPClassifier) : IO Value := Runtime.attr m.model "best_loss_
 def t_ (m : MLPClassifier) : IO Value := Runtime.attr m.model "t_" 0
 
 /-- Loss of every epoch. (Python's `loss_curve_`, shape [i].) -/
-def lossCurve_ (m : MLPClassifier) : IO Value := Runtime.attr m.model "loss_curve_" 0
+def lossCurve_ (m : MLPClassifier) : IO Value := do
+  return Runtime.contain "list" #["float"] false (← Runtime.attr m.model "loss_curve_" 0)
 
 /-- Weight matrix of each layer, (n_in, n_out). (Python's `coefs_`, shape [a,b].) -/
 def coefs_ (m : MLPClassifier) : IO Value := Runtime.attr m.model "coefs_" 0
@@ -1654,7 +1657,8 @@ def nLayers_ (m : MLPClassifier) : IO Value := Runtime.attr m.model "n_layers_" 
 def outActivation_ (m : MLPClassifier) : IO Value := Runtime.attr m.model "out_activation_" 0
 
 /-- The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : MLPClassifier) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : MLPClassifier) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- Number of outputs. (Python's `n_outputs_`, shape scalar.) -/
 def nOutputs_ (m : MLPClassifier) : IO Value := Runtime.attr m.model "n_outputs_" 0

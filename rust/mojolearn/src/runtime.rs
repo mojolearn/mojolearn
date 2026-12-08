@@ -1315,6 +1315,87 @@ pub enum Value {
     /// A dict of text keys and values of any kind (ABI 14, MOJOLEARN_VALUE_TREE: one dict of a param_grid, a settings
     /// dict), in this order: sent as ONE nested value.
     Map(Vec<(String, Value)>),
+    /// EXPLICIT FOLDS (ABI 15, MOJOLEARN_VALUE_FOLD_PAIRS; lane forms-a): a `cv` given as (train, test) row pairs, held
+    /// as THE FOLDS WORDS the header lays out (made once by [`Value::fold_pairs`]). The core makes its splitter of them.
+    FoldPairs(Vec<i64>),
+    /// A float32 array (ABI 15, lane forms-a: an NN block's state piece), row-major (`cols` 0: a vector), DESCRIBED to
+    /// the core over the shared buffer (MOJOLEARN_VALUE_STRIDED, no conversion). Given to a construction or set_params
+    /// it is LENT for the state's life (the core keeps a view of a dense one of >= 64 elements and reads and writes the
+    /// state in place): the estimator holds this [`SharedF32`] (its params), so the buffer stays alive and unmoved;
+    /// the caller keeps a clone to read the state between calls ([`SharedF32::to_vec`]). Made by [`Value::float32`].
+    Float32 {
+        /// The elements, row-major (shared with the caller and the core).
+        data: SharedF32,
+        /// Its columns (0: a vector).
+        cols: usize,
+    },
+}
+
+/// A float32 buffer SHARED WITH THE CORE (ABI 15, lane forms-a; header MOJOLEARN_VALUE_LENT: "an owned Vec / Arc in
+/// Rust"): allocated once, never moved or resized, kept alive by every holder (the caller's clones, the estimator it
+/// was lent to, every state cloned from that one). The core may write it in place during a call of the estimator it
+/// was lent to, so its elements are interior-mutable (`UnsafeCell`); read them between such calls.
+#[derive(Clone)]
+pub struct SharedF32(Arc<SharedF32Buf>);
+
+struct SharedF32Buf(Box<[std::cell::UnsafeCell<f32>]>);
+
+// SAFETY: the elements are written only by the core during a call of the one estimator the buffer was lent to, which
+// is used from one thread at a time (header "THREADS"); this crate reads them only through `to_vec` / `get`, which the
+// caller makes between such calls (the same rule as any buffer the C library borrows).
+unsafe impl Send for SharedF32Buf {}
+// SAFETY: as Send above.
+unsafe impl Sync for SharedF32Buf {}
+
+impl SharedF32 {
+    /// A shared buffer holding `data` (moved in, no copy of its elements beyond the one allocation).
+    pub fn new(data: Vec<f32>) -> SharedF32 {
+        SharedF32(Arc::new(SharedF32Buf(data.into_iter().map(std::cell::UnsafeCell::new).collect())))
+    }
+
+    /// The number of elements.
+    pub fn len(&self) -> usize {
+        self.0 .0.len()
+    }
+
+    /// True when it holds none.
+    pub fn is_empty(&self) -> bool {
+        self.0 .0.is_empty()
+    }
+
+    /// Element `i` as it is now (read between calls of the estimator it was lent to).
+    pub fn get(&self, i: usize) -> Option<f32> {
+        // SAFETY: no call of the core runs on this buffer while the caller reads it (the type's rule)
+        self.0 .0.get(i).map(|c| unsafe { *c.get() })
+    }
+
+    /// The elements as they are now (one copy; read between calls of the estimator it was lent to).
+    pub fn to_vec(&self) -> Vec<f32> {
+        // SAFETY: as `get`
+        self.0 .0.iter().map(|c| unsafe { *c.get() }).collect()
+    }
+
+    /// The address the core reads and writes (the first element; NULL when empty).
+    fn as_ptr(&self) -> *const f32 {
+        if self.0 .0.is_empty() {
+            ptr::null()
+        } else {
+            self.0 .0.as_ptr().cast::<f32>()
+        }
+    }
+}
+
+impl fmt::Debug for SharedF32 {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "SharedF32({} elements at {:p})", self.len(), self.as_ptr())
+    }
+}
+
+impl PartialEq for SharedF32 {
+    /// The same buffer (one allocation shared), never an element comparison.
+    fn eq(&self, other: &SharedF32) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
 }
 
 /// A nested value laid out as the core reads a TREE value (capi/mojolearn_core.h MOJOLEARN_VALUE_TREE): pre-order nodes,
@@ -1429,6 +1510,68 @@ impl Value {
             names: Some(items.iter().map(|(n, _)| (*n).to_owned()).collect()),
             items: items.iter().map(|(_, e)| e.clone()).collect(),
         }
+    }
+
+    /// EXPLICIT FOLDS (ABI 15, MOJOLEARN_VALUE_FOLD_PAIRS; scikit-learn's list of (train, test) index pairs given as
+    /// `cv`: TargetEncoder's, cross_validate's, a search's): THE FOLDS WORDS [P, the P train counts, the P test counts,
+    /// every train side, every test side], laid out once here. The core checks them in scikit-learn's words.
+    pub fn fold_pairs(pairs: &[(&[i64], &[i64])]) -> Value {
+        let total = 1 + 2 * pairs.len() + pairs.iter().map(|(a, b)| a.len() + b.len()).sum::<usize>();
+        let mut words = Vec::with_capacity(total);
+        // a slice's length is at most isize::MAX: `as i64` is exact
+        words.push(pairs.len() as i64);
+        words.extend(pairs.iter().map(|(train, _)| train.len() as i64));
+        words.extend(pairs.iter().map(|(_, test)| test.len() as i64));
+        for (train, _) in pairs {
+            words.extend_from_slice(train);
+        }
+        for (_, test) in pairs {
+            words.extend_from_slice(test);
+        }
+        Value::FoldPairs(words)
+    }
+
+    /// A float32 array value over a SHARED buffer (`cols` 0: a vector; refused when `cols` does not divide its length).
+    /// Lent on a construction (the NN blocks' in-place state): see [`Value::Float32`].
+    pub fn float32(data: SharedF32, cols: usize) -> Result<Value> {
+        if cols > 0 && data.len() % cols != 0 {
+            return Err(Error::adapter("ValueError", format!("{} float32 elements are not rows of {cols} columns", data.len())));
+        }
+        Ok(Value::Float32 { data, cols })
+    }
+}
+
+/// The `mojolearn_strided` of a [`Value::Float32`]: rank 2 row-major (byte strides 4 x cols, 4), or rank 1 for a vector.
+fn f32_descriptor(data: &SharedF32, cols: usize) -> sys::mojolearn_strided {
+    // a buffer's length is at most isize::MAX: `as i64` is exact
+    let (rank, e0, e1, s0, s1) = if cols == 0 {
+        (1, data.len() as i64, 0, 4, 0)
+    } else {
+        (2, (data.len() / cols) as i64, cols as i64, 4 * cols as i64, 4)
+    };
+    sys::mojolearn_strided {
+        data: data.as_ptr().cast::<c_void>(),
+        dtype: sys::MOJOLEARN_DTYPE_F32,
+        rank,
+        unit: -1,
+        flags: 0,
+        count: 0,
+        extent0: e0,
+        extent1: e1,
+        extent2: 0,
+        extent3: 0,
+        extent4: 0,
+        extent5: 0,
+        extent6: 0,
+        extent7: 0,
+        stride0: s0,
+        stride1: s1,
+        stride2: 0,
+        stride3: 0,
+        stride4: 0,
+        stride5: 0,
+        stride6: 0,
+        stride7: 0,
     }
 }
 
@@ -1663,6 +1806,8 @@ struct Packed<'v> {
     owned_f64: Vec<Vec<f64>>,
     owned_i64: Vec<Vec<i64>>,
     owned_bytes: Vec<Vec<u8>>,
+    /// lane forms-a: the strided descriptors of float32 values (boxed: each address stays put while the pack grows)
+    owned_desc: Vec<Box<sys::mojolearn_strided>>,
     /// The use locks of the nested states these values pass (held for the call that reads them: [`lock_states`]).
     nested: Vec<&'v StateLock>,
     /// A construction's or set_params' values (ABI 11, decision (q)): MOJOLEARN_VALUE_LENT is or-ed into the kind of
@@ -1714,6 +1859,7 @@ impl<'v> Packed<'v> {
             owned_f64: Vec::new(),
             owned_i64: Vec::new(),
             owned_bytes: Vec::new(),
+            owned_desc: Vec::new(),
             nested: Vec::new(),
             lend: false,
             always: false,
@@ -1887,6 +2033,25 @@ impl<'v> Packed<'v> {
                 self.owned_f64.push(nums);
                 self.owned_bytes.push(texts);
                 self.row(sys::MOJOLEARN_VALUE_TREE, 0.0, count, t, n, w);
+            }
+            Value::FoldPairs(words) => {
+                // ABI 15 (lane forms-a): integers[i] the W folds words at tuples[i] (int64 through the double slot, as
+                // INTEGERS), borrowed for the call (the core copies them once)
+                let p = or_null(words).cast::<f64>();
+                self.row(sys::MOJOLEARN_VALUE_FOLD_PAIRS, 0.0, words.len() as i64, none, p, ptr::null());
+            }
+            Value::Float32 { data, cols } => {
+                // ABI 15 (lane forms-a): tuples[i] one mojolearn_strided over the shared float32 buffer
+                // (ARRAY | STRIDED), LENT in a lending pack from LENT_MIN_ELEMENTS (or a "lent" param at any size): the
+                // estimator keeps the value (its params) for the state's life
+                let mut kind = sys::MOJOLEARN_VALUE_ARRAY | sys::MOJOLEARN_VALUE_STRIDED;
+                if self.lend && (data.len() >= LENT_MIN_ELEMENTS || (self.always && !data.is_empty())) {
+                    kind |= sys::MOJOLEARN_VALUE_LENT;
+                }
+                let desc = Box::new(f32_descriptor(data, *cols));
+                let d = ptr::addr_of!(*desc).cast::<f64>();
+                self.owned_desc.push(desc);
+                self.row(kind, *cols as f64, data.len() as i64, none, d, ptr::null());
             }
         }
         Ok(())
@@ -2147,6 +2312,9 @@ pub enum ParamValue {
     },
     /// A list of texts (ABI 10, MOJOLEARN_VALUE_TEXTS).
     Texts(Vec<String>),
+    /// Datetimes (ABI 11, MOJOLEARN_VALUE_DATETIMES; ProphetForecaster's `changepoints`), their nanoseconds since 1970
+    /// as the core converts them (ABI 15, lane forms-a: mojolearn_estimator_get_param_times).
+    DateTimes(DateTimes),
     /// A value of a kind this crate does not name (its `MOJOLEARN_VALUE_*` word and element count).
     Other {
         /// Its `MOJOLEARN_VALUE_*` kind.
@@ -3726,8 +3894,8 @@ impl Estimator {
         })
     }
 
-    /// The RUN-TIME SHAPE of attribute `attribute` of this state (mojolearn_estimator_attribute_shape, ABI 10): its
-    /// extents, rank 0 .. 3. An attribute whose rank a setting decides (GaussianMixture's `covariances_` by
+    /// The RUN-TIME SHAPE of attribute `attribute` of this state (mojolearn_estimator_attribute_shape_n, ABI 15): its
+    /// extents, rank 0 .. 8. An attribute whose rank a setting decides (GaussianMixture's `covariances_` by
     /// `covariance_type`) answers the state's own.
     pub fn attribute_shape(&self, attribute: &str) -> Result<Vec<usize>> {
         let key = c_string(attribute, "an attribute name")?;
@@ -3735,17 +3903,20 @@ impl Estimator {
     }
 
     fn attr_shape(&self, attribute: &CStr) -> Result<Vec<usize>> {
-        let (mut rank, mut extents) = (0i64, [0i64; 3]);
+        // ABI 15 (lane forms-a): the full shape, up to MOJOLEARN_SHAPE_MAX extents (Conv2d weight_ is rank 4; the
+        // three-extent entry answered its first three only)
+        let (mut rank, mut extents) = (0i64, [0i64; sys::MOJOLEARN_SHAPE_MAX as usize]);
         let state = self.state;
         let rc = self.locked(&[], || {
-            // SAFETY: NUL-terminated names; rank a live local and extents 3 writable words (header: "extents[0 .. 2]";
-            // NULL RULES: "estimator, attribute, rank, extents may NOT be NULL").
+            // SAFETY: NUL-terminated names; rank a live local and extents MOJOLEARN_SHAPE_MAX writable words, the
+            // capacity passed beside them (header: "a capacity below the rank is refused").
             unsafe {
-                sys::mojolearn_estimator_attribute_shape(self.name.as_ptr(), state, attribute.as_ptr(), &mut rank, extents.as_mut_ptr())
+                sys::mojolearn_estimator_attribute_shape_n(self.name.as_ptr(), state, attribute.as_ptr(), &mut rank,
+                                                           extents.as_mut_ptr(), sys::MOJOLEARN_SHAPE_MAX)
             }
         });
-        check("estimator_attribute_shape", rc)?;
-        let rank = whole(rank, "an attribute's rank")?.min(3);
+        check("estimator_attribute_shape_n", rc)?;
+        let rank = whole(rank, "an attribute's rank")?.min(extents.len());
         extents.iter().take(rank).map(|&e| whole(e, "an attribute's extent")).collect()
     }
 
@@ -3927,8 +4098,37 @@ impl Estimator {
             | sys::MOJOLEARN_VALUE_ESTIMATOR_LIST
             | sys::MOJOLEARN_VALUE_INTEGERS
             | sys::MOJOLEARN_VALUE_TEXTS => self.param_items(&k, kind, number)?,
+            // ABI 15 (lane forms-a): the core converts a datetimes value into this crate's tick (nanoseconds)
+            sys::MOJOLEARN_VALUE_DATETIMES => ParamValue::DateTimes(self.param_times(&k)?),
             other => ParamValue::Other { kind: other, count: integer },
         })
+    }
+
+    /// A DATETIMES parameter's elements as int64 nanoseconds since 1970 (mojolearn_estimator_get_param_times, ABI 15:
+    /// unit ns (10), the core converts; NaT stays i64::MIN): one call for the count, one for the ticks.
+    fn param_times(&self, key: &CStr) -> Result<DateTimes> {
+        const UNIT_NS: i64 = 10; // the mojolearn_strided unit word of nanoseconds
+        let state = self.state;
+        let mut count = 0i64;
+        let rc = self.locked(&[], || {
+            // SAFETY: NUL-terminated key; ticks NULL with cap 0 asks the count ("ticks may be NULL to ask it"); count a
+            // live local, written first.
+            unsafe { sys::mojolearn_estimator_get_param_times(state, key.as_ptr(), UNIT_NS, 1, 0, ptr::null_mut(), 0, &mut count) }
+        });
+        check("estimator_get_param_times", rc)?;
+        let mut ticks = zeroed::<i64>(whole(count, "a datetimes value's count")?, "a datetimes value")?;
+        if !ticks.is_empty() {
+            let cap = word(ticks.len(), "the ticks' capacity")?;
+            let rc = self.locked(&[], || {
+                // SAFETY: ticks holds `cap` writable int64 words and ticks_cap says so (a short buffer is refused before
+                // anything is written).
+                unsafe {
+                    sys::mojolearn_estimator_get_param_times(state, key.as_ptr(), UNIT_NS, 1, 0, ticks.as_mut_ptr(), cap, ptr::null_mut())
+                }
+            });
+            check("estimator_get_param_times", rc)?;
+        }
+        Ok(DateTimes::from_nanoseconds(ticks))
     }
 
     /// The elements of a get_param value of several (mojolearn_estimator_get_param_items, ABI 10): one call for the
@@ -4530,6 +4730,11 @@ impl DateTimes {
         self.ns.len()
     }
 
+    /// The time points as int64 nanoseconds since the Unix epoch (lane forms-a: a datetimes parameter read back).
+    pub fn nanoseconds(&self) -> &[i64] {
+        &self.ns
+    }
+
     /// True when there are none.
     pub fn is_empty(&self) -> bool {
         self.ns.is_empty()
@@ -4737,6 +4942,13 @@ pub enum FunctionOutput {
     /// One field per key (adapters4, genfix4 G4-1: the manifest's "fields_by_key", read_h5ad's elements): every
     /// RESULT field no other output names, each named by its key and in its own dtype and rank, in the RESULT's order.
     Fields(Outputs),
+    /// lane forms-a (plan "split_by"): a flat output cut into its per-item arrays by its lengths output (scorecard's
+    /// splits, CSI's edges); the lengths output is then not among the outputs.
+    Parts(Vec<NdArray>),
+    /// lane forms-a (plan.container_of "tuple" / "list"): Python's tuple or list of the output's items in their types.
+    Items(Vec<Item>),
+    /// lane forms-a (plan.container_of "rows"): one tuple per row (model_selection's fold_sizes pairs).
+    Rows(Vec<Vec<Item>>),
 }
 
 /// The outputs of a function call, or of a method whose outputs are a RESULT, by name, in their order (an output that
@@ -4807,6 +5019,30 @@ impl Outputs {
     pub fn scalar(&self, name: &str) -> Option<f64> {
         match self.get(name) {
             Some(FunctionOutput::Scalar(v)) => Some(*v),
+            _ => None,
+        }
+    }
+
+    /// Output `name` as its per-item arrays (lane forms-a: a flat output cut by its lengths).
+    pub fn parts(&self, name: &str) -> Option<&[NdArray]> {
+        match self.get(name) {
+            Some(FunctionOutput::Parts(p)) => Some(p),
+            _ => None,
+        }
+    }
+
+    /// Output `name` as Python's tuple / list of items (lane forms-a).
+    pub fn items(&self, name: &str) -> Option<&[Item]> {
+        match self.get(name) {
+            Some(FunctionOutput::Items(v)) => Some(v),
+            _ => None,
+        }
+    }
+
+    /// Output `name` as one tuple per row (lane forms-a).
+    pub fn rows(&self, name: &str) -> Option<&[Vec<Item>]> {
+        match self.get(name) {
+            Some(FunctionOutput::Rows(v)) => Some(v),
             _ => None,
         }
     }
@@ -4894,13 +5130,15 @@ pub(crate) struct FunctionCell {
     /// adapters4 (wire6 W6-6): (output, input) of an output allocated in its input's dtype when that is float64
     /// (matmul's product; generated from the manifest's "dtype_follows")
     follows: &'static [(&'static CStr, &'static CStr)],
+    /// lane forms-a (plan.container_of): the outputs presented in a container or cut by their lengths (generated)
+    forms: &'static [OutputForm],
     meta: OnceLock<Result<FunctionMeta>>,
 }
 
 impl FunctionCell {
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) const fn new(path: &'static CStr) -> Self {
-        FunctionCell { path, by_key: &[], follows: &[], meta: OnceLock::new() }
+        FunctionCell { path, by_key: &[], follows: &[], forms: &[], meta: OnceLock::new() }
     }
 
     /// A function with outputs of one RESULT field per key (adapters4, genfix4 G4-1: read_h5ad's elements) or outputs
@@ -4908,7 +5146,16 @@ impl FunctionCell {
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such an output
     pub(crate) const fn shaped(path: &'static CStr, by_key: &'static [&'static CStr],
                                follows: &'static [(&'static CStr, &'static CStr)]) -> Self {
-        FunctionCell { path, by_key, follows, meta: OnceLock::new() }
+        FunctionCell { path, by_key, follows, forms: &[], meta: OnceLock::new() }
+    }
+
+    /// lane forms-a: a function with outputs in a container or cut by their lengths (plan.container_of), and the
+    /// shaped forms above.
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such an output
+    pub(crate) const fn formed(path: &'static CStr, by_key: &'static [&'static CStr],
+                               follows: &'static [(&'static CStr, &'static CStr)],
+                               forms: &'static [OutputForm]) -> Self {
+        FunctionCell { path, by_key, follows, forms, meta: OnceLock::new() }
     }
 
     fn get(&self) -> Result<&FunctionMeta> {
@@ -5393,6 +5640,10 @@ impl<'a> FunctionCall<'a> {
         }
         // ABI 11: a function's WARNINGS are on its RESULT (mojolearn_result_notice); no RESULT, none kept
         let warnings = if result.0 != 0 { read_notices(result.0)? } else { Vec::new() };
+        if !cell.forms.is_empty() {
+            // lane forms-a (plan.container_of): containers and splits, once per call
+            apply_forms(&mut items, cell.forms)?;
+        }
         Ok(Outputs { items, warnings })
     }
 }
@@ -5635,6 +5886,326 @@ pub fn ragged_bytes<B: AsRef<[u8]>>(items: &[B]) -> (Vec<u8>, Vec<i64>) {
         lengths.push(it.as_ref().len() as i64);
     }
     (bytes, lengths)
+}
+
+// ---- the wave-4 forms (lane forms-a, 2026-12-08) -------------------------------------------------------------------
+//
+// Each form is decided ONCE in the plan layer (tools/ops/adapter_templates/plan.py) and rendered here from the same
+// plan entries the Python, Julia and R runtimes read: a CONTAINER (plan.container_of: a Vec of the item type, a tuple of
+// mixed items, one per row, a Vec of (key, value) pairs by keys_from, a CSR record, a flat output cut by its lengths
+// output), the FOLDS value ([`Value::fold_pairs`]), the lent float32 view ([`SharedF32`]), the ABI 15 reads
+// (get_param_times, attribute_shape_n: in place above) and THE RECORD SENT AS ITS PARTS ([`record_part`]). Element by
+// element in the stated type, nothing computed. Cost: one pass over the elements of one read (per accessor call, as
+// Python's per read); a split copies the flat output once into its items (Rust owns each).
+
+/// One item of a tuple a container answers (plan.container_of's item types: an int, a float, a bool).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Item {
+    /// An int (exact for the counts the core answers).
+    Int(i64),
+    /// A float.
+    Float(f64),
+    /// A bool.
+    Bool(bool),
+}
+
+fn item_of(v: f64, word: &str) -> Item {
+    match word {
+        "int" => Item::Int(v as i64),
+        "bool" => Item::Bool(v != 0.0),
+        _ => Item::Float(v),
+    }
+}
+
+impl ArrayData {
+    /// Its elements as f64, one pass (None for bytes).
+    fn reals(&self) -> Option<Vec<f64>> {
+        match self {
+            ArrayData::F32(v) => Some(v.iter().map(|&x| f64::from(x)).collect()),
+            ArrayData::F64(v) => Some(v.clone()),
+            ArrayData::I32(v) => Some(v.iter().map(|&x| f64::from(x)).collect()),
+            ArrayData::I64(v) => Some(v.iter().map(|&x| x as f64).collect()),
+            ArrayData::U8(_) => None,
+        }
+    }
+
+    /// Its elements as i64, one pass (None for bytes).
+    fn wholes(&self) -> Option<Vec<i64>> {
+        match self {
+            ArrayData::F32(v) => Some(v.iter().map(|&x| x as i64).collect()),
+            ArrayData::F64(v) => Some(v.iter().map(|&x| x as i64).collect()),
+            ArrayData::I32(v) => Some(v.iter().map(|&x| i64::from(x)).collect()),
+            ArrayData::I64(v) => Some(v.clone()),
+            ArrayData::U8(_) => None,
+        }
+    }
+}
+
+/// A tuple read of exactly N items (plan.container_of "tuple" of mixed items: fit_loop_ is (iterations, loss)).
+#[allow(dead_code)] // a target of the GENERATED wrappers (as tuple_rows, rows_of, dict_of, output_reals / _wholes)
+pub(crate) fn tuple_of<const N: usize>(v: Vec<f64>, what: &str) -> Result<[f64; N]> {
+    <[f64; N]>::try_from(v).map_err(|v| {
+        Error::adapter("RuntimeError", format!("mojolearn core answered {} items for the {N}-tuple {what}", v.len()))
+    })
+}
+
+/// A read of one N-tuple per row (optimizer_runs_: (iterations, evaluations, stop, lml) per run).
+#[allow(dead_code)]
+pub(crate) fn tuple_rows<const N: usize>(v: Vec<f64>, what: &str) -> Result<Vec<[f64; N]>> {
+    if N == 0 || v.len() % N != 0 {
+        return Err(Error::adapter("RuntimeError", format!("mojolearn core answered {} items for rows of {N} ({what})", v.len())));
+    }
+    Ok(v.chunks_exact(N).map(|c| <[f64; N]>::try_from(c).unwrap_or([0.0; N])).collect())
+}
+
+/// A read as one Vec per row: `width` items each when given, else the matrix's columns, a vector's items in pairs
+/// (model_selection's fold_sizes, n_train and n_test per fold, as Python's reshape(-1, 2)).
+#[allow(dead_code)]
+pub(crate) fn rows_of<T: Element>(m: Matrix<T>, width: usize) -> Vec<Vec<T>> {
+    let w = if width > 0 {
+        width
+    } else if m.rows > 1 && m.cols > 1 {
+        m.cols
+    } else {
+        2
+    };
+    m.data.chunks_exact(w).map(<[T]>::to_vec).collect()
+}
+
+/// Python's dict(zip(keys, values)) as Rust's ordered pairs (plan "dict", "keys_from": CauseSpecificCoxFitter.fitters_
+/// by causes_): the two reads, one value per key.
+#[allow(dead_code)]
+pub(crate) fn dict_of<K, V>(keys: Vec<K>, values: Vec<V>) -> Result<Vec<(K, V)>> {
+    if keys.len() != values.len() {
+        return Err(Error::adapter("RuntimeError", format!("a dict of {} keys and {} values", keys.len(), values.len())));
+    }
+    Ok(keys.into_iter().zip(values).collect())
+}
+
+/// Output `name` of an admit method's outputs as f64 / i64 items (a data output in a container: Session.shape).
+#[allow(dead_code)]
+pub(crate) fn output_reals(outputs: &Outputs, name: &str) -> Result<Vec<f64>> {
+    match outputs.array(name) {
+        Some(a) => a.data.reals().ok_or_else(|| Error::adapter("TypeError", format!("{name} is not numbers"))),
+        None => Ok(Vec::new()),
+    }
+}
+
+/// See [`output_reals`].
+#[allow(dead_code)]
+pub(crate) fn output_wholes(outputs: &Outputs, name: &str) -> Result<Vec<i64>> {
+    match outputs.array(name) {
+        Some(a) => a.data.wholes().ok_or_else(|| Error::adapter("TypeError", format!("{name} is not numbers"))),
+        None => Ok(Vec::new()),
+    }
+}
+
+impl Estimator {
+    /// A fitted graph as a CSR record (plan "csr": the core's (indptr, indices, data) list attribute; its shape read
+    /// from the named attributes, `c"rows"` the row count indptr gives; PAGA's connectivities_). `indptr` / `indices`
+    /// are always given here.
+    #[allow(dead_code)] // a target of the GENERATED wrappers
+    pub(crate) fn attribute_csr(&self, attribute: &CStr, shape: [&CStr; 2]) -> Result<SparseOutput> {
+        let items = self.attribute_list(attribute)?;
+        let [indptr, indices, data] = <[Matrix<f64>; 3]>::try_from(items).map_err(|items| {
+            Error::adapter("RuntimeError", format!("{} is a list of {} items, not (indptr, indices, data)",
+                                                   attribute.to_string_lossy(), items.len()))
+        })?;
+        let indptr: Vec<i64> = indptr.data.iter().map(|&v| v as i64).collect();
+        let indices: Vec<i64> = indices.data.iter().map(|&v| v as i64).collect();
+        let mut dims = [0usize; 2];
+        for (slot, src) in dims.iter_mut().zip(shape) {
+            *slot = if src == c"rows" {
+                indptr.len().saturating_sub(1)
+            } else {
+                whole(self.attribute_i64(src)?, "a graph's extent")?
+            };
+        }
+        Ok(SparseOutput { rows: dims[0], cols: dims[1], indptr: Some(indptr), indices: Some(indices), data: data.data,
+                          warnings: Vec::new() })
+    }
+}
+
+/// One function output's presented form (generated from plan.container_of): a container of its items, or (`by`
+/// non-empty) cut into per-item arrays by the lengths output named so (less `minus` each), which then leaves the
+/// outputs.
+#[derive(Debug)]
+pub(crate) struct OutputForm {
+    pub(crate) name: &'static str,
+    pub(crate) items: &'static [&'static str],
+    pub(crate) rows: bool,
+    pub(crate) width: usize,
+    pub(crate) by: &'static str,
+    pub(crate) minus: usize,
+}
+
+fn cut<T: Clone>(v: &[T], lengths: &[i64], minus: usize) -> Result<Vec<Vec<T>>> {
+    let mut out = Vec::with_capacity(lengths.len());
+    let mut at = 0usize;
+    for &n in lengths {
+        let k = usize::try_from(n).ok().and_then(|n| n.checked_sub(minus));
+        let part = k.and_then(|k| v.get(at..at + k));
+        let Some(part) = part else {
+            return Err(Error::adapter("RuntimeError", format!("an output of {} elements cut by lengths {lengths:?}", v.len())));
+        };
+        at += part.len();
+        out.push(part.to_vec());
+    }
+    Ok(out)
+}
+
+/// A flat output cut into its per-item arrays by its lengths (plan "split_by": scorecard's splits, CSI's edges).
+fn split_by(flat: &NdArray, lengths: &NdArray, minus: usize) -> Result<Vec<NdArray>> {
+    let ns = lengths.data.wholes().unwrap_or_default();
+    let vec_of = |len: usize, data: ArrayData| NdArray { shape: vec![len], data, dtype: flat.dtype };
+    Ok(match &flat.data {
+        ArrayData::F32(v) => cut(v, &ns, minus)?.into_iter().map(|p| vec_of(p.len(), ArrayData::F32(p))).collect(),
+        ArrayData::F64(v) => cut(v, &ns, minus)?.into_iter().map(|p| vec_of(p.len(), ArrayData::F64(p))).collect(),
+        ArrayData::I32(v) => cut(v, &ns, minus)?.into_iter().map(|p| vec_of(p.len(), ArrayData::I32(p))).collect(),
+        ArrayData::I64(v) => cut(v, &ns, minus)?.into_iter().map(|p| vec_of(p.len(), ArrayData::I64(p))).collect(),
+        ArrayData::U8(_) => return Err(Error::adapter("TypeError", "a byte output cannot be split")),
+    })
+}
+
+/// The function's outputs in their forms (once per call, after they are read): a container's items
+/// ([`FunctionOutput::Items`] / [`FunctionOutput::Rows`]), a split's parts ([`FunctionOutput::Parts`]; its lengths
+/// output then leaves the outputs).
+fn apply_forms(items: &mut Vec<(String, FunctionOutput)>, forms: &[OutputForm]) -> Result<()> {
+    let mut gone: Vec<&str> = Vec::new();
+    for f in forms {
+        let Some(k) = items.iter().position(|(n, _)| n == f.name) else { continue };
+        let FunctionOutput::Array(a) = &items[k].1 else { continue };
+        let presented = if !f.by.is_empty() {
+            let Some(FunctionOutput::Array(lengths)) = items.iter().find(|(n, _)| n == f.by).map(|(_, o)| o) else {
+                continue;
+            };
+            gone.push(f.by);
+            FunctionOutput::Parts(split_by(a, lengths, f.minus)?)
+        } else {
+            let Some(reals) = a.data.reals() else { continue };
+            let word = |i: usize| if f.items.is_empty() { "float" } else { f.items[i % f.items.len()] };
+            let flat: Vec<Item> = reals.iter().enumerate().map(|(i, &v)| item_of(v, word(i))).collect();
+            if f.rows {
+                let w = if f.width > 0 {
+                    f.width
+                } else if a.shape.len() == 2 && a.shape[0] > 1 && a.shape[1] > 1 {
+                    a.shape[1]
+                } else {
+                    2
+                };
+                FunctionOutput::Rows(flat.chunks_exact(w).map(<[Item]>::to_vec).collect())
+            } else {
+                FunctionOutput::Items(flat)
+            }
+        };
+        items[k].1 = presented;
+    }
+    items.retain(|(n, _)| !gone.contains(&n.as_str()));
+    Ok(())
+}
+
+impl NdArray {
+    /// This array as a function argument, borrowed (its own dtype and extents; lane forms-a: an output passed on, as
+    /// read_smiles' record to the fingerprints).
+    pub fn as_array_ref(&self) -> ArrayRef<'_> {
+        let mut shape = [0i64; 8];
+        for (slot, &e) in shape.iter_mut().zip(&self.shape) {
+            *slot = e as i64;
+        }
+        let data = match &self.data {
+            ArrayData::F32(v) => or_null(v).cast::<c_void>(),
+            ArrayData::F64(v) => or_null(v).cast::<c_void>(),
+            ArrayData::I32(v) => or_null(v).cast::<c_void>(),
+            ArrayData::I64(v) => or_null(v).cast::<c_void>(),
+            ArrayData::U8(v) => or_null(v).cast::<c_void>(),
+        };
+        ArrayRef { data, rank: self.shape.len().min(8) as i64, shape, dtype: self.dtype, _borrow: PhantomData }
+    }
+}
+
+/// THE RECORD SENT AS ITS PARTS (parity-large-a W-b; the manifest's "part_of"): part `name` of a record given as a
+/// function's outputs (read_smiles' result to morgan_fingerprint), or None (not sent).
+#[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such a function
+pub(crate) fn record_part<'a>(record: &'a Outputs, name: &str) -> Option<ArrayRef<'a>> {
+    record.array(name).map(NdArray::as_array_ref)
+}
+
+/// The wave-4 forms (lane forms-a): one light case per form, none of which needs the core.
+#[cfg(test)]
+mod forms_tests {
+    use super::*;
+
+    #[test]
+    fn fold_pairs_are_the_headers_folds_words() {
+        let (train0, test0, train1, test1): (&[i64], &[i64], &[i64], &[i64]) = (&[0, 1], &[2], &[2], &[0, 1]);
+        let v = Value::fold_pairs(&[(train0, test0), (train1, test1)]);
+        let p = Packed::values(std::slice::from_ref(&v)).unwrap();
+        assert_eq!(p.kinds, vec![sys::MOJOLEARN_VALUE_FOLD_PAIRS]);
+        assert_eq!(p.integers, vec![11]);
+        // SAFETY: tuples[0] points at the value's 11 int64 words, alive with `v`
+        let words = unsafe { std::slice::from_raw_parts(p.tuples[0].cast::<i64>(), 11) };
+        assert_eq!(words, &[2, 2, 1, 1, 2, 0, 1, 2, 2, 0, 1]);
+    }
+
+    #[test]
+    fn a_float32_value_is_described_and_lent_from_64() {
+        let state = SharedF32::new(vec![0.5; 64]);
+        let mut params = Params::new();
+        params.set("conv_state", Value::float32(state.clone(), 8).unwrap());
+        params.set("x", Value::float32(SharedF32::new(vec![1.0, 2.0]), 0).unwrap());
+        let p = Packed::lent_params(&params).unwrap();
+        let strided = sys::MOJOLEARN_VALUE_ARRAY | sys::MOJOLEARN_VALUE_STRIDED;
+        assert_eq!(p.kinds, vec![strided | sys::MOJOLEARN_VALUE_LENT, strided]);
+        // SAFETY: tuples[0] points at the boxed descriptor the pack owns
+        let d = unsafe { &*p.tuples[0].cast::<sys::mojolearn_strided>() };
+        assert_eq!((d.dtype, d.rank, d.extent0, d.extent1, d.stride0, d.stride1),
+                   (sys::MOJOLEARN_DTYPE_F32, 2, 8, 8, 32, 4));
+        assert_eq!(d.data, state.as_ptr().cast::<c_void>());
+        assert!(Value::float32(SharedF32::new(vec![0.0; 3]), 2).is_err());
+    }
+
+    #[test]
+    fn the_containers() {
+        assert_eq!(tuple_of::<2>(vec![3.0, 0.5], "fit_loop_").unwrap(), [3.0, 0.5]);
+        assert!(tuple_of::<2>(vec![3.0], "fit_loop_").is_err());
+        assert_eq!(tuple_rows::<2>(vec![1.0, 2.0, 3.0, 4.0], "runs_").unwrap(), vec![[1.0, 2.0], [3.0, 4.0]]);
+        let flat = Matrix { data: vec![8i64, 2, 7, 3], rows: 4, cols: 1 };
+        assert_eq!(rows_of(flat, 0), vec![vec![8, 2], vec![7, 3]]);
+        assert_eq!(dict_of(vec![1i64, 2], vec!["a", "b"]).unwrap(), vec![(1, "a"), (2, "b")]);
+        assert!(dict_of(vec![1i64], vec!["a", "b"]).is_err());
+    }
+
+    #[test]
+    fn a_functions_output_forms() {
+        let arr = |data: ArrayData, n: usize| FunctionOutput::Array(NdArray { shape: vec![n], dtype: 0, data });
+        let mut items = vec![
+            ("edges".to_owned(), arr(ArrayData::F32(vec![0.5, 1.0, 2.0]), 3)),
+            ("n_bins".to_owned(), arr(ArrayData::I64(vec![2, 3]), 2)),
+            ("band".to_owned(), arr(ArrayData::F64(vec![0.1, 0.9]), 2)),
+            ("fold_sizes".to_owned(), arr(ArrayData::I64(vec![8, 2, 7, 3]), 4)),
+        ];
+        let forms = [
+            OutputForm { name: "edges", items: &[], rows: false, width: 0, by: "n_bins", minus: 1 },
+            OutputForm { name: "band", items: &["float"], rows: false, width: 0, by: "", minus: 0 },
+            OutputForm { name: "fold_sizes", items: &["int"], rows: true, width: 0, by: "", minus: 0 },
+        ];
+        apply_forms(&mut items, &forms).unwrap();
+        let out = Outputs { items, warnings: Vec::new() };
+        assert!(out.get("n_bins").is_none(), "the lengths output left the outputs");
+        let parts = out.parts("edges").unwrap();
+        assert_eq!((parts.len(), parts[0].data(), parts[1].shape()), (2, &ArrayData::F32(vec![0.5]), &[2usize][..]));
+        assert_eq!(out.items("band").unwrap(), &[Item::Float(0.1), Item::Float(0.9)]);
+        assert_eq!(out.rows("fold_sizes").unwrap(), &[vec![Item::Int(8), Item::Int(2)], vec![Item::Int(7), Item::Int(3)]]);
+    }
+
+    #[test]
+    fn the_record_sent_as_its_parts() {
+        let ptr_ = NdArray { shape: vec![2], dtype: sys::MOJOLEARN_DTYPE_I64, data: ArrayData::I64(vec![0, 3]) };
+        let record = Outputs { items: vec![("atom_ptr".to_owned(), FunctionOutput::Array(ptr_))], warnings: Vec::new() };
+        let a = record_part(&record, "atom_ptr").unwrap();
+        assert_eq!((a.rank, a.shape[0], a.dtype), (1, 2, sys::MOJOLEARN_DTYPE_I64));
+        assert!(record_part(&record, "bond_ptr").is_none());
+    }
 }
 
 #[cfg(feature = "ndarray")]

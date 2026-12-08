@@ -138,6 +138,44 @@ def test_function_out_and_array_list():
     assert 'table.call(names.data(), arrays.data(), arrays.size(), values, {{"y", out}})' in text
 
 
+def test_containers_are_vectors_tuples_maps_and_csr():
+    # lane forms-a (plan.container_of): the same plan entry Python / Julia / R render
+    attrs = [{"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "dtype": "F64", "rank": 1,
+              "shape": "[2]", "doc": "Loop."},
+             {"name": "loss_curve_", "container": "list", "item_types": ["float"], "dtype": "F32", "rank": 1,
+              "shape": "[i]", "doc": "Losses."},
+             {"name": "runs_", "container": "tuple", "container_rows": True, "item_types": ["int", "int", "float"],
+              "dtype": "F64", "rank": 2, "shape": "[r,3]", "doc": "Runs."},
+             {"name": "fitters_", "container": "dict", "keys_from": "causes_", "item_types": ["int"], "state": True,
+              "dtype": "I64", "shape": "scalar", "doc": "Fitters."},
+             {"name": "graph_", "container": "csr", "csr_shape": ["n_", "n_"], "list": True, "dtype": "F32",
+              "rank": 1, "shape": "[k]", "doc": "Graph."}]
+    text = header(estimator([fit()], attrs))
+    assert ('std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>'
+            '("fit_loop_"); }') in text
+    assert 'std::vector<double> loss_curve_() { return items_attribute<double>("loss_curve_"); }' in text
+    assert "std::vector<std::tuple<std::int64_t, std::int64_t, double>> runs_()" in text
+    assert ('std::map<std::int64_t, Estimator> fitters_() { return detail::dict_of('
+            'items_attribute<std::int64_t>("causes_"), estimators_attribute("fitters_")); }') in text
+    assert 'SparseResult graph_() { return csr_attribute("graph_", {"n_", "n_"}); }' in text
+
+
+def test_function_forms_and_the_record_sent_as_its_parts():
+    f = {"path": "chem.fp", "name": "fp", "module": "chem", "doc": "Fingerprints.", "params": [],
+         "arrays": [{"name": "molecules", "dtypes": ["text"], "optional": True, "rank": 2},
+                    {"name": "atom_ptr", "dtypes": ["I32"], "optional": True, "rank": 1, "part_of": "molecules"}],
+         "signature": [{"name": "molecules", "array": True}, {"name": "atom_ptr", "array": True}],
+         "outputs": [{"name": "edges", "kind": "data", "dtype": "F32", "split_by": "n_bins", "split_minus": 1},
+                     {"name": "n_bins", "kind": "data", "dtype": "I64"},
+                     {"name": "band", "kind": "array", "dtype": "F64", "container": "tuple", "item_types": ["float"]}]}
+    top = {n: "runtime" for n in cpp.SCOPE_RESERVED}
+    text = cpp.functions_hpp(manifest([], functions=[f]), top, {"mojolearn": top})
+    assert ('static const detail::FunctionTable table("chem.fp", {}, {}, {{"edges", "", false, 0, "n_bins", 1}, '
+            '{"band", "float", false, 0, "", 0}});') in text
+    assert "inline Outputs fp(const Outputs &molecules, const Keywords &keywords = Keywords()) {" in text
+    assert 'return fp(Input(), detail::record_part(molecules, "atom_ptr"), keywords);' in text
+
+
 def test_conformance_never_raises_on_new_case_keys():
     e = estimator([fit()])
     conf = {"schema_hash": 7, "fixtures": {"shared": {"rows": 2, "cols": 1, "x": [0.0, 1.0], "y": [0.0, 1.0]},

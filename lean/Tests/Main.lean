@@ -184,6 +184,36 @@ def testDigestValue : IO Unit := do
   | .text s => check (s.length > 0) "the digest of a value is empty"
   | other => throw (IO.userError s!"digest of a value gave {other}")
 
+/-- lane forms-b: the containers (the layout of an answer, in Lean), explicit folds as a cv through the core, and a
+named-value classes list read back as given. -/
+def testFormsB : IO Unit := do
+  match Runtime.contain "tuple" #["int", "float"] false (.array (NDArray.vector #[3.0, 12.5])) with
+  | .tuple xs =>
+    check (xs.size == 2) s!"a tuple of {xs.size} items"
+    match xs[0]!, xs[1]! with
+    | .int i, .float f => check (i == 3 && f == 12.5) "the tuple's typed items"
+    | a, b => throw (IO.userError s!"a typed tuple, got {a} and {b}")
+  | other => throw (IO.userError s!"a tuple, got {other}")
+  let rows := Runtime.contain "list" #[] true (.array (NDArray.ofFloatArray ⟨#[1, 2, 3, 4]⟩ #[2, 2]))
+  check ((rows.items?.map (·.size)) == some 2) s!"one list per row, got {rows}"
+  match Runtime.containDict #["int"] (.array (NDArray.vector #[2.0, 7.0])) (.list #[.text "a", .text "b"]) with
+  | .map kv => check (kv.size == 2) s!"a map of {kv.size} entries"
+  | other => throw (IO.userError s!"a map, got {other}")
+  let half := xRows / 2
+  let first := Array.range half
+  let second := (Array.range (xRows - half)).map (· + half)
+  let cv := Value.ofFolds #[(first, second), (second, first)]
+  let r ← Ridge.new {}
+  let out ← Runtime.function Runtime.noSlot "model_selection.cross_validate" #[("X", some X), ("y", some yReg)]
+    #[("estimator", .estimator r.model), ("cv", cv)]
+  match out.field? "test_score" with
+  | some (.array s) => check (s.size == 2) s!"two explicit folds gave {s.size} scores"
+  | _ => throw (IO.userError s!"cross_validate with explicit folds answered {out}")
+  let mlb ← Estimator.make "MultiLabelBinarizer" #[("classes", .texts #["c", "a", "b"])]
+  match ← mlb.getParam "classes" with
+  | .texts xs => check (xs == #["c", "a", "b"]) s!"classes read back as {xs}"
+  | other => throw (IO.userError s!"classes read back as {other}")
+
 def testVerify : IO Unit := do
   let col ← Mojolearn.column
   if col[2]! != "identical" then
@@ -291,6 +321,7 @@ def main (args : List String) : IO UInt32 := do
     runOne t "VotingRegressor: get_param of a nested estimator list" testNested
     runOne t "ParameterGrid: size and for-in" testGrid
     runOne t "digest of any value (the structure encoder)" testDigestValue
+    runOne t "containers, explicit folds, named-value classes (lane forms-b)" testFormsB
     runOne t "verify and coverage" testVerify
     runOne t "conformance: every generated class has a case or a reason" do
       check (cases.size > 0) "the replay has no case"

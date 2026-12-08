@@ -88,36 +88,6 @@ function c = ml_generated()
 %   DecisionTreeClassifier.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
 %   DecisionTreeRegressor.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
 %   RandomTreesEmbedding.apply: MATLAB: the name apply is the runtime's; reach it with m.apply('apply', ...)
-%   chem.morgan_fingerprint.atom_ptr: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.morgan_fingerprint.atomic_num: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.morgan_fingerprint.formal_charge: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.morgan_fingerprint.is_aromatic: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.morgan_fingerprint.num_hs: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.morgan_fingerprint.isotope: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.morgan_fingerprint.bond_ptr: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.morgan_fingerprint.bond_begin: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.morgan_fingerprint.bond_end: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.morgan_fingerprint.bond_type: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.path_fingerprint.atom_ptr: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.path_fingerprint.atomic_num: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.path_fingerprint.formal_charge: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.path_fingerprint.is_aromatic: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.path_fingerprint.num_hs: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.path_fingerprint.isotope: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.path_fingerprint.bond_ptr: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.path_fingerprint.bond_begin: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.path_fingerprint.bond_end: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.path_fingerprint.bond_type: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.molecular_descriptors.atom_ptr: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.molecular_descriptors.atomic_num: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.molecular_descriptors.formal_charge: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.molecular_descriptors.is_aromatic: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.molecular_descriptors.num_hs: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.molecular_descriptors.isotope: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.molecular_descriptors.bond_ptr: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.molecular_descriptors.bond_begin: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.molecular_descriptors.bond_end: a C-only part of molecules: MATLAB passes molecules whole
-%   chem.molecular_descriptors.bond_type: a C-only part of molecules: MATLAB passes molecules whole
 %   linalg.matmul.out: out= (out): MATLAB writes no caller's array in place; the output product is returned
 %   linalg.matmul.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
 %   linalg.matmul.b: BF16: MATLAB has no bfloat16 type; the other dtypes of b are passed
@@ -128,17 +98,11 @@ function c = ml_generated()
 %   linalg.matmul_bf16.b: BF16: MATLAB has no bfloat16 type; the other dtypes of b are passed
 %   linalg.matmul_int8.out: out= (out): MATLAB writes no caller's array in place; the output product is returned
 %   linalg.matmul_int8.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
-%   linalg.matmul_int8.a_exponents: a C-only part of a: MATLAB passes a whole
 %   linalg.matmul_int8.b: BF16: MATLAB has no bfloat16 type; the other dtypes of b are passed
-%   linalg.matmul_int8.b_exponents: a C-only part of b: MATLAB passes b whole
 %   linalg.quantize_int15.x: BF16: MATLAB has no bfloat16 type; the other dtypes of x are passed
 %   linalg.matmul_int15.out: out= (out): MATLAB writes no caller's array in place; the output product is returned
 %   linalg.matmul_int15.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
-%   linalg.matmul_int15.a_lo: a C-only part of a: MATLAB passes a whole
-%   linalg.matmul_int15.a_exponents: a C-only part of a: MATLAB passes a whole
 %   linalg.matmul_int15.b: BF16: MATLAB has no bfloat16 type; the other dtypes of b are passed
-%   linalg.matmul_int15.b_lo: a C-only part of b: MATLAB passes b whole
-%   linalg.matmul_int15.b_exponents: a C-only part of b: MATLAB passes b whole
 %   linalg.qr.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
 %   linalg.eigh.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
 %   linalg.svdvals.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
@@ -165,16 +129,12 @@ function c = ml_generated()
 %   lowbit.is_packed.value: BF16: MATLAB has no bfloat16 type; the other dtypes of value are passed
 %   lowbit.pack_one.value: BF16: MATLAB has no bfloat16 type; the other dtypes of value are passed
 %   lowbit.materialize_one.value: BF16: MATLAB has no bfloat16 type; the other dtypes of value are passed
-%   lowbit.materialize_one.value_exponents: a C-only part of value: MATLAB passes value whole
 %   lowbit.materialize_one.value_exponents: BF16: MATLAB has no bfloat16 type; the other dtypes of value_exponents are passed
 %   lowbit.widen_bf16.bits: BF16: MATLAB has no bfloat16 type; the other dtypes of bits are passed
 %   lowbit.BF16Weight.bits: BF16: MATLAB has no bfloat16 type; the other dtypes of bits are passed
 %   lowbit.Int8Weight.codes: BF16: MATLAB has no bfloat16 type; the other dtypes of codes are passed
 %   lowbit.Int8Weight.exponents: BF16: MATLAB has no bfloat16 type; the other dtypes of exponents are passed
 %   ops.BatchSource.seal: MATLAB: the function 'BatchSource.seal' is not a MATLAB name
-%   pharmacometrics.simulate.term_shapes: a C-only part of terms: MATLAB passes terms whole
-%   pharmacometrics.simulate.term_indices: a C-only part of terms: MATLAB passes terms whole
-%   pharmacometrics.simulate.term_values: a C-only part of terms: MATLAB passes terms whole
 %   linalg.PROFILE: MATLAB: the name PROFILE is also linalg.profile's (one file per name, case-insensitively)
 
 c = struct();

@@ -53,6 +53,13 @@
  * (ml_lean_function_filled). Copies added, each once per call and never per element of the model's work: a ragged X's
  * items back to back with their lengths (the C form takes one buffer), the structure text of a digest value.
  *
+ * LANE FORMS-B (2026-12-08, ABI 15): explicit cross-validation folds (Value.folds -> MOJOLEARN_VALUE_FOLD_PAIRS, the
+ * words laid out once per call); a float32 value of an NN block state's construction LENT as a COPY this file owns and
+ * the object keeps (the core writes such a state in place; a Lean value may be shared, so the caller's buffer is never
+ * written: one copy, the one the core made before); a rank-4+ attribute at its full shape
+ * (mojolearn_estimator_attribute_shape_n); a DATETIMES get_param as an NDArray of datetimeNs written by the core
+ * (mojolearn_estimator_get_param_times). The containers are Runtime.lean's (layout of the answers, in Lean).
+ *
  * PLATFORMS: Linux and macOS (dlopen).
  *
  * THE LEAN OBJECT LAYOUTS this file reads and builds (lean/Mojolearn/Runtime.lean; compile risks of the RESULT): an
@@ -106,7 +113,8 @@ _Static_assert(sizeof(mojolearn_strided) == MOJOLEARN_STRIDED_WORDS * 8, "mojole
     X(estimator_get_param_items) X(estimator_param_names) X(estimator_clone) X(estimator_class) X(estimator_notice) \
     X(state_save) X(state_load) X(model_save) X(model_load_as) X(function_find) X(function_describe)               \
     X(function_output) X(function_outputs) X(function_call) X(result_get) X(result_shape) X(result_count)           \
-    X(result_name) X(result_notice) X(result_free) X(verify_run) X(verify_coverage)
+    X(result_name) X(result_notice) X(result_free) X(verify_run) X(verify_coverage)                                  \
+    X(estimator_attribute_shape_n) X(estimator_get_param_times)
 
 #define ML_DECLARE(name) static __typeof__(&mojolearn_##name) ml_##name = NULL;
 ML_ENTRIES(ML_DECLARE)
@@ -670,7 +678,9 @@ static int ml_block_seal(ml_block *b) {
 
 enum {
     V_NONE = 0, V_INT, V_FLOAT, V_BOOL, V_TEXT, V_NUMBERS, V_INTEGERS, V_TEXTS, V_ARRAY, V_MAP, V_ESTIMATOR,
-    V_ESTIMATORS, V_TREE, V_BYTES, V_LIST, V_TUPLE, V_FIELDS, V_TENSOR, V_RECORD
+    V_ESTIMATORS, V_TREE, V_BYTES, V_LIST, V_TUPLE, V_FIELDS, V_TENSOR, V_RECORD,
+    /* lane forms-b (ABI 15): Value.folds, explicit cross-validation folds (MOJOLEARN_VALUE_FOLD_PAIRS) */
+    V_FOLDS
 };
 
 /* Value.tensor (session : Estimator) (id : Int64): one object field, then the id at byte offset sizeof(void *) */
@@ -798,7 +808,25 @@ typedef struct ml_pack {
     int needs_handles;            /* a value only the `handles` entries carry (an estimator, a list, a tree, bytes) */
     lean_object **lent;           /* Lean arrays lent to a construction (kept by the estimator object) */
     size_t nlent;
+    /* lane forms-b (ABI 15, PW-4: the NN blocks' in-place float32 state): the ByteArrays this pack made, one copy of a
+     * float32 value each, LENT to the construction (MOJOLEARN_VALUE_LENT | _STRIDED). The core writes such a state in
+     * place, and a Lean array is a value another binding may share, so the caller's own buffer is never lent: the copy
+     * is the state's, kept by the estimator object for the state's life when the family reads it in place
+     * (NN_BLOCK; `ml_pack_fresh_done`), else released at once (the core copied it). Owned references. */
+    lean_object **fresh;
+    size_t nfresh;
 } ml_pack;
+
+/* lane forms-b: after a construction or set_params of `e` (NULL: refused), the pack's float32 copies kept by the object
+ * where its family reads them in place, then the pack's own references released. A copy a failed keep could not record
+ * stays allocated (never freed under a state that may read it). */
+static void ml_pack_fresh_done(ml_pack *pk, ml_est *e) {
+    for (size_t i = 0; i < pk->nfresh; i++) {  /* the pack's float32 copies (a state's pieces: a few) */
+        if (e != NULL && e->family == MOJOLEARN_FAMILY_NN_BLOCK && !ml_keep(e, pk->fresh[i])) continue;
+        lean_dec(pk->fresh[i]);
+    }
+    pk->nfresh = 0;
+}
 
 static int ml_text_ok(b_lean_obj_arg s) { return strlen(lean_string_cstr(s)) + 1 == lean_string_size(s); }
 
@@ -1077,8 +1105,9 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
     pk->tuples = (const double **)ml_salloc(sc, n * sizeof(double *));
     pk->handles = (const int64_t **)ml_salloc(sc, n * sizeof(int64_t *));
     pk->lent = (lean_object **)ml_salloc(sc, n * sizeof(lean_object *));
+    pk->fresh = (lean_object **)ml_salloc(sc, n * sizeof(lean_object *));
     if (!pk->keys || !pk->kinds || !pk->numbers || !pk->integers || !pk->texts || !pk->tuples || !pk->handles ||
-        !pk->lent) {
+        !pk->lent || !pk->fresh) {
         return ml_fail("out of memory");
     }
     for (size_t i = 0; i < n; i++) {
@@ -1180,6 +1209,20 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
                     /* any other dtype: a strided descriptor, admitted and converted once by the core */
                     mojolearn_strided *s = (mojolearn_strided *)ml_salloc(sc, sizeof *s);
                     if (s == NULL) return ml_fail("out of memory");
+                    int lend_f32 = construction && a.dtype == MOJOLEARN_DTYPE_F32 &&
+                                   a.count >= MOJOLEARN_LENT_MIN_ELEMENTS;
+                    if (lend_f32) {
+                        /* ABI 15 (lane forms-b; PW-4, the NN blocks' in-place float32 state): ONE copy of the float32
+                         * elements into a ByteArray this pack owns (`fresh`), LENT to the construction as a dense
+                         * C-order float32 view (MOJOLEARN_VALUE_LENT | _STRIDED): a state that writes its pieces in
+                         * place writes the copy, never the caller's shared Lean value; the object keeps the copy for
+                         * the state's life (`ml_pack_fresh_done`). Another family's construction copies it as before. */
+                        size_t nb = (size_t)(a.count * a.esize);
+                        lean_object *copy = lean_alloc_sarray(1, nb, nb);
+                        memcpy(lean_sarray_cptr(copy), a.data, nb);
+                        pk->fresh[pk->nfresh++] = copy;
+                        a.data = lean_sarray_cptr(copy);
+                    }
                     ml_strided_of(&a, s);
                     pk->kinds[i] = ((a.dtype == MOJOLEARN_DTYPE_I32 || a.dtype == MOJOLEARN_DTYPE_U32 ||
                                      a.dtype == MOJOLEARN_DTYPE_I16 || a.dtype == MOJOLEARN_DTYPE_U16 ||
@@ -1189,6 +1232,7 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
                                         : a.dtype == MOJOLEARN_DTYPE_DATETIME_NS ? MOJOLEARN_VALUE_DATETIMES
                                                                                  : MOJOLEARN_VALUE_ARRAY) |
                                     MOJOLEARN_VALUE_STRIDED;
+                    if (lend_f32) pk->kinds[i] |= MOJOLEARN_VALUE_LENT;
                     pk->integers[i] = a.count;
                     pk->numbers[i] = a.rank == 2 ? (double)a.ext[1] : 0.0;
                     pk->tuples[i] = (const double *)(const void *)s;
@@ -1321,6 +1365,35 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
                 pk->integers[i] = ml_tensor_id(v);
                 pk->numbers[i] = (double)pk->integers[i];
                 break;
+            case V_FOLDS: {
+                /* ABI 15 (lane forms-b): EXPLICIT FOLDS (Value.folds: (train, test) index pairs, rows from 0) laid out
+                 * once as THE FOLDS WORDS [P, n_train..., n_test..., train rows..., test rows...]
+                 * (MOJOLEARN_VALUE_FOLD_PAIRS); the core makes its `_IterableCV` splitter (a call that takes handles) */
+                lean_object *pairs = lean_ctor_get(v, 0);
+                size_t m = lean_array_size(pairs), words = 1 + 2 * m;
+                if (m == 0) return ml_fail("%s: explicit folds hold at least one (train, test) pair", key);
+                for (size_t j = 0; j < m; j++) {  /* the folds' sizes (a handful) */
+                    lean_object *p = lean_array_get_core(pairs, j);
+                    words += lean_array_size(lean_ctor_get(p, 0)) + lean_array_size(lean_ctor_get(p, 1));
+                }
+                int64_t *w = (int64_t *)ml_salloc(sc, words * sizeof(int64_t));
+                if (w == NULL) return ml_fail("out of memory");
+                size_t at = 1 + 2 * m;
+                w[0] = (int64_t)m;
+                for (int side = 0; side < 2; side++) {  /* every train side, then every test side */
+                    for (size_t j = 0; j < m; j++) {
+                        lean_object *rows = lean_ctor_get(lean_array_get_core(pairs, j), (unsigned)side);
+                        size_t r = lean_array_size(rows);
+                        w[1 + side * m + j] = (int64_t)r;
+                        for (size_t q = 0; q < r; q++) w[at++] = (int64_t)lean_unbox_uint64(lean_array_get_core(rows, q));
+                    }
+                }
+                pk->kinds[i] = MOJOLEARN_VALUE_FOLD_PAIRS;
+                pk->integers[i] = (int64_t)words;
+                pk->tuples[i] = (const double *)(const void *)w;
+                pk->needs_handles = 1;
+                break;
+            }
             case V_RECORD:
                 return ml_fail("%s: a record is a value of the digest functions only", key);
             default:
@@ -2317,10 +2390,23 @@ static lean_object *ml_attribute_value(ml_est *e, const char *name, int result_a
                     return ml_v_obj(V_TEXTS, texts);
                 }
                 int64_t want = fdtype >= 0 ? fdtype : dtype;
-                int64_t ext[3] = {form[2], form[3], form[4]};
+                int64_t ext[MOJOLEARN_SHAPE_MAX] = {form[2], form[3], form[4]};
                 int r = (int)rank;
                 if (kind == MOJOLEARN_PRESENT_SCALAR || kind == MOJOLEARN_PRESENT_BOOL) r = r < 0 ? 0 : r;
-                if (r < 0 || r > 3) {
+                if (r > 3 && r <= MOJOLEARN_SHAPE_MAX && kind == MOJOLEARN_PRESENT_ARRAY) {
+                    /* ABI 15 (lane forms-b): the full shape of a rank-4+ attribute (Conv2d weight_ (out, in / groups,
+                     * kh, kw)): one more call, only for such an attribute */
+                    int64_t full = 0;
+                    rc = ml_estimator_attribute_shape_n(e->cls, e->state, name, &full, ext, MOJOLEARN_SHAPE_MAX);
+                    if (rc != 0) {
+                        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_attribute_shape_n", rc));
+                        return NULL;
+                    }
+                    r = (int)full;
+                } else if (r > 3) {
+                    r = -1;  /* (any other kind of a rank above 3: as rows x cols, as before) */
+                }
+                if (r < 0 || r > MOJOLEARN_SHAPE_MAX) {
                     r = rows <= 1 ? 1 : 2;
                     ext[0] = rows <= 1 ? cols : rows;
                     ext[1] = cols;
@@ -2405,6 +2491,7 @@ LEAN_EXPORT lean_obj_res ml_lean_construct(b_lean_obj_arg name, b_lean_obj_arg v
     const char *why = NULL;
     lean_object *est = NULL, *vals = NULL, *kept = ml_empty_array();
     memset(&blk, 0, sizeof blk);
+    memset(&pk, 0, sizeof pk);  /* (lane forms-b: `done` releases the pack's float32 copies, none before the pack) */
     if ((x.given = ml_opt_nd(xo, &x.a, "data")) < 0) {
         why = t_err;
         goto done;
@@ -2469,6 +2556,8 @@ LEAN_EXPORT lean_obj_res ml_lean_construct(b_lean_obj_arg name, b_lean_obj_arg v
         kept = NULL;
     }
 done:
+    /* lane forms-b: the float32 copies lent to an NN_BLOCK state kept by its object, every other one released */
+    ml_pack_fresh_done(&pk, est != NULL ? ml_est_of(est) : NULL);
     if (kept != NULL) lean_dec(kept);
     if (vals != NULL) lean_dec(vals);
     ml_block_free(&blk);
@@ -2507,6 +2596,8 @@ LEAN_EXPORT lean_obj_res ml_lean_set_params(b_lean_obj_arg est, b_lean_obj_arg v
             for (size_t i = 0; i < pk.nlent && why == NULL; i++) {
                 if (!ml_keep(e, pk.lent[i])) why = ml_fail("out of memory keeping a lent array");
             }
+            /* lane forms-b: the float32 copies lent to an NN_BLOCK state, kept the same way */
+            ml_pack_fresh_done(&pk, e);
             /* the values given, after the construction's (the later one of a key answers get_param) */
             if (e->given != NULL && lean_array_size(values) > 0) {
                 lean_object *g = e->given;
@@ -2521,6 +2612,7 @@ LEAN_EXPORT lean_obj_res ml_lean_set_params(b_lean_obj_arg est, b_lean_obj_arg v
         }
         ml_leave(e);
     }
+    ml_pack_fresh_done(&pk, NULL);  /* (a refused set_params, or a pack refused midway: its copies released) */
     ml_sfree(&sc);
     if (why) return ml_io_error_text(why);
     return lean_io_result_mk_ok(lean_box(0));
@@ -2667,7 +2759,28 @@ LEAN_EXPORT lean_obj_res ml_lean_get_param(b_lean_obj_arg est, b_lean_obj_arg ke
                 } else {
                     why = t_err;
                 }
-            } else if (kk == MOJOLEARN_VALUE_INTEGERS || kk == MOJOLEARN_VALUE_DATETIMES) {
+            } else if (kk == MOJOLEARN_VALUE_DATETIMES) {
+                /* ABI 15 (lane forms-b): the date-times in Lean's own date-time type, an NDArray of datetimeNs (the
+                 * value's shape), its ticks written by the core (mojolearn_estimator_get_param_times, unit ns 10 from
+                 * 1970-01-01; NaT INT64_MIN): the core converts, this file allocates and wraps */
+                int64_t c = (int64_t)number, got = 0;
+                int64_t ext[2] = {c > 0 ? count / c : count, c};
+                void *data = NULL;
+                int64_t bytes = 0;
+                lean_object *nd = ml_nd_alloc(MOJOLEARN_DTYPE_DATETIME_NS, c > 0 ? 2 : 1, ext, &data, &bytes);
+                if (nd == NULL) {
+                    why = t_err;
+                } else {
+                    rc = ml_estimator_get_param_times(e->state, k, 10, 1, 0, count > 0 ? (int64_t *)data : NULL, count,
+                                                      &got);
+                    if (rc != 0) {
+                        lean_dec(nd);
+                        why = ml_core_text("mojolearn_estimator_get_param_times", rc);
+                    } else {
+                        v = ml_v_obj(V_ARRAY, nd);
+                    }
+                }
+            } else if (kk == MOJOLEARN_VALUE_INTEGERS) {
                 lean_object *a = ml_empty_array();
                 for (int64_t j = 0; j < count; j++) a = lean_array_push(a, lean_box_uint64((uint64_t)ints[j]));
                 v = ml_v_obj(V_INTEGERS, a);

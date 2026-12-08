@@ -1970,7 +1970,7 @@ func CausalComputePropensityScoreDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnCausalTrimPropensity = &function{path: "causal.trim_propensity"}
+var fnCausalTrimPropensity = &function{path: "causal.trim_propensity", forms: []outputForm{{name: "band", container: "tuple", items: []string{"float"}, rows: false, width: 0}}}
 
 // CausalTrimPropensity is causal.trim_propensity: Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
 // Its arrays: propensity (F64).
@@ -2190,7 +2190,7 @@ func ComputePropensityScoreDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnTrimPropensity = &function{path: "trim_propensity"}
+var fnTrimPropensity = &function{path: "trim_propensity", forms: []outputForm{{name: "band", container: "tuple", items: []string{"float"}, rows: false, width: 0}}}
 
 // TrimPropensity is trim_propensity: Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
 // Its arrays: propensity (F64).
@@ -2517,11 +2517,164 @@ func ChemReadSmiles(smiles Array, opts ...Option) (Outputs, error) {
 	return fnChemReadSmiles.call([]fnArray{{"smiles", smiles, 2}}, opts)
 }
 
-// LEFT: chem.morgan_fingerprint: go_template: function chem.morgan_fingerprint: its array(s) atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type are C-only parts of molecules, which the Go runtime does not fold into their parent yet
+var fnChemMorganFingerprint = &function{path: "chem.morgan_fingerprint"}
 
-// LEFT: chem.path_fingerprint: go_template: function chem.path_fingerprint: its array(s) atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type are C-only parts of molecules, which the Go runtime does not fold into their parent yet
+// ChemMorganFingerprint is chem.morgan_fingerprint: Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.
+// Its arrays: molecules (an Array of text, or a Record of its parts atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type: read_smiles' outputs, RecordOf).
+// Its options: ChemMorganFingerprintRadius, ChemMorganFingerprintFpSize, ChemMorganFingerprintCount, ChemMorganFingerprintIncludeChirality, ChemMorganFingerprintIncludeRedundantEnvironments, ChemMorganFingerprintDevice.
+// It returns the function's outputs by name: fingerprints (array), counts (array).
+func ChemMorganFingerprint(molecules any, opts ...Option) (Outputs, error) {
+	wholeMolecules_, err := wholeOf(molecules, "molecules")
+	if err != nil {
+		return nil, err
+	}
+	arrays_ := make([]fnArray, 0, 11)
+	arrays_ = append(arrays_, fnArray{"molecules", wholeMolecules_, 2})
+	arrays_ = append(arrays_, fnArray{"atom_ptr", partOf(molecules, "atom_ptr"), 1})
+	arrays_ = append(arrays_, fnArray{"atomic_num", partOf(molecules, "atomic_num"), 1})
+	arrays_ = append(arrays_, fnArray{"formal_charge", partOf(molecules, "formal_charge"), 1})
+	arrays_ = append(arrays_, fnArray{"is_aromatic", partOf(molecules, "is_aromatic"), 1})
+	arrays_ = append(arrays_, fnArray{"num_hs", partOf(molecules, "num_hs"), 1})
+	arrays_ = append(arrays_, fnArray{"isotope", partOf(molecules, "isotope"), 1})
+	arrays_ = append(arrays_, fnArray{"bond_ptr", partOf(molecules, "bond_ptr"), 1})
+	arrays_ = append(arrays_, fnArray{"bond_begin", partOf(molecules, "bond_begin"), 1})
+	arrays_ = append(arrays_, fnArray{"bond_end", partOf(molecules, "bond_end"), 1})
+	arrays_ = append(arrays_, fnArray{"bond_type", partOf(molecules, "bond_type"), 1})
+	return fnChemMorganFingerprint.call(arrays_, opts)
+}
 
-// LEFT: chem.molecular_descriptors: go_template: function chem.molecular_descriptors: its array(s) atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type are C-only parts of molecules, which the Go runtime does not fold into their parent yet
+// ChemMorganFingerprintRadius sets radius: Number of rounds, 0 to 16. Default: 2.
+func ChemMorganFingerprintRadius(v int64) Option {
+	return With("radius", Int(v))
+}
+
+// ChemMorganFingerprintFpSize sets fp_size: Number of bits, a multiple of 8 up to 2^24. Default: 2048.
+func ChemMorganFingerprintFpSize(v int64) Option {
+	return With("fp_size", Int(v))
+}
+
+// ChemMorganFingerprintCount sets count (bool|int: give a Value, such as Int, Float, Str, Dict or None): Return the counts per bit (uint32 words) instead of the packed bits. Default: False.
+func ChemMorganFingerprintCount(v Value) Option {
+	return With("count", v)
+}
+
+// ChemMorganFingerprintIncludeChirality sets include_chirality (bool|int: give a Value, such as Int, Float, Str, Dict or None): Only False is supported; True is refused. Default: False.
+func ChemMorganFingerprintIncludeChirality(v Value) Option {
+	return With("include_chirality", v)
+}
+
+// ChemMorganFingerprintIncludeRedundantEnvironments sets include_redundant_environments (bool|int: give a Value, such as Int, Float, Str, Dict or None): Count every atom's environment at every radius, repeats included. Default: False.
+func ChemMorganFingerprintIncludeRedundantEnvironments(v Value) Option {
+	return With("include_redundant_environments", v)
+}
+
+// ChemMorganFingerprintDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ChemMorganFingerprintDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// ChemMorganFingerprintDeviceNone sets device to None.
+func ChemMorganFingerprintDeviceNone() Option {
+	return With("device", None())
+}
+
+var fnChemPathFingerprint = &function{path: "chem.path_fingerprint"}
+
+// ChemPathFingerprint is chem.path_fingerprint: Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True.
+// Its arrays: molecules (an Array of text, or a Record of its parts atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type: read_smiles' outputs, RecordOf).
+// Its options: ChemPathFingerprintMinPath, ChemPathFingerprintMaxPath, ChemPathFingerprintFpSize, ChemPathFingerprintCount, ChemPathFingerprintBranchedPaths, ChemPathFingerprintDevice.
+// It returns the function's outputs by name: fingerprints (array), counts (array).
+func ChemPathFingerprint(molecules any, opts ...Option) (Outputs, error) {
+	wholeMolecules_, err := wholeOf(molecules, "molecules")
+	if err != nil {
+		return nil, err
+	}
+	arrays_ := make([]fnArray, 0, 11)
+	arrays_ = append(arrays_, fnArray{"molecules", wholeMolecules_, 2})
+	arrays_ = append(arrays_, fnArray{"atom_ptr", partOf(molecules, "atom_ptr"), 1})
+	arrays_ = append(arrays_, fnArray{"atomic_num", partOf(molecules, "atomic_num"), 1})
+	arrays_ = append(arrays_, fnArray{"formal_charge", partOf(molecules, "formal_charge"), 1})
+	arrays_ = append(arrays_, fnArray{"is_aromatic", partOf(molecules, "is_aromatic"), 1})
+	arrays_ = append(arrays_, fnArray{"num_hs", partOf(molecules, "num_hs"), 1})
+	arrays_ = append(arrays_, fnArray{"isotope", partOf(molecules, "isotope"), 1})
+	arrays_ = append(arrays_, fnArray{"bond_ptr", partOf(molecules, "bond_ptr"), 1})
+	arrays_ = append(arrays_, fnArray{"bond_begin", partOf(molecules, "bond_begin"), 1})
+	arrays_ = append(arrays_, fnArray{"bond_end", partOf(molecules, "bond_end"), 1})
+	arrays_ = append(arrays_, fnArray{"bond_type", partOf(molecules, "bond_type"), 1})
+	return fnChemPathFingerprint.call(arrays_, opts)
+}
+
+// ChemPathFingerprintMinPath sets min_path: Shortest path, in bonds, at most max_path. Default: 1.
+func ChemPathFingerprintMinPath(v int64) Option {
+	return With("min_path", Int(v))
+}
+
+// ChemPathFingerprintMaxPath sets max_path: Longest path, in bonds (at most 16). Default: 7.
+func ChemPathFingerprintMaxPath(v int64) Option {
+	return With("max_path", Int(v))
+}
+
+// ChemPathFingerprintFpSize sets fp_size: Number of bits, a multiple of 8 up to 2^24. Default: 2048.
+func ChemPathFingerprintFpSize(v int64) Option {
+	return With("fp_size", Int(v))
+}
+
+// ChemPathFingerprintCount sets count (bool|int: give a Value, such as Int, Float, Str, Dict or None): Return the counts per bit (uint32 words) instead of the packed bits. Default: False.
+func ChemPathFingerprintCount(v Value) Option {
+	return With("count", v)
+}
+
+// ChemPathFingerprintBranchedPaths sets branched_paths (bool|int: give a Value, such as Int, Float, Str, Dict or None): Only False (linear paths) is supported; True is refused. Default: False.
+func ChemPathFingerprintBranchedPaths(v Value) Option {
+	return With("branched_paths", v)
+}
+
+// ChemPathFingerprintDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ChemPathFingerprintDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// ChemPathFingerprintDeviceNone sets device to None.
+func ChemPathFingerprintDeviceNone() Option {
+	return With("device", None())
+}
+
+var fnChemMolecularDescriptors = &function{path: "chem.molecular_descriptors"}
+
+// ChemMolecularDescriptors is chem.molecular_descriptors: QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.
+// Its arrays: molecules (an Array of text, or a Record of its parts atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type: read_smiles' outputs, RecordOf); names (text, nil: not given).
+// Its options: ChemMolecularDescriptorsDevice.
+// It returns the function's outputs by name: values (array).
+func ChemMolecularDescriptors(molecules any, names Array, opts ...Option) (Outputs, error) {
+	wholeMolecules_, err := wholeOf(molecules, "molecules")
+	if err != nil {
+		return nil, err
+	}
+	arrays_ := make([]fnArray, 0, 12)
+	arrays_ = append(arrays_, fnArray{"molecules", wholeMolecules_, 2})
+	arrays_ = append(arrays_, fnArray{"atom_ptr", partOf(molecules, "atom_ptr"), 1})
+	arrays_ = append(arrays_, fnArray{"atomic_num", partOf(molecules, "atomic_num"), 1})
+	arrays_ = append(arrays_, fnArray{"formal_charge", partOf(molecules, "formal_charge"), 1})
+	arrays_ = append(arrays_, fnArray{"is_aromatic", partOf(molecules, "is_aromatic"), 1})
+	arrays_ = append(arrays_, fnArray{"num_hs", partOf(molecules, "num_hs"), 1})
+	arrays_ = append(arrays_, fnArray{"isotope", partOf(molecules, "isotope"), 1})
+	arrays_ = append(arrays_, fnArray{"bond_ptr", partOf(molecules, "bond_ptr"), 1})
+	arrays_ = append(arrays_, fnArray{"bond_begin", partOf(molecules, "bond_begin"), 1})
+	arrays_ = append(arrays_, fnArray{"bond_end", partOf(molecules, "bond_end"), 1})
+	arrays_ = append(arrays_, fnArray{"bond_type", partOf(molecules, "bond_type"), 1})
+	arrays_ = append(arrays_, fnArray{"names", names, 2})
+	return fnChemMolecularDescriptors.call(arrays_, opts)
+}
+
+// ChemMolecularDescriptorsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ChemMolecularDescriptorsDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// ChemMolecularDescriptorsDeviceNone sets device to None.
+func ChemMolecularDescriptorsDeviceNone() Option {
+	return With("device", None())
+}
 
 var fnChemButinaClustering = &function{path: "chem.butina_clustering"}
 
@@ -5838,7 +5991,43 @@ func LinalgMatmulBf16DeviceNone() Option {
 	return With("device", None())
 }
 
-// LEFT: linalg.matmul_int8: go_template: function linalg.matmul_int8: its array(s) a_exponents, b_exponents are C-only parts of a, b, which the Go runtime does not fold into their parent yet
+var fnLinalgMatmulInt8 = &function{path: "linalg.matmul_int8"}
+
+// LinalgMatmulInt8 is linalg.matmul_int8: Matrix product a @ b.T with int8 operands (a float32 matrix quantized by the profile, or codes with exponents), float32 output, profile mojolearn.identical.gemm.int8i32.v1.
+// Its arrays: a (an Array of F32/F64/I32/I64/BF16/I8, or a Record of its parts a_exponents: read_smiles' outputs, RecordOf); b (an Array of F32/F64/I32/I64/BF16/I8, or a Record of its parts b_exponents: read_smiles' outputs, RecordOf).
+// Its options: LinalgMatmulInt8Out, LinalgMatmulInt8Device.
+// It returns the function's outputs by name: product (array).
+func LinalgMatmulInt8(a any, b any, opts ...Option) (Outputs, error) {
+	wholeA_, err := wholeOf(a, "a")
+	if err != nil {
+		return nil, err
+	}
+	wholeB_, err := wholeOf(b, "b")
+	if err != nil {
+		return nil, err
+	}
+	arrays_ := make([]fnArray, 0, 4)
+	arrays_ = append(arrays_, fnArray{"a", wholeA_, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"a_exponents", partOf(a, "a_exponents"), rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"b", wholeB_, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"b_exponents", partOf(b, "b_exponents"), rankAsGiven})
+	return fnLinalgMatmulInt8.call(arrays_, opts)
+}
+
+// LinalgMatmulInt8Out is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). The destination buffer the product is written into. Default: None.
+func LinalgMatmulInt8Out(a Array) Option {
+	return Dst("product", a)
+}
+
+// LinalgMatmulInt8Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LinalgMatmulInt8Device(v string) Option {
+	return With("device", Str(v))
+}
+
+// LinalgMatmulInt8DeviceNone sets device to None.
+func LinalgMatmulInt8DeviceNone() Option {
+	return With("device", None())
+}
 
 var fnLinalgQuantizeInt15 = &function{path: "linalg.quantize_int15"}
 
@@ -5880,7 +6069,45 @@ func LinalgDequantizeInt15DeviceNone() Option {
 	return With("device", None())
 }
 
-// LEFT: linalg.matmul_int15: go_template: function linalg.matmul_int15: its array(s) a_lo, a_exponents, b_lo, b_exponents are C-only parts of a, b, which the Go runtime does not fold into their parent yet
+var fnLinalgMatmulInt15 = &function{path: "linalg.matmul_int15"}
+
+// LinalgMatmulInt15 is linalg.matmul_int15: Matrix product a @ b.T with fifteen-bit operands (a float32 matrix quantized by the profile, or hi / lo planes with exponents), float32 output; k at most 65536.
+// Its arrays: a (an Array of F32/F64/I32/I64/BF16/I8, or a Record of its parts a_lo, a_exponents: read_smiles' outputs, RecordOf); b (an Array of F32/F64/I32/I64/BF16/I8, or a Record of its parts b_lo, b_exponents: read_smiles' outputs, RecordOf).
+// Its options: LinalgMatmulInt15Out, LinalgMatmulInt15Device.
+// It returns the function's outputs by name: product (array).
+func LinalgMatmulInt15(a any, b any, opts ...Option) (Outputs, error) {
+	wholeA_, err := wholeOf(a, "a")
+	if err != nil {
+		return nil, err
+	}
+	wholeB_, err := wholeOf(b, "b")
+	if err != nil {
+		return nil, err
+	}
+	arrays_ := make([]fnArray, 0, 6)
+	arrays_ = append(arrays_, fnArray{"a", wholeA_, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"a_lo", partOf(a, "a_lo"), rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"a_exponents", partOf(a, "a_exponents"), rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"b", wholeB_, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"b_lo", partOf(b, "b_lo"), rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"b_exponents", partOf(b, "b_exponents"), rankAsGiven})
+	return fnLinalgMatmulInt15.call(arrays_, opts)
+}
+
+// LinalgMatmulInt15Out is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). The destination buffer the product is written into. Default: None.
+func LinalgMatmulInt15Out(a Array) Option {
+	return Dst("product", a)
+}
+
+// LinalgMatmulInt15Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LinalgMatmulInt15Device(v string) Option {
+	return With("device", Str(v))
+}
+
+// LinalgMatmulInt15DeviceNone sets device to None.
+func LinalgMatmulInt15DeviceNone() Option {
+	return With("device", None())
+}
 
 var fnLinalgQr = &function{path: "linalg.qr"}
 
@@ -6635,7 +6862,37 @@ func LowbitPackOneDeviceNone() Option {
 	return With("device", None())
 }
 
-// LEFT: lowbit.materialize_one: go_template: function lowbit.materialize_one: its array(s) value_exponents are C-only parts of value, which the Go runtime does not fold into their parent yet
+var fnLowbitMaterializeOne = &function{path: "lowbit.materialize_one"}
+
+// LowbitMaterializeOne is lowbit.materialize_one: A packed tensor converted to float32 exactly (bfloat16 bits widened, int8 codes with their exponents dequantized); any other value comes back as it is.
+// Its arrays: value (an Array of F32/F64/I32/I64/BF16/I8, or a Record of its parts value_exponents: read_smiles' outputs, RecordOf).
+// Its options: LowbitMaterializeOneName, LowbitMaterializeOneDevice.
+// It returns the function's outputs by name: values (data).
+func LowbitMaterializeOne(value any, opts ...Option) (Outputs, error) {
+	wholeValue_, err := wholeOf(value, "value")
+	if err != nil {
+		return nil, err
+	}
+	arrays_ := make([]fnArray, 0, 2)
+	arrays_ = append(arrays_, fnArray{"value", wholeValue_, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"value_exponents", partOf(value, "value_exponents"), rankAsGiven})
+	return fnLowbitMaterializeOne.call(arrays_, opts)
+}
+
+// LowbitMaterializeOneName sets name: A name for error messages (Python reads none here). Default: 'weight'.
+func LowbitMaterializeOneName(v string) Option {
+	return With("name", Str(v))
+}
+
+// LowbitMaterializeOneDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LowbitMaterializeOneDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// LowbitMaterializeOneDeviceNone sets device to None.
+func LowbitMaterializeOneDeviceNone() Option {
+	return With("device", None())
+}
 
 var fnLowbitWidenBf16 = &function{path: "lowbit.widen_bf16"}
 
@@ -11614,7 +11871,7 @@ func MetricsPairConfusionMatrixDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnModelSelectionSplitDescriptor = &function{path: "model_selection.split_descriptor"}
+var fnModelSelectionSplitDescriptor = &function{path: "model_selection.split_descriptor", forms: []outputForm{{name: "fold_sizes", container: "list", items: []string{"int"}, rows: true, width: 0}}}
 
 // ModelSelectionSplitDescriptor is model_selection.split_descriptor: Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor.
 // Its arrays: x (F32/F64/I32/I64); y (F32/F64/I32/I64); groups (F32/F64/I32/I64, nil: not given).
@@ -15157,7 +15414,110 @@ func PdeSpectralBurgersDeviceNone() Option {
 	return With("device", None())
 }
 
-// LEFT: pharmacometrics.simulate: go_template: function pharmacometrics.simulate: its array(s) term_shapes, term_indices, term_values are C-only parts of terms, which the Go runtime does not fold into their parent yet
+var fnPharmacometricsSimulate = &function{path: "pharmacometrics.simulate"}
+
+// PharmacometricsSimulate is pharmacometrics.simulate: Simulate compartment amounts from NONMEM-style dosing and observation records.
+// Its arrays: time (F32); amt (F32, nil: not given); id (I64, nil: not given); evid (I32, nil: not given); cmt (I32, nil: not given); rate (F32, nil: not given); ii (F32, nil: not given); ss (I32, nil: not given); addl (I32, nil: not given); params (F32, nil: not given); rateMatrix (F32, nil: not given); bioavailability (F32, nil: not given); lag (F32, nil: not given); modeledRate (F32, nil: not given); modeledDuration (F32, nil: not given); initial (F32, nil: not given).
+// Its options: PharmacometricsSimulateModel, PharmacometricsSimulateRoute, PharmacometricsSimulateTerms, PharmacometricsSimulateMethod, PharmacometricsSimulateRtol, PharmacometricsSimulateAtol, PharmacometricsSimulateMaxStep, PharmacometricsSimulateFirstStep, PharmacometricsSimulateDenseOutput, PharmacometricsSimulateMaxSteps, PharmacometricsSimulateSsRtol, PharmacometricsSimulateSsAtol, PharmacometricsSimulateMaxSsIter, PharmacometricsSimulateNumericMode, PharmacometricsSimulateDevice.
+// It returns the function's outputs by name: amounts (data), subject_starts (data), nfev (data), njev (data), nlu (data), nsteps (data).
+func PharmacometricsSimulate(time Array, amt Array, id Array, evid Array, cmt Array, rate Array, ii Array, ss Array, addl Array, params Array, rateMatrix Array, bioavailability Array, lag Array, modeledRate Array, modeledDuration Array, initial Array, opts ...Option) (Outputs, error) {
+	return fnPharmacometricsSimulate.call([]fnArray{{"time", time, 1}, {"amt", amt, 1}, {"id", id, 1}, {"evid", evid, 1}, {"cmt", cmt, 1}, {"rate", rate, 1}, {"ii", ii, 1}, {"ss", ss, 1}, {"addl", addl, 1}, {"params", params, rankAsGiven}, {"rate_matrix", rateMatrix, rankAsGiven}, {"bioavailability", bioavailability, rankAsGiven}, {"lag", lag, rankAsGiven}, {"modeled_rate", modeledRate, rankAsGiven}, {"modeled_duration", modeledDuration, rankAsGiven}, {"initial", initial, rankAsGiven}}, opts)
+}
+
+// PharmacometricsSimulateModel sets model: 'linear', 'three_compartment', 'three_compartment_oral', 'one_compartment', 'one_compartment_oral', 'two_compartment' or 'two_compartment_oral'. Default: 'linear'.
+func PharmacometricsSimulateModel(v string) Option {
+	return With("model", Str(v))
+}
+
+// PharmacometricsSimulateRoute sets route: 'iv' or 'oral' (three-compartment models). Default: 'iv'.
+func PharmacometricsSimulateRoute(v string) Option {
+	return With("route", Str(v))
+}
+
+// PharmacometricsSimulateTerms sets terms: The terms' kinds as a TEXT list ('michaelis_menten', 'indirect_response', 'tmdd', 'zero_order', 'transit'), with term_shapes, term_indices and term_values; absent is Python's (). Default: None.
+func PharmacometricsSimulateTerms(v ...float64) Option {
+	return With("terms", Numbers(v...))
+}
+
+// PharmacometricsSimulateMethod sets method: 'expm', 'RK45', 'BDF' or 'analytic'; None picks the model's method. Default: None.
+func PharmacometricsSimulateMethod(v string) Option {
+	return With("method", Str(v))
+}
+
+// PharmacometricsSimulateMethodNone sets method to None.
+func PharmacometricsSimulateMethodNone() Option {
+	return With("method", None())
+}
+
+// PharmacometricsSimulateRtol sets rtol: Relative tolerance, positive. Default: 0.001.
+func PharmacometricsSimulateRtol(v float64) Option {
+	return With("rtol", Float(v))
+}
+
+// PharmacometricsSimulateAtol sets atol: Absolute tolerance, non-negative. Default: 1e-06.
+func PharmacometricsSimulateAtol(v float64) Option {
+	return With("atol", Float(v))
+}
+
+// PharmacometricsSimulateMaxStep sets max_step: The largest step, positive (Python's default float('inf')). Default: inf.
+func PharmacometricsSimulateMaxStep(v float64) Option {
+	return With("max_step", Float(v))
+}
+
+// PharmacometricsSimulateFirstStep sets first_step: The first step, positive; None lets the solver choose (float 4 its given word, from the value's kind). Default: None.
+func PharmacometricsSimulateFirstStep(v float64) Option {
+	return With("first_step", Float(v))
+}
+
+// PharmacometricsSimulateFirstStepNone sets first_step to None.
+func PharmacometricsSimulateFirstStepNone() Option {
+	return With("first_step", None())
+}
+
+// PharmacometricsSimulateDenseOutput sets dense_output: Read as a truth value. Default: True.
+func PharmacometricsSimulateDenseOutput(v bool) Option {
+	return With("dense_output", Bool(v))
+}
+
+// PharmacometricsSimulateMaxSteps sets max_steps: The most integration steps, positive. Default: 100000.
+func PharmacometricsSimulateMaxSteps(v int64) Option {
+	return With("max_steps", Int(v))
+}
+
+// PharmacometricsSimulateSsRtol sets ss_rtol: Steady-state relative tolerance. Default: 1e-06.
+func PharmacometricsSimulateSsRtol(v float64) Option {
+	return With("ss_rtol", Float(v))
+}
+
+// PharmacometricsSimulateSsAtol sets ss_atol: Steady-state absolute tolerance. Default: 1e-09.
+func PharmacometricsSimulateSsAtol(v float64) Option {
+	return With("ss_atol", Float(v))
+}
+
+// PharmacometricsSimulateMaxSsIter sets max_ss_iter: The most dosing intervals to reach steady state, positive. Default: 1000.
+func PharmacometricsSimulateMaxSsIter(v int64) Option {
+	return With("max_ss_iter", Int(v))
+}
+
+// PharmacometricsSimulateNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func PharmacometricsSimulateNumericMode(v string) Option {
+	return With("numeric_mode", Str(v))
+}
+
+// PharmacometricsSimulateNumericModeNone sets numeric_mode to None.
+func PharmacometricsSimulateNumericModeNone() Option {
+	return With("numeric_mode", None())
+}
+
+// PharmacometricsSimulateDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func PharmacometricsSimulateDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// PharmacometricsSimulateDeviceNone sets device to None.
+func PharmacometricsSimulateDeviceNone() Option {
+	return With("device", None())
+}
 
 var fnPharmacometricsVpc = &function{path: "pharmacometrics.vpc"}
 
@@ -16930,7 +17290,7 @@ func CheckVerdict(gpu []Array, cpu []Array, opts ...Option) (Outputs, error) {
 	return fnCheckVerdict.call(arrays_, opts)
 }
 
-var fnWoeBinning = &function{path: "woe_binning"}
+var fnWoeBinning = &function{path: "woe_binning", forms: []outputForm{{name: "splits", by: "n_splits", minus: 0}, {name: "categories", by: "n_categories", minus: 0}, {name: "category_bins", by: "n_categories", minus: 0}}}
 
 // WoeBinning is woe_binning: Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).
 // Its arrays: x (F32); y (labels); specialCodes (F32, nil: not given).
@@ -17340,7 +17700,7 @@ func PopulationStabilityIndexDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnCharacteristicStabilityIndex = &function{path: "characteristic_stability_index"}
+var fnCharacteristicStabilityIndex = &function{path: "characteristic_stability_index", forms: []outputForm{{name: "edges", by: "n_bins", minus: 1}}}
 
 // CharacteristicStabilityIndex is characteristic_stability_index: Characteristic stability index (CSI) of every column: the PSI of each feature.
 // Its arrays: expected (F32); actual (F32).

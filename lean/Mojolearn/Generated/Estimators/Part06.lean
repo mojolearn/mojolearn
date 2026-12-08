@@ -433,7 +433,8 @@ def optimizerW_ (m : Sequential) : IO Value := Runtime.attr m.model "optimizer_w
 def classes_ (m : Sequential) : IO Value := Runtime.attr m.model "classes_" 0
 
 /-- The epochs the last fit ran and the milliseconds of its epoch loop. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : Sequential) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : Sequential) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- Number of epochs run. (Python's `n_iter_`, shape scalar.) -/
 def nIter_ (m : Sequential) : IO Value := Runtime.attr m.model "n_iter_" 0
@@ -569,7 +570,7 @@ def state (m : Session) (x : NDArray) (ids : Arg := .unset) (kwargs : Kwargs := 
 
 /-- Python's `Session.shape`: the core runs it and returns its output. -/
 def shape (m : Session) (h : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1080 "shape" Option.none Option.none Option.none 0 #[] (Runtime.given #[("h", h)] kwargs) (#[]) #[("shape", 0)]
+  return Runtime.contain "tuple" #["int"] false (← Runtime.callRich m.model 1080 "shape" Option.none Option.none Option.none 0 #[] (Runtime.given #[("h", h)] kwargs) (#[]) #[("shape", 0)])
 
 /-- Python's `Session.numpy`: the core runs it and returns its output. -/
 def numpy (m : Session) (h : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
@@ -1081,7 +1082,7 @@ def paramGroupOptimizer (m : Session) (paramGroups : Arg := .unset) (kind : Arg 
 
 /-- Python's `Session.learning_rates`: the core runs it and returns its output. -/
 def learningRates (m : Session) (optimizer : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1208 "learning_rates" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer)] kwargs) (#[]) #[("learning_rates", 0)]
+  return Runtime.contain "list" #["float"] false (← Runtime.callRich m.model 1208 "learning_rates" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer)] kwargs) (#[]) #[("learning_rates", 0)])
 
 /-- Python's `Session.optimizer_state_dict`: the core runs it and returns its output. -/
 def optimizerStateDict (m : Session) (optimizer : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
@@ -4864,7 +4865,7 @@ namespace MultiLabelBinarizer
 
 /-- The parameters of `MultiLabelBinarizer` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- Class labels in the order of the output columns; None uses the sorted union of all labels in fit. Default: `none`. -/
+  /-- Class labels in the order of the output columns; None uses the sorted union of all labels in fit. Texts (`#["a", "b"]`), exact integers (`.integers`) or numbers (an `NDArray`). Default: `none`. -/
   classes : Arg := .unset
   /-- Must be False; True raises ``NotImplementedError``. Default: `false`. -/
   sparseOutput : Arg := .unset

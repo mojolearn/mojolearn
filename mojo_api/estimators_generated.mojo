@@ -892,7 +892,9 @@ from mojo_api.member import (
     named_numbers, named_array, named_dict, named_integers, named_texts, NamedOutputs,
     named_tensors, named_bytes,
     named_none, named_tuple_texts, SparseInput, CSRAnswer,
+    lend_f32, CSRRecord,
 )
+from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
 comptime MOJO_API_SCHEMA_HASH = 912633728375576272
@@ -2573,12 +2575,12 @@ struct IPWEstimator(Movable):
         return self.member.attribute_as_f64(String("kept_"))
 
     def conf_int_(self) raises -> List[Float64]:
-        """Normal confidence interval at level 1 - alpha (shape [2], F64)."""
-        return self.member.attribute_f64(String("conf_int_"))
+        """Normal confidence interval at level 1 - alpha (Python's tuple of float)."""
+        return self.member.attribute_as_f64(String("conf_int_"))
 
     def trim_bounds_(self) raises -> List[Float64]:
-        """The trimming band applied ((0, 1) without trimming) (shape [2], F64)."""
-        return self.member.attribute_f64(String("trim_bounds_"))
+        """The trimming band applied ((0, 1) without trimming) (Python's tuple of float)."""
+        return self.member.attribute_as_f64(String("trim_bounds_"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted IPWEstimator of the same parameters."""
@@ -3663,17 +3665,20 @@ struct CNNClassifier(Movable):
         """Sorted class labels (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
-    def loss_curve_(self) raises -> List[Float32]:
-        """The mean loss of every epoch (shape [e], F32)."""
-        return self.member.attribute_f32(String("loss_curve_"))
+    def loss_curve_(self) raises -> List[Float64]:
+        """The mean loss of every epoch (Python's list of float)."""
+        return self.member.attribute_as_f64(String("loss_curve_"))
 
-    def losses_(self) raises -> List[Float32]:
-        """The loss of every minibatch of the last fit (shape [i], F32)."""
-        return self.member.attribute_f32(String("losses_"))
+    def losses_(self) raises -> List[Float64]:
+        """The loss of every minibatch of the last fit (Python's list of float)."""
+        return self.member.attribute_as_f64(String("losses_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def weights(self, item: Int) raises -> List[Float64]:
         """Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values: item `item`, float64 row-major."""
@@ -6085,8 +6090,8 @@ struct DARTRegressor(Movable):
         return self.member.attribute_float(String("init_score_"))
 
     def tree_weights_(self) raises -> List[Float64]:
-        """Final weight of each tree after DART normalization (shape [r], F64)."""
-        return self.member.attribute_f64(String("tree_weights_"))
+        """Final weight of each tree after DART normalization (Python's list of float)."""
+        return self.member.attribute_as_f64(String("tree_weights_"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted DARTRegressor of the same parameters."""
@@ -6255,8 +6260,8 @@ struct DARTClassifier(Movable):
         return self.member.attribute_f64(String("init_score_"))
 
     def tree_weights_(self) raises -> List[Float64]:
-        """Final weight of each tree after DART normalization (shape [r], F64)."""
-        return self.member.attribute_f64(String("tree_weights_"))
+        """Final weight of each tree after DART normalization (Python's list of float)."""
+        return self.member.attribute_as_f64(String("tree_weights_"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted DARTClassifier of the same parameters."""
@@ -7321,9 +7326,12 @@ struct BaggingClassifier(Movable):
         """The item count of estimators_features_."""
         return self.member.attribute_items(String("estimators_features_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The number of members the last fit built and the time in milliseconds its member loop took (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The number of members the last fit built and the time in milliseconds its member loop took (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
@@ -7455,9 +7463,12 @@ struct BaggingRegressor(Movable):
         """The item count of estimators_features_."""
         return self.member.attribute_items(String("estimators_features_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The number of members the last fit built and the time in milliseconds its member loop took (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The number of members the last fit built and the time in milliseconds its member loop took (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
@@ -7612,16 +7623,19 @@ struct AdaBoostClassifier(Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     def estimator_weights_(self) raises -> List[Float64]:
-        """Weight of each member (shape [k], F64)."""
-        return self.member.attribute_f64(String("estimator_weights_"))
+        """Weight of each member (Python's list of float)."""
+        return self.member.attribute_as_f64(String("estimator_weights_"))
 
     def estimator_errors_(self) raises -> List[Float64]:
-        """Weighted training error of each member (shape [k], F64)."""
-        return self.member.attribute_f64(String("estimator_errors_"))
+        """Weighted training error of each member (Python's list of float)."""
+        return self.member.attribute_as_f64(String("estimator_errors_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
@@ -7724,16 +7738,19 @@ struct AdaBoostRegressor(Movable):
         return self.member.attribute_int(String("n_features_in_"))
 
     def estimator_weights_(self) raises -> List[Float64]:
-        """Weight of each member (shape [k], F64)."""
-        return self.member.attribute_f64(String("estimator_weights_"))
+        """Weight of each member (Python's list of float)."""
+        return self.member.attribute_as_f64(String("estimator_weights_"))
 
     def estimator_errors_(self) raises -> List[Float64]:
-        """Weighted average loss of each member (shape [k], F64)."""
-        return self.member.attribute_f64(String("estimator_errors_"))
+        """Weighted average loss of each member (Python's list of float)."""
+        return self.member.attribute_as_f64(String("estimator_errors_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
@@ -10032,9 +10049,12 @@ struct ExtraTreesClassifier(Movable):
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The number of trees the last fit's loop built and the time in milliseconds the loop took (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The number of trees the last fit's loop built and the time in milliseconds the loop took (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def inference_engine_(self) raises -> String:
         """The engine predict runs: 'sequential' or 'parallel_groves' (UTF-8 text)."""
@@ -10045,7 +10065,7 @@ struct ExtraTreesClassifier(Movable):
         return self.member.attribute_int(String("n_classes_"))
 
     def classes_(self) raises -> List[Float64]:
-        """Class labels in sorted order (numbers by value, strings by code point) (shape [c], the labels' dtype; as float64)."""
+        """Class labels in sorted order (numbers by value, strings by code point) (Python's list of float)."""
         return self.member.attribute_as_f64(String("classes_"))
 
     @staticmethod
@@ -10190,9 +10210,12 @@ struct ExtraTreesRegressor(Movable):
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The number of trees the last fit's loop built and the time in milliseconds the loop took (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The number of trees the last fit's loop built and the time in milliseconds the loop took (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def inference_engine_(self) raises -> String:
         """The engine predict runs: 'sequential' or 'parallel_groves' (UTF-8 text)."""
@@ -12281,9 +12304,12 @@ struct RandomForestClassifier(Movable):
         var values = List[SchemaValue]()
         return self.member.call_result(MEMBER_OP_PREDICT, 78, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The number of trees the last fit's loop built and the time in milliseconds the loop took (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The number of trees the last fit's loop built and the time in milliseconds the loop took (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def inference_engine_(self) raises -> String:
         """The engine predict runs: 'sequential' or 'parallel_groves' (UTF-8 text)."""
@@ -12466,9 +12492,12 @@ struct RandomForestRegressor(Movable):
         var values = List[SchemaValue]()
         return self.member.call_result(MEMBER_OP_PREDICT, 78, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The number of trees the last fit's loop built and the time in milliseconds the loop took (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The number of trees the last fit's loop built and the time in milliseconds the loop took (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def inference_engine_(self) raises -> String:
         """The engine predict runs: 'sequential' or 'parallel_groves' (UTF-8 text)."""
@@ -12766,9 +12795,12 @@ struct GradientBoosting(Movable):
         """The boosting type the fit ran (UTF-8 text)."""
         return self.member.attribute_text(String("boosting_type_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The fit loop's iterations and milliseconds (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The fit loop's iterations and milliseconds (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def model_(self) raises -> String:
         """The fitted model text (UTF-8 text)."""
@@ -13060,9 +13092,12 @@ struct GradientBoostingClassifier(Movable):
         """The numeric mode used by the fit (UTF-8 text)."""
         return self.member.attribute_text(String("numeric_mode_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """As on GradientBoosting (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """As on GradientBoosting (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def model_(self) raises -> String:
         """As on GradientBoosting (UTF-8 text)."""
@@ -13282,9 +13317,12 @@ struct GradientBoostingRegressor(Movable):
         """The numeric mode used by the fit (UTF-8 text)."""
         return self.member.attribute_text(String("numeric_mode_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """As on GradientBoosting (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """As on GradientBoosting (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def model_(self) raises -> String:
         """As on GradientBoosting (UTF-8 text)."""
@@ -14524,9 +14562,13 @@ struct GaussianProcessRegressor(Movable):
         """The Cholesky panel width used (shape scalar, I64)."""
         return self.member.attribute_int(String("nb_"))
 
-    def optimizer_runs_(self) raises -> List[Float64]:
-        """One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run (shape [r,4], F64)."""
-        return self.member.attribute_f64(String("optimizer_runs_"))
+    def optimizer_runs_(self) raises -> List[Tuple[Int, Int, Int, Float64]]:
+        """One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run (Python's list of tuples, one per row, their items in their types)."""
+        var v = self.member.attribute_as_f64(String("optimizer_runs_"))
+        var out = List[Tuple[Int, Int, Int, Float64]](capacity=len(v) // 4)
+        for r in range(len(v) // 4):  # driver-loop: over the records (one per row)
+            out.append((Int(v[4 * r + 0]), Int(v[4 * r + 1]), Int(v[4 * r + 2]), v[4 * r + 3]))
+        return out^
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during fit (shape scalar, I64)."""
@@ -14685,7 +14727,7 @@ struct GaussianProcessClassifier(Movable):
         return self.member.call_named(MEMBER_OP_PREDICT, 3, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def classes_(self) raises -> List[Float64]:
-        """The class labels, in sorted order (shape [k], the labels' dtype; as float64)."""
+        """The class labels, in sorted order (Python's list of float)."""
         return self.member.attribute_as_f64(String("classes_"))
 
     def n_classes_(self) raises -> Int:
@@ -15582,21 +15624,15 @@ struct PAGA(Movable):
         """`fit`: X, y -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
-    def connectivities_(self, item: Int) raises -> List[Float64]:
-        """Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty: item `item`, float64 row-major."""
-        return self.member.attribute_item_f64(String("connectivities_"), item)
+    def connectivities_(self) raises -> CSRRecord:
+        """Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty: Python's CSR matrix (indptr, indices, data and its shape)."""
+        var shape: List[String] = ["n_groups_", "n_groups_"]
+        return self.member.attribute_csr(String("connectivities_"), shape)
 
-    def connectivities__count(self) raises -> Int:
-        """The item count of connectivities_."""
-        return self.member.attribute_items(String("connectivities_"))
-
-    def connectivities_tree_(self, item: Int) raises -> List[Float64]:
-        """The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (indptr, indices, data): item `item`, float64 row-major."""
-        return self.member.attribute_item_f64(String("connectivities_tree_"), item)
-
-    def connectivities_tree__count(self) raises -> Int:
-        """The item count of connectivities_tree_."""
-        return self.member.attribute_items(String("connectivities_tree_"))
+    def connectivities_tree_(self) raises -> CSRRecord:
+        """The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (indptr, indices, data): Python's CSR matrix (indptr, indices, data and its shape)."""
+        var shape: List[String] = ["n_groups_", "n_groups_"]
+        return self.member.attribute_csr(String("connectivities_tree_"), shape)
 
     def group_sizes_(self) raises -> List[Float64]:
         """Number of nodes in each group (shape [c], I32)."""
@@ -15718,13 +15754,10 @@ struct PhenoGraph(Movable):
         """Louvain levels or Leiden iterations run (shape scalar, I64)."""
         return self.member.attribute_int(String("n_iterations_"))
 
-    def graph_(self, item: Int) raises -> List[Float64]:
-        """The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row: item `item`, float64 row-major."""
-        return self.member.attribute_item_f64(String("graph_"), item)
-
-    def graph__count(self) raises -> Int:
-        """The item count of graph_."""
-        return self.member.attribute_items(String("graph_"))
+    def graph_(self) raises -> CSRRecord:
+        """The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row: Python's CSR matrix (indptr, indices, data and its shape)."""
+        var shape: List[String] = ["rows", "rows"]
+        return self.member.attribute_csr(String("graph_"), shape)
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted PhenoGraph of the same parameters."""
@@ -16114,9 +16147,12 @@ struct IsolationForest(Movable):
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The number of trees the last fit's loop built and the time in milliseconds the loop took (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The number of trees the last fit's loop built and the time in milliseconds the loop took (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
@@ -16969,9 +17005,12 @@ struct KMeans(Movable):
         """Number of iterations run (shape scalar, I64)."""
         return self.member.attribute_int(String("n_iter_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The number of iterations the last fit ran (Lloyd iterations, summed over the `n_init` restarts) and the time in milliseconds its iteration loop took (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The number of iterations the last fit ran (Lloyd iterations, summed over the `n_init` restarts) and the time in milliseconds its iteration loop took (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def sum_scale_(self) raises -> Float64:
         """The fixed-point accumulator scale of the sums chosen for your data (shape scalar, F64)."""
@@ -22169,9 +22208,9 @@ struct MLPRegressor(Movable):
         """Number of training samples seen (shape scalar, I64)."""
         return self.member.attribute_int(String("t_"))
 
-    def loss_curve_(self) raises -> List[Float32]:
-        """Loss of every epoch (shape [i], F32)."""
-        return self.member.attribute_f32(String("loss_curve_"))
+    def loss_curve_(self) raises -> List[Float64]:
+        """Loss of every epoch (Python's list of float)."""
+        return self.member.attribute_as_f64(String("loss_curve_"))
 
     def coefs_(self, item: Int) raises -> List[Float64]:
         """Weight matrix of each layer, (n_in, n_out): item `item`, float64 row-major."""
@@ -22197,9 +22236,12 @@ struct MLPRegressor(Movable):
         """Output activation (UTF-8 text)."""
         return self.member.attribute_text(String("out_activation_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def n_outputs_(self) raises -> Int:
         """Number of outputs (shape scalar, I64)."""
@@ -22399,9 +22441,9 @@ struct MLPClassifier(Movable):
         """Number of training samples seen (shape scalar, I64)."""
         return self.member.attribute_int(String("t_"))
 
-    def loss_curve_(self) raises -> List[Float32]:
-        """Loss of every epoch (shape [i], F32)."""
-        return self.member.attribute_f32(String("loss_curve_"))
+    def loss_curve_(self) raises -> List[Float64]:
+        """Loss of every epoch (Python's list of float)."""
+        return self.member.attribute_as_f64(String("loss_curve_"))
 
     def coefs_(self, item: Int) raises -> List[Float64]:
         """Weight matrix of each layer, (n_in, n_out): item `item`, float64 row-major."""
@@ -22427,9 +22469,12 @@ struct MLPClassifier(Movable):
         """Output activation (UTF-8 text)."""
         return self.member.attribute_text(String("out_activation_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def n_outputs_(self) raises -> Int:
         """Number of outputs (shape scalar, I64)."""
@@ -24887,11 +24932,13 @@ struct Mamba1Block(Movable):
         """One Mamba-1 block: RMSNorm, selective-scan mixer and residual, on (B, L, d_model) float32 with an explicit state (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        var pins = List[ArcPointer[List[Float32]]]()
         keys.append(String("numeric_mode"))
         values.append(named_opt_text(numeric_mode))
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("Mamba1Block"), keys^, values^)
+        self.member.pins = pins^
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Mamba1Block (`load`, `clone`)."""
@@ -24988,6 +25035,7 @@ struct Mamba2Block(Movable):
         """One Mamba-2 (SSD) block: RMSNorm, mixer and residual, on (B, L, d_model) float32 with an explicit state (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: dt_limit=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        var pins = List[ArcPointer[List[Float32]]]()
         if dt_limit:
             keys.append(String("dt_limit"))
             values.append(dt_limit.value().named())
@@ -24996,6 +25044,7 @@ struct Mamba2Block(Movable):
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("Mamba2Block"), keys^, values^)
+        self.member.pins = pins^
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Mamba2Block (`load`, `clone`)."""
@@ -25088,11 +25137,13 @@ struct Mamba3Block(Movable):
         """One Mamba-3 (SISO) block: RMSNorm, mixer and residual, on (B, L, d_model) float32 with an explicit state (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        var pins = List[ArcPointer[List[Float32]]]()
         keys.append(String("numeric_mode"))
         values.append(named_opt_text(numeric_mode))
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("Mamba3Block"), keys^, values^)
+        self.member.pins = pins^
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Mamba3Block (`load`, `clone`)."""
@@ -25203,6 +25254,7 @@ struct TransformerBlock(Movable):
         """One Llama-shaped transformer decoder block, float32, with an explicit KV cache (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: n_heads=None, rope_scaling=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        var pins = List[ArcPointer[List[Float32]]]()
         if n_heads:
             keys.append(String("n_heads"))
             values.append(n_heads.value().named())
@@ -25246,6 +25298,7 @@ struct TransformerBlock(Movable):
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("TransformerBlock"), keys^, values^)
+        self.member.pins = pins^
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named TransformerBlock (`load`, `clone`)."""
@@ -25345,7 +25398,9 @@ struct Mamba1DecodeSession(Movable):
         """Token-by-token decoding on one Mamba1Block and one Mamba1State (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        var pins = List[ArcPointer[List[Float32]]]()
         self.member = Member(String("Mamba1DecodeSession"), keys^, values^)
+        self.member.pins = pins^
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Mamba1DecodeSession (`load`, `clone`)."""
@@ -25401,7 +25456,9 @@ struct Mamba2DecodeSession(Movable):
         """Token-by-token decoding on one Mamba2Block and one Mamba2State (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        var pins = List[ArcPointer[List[Float32]]]()
         self.member = Member(String("Mamba2DecodeSession"), keys^, values^)
+        self.member.pins = pins^
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Mamba2DecodeSession (`load`, `clone`)."""
@@ -25457,7 +25514,9 @@ struct Mamba3DecodeSession(Movable):
         """Token-by-token decoding on one Mamba3Block and one Mamba3State (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        var pins = List[ArcPointer[List[Float32]]]()
         self.member = Member(String("Mamba3DecodeSession"), keys^, values^)
+        self.member.pins = pins^
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Mamba3DecodeSession (`load`, `clone`)."""
@@ -25513,7 +25572,9 @@ struct TransformerDecodeSession(Movable):
         """Decode session on one TransformerBlock and one TransformerState (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        var pins = List[ArcPointer[List[Float32]]]()
         self.member = Member(String("TransformerDecodeSession"), keys^, values^)
+        self.member.pins = pins^
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named TransformerDecodeSession (`load`, `clone`)."""
@@ -25565,28 +25626,30 @@ struct Mamba1State(Movable):
 
     var member: Member
 
-    def __init__(out self, conv_window: List[Float64], conv_window_cols: Int, *, h: List[Float64], h_cols: Int, profile_id: Int = 1, absolute_position: Int = 0, affine_boundary: Optional[List[Float64]] = None, affine_boundary_cols: Int = 0, affine_a: Optional[List[Float64]] = None, affine_a_cols: Int = 0, affine_b: Optional[List[Float64]] = None, affine_b_cols: Int = 0) raises:
+    def __init__(out self, var conv_window: List[Float32], conv_window_cols: Int, *, var h: List[Float32], h_cols: Int, profile_id: Int = 1, absolute_position: Int = 0, var affine_boundary: Optional[List[Float32]] = None, affine_boundary_cols: Int = 0, var affine_a: Optional[List[Float32]] = None, affine_a_cols: Int = 0, var affine_b: Optional[List[Float32]] = None, affine_b_cols: Int = 0) raises:
         """Recurrent state of a Mamba1Block (conv window and SSM state), owned by the caller (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: affine_boundary=None, affine_a=None, affine_b=None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        var pins = List[ArcPointer[List[Float32]]]()
         keys.append(String("conv_window"))
-        values.append(named_array(conv_window, conv_window_cols))
+        values.append(lend_f32(pins, conv_window^, conv_window_cols))
         keys.append(String("h"))
-        values.append(named_array(h, h_cols))
+        values.append(lend_f32(pins, h^, h_cols))
         keys.append(String("profile_id"))
         values.append(named_int(profile_id))
         keys.append(String("absolute_position"))
         values.append(named_int(absolute_position))
         if affine_boundary:
             keys.append(String("affine_boundary"))
-            values.append(named_array(affine_boundary.value(), affine_boundary_cols))
+            values.append(lend_f32(pins, affine_boundary.take(), affine_boundary_cols))
         if affine_a:
             keys.append(String("affine_a"))
-            values.append(named_array(affine_a.value(), affine_a_cols))
+            values.append(lend_f32(pins, affine_a.take(), affine_a_cols))
         if affine_b:
             keys.append(String("affine_b"))
-            values.append(named_array(affine_b.value(), affine_b_cols))
+            values.append(lend_f32(pins, affine_b.take(), affine_b_cols))
         self.member = Member(String("Mamba1State"), keys^, values^)
+        self.member.pins = pins^
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Mamba1State (`load`, `clone`)."""
@@ -25646,21 +25709,23 @@ struct Mamba2State(Movable):
 
     var member: Member
 
-    def __init__(out self, conv_window: List[Float64], conv_window_cols: Int, *, h: List[Float64], h_cols: Int, buffer_xbc: List[Float64], buffer_xbc_cols: Int, buffer_dtraw: List[Float64], buffer_dtraw_cols: Int, buffered_tokens: Int = 0) raises:
+    def __init__(out self, var conv_window: List[Float32], conv_window_cols: Int, *, var h: List[Float32], h_cols: Int, var buffer_xbc: List[Float32], buffer_xbc_cols: Int, var buffer_dtraw: List[Float32], buffer_dtraw_cols: Int, buffered_tokens: Int = 0) raises:
         """Recurrent state of a Mamba2Block, owned by the caller (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        var pins = List[ArcPointer[List[Float32]]]()
         keys.append(String("conv_window"))
-        values.append(named_array(conv_window, conv_window_cols))
+        values.append(lend_f32(pins, conv_window^, conv_window_cols))
         keys.append(String("h"))
-        values.append(named_array(h, h_cols))
+        values.append(lend_f32(pins, h^, h_cols))
         keys.append(String("buffer_xbc"))
-        values.append(named_array(buffer_xbc, buffer_xbc_cols))
+        values.append(lend_f32(pins, buffer_xbc^, buffer_xbc_cols))
         keys.append(String("buffer_dtraw"))
-        values.append(named_array(buffer_dtraw, buffer_dtraw_cols))
+        values.append(lend_f32(pins, buffer_dtraw^, buffer_dtraw_cols))
         keys.append(String("buffered_tokens"))
         values.append(named_int(buffered_tokens))
         self.member = Member(String("Mamba2State"), keys^, values^)
+        self.member.pins = pins^
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Mamba2State (`load`, `clone`)."""
@@ -25724,35 +25789,37 @@ struct Mamba3State(Movable):
 
     var member: Member
 
-    def __init__(out self, theta: List[Float64], theta_cols: Int, *, h: List[Float64], h_cols: Int, buffer_qrot: List[Float64], buffer_qrot_cols: Int, buffer_krot: List[Float64], buffer_krot_cols: Int, buffer_v: List[Float64], buffer_v_cols: Int, buffer_dt: List[Float64], buffer_dt_cols: Int, buffer_sig: List[Float64], buffer_sig_cols: Int, buffer_adt: List[Float64], buffer_adt_cols: Int, pending_k: List[Float64], pending_k_cols: Int, pending_v: List[Float64], pending_v_cols: Int, buffered_tokens: Int = 0, pending: Bool = False) raises:
+    def __init__(out self, var theta: List[Float32], theta_cols: Int, *, var h: List[Float32], h_cols: Int, var buffer_qrot: List[Float32], buffer_qrot_cols: Int, var buffer_krot: List[Float32], buffer_krot_cols: Int, var buffer_v: List[Float32], buffer_v_cols: Int, var buffer_dt: List[Float32], buffer_dt_cols: Int, var buffer_sig: List[Float32], buffer_sig_cols: Int, var buffer_adt: List[Float32], buffer_adt_cols: Int, var pending_k: List[Float32], pending_k_cols: Int, var pending_v: List[Float32], pending_v_cols: Int, buffered_tokens: Int = 0, pending: Bool = False) raises:
         """Recurrent state of a Mamba3Block, owned by the caller (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        var pins = List[ArcPointer[List[Float32]]]()
         keys.append(String("theta"))
-        values.append(named_array(theta, theta_cols))
+        values.append(lend_f32(pins, theta^, theta_cols))
         keys.append(String("h"))
-        values.append(named_array(h, h_cols))
+        values.append(lend_f32(pins, h^, h_cols))
         keys.append(String("buffer_qrot"))
-        values.append(named_array(buffer_qrot, buffer_qrot_cols))
+        values.append(lend_f32(pins, buffer_qrot^, buffer_qrot_cols))
         keys.append(String("buffer_krot"))
-        values.append(named_array(buffer_krot, buffer_krot_cols))
+        values.append(lend_f32(pins, buffer_krot^, buffer_krot_cols))
         keys.append(String("buffer_v"))
-        values.append(named_array(buffer_v, buffer_v_cols))
+        values.append(lend_f32(pins, buffer_v^, buffer_v_cols))
         keys.append(String("buffer_dt"))
-        values.append(named_array(buffer_dt, buffer_dt_cols))
+        values.append(lend_f32(pins, buffer_dt^, buffer_dt_cols))
         keys.append(String("buffer_sig"))
-        values.append(named_array(buffer_sig, buffer_sig_cols))
+        values.append(lend_f32(pins, buffer_sig^, buffer_sig_cols))
         keys.append(String("buffer_adt"))
-        values.append(named_array(buffer_adt, buffer_adt_cols))
+        values.append(lend_f32(pins, buffer_adt^, buffer_adt_cols))
         keys.append(String("pending_k"))
-        values.append(named_array(pending_k, pending_k_cols))
+        values.append(lend_f32(pins, pending_k^, pending_k_cols))
         keys.append(String("pending_v"))
-        values.append(named_array(pending_v, pending_v_cols))
+        values.append(lend_f32(pins, pending_v^, pending_v_cols))
         keys.append(String("buffered_tokens"))
         values.append(named_int(buffered_tokens))
         keys.append(String("pending"))
         values.append(named_bool(pending))
         self.member = Member(String("Mamba3State"), keys^, values^)
+        self.member.pins = pins^
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Mamba3State (`load`, `clone`)."""
@@ -25844,10 +25911,11 @@ struct TransformerState(Movable):
 
     var member: Member
 
-    def __init__(out self, batch_size: Optional[Value] = None, n_kv_heads: Optional[Value] = None, head_dim: Optional[Value] = None, max_tokens: Optional[Value] = None, *, k_cache: List[Float64], k_cache_cols: Int, v_cache: List[Float64], v_cache_cols: Int, cached_tokens: Int = 0, window: Int = 0) raises:
+    def __init__(out self, batch_size: Optional[Value] = None, n_kv_heads: Optional[Value] = None, head_dim: Optional[Value] = None, max_tokens: Optional[Value] = None, *, var k_cache: List[Float32], k_cache_cols: Int, var v_cache: List[Float32], v_cache_cols: Int, cached_tokens: Int = 0, window: Int = 0) raises:
         """KV cache of a TransformerBlock, owned by the caller (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: batch_size=None, n_kv_heads=None, head_dim=None, max_tokens=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        var pins = List[ArcPointer[List[Float32]]]()
         if batch_size:
             keys.append(String("batch_size"))
             values.append(batch_size.value().named())
@@ -25861,14 +25929,15 @@ struct TransformerState(Movable):
             keys.append(String("max_tokens"))
             values.append(max_tokens.value().named())
         keys.append(String("k_cache"))
-        values.append(named_array(k_cache, k_cache_cols))
+        values.append(lend_f32(pins, k_cache^, k_cache_cols))
         keys.append(String("v_cache"))
-        values.append(named_array(v_cache, v_cache_cols))
+        values.append(lend_f32(pins, v_cache^, v_cache_cols))
         keys.append(String("cached_tokens"))
         values.append(named_int(cached_tokens))
         keys.append(String("window"))
         values.append(named_int(window))
         self.member = Member(String("TransformerState"), keys^, values^)
+        self.member.pins = pins^
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named TransformerState (`load`, `clone`)."""
@@ -26176,21 +26245,21 @@ struct Conv2d(Movable):
         """Channel groups (shape scalar, F64)."""
         return self.member.attribute_float(String("groups"))
 
-    def kernel_size(self) raises -> List[Float64]:
-        """The window as a pair (height, width) (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("kernel_size"))
+    def kernel_size(self) raises -> List[Int]:
+        """The window as a pair (height, width) (Python's tuple of int)."""
+        return self.member.attribute_ints(String("kernel_size"))
 
-    def stride(self) raises -> List[Float64]:
-        """The step between windows as a pair (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("stride"))
+    def stride(self) raises -> List[Int]:
+        """The step between windows as a pair (Python's tuple of int)."""
+        return self.member.attribute_ints(String("stride"))
 
-    def dilation(self) raises -> List[Float64]:
-        """The spacing between kernel taps as a pair (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("dilation"))
+    def dilation(self) raises -> List[Int]:
+        """The spacing between kernel taps as a pair (Python's tuple of int)."""
+        return self.member.attribute_ints(String("dilation"))
 
-    def padding(self) raises -> List[Float64]:
-        """The padding as a pair (height, width) when given as sizes; 'same' or 'valid' as given (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("padding"))
+    def padding(self) raises -> List[Int]:
+        """The padding as a pair (height, width) when given as sizes; 'same' or 'valid' as given (Python's tuple of int)."""
+        return self.member.attribute_ints(String("padding"))
 
     def bias(self) raises -> Float64:
         """Whether the layer adds a learned bias (a scalar, BOOL, as float64)."""
@@ -26458,21 +26527,21 @@ struct Conv1d(Movable):
         """Channel groups (shape scalar, F64)."""
         return self.member.attribute_float(String("groups"))
 
-    def kernel_size(self) raises -> List[Float64]:
-        """The window as the pair (1, length) (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("kernel_size"))
+    def kernel_size(self) raises -> List[Int]:
+        """The window as the pair (1, length) (Python's tuple of int)."""
+        return self.member.attribute_ints(String("kernel_size"))
 
-    def stride(self) raises -> List[Float64]:
-        """The step between windows as the pair (1, step) (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("stride"))
+    def stride(self) raises -> List[Int]:
+        """The step between windows as the pair (1, step) (Python's tuple of int)."""
+        return self.member.attribute_ints(String("stride"))
 
-    def dilation(self) raises -> List[Float64]:
-        """The spacing between kernel taps as the pair (1, spacing) (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("dilation"))
+    def dilation(self) raises -> List[Int]:
+        """The spacing between kernel taps as the pair (1, spacing) (Python's tuple of int)."""
+        return self.member.attribute_ints(String("dilation"))
 
-    def padding(self) raises -> List[Float64]:
-        """The padding as the pair (0, length) when given as sizes; 'same' or 'valid' as given (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("padding"))
+    def padding(self) raises -> List[Int]:
+        """The padding as the pair (0, length) when given as sizes; 'same' or 'valid' as given (Python's tuple of int)."""
+        return self.member.attribute_ints(String("padding"))
 
     def bias(self) raises -> Float64:
         """Whether the layer adds a learned bias (a scalar, BOOL, as float64)."""
@@ -26626,21 +26695,21 @@ struct MaxPool2d(Movable):
         """The flat h * W + w of each winner of the last forward; None before one (shape [n,c*oh*ow], I32)."""
         return self.member.attribute_as_f64(String("indices_"))
 
-    def kernel_size(self) raises -> List[Float64]:
-        """The window as a pair (height, width) (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("kernel_size"))
+    def kernel_size(self) raises -> List[Int]:
+        """The window as a pair (height, width) (Python's tuple of int)."""
+        return self.member.attribute_ints(String("kernel_size"))
 
-    def stride(self) raises -> List[Float64]:
-        """The step between windows as a pair (kernel_size when None was given) (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("stride"))
+    def stride(self) raises -> List[Int]:
+        """The step between windows as a pair (kernel_size when None was given) (Python's tuple of int)."""
+        return self.member.attribute_ints(String("stride"))
 
-    def padding(self) raises -> List[Float64]:
-        """The padding as a pair (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("padding"))
+    def padding(self) raises -> List[Int]:
+        """The padding as a pair (Python's tuple of int)."""
+        return self.member.attribute_ints(String("padding"))
 
-    def dilation(self) raises -> List[Float64]:
-        """The spacing between window taps as a pair (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("dilation"))
+    def dilation(self) raises -> List[Int]:
+        """The spacing between window taps as a pair (Python's tuple of int)."""
+        return self.member.attribute_ints(String("dilation"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted MaxPool2d of the same parameters."""
@@ -26781,21 +26850,21 @@ struct AvgPool2d(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 3, keys, values, arrays_, flags_, words_)
 
-    def kernel_size(self) raises -> List[Float64]:
-        """The window as a pair (height, width) (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("kernel_size"))
+    def kernel_size(self) raises -> List[Int]:
+        """The window as a pair (height, width) (Python's tuple of int)."""
+        return self.member.attribute_ints(String("kernel_size"))
 
-    def stride(self) raises -> List[Float64]:
-        """The step between windows as a pair (kernel_size when None was given) (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("stride"))
+    def stride(self) raises -> List[Int]:
+        """The step between windows as a pair (kernel_size when None was given) (Python's tuple of int)."""
+        return self.member.attribute_ints(String("stride"))
 
-    def padding(self) raises -> List[Float64]:
-        """The padding as a pair (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("padding"))
+    def padding(self) raises -> List[Int]:
+        """The padding as a pair (Python's tuple of int)."""
+        return self.member.attribute_ints(String("padding"))
 
-    def dilation(self) raises -> List[Float64]:
-        """The spacing between window taps as a pair (1, 1) (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("dilation"))
+    def dilation(self) raises -> List[Int]:
+        """The spacing between window taps as a pair (1, 1) (Python's tuple of int)."""
+        return self.member.attribute_ints(String("dilation"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted AvgPool2d of the same parameters."""
@@ -26939,21 +27008,21 @@ struct MaxPool1d(Movable):
         """The flat position of each winner of the last forward ((N, C, 1, OL) words); None before one (shape [n,c*ol], I32)."""
         return self.member.attribute_as_f64(String("indices_"))
 
-    def kernel_size(self) raises -> List[Float64]:
-        """The window as the pair (1, length) (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("kernel_size"))
+    def kernel_size(self) raises -> List[Int]:
+        """The window as the pair (1, length) (Python's tuple of int)."""
+        return self.member.attribute_ints(String("kernel_size"))
 
-    def stride(self) raises -> List[Float64]:
-        """The step between windows as the pair (1, step) (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("stride"))
+    def stride(self) raises -> List[Int]:
+        """The step between windows as the pair (1, step) (Python's tuple of int)."""
+        return self.member.attribute_ints(String("stride"))
 
-    def padding(self) raises -> List[Float64]:
-        """The padding as the pair (0, length) (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("padding"))
+    def padding(self) raises -> List[Int]:
+        """The padding as the pair (0, length) (Python's tuple of int)."""
+        return self.member.attribute_ints(String("padding"))
 
-    def dilation(self) raises -> List[Float64]:
-        """The spacing between window taps as the pair (1, spacing) (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("dilation"))
+    def dilation(self) raises -> List[Int]:
+        """The spacing between window taps as the pair (1, spacing) (Python's tuple of int)."""
+        return self.member.attribute_ints(String("dilation"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted MaxPool1d of the same parameters."""
@@ -27092,21 +27161,21 @@ struct AvgPool1d(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 3, keys, values, arrays_, flags_, words_)
 
-    def kernel_size(self) raises -> List[Float64]:
-        """The window as the pair (1, length) (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("kernel_size"))
+    def kernel_size(self) raises -> List[Int]:
+        """The window as the pair (1, length) (Python's tuple of int)."""
+        return self.member.attribute_ints(String("kernel_size"))
 
-    def stride(self) raises -> List[Float64]:
-        """The step between windows as the pair (1, step) (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("stride"))
+    def stride(self) raises -> List[Int]:
+        """The step between windows as the pair (1, step) (Python's tuple of int)."""
+        return self.member.attribute_ints(String("stride"))
 
-    def padding(self) raises -> List[Float64]:
-        """The padding as the pair (0, length) (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("padding"))
+    def padding(self) raises -> List[Int]:
+        """The padding as the pair (0, length) (Python's tuple of int)."""
+        return self.member.attribute_ints(String("padding"))
 
-    def dilation(self) raises -> List[Float64]:
-        """The spacing between window taps as a pair (1, 1) (shape [2], I64)."""
-        return self.member.attribute_as_f64(String("dilation"))
+    def dilation(self) raises -> List[Int]:
+        """The spacing between window taps as a pair (1, 1) (Python's tuple of int)."""
+        return self.member.attribute_ints(String("dilation"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted AvgPool1d of the same parameters."""
@@ -34645,9 +34714,12 @@ struct Sequential(Movable):
         """The momentum buffer of centered 'rmsprop'; empty for every other optimizer (Python: None) (shape [p], F32)."""
         return self.member.attribute_f32(String("optimizer_w_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The epochs the last fit ran and the milliseconds of its epoch loop (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The epochs the last fit ran and the milliseconds of its epoch loop (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def n_iter_(self) raises -> Int:
         """Number of epochs run (shape scalar, I64)."""
@@ -43822,13 +43894,13 @@ struct MultiLabelBinarizer(Movable):
 
     var member: Member
 
-    def __init__(out self, *, classes: Optional[List[Float64]] = None, classes_cols: Int = 0, sparse_output: Bool = False, device: Optional[String] = None) raises:
-        """Convert sets of labels to a binary indicator matrix (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: classes=None)."""
+    def __init__(out self, *, classes: Optional[Value] = None, sparse_output: Bool = False, device: Optional[String] = None) raises:
+        """Convert sets of labels to a binary indicator matrix (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: classes=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if classes:
             keys.append(String("classes"))
-            values.append(named_array(classes.value(), classes_cols))
+            values.append(classes.value().named())
         keys.append(String("sparse_output"))
         values.append(named_bool(sparse_output))
         keys.append(String("device"))
@@ -44673,8 +44745,8 @@ struct MinMaxScaler(Movable):
         return self.member.attribute_as_f64(String("clip_"))[0]
 
     def feature_range_(self) raises -> List[Float64]:
-        """`feature_range` as rounded to float32 (shape [2], F64)."""
-        return self.member.attribute_f64(String("feature_range_"))
+        """`feature_range` as rounded to float32 (Python's tuple of float)."""
+        return self.member.attribute_as_f64(String("feature_range_"))
 
     def numeric_mode_(self) raises -> String:
         """The numeric mode used by the fit (UTF-8 text)."""
@@ -45804,9 +45876,9 @@ struct LSTMRegressor(Movable):
         """All parameters as one flat float32 array (shape [p], F32)."""
         return self.member.attribute_f32(String("params_"))
 
-    def loss_curve_(self) raises -> List[Float32]:
-        """Training loss at every optimizer step (shape [i], F32)."""
-        return self.member.attribute_f32(String("loss_curve_"))
+    def loss_curve_(self) raises -> List[Float64]:
+        """Training loss at every optimizer step (Python's list of float)."""
+        return self.member.attribute_as_f64(String("loss_curve_"))
 
     def validation_loss_(self) raises -> List[Float32]:
         """With validation, the validation loss after every epoch (shape [e], F32)."""
@@ -45816,9 +45888,12 @@ struct LSTMRegressor(Movable):
         """With validation, the epoch whose validation loss was lowest (the parameters restored to it) (shape scalar, I64)."""
         return self.member.attribute_int(String("best_epoch_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def n_outputs_(self) raises -> Int:
         """Number of head outputs (shape scalar, I64)."""
@@ -45950,9 +46025,9 @@ struct LSTMClassifier(Movable):
         """All parameters as one flat float32 array (shape [p], F32)."""
         return self.member.attribute_f32(String("params_"))
 
-    def loss_curve_(self) raises -> List[Float32]:
-        """Training loss at every optimizer step (shape [i], F32)."""
-        return self.member.attribute_f32(String("loss_curve_"))
+    def loss_curve_(self) raises -> List[Float64]:
+        """Training loss at every optimizer step (Python's list of float)."""
+        return self.member.attribute_as_f64(String("loss_curve_"))
 
     def validation_loss_(self) raises -> List[Float32]:
         """With validation, the validation loss after every epoch (shape [e], F32)."""
@@ -45962,9 +46037,12 @@ struct LSTMClassifier(Movable):
         """With validation, the epoch whose validation loss was lowest (the parameters restored to it) (shape scalar, I64)."""
         return self.member.attribute_int(String("best_epoch_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def n_outputs_(self) raises -> Int:
         """Number of head outputs (shape scalar, I64)."""
@@ -46092,9 +46170,9 @@ struct GRURegressor(Movable):
         """All parameters as one flat float32 array (shape [p], F32)."""
         return self.member.attribute_f32(String("params_"))
 
-    def loss_curve_(self) raises -> List[Float32]:
-        """Training loss at every optimizer step (shape [i], F32)."""
-        return self.member.attribute_f32(String("loss_curve_"))
+    def loss_curve_(self) raises -> List[Float64]:
+        """Training loss at every optimizer step (Python's list of float)."""
+        return self.member.attribute_as_f64(String("loss_curve_"))
 
     def validation_loss_(self) raises -> List[Float32]:
         """With validation, the validation loss after every epoch (shape [e], F32)."""
@@ -46104,9 +46182,12 @@ struct GRURegressor(Movable):
         """With validation, the epoch whose validation loss was lowest (the parameters restored to it) (shape scalar, I64)."""
         return self.member.attribute_int(String("best_epoch_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def n_outputs_(self) raises -> Int:
         """Number of head outputs (shape scalar, I64)."""
@@ -46238,9 +46319,9 @@ struct GRUClassifier(Movable):
         """All parameters as one flat float32 array (shape [p], F32)."""
         return self.member.attribute_f32(String("params_"))
 
-    def loss_curve_(self) raises -> List[Float32]:
-        """Training loss at every optimizer step (shape [i], F32)."""
-        return self.member.attribute_f32(String("loss_curve_"))
+    def loss_curve_(self) raises -> List[Float64]:
+        """Training loss at every optimizer step (Python's list of float)."""
+        return self.member.attribute_as_f64(String("loss_curve_"))
 
     def validation_loss_(self) raises -> List[Float32]:
         """With validation, the validation loss after every epoch (shape [e], F32)."""
@@ -46250,9 +46331,12 @@ struct GRUClassifier(Movable):
         """With validation, the epoch whose validation loss was lowest (the parameters restored to it) (shape scalar, I64)."""
         return self.member.attribute_int(String("best_epoch_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def n_outputs_(self) raises -> Int:
         """Number of head outputs (shape scalar, I64)."""
@@ -46380,9 +46464,9 @@ struct RNNRegressor(Movable):
         """All parameters as one flat float32 array (shape [p], F32)."""
         return self.member.attribute_f32(String("params_"))
 
-    def loss_curve_(self) raises -> List[Float32]:
-        """Training loss at every optimizer step (shape [i], F32)."""
-        return self.member.attribute_f32(String("loss_curve_"))
+    def loss_curve_(self) raises -> List[Float64]:
+        """Training loss at every optimizer step (Python's list of float)."""
+        return self.member.attribute_as_f64(String("loss_curve_"))
 
     def validation_loss_(self) raises -> List[Float32]:
         """With validation, the validation loss after every epoch (shape [e], F32)."""
@@ -46392,9 +46476,12 @@ struct RNNRegressor(Movable):
         """With validation, the epoch whose validation loss was lowest (the parameters restored to it) (shape scalar, I64)."""
         return self.member.attribute_int(String("best_epoch_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def n_outputs_(self) raises -> Int:
         """Number of head outputs (shape scalar, I64)."""
@@ -46526,9 +46613,9 @@ struct RNNClassifier(Movable):
         """All parameters as one flat float32 array (shape [p], F32)."""
         return self.member.attribute_f32(String("params_"))
 
-    def loss_curve_(self) raises -> List[Float32]:
-        """Training loss at every optimizer step (shape [i], F32)."""
-        return self.member.attribute_f32(String("loss_curve_"))
+    def loss_curve_(self) raises -> List[Float64]:
+        """Training loss at every optimizer step (Python's list of float)."""
+        return self.member.attribute_as_f64(String("loss_curve_"))
 
     def validation_loss_(self) raises -> List[Float32]:
         """With validation, the validation loss after every epoch (shape [e], F32)."""
@@ -46538,9 +46625,12 @@ struct RNNClassifier(Movable):
         """With validation, the epoch whose validation loss was lowest (the parameters restored to it) (shape scalar, I64)."""
         return self.member.attribute_int(String("best_epoch_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def n_outputs_(self) raises -> Int:
         """Number of head outputs (shape scalar, I64)."""
@@ -46718,9 +46808,12 @@ struct SGDClassifier(Movable):
         """The number of weight updates performed (shape scalar, F64)."""
         return self.member.attribute_float(String("t_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The epochs run and the fit loop's milliseconds (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The epochs run and the fit loop's milliseconds (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def classes_(self) raises -> List[Float64]:
         """The sorted class labels (shape [c], the labels' dtype; as float64)."""
@@ -46858,9 +46951,12 @@ struct SGDRegressor(Movable):
         """The number of weight updates performed (shape scalar, F64)."""
         return self.member.attribute_float(String("t_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The epochs run and the fit loop's milliseconds (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The epochs run and the fit loop's milliseconds (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
@@ -47021,9 +47117,12 @@ struct Perceptron(Movable):
         """The number of weight updates performed (shape scalar, F64)."""
         return self.member.attribute_float(String("t_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The epochs run and the fit loop's milliseconds (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The epochs run and the fit loop's milliseconds (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def classes_(self) raises -> List[Float64]:
         """The sorted class labels (shape [c], the labels' dtype; as float64)."""
@@ -47179,9 +47278,12 @@ struct PassiveAggressiveClassifier(Movable):
         """The number of weight updates performed (shape scalar, F64)."""
         return self.member.attribute_float(String("t_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The epochs run and the fit loop's milliseconds (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The epochs run and the fit loop's milliseconds (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def classes_(self) raises -> List[Float64]:
         """The sorted class labels (shape [c], the labels' dtype; as float64)."""
@@ -47307,9 +47409,12 @@ struct PassiveAggressiveRegressor(Movable):
         """The number of weight updates performed (shape scalar, F64)."""
         return self.member.attribute_float(String("t_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The epochs run and the fit loop's milliseconds (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The epochs run and the fit loop's milliseconds (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
@@ -47429,9 +47534,12 @@ struct SGDOneClassSVM(Movable):
         """The number of weight updates performed (shape scalar, F64)."""
         return self.member.attribute_float(String("t_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The epochs run and the fit loop's milliseconds (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The epochs run and the fit loop's milliseconds (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
@@ -50312,6 +50420,10 @@ struct CauseSpecificCoxFitter(Movable):
         """Cause -> its fitted Cox model: a new fitted Member (item -1 the attribute itself, else item `item` of the list)."""
         return self.member.attribute_state(String("fitters_"), item)
 
+    def fitters__keys(self) raises -> List[Int]:
+        """The keys of Python's dict fitters_: the values of causes_, in the order of fitters_'s items."""
+        return self.member.attribute_ints(String("causes_"))
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted CauseSpecificCoxFitter of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -51359,9 +51471,12 @@ struct DecisionTreeClassifier(Movable):
         """Class labels seen in `fit` (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The number of trees the last fit's loop built and the time in milliseconds the loop took (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The number of trees the last fit's loop built and the time in milliseconds the loop took (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def inference_engine_(self) raises -> String:
         """The engine predict runs: 'sequential' or 'parallel_groves' (UTF-8 text)."""
@@ -51524,9 +51639,12 @@ struct DecisionTreeRegressor(Movable):
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The number of trees the last fit's loop built and the time in milliseconds the loop took (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The number of trees the last fit's loop built and the time in milliseconds the loop took (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def inference_engine_(self) raises -> String:
         """The engine predict runs: 'sequential' or 'parallel_groves' (UTF-8 text)."""
@@ -51889,9 +52007,12 @@ struct TSNE(Movable):
         """Number of iterations run (always `max_iter`) (shape scalar, I64)."""
         return self.member.attribute_int(String("n_iter_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
@@ -52067,9 +52188,12 @@ struct MiniBatchKMeans(Movable):
         """Number of passes over the data (set by fit) (shape scalar, I64)."""
         return self.member.attribute_int(String("n_iter_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen in `fit` (shape scalar, I64)."""
@@ -52849,8 +52973,8 @@ struct Harmony(Movable):
         return self.member.attribute_f32(String("cluster_centers_"))
 
     def objective_(self) raises -> List[Float64]:
-        """Objective after the initialization and after each round (shape [m], F64)."""
-        return self.member.attribute_f64(String("objective_"))
+        """Objective after the initialization and after each round (Python's list of float)."""
+        return self.member.attribute_as_f64(String("objective_"))
 
     def n_iter_(self) raises -> Int:
         """Number of rounds run (shape scalar, I64)."""
@@ -53425,9 +53549,12 @@ struct NMF(Movable):
         """The beta divergence between X and W @ H (shape scalar, F64)."""
         return self.member.attribute_float(String("reconstruction_err_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The iterations the last fit ran and the milliseconds its iteration loop took (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The iterations the last fit ran and the milliseconds its iteration loop took (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
@@ -53775,9 +53902,12 @@ struct FastICA(Movable):
         """Number of iterations run (shape scalar, I64)."""
         return self.member.attribute_int(String("n_iter_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The iterations the last fit ran and the milliseconds its iteration loop took (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The iterations the last fit ran and the milliseconds its iteration loop took (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
@@ -53915,9 +54045,12 @@ struct FactorAnalysis(Movable):
         """The log-likelihood at each EM iteration (shape [k], F64)."""
         return self.member.attribute_f64(String("loglike_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The iterations the last fit ran and the milliseconds its iteration loop took (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The iterations the last fit ran and the milliseconds its iteration loop took (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
@@ -55514,9 +55647,12 @@ struct AlternatingLeastSquares(Movable):
         """The training loss after each sweep (with `calculate_training_loss`) (shape [k], F64)."""
         return self.member.attribute_f64(String("training_loss_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The iterations the last fit ran and the milliseconds its iteration loop took (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The iterations the last fit ran and the milliseconds its iteration loop took (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted AlternatingLeastSquares of the same parameters."""
@@ -56279,9 +56415,9 @@ struct Lars(Movable):
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def active_(self) raises -> List[Float64]:
-        """The active features, in the order the path took them (shape [k], I32)."""
-        return self.member.attribute_as_f64(String("active_"))
+    def active_(self) raises -> List[Int]:
+        """The active features, in the order the path took them (Python's list of int)."""
+        return self.member.attribute_ints(String("active_"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted Lars of the same parameters."""
@@ -56390,9 +56526,9 @@ struct LassoLars(Movable):
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def active_(self) raises -> List[Float64]:
-        """The active features, in the order the path took them (shape [k], I32)."""
-        return self.member.attribute_as_f64(String("active_"))
+    def active_(self) raises -> List[Int]:
+        """The active features, in the order the path took them (Python's list of int)."""
+        return self.member.attribute_ints(String("active_"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted LassoLars of the same parameters."""
@@ -57180,8 +57316,8 @@ struct LogisticRegressionCV(Movable):
         return self.member.attribute_f32(String("scores_"))
 
     def Cs_(self) raises -> List[Float64]:
-        """The grid of C values searched (shape [m], F64)."""
-        return self.member.attribute_f64(String("Cs_"))
+        """The grid of C values searched (Python's list of float)."""
+        return self.member.attribute_as_f64(String("Cs_"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted LogisticRegressionCV of the same parameters."""
@@ -58218,9 +58354,12 @@ struct LabelPropagation(Movable):
         """Number of iterations run (shape scalar, I64)."""
         return self.member.attribute_int(String("n_iter_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The iterations run and the propagation loop's milliseconds (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The iterations run and the propagation loop's milliseconds (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen at `fit` (shape scalar, I64)."""
@@ -58368,9 +58507,12 @@ struct LabelSpreading(Movable):
         """Number of iterations run (shape scalar, I64)."""
         return self.member.attribute_int(String("n_iter_"))
 
-    def fit_loop_(self) raises -> List[Float64]:
-        """The iterations run and the propagation loop's milliseconds (shape [2], F64)."""
-        return self.member.attribute_f64(String("fit_loop_"))
+    def fit_loop_(self) raises -> Tuple[Int, Float64]:
+        """The iterations run and the propagation loop's milliseconds (Python's tuple, its items in their types)."""
+        var v = self.member.attribute_as_f64(String("fit_loop_"))
+        if len(v) != 2:
+            raise Error("ValueError: mojolearn Mojo API: fit_loop_ holds " + String(len(v)) + " values, not 2")
+        return (Int(v[0]), v[1])
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen at `fit` (shape scalar, I64)."""

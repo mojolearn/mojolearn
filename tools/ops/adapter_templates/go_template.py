@@ -114,6 +114,11 @@ RUNTIME_NAMES = {
     "LentValue", "TupleTexts", "Decimal", "DigestEntry", "DigestDict", "DigestRecord", "heldArrays",
     "deliverNamed", "dictAttribute", "OptionalItems", "digestParts", "ValueList", "ValueDict", "GridParam",
     "DeviceWord", "LoadOn", "newModelBlock", "CheckResultObject", "BoolVector",
+    # lane forms-a (runtime_forms.go: containers, folds, lent float32, the ABI 15 reads, the record sent as its parts)
+    "FoldPair", "FoldPairs", "Float32Value", "Record", "RecordOf", "convertAll", "elementsOf", "vectorOf", "textsOf",
+    "itemOf", "tupleOf", "rowWidth", "rowsOf", "tupleRowsOf", "attributeItems", "attributeTexts", "attributeTuple",
+    "attributeRows", "attributeTupleRows", "dictOf", "listItemsOf", "csrAttribute", "outputForm", "cutMatrix",
+    "splitBy", "containerOf", "applyForms", "valueF32Kind", "timesUnitNS", "wholeOf", "partOf",
 }
 # The methods every estimator type has from the embedded *Model (and Clone, which each type declares), and the
 # embedded field itself: a generated method or accessor of the same name would hide or clash with it.
@@ -426,6 +431,8 @@ def attribute_reason(a):
         # lm1 G5: the byte strings are split by the member's lengths block, which no attribute names in the manifest
         return ("a list of byte strings split by a lengths block the manifest names no reader of: read the bytes "
                 "with Attribute")
+    if a.get("container_form") and container_parts(a) is not None:
+        return None  # lane forms-a: presented in its container (accessor_parts)
     if a.get("state") or a.get("none") or a["compose_given"] or a.get("dtype_from_block"):
         # ABI 10 decision (d): new models the caller owns (Model.TypedEstimators over mojolearn_estimator_result);
         # ABI 11: Python's None (nil, no read), Python's composed object (a struct of reads), the read's own dtype
@@ -587,6 +594,19 @@ def option_funcs(names, prefix, owner, params, kind, ctor, text_lists=False):
             out.append("func %s(v ...[]string) %s { return %s(%s, TupleTexts(v...)) }" % (name, kind, ctor, key))
             out.append("")
             continue
+        if p.get("named_value"):
+            # lane forms-a (plan "named_value": MultiLabelBinarizer's classes): the core keeps the array as the named
+            # value it was given as: Integers (exact ints), Texts or VectorValue (numbers), never forced to float64
+            out.append("// %s sets %s (give Integers, Texts or VectorValue: kept as given, ints exact): %s" % (
+                name, p["name"], param_doc(p)))
+            out.append("func %s(v Value) %s { return %s(%s, v) }" % (name, kind, ctor, key))
+            out.append("")
+            if "None" in str(p["value"]).split("|"):
+                none = names.take(name + "None", "%s parameter %s (None)" % (owner, p["name"]))
+                out.append("// %s sets %s to None." % (none, p["name"]))
+                out.append("func %s() %s { return %s(%s, None()) }" % (none, kind, ctor, key))
+                out.append("")
+            continue
         if p.get("lent") and kind == "Option":
             # lane adapt2 (wire-gen2 A10.4, "keep": false): its ARRAY is lent at any size
             out.append("// %s sets %s (%s: give a Value; an array is lent to the model, never copied): %s" % (
@@ -670,7 +690,8 @@ def positional(p, option, names, fixed):
         return "%s [][]byte" % arg, "%s(%s...)" % (option, arg)
     if p["tuple_texts"]:
         return "%s [][]string" % arg, "%s(%s...)" % (option, arg)
-    if p.get("lent"):
+    if p.get("lent") or p.get("named_value"):
+        # (lane forms-a: a named-value array is a Value, option_funcs' form)
         return "%s Value" % arg, "%s(%s)" % (option, arg)
     one = single_type(p)
     if one is not None and p.get("path"):
@@ -982,6 +1003,14 @@ def admit_method_go(names, t, m, var, made, call_options):
         lines += [doc + "; it returns the object.", "func (e *%s) %s(%s) (*%s, error) {" % (t, go, sig, t),
                   "\t" + block, "\tif _, err := %s; err != nil {" % call, "\t\treturn nil, err", "\t}",
                   "\treturn e, nil", "}", ""]
+    elif len(outs) == 1 and kinds[0] == "data" and output_container(outs[0]) is not None:
+        # lane forms-a (plan.container_of): the one data output in its container (Session.shape's tuple of ints)
+        ty, conv = output_container(outs[0])
+        lines += [doc + "; it returns %s as %s." % (outs[0].get("name"), ty),
+                  "func (e *%s) %s(%s) (%s, error) {" % (t, go, sig, ty), "\t" + block,
+                  "\tr, err := " + call, "\tif err != nil {", "\t\treturn nil, err", "\t}",
+                  "\tif o, ok := r.Outputs.Get(%s); ok {" % go_str(outs[0].get("name")),
+                  "\t\treturn %s" % (conv % "o.Array"), "\t}", "\treturn nil, nil", "}", ""]
     elif len(outs) == 1 and kinds[0] in ADMIT_SINGLE:
         k, ty = kinds[0], ADMIT_SINGLE[kinds[0]]
         take = {"tensor": "r.Words[0]", "int": "r.Words[0]", "state": "r.States[0]", "scalar": "r.Value"}.get(k)
@@ -1003,6 +1032,141 @@ def admit_method_go(names, t, m, var, made, call_options):
     return lines
 
 
+#: lane forms-a (plan.container_of): the Go element type of a container's one item type
+GO_ITEM = {"int": "int64", "float": "float64", "": "float64"}
+
+
+def container_word(x):
+    """The one item word of a container read (plan item_types): "int" / "float" / "str" / "" (as read), "text" for a
+    text read, "mixed" for several item types, None for a labels read with no item types (Go's Array of labels is
+    already the sequence)."""
+    items = x["container_form"]["item_types"]
+    if x.get("dtype") in ("text",) and set(items) <= {"str"}:
+        return "text"
+    if not items and x.get("dtype") == "labels":
+        return None
+    if len(set(items)) > 1:
+        return "mixed"
+    word = items[0] if items else ""
+    if word == "str":
+        return "text"
+    return word if word in GO_ITEM else "mixed"
+
+
+def container_width(cf):
+    """The items per row of a "rows" container: the plan's item types when there are several (one per column), else
+    0 (the runtime's rowWidth: the read's columns, a vector's pairs)."""
+    return len(cf["item_types"]) if len(cf["item_types"]) > 1 else 0
+
+
+def go_strings(items):
+    return "[]string{%s}" % ", ".join(go_str(t) for t in items)
+
+
+def container_parts(a):
+    """(Go type, expression, doc tail) of an attribute presented in its container (plan.container_of; lane forms-a:
+    Go's slices and small structs, read from the same plan entry Python / Julia / R render), or None (no container, or
+    a labels list Go's Array already is). A "dict" is DICT_BODY: accessor_go writes its body (two reads)."""
+    cf = a.get("container_form")
+    if cf is None:
+        return None
+    key = go_str(a["name"])
+    if cf["container"] == "csr":
+        shape = (list(cf["csr_shape"]) + ["rows", "rows"])[:2]
+        return ("*CSR", "csrAttribute(e.base(), %s, [2]string{%s, %s})" % (key, go_str(shape[0]), go_str(shape[1])),
+                " Python's CSR record (indptr, indices, data; its shape from %s), as a *CSR." % " x ".join(shape))
+    if cf["container"] == "dict":
+        return dict_type(a), DICT_BODY, " Python's dict keyed by %s." % cf["keys_from"]
+    word = container_word(a)
+    if word is None:
+        return None
+    what = "One %s per row" % cf["container"] if cf["rows"] else "Python's %s" % cf["container"]
+    if word == "text":
+        return "[]string", "attributeTexts(e.base(), %s)" % key, " %s of texts." % what
+    width = container_width(cf)
+    if word == "mixed":
+        if cf["rows"]:
+            return ("[][]any", "attributeTupleRows(e.base(), %s, %s, %d)" % (key, go_strings(cf["item_types"]), width),
+                    " %s, its items %s (int64 / float64)." % (what, " / ".join(cf["item_types"])))
+        return ("[]any", "attributeTuple(e.base(), %s, %s)" % (key, go_strings(cf["item_types"])),
+                " %s, its items %s (int64 / float64)." % (what, " / ".join(cf["item_types"])))
+    elem = GO_ITEM[word]
+    if cf["rows"]:
+        return ("[][]%s" % elem, "attributeRows[%s](e.base(), %s, %d)" % (elem, key, width),
+                " %s of %s." % (what, elem))
+    return "[]%s" % elem, "attributeItems[%s](e.base(), %s)" % (elem, key), " %s of %s." % (what, elem)
+
+
+def output_container(o):
+    """(Go type, the conversion of `%s`, an output's Array) of a method output presented in its container
+    (plan.container_of: Session.shape a tuple of ints, learning_rates a list of floats), or None."""
+    cf = o.get("container_form")
+    if cf is None or cf["container"] not in ("tuple", "list") or cf["split_by"]:
+        return None
+    word = container_word(o)
+    if word is None:
+        return None
+    if word == "text":
+        return "[]string", "textsOf(%s)"
+    width = container_width(cf)
+    if word == "mixed":
+        if cf["rows"]:
+            return "[][]any", "tupleRowsOf(%%s, %s, %d)" % (go_strings(cf["item_types"]), width)
+        return "[]any", "tupleOf(%%s, %s)" % go_strings(cf["item_types"])
+    elem = GO_ITEM[word]
+    if cf["rows"]:
+        return "[][]%s" % elem, "rowsOf[%s](%%s, %d)" % (elem, width)
+    return "[]%s" % elem, "vectorOf[%s](%%s)" % elem
+
+
+def function_forms(f):
+    """The `forms` literal of a function (runtime_forms.go outputForm; lane forms-a): each output the plan presents in
+    a container or cuts by its lengths output, or "" when none."""
+    items = []
+    for o in f["outputs"]:
+        cf = o.get("container_form")
+        if cf is None:
+            continue
+        if cf["split_by"]:
+            items.append("{name: %s, by: %s, minus: %d}" % (go_str(o["name"]), go_str(cf["split_by"]),
+                                                            int(o.get("split_minus", 0) or 0)))
+        elif cf["container"] in ("tuple", "list"):
+            items.append("{name: %s, container: %s, items: %s, rows: %s, width: %d}" % (
+                go_str(o["name"]), go_str(cf["container"]), go_strings(cf["item_types"]),
+                "true" if cf["rows"] else "false", container_width(cf)))
+    return "[]outputForm{%s}" % ", ".join(items) if items else ""
+
+
+#: the expression accessor_parts answers for a "dict" container: accessor_go writes the two reads (dict_body)
+DICT_BODY = "<dict>"
+
+
+def dict_type(a):
+    """The Go map of a "dict" container: keys of the plan's item type (int64 / string / float64), values the fitted
+    models of a state read (Estimator) or float64."""
+    items = a["container_form"]["item_types"]
+    key = {"int": "int64", "str": "string"}.get(items[0] if items else "", "float64")
+    return "map[%s]%s" % (key, "Estimator" if a.get("state") else "float64")
+
+
+def dict_body(a):
+    """The body of a "dict" container's accessor: the keys read (keys_from, in the plan's key type), the values read,
+    paired by dictOf (Python's dict(zip(keys, values)))."""
+    cf = a["container_form"]
+    items = cf["item_types"]
+    kword = items[0] if items else ""
+    keys = go_str(cf["keys_from"])
+    if kword == "str":
+        read_keys = "attributeTexts(e.base(), %s)" % keys
+    else:
+        read_keys = "attributeItems[%s](e.base(), %s)" % (GO_ITEM.get(kword, "float64"), keys)
+    read_values = ("e.base().TypedEstimators(%s)" % go_str(a["name"]) if a.get("state")
+                   else "attributeItems[float64](e.base(), %s)" % go_str(a["name"]))
+    return ["\tkeys, err := %s" % read_keys, "\tif err != nil {", "\t\treturn nil, err", "\t}",
+            "\tvalues, err := %s" % read_values, "\tif err != nil {", "\t\treturn nil, err", "\t}",
+            "\treturn dictOf(keys, values)"]
+
+
 def accessor_parts(a, known):
     """(Go result type, the expression that reads it from `e`, a doc tail) of an attribute's accessor; `known`: the
     estimator's attributes by name (a composed attribute's fields)."""
@@ -1019,6 +1183,9 @@ def accessor_parts(a, known):
         # ABI 14 (lane adapters2; core-labels-out row 9): the core presents it as OPTIONAL items (Model.OptionalItems)
         return ("[]*int64", "e.base().OptionalItems(%s)" % key,
                 " An entry Python holds as None is nil; an attribute that is None is nil.")
+    contained = container_parts(a)
+    if contained is not None:
+        return contained
     if a.get("none"):
         # ABI 11 (audit-p3-n-rand N-1): always Python's None: no C read
         return "Array", "nil, nil", " Always Python's None: nil."
@@ -1062,6 +1229,9 @@ def accessor_go(t, a, compose=None):
                     a["compose"]["class"] if a["compose_class_given"] else struct, struct),
                 "func (e *%s) %s() (*%s, error) { return e.%s() }" % (t, go, struct, builder), ""]
     ret, expr, tail = accessor_parts(a, None)
+    if expr == DICT_BODY:
+        # lane forms-a (plan.container_of "dict"): the keys read and the values read, paired
+        return [doc + tail, "func (e *%s) %s() (%s, error) {" % (t, go, ret)] + dict_body(a) + ["}", ""]
     return [doc + tail, "func (e *%s) %s() (%s, error) { return %s }" % (t, go, ret, expr), ""]
 
 
@@ -1418,6 +1588,17 @@ def go_functions(plans):
     return out, left
 
 
+def go_rank(a):
+    """The rank word of a function array (fnArray.rank): rank1or2, rankAsGiven ("[...]" any rank; [2, 3]: a Matrix as
+    rows x cols, a Tensor of its own extents) or the manifest's rank."""
+    rank_word = a["rank"]
+    if rank_word == [1, 2]:
+        return "rank1or2"
+    if isinstance(rank_word, list) or rank_word == "any" or a.get("any_rank"):
+        return "rankAsGiven"
+    return str(int(rank_word))
+
+
 def function_name(f):
     return pascal(f["module"]) + pascal(f["name"]) if f.get("module") else pascal(f["name"])
 
@@ -1427,25 +1608,34 @@ def function_go(names, f):
     var = names.take("fn" + go, "function %s (its data)" % f["path"])
     arrays = {a["name"]: a for a in f["arrays"]}
     order = [s["name"] for s in f["signature"] if s["array"]]
-    # ABI 11: an array that is a C-only part of another (f3a N3 "part_of") is no argument: Python has none
-    folded = [a["name"] for a in f["arrays"] if a.get("part_of")]
-    if folded:
-        raise ValueError("go_template: function %s: its array(s) %s are C-only parts of %s, which the Go runtime does "
-                         "not fold into their parent yet" % (f["path"], ", ".join(folded), ", ".join(
-                             sorted({arrays[n]["part_of"] for n in folded}))))
+    # ABI 11: an array that is a C-only part of another (f3a N3 "part_of") is no argument: Python has none. lane
+    # forms-a (parity-large-a W-b, the record sent as its parts): the whole argument is an Array or a Record (read_smiles'
+    # outputs: RecordOf); a Record's fields go as the parts, the whole then absent (runtime_forms.go wholeOf / partOf)
+    parts_of = {}
+    for a in f["arrays"]:
+        if a.get("part_of"):
+            parts_of.setdefault(a["part_of"], []).append(a)
+    order = [n for n in order if not arrays[n].get("part_of")]
     formals, steps, docs, plain = [], [], [], True
+    pre = []
     for name in order:
         a = arrays[name]
         # the argument rule (go_arg): the local is arrays_, so train_test_split's `arrays` keeps its name
         arg = go_arg(name, names, {"opts"} | {x.split(" ")[0] for x in formals})
-        rank_word = a["rank"]
-        if rank_word == [1, 2]:
-            rank = "rank1or2"
-        elif isinstance(rank_word, list) or rank_word == "any" or a.get("any_rank"):
-            # ABI 11 ("[...]" any rank; [2, 3]): a Matrix as rows x cols, a Tensor of its own extents
-            rank = "rankAsGiven"
-        else:
-            rank = str(int(rank_word))
+        if name in parts_of:
+            plain = False
+            whole = "whole%s_" % pascal(name)
+            formals.append("%s any" % arg)
+            pre += ["\t%s, err := wholeOf(%s, %s)" % (whole, arg, go_str(name)), "\tif err != nil {",
+                    "\t\treturn nil, err", "\t}"]
+            steps.append("\tarrays_ = append(arrays_, fnArray{%s, %s, %s})" % (go_str(name), whole, go_rank(a)))
+            for part in parts_of[name]:
+                steps.append("\tarrays_ = append(arrays_, fnArray{%s, partOf(%s, %s), %s})" % (
+                    go_str(part["name"]), arg, go_str(part["name"]), go_rank(part)))
+            docs.append("%s (an Array of %s, or a Record of its parts %s: read_smiles' outputs, RecordOf)" % (
+                arg, "/".join(a.get("dtypes") or []), ", ".join(p["name"] for p in parts_of[name])))
+            continue
+        rank = go_rank(a)
         dtypes = "/".join(a.get("dtypes") or [])
         sparse = ", or a *CSR" if a.get("sparse") else ""
         if a.get("list") and a.get("named"):
@@ -1478,6 +1668,11 @@ def function_go(names, f):
         # adapters4 (wire6 W6-6): an output allocated in its input's dtype when that is float64 (matmul's product)
         by_key += ", follows: map[string]string{%s}" % ", ".join("%s: %s" % (go_str(o), go_str(i))
                                                                 for o, i in f["follows"])
+    forms = function_forms(f)
+    if forms:
+        # lane forms-a (plan.container_of): outputs in a container (Output.Container) or cut by their lengths
+        # (Output.Parts), presented once per call (runtime_forms.go applyForms)
+        by_key += ", forms: " + forms
     out = ["var %s = &function{path: %s%s%s}" % (var, go_str(f["path"]), ", lists: true" if lists else "", by_key), "",
            "// %s is %s: %s" % (go, f["path"], sentence(f["doc"]))]
     if docs:
@@ -1495,6 +1690,7 @@ def function_go(names, f):
         out.append("\treturn %s.call([]fnArray{%s}, opts)" % (var, ", ".join(
             s[len("\tarrays_ = append(arrays_, fnArray"):-1] for s in steps)))
     else:
+        out += pre
         out.append("\tarrays_ := make([]fnArray, 0, %d)" % len(steps))
         out += steps
         out.append("\treturn %s.call(arrays_, opts)" % var)

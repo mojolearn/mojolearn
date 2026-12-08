@@ -1611,12 +1611,12 @@ public:
     Matrix<std::uint8_t> kept_() { return bytes_attribute("kept_"); }
 
     /// conf_int_: Normal confidence interval at level 1 - alpha.
-    template <class T = double>
-    Matrix<T> conf_int_() { return attribute<T>("conf_int_"); }
+    /// Python's tuple.
+    std::vector<double> conf_int_() { return items_attribute<double>("conf_int_"); }
 
     /// trim_bounds_: The trimming band applied ((0, 1) without trimming).
-    template <class T = double>
-    Matrix<T> trim_bounds_() { return attribute<T>("trim_bounds_"); }
+    /// Python's tuple.
+    std::vector<double> trim_bounds_() { return items_attribute<double>("trim_bounds_"); }
 };
 
 /// Doubly robust (AIPW) learner with cross-fitting for a binary treatment; its final CATE model is the least-squares regression of the pseudo-outcome on X (econml's DRLearner).
@@ -2477,16 +2477,16 @@ public:
     Matrix<T> classes_() { return attribute<T>("classes_"); }
 
     /// loss_curve_: The mean loss of every epoch.
-    template <class T = float>
-    Matrix<T> loss_curve_() { return attribute<T>("loss_curve_"); }
+    /// Python's list.
+    std::vector<double> loss_curve_() { return items_attribute<double>("loss_curve_"); }
 
     /// losses_: The loss of every minibatch of the last fit.
-    template <class T = float>
-    Matrix<T> losses_() { return attribute<T>("losses_"); }
+    /// Python's list.
+    std::vector<double> losses_() { return items_attribute<double>("losses_"); }
 
     /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// weights: Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values.
     std::vector<Matrix<double>> weights() { return list_attribute("weights"); }
@@ -4581,8 +4581,8 @@ public:
     double init_score_() { return scalar_attribute("init_score_"); }
 
     /// tree_weights_: Final weight of each tree after DART normalization.
-    template <class T = double>
-    Matrix<T> tree_weights_() { return attribute<T>("tree_weights_"); }
+    /// Python's list.
+    std::vector<double> tree_weights_() { return items_attribute<double>("tree_weights_"); }
 };
 
 /// Gradient boosting with DART dropout, classification.
@@ -4743,8 +4743,8 @@ public:
     Matrix<T> init_score_() { return attribute<T>("init_score_"); }
 
     /// tree_weights_: Final weight of each tree after DART normalization.
-    template <class T = double>
-    Matrix<T> tree_weights_() { return attribute<T>("tree_weights_"); }
+    /// Python's list.
+    std::vector<double> tree_weights_() { return items_attribute<double>("tree_weights_"); }
 };
 
 /// Principal component analysis.
@@ -5634,8 +5634,8 @@ public:
     std::vector<Matrix<double>> estimators_features_() { return list_attribute("estimators_features_"); }
 
     /// fit_loop_: The number of members the last fit built and the time in milliseconds its member loop took.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 };
 
 /// A bagging ensemble of regressors.
@@ -5739,8 +5739,8 @@ public:
     std::vector<Matrix<double>> estimators_features_() { return list_attribute("estimators_features_"); }
 
     /// fit_loop_: The number of members the last fit built and the time in milliseconds its member loop took.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 };
 
 /// An AdaBoost classifier (SAMME).
@@ -5845,16 +5845,16 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// estimator_weights_: Weight of each member.
-    template <class T = double>
-    Matrix<T> estimator_weights_() { return attribute<T>("estimator_weights_"); }
+    /// Python's list.
+    std::vector<double> estimator_weights_() { return items_attribute<double>("estimator_weights_"); }
 
     /// estimator_errors_: Weighted training error of each member.
-    template <class T = double>
-    Matrix<T> estimator_errors_() { return attribute<T>("estimator_errors_"); }
+    /// Python's list.
+    std::vector<double> estimator_errors_() { return items_attribute<double>("estimator_errors_"); }
 
     /// fit_loop_: The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 };
 
 /// An AdaBoost regressor (AdaBoost.R2).
@@ -5930,16 +5930,16 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// estimator_weights_: Weight of each member.
-    template <class T = double>
-    Matrix<T> estimator_weights_() { return attribute<T>("estimator_weights_"); }
+    /// Python's list.
+    std::vector<double> estimator_weights_() { return items_attribute<double>("estimator_weights_"); }
 
     /// estimator_errors_: Weighted average loss of each member.
-    template <class T = double>
-    Matrix<T> estimator_errors_() { return attribute<T>("estimator_errors_"); }
+    /// Python's list.
+    std::vector<double> estimator_errors_() { return items_attribute<double>("estimator_errors_"); }
 
     /// fit_loop_: The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 };
 
 /// Exhaustive search over a parameter grid by cross-validation.
@@ -7629,8 +7629,8 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
     std::string inference_engine_() { return text_attribute("inference_engine_"); }
@@ -7781,8 +7781,8 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
     std::string inference_engine_() { return text_attribute("inference_engine_"); }
@@ -9683,8 +9683,8 @@ public:
     }
 
     /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
     std::string inference_engine_() { return text_attribute("inference_engine_"); }
@@ -9859,8 +9859,8 @@ public:
     }
 
     /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
     std::string inference_engine_() { return text_attribute("inference_engine_"); }
@@ -10145,8 +10145,8 @@ public:
     std::string boosting_type_() { return text_attribute("boosting_type_"); }
 
     /// fit_loop_: The fit loop's iterations and milliseconds.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// model_: The fitted model text.
     std::string model_() { return text_attribute("model_"); }
@@ -10384,8 +10384,8 @@ public:
     std::string numeric_mode_() { return text_attribute("numeric_mode_"); }
 
     /// fit_loop_: As on GradientBoosting.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// model_: As on GradientBoosting.
     std::string model_() { return text_attribute("model_"); }
@@ -10594,8 +10594,8 @@ public:
     std::string numeric_mode_() { return text_attribute("numeric_mode_"); }
 
     /// fit_loop_: As on GradientBoosting.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// model_: As on GradientBoosting.
     std::string model_() { return text_attribute("model_"); }
@@ -11773,8 +11773,8 @@ public:
     std::int64_t nb_() { return integer_attribute("nb_"); }
 
     /// optimizer_runs_: One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run.
-    template <class T = double>
-    Matrix<T> optimizer_runs_() { return attribute<T>("optimizer_runs_"); }
+    /// Python's tuple, one per row.
+    std::vector<std::tuple<std::int64_t, std::int64_t, std::int64_t, double>> optimizer_runs_() { return tuple_rows_attribute<std::int64_t, std::int64_t, std::int64_t, double>("optimizer_runs_"); }
 
     /// n_features_in_: Number of features seen during fit.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -12639,10 +12639,12 @@ public:
     }
 
     /// connectivities_: Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty.
-    std::vector<Matrix<double>> connectivities_() { return list_attribute("connectivities_"); }
+    /// Python's CSR record (indptr, indices, data, shape).
+    SparseResult connectivities_() { return csr_attribute("connectivities_", {"n_groups_", "n_groups_"}); }
 
     /// connectivities_tree_: The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (indptr, indices, data).
-    std::vector<Matrix<double>> connectivities_tree_() { return list_attribute("connectivities_tree_"); }
+    /// Python's CSR record (indptr, indices, data, shape).
+    SparseResult connectivities_tree_() { return csr_attribute("connectivities_tree_", {"n_groups_", "n_groups_"}); }
 
     /// group_sizes_: Number of nodes in each group.
     template <class T = std::int32_t>
@@ -12764,7 +12766,8 @@ public:
     std::int64_t n_iterations_() { return integer_attribute("n_iterations_"); }
 
     /// graph_: The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row.
-    std::vector<Matrix<double>> graph_() { return list_attribute("graph_"); }
+    /// Python's CSR record (indptr, indices, data, shape).
+    SparseResult graph_() { return csr_attribute("graph_", {"rows", "rows"}); }
 };
 
 /// Hierarchical density-based clustering (HDBSCAN).
@@ -13113,8 +13116,8 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 };
 
 /// Approximate a kernel map with the Nystroem method.
@@ -13809,8 +13812,8 @@ public:
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// fit_loop_: The number of iterations the last fit ran (Lloyd iterations, summed over the `n_init` restarts) and the time in milliseconds its iteration loop took.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// sum_scale_: The fixed-point accumulator scale of the sums chosen for your data.
     double sum_scale_() { return scalar_attribute("sum_scale_"); }
@@ -14425,7 +14428,7 @@ class SmallByteLanguageModelTrainer : public Model {
 public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
-        /// array or dict, required: Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry.
+        /// array or dict, required: Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry. Value::float32(buffer) lends a float32 buffer the model holds for its state's life.
         std::optional<Value> parameters;
         /// str, required: The JSON object describing the data (corpus, token order, batch offsets, planned steps); when it records a vocabulary its n_vocab must equal shape.vocab_size. Kept canonical; covered by a checkpoint's SHA-256.
         std::optional<Value> data_schedule;
@@ -14612,7 +14615,7 @@ class LanguageModelTrainer : public Model {
 public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
-        /// array or dict, required: Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry.
+        /// array or dict, required: Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry. Value::float32(buffer) lends a float32 buffer the model holds for its state's life.
         std::optional<Value> parameters;
         /// str, required: The JSON object describing the data (corpus, token order, batch offsets, planned steps); when it records a vocabulary its n_vocab must equal shape.vocab_size. Kept canonical; covered by a checkpoint's SHA-256.
         std::optional<Value> data_schedule;
@@ -14784,7 +14787,7 @@ class LanguageModelInference : public Model {
 public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
-        /// array or dict, required: Flat parameters of shape.n_total values (finite), cast to float32 once, or a dict of named tensors as listed by LanguageModelTrainer.parameter_registry; packed low-bit tensors from mojolearn.lowbit are expanded exactly.
+        /// array or dict, required: Flat parameters of shape.n_total values (finite), cast to float32 once, or a dict of named tensors as listed by LanguageModelTrainer.parameter_registry; packed low-bit tensors from mojolearn.lowbit are expanded exactly. Value::float32(buffer) lends a float32 buffer the model holds for its state's life.
         std::optional<Value> parameters;
         /// estimator or None, default None: Model dimensions; None uses the defaults.
         std::optional<Value> shape;
@@ -18059,8 +18062,8 @@ public:
     std::int64_t t_() { return integer_attribute("t_"); }
 
     /// loss_curve_: Loss of every epoch.
-    template <class T = float>
-    Matrix<T> loss_curve_() { return attribute<T>("loss_curve_"); }
+    /// Python's list.
+    std::vector<double> loss_curve_() { return items_attribute<double>("loss_curve_"); }
 
     /// coefs_: Weight matrix of each layer, (n_in, n_out).
     std::vector<Matrix<double>> coefs_() { return list_attribute("coefs_"); }
@@ -18075,8 +18078,8 @@ public:
     std::string out_activation_() { return text_attribute("out_activation_"); }
 
     /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// n_outputs_: Number of outputs.
     std::int64_t n_outputs_() { return integer_attribute("n_outputs_"); }
@@ -18248,8 +18251,8 @@ public:
     std::int64_t t_() { return integer_attribute("t_"); }
 
     /// loss_curve_: Loss of every epoch.
-    template <class T = float>
-    Matrix<T> loss_curve_() { return attribute<T>("loss_curve_"); }
+    /// Python's list.
+    std::vector<double> loss_curve_() { return items_attribute<double>("loss_curve_"); }
 
     /// coefs_: Weight matrix of each layer, (n_in, n_out).
     std::vector<Matrix<double>> coefs_() { return list_attribute("coefs_"); }
@@ -18264,8 +18267,8 @@ public:
     std::string out_activation_() { return text_attribute("out_activation_"); }
 
     /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// n_outputs_: Number of outputs.
     std::int64_t n_outputs_() { return integer_attribute("n_outputs_"); }
@@ -21315,20 +21318,20 @@ public:
     double groups() { return scalar_attribute("groups"); }
 
     /// kernel_size: The window as a pair (height, width).
-    template <class T = std::int64_t>
-    Matrix<T> kernel_size() { return attribute<T>("kernel_size"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> kernel_size() { return items_attribute<std::int64_t>("kernel_size"); }
 
     /// stride: The step between windows as a pair.
-    template <class T = std::int64_t>
-    Matrix<T> stride() { return attribute<T>("stride"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> stride() { return items_attribute<std::int64_t>("stride"); }
 
     /// dilation: The spacing between kernel taps as a pair.
-    template <class T = std::int64_t>
-    Matrix<T> dilation() { return attribute<T>("dilation"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> dilation() { return items_attribute<std::int64_t>("dilation"); }
 
     /// padding: The padding as a pair (height, width) when given as sizes; 'same' or 'valid' as given.
-    template <class T = std::int64_t>
-    Matrix<T> padding() { return attribute<T>("padding"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> padding() { return items_attribute<std::int64_t>("padding"); }
 
     /// bias: Whether the layer adds a learned bias.
     bool bias() { return flag_attribute("bias"); }
@@ -21532,20 +21535,20 @@ public:
     double groups() { return scalar_attribute("groups"); }
 
     /// kernel_size: The window as the pair (1, length).
-    template <class T = std::int64_t>
-    Matrix<T> kernel_size() { return attribute<T>("kernel_size"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> kernel_size() { return items_attribute<std::int64_t>("kernel_size"); }
 
     /// stride: The step between windows as the pair (1, step).
-    template <class T = std::int64_t>
-    Matrix<T> stride() { return attribute<T>("stride"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> stride() { return items_attribute<std::int64_t>("stride"); }
 
     /// dilation: The spacing between kernel taps as the pair (1, spacing).
-    template <class T = std::int64_t>
-    Matrix<T> dilation() { return attribute<T>("dilation"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> dilation() { return items_attribute<std::int64_t>("dilation"); }
 
     /// padding: The padding as the pair (0, length) when given as sizes; 'same' or 'valid' as given.
-    template <class T = std::int64_t>
-    Matrix<T> padding() { return attribute<T>("padding"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> padding() { return items_attribute<std::int64_t>("padding"); }
 
     /// bias: Whether the layer adds a learned bias.
     bool bias() { return flag_attribute("bias"); }
@@ -21656,20 +21659,20 @@ public:
     Matrix<T> indices_() { return attribute<T>("indices_"); }
 
     /// kernel_size: The window as a pair (height, width).
-    template <class T = std::int64_t>
-    Matrix<T> kernel_size() { return attribute<T>("kernel_size"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> kernel_size() { return items_attribute<std::int64_t>("kernel_size"); }
 
     /// stride: The step between windows as a pair (kernel_size when None was given).
-    template <class T = std::int64_t>
-    Matrix<T> stride() { return attribute<T>("stride"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> stride() { return items_attribute<std::int64_t>("stride"); }
 
     /// padding: The padding as a pair.
-    template <class T = std::int64_t>
-    Matrix<T> padding() { return attribute<T>("padding"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> padding() { return items_attribute<std::int64_t>("padding"); }
 
     /// dilation: The spacing between window taps as a pair.
-    template <class T = std::int64_t>
-    Matrix<T> dilation() { return attribute<T>("dilation"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> dilation() { return items_attribute<std::int64_t>("dilation"); }
 };
 
 /// 2-D average pooling layer, as PyTorch's nn.AvgPool2d.
@@ -21770,20 +21773,20 @@ public:
     }
 
     /// kernel_size: The window as a pair (height, width).
-    template <class T = std::int64_t>
-    Matrix<T> kernel_size() { return attribute<T>("kernel_size"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> kernel_size() { return items_attribute<std::int64_t>("kernel_size"); }
 
     /// stride: The step between windows as a pair (kernel_size when None was given).
-    template <class T = std::int64_t>
-    Matrix<T> stride() { return attribute<T>("stride"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> stride() { return items_attribute<std::int64_t>("stride"); }
 
     /// padding: The padding as a pair.
-    template <class T = std::int64_t>
-    Matrix<T> padding() { return attribute<T>("padding"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> padding() { return items_attribute<std::int64_t>("padding"); }
 
     /// dilation: The spacing between window taps as a pair (1, 1).
-    template <class T = std::int64_t>
-    Matrix<T> dilation() { return attribute<T>("dilation"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> dilation() { return items_attribute<std::int64_t>("dilation"); }
 };
 
 /// 1-D max pooling layer, as PyTorch's nn.MaxPool1d.
@@ -21885,20 +21888,20 @@ public:
     Matrix<T> indices_() { return attribute<T>("indices_"); }
 
     /// kernel_size: The window as the pair (1, length).
-    template <class T = std::int64_t>
-    Matrix<T> kernel_size() { return attribute<T>("kernel_size"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> kernel_size() { return items_attribute<std::int64_t>("kernel_size"); }
 
     /// stride: The step between windows as the pair (1, step).
-    template <class T = std::int64_t>
-    Matrix<T> stride() { return attribute<T>("stride"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> stride() { return items_attribute<std::int64_t>("stride"); }
 
     /// padding: The padding as the pair (0, length).
-    template <class T = std::int64_t>
-    Matrix<T> padding() { return attribute<T>("padding"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> padding() { return items_attribute<std::int64_t>("padding"); }
 
     /// dilation: The spacing between window taps as the pair (1, spacing).
-    template <class T = std::int64_t>
-    Matrix<T> dilation() { return attribute<T>("dilation"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> dilation() { return items_attribute<std::int64_t>("dilation"); }
 };
 
 /// 1-D average pooling layer, as PyTorch's nn.AvgPool1d.
@@ -21996,20 +21999,20 @@ public:
     }
 
     /// kernel_size: The window as the pair (1, length).
-    template <class T = std::int64_t>
-    Matrix<T> kernel_size() { return attribute<T>("kernel_size"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> kernel_size() { return items_attribute<std::int64_t>("kernel_size"); }
 
     /// stride: The step between windows as the pair (1, step).
-    template <class T = std::int64_t>
-    Matrix<T> stride() { return attribute<T>("stride"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> stride() { return items_attribute<std::int64_t>("stride"); }
 
     /// padding: The padding as the pair (0, length).
-    template <class T = std::int64_t>
-    Matrix<T> padding() { return attribute<T>("padding"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> padding() { return items_attribute<std::int64_t>("padding"); }
 
     /// dilation: The spacing between window taps as a pair (1, 1).
-    template <class T = std::int64_t>
-    Matrix<T> dilation() { return attribute<T>("dilation"); }
+    /// Python's tuple.
+    std::vector<std::int64_t> dilation() { return items_attribute<std::int64_t>("dilation"); }
 };
 
 /// Batch normalization layer, as PyTorch's nn.BatchNorm2d.
@@ -27341,8 +27344,8 @@ public:
     Outputs::Entry classes_() { return stored_attribute("classes_"); }
 
     /// fit_loop_: The epochs the last fit ran and the milliseconds of its epoch loop.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// n_iter_: Number of epochs run.
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
@@ -27489,10 +27492,10 @@ public:
     }
 
     /// shape: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: shape (data).
-    Outputs shape(const Keywords &keywords = Keywords()) {
+    std::vector<std::int64_t> shape(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "shape");
         std::vector<Input> arrays_;
-        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+        return detail::output_items<std::int64_t>(call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs, "shape");
     }
 
     /// numpy: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: array (data).
@@ -28421,10 +28424,10 @@ public:
     }
 
     /// learning_rates: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: learning_rates (data).
-    Outputs learning_rates(const Keywords &keywords = Keywords()) {
+    std::vector<double> learning_rates(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "learning_rates");
         std::vector<Input> arrays_;
-        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+        return detail::output_items<double>(call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs, "learning_rates");
     }
 
     /// optimizer_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state_dict (data).
@@ -32517,7 +32520,7 @@ class MultiLabelBinarizer : public Model {
 public:
     /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's default applies.
     struct Params {
-        /// array or None, default None: Class labels in the order of the output columns; None uses the sorted union of all labels in fit.
+        /// array or None, default None: Class labels in the order of the output columns; None uses the sorted union of all labels in fit. Kept as given: Value::integers (exact ints), Value::texts or Value::array (numbers).
         std::optional<Value> classes;
         /// bool, default False: Must be False; True raises ``NotImplementedError``.
         std::optional<Value> sparse_output;
@@ -33177,8 +33180,8 @@ public:
     bool clip_() { return flag_attribute("clip_"); }
 
     /// feature_range_: `feature_range` as rounded to float32.
-    template <class T = double>
-    Matrix<T> feature_range_() { return attribute<T>("feature_range_"); }
+    /// Python's tuple.
+    std::vector<double> feature_range_() { return items_attribute<double>("feature_range_"); }
 
     /// numeric_mode_: The numeric mode used by the fit.
     std::string numeric_mode_() { return text_attribute("numeric_mode_"); }
@@ -34260,8 +34263,8 @@ public:
     Matrix<T> params_() { return attribute<T>("params_"); }
 
     /// loss_curve_: Training loss at every optimizer step.
-    template <class T = float>
-    Matrix<T> loss_curve_() { return attribute<T>("loss_curve_"); }
+    /// Python's list.
+    std::vector<double> loss_curve_() { return items_attribute<double>("loss_curve_"); }
 
     /// validation_loss_: With validation, the validation loss after every epoch.
     template <class T = float>
@@ -34271,8 +34274,8 @@ public:
     std::int64_t best_epoch_() { return integer_attribute("best_epoch_"); }
 
     /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// n_outputs_: Number of head outputs.
     std::int64_t n_outputs_() { return integer_attribute("n_outputs_"); }
@@ -34455,8 +34458,8 @@ public:
     Matrix<T> params_() { return attribute<T>("params_"); }
 
     /// loss_curve_: Training loss at every optimizer step.
-    template <class T = float>
-    Matrix<T> loss_curve_() { return attribute<T>("loss_curve_"); }
+    /// Python's list.
+    std::vector<double> loss_curve_() { return items_attribute<double>("loss_curve_"); }
 
     /// validation_loss_: With validation, the validation loss after every epoch.
     template <class T = float>
@@ -34466,8 +34469,8 @@ public:
     std::int64_t best_epoch_() { return integer_attribute("best_epoch_"); }
 
     /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// n_outputs_: Number of head outputs.
     std::int64_t n_outputs_() { return integer_attribute("n_outputs_"); }
@@ -34634,8 +34637,8 @@ public:
     Matrix<T> params_() { return attribute<T>("params_"); }
 
     /// loss_curve_: Training loss at every optimizer step.
-    template <class T = float>
-    Matrix<T> loss_curve_() { return attribute<T>("loss_curve_"); }
+    /// Python's list.
+    std::vector<double> loss_curve_() { return items_attribute<double>("loss_curve_"); }
 
     /// validation_loss_: With validation, the validation loss after every epoch.
     template <class T = float>
@@ -34645,8 +34648,8 @@ public:
     std::int64_t best_epoch_() { return integer_attribute("best_epoch_"); }
 
     /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// n_outputs_: Number of head outputs.
     std::int64_t n_outputs_() { return integer_attribute("n_outputs_"); }
@@ -34829,8 +34832,8 @@ public:
     Matrix<T> params_() { return attribute<T>("params_"); }
 
     /// loss_curve_: Training loss at every optimizer step.
-    template <class T = float>
-    Matrix<T> loss_curve_() { return attribute<T>("loss_curve_"); }
+    /// Python's list.
+    std::vector<double> loss_curve_() { return items_attribute<double>("loss_curve_"); }
 
     /// validation_loss_: With validation, the validation loss after every epoch.
     template <class T = float>
@@ -34840,8 +34843,8 @@ public:
     std::int64_t best_epoch_() { return integer_attribute("best_epoch_"); }
 
     /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// n_outputs_: Number of head outputs.
     std::int64_t n_outputs_() { return integer_attribute("n_outputs_"); }
@@ -35008,8 +35011,8 @@ public:
     Matrix<T> params_() { return attribute<T>("params_"); }
 
     /// loss_curve_: Training loss at every optimizer step.
-    template <class T = float>
-    Matrix<T> loss_curve_() { return attribute<T>("loss_curve_"); }
+    /// Python's list.
+    std::vector<double> loss_curve_() { return items_attribute<double>("loss_curve_"); }
 
     /// validation_loss_: With validation, the validation loss after every epoch.
     template <class T = float>
@@ -35019,8 +35022,8 @@ public:
     std::int64_t best_epoch_() { return integer_attribute("best_epoch_"); }
 
     /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// n_outputs_: Number of head outputs.
     std::int64_t n_outputs_() { return integer_attribute("n_outputs_"); }
@@ -35203,8 +35206,8 @@ public:
     Matrix<T> params_() { return attribute<T>("params_"); }
 
     /// loss_curve_: Training loss at every optimizer step.
-    template <class T = float>
-    Matrix<T> loss_curve_() { return attribute<T>("loss_curve_"); }
+    /// Python's list.
+    std::vector<double> loss_curve_() { return items_attribute<double>("loss_curve_"); }
 
     /// validation_loss_: With validation, the validation loss after every epoch.
     template <class T = float>
@@ -35214,8 +35217,8 @@ public:
     std::int64_t best_epoch_() { return integer_attribute("best_epoch_"); }
 
     /// fit_loop_: The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// n_outputs_: Number of head outputs.
     std::int64_t n_outputs_() { return integer_attribute("n_outputs_"); }
@@ -35382,8 +35385,8 @@ public:
     double t_() { return scalar_attribute("t_"); }
 
     /// fit_loop_: The epochs run and the fit loop's milliseconds.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// classes_: The sorted class labels.
     template <class T = double>
@@ -35523,8 +35526,8 @@ public:
     double t_() { return scalar_attribute("t_"); }
 
     /// fit_loop_: The epochs run and the fit loop's milliseconds.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -35667,8 +35670,8 @@ public:
     double t_() { return scalar_attribute("t_"); }
 
     /// fit_loop_: The epochs run and the fit loop's milliseconds.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// classes_: The sorted class labels.
     template <class T = double>
@@ -35812,8 +35815,8 @@ public:
     double t_() { return scalar_attribute("t_"); }
 
     /// fit_loop_: The epochs run and the fit loop's milliseconds.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// classes_: The sorted class labels.
     template <class T = double>
@@ -35941,8 +35944,8 @@ public:
     double t_() { return scalar_attribute("t_"); }
 
     /// fit_loop_: The epochs run and the fit loop's milliseconds.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -36070,8 +36073,8 @@ public:
     double t_() { return scalar_attribute("t_"); }
 
     /// fit_loop_: The epochs run and the fit loop's milliseconds.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// n_features_in_: The number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -38064,6 +38067,7 @@ public:
     std::string label_() { return text_attribute("label_"); }
 
     /// ci_labels_: The ci_labels passed to fit.
+    /// Python's tuple.
     std::vector<std::string> ci_labels_() { return texts_attribute("ci_labels_"); }
 };
 
@@ -38624,8 +38628,8 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// fitters_: Cause -> its fitted Cox model.
-    /// New models the caller owns (one, or one per item), each of its own class as the core keeps it.
-    std::vector<Estimator> fitters_() { return estimators_attribute("fitters_"); }
+    /// Python's dict keyed by causes_.
+    std::map<std::int64_t, Estimator> fitters_() { return detail::dict_of(items_attribute<std::int64_t>("causes_"), estimators_attribute("fitters_")); }
 };
 
 /// Weibull accelerated failure time regression.
@@ -39481,8 +39485,8 @@ public:
     Matrix<T> classes_() { return attribute<T>("classes_"); }
 
     /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
     std::string inference_engine_() { return text_attribute("inference_engine_"); }
@@ -39632,8 +39636,8 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
     std::string inference_engine_() { return text_attribute("inference_engine_"); }
@@ -39984,8 +39988,8 @@ public:
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// fit_loop_: The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -40139,8 +40143,8 @@ public:
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// fit_loop_: The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -40904,8 +40908,8 @@ public:
     Matrix<T> cluster_centers_() { return attribute<T>("cluster_centers_"); }
 
     /// objective_: Objective after the initialization and after each round.
-    template <class T = double>
-    Matrix<T> objective_() { return attribute<T>("objective_"); }
+    /// Python's list.
+    std::vector<double> objective_() { return items_attribute<double>("objective_"); }
 
     /// n_iter_: Number of rounds run.
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
@@ -41471,8 +41475,8 @@ public:
     double reconstruction_err_() { return scalar_attribute("reconstruction_err_"); }
 
     /// fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -41806,8 +41810,8 @@ public:
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -41948,8 +41952,8 @@ public:
     Matrix<T> loglike_() { return attribute<T>("loglike_"); }
 
     /// fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// n_features_in_: Number of features seen during `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -43539,8 +43543,8 @@ public:
     Matrix<T> training_loss_() { return attribute<T>("training_loss_"); }
 
     /// fit_loop_: The iterations the last fit ran and the milliseconds its iteration loop took.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 };
 
 /// Generalized linear model with a Poisson distribution and a log link.
@@ -44279,8 +44283,8 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// active_: The active features, in the order the path took them.
-    template <class T = std::int32_t>
-    Matrix<T> active_() { return attribute<T>("active_"); }
+    /// Python's list.
+    std::vector<std::int64_t> active_() { return items_attribute<std::int64_t>("active_"); }
 };
 
 /// Lasso fitted by least angle regression.
@@ -44391,8 +44395,8 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// active_: The active features, in the order the path took them.
-    template <class T = std::int32_t>
-    Matrix<T> active_() { return attribute<T>("active_"); }
+    /// Python's list.
+    std::vector<std::int64_t> active_() { return items_attribute<std::int64_t>("active_"); }
 };
 
 /// Linear regression that predicts a conditional quantile.
@@ -45113,8 +45117,8 @@ public:
     Matrix<T> scores_() { return attribute<T>("scores_"); }
 
     /// Cs_: The grid of C values searched.
-    template <class T = double>
-    Matrix<T> Cs_() { return attribute<T>("Cs_"); }
+    /// Python's list.
+    std::vector<double> Cs_() { return items_attribute<double>("Cs_"); }
 };
 
 /// Isotonic (monotonic) regression of one feature.
@@ -46079,8 +46083,8 @@ public:
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// fit_loop_: The iterations run and the propagation loop's milliseconds.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// n_features_in_: Number of features seen at `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
@@ -46198,8 +46202,8 @@ public:
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }
 
     /// fit_loop_: The iterations run and the propagation loop's milliseconds.
-    template <class T = double>
-    Matrix<T> fit_loop_() { return attribute<T>("fit_loop_"); }
+    /// Python's tuple.
+    std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>("fit_loop_"); }
 
     /// n_features_in_: Number of features seen at `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }

@@ -481,7 +481,8 @@ def nIter_ (m : NMF) : IO Value := Runtime.attr m.model "n_iter_" 0
 def reconstructionErr_ (m : NMF) : IO Value := Runtime.attr m.model "reconstruction_err_" 0
 
 /-- The iterations the last fit ran and the milliseconds its iteration loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : NMF) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : NMF) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : NMF) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -806,7 +807,8 @@ def mean_ (m : FastICA) : IO Value := Runtime.attr m.model "mean_" 0
 def nIter_ (m : FastICA) : IO Value := Runtime.attr m.model "n_iter_" 0
 
 /-- The iterations the last fit ran and the milliseconds its iteration loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : FastICA) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : FastICA) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : FastICA) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -936,7 +938,8 @@ def nIter_ (m : FactorAnalysis) : IO Value := Runtime.attr m.model "n_iter_" 0
 def loglike_ (m : FactorAnalysis) : IO Value := Runtime.attr m.model "loglike_" 0
 
 /-- The iterations the last fit ran and the milliseconds its iteration loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : FactorAnalysis) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : FactorAnalysis) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : FactorAnalysis) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -2439,7 +2442,8 @@ def itemFactors_ (m : AlternatingLeastSquares) : IO Value := Runtime.attr m.mode
 def trainingLoss_ (m : AlternatingLeastSquares) : IO Value := Runtime.attr m.model "training_loss_" 0
 
 /-- The iterations the last fit ran and the milliseconds its iteration loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : AlternatingLeastSquares) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : AlternatingLeastSquares) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : AlternatingLeastSquares) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -3188,7 +3192,8 @@ def alpha_ (m : Lars) : IO Value := Runtime.attr m.model "alpha_" 0
 def nFeaturesIn_ (m : Lars) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
 /-- The active features, in the order the path took them. (Python's `active_`, shape [k].) -/
-def active_ (m : Lars) : IO Value := Runtime.attr m.model "active_" 0
+def active_ (m : Lars) : IO Value := do
+  return Runtime.contain "list" #["int"] false (← Runtime.attr m.model "active_" 0)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : Lars) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -3299,7 +3304,8 @@ def alpha_ (m : LassoLars) : IO Value := Runtime.attr m.model "alpha_" 0
 def nFeaturesIn_ (m : LassoLars) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
 /-- The active features, in the order the path took them. (Python's `active_`, shape [k].) -/
-def active_ (m : LassoLars) : IO Value := Runtime.attr m.model "active_" 0
+def active_ (m : LassoLars) : IO Value := do
+  return Runtime.contain "list" #["int"] false (← Runtime.attr m.model "active_" 0)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : LassoLars) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -3984,7 +3990,8 @@ def nFeaturesIn_ (m : LogisticRegressionCV) : IO Value := Runtime.attr m.model "
 def scores_ (m : LogisticRegressionCV) : IO Value := Runtime.attr m.model "scores_" 0
 
 /-- The grid of C values searched. (Python's `Cs_`, shape [m].) -/
-def Cs_ (m : LogisticRegressionCV) : IO Value := Runtime.attr m.model "Cs_" 0
+def Cs_ (m : LogisticRegressionCV) : IO Value := do
+  return Runtime.contain "list" #["float"] false (← Runtime.attr m.model "Cs_" 0)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : LogisticRegressionCV) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=

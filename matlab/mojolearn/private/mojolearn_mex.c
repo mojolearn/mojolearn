@@ -79,6 +79,11 @@
 #ifndef MOJOLEARN_VALUE_BYTES
 #define MOJOLEARN_VALUE_BYTES 15
 #endif
+/* ABI 15 (lane forms-b): explicit folds, a cv given as (train, test) index pairs (capi/mojolearn_core.h
+ * MOJOLEARN_VALUE_FOLD_PAIRS: THE FOLDS WORDS, laid out by +mojolearn/Model.m `fold_pairs`) */
+#ifndef MOJOLEARN_VALUE_FOLD_PAIRS
+#define MOJOLEARN_VALUE_FOLD_PAIRS 17
+#endif
 
 #if defined(_WIN32)
 #error "mojolearn_mex.c loads the core library with dlopen: Linux and macOS only"
@@ -124,7 +129,8 @@
     X(estimator_get_param_items) X(estimator_notice) X(function_find) X(function_describe) X(function_output)          \
     X(device_word)                                                                                                      \
     X(function_outputs) X(function_call) X(result_get) X(result_shape) X(result_count) X(result_name)                  \
-    X(result_notice) X(result_free) X(verify_run) X(verify_coverage)
+    X(result_notice) X(result_free) X(verify_run) X(verify_coverage)                                               \
+    X(estimator_attribute_shape_n) X(estimator_get_param_times)
 
 #define ML_DECLARE(name) static __typeof__(&mojolearn_##name) ml_##name = NULL;
 ML_ENTRIES(ML_DECLARE)
@@ -1337,6 +1343,21 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
             out->texts[i] = ml_text(f, key);
             return;
         }
+        if ((f = mxGetField(v, 0, "ml_fold_pairs")) != NULL) {
+            /* ABI 15 (lane forms-b): EXPLICIT FOLDS (Model.m `fold_pairs`: {train, test} pairs as THE FOLDS WORDS,
+             * int64 [P, n_train..., n_test..., train rows..., test rows...], rows from 0 as the core counts them):
+             * MOJOLEARN_VALUE_FOLD_PAIRS, the words copied once; the core makes its `_IterableCV` splitter of them */
+            if (mxGetClassID(f) != mxINT64_CLASS || mxGetNumberOfElements(f) < 1) {
+                ml_fail("%s: explicit folds travel as int64 words", key);
+            }
+            size_t n = mxGetNumberOfElements(f);
+            int64_t *words = (int64_t *)mxMalloc(sizeof(int64_t) * n);
+            memcpy(words, mxGetData(f), n * sizeof(int64_t));
+            out->kinds[i] = MOJOLEARN_VALUE_FOLD_PAIRS;
+            out->integers[i] = (int64_t)n;
+            out->tuples[i] = (const double *)(const void *)words;
+            return;
+        }
         if ((f = mxGetField(v, 0, "ml_datetime_ns")) != NULL) {
             if (mxGetClassID(f) != mxINT64_CLASS) ml_fail("%s: date-times travel as int64 nanoseconds", key);
             int64_t cols = 0;
@@ -1811,7 +1832,14 @@ static void cmd_new(ML_ARGS) {
     int64_t family = -1, state = 0;
     /* ABI 9: one construction call for every estimator (new_named's body with the nested estimators' handles). No
      * value is LENT (MOJOLEARN_VALUE_LENT): neither MATLAB nor Octave promises that a MEX input's data stays at its
-     * address after the call (Octave may hand a copy), so every ARRAY is copied once by the core, as the header allows */
+     * address after the call (Octave may hand a copy), so every ARRAY is copied once by the core, as the header allows.
+     * ABI 15 (lane forms-b; the NN blocks' in-place state, Mamba / Transformer h and conv_window, MOJOLEARN_VALUE_LENT on
+     * a float32 view): NOT lent from MATLAB either. A MATLAB array is copy-on-write: its data may be shared with every
+     * variable assigned from it, so a state writing its h in place into that memory would change those variables
+     * behind MATLAB's back (and MATLAB may free or move the data when the caller's variable is cleared). The state
+     * therefore owns its copy (the header: "Without the flag the value is copied once during the call and owned by the
+     * state"), the core writes that copy in place, and the state attributes (m.h) read it back. Nothing is pinned, so
+     * nothing can dangle */
     ML_CHECK("estimator_new", ml_estimator_new_with_handles(name, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts,
                                                             v.tuples, v.handles, &family, &state));
     plhs[0] = ml_scalar_i64(state);
@@ -2409,13 +2437,19 @@ static mxArray *ml_attribute_value(const char *est, int64_t state, const char *a
     }
     int64_t n = rows * cols;
     if (item >= 0 && rows > 1 && cols > 1) rank = 2;  /* a list item of rows x cols (an MLP layer's weights) */
-    int64_t ext[3] = {0, 0, 0};
+    /* ABI 15 (lane forms-b): a rank 3 .. 8 attribute (Conv2d weight_, a pool's indices_) at the extents the caller read
+     * (mojolearn_estimator_attribute_form's three, or mojolearn_estimator_attribute_shape_n's up to eight) */
+    int64_t ext[ML_RANK_MAX];
+    memset(ext, 0, sizeof ext);
     int r;
-    if (rank == 3) {
-        r = 3;
-        memcpy(ext, extents, sizeof ext);
-        if (ext[0] * ext[1] * ext[2] != n) ml_fail("mojolearn: attribute %s's extents do not hold its %lld values",
-                                                    attribute, (long long)n);
+    if (rank >= 3 && rank <= ML_RANK_MAX) {
+        r = (int)rank;
+        int64_t held = 1;
+        for (int k = 0; k < r; k++) {  /* the extents: up to eight */
+            ext[k] = extents[k];
+            held *= ext[k];
+        }
+        if (held != n) ml_fail("mojolearn: attribute %s's extents do not hold its %lld values", attribute, (long long)n);
     } else if (rank == 2) {
         r = 2;
         ext[0] = rows;
@@ -2424,7 +2458,7 @@ static mxArray *ml_attribute_value(const char *est, int64_t state, const char *a
         r = 1;
         ext[0] = n;
     }
-    mwSize dims[3];
+    mwSize dims[ML_RANK_MAX];
     mwSize nd = ml_dims_of(r, ext, dims);
     if (dtype == MOJOLEARN_DTYPE_U8) {
         /* a Python bool or bool array: one byte 0 / 1 an element, copied as stored only (the header) */
@@ -2473,7 +2507,19 @@ static void cmd_attribute(ML_ARGS) {
     int64_t form[6] = {0, 0, 0, 0, 0, 0};
     ML_CHECK("attribute_form", ml_estimator_attribute_form(est, state, attribute, form));
     int64_t kind = form[0], rank = form[1];
-    int64_t extents[3] = {form[2], form[3], form[4]};
+    int64_t extents[ML_RANK_MAX];
+    memset(extents, 0, sizeof extents);
+    extents[0] = form[2];
+    extents[1] = form[3];
+    extents[2] = form[4];
+    if (rank > 3 && kind == MOJOLEARN_PRESENT_ARRAY) {
+        /* ABI 15 (lane forms-b): the full shape of a rank-4+ attribute (Conv2d weight_ (out, in / groups, kh, kw)),
+         * one more call only for such an attribute */
+        int64_t full_rank = 0;
+        ML_CHECK("attribute_shape_n", ml_estimator_attribute_shape_n(est, state, attribute, &full_rank, extents,
+                                                                     ML_RANK_MAX));
+        rank = full_rank;
+    }
     if (kind == MOJOLEARN_PRESENT_NONE) {
         plhs[0] = mxCreateDoubleMatrix(0, 0, mxREAL);
         return;
@@ -2676,7 +2722,22 @@ static void cmd_get_param(ML_ARGS) {
         if (count) memcpy(mxGetPr(plhs[0]), nums, (size_t)count * sizeof(double));
         return;
     }
-    if (kind == MOJOLEARN_VALUE_ARRAY || kind == MOJOLEARN_VALUE_INTEGERS || kind == MOJOLEARN_VALUE_DATETIMES) {
+    if (kind == MOJOLEARN_VALUE_DATETIMES) {
+        /* ABI 15 (lane forms-b): the date-times in MATLAB's tick, converted by the core (mojolearn_estimator_get_param_times,
+         * unit ns 10 from 1970-01-01: the tick +mojolearn/Model.m `param_value` wraps as a datetime, NaT INT64_MIN),
+         * as {ml_datetime_ns: an int64 column, or a matrix of the value's columns} */
+        int64_t got = 0;
+        ML_CHECK("estimator_get_param_times", ml_estimator_get_param_times(state, key, 10, 1, 0, ints, count, &got));
+        int64_t ext[2] = {cols > 0 ? got / cols : got, cols > 0 ? cols : 1};
+        mxArray *ticks = ml_matrix(ext[0], ext[1], mxINT64_CLASS);
+        ml_reorder((const unsigned char *)ints, (unsigned char *)mxGetData(ticks), cols > 0 ? 2 : 1,
+                   cols > 0 ? ext : &got, 8, 1);
+        static const char *tf[] = {"ml_datetime_ns"};
+        plhs[0] = mxCreateStructMatrix(1, 1, 1, tf);
+        mxSetField(plhs[0], 0, "ml_datetime_ns", ticks);
+        return;
+    }
+    if (kind == MOJOLEARN_VALUE_ARRAY || kind == MOJOLEARN_VALUE_INTEGERS) {
         int ints_kind = kind != MOJOLEARN_VALUE_ARRAY;
         int64_t ext[2] = {cols > 0 ? count / cols : count, cols > 0 ? cols : 1};
         plhs[0] = ml_matrix(ext[0], ext[1], ints_kind ? mxINT64_CLASS : mxDOUBLE_CLASS);

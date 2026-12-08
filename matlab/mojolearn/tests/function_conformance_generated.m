@@ -1427,7 +1427,7 @@ f = struct();
 f.path = 'causal.trim_propensity';
 f.skip = '';
 f.matlab_name = 'mojolearn.causal.trim_propensity';
-f.spec = struct('positional', {{'propensity'}}, 'array_names', {{'propensity'}}, 'array_ranks', [12], 'array_lists', logical([0]), 'array_named', logical([0]), 'param_names', {{'method', 'bounds', 'device'}}, 'param_types', {{'str', 'tuple|list|array|str|None', 'str|None'}}, 'output_names', {{'keep', 'band'}});
+f.spec = struct('positional', {{'propensity'}}, 'array_names', {{'propensity'}}, 'array_ranks', [12], 'array_lists', logical([0]), 'array_named', logical([0]), 'param_names', {{'method', 'bounds', 'device'}}, 'param_types', {{'str', 'tuple|list|array|str|None', 'str|None'}}, 'output_names', {{'keep', 'band'}}, 'container_names', {{'band'}}, 'container_specs', {{struct('container', 'tuple', 'types', {{'float'}}, 'rows', false, 'keys_from', '', 'csr_shape', {cell(1, 0)}, 'split_by', '', 'split_minus', 0)}});
 f.unknown_keyword = 'TypeError: trim_propensity() got an unexpected keyword argument ''bogus''';
 f.refusal = struct('param', 'method', 'value', {'bogus'}, 'text', 'ValueError: trim_propensity: method must be ''crump'' or ''bounds''');
 f.required_arrays = 1;
@@ -1636,7 +1636,7 @@ f = struct();
 f.path = 'trim_propensity';
 f.skip = '';
 f.matlab_name = 'mojolearn.trim_propensity';
-f.spec = struct('positional', {{'propensity'}}, 'array_names', {{'propensity'}}, 'array_ranks', [12], 'array_lists', logical([0]), 'array_named', logical([0]), 'param_names', {{'method', 'bounds', 'device'}}, 'param_types', {{'str', 'tuple|list|array|str|None', 'str|None'}}, 'output_names', {{'keep', 'band'}});
+f.spec = struct('positional', {{'propensity'}}, 'array_names', {{'propensity'}}, 'array_ranks', [12], 'array_lists', logical([0]), 'array_named', logical([0]), 'param_names', {{'method', 'bounds', 'device'}}, 'param_types', {{'str', 'tuple|list|array|str|None', 'str|None'}}, 'output_names', {{'keep', 'band'}}, 'container_names', {{'band'}}, 'container_specs', {{struct('container', 'tuple', 'types', {{'float'}}, 'rows', false, 'keys_from', '', 'csr_shape', {cell(1, 0)}, 'split_by', '', 'split_minus', 0)}});
 f.unknown_keyword = 'TypeError: trim_propensity() got an unexpected keyword argument ''bogus''';
 f.refusal = struct('param', 'method', 'value', {'bogus'}, 'text', 'ValueError: trim_propensity: method must be ''crump'' or ''bounds''');
 f.required_arrays = 1;
@@ -1876,7 +1876,9 @@ f = struct();
 f.path = 'chem.morgan_fingerprint';
 f.skip = '';
 f.matlab_name = 'mojolearn.chem.morgan_fingerprint';
-f.spec = struct('positional', {{'molecules', 'radius', 'fp_size'}}, 'array_names', {{'molecules'}}, 'array_ranks', [2], 'array_lists', logical([0]), 'array_named', logical([0]), 'param_names', {{'radius', 'fp_size', 'count', 'include_chirality', 'include_redundant_environments', 'device'}}, 'param_types', {{'int', 'int', 'bool|int', 'bool|int', 'bool|int', 'str|None'}}, 'output_names', {{'fingerprints', 'counts'}});
+f.spec = struct('positional', {{'molecules', 'radius', 'fp_size'}}, 'array_names', {{'molecules'}}, 'array_ranks', [2], 'array_lists', logical([0]), 'array_named', logical([0]), 'param_names', {{'radius', 'fp_size', 'count', 'include_chirality', 'include_redundant_environments', 'device'}}, 'param_types', {{'int', 'int', 'bool|int', 'bool|int', 'bool|int', 'str|None'}}, 'output_names', {{'fingerprints', 'counts'}}, 'part_names', {{'atom_ptr', 'atomic_num', 'formal_charge', 'is_aromatic', 'num_hs', 'isotope', 'bond_ptr', 'bond_begin', ...
+    'bond_end', 'bond_type'}}, 'part_of', {{'molecules', 'molecules', 'molecules', 'molecules', 'molecules', 'molecules', 'molecules', 'molecules', ...
+    'molecules', 'molecules'}}, 'part_ranks', [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
 f.unknown_keyword = 'TypeError: morgan_fingerprint() got an unexpected keyword argument ''bogus''';
 f.refusal = struct('param', 'radius', 'value', {true}, 'text', 'TypeError: morgan_fingerprint: radius must be an integer, got a bool');
 f.required_arrays = 0;
@@ -1896,7 +1898,9 @@ f = struct();
 f.path = 'chem.path_fingerprint';
 f.skip = '';
 f.matlab_name = 'mojolearn.chem.path_fingerprint';
-f.spec = struct('positional', {{'molecules', 'min_path', 'max_path', 'fp_size'}}, 'array_names', {{'molecules'}}, 'array_ranks', [2], 'array_lists', logical([0]), 'array_named', logical([0]), 'param_names', {{'min_path', 'max_path', 'fp_size', 'count', 'branched_paths', 'device'}}, 'param_types', {{'int', 'int', 'int', 'bool|int', 'bool|int', 'str|None'}}, 'output_names', {{'fingerprints', 'counts'}});
+f.spec = struct('positional', {{'molecules', 'min_path', 'max_path', 'fp_size'}}, 'array_names', {{'molecules'}}, 'array_ranks', [2], 'array_lists', logical([0]), 'array_named', logical([0]), 'param_names', {{'min_path', 'max_path', 'fp_size', 'count', 'branched_paths', 'device'}}, 'param_types', {{'int', 'int', 'int', 'bool|int', 'bool|int', 'str|None'}}, 'output_names', {{'fingerprints', 'counts'}}, 'part_names', {{'atom_ptr', 'atomic_num', 'formal_charge', 'is_aromatic', 'num_hs', 'isotope', 'bond_ptr', 'bond_begin', ...
+    'bond_end', 'bond_type'}}, 'part_of', {{'molecules', 'molecules', 'molecules', 'molecules', 'molecules', 'molecules', 'molecules', 'molecules', ...
+    'molecules', 'molecules'}}, 'part_ranks', [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
 f.unknown_keyword = 'TypeError: path_fingerprint() got an unexpected keyword argument ''bogus''';
 f.refusal = struct('param', 'max_path', 'value', {mojolearn.Model.as_float(5)}, 'text', 'TypeError: ''float'' object cannot be interpreted as an integer');
 f.required_arrays = 0;
@@ -1916,7 +1920,9 @@ f = struct();
 f.path = 'chem.molecular_descriptors';
 f.skip = '';
 f.matlab_name = 'mojolearn.chem.molecular_descriptors';
-f.spec = struct('positional', {{'molecules', 'names'}}, 'array_names', {{'molecules', 'names'}}, 'array_ranks', [2, 2], 'array_lists', logical([0, 0]), 'array_named', logical([0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'values'}});
+f.spec = struct('positional', {{'molecules', 'names'}}, 'array_names', {{'molecules', 'names'}}, 'array_ranks', [2, 2], 'array_lists', logical([0, 0]), 'array_named', logical([0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'values'}}, 'part_names', {{'atom_ptr', 'atomic_num', 'formal_charge', 'is_aromatic', 'num_hs', 'isotope', 'bond_ptr', 'bond_begin', ...
+    'bond_end', 'bond_type'}}, 'part_of', {{'molecules', 'molecules', 'molecules', 'molecules', 'molecules', 'molecules', 'molecules', 'molecules', ...
+    'molecules', 'molecules'}}, 'part_ranks', [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
 f.unknown_keyword = 'TypeError: molecular_descriptors() got an unexpected keyword argument ''bogus''';
 f.refusal = struct('param', 'device', 'value', {'tpu'}, 'text', 'ValueError: device must be ''gpu'', ''cpu'' or None, got ''tpu''');
 f.required_arrays = 0;
@@ -4088,7 +4094,7 @@ f = struct();
 f.path = 'linalg.matmul_int8';
 f.skip = '';
 f.matlab_name = 'mojolearn.linalg.matmul_int8';
-f.spec = struct('positional', {{'a', 'b'}}, 'array_names', {{'a', 'b'}}, 'array_ranks', [2, 2], 'array_lists', logical([0, 0]), 'array_named', logical([0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'product'}});
+f.spec = struct('positional', {{'a', 'b'}}, 'array_names', {{'a', 'b'}}, 'array_ranks', [2, 2], 'array_lists', logical([0, 0]), 'array_named', logical([0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'product'}}, 'part_names', {{'a_exponents', 'b_exponents'}}, 'part_of', {{'a', 'b'}}, 'part_ranks', [1, 1]);
 f.unknown_keyword = 'TypeError: matmul_int8() got an unexpected keyword argument ''bogus''';
 f.refusal = struct('param', 'out', 'value', {int64(1)}, 'text', 'TypeError: mojolearn core C API: matmul_int8(): out is the dst of the output ''product'' (pass it among the dsts of mojolearn_function_call), not a value');
 f.required_arrays = 2;
@@ -4153,7 +4159,7 @@ f = struct();
 f.path = 'linalg.matmul_int15';
 f.skip = '';
 f.matlab_name = 'mojolearn.linalg.matmul_int15';
-f.spec = struct('positional', {{'a', 'b'}}, 'array_names', {{'a', 'b'}}, 'array_ranks', [2, 2], 'array_lists', logical([0, 0]), 'array_named', logical([0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'product'}});
+f.spec = struct('positional', {{'a', 'b'}}, 'array_names', {{'a', 'b'}}, 'array_ranks', [2, 2], 'array_lists', logical([0, 0]), 'array_named', logical([0, 0]), 'param_names', {{'device'}}, 'param_types', {{'str|None'}}, 'output_names', {{'product'}}, 'part_names', {{'a_lo', 'a_exponents', 'b_lo', 'b_exponents'}}, 'part_of', {{'a', 'a', 'b', 'b'}}, 'part_ranks', [2, 1, 2, 1]);
 f.unknown_keyword = 'TypeError: matmul_int15() got an unexpected keyword argument ''bogus''';
 f.refusal = struct('param', 'out', 'value', {int64(1)}, 'text', 'TypeError: mojolearn core C API: matmul_int15(): out is the dst of the output ''product'' (pass it among the dsts of mojolearn_function_call), not a value');
 f.required_arrays = 2;
@@ -4893,7 +4899,7 @@ f = struct();
 f.path = 'lowbit.materialize_one';
 f.skip = '';
 f.matlab_name = 'mojolearn.lowbit.materialize_one';
-f.spec = struct('positional', {{'value', 'name'}}, 'array_names', {{'value'}}, 'array_ranks', [1], 'array_lists', logical([0]), 'array_named', logical([0]), 'param_names', {{'name', 'device'}}, 'param_types', {{'str', 'str|None'}}, 'output_names', {{'values'}});
+f.spec = struct('positional', {{'value', 'name'}}, 'array_names', {{'value'}}, 'array_ranks', [1], 'array_lists', logical([0]), 'array_named', logical([0]), 'param_names', {{'name', 'device'}}, 'param_types', {{'str', 'str|None'}}, 'output_names', {{'values'}}, 'part_names', {{'value_exponents'}}, 'part_of', {{'value'}}, 'part_ranks', [1]);
 f.unknown_keyword = 'TypeError: materialize_one() got an unexpected keyword argument ''bogus''';
 f.refusal = struct('param', 'device', 'value', {'tpu'}, 'text', 'ValueError: device must be ''gpu'', ''cpu'' or None, got ''tpu''');
 f.required_arrays = 1;
@@ -7959,7 +7965,7 @@ f.path = 'model_selection.split_descriptor';
 f.skip = '';
 f.matlab_name = 'mojolearn.model_selection.split_descriptor';
 f.spec = struct('positional', {{'X', 'y'}}, 'array_names', {{'X', 'y', 'groups'}}, 'array_ranks', [2, 1, 1], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'estimator', 'cv', 'device'}}, 'param_types', {{'estimator|None', 'int|estimator|None', 'str|None'}}, 'output_names', {{'schema', 'n_rows', 'n_features', 'X_sha256', 'y_sha256', 'groups_sha256', 'fold_assignment_sha256', 'n_folds', ...
-    'fold_sizes', 'sha256'}});
+    'fold_sizes', 'sha256'}}, 'container_names', {{'fold_sizes'}}, 'container_specs', {{struct('container', 'list', 'types', {{'int'}}, 'rows', true, 'keys_from', '', 'csr_shape', {cell(1, 0)}, 'split_by', '', 'split_minus', 0)}});
 f.unknown_keyword = 'TypeError: split_descriptor() got an unexpected keyword argument ''bogus''';
 f.refusal = struct('param', 'device', 'value', {'tpu'}, 'text', 'ValueError: device must be ''gpu'', ''cpu'' or None, got ''tpu''');
 f.required_arrays = 2;
@@ -10494,7 +10500,7 @@ f.matlab_name = 'mojolearn.pharmacometrics.simulate';
 f.spec = struct('positional', {{'time', 'amt'}}, 'array_names', {{'time', 'amt', 'id', 'evid', 'cmt', 'rate', 'ii', 'ss', 'addl', 'params', 'rate_matrix', 'bioavailability', ...
     'lag', 'modeled_rate', 'modeled_duration', 'initial'}}, 'array_ranks', [1, 1, 1, 1, 1, 1, 1, 1, 1, 13, 13, 13, 13, 13, 13, 13], 'array_lists', logical([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), 'array_named', logical([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), 'param_names', {{'model', 'route', 'terms', 'method', 'rtol', 'atol', 'max_step', 'first_step', 'dense_output', 'max_steps', ...
     'ss_rtol', 'ss_atol', 'max_ss_iter', 'numeric_mode', 'device'}}, 'param_types', {{'str', 'str', 'list', 'str|None', 'float', 'float', 'float', 'float|None', 'bool', 'int', 'float', 'float', ...
-    'int', 'str|None', 'str|None'}}, 'output_names', {{'amounts', 'subject_starts', 'nfev', 'njev', 'nlu', 'nsteps'}});
+    'int', 'str|None', 'str|None'}}, 'output_names', {{'amounts', 'subject_starts', 'nfev', 'njev', 'nlu', 'nsteps'}}, 'part_names', {{'term_shapes', 'term_indices', 'term_values'}}, 'part_of', {{'terms', 'terms', 'terms'}}, 'part_ranks', [2, 1, 1]);
 f.unknown_keyword = 'TypeError: simulate() got an unexpected keyword argument ''bogus''';
 f.refusal = struct('param', 'model', 'value', {int64(1)}, 'text', 'TypeError: simulate: model must be a string');
 f.required_arrays = 1;
@@ -11958,9 +11964,9 @@ f.spec = struct('positional', {{'X', 'y'}}, 'array_names', {{'X', 'y', 'special_
     'user_splits_fixed', 'max_pvalue_policy', 'mip_solver', 'time_limit', 'verbose', 'device'}}, 'param_types', {{'str|None|list', 'str', 'int', 'int|float', 'int|None', 'int|None', 'int|float|None', 'int|float|None', ...
     'int|None', 'int|None', 'int|None', 'int|None', 'str|None', 'int|float', 'int|float|None', 'str', 'str', ...
     'int|float|None', 'int|float', 'list|array|None', 'int|float|str|None', 'str|dict|None', 'str|None', ...
-    'int|None', 'dict|None', 'list|array|None', 'str', 'str', 'int|float', 'bool', 'str|None'}}, 'output_names', {{'n_features', 'max_n_bins', 'dtype', 'n_bins', 'n_prebins', 'n_valid', 'splits', 'n_splits', 'categories', ...
-    'category_bins', 'n_categories', 'status', 'monotonic_trend', 'count', 'event', 'non_event', 'event_rate', ...
-    'woe', 'iv', 'js', 'total_iv', 'total_js', '_binning'}});
+    'int|None', 'dict|None', 'list|array|None', 'str', 'str', 'int|float', 'bool', 'str|None'}}, 'output_names', {{'n_features', 'max_n_bins', 'dtype', 'n_bins', 'n_prebins', 'n_valid', 'splits', 'categories', 'category_bins', ...
+    'status', 'monotonic_trend', 'count', 'event', 'non_event', 'event_rate', 'woe', 'iv', 'js', 'total_iv', ...
+    'total_js', '_binning'}}, 'container_names', {{'splits', 'categories', 'category_bins'}}, 'container_specs', {{struct('container', 'list', 'types', {cell(1, 0)}, 'rows', false, 'keys_from', '', 'csr_shape', {cell(1, 0)}, 'split_by', 'n_splits', 'split_minus', 0), struct('container', 'list', 'types', {cell(1, 0)}, 'rows', false, 'keys_from', '', 'csr_shape', {cell(1, 0)}, 'split_by', 'n_categories', 'split_minus', 0), struct('container', 'list', 'types', {cell(1, 0)}, 'rows', false, 'keys_from', '', 'csr_shape', {cell(1, 0)}, 'split_by', 'n_categories', 'split_minus', 0)}});
 f.unknown_keyword = 'TypeError: woe_binning() got an unexpected keyword argument ''bogus''';
 f.refusal = struct('param', 'max_pvalue', 'value', {0.05}, 'text', 'NotImplementedError: woe_binning: max_pvalue is not supported (the bin p-value constraint needs a statistical test between bins)');
 f.required_arrays = 2;
@@ -12196,7 +12202,7 @@ f = struct();
 f.path = 'characteristic_stability_index';
 f.skip = '';
 f.matlab_name = 'mojolearn.characteristic_stability_index';
-f.spec = struct('positional', {{'expected', 'actual'}}, 'array_names', {{'expected', 'actual'}}, 'array_ranks', [12, 12], 'array_lists', logical([0, 0]), 'array_named', logical([0, 0]), 'param_names', {{'bins', 'strategy', 'eps', 'device'}}, 'param_types', {{'int|list|array', 'str', 'int|float', 'str|None'}}, 'output_names', {{'csi', 'n_bins', 'edges', 'expected_count', 'actual_count', 'expected_pct', 'actual_pct', 'contribution'}});
+f.spec = struct('positional', {{'expected', 'actual'}}, 'array_names', {{'expected', 'actual'}}, 'array_ranks', [12, 12], 'array_lists', logical([0, 0]), 'array_named', logical([0, 0]), 'param_names', {{'bins', 'strategy', 'eps', 'device'}}, 'param_types', {{'int|list|array', 'str', 'int|float', 'str|None'}}, 'output_names', {{'csi', 'edges', 'expected_count', 'actual_count', 'expected_pct', 'actual_pct', 'contribution'}}, 'container_names', {{'edges'}}, 'container_specs', {{struct('container', 'list', 'types', {cell(1, 0)}, 'rows', false, 'keys_from', '', 'csr_shape', {cell(1, 0)}, 'split_by', 'n_bins', 'split_minus', 1)}});
 f.unknown_keyword = 'TypeError: characteristic_stability_index() got an unexpected keyword argument ''bogus''';
 f.refusal = struct('param', 'strategy', 'value', {'kmeans'}, 'text', 'ValueError: characteristic_stability_index: strategy must be ''quantile'' or ''uniform''');
 f.required_arrays = 2;

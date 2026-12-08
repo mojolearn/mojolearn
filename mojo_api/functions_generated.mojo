@@ -170,10 +170,13 @@ comptime FN_RECIPE = "recipe"
 comptime FN_CHEM_READ_SMILES = "chem.read_smiles"
 #: Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.
 comptime FN_CHEM_MORGAN_FINGERPRINT = "chem.morgan_fingerprint"
+#: chem.morgan_fingerprint's molecules may be given as its record's parts, each an array by its name: atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type.
 #: Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True.
 comptime FN_CHEM_PATH_FINGERPRINT = "chem.path_fingerprint"
+#: chem.path_fingerprint's molecules may be given as its record's parts, each an array by its name: atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type.
 #: QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names.
 comptime FN_CHEM_MOLECULAR_DESCRIPTORS = "chem.molecular_descriptors"
+#: chem.molecular_descriptors's molecules may be given as its record's parts, each an array by its name: atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type.
 #: Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters in the order they open.
 comptime FN_CHEM_BUTINA_CLUSTERING = "chem.butina_clustering"
 #: MaxMin diversity picking: each pick the fingerprint farthest from those picked so far.
@@ -340,12 +343,16 @@ comptime FN_LINALG_DEQUANTIZE_INT8 = "linalg.dequantize_int8"
 comptime FN_LINALG_MATMUL_BF16 = "linalg.matmul_bf16"
 #: Matrix product a @ b.T with int8 operands (a float32 matrix quantized by the profile, or codes with exponents), float32 output, profile mojolearn.identical.gemm.int8i32.v1.
 comptime FN_LINALG_MATMUL_INT8 = "linalg.matmul_int8"
+#: linalg.matmul_int8's a may be given as its record's parts, each an array by its name: a_exponents.
+#: linalg.matmul_int8's b may be given as its record's parts, each an array by its name: b_exponents.
 #: A 2-D float32 matrix to fifteen-bit codes stored as two int8 planes (hi, lo) and one exponent per row (profile mojolearn.identical.gemm.int15i64.v1).
 comptime FN_LINALG_QUANTIZE_INT15 = "linalg.quantize_int15"
 #: Recover float32 values (hi * 128 + lo) * 2**exponents[row] from quantize_int15's output.
 comptime FN_LINALG_DEQUANTIZE_INT15 = "linalg.dequantize_int15"
 #: Matrix product a @ b.T with fifteen-bit operands (a float32 matrix quantized by the profile, or hi / lo planes with exponents), float32 output; k at most 65536.
 comptime FN_LINALG_MATMUL_INT15 = "linalg.matmul_int15"
+#: linalg.matmul_int15's a may be given as its record's parts, each an array by its name: a_lo, a_exponents.
+#: linalg.matmul_int15's b may be given as its record's parts, each an array by its name: b_lo, b_exponents.
 #: QR decomposition as numpy.linalg.qr; the default mode 'r' returns R only ('reduced' and 'complete' give Q and R, 'raw' h and tau).
 comptime FN_LINALG_QR = "linalg.qr"
 #: Eigenvalues (ascending) and unit eigenvectors of a symmetric matrix read from one triangle, as numpy.linalg.eigh (round-robin Jacobi; each vector's sign fixed by a deterministic rule).
@@ -406,6 +413,7 @@ comptime FN_LOWBIT_IS_PACKED = "lowbit.is_packed"
 comptime FN_LOWBIT_PACK_ONE = "lowbit.pack_one"
 #: A packed tensor converted to float32 exactly (bfloat16 bits widened, int8 codes with their exponents dequantized); any other value comes back as it is.
 comptime FN_LOWBIT_MATERIALIZE_ONE = "lowbit.materialize_one"
+#: lowbit.materialize_one's value may be given as its record's parts, each an array by its name: value_exponents.
 #: Bfloat16 bits of any rank to float32, exactly.
 comptime FN_LOWBIT_WIDEN_BF16 = "lowbit.widen_bf16"
 #: A 2-D weight stored as bfloat16 bits: the constructor's checks and the object's fields (bits, shape, format 'bfloat16', repr).
@@ -652,6 +660,7 @@ comptime FN_METRICS_NORMALIZED_MUTUAL_INFO_SCORE = "metrics.normalized_mutual_in
 comptime FN_METRICS_PAIR_CONFUSION_MATRIX = "metrics.pair_confusion_matrix"
 #: Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor.
 comptime FN_MODEL_SELECTION_SPLIT_DESCRIPTOR = "model_selection.split_descriptor"
+#: model_selection.split_descriptor's fold_sizes is Python's list of ints: FunctionOutputs.ints("fold_sizes").
 #: The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise.
 comptime FN_MODEL_SELECTION_DEFAULT_FOLDS = "model_selection.default_folds"
 #: Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is.
@@ -854,6 +863,7 @@ comptime FN_PDE_SPECTRAL_HEAT = "pde.spectral_heat"
 comptime FN_PDE_SPECTRAL_BURGERS = "pde.spectral_burgers"
 #: Simulate compartment amounts from NONMEM-style dosing and observation records.
 comptime FN_PHARMACOMETRICS_SIMULATE = "pharmacometrics.simulate"
+#: pharmacometrics.simulate's terms may be given as its record's parts, each an array by its name: term_shapes, term_indices, term_values.
 #: Visual predictive check: observed and simulated percentiles by time bin.
 comptime FN_PHARMACOMETRICS_VPC = "pharmacometrics.vpc"
 #: Normalised prediction distribution errors (NPDE) and discrepancies (NPD).
@@ -946,6 +956,15 @@ comptime FN_ACTIVITY_END = "activity_end"
 comptime FN_CHECK_VERDICT = "check_verdict"
 #: Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).
 comptime FN_WOE_BINNING = "woe_binning"
+#: woe_binning's splits is Python's list of arrays: FunctionOutputs.split("splits", FN_WOE_BINNING_SPLITS_SPLIT_BY, FN_WOE_BINNING_SPLITS_SPLIT_MINUS).
+comptime FN_WOE_BINNING_SPLITS_SPLIT_BY = "n_splits"
+comptime FN_WOE_BINNING_SPLITS_SPLIT_MINUS = 0
+#: woe_binning's categories is Python's list of arrays: FunctionOutputs.split("categories", FN_WOE_BINNING_CATEGORIES_SPLIT_BY, FN_WOE_BINNING_CATEGORIES_SPLIT_MINUS).
+comptime FN_WOE_BINNING_CATEGORIES_SPLIT_BY = "n_categories"
+comptime FN_WOE_BINNING_CATEGORIES_SPLIT_MINUS = 0
+#: woe_binning's category_bins is Python's list of arrays: FunctionOutputs.split("category_bins", FN_WOE_BINNING_CATEGORY_BINS_SPLIT_BY, FN_WOE_BINNING_CATEGORY_BINS_SPLIT_MINUS).
+comptime FN_WOE_BINNING_CATEGORY_BINS_SPLIT_BY = "n_categories"
+comptime FN_WOE_BINNING_CATEGORY_BINS_SPLIT_MINUS = 0
 #: Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform).
 comptime FN_WOE_TRANSFORM = "woe_transform"
 #: The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv).
@@ -958,6 +977,9 @@ comptime FN_SCORECARD_SCORE = "scorecard_score"
 comptime FN_POPULATION_STABILITY_INDEX = "population_stability_index"
 #: Characteristic stability index (CSI) of every column: the PSI of each feature.
 comptime FN_CHARACTERISTIC_STABILITY_INDEX = "characteristic_stability_index"
+#: characteristic_stability_index's edges is Python's list of arrays: FunctionOutputs.split("edges", FN_CHARACTERISTIC_STABILITY_INDEX_EDGES_SPLIT_BY, FN_CHARACTERISTIC_STABILITY_INDEX_EDGES_SPLIT_MINUS).
+comptime FN_CHARACTERISTIC_STABILITY_INDEX_EDGES_SPLIT_BY = "n_bins"
+comptime FN_CHARACTERISTIC_STABILITY_INDEX_EDGES_SPLIT_MINUS = 1
 #: Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
 comptime FN_KS_2SAMP = "ks_2samp"
 #: The Kolmogorov-Smirnov statistic of a score between the events (the larger label) and the non-events.

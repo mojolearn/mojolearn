@@ -79,6 +79,9 @@ RUNTIME_NAMES = {
     "keywords", "result_value", "adopt_field", "fields_struct", "field_name", "file_bytes", "show", "schema", "live",
     "warn_notices", "fit_method", "call_method", "call_named", "map_output", "attribute_models", "compose",
     "result_object", "param_value", "nested_model",
+    # lane forms-b: the container forms, explicit folds, date-time ticks
+    "apply_plain", "attribute_plain", "contain", "cell_items", "typed_row", "typed_item", "split_outputs",
+    "is_fold_pairs", "fold_pairs", "datetimes",
     # handle
     "delete", "addlistener", "listener", "notify", "findobj", "findprop", "isvalid", "eq", "ne", "lt", "le", "gt", "ge",
     # any object
@@ -464,9 +467,8 @@ def matlab_functions(functions, taken):
                 left.append((path, p["name"], "out= (%s): MATLAB writes no caller's array in place; the output %s "
                              "is returned" % (p["name"], p["dst_of"])))
         for a in f["arrays"]:
-            if a["part_of"]:
-                left.append((path, a["name"], "a C-only part of %s: MATLAB passes %s whole" % (
-                    a["part_of"], a["part_of"])))
+            # (lane forms-b: a C-only part of another argument is offered: that argument given as a struct of its parts
+            # sends each field as the part, Model.call_function_all; before, it was LEFT, "MATLAB passes it whole")
             if "BF16" in a["dtypes"]:
                 left.append((path, a["name"], "BF16: MATLAB has no bfloat16 type; the other dtypes of %s are "
                              "passed" % a["name"]))
@@ -509,6 +511,10 @@ def param_doc(devices, modes, p):
             devices)
     if p["name"] == "numeric_mode" and modes:
         extra = " Kernels exist for: %s." % ", ".join(modes)
+    if p["named_value"]:
+        # lane forms-b (plan "named_value": MultiLabelBinarizer classes): the gateway sends the value as MATLAB holds
+        # it, by its "array" type: a cell of texts as TEXTS, an integer-class array as INTEGERS (exact), numbers as ARRAY
+        extra += " A cell of texts, an integer array (kept exact) or numbers."
     return "%s (%s, %s).%s" % (doc_line(p["doc"]).rstrip("."), p["value"], default, extra)
 
 
@@ -591,6 +597,28 @@ def call_form(m):
     return {"names": "names", "result": "result"}.get(m["route"], "")
 
 
+def container_spec(cf, split_minus=0):
+    """Lane forms-b: a plan's container (plan.container_of) as the struct +mojolearn/Model.m `contain` /
+    `split_outputs` read, or "[]" for none: the container word, the item types (cycled), one per row, the attribute
+    whose values key a dict, a CSR record's two shape sources, the output whose lengths cut a flat output (and what each
+    length counts beyond its item: the output's "split_minus")."""
+    if not cf:
+        return "[]"
+    return ("struct('container', %s, 'types', {%s}, 'rows', %s, 'keys_from', %s, 'csr_shape', {%s}, 'split_by', %s, "
+            "'split_minus', %d)" % (
+                m_str(cf["container"]), m_cellstr(cf["item_types"]), "true" if cf["rows"] else "false",
+                m_str(cf["keys_from"] or ""), m_cellstr(cf["csr_shape"]), m_str(cf["split_by"] or ""),
+                int(split_minus or 0)))
+
+
+def method_container(m):
+    """The container of a method's ONE output (Session.shape, learning_rates), or None: `apply` puts it there."""
+    outs = m["outputs"]
+    if len(outs) == 1 and outs[0]["container_form"] and not outs[0]["container_form"]["split_by"]:
+        return outs[0]["container_form"]
+    return None
+
+
 def method_types(m):
     """[(keyword, value type)] of a method plan: its params, then its keyword inputs (plan `keyword_inputs`) in
     MATLAB's value words."""
@@ -606,9 +634,12 @@ def method_info(m):
     positional = m["positional_all"]
     # (lane adapters2, ABI 14 row 4: no `y_cols`: y goes as MATLAB holds it and the core routes it by the schema)
     ro_attrs = m["result_object_attributes"]  # (the manifest's false: none)
+    # lane forms-b (plan.container_of): the one output's container (Model.apply), only where the plan gives one
+    cf = method_container(m)
+    container = (", 'container', %s" % container_spec(cf)) if cf else ""
     return ("struct('call', %s, 'outputs', {%s}, 'param_names', {%s}, 'param_types', {%s}, 'positional', {%s}, "
             "'result_object', {%s}, 'nested', %s, 'rich', {%s}, 'sparse_out', %s, 'rich_kw', {%s}, "
-            "'array_kw', {%s})" % (
+            "'array_kw', {%s}%s)" % (
                 m_str(call_form(m)), m_cellstr(outs if len(outs) > 1 else []), m_cellstr([n for n, _ in types]),
                 m_cellstr([t for _, t in types]), m_cellstr(positional), m_cellstr(ro_attrs),
                 "true" if m["nested_result"] == "__" else "false", rich_info(m),
@@ -616,7 +647,7 @@ def method_info(m):
                 "true" if m["sparse_output"] in ("same", "csr") else "false",
                 # lane wire-gen2 (lack-a2 W10): the rich form of a fit given keyword arrays, and their names
                 rich_info(m, True) if m["keyword_arrays"] else "[]",
-                m_cellstr([a["name"] for a in m["keyword_arrays"]])))
+                m_cellstr([a["name"] for a in m["keyword_arrays"]]), container))
 
 
 def rich_info(m, array_kw=False):
@@ -714,6 +745,13 @@ def schema_file(e, fname=None):
             ("{%s}" % "; ".join("%s, %s" % (m_str(k), m_str(v)) for k, v in fields)) if fields else "cell(0, 2)",
             ("{%s}" % "; ".join("%s, %s" % (m_str(k), m_str(v)) for k, v in cparams)) if cparams else "cell(0, 2)"))
     lines.append("s.compose_specs = {%s};" % ", ".join(specs))
+    # lane forms-b (plan.container_of, attribute plan "container_form"): the attributes Model.attribute puts into the
+    # plan's container (a cell row, a column cell of rows, a containers.Map, a sparse matrix), written only where there
+    # are any
+    contained = [a for a in attrs if a["container_form"]]
+    if contained:
+        lines += ["s.container_names = %s;" % m_cellstr([a["name"] for a in contained]),
+                  "s.container_specs = {%s};" % ", ".join(container_spec(a["container_form"]) for a in contained)]
     # lane adapt2: the construction's held arrays (plan `held`: param, delivering method, its variadic array), a value
     # delivered as named arrays (plan `dict_delivered`), the attributes answered without a plain read (plan `answer`:
     # the class's constant, the construction value; a hidden method's JSON document)
@@ -787,6 +825,20 @@ def function_spec(f):
         # adapters4 (wire6 W6-6): {output; input} pairs, the output allocated as double when its input is double
         by_key += ", 'follows', {{%s}}" % "; ".join(
             ", ".join(m_str(x) for x in row) for row in ([o for o, _ in f["follows"]], [i for _, i in f["follows"]]))
+    contained = [o for o in f["outputs"] if o["container_form"]]
+    if contained:
+        # lane forms-b (plan.container_of): the outputs Model.split_outputs puts into a cell row, or cuts by their
+        # lengths output into a column cell (that lengths output then leaves the answer)
+        by_key += ", 'container_names', {%s}, 'container_specs', {{%s}}" % (
+            m_cellstr([o["name"] for o in contained]),
+            ", ".join(container_spec(o["container_form"], o.get("split_minus")) for o in contained))
+    parts = [a for a in f["arrays"] if a["part_of"]]
+    if parts:
+        # lane forms-b (parity-large-a W-b, "part_of"): a whole argument given as a record (a struct) is sent as these
+        # parts, each its field of the part's name (Model.call_function_all)
+        by_key += ", 'part_names', {%s}, 'part_of', {%s}, 'part_ranks', [%s]" % (
+            m_cellstr([a["name"] for a in parts]), m_cellstr([a["part_of"] for a in parts]),
+            ", ".join("%d" % a["rank_code"] for a in parts))
     return ("struct('positional', {%s}, 'array_names', {%s}, 'array_ranks', %s, 'array_lists', logical(%s), "
             "'array_named', logical(%s), 'param_names', {%s}, 'param_types', {%s}, 'output_names', {%s}%s)" % (
                 m_cellstr(f["positional"]), m_cellstr([a["name"] for a in arrays]),
@@ -794,7 +846,15 @@ def function_spec(f):
                 "[%s]" % ", ".join("1" if a["list"] else "0" for a in arrays) if arrays else "zeros(1, 0)",
                 "[%s]" % ", ".join("1" if a["named"] else "0" for a in arrays) if arrays else "zeros(1, 0)",
                 m_cellstr([p["name"] for p in params]), m_cellstr([p["value"] for p in params]),
-                m_cellstr([o["name"] for o in f["outputs"]]), by_key))
+                m_cellstr(visible_outputs(f)), by_key))
+
+
+def visible_outputs(f):
+    """A function's outputs in the order MATLAB returns them: a lengths output that cuts another (plan.container_of
+    "split_by") leaves the answer (lane forms-b: its output is the cut list)."""
+    cut = {o["container_form"]["split_by"] for o in f["outputs"]
+           if o["container_form"] and o["container_form"]["split_by"]}
+    return [o["name"] for o in f["outputs"] if o["name"] not in cut]
 
 
 def matlab_qualified(f):
@@ -804,7 +864,7 @@ def matlab_qualified(f):
 
 def function_file(f):
     name = f["matlab_name"]
-    outs = [o["name"] for o in f["outputs"]]
+    outs = visible_outputs(f)  # (lane forms-b: a lengths output that cuts another is not returned)
     sig = f["signature_positional"]
     lines = ["function varargout = %s(varargin)" % name,
              "%%%s  %s" % (name.upper(), doc_line(f["doc"])),
@@ -812,9 +872,12 @@ def function_file(f):
                  n for n in sig if n)),
              "%   Arguments that are not text may be given by position, in this order; every one by name."]
     for a in f["public_arrays"]:
-        lines.append("%%     %s: an array (%s)%s%s." % (a["name"], "/".join(a["dtypes"]),
-                                                       ", optional" if a["optional"] else "",
-                                                       ", or a cell of them" if a["list"] else ""))
+        parts = [p["name"] for p in f["arrays"] if p["part_of"] == a["name"]]
+        lines.append("%%     %s: an array (%s)%s%s%s." % (
+            a["name"], "/".join(a["dtypes"]), ", optional" if a["optional"] else "",
+            ", or a cell of them" if a["list"] else "",
+            # lane forms-b (parity-large-a W-b): or the record of its parts (Model.call_function_all)
+            ", or a struct of its parts (%s)" % ", ".join(parts) if parts else ""))
     for p in f["public_params"]:
         lines.append("%%     %s: %s" % (p["name"], param_doc(None, None, p)))
     lines += ["%   Outputs, in this order: " + ", ".join(outs), "%", "%" + HEAD[1:],

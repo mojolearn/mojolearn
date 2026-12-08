@@ -550,6 +550,19 @@ fn numbers(out: &FunctionOutput) -> Vec<f64> {
         // a TEXT field has no numbers (`same_bits` compares texts as texts below)
         // (adapters4: a fields-by-key output's fields are compared field by field by `same_bits`)
         FunctionOutput::Texts(_) | FunctionOutput::Text(_) | FunctionOutput::Fields(_) => Vec::new(),
+        // lane forms-a: a container's items and a split's parts are the output's elements in order
+        FunctionOutput::Parts(parts) => parts.iter().flat_map(|a| numbers(&FunctionOutput::Array(a.clone()))).collect(),
+        FunctionOutput::Items(items) => items.iter().map(item_number).collect(),
+        FunctionOutput::Rows(rows) => rows.iter().flatten().map(item_number).collect(),
+    }
+}
+
+/// One container item as a number (lane forms-a).
+fn item_number(item: &mojolearn::Item) -> f64 {
+    match item {
+        mojolearn::Item::Int(v) => *v as f64,
+        mojolearn::Item::Float(v) => *v,
+        mojolearn::Item::Bool(v) => f64::from(u8::from(*v)),
     }
 }
 

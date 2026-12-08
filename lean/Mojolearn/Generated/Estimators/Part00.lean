@@ -1555,10 +1555,12 @@ def weights_ (m : IPWEstimator) : IO Value := Runtime.attr m.model "weights_" 0
 def kept_ (m : IPWEstimator) : IO Value := Runtime.attr m.model "kept_" 0
 
 /-- Normal confidence interval at level 1 - alpha. (Python's `conf_int_`, shape [2].) -/
-def confInt_ (m : IPWEstimator) : IO Value := Runtime.attr m.model "conf_int_" 0
+def confInt_ (m : IPWEstimator) : IO Value := do
+  return Runtime.contain "tuple" #["float"] false (← Runtime.attr m.model "conf_int_" 0)
 
 /-- The trimming band applied ((0, 1) without trimming). (Python's `trim_bounds_`, shape [2].) -/
-def trimBounds_ (m : IPWEstimator) : IO Value := Runtime.attr m.model "trim_bounds_" 0
+def trimBounds_ (m : IPWEstimator) : IO Value := do
+  return Runtime.contain "tuple" #["float"] false (← Runtime.attr m.model "trim_bounds_" 0)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : IPWEstimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -2486,13 +2488,16 @@ def predictProba (m : CNNClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO
 def classes_ (m : CNNClassifier) : IO Value := Runtime.attr m.model "classes_" 0
 
 /-- The mean loss of every epoch. (Python's `loss_curve_`, shape [e].) -/
-def lossCurve_ (m : CNNClassifier) : IO Value := Runtime.attr m.model "loss_curve_" 0
+def lossCurve_ (m : CNNClassifier) : IO Value := do
+  return Runtime.contain "list" #["float"] false (← Runtime.attr m.model "loss_curve_" 0)
 
 /-- The loss of every minibatch of the last fit. (Python's `losses_`, shape [i].) -/
-def losses_ (m : CNNClassifier) : IO Value := Runtime.attr m.model "losses_" 0
+def losses_ (m : CNNClassifier) : IO Value := do
+  return Runtime.contain "list" #["float"] false (← Runtime.attr m.model "losses_" 0)
 
 /-- The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : CNNClassifier) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : CNNClassifier) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values. (Python's `weights`, shape [w].) -/
 def weights (m : CNNClassifier) : IO Value := Runtime.attr m.model "weights" 0

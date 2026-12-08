@@ -135,7 +135,9 @@ RUNTIME_NAMES = {
     # lane A3-CPP (ABI 10): the sparse X, the model files
     "SparseMatrix", "load", "load_bytes", "model_format",
     # lane adapt2: digest(value)'s value of any structure
-    "DigestValue"}
+    "DigestValue",
+    # lane forms-a: a container output's item, the CSR record type
+    "Item", "SparseResult"}
 # The runtime Model's public and protected members: a generated method or accessor of the same name would hide them
 MODEL_MEMBERS = {
     "valid", "handle", "family", "estimator", "reset", "fitted_digest", "warnings", "classes_text", "attribute",
@@ -144,6 +146,9 @@ MODEL_MEMBERS = {
     "scalar_attribute", "integer_attribute", "texts_attribute", "text_attribute", "list_attribute", "flag_attribute",
     "bytes_attribute", "save", "restore", "create", "rebind", "grid_value", "fit_with", "fit_output", "call_rows",
     "call_into", "call_scalar", "call_labels", "Params", "Model",
+    # lane forms-a: the container readers
+    "items_attribute", "rows_attribute", "tuple_attribute", "tuple_rows_attribute", "csr_attribute",
+    "read_param_times",
     # lane A3-CPP (ABI 10): the runtime's new members, and each class's python_class
     "save_bytes", "set_params", "get_param", "shaped_attribute", "estimators_attribute", "call_result", "call_pair",
     "adopt", "python_class",
@@ -354,6 +359,12 @@ def params_struct(owner, params, struct, indent, scope, lend=False, kwargs=False
             doc += " A list of tuples: Value::tuple_texts(tuples)."
         if p.get("lent_text"):
             doc += " An integer beyond int64: Value::decimal(digits)."
+        if p.get("named_value"):
+            # lane forms-a (plan "named_value": MultiLabelBinarizer's classes): the core keeps it as given
+            doc += " Kept as given: Value::integers (exact ints), Value::texts or Value::array (numbers)."
+        if p.get("lent"):
+            # lane forms-a (ABI 15): a float32 state piece lent in place (the model holds a share of the buffer)
+            doc += " Value::float32(buffer) lends a float32 buffer the model holds for its state's life."
         if reading(p) == "param_grid":
             # ABI 14 (lane adapters2; core-params row 18): the grid is ONE nested value of the construction
             # (grid_value(Grid), or Value::map / Value::list), which the core checks; no grid call after it
@@ -860,6 +871,12 @@ def admit_lines(cls, m, name, shown_name):
     if len(outs) == 1 and kinds[0] == "state":
         return doc + ["    mojolearn::Estimator %s(%s) {" % (name, sig)] + body + [
             "        AdmitResult r_ = %s;" % call, "        return mojolearn::Estimator(std::move(r_.states[0]));", "    }"]
+    if len(outs) == 1 and kinds[0] == "data" and output_container_cpp(outs[0]) is not None:
+        # lane forms-a (plan.container_of): the one data output in its container (Session.shape's tuple of ints)
+        ctype, elem = output_container_cpp(outs[0])
+        return doc + ["    %s %s(%s) {" % (ctype, name, sig)] + body + [
+            "        return detail::output_items<%s>(%s.outputs, %s);" % (elem, call, cstr(outs[0].get("name"))),
+            "    }"]
     if kinds and set(kinds) <= {"tensors", "data"}:
         return doc + ["    Outputs %s(%s) {" % (name, sig)] + body + ["        return %s.outputs;" % call, "    }"]
     return doc + ["    AdmitResult %s(%s) {" % (name, sig)] + body + ["        return %s;" % call, "    }"]
@@ -1052,6 +1069,97 @@ def method_lines(e, cls, m, form, names):
 
 # ---- estimators: attributes ------------------------------------------------------------------------------------------
 
+#: lane forms-a (plan.container_of): the C++ element of one item type
+CPP_ITEM = {"int": "std::int64_t", "float": "double", "bool": "bool"}
+
+
+def container_word(x):
+    """The one item word of a container read (plan item_types): "int" / "float" ("" as read: a number), "text" for a
+    text read, "mixed" for several item types, None for a labels list with no item types (the classes read already is
+    the sequence)."""
+    items = x["container_form"]["item_types"]
+    if x.get("dtype") == "text" and set(items) <= {"str"}:
+        return "text"
+    if not items and x.get("dtype") == "labels":
+        return None
+    if len(set(items)) > 1:
+        return "mixed"
+    word = items[0] if items else "float"
+    if word == "str":
+        return "text"
+    return word if word in ("int", "float") else "mixed"
+
+
+def container_width(cf):
+    """The items per row of a "rows" container: the plan's item types when there are several, else 0 (the runtime's
+    rule: the read's columns, a vector's pairs)."""
+    return len(cf["item_types"]) if len(cf["item_types"]) > 1 else 0
+
+
+def container_cpp(a):
+    """(C++ type, the return expression) of an attribute presented in its container (plan.container_of; lane forms-a:
+    std::vector, std::tuple, std::map and a CSR record, from the same plan entry Python / Julia / R render), or None."""
+    cf = a.get("container_form")
+    if cf is None:
+        return None
+    key = cstr(a["name"])
+    if cf["container"] == "csr":
+        shape = (list(cf["csr_shape"]) + ["rows", "rows"])[:2]
+        return "SparseResult", "csr_attribute(%s, {%s, %s})" % (key, cstr(shape[0]), cstr(shape[1]))
+    if cf["container"] == "dict":
+        items = cf["item_types"]
+        kword = items[0] if items else ""
+        ktype = {"int": "std::int64_t", "str": "std::string"}.get(kword, "double")
+        keys = cstr(cf["keys_from"])
+        read_keys = ("texts_attribute(%s)" % keys if kword == "str"
+                     else "items_attribute<%s>(%s)" % (ktype, keys))
+        if a.get("state"):
+            return ("std::map<%s, Estimator>" % ktype,
+                    "detail::dict_of(%s, estimators_attribute(%s))" % (read_keys, key))
+        return "std::map<%s, double>" % ktype, "detail::dict_of(%s, items_attribute<double>(%s))" % (read_keys, key)
+    word = container_word(a)
+    if word is None:
+        return None
+    if word == "text":
+        return "std::vector<std::string>", "texts_attribute(%s)" % key
+    if word == "mixed":
+        types = ", ".join(CPP_ITEM.get(w, "double") for w in cf["item_types"])
+        if cf["rows"]:
+            return "std::vector<std::tuple<%s>>" % types, "tuple_rows_attribute<%s>(%s)" % (types, key)
+        return "std::tuple<%s>" % types, "tuple_attribute<%s>(%s)" % (types, key)
+    elem = CPP_ITEM[word]
+    if cf["rows"]:
+        return ("std::vector<std::vector<%s>>" % elem,
+                "rows_attribute<%s>(%s, %d)" % (elem, key, container_width(cf)))
+    return "std::vector<%s>" % elem, "items_attribute<%s>(%s)" % (elem, key)
+
+
+def output_container_cpp(o):
+    """(C++ type, element) of an admit method's one data output presented in its container (Session.shape a tuple of
+    ints, learning_rates a list of floats), or None."""
+    cf = o.get("container_form")
+    if cf is None or cf["container"] not in ("tuple", "list") or cf["split_by"] or cf["rows"]:
+        return None
+    word = container_word(o)
+    if word not in ("int", "float"):
+        return None
+    return "std::vector<%s>" % CPP_ITEM[word], CPP_ITEM[word]
+
+
+def function_forms_cpp(f):
+    """The detail::OutputForm items of a function (lane forms-a; FunctionTable::apply_forms): each output the plan
+    presents in a container or cuts by its lengths output, or [] when none."""
+    items = []
+    for o in f["outputs"]:
+        cf = o.get("container_form")
+        if cf is None or (cf["container"] not in ("tuple", "list") and not cf["split_by"]):
+            continue
+        items.append("{%s, %s, %s, %d, %s, %d}" % (
+            cstr(o["name"]), cstr(",".join(cf["item_types"])), "true" if cf["rows"] else "false",
+            container_width(cf), cstr(cf["split_by"] or ""), int(o.get("split_minus", 0) or 0)))
+    return items
+
+
 def attribute_form(a):
     """(form, element) with form list | text | texts | flag | bytes | integer | number | matrix, or (None, reason)."""
     answer = a["answer"]
@@ -1064,6 +1172,9 @@ def attribute_form(a):
     if a.get("result"):
         # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name)
         return None, "a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet"
+    if container_cpp(a) is not None:
+        # lane forms-a (plan.container_of): std::vector / std::tuple / std::map / a CSR record (attribute_lines)
+        return "container", None
     if a.get("none"):
         # ABI 11 (W2-GEN T-CR): always Python's None: no C read; C++'s none
         return "none", None
@@ -1139,6 +1250,14 @@ def attribute_lines(cls, a, form, element, names):
     elif form == "none":
         out.append("    /// Always Python's None (no core read).")
         out.append("    none_t %s() const noexcept { return none; }" % name)
+    elif form == "container":
+        # lane forms-a (plan.container_of): Python's tuple / list / dict / CSR record as C++ holds it
+        ctype, expr = container_cpp(a)
+        cf = a["container_form"]
+        out.append("    /// %s." % {"csr": "Python's CSR record (indptr, indices, data, shape)",
+                                    "dict": "Python's dict keyed by %s" % cf["keys_from"]}.get(
+            cf["container"], "Python's %s%s" % (cf["container"], ", one per row" if cf["rows"] else "")))
+        out.append("    %s %s() { return %s; }" % (ctype, name, expr))
     elif form == "compose":
         comp = a["compose"]
         struct = cpp_name(comp["class"], "composed object class")
@@ -1605,6 +1724,13 @@ def function_lines(f, scope_names, scope):
     if f["follows"]:
         # adapters4 (wire6 W6-6): an output allocated in its input's dtype when that is float64 (matmul's product)
         by_key = "%s, {%s}" % (by_key or ", {}", ", ".join("{%s, %s}" % (cstr(o), cstr(i)) for o, i in f["follows"]))
+    forms = function_forms_cpp(f)
+    if forms:
+        # lane forms-a (plan.container_of): outputs in a container (Entry::items / rows) or cut by their lengths
+        # (Entry::parts), presented once per call (FunctionTable::apply_forms)
+        if not f["follows"]:
+            by_key = "%s, {}" % (by_key or ", {}")
+        by_key += ", {%s}" % ", ".join(forms)
     out.append("    static const detail::FunctionTable table(%s%s);  // found once per process" % (cstr(f["path"]),
                                                                                                 by_key))
     if filled:
@@ -1659,7 +1785,39 @@ def function_lines(f, scope_names, scope):
         out.append("    Outputs answer = table.call(nullptr, nullptr, 0, values%s);" % given)
     out.append(tail)
     out.append("}")
+    out += record_overload(f, name, ret, order, arrays, argname, params, filled, listed)
     return out
+
+
+def record_overload(f, name, ret, order, arrays, argname, params, filled, listed):
+    """lane forms-a (parity-large-a W-b, THE RECORD SENT AS ITS PARTS; the manifest's "part_of"): an overload taking
+    the whole argument as a RECORD (read_smiles' Outputs), forwarding each part it holds (detail::record_part) and no
+    whole; every other argument as the main overload's. None for a function with no parts (or a filled / listed one)."""
+    wholes = [a for a in order if any(arrays[p].get("part_of") == a for p in order)]
+    if not wholes or filled or listed:
+        return []
+    whole = wholes[0]
+    parts = [p for p in order if arrays[p].get("part_of") == whole]
+    formals, args = [], []
+    for a, formal in zip(order, params):
+        if a in parts:
+            args.append("detail::record_part(%s, %s)" % (argname[whole], cstr(a)))
+        elif a == whole:
+            formals.append("const Outputs &%s" % argname[whole])
+            args.append("Input()")
+        else:
+            formals.append(formal)
+            args.append(argname[a])
+    # the params struct, out= outputs and keywords follow the arrays in `params`, in order
+    for formal in params[len(order):]:
+        formals.append(formal)
+        args.append(formal.split("=")[0].split("&")[-1].split("*")[-1].strip())
+    # (a record argument has no default: the overload is chosen by it; a later argument keeps its default)
+    call = "%s(%s)" % (name, ", ".join(args))
+    return ["/// %s with `%s` given as a RECORD of its parts (%s: read_smiles' outputs), each part it holds sent "
+            "under its name and the whole not given." % (name, whole, ", ".join(parts)),
+            "inline %s %s(%s) {" % (ret, name, ", ".join(formals)),
+            "    %s%s;" % ("" if ret == "void" else "return ", call), "}"]
 
 
 def open_namespaces(path):

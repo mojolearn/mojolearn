@@ -1479,7 +1479,8 @@ def nSamples_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "n_samp
 def label_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "label_" 0
 
 /-- The ci_labels passed to fit. (Python's `ci_labels_`, shape [c].) -/
-def ciLabels_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "ci_labels_" 0
+def ciLabels_ (m : KaplanMeierFitter) : IO Value := do
+  return Runtime.contain "tuple" #[] false (← Runtime.attr m.model "ci_labels_" 0)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : KaplanMeierFitter) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -2028,7 +2029,8 @@ def nSamples_ (m : CauseSpecificCoxFitter) : IO Value := Runtime.attr m.model "n
 def nFeaturesIn_ (m : CauseSpecificCoxFitter) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
 /-- Cause -> its fitted Cox model. (Python's `fitters_`, shape scalar.) -/
-def fitters_ (m : CauseSpecificCoxFitter) : IO Value := Runtime.attr m.model "fitters_" 0
+def fitters_ (m : CauseSpecificCoxFitter) : IO Value := do
+  return Runtime.containDict #["int"] (← Runtime.attr m.model "causes_" 0) (← Runtime.attr m.model "fitters_" 0)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : CauseSpecificCoxFitter) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -2838,7 +2840,8 @@ def nClasses_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "n
 def classes_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "classes_" 0
 
 /-- The number of trees the last fit's loop built and the time in milliseconds the loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : DecisionTreeClassifier) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- The engine predict runs: 'sequential' or 'parallel_groves'. (Python's `inference_engine_`, shape scalar.) -/
 def inferenceEngine_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "inference_engine_" 0
@@ -2973,7 +2976,8 @@ def predictWithLeaves (m : DecisionTreeRegressor) (X : NDArray) (kwargs : Kwargs
 def nFeaturesIn_ (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
 /-- The number of trees the last fit's loop built and the time in milliseconds the loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : DecisionTreeRegressor) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- The engine predict runs: 'sequential' or 'parallel_groves'. (Python's `inference_engine_`, shape scalar.) -/
 def inferenceEngine_ (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "inference_engine_" 0
@@ -3319,7 +3323,8 @@ def learningRate_ (m : TSNE) : IO Value := Runtime.attr m.model "learning_rate_"
 def nIter_ (m : TSNE) : IO Value := Runtime.attr m.model "n_iter_" 0
 
 /-- The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : TSNE) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : TSNE) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : TSNE) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -3458,7 +3463,8 @@ def nSteps_ (m : MiniBatchKMeans) : IO Value := Runtime.attr m.model "n_steps_" 
 def nIter_ (m : MiniBatchKMeans) : IO Value := Runtime.attr m.model "n_iter_" 0
 
 /-- The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : MiniBatchKMeans) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : MiniBatchKMeans) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : MiniBatchKMeans) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -4180,7 +4186,8 @@ def R_ (m : Harmony) : IO Value := Runtime.attr m.model "R_" 0
 def clusterCenters_ (m : Harmony) : IO Value := Runtime.attr m.model "cluster_centers_" 0
 
 /-- Objective after the initialization and after each round. (Python's `objective_`, shape [m].) -/
-def objective_ (m : Harmony) : IO Value := Runtime.attr m.model "objective_" 0
+def objective_ (m : Harmony) : IO Value := do
+  return Runtime.contain "list" #["float"] false (← Runtime.attr m.model "objective_" 0)
 
 /-- Number of rounds run. (Python's `n_iter_`, shape scalar.) -/
 def nIter_ (m : Harmony) : IO Value := Runtime.attr m.model "n_iter_" 0
