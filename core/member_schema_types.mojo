@@ -1382,6 +1382,10 @@ struct SchemaArray(Copyable, Movable):
     # per dimension, read ONLY by the core verify's fill (core/core_verify.mojo `_fill_shape`); empty: none stated.
     # GEN writes `mK.arrays[j].shape.append(String(<extent>))` per extent
     var shape: List[String]
+    # lane leftovers-a (rt-classical Q; JSON "rank_text"): the reference's own words for a wrong rank (BatchFeed's
+    # "ValueError: BatchFeed requires int32[steps,logical_shards,batch,length+1]"); empty: the core's generic words.
+    # GEN writes `mK.arrays[j].rank_text = String(<text>)`
+    var rank_text: String
 
     def __init__(out self, var name: String, role: Int, dtypes: Int, rank_lo: Int, rank_hi: Int, optional: Bool,
                  variadic: Bool):
@@ -1396,6 +1400,7 @@ struct SchemaArray(Copyable, Movable):
         self.shape_rule = 0
         self.shape_of = -1
         self.shape = List[String]()
+        self.rank_text = String("")
 
     def f32_only(self) -> Bool:
         """The array is declared float32 only (bit 0): another numeric dtype or a column-major layout is cast once by

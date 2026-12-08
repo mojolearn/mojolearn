@@ -899,6 +899,8 @@ def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: In
         raise Error("TypeError: " + _what(est, method) + ": " + name + " has dtype " + String(code)
             + (" (sparse)" if sparse else "") + ", not one this method takes")
     if not sparse and (rank < spec.rank_lo or rank > spec.rank_hi):
+        if spec.rank_text.byte_length() > 0:
+            raise Error(spec.rank_text)  # lane leftovers-a (rt-classical Q): the reference's own words
         raise Error("ValueError: " + _what(est, method) + ": " + name + " has rank " + String(rank) + "; it takes rank "
             + String(spec.rank_lo) + (" .. " + String(spec.rank_hi) if spec.rank_hi != spec.rank_lo else String("")))
     if spec.role == SCHEMA_ARRAY_INOUT and (code != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):

@@ -25,7 +25,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": [], "output": "self",
-         "arrays": [{"name": "batches", "role": "input", "dtypes": ["I32"], "rank": 4, "doc": "int32[steps, logical_shards, batch, length + 1]."}],
+         "arrays": [{"name": "batches", "role": "input", "dtypes": ["I32"], "rank": 4, "rank_text": "ValueError: BatchFeed requires int32[steps,logical_shards,batch,length+1]", "doc": "int32[steps, logical_shards, batch, length + 1]."}],
          "note": "The C form of the constructor's data (construct_input); core/cross_vendor_member.mojo `_feed_fit` reads call.arrays (WIRING of p1c-RESULT.md)."},
         {"name": "call", "python_name": "__call__", "op": "TRANSFORM", "query": 0, "inputs": [],
          "params": [
