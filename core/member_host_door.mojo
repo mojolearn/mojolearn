@@ -112,7 +112,7 @@ from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
 from core.member_present import member_present_text_coded  # lane core-labels-out (NOT_IN_CORE rows 5-6)
-from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME
+from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME, SCHEMA_OUT_STATE
 from core.result_store import ResultArray
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
@@ -2076,6 +2076,14 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
     RESULT call; one compare per array."""
     for k in range(len(method.out_blocks)):  # small-loop(the arrays of one result: a handful)
         if method.out_blocks[k] < 0:
+            continue
+        if k < len(method.out_kinds) and method.out_kinds[k] == SCHEMA_OUT_STATE:
+            # lane rt-seq: a STATE output's block is the member's [kind, member handle] pair, minted and written as
+            # (family, C handle) under the same name by core/member_state_ops.mojo `member_state_outputs` after the
+            # call; copied here too it came FIRST in the RESULT, so a caller read the member's kind as the family and
+            # its slot token as a C handle (smoke cfcc7709c5 p3lm1: "state 16777218 is not a live XLinear state" for
+            # TrainedBpeVocabulary kind 2, "Cd" for TokenBatches kind 4, "Linear" for the tokenizer kind 0). One
+            # compare per output
             continue
         var export = MemberCall(plan.route, state)
         export.block = method.out_blocks[k]
