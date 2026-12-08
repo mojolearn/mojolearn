@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 14,
-  "schema_hash": 61188136920747874,
+  "schema_hash": 821005191870554321,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -78403,6 +78403,231 @@
           "python_positional": [
             "j"
           ]
+        },
+        {
+          "name": "step_all_reduce",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "max_norm",
+            "world_size",
+            "params",
+            "replica_grads"
+          ],
+          "query": 31,
+          "params": [
+            {
+              "name": "max_norm",
+              "value": "float|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Clip the averaged gradient's total norm to this (as step)."
+            },
+            {
+              "name": "world_size",
+              "value": "int|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The number of replicas in the whole run (torch.distributed's world size); None: the replica lists given, or the world_size given to join()."
+            }
+          ],
+          "outputs": [
+            {
+              "name": "total_norm",
+              "kind": "data",
+              "dtype": "F64",
+              "shape": null,
+              "role": "values",
+              "rank": [
+                0,
+                0
+              ],
+              "absent_is_none": true
+            }
+          ],
+          "doc": "Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order (ascending replica rank), on the optimizer's devices in parallel, then take this optimizer's step with the average. After join(), the other replicas' gradients come from the other processes through the Coordinator.",
+          "python_positional": [
+            "replica_grads",
+            "max_norm",
+            "world_size"
+          ],
+          "arrays": [
+            {
+              "name": "params",
+              "role": "inout",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "held": true
+            },
+            {
+              "name": "replica_grads",
+              "role": "input",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "python_nested": true
+            }
+          ]
+        },
+        {
+          "name": "join",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "address",
+            "ranks",
+            "world_size",
+            "name",
+            "connect_timeout",
+            "timeout",
+            "params"
+          ],
+          "query": 32,
+          "params": [
+            {
+              "name": "address",
+              "value": "str",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The Coordinator's 'host:port'.",
+              "required": true
+            },
+            {
+              "name": "ranks",
+              "value": "list|int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The global replica ranks this process holds (its logical shards).",
+              "required": true
+            },
+            {
+              "name": "world_size",
+              "value": "int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Replicas in the whole run: the Coordinator's logical_shards.",
+              "required": true
+            },
+            {
+              "name": "name",
+              "value": "str|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "This worker's name (distinct in the group); None: the host name."
+            },
+            {
+              "name": "connect_timeout",
+              "value": "float",
+              "default": 60.0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Seconds to keep retrying the connection."
+            },
+            {
+              "name": "timeout",
+              "value": "float",
+              "default": 120.0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Seconds one network wait may take."
+            }
+          ],
+          "outputs": [
+            {
+              "name": "self",
+              "kind": "self",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "doc": "Join a cross_vendor.Coordinator's group as a Worker; every later step_all_reduce is one of the Coordinator's steps. Returns once the whole group is admitted.",
+          "python_positional": [
+            "address",
+            "ranks",
+            "world_size"
+          ],
+          "arrays": [
+            {
+              "name": "params",
+              "role": "inout",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "held": true
+            }
+          ]
+        },
+        {
+          "name": "leave",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [],
+          "query": 33,
+          "params": [],
+          "outputs": [
+            {
+              "name": "rounds",
+              "kind": "data",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values",
+              "rank": [
+                0,
+                0
+              ]
+            }
+          ],
+          "doc": "End the membership after the Coordinator's last step; returns the steps taken in the group."
         }
       ],
       "attributes": [
@@ -79597,6 +79822,231 @@
           "python_positional": [
             "j"
           ]
+        },
+        {
+          "name": "step_all_reduce",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "max_norm",
+            "world_size",
+            "params",
+            "replica_grads"
+          ],
+          "query": 31,
+          "params": [
+            {
+              "name": "max_norm",
+              "value": "float|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Clip the averaged gradient's total norm to this (as step)."
+            },
+            {
+              "name": "world_size",
+              "value": "int|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The number of replicas in the whole run (torch.distributed's world size); None: the replica lists given, or the world_size given to join()."
+            }
+          ],
+          "outputs": [
+            {
+              "name": "total_norm",
+              "kind": "data",
+              "dtype": "F64",
+              "shape": null,
+              "role": "values",
+              "rank": [
+                0,
+                0
+              ],
+              "absent_is_none": true
+            }
+          ],
+          "doc": "Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order (ascending replica rank), on the optimizer's devices in parallel, then take this optimizer's step with the average. After join(), the other replicas' gradients come from the other processes through the Coordinator.",
+          "python_positional": [
+            "replica_grads",
+            "max_norm",
+            "world_size"
+          ],
+          "arrays": [
+            {
+              "name": "params",
+              "role": "inout",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "held": true
+            },
+            {
+              "name": "replica_grads",
+              "role": "input",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "python_nested": true
+            }
+          ]
+        },
+        {
+          "name": "join",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "address",
+            "ranks",
+            "world_size",
+            "name",
+            "connect_timeout",
+            "timeout",
+            "params"
+          ],
+          "query": 32,
+          "params": [
+            {
+              "name": "address",
+              "value": "str",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The Coordinator's 'host:port'.",
+              "required": true
+            },
+            {
+              "name": "ranks",
+              "value": "list|int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The global replica ranks this process holds (its logical shards).",
+              "required": true
+            },
+            {
+              "name": "world_size",
+              "value": "int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Replicas in the whole run: the Coordinator's logical_shards.",
+              "required": true
+            },
+            {
+              "name": "name",
+              "value": "str|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "This worker's name (distinct in the group); None: the host name."
+            },
+            {
+              "name": "connect_timeout",
+              "value": "float",
+              "default": 60.0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Seconds to keep retrying the connection."
+            },
+            {
+              "name": "timeout",
+              "value": "float",
+              "default": 120.0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Seconds one network wait may take."
+            }
+          ],
+          "outputs": [
+            {
+              "name": "self",
+              "kind": "self",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "doc": "Join a cross_vendor.Coordinator's group as a Worker; every later step_all_reduce is one of the Coordinator's steps. Returns once the whole group is admitted.",
+          "python_positional": [
+            "address",
+            "ranks",
+            "world_size"
+          ],
+          "arrays": [
+            {
+              "name": "params",
+              "role": "inout",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "held": true
+            }
+          ]
+        },
+        {
+          "name": "leave",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [],
+          "query": 33,
+          "params": [],
+          "outputs": [
+            {
+              "name": "rounds",
+              "kind": "data",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values",
+              "rank": [
+                0,
+                0
+              ]
+            }
+          ],
+          "doc": "End the membership after the Coordinator's last step; returns the steps taken in the group."
         }
       ],
       "attributes": [
@@ -80783,6 +81233,231 @@
           "python_positional": [
             "j"
           ]
+        },
+        {
+          "name": "step_all_reduce",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "max_norm",
+            "world_size",
+            "params",
+            "replica_grads"
+          ],
+          "query": 31,
+          "params": [
+            {
+              "name": "max_norm",
+              "value": "float|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Clip the averaged gradient's total norm to this (as step)."
+            },
+            {
+              "name": "world_size",
+              "value": "int|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The number of replicas in the whole run (torch.distributed's world size); None: the replica lists given, or the world_size given to join()."
+            }
+          ],
+          "outputs": [
+            {
+              "name": "total_norm",
+              "kind": "data",
+              "dtype": "F64",
+              "shape": null,
+              "role": "values",
+              "rank": [
+                0,
+                0
+              ],
+              "absent_is_none": true
+            }
+          ],
+          "doc": "Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order (ascending replica rank), on the optimizer's devices in parallel, then take this optimizer's step with the average. After join(), the other replicas' gradients come from the other processes through the Coordinator.",
+          "python_positional": [
+            "replica_grads",
+            "max_norm",
+            "world_size"
+          ],
+          "arrays": [
+            {
+              "name": "params",
+              "role": "inout",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "held": true
+            },
+            {
+              "name": "replica_grads",
+              "role": "input",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "python_nested": true
+            }
+          ]
+        },
+        {
+          "name": "join",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "address",
+            "ranks",
+            "world_size",
+            "name",
+            "connect_timeout",
+            "timeout",
+            "params"
+          ],
+          "query": 32,
+          "params": [
+            {
+              "name": "address",
+              "value": "str",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The Coordinator's 'host:port'.",
+              "required": true
+            },
+            {
+              "name": "ranks",
+              "value": "list|int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The global replica ranks this process holds (its logical shards).",
+              "required": true
+            },
+            {
+              "name": "world_size",
+              "value": "int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Replicas in the whole run: the Coordinator's logical_shards.",
+              "required": true
+            },
+            {
+              "name": "name",
+              "value": "str|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "This worker's name (distinct in the group); None: the host name."
+            },
+            {
+              "name": "connect_timeout",
+              "value": "float",
+              "default": 60.0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Seconds to keep retrying the connection."
+            },
+            {
+              "name": "timeout",
+              "value": "float",
+              "default": 120.0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Seconds one network wait may take."
+            }
+          ],
+          "outputs": [
+            {
+              "name": "self",
+              "kind": "self",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "doc": "Join a cross_vendor.Coordinator's group as a Worker; every later step_all_reduce is one of the Coordinator's steps. Returns once the whole group is admitted.",
+          "python_positional": [
+            "address",
+            "ranks",
+            "world_size"
+          ],
+          "arrays": [
+            {
+              "name": "params",
+              "role": "inout",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "held": true
+            }
+          ]
+        },
+        {
+          "name": "leave",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [],
+          "query": 33,
+          "params": [],
+          "outputs": [
+            {
+              "name": "rounds",
+              "kind": "data",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values",
+              "rank": [
+                0,
+                0
+              ]
+            }
+          ],
+          "doc": "End the membership after the Coordinator's last step; returns the steps taken in the group."
         }
       ],
       "attributes": [
@@ -81375,6 +82050,226 @@
           "python_property_setter": "state",
           "arrays": [],
           "arrays_named": true
+        },
+        {
+          "name": "step_all_reduce",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "max_norm",
+            "world_size",
+            "params",
+            "replica_grads"
+          ],
+          "query": 31,
+          "params": [
+            {
+              "name": "max_norm",
+              "value": "None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Unused by this optimizer (its step takes no clip); None."
+            },
+            {
+              "name": "world_size",
+              "value": "int|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The number of replicas in the whole run; None: the replica lists given, or the world_size given to join()."
+            }
+          ],
+          "outputs": [
+            {
+              "name": "self",
+              "kind": "self",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "doc": "Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order, on the optimizer's devices, then take this optimizer's step with the average.",
+          "python_positional": [
+            "replica_grads",
+            "max_norm",
+            "world_size"
+          ],
+          "arrays": [
+            {
+              "name": "params",
+              "role": "inout",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "held": true
+            },
+            {
+              "name": "replica_grads",
+              "role": "input",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "python_nested": true
+            }
+          ]
+        },
+        {
+          "name": "join",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "address",
+            "ranks",
+            "world_size",
+            "name",
+            "connect_timeout",
+            "timeout",
+            "params"
+          ],
+          "query": 32,
+          "params": [
+            {
+              "name": "address",
+              "value": "str",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The Coordinator's 'host:port'.",
+              "required": true
+            },
+            {
+              "name": "ranks",
+              "value": "list|int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The global replica ranks this process holds.",
+              "required": true
+            },
+            {
+              "name": "world_size",
+              "value": "int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Replicas in the whole run.",
+              "required": true
+            },
+            {
+              "name": "name",
+              "value": "str|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "This worker's name; None: the host name."
+            },
+            {
+              "name": "connect_timeout",
+              "value": "float",
+              "default": 60.0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Seconds to keep retrying the connection."
+            },
+            {
+              "name": "timeout",
+              "value": "float",
+              "default": 120.0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Seconds one network wait may take."
+            }
+          ],
+          "outputs": [
+            {
+              "name": "self",
+              "kind": "self",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "doc": "Join a cross_vendor.Coordinator's group as a Worker (as SGD.join).",
+          "python_positional": [
+            "address",
+            "ranks",
+            "world_size"
+          ],
+          "arrays": [
+            {
+              "name": "params",
+              "role": "inout",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "held": true
+            }
+          ]
+        },
+        {
+          "name": "leave",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [],
+          "query": 33,
+          "params": [],
+          "outputs": [
+            {
+              "name": "rounds",
+              "kind": "data",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values",
+              "rank": [
+                0,
+                0
+              ]
+            }
+          ],
+          "doc": "End the membership after the Coordinator's last step; returns the steps taken in the group."
         }
       ],
       "attributes": [
@@ -81862,6 +82757,226 @@
           "python_property_setter": "state",
           "arrays": [],
           "arrays_named": true
+        },
+        {
+          "name": "step_all_reduce",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "max_norm",
+            "world_size",
+            "params",
+            "replica_grads"
+          ],
+          "query": 31,
+          "params": [
+            {
+              "name": "max_norm",
+              "value": "None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Unused by this optimizer (its step takes no clip); None."
+            },
+            {
+              "name": "world_size",
+              "value": "int|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The number of replicas in the whole run; None: the replica lists given, or the world_size given to join()."
+            }
+          ],
+          "outputs": [
+            {
+              "name": "self",
+              "kind": "self",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "doc": "Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order, on the optimizer's devices, then take this optimizer's step with the average.",
+          "python_positional": [
+            "replica_grads",
+            "max_norm",
+            "world_size"
+          ],
+          "arrays": [
+            {
+              "name": "params",
+              "role": "inout",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "held": true
+            },
+            {
+              "name": "replica_grads",
+              "role": "input",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "python_nested": true
+            }
+          ]
+        },
+        {
+          "name": "join",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "address",
+            "ranks",
+            "world_size",
+            "name",
+            "connect_timeout",
+            "timeout",
+            "params"
+          ],
+          "query": 32,
+          "params": [
+            {
+              "name": "address",
+              "value": "str",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The Coordinator's 'host:port'.",
+              "required": true
+            },
+            {
+              "name": "ranks",
+              "value": "list|int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The global replica ranks this process holds.",
+              "required": true
+            },
+            {
+              "name": "world_size",
+              "value": "int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Replicas in the whole run.",
+              "required": true
+            },
+            {
+              "name": "name",
+              "value": "str|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "This worker's name; None: the host name."
+            },
+            {
+              "name": "connect_timeout",
+              "value": "float",
+              "default": 60.0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Seconds to keep retrying the connection."
+            },
+            {
+              "name": "timeout",
+              "value": "float",
+              "default": 120.0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Seconds one network wait may take."
+            }
+          ],
+          "outputs": [
+            {
+              "name": "self",
+              "kind": "self",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "doc": "Join a cross_vendor.Coordinator's group as a Worker (as SGD.join).",
+          "python_positional": [
+            "address",
+            "ranks",
+            "world_size"
+          ],
+          "arrays": [
+            {
+              "name": "params",
+              "role": "inout",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "held": true
+            }
+          ]
+        },
+        {
+          "name": "leave",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [],
+          "query": 33,
+          "params": [],
+          "outputs": [
+            {
+              "name": "rounds",
+              "kind": "data",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values",
+              "rank": [
+                0,
+                0
+              ]
+            }
+          ],
+          "doc": "End the membership after the Coordinator's last step; returns the steps taken in the group."
         }
       ],
       "attributes": [
@@ -82330,6 +83445,226 @@
           "python_property_setter": "state",
           "arrays": [],
           "arrays_named": true
+        },
+        {
+          "name": "step_all_reduce",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "max_norm",
+            "world_size",
+            "params",
+            "replica_grads"
+          ],
+          "query": 31,
+          "params": [
+            {
+              "name": "max_norm",
+              "value": "None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Unused by this optimizer (its step takes no clip); None."
+            },
+            {
+              "name": "world_size",
+              "value": "int|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The number of replicas in the whole run; None: the replica lists given, or the world_size given to join()."
+            }
+          ],
+          "outputs": [
+            {
+              "name": "self",
+              "kind": "self",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "doc": "Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order, on the optimizer's devices, then take this optimizer's step with the average.",
+          "python_positional": [
+            "replica_grads",
+            "max_norm",
+            "world_size"
+          ],
+          "arrays": [
+            {
+              "name": "params",
+              "role": "inout",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "held": true
+            },
+            {
+              "name": "replica_grads",
+              "role": "input",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "python_nested": true
+            }
+          ]
+        },
+        {
+          "name": "join",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "address",
+            "ranks",
+            "world_size",
+            "name",
+            "connect_timeout",
+            "timeout",
+            "params"
+          ],
+          "query": 32,
+          "params": [
+            {
+              "name": "address",
+              "value": "str",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The Coordinator's 'host:port'.",
+              "required": true
+            },
+            {
+              "name": "ranks",
+              "value": "list|int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The global replica ranks this process holds.",
+              "required": true
+            },
+            {
+              "name": "world_size",
+              "value": "int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Replicas in the whole run.",
+              "required": true
+            },
+            {
+              "name": "name",
+              "value": "str|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "This worker's name; None: the host name."
+            },
+            {
+              "name": "connect_timeout",
+              "value": "float",
+              "default": 60.0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Seconds to keep retrying the connection."
+            },
+            {
+              "name": "timeout",
+              "value": "float",
+              "default": 120.0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Seconds one network wait may take."
+            }
+          ],
+          "outputs": [
+            {
+              "name": "self",
+              "kind": "self",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "doc": "Join a cross_vendor.Coordinator's group as a Worker (as SGD.join).",
+          "python_positional": [
+            "address",
+            "ranks",
+            "world_size"
+          ],
+          "arrays": [
+            {
+              "name": "params",
+              "role": "inout",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "held": true
+            }
+          ]
+        },
+        {
+          "name": "leave",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [],
+          "query": 33,
+          "params": [],
+          "outputs": [
+            {
+              "name": "rounds",
+              "kind": "data",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values",
+              "rank": [
+                0,
+                0
+              ]
+            }
+          ],
+          "doc": "End the membership after the Coordinator's last step; returns the steps taken in the group."
         }
       ],
       "attributes": [
@@ -82756,6 +84091,226 @@
             }
           ],
           "python_hidden": true
+        },
+        {
+          "name": "step_all_reduce",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "max_norm",
+            "world_size",
+            "params",
+            "replica_grads"
+          ],
+          "query": 31,
+          "params": [
+            {
+              "name": "max_norm",
+              "value": "None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Unused by this optimizer (its step takes no clip); None."
+            },
+            {
+              "name": "world_size",
+              "value": "int|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The number of replicas in the whole run; None: the replica lists given, or the world_size given to join()."
+            }
+          ],
+          "outputs": [
+            {
+              "name": "self",
+              "kind": "self",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "doc": "Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order, on the optimizer's devices, then take this optimizer's step with the average.",
+          "python_positional": [
+            "replica_grads",
+            "max_norm",
+            "world_size"
+          ],
+          "arrays": [
+            {
+              "name": "params",
+              "role": "inout",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                1,
+                2
+              ],
+              "optional": false,
+              "variadic": true,
+              "held": true
+            },
+            {
+              "name": "replica_grads",
+              "role": "input",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                1,
+                2
+              ],
+              "optional": false,
+              "variadic": true,
+              "python_nested": true
+            }
+          ]
+        },
+        {
+          "name": "join",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "address",
+            "ranks",
+            "world_size",
+            "name",
+            "connect_timeout",
+            "timeout",
+            "params"
+          ],
+          "query": 32,
+          "params": [
+            {
+              "name": "address",
+              "value": "str",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The Coordinator's 'host:port'.",
+              "required": true
+            },
+            {
+              "name": "ranks",
+              "value": "list|int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The global replica ranks this process holds.",
+              "required": true
+            },
+            {
+              "name": "world_size",
+              "value": "int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Replicas in the whole run.",
+              "required": true
+            },
+            {
+              "name": "name",
+              "value": "str|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "This worker's name; None: the host name."
+            },
+            {
+              "name": "connect_timeout",
+              "value": "float",
+              "default": 60.0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Seconds to keep retrying the connection."
+            },
+            {
+              "name": "timeout",
+              "value": "float",
+              "default": 120.0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Seconds one network wait may take."
+            }
+          ],
+          "outputs": [
+            {
+              "name": "self",
+              "kind": "self",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "doc": "Join a cross_vendor.Coordinator's group as a Worker (as SGD.join).",
+          "python_positional": [
+            "address",
+            "ranks",
+            "world_size"
+          ],
+          "arrays": [
+            {
+              "name": "params",
+              "role": "inout",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                1,
+                2
+              ],
+              "optional": false,
+              "variadic": true,
+              "held": true
+            }
+          ]
+        },
+        {
+          "name": "leave",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [],
+          "query": 33,
+          "params": [],
+          "outputs": [
+            {
+              "name": "rounds",
+              "kind": "data",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values",
+              "rank": [
+                0,
+                0
+              ]
+            }
+          ],
+          "doc": "End the membership after the Coordinator's last step; returns the steps taken in the group."
         }
       ],
       "attributes": [
@@ -83311,6 +84866,226 @@
           "python_property_setter": "state",
           "arrays": [],
           "arrays_named": true
+        },
+        {
+          "name": "step_all_reduce",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "max_norm",
+            "world_size",
+            "params",
+            "replica_grads"
+          ],
+          "query": 31,
+          "params": [
+            {
+              "name": "max_norm",
+              "value": "None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Unused (LAMB clips with its own max_grad_norm); None."
+            },
+            {
+              "name": "world_size",
+              "value": "int|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The number of replicas in the whole run; None: the replica lists given, or the world_size given to join()."
+            }
+          ],
+          "outputs": [
+            {
+              "name": "self",
+              "kind": "self",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "doc": "Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order, on the optimizer's devices, then take this optimizer's step with the average.",
+          "python_positional": [
+            "replica_grads",
+            "max_norm",
+            "world_size"
+          ],
+          "arrays": [
+            {
+              "name": "params",
+              "role": "inout",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "held": true
+            },
+            {
+              "name": "replica_grads",
+              "role": "input",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "python_nested": true
+            }
+          ]
+        },
+        {
+          "name": "join",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "address",
+            "ranks",
+            "world_size",
+            "name",
+            "connect_timeout",
+            "timeout",
+            "params"
+          ],
+          "query": 32,
+          "params": [
+            {
+              "name": "address",
+              "value": "str",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The Coordinator's 'host:port'.",
+              "required": true
+            },
+            {
+              "name": "ranks",
+              "value": "list|int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The global replica ranks this process holds.",
+              "required": true
+            },
+            {
+              "name": "world_size",
+              "value": "int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Replicas in the whole run.",
+              "required": true
+            },
+            {
+              "name": "name",
+              "value": "str|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "This worker's name; None: the host name."
+            },
+            {
+              "name": "connect_timeout",
+              "value": "float",
+              "default": 60.0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Seconds to keep retrying the connection."
+            },
+            {
+              "name": "timeout",
+              "value": "float",
+              "default": 120.0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Seconds one network wait may take."
+            }
+          ],
+          "outputs": [
+            {
+              "name": "self",
+              "kind": "self",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "doc": "Join a cross_vendor.Coordinator's group as a Worker (as SGD.join).",
+          "python_positional": [
+            "address",
+            "ranks",
+            "world_size"
+          ],
+          "arrays": [
+            {
+              "name": "params",
+              "role": "inout",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "held": true
+            }
+          ]
+        },
+        {
+          "name": "leave",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [],
+          "query": 33,
+          "params": [],
+          "outputs": [
+            {
+              "name": "rounds",
+              "kind": "data",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values",
+              "rank": [
+                0,
+                0
+              ]
+            }
+          ],
+          "doc": "End the membership after the Coordinator's last step; returns the steps taken in the group."
         }
       ],
       "attributes": [
@@ -83787,6 +85562,226 @@
           "python_property_setter": "state",
           "arrays": [],
           "arrays_named": true
+        },
+        {
+          "name": "step_all_reduce",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "max_norm",
+            "world_size",
+            "params",
+            "replica_grads"
+          ],
+          "query": 31,
+          "params": [
+            {
+              "name": "max_norm",
+              "value": "None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Unused by this optimizer (its step takes no clip); None."
+            },
+            {
+              "name": "world_size",
+              "value": "int|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The number of replicas in the whole run; None: the replica lists given, or the world_size given to join()."
+            }
+          ],
+          "outputs": [
+            {
+              "name": "self",
+              "kind": "self",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "doc": "Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order, on the optimizer's devices, then take this optimizer's step with the average.",
+          "python_positional": [
+            "replica_grads",
+            "max_norm",
+            "world_size"
+          ],
+          "arrays": [
+            {
+              "name": "params",
+              "role": "inout",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "held": true
+            },
+            {
+              "name": "replica_grads",
+              "role": "input",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "python_nested": true
+            }
+          ]
+        },
+        {
+          "name": "join",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "address",
+            "ranks",
+            "world_size",
+            "name",
+            "connect_timeout",
+            "timeout",
+            "params"
+          ],
+          "query": 32,
+          "params": [
+            {
+              "name": "address",
+              "value": "str",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The Coordinator's 'host:port'.",
+              "required": true
+            },
+            {
+              "name": "ranks",
+              "value": "list|int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The global replica ranks this process holds.",
+              "required": true
+            },
+            {
+              "name": "world_size",
+              "value": "int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Replicas in the whole run.",
+              "required": true
+            },
+            {
+              "name": "name",
+              "value": "str|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "This worker's name; None: the host name."
+            },
+            {
+              "name": "connect_timeout",
+              "value": "float",
+              "default": 60.0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Seconds to keep retrying the connection."
+            },
+            {
+              "name": "timeout",
+              "value": "float",
+              "default": 120.0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Seconds one network wait may take."
+            }
+          ],
+          "outputs": [
+            {
+              "name": "self",
+              "kind": "self",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "doc": "Join a cross_vendor.Coordinator's group as a Worker (as SGD.join).",
+          "python_positional": [
+            "address",
+            "ranks",
+            "world_size"
+          ],
+          "arrays": [
+            {
+              "name": "params",
+              "role": "inout",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "held": true
+            }
+          ]
+        },
+        {
+          "name": "leave",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [],
+          "query": 33,
+          "params": [],
+          "outputs": [
+            {
+              "name": "rounds",
+              "kind": "data",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values",
+              "rank": [
+                0,
+                0
+              ]
+            }
+          ],
+          "doc": "End the membership after the Coordinator's last step; returns the steps taken in the group."
         }
       ],
       "attributes": [
@@ -84272,6 +86267,226 @@
           "python_property_setter": "state",
           "arrays": [],
           "arrays_named": true
+        },
+        {
+          "name": "step_all_reduce",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "max_norm",
+            "world_size",
+            "params",
+            "replica_grads"
+          ],
+          "query": 31,
+          "params": [
+            {
+              "name": "max_norm",
+              "value": "None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Unused by this optimizer (its step takes no clip); None."
+            },
+            {
+              "name": "world_size",
+              "value": "int|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The number of replicas in the whole run; None: the replica lists given, or the world_size given to join()."
+            }
+          ],
+          "outputs": [
+            {
+              "name": "self",
+              "kind": "self",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "doc": "Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order, on the optimizer's devices, then take this optimizer's step with the average.",
+          "python_positional": [
+            "replica_grads",
+            "max_norm",
+            "world_size"
+          ],
+          "arrays": [
+            {
+              "name": "params",
+              "role": "inout",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "held": true
+            },
+            {
+              "name": "replica_grads",
+              "role": "input",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "python_nested": true
+            }
+          ]
+        },
+        {
+          "name": "join",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "address",
+            "ranks",
+            "world_size",
+            "name",
+            "connect_timeout",
+            "timeout",
+            "params"
+          ],
+          "query": 32,
+          "params": [
+            {
+              "name": "address",
+              "value": "str",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The Coordinator's 'host:port'.",
+              "required": true
+            },
+            {
+              "name": "ranks",
+              "value": "list|int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The global replica ranks this process holds.",
+              "required": true
+            },
+            {
+              "name": "world_size",
+              "value": "int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Replicas in the whole run.",
+              "required": true
+            },
+            {
+              "name": "name",
+              "value": "str|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "This worker's name; None: the host name."
+            },
+            {
+              "name": "connect_timeout",
+              "value": "float",
+              "default": 60.0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Seconds to keep retrying the connection."
+            },
+            {
+              "name": "timeout",
+              "value": "float",
+              "default": 120.0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Seconds one network wait may take."
+            }
+          ],
+          "outputs": [
+            {
+              "name": "self",
+              "kind": "self",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "doc": "Join a cross_vendor.Coordinator's group as a Worker (as SGD.join).",
+          "python_positional": [
+            "address",
+            "ranks",
+            "world_size"
+          ],
+          "arrays": [
+            {
+              "name": "params",
+              "role": "inout",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "held": true
+            }
+          ]
+        },
+        {
+          "name": "leave",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [],
+          "query": 33,
+          "params": [],
+          "outputs": [
+            {
+              "name": "rounds",
+              "kind": "data",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values",
+              "rank": [
+                0,
+                0
+              ]
+            }
+          ],
+          "doc": "End the membership after the Coordinator's last step; returns the steps taken in the group."
         }
       ],
       "attributes": [
@@ -84314,6 +86529,759 @@
         }
       ],
       "modules": [],
+      "model_file": false,
+      "model_format": null,
+      "admit": true
+    },
+    {
+      "name": "GradScaler",
+      "family": "NN_OPTIM",
+      "kind": 11,
+      "role": "spec",
+      "doc": "Loss scaling for mixed-precision training, as torch.amp.GradScaler: scale the loss before the backward, unscale the gradients, skip an optimizer step whose gradients hold inf or NaN, and grow or back off the scale.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "routed": true,
+      "c_pending": null,
+      "params": [
+        {
+          "name": "device",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "Where the computation runs: None on this library's device.",
+          "choices": [
+            "gpu",
+            "cpu"
+          ]
+        },
+        {
+          "name": "init_scale",
+          "value": "float",
+          "default": 65536.0,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "The first scale."
+        },
+        {
+          "name": "growth_factor",
+          "value": "float",
+          "default": 2.0,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "The scale's factor after growth_interval steps without inf or NaN; > 1."
+        },
+        {
+          "name": "backoff_factor",
+          "value": "float",
+          "default": 0.5,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "The scale's factor after a step with inf or NaN; < 1."
+        },
+        {
+          "name": "growth_interval",
+          "value": "int",
+          "default": 2000,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "Steps without inf or NaN before the scale grows."
+        },
+        {
+          "name": "enabled",
+          "value": "bool",
+          "default": true,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "False: every method passes through (scale returns its input, step steps)."
+        },
+        {
+          "name": "numeric_mode",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "Numeric mode.",
+          "choices": [
+            "fast",
+            "identical"
+          ]
+        }
+      ],
+      "methods": [
+        {
+          "name": "scale",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "outputs"
+          ],
+          "query": 40,
+          "params": [],
+          "outputs": [
+            {
+              "name": "scaled",
+              "kind": "data",
+              "dtype": "F32",
+              "shape": null,
+              "role": "values",
+              "rank": "any",
+              "named": true
+            }
+          ],
+          "python_positional": [
+            "outputs"
+          ],
+          "arrays": [
+            {
+              "name": "outputs",
+              "role": "input",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true
+            }
+          ]
+        },
+        {
+          "name": "unscale_",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "optimizer",
+            "grads"
+          ],
+          "query": 41,
+          "params": [
+            {
+              "name": "optimizer",
+              "value": "estimator",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "",
+              "required": true,
+              "reading": "estimator",
+              "fitted": "borrow",
+              "family": "NN_OPTIM"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "none",
+              "kind": "none",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "python_positional": [
+            "optimizer",
+            "grads"
+          ],
+          "arrays": [
+            {
+              "name": "grads",
+              "role": "inout",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true
+            }
+          ]
+        },
+        {
+          "name": "step",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "max_norm",
+            "optimizer",
+            "params",
+            "grads"
+          ],
+          "query": 42,
+          "params": [
+            {
+              "name": "max_norm",
+              "value": "float|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": ""
+            },
+            {
+              "name": "optimizer",
+              "value": "estimator",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "",
+              "required": true,
+              "reading": "estimator",
+              "fitted": "borrow",
+              "family": "NN_OPTIM"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "total_norm",
+              "kind": "data",
+              "dtype": "F64",
+              "shape": null,
+              "role": "values",
+              "rank": [
+                0,
+                0
+              ],
+              "absent_is_none": true
+            }
+          ],
+          "python_positional": [
+            "optimizer",
+            "grads",
+            "max_norm"
+          ],
+          "arrays": [
+            {
+              "name": "params",
+              "role": "inout",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "held_by": "optimizer"
+            },
+            {
+              "name": "grads",
+              "role": "inout",
+              "dtypes": [
+                "F32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": true,
+              "same_count_as": "params"
+            }
+          ]
+        },
+        {
+          "name": "update",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "new_scale"
+          ],
+          "query": 43,
+          "params": [
+            {
+              "name": "new_scale",
+              "value": "float|None",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": ""
+            }
+          ],
+          "outputs": [
+            {
+              "name": "none",
+              "kind": "none",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "python_positional": [
+            "new_scale"
+          ]
+        },
+        {
+          "name": "get_scale",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "which"
+          ],
+          "query": 44,
+          "params": [
+            {
+              "name": "which",
+              "value": "int",
+              "default": 0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "",
+              "python_hidden": true
+            }
+          ],
+          "outputs": [
+            {
+              "name": "value",
+              "kind": "data",
+              "dtype": "F64",
+              "shape": null,
+              "role": "values",
+              "rank": [
+                0,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "get_growth_factor",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "which"
+          ],
+          "query": 44,
+          "params": [
+            {
+              "name": "which",
+              "value": "int",
+              "default": 1,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "",
+              "python_hidden": true
+            }
+          ],
+          "outputs": [
+            {
+              "name": "value",
+              "kind": "data",
+              "dtype": "F64",
+              "shape": null,
+              "role": "values",
+              "rank": [
+                0,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "get_backoff_factor",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "which"
+          ],
+          "query": 44,
+          "params": [
+            {
+              "name": "which",
+              "value": "int",
+              "default": 2,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "",
+              "python_hidden": true
+            }
+          ],
+          "outputs": [
+            {
+              "name": "value",
+              "kind": "data",
+              "dtype": "F64",
+              "shape": null,
+              "role": "values",
+              "rank": [
+                0,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "get_growth_interval",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "which"
+          ],
+          "query": 44,
+          "params": [
+            {
+              "name": "which",
+              "value": "int",
+              "default": 3,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "",
+              "python_hidden": true
+            }
+          ],
+          "outputs": [
+            {
+              "name": "value",
+              "kind": "data",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values",
+              "rank": [
+                0,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "is_enabled",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "which"
+          ],
+          "query": 44,
+          "params": [
+            {
+              "name": "which",
+              "value": "int",
+              "default": 4,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "",
+              "python_hidden": true
+            }
+          ],
+          "outputs": [
+            {
+              "name": "value",
+              "kind": "data",
+              "dtype": "U8",
+              "shape": null,
+              "role": "values",
+              "rank": [
+                0,
+                0
+              ],
+              "text": "bool"
+            }
+          ]
+        },
+        {
+          "name": "set_growth_factor",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "new_factor",
+            "which"
+          ],
+          "query": 45,
+          "params": [
+            {
+              "name": "new_factor",
+              "value": "float",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "",
+              "required": true
+            },
+            {
+              "name": "which",
+              "value": "int",
+              "default": 1,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "",
+              "python_hidden": true
+            }
+          ],
+          "outputs": [
+            {
+              "name": "none",
+              "kind": "none",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "python_positional": [
+            "new_factor"
+          ]
+        },
+        {
+          "name": "set_backoff_factor",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "new_factor",
+            "which"
+          ],
+          "query": 45,
+          "params": [
+            {
+              "name": "new_factor",
+              "value": "float",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "",
+              "required": true
+            },
+            {
+              "name": "which",
+              "value": "int",
+              "default": 2,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "",
+              "python_hidden": true
+            }
+          ],
+          "outputs": [
+            {
+              "name": "none",
+              "kind": "none",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "python_positional": [
+            "new_factor"
+          ]
+        },
+        {
+          "name": "set_growth_interval",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "new_interval",
+            "which"
+          ],
+          "query": 45,
+          "params": [
+            {
+              "name": "new_interval",
+              "value": "int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "",
+              "required": true
+            },
+            {
+              "name": "which",
+              "value": "int",
+              "default": 3,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "",
+              "python_hidden": true
+            }
+          ],
+          "outputs": [
+            {
+              "name": "none",
+              "kind": "none",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "python_positional": [
+            "new_interval"
+          ]
+        },
+        {
+          "name": "state_dict",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [],
+          "query": 4,
+          "params": [],
+          "outputs": [
+            {
+              "name": "state",
+              "kind": "data",
+              "dtype": "F64",
+              "shape": null,
+              "role": "values",
+              "rank": "any",
+              "named": true
+            }
+          ],
+          "python_result": "flat_dict"
+        },
+        {
+          "name": "load_state_dict",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "state"
+          ],
+          "query": 5,
+          "params": [
+            {
+              "name": "state",
+              "value": "dict",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "",
+              "required": true,
+              "python_dict_flatten": true
+            }
+          ],
+          "outputs": [
+            {
+              "name": "none",
+              "kind": "none",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "arrays": [],
+          "arrays_named": true
+        }
+      ],
+      "attributes": [],
+      "modules": [
+        "nn"
+      ],
       "model_file": false,
       "model_format": null,
       "admit": true
@@ -93628,6 +96596,60 @@
               "keyword_only": true,
               "stage": "call",
               "doc": "'multi_margin': 1 or 2."
+            },
+            {
+              "name": "autocast",
+              "value": "int|float|bool|str|None|tuple|list",
+              "default": null,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "Mixed-precision training (fast mode): None, 'float16' or 'bfloat16', as torch.autocast. Linear layers compute in that dtype from cast inputs and weights with float32 accumulation; every other layer runs as autocast runs it; parameters, optimizer state and the loss stay float32.",
+              "c_only": true
+            },
+            {
+              "name": "grad_scaler",
+              "value": "int|float|bool|str|None|tuple|list",
+              "default": false,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "Scale the loss and skip steps with non-finite gradients, as torch.amp.GradScaler (fast mode; sgd, momentum, adam, adamw, rmsprop, adagrad and adamax).",
+              "c_only": true
+            },
+            {
+              "name": "init_scale",
+              "value": "int|float|bool|str|None|tuple|list",
+              "default": 65536.0,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "grad_scaler: the starting loss scale.",
+              "c_only": true
+            },
+            {
+              "name": "growth_factor",
+              "value": "int|float|bool|str|None|tuple|list",
+              "default": 2.0,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "grad_scaler: the factor the scale grows by after growth_interval finite steps (> 1).",
+              "c_only": true
+            },
+            {
+              "name": "backoff_factor",
+              "value": "int|float|bool|str|None|tuple|list",
+              "default": 0.5,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "grad_scaler: the factor the scale shrinks by after a step with non-finite gradients (< 1).",
+              "c_only": true
+            },
+            {
+              "name": "growth_interval",
+              "value": "int|float|bool|str|None|tuple|list",
+              "default": 2000,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "grad_scaler: consecutive finite steps before the scale grows.",
+              "c_only": true
             }
           ]
         },
@@ -93842,6 +96864,42 @@
               "stage": "fit",
               "doc": "y's rank (1: (n,), 2: (n, o)); filled by the adapter from y.",
               "adapter_filled": "y"
+            },
+            {
+              "name": "devices",
+              "value": "int|list|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "fit",
+              "doc": "Train data-parallel on these devices: each batch is split into logical shards, each device runs the same forward and backward on its shards, the gradients are summed in shard order and one optimizer step is taken (None: one device).",
+              "c_only": true
+            },
+            {
+              "name": "logical_shards",
+              "value": "int|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "fit",
+              "doc": "Shards per batch (None: the number of devices). The result depends on logical_shards, never on the number of devices: keep it fixed to move a run between device counts with the same values.",
+              "c_only": true
+            },
+            {
+              "name": "checkpoint_every",
+              "value": "int|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "fit",
+              "doc": "Write checkpoint_path every this many optimizer batches, at a batch boundary; from_checkpoint and fit(resume=True) continue at the next batch.",
+              "c_only": true
+            },
+            {
+              "name": "checkpoint_path",
+              "value": "str|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "fit",
+              "doc": "The checkpoint file each period replaces (with checkpoint_every).",
+              "c_only": true
             }
           ]
         },
@@ -95526,6 +98584,13 @@
           "rank": 1,
           "dtype": "F32",
           "doc": "Every validation loss of the last validated fit."
+        },
+        {
+          "name": "grad_scaler_state_",
+          "shape": "[5]",
+          "rank": 1,
+          "dtype": "F64",
+          "doc": "With grad_scaler: GradScaler.state_dict()'s values after the last fit or step: scale, growth_factor, backoff_factor, growth_interval and the growth tracker."
         }
       ],
       "modules": [],
@@ -113087,6 +116152,36 @@
               "keyword_only": true,
               "stage": "call",
               "doc": "Train this captured graph in one native call."
+            },
+            {
+              "name": "checkpoint_every",
+              "value": "int|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "With source: write checkpoint_path (save_training's file, with the source's position) every this many batches; Session.load_training and fit(source=) continue at the next batch."
+            },
+            {
+              "name": "checkpoint_path",
+              "value": "str|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "The training checkpoint each period replaces."
+            },
+            {
+              "name": "grad_scaler",
+              "value": "estimator|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "A GradScaler: the loss scaled before each minibatch's backward, the gradients unscaled, a step with inf or NaN skipped, the scale updated (torch.amp.GradScaler's loop).",
+              "reading": "estimator",
+              "fitted": "borrow",
+              "family": "NN_OPTIM",
+              "kinds": [
+                "GradScaler"
+              ]
             }
           ],
           "outputs": [
@@ -114169,6 +117264,22 @@
               "keyword_only": true,
               "stage": "call",
               "doc": "Train in one native call and return this call's epoch losses."
+            },
+            {
+              "name": "checkpoint_every",
+              "value": "int|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "Save to checkpoint_path every this many optimizer steps, at a minibatch boundary; load_distributed and fit continue at the next minibatch."
+            },
+            {
+              "name": "checkpoint_path",
+              "value": "str|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "The checkpoint file each period replaces."
             }
           ],
           "outputs": [
@@ -114333,8 +117444,109 @@
               "dtype": "I64",
               "shape": null,
               "role": "values"
+            },
+            {
+              "name": "batch",
+              "kind": "int",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values"
             }
           ]
+        },
+        {
+          "name": "join",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "address",
+            "shards"
+          ],
+          "query": 2207,
+          "params": [
+            {
+              "name": "address",
+              "value": "str",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The cross_vendor.Coordinator's 'host:port'.",
+              "required": true
+            },
+            {
+              "name": "shards",
+              "value": "list|int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The logical shards (0 .. logical_shards-1) this process trains; the group holds each once.",
+              "required": true
+            },
+            {
+              "name": "name",
+              "value": "str|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "This worker's name; None: the host name."
+            },
+            {
+              "name": "connect_timeout",
+              "value": "float",
+              "default": 60.0,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "Seconds to keep retrying the connection."
+            },
+            {
+              "name": "timeout",
+              "value": "float",
+              "default": 120.0,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "Seconds one network wait may take."
+            }
+          ],
+          "outputs": [],
+          "doc": "Train across processes: join a cross_vendor.Coordinator's group as a Worker owning these logical shards. Every later fit minibatch is one Coordinator round; the shards' gradients are summed in logical order, so the group's result is the one-process result.",
+          "python_positional": [
+            "address",
+            "shards"
+          ]
+        },
+        {
+          "name": "leave",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [],
+          "query": 2208,
+          "params": [],
+          "outputs": [
+            {
+              "name": "rounds",
+              "kind": "int",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "doc": "End the membership after the Coordinator's last round."
         },
         {
           "name": "residency",
@@ -186751,6 +189963,88 @@
       ]
     },
     {
+      "name": "read_h5ad",
+      "module": "adapters.h5ad",
+      "path": "adapters.h5ad.read_h5ad",
+      "doc": "Read an AnnData .h5ad file: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, every element by its key in the file ('X', 'obs', 'obs/cell_type', 'obsm/X_pca', 'uns/neighbors/params'). Returns the keys read, the kind of each, and one array per value, named by its key.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "c_pending": null,
+      "signature": [
+        {
+          "name": "path",
+          "array": false,
+          "keyword_only": false
+        },
+        {
+          "name": "keys",
+          "array": false,
+          "keyword_only": true
+        }
+      ],
+      "params": [
+        {
+          "name": "path",
+          "value": "str",
+          "default": null,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "The .h5ad file.",
+          "required": true,
+          "path": "read"
+        },
+        {
+          "name": "keys",
+          "value": "list|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "The elements to read, by their keys in the file (None: every element). Each is read with everything under it: a dataframe with its columns, a dict with its members."
+        }
+      ],
+      "arrays": [],
+      "outputs": [
+        {
+          "name": "keys",
+          "kind": "data",
+          "dtype": "TEXT",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "entry": true
+        },
+        {
+          "name": "kinds",
+          "kind": "data",
+          "dtype": "TEXT",
+          "shape": "[...]",
+          "rank": "any",
+          "conditional": false,
+          "entry": true
+        },
+        {
+          "name": "elements",
+          "kind": "data",
+          "dtype": "as_item",
+          "shape": null,
+          "rank": "any",
+          "conditional": false,
+          "entry": true,
+          "fields_by_key": "keys"
+        }
+      ],
+      "takes_estimator": false,
+      "result_object": false,
+      "entry_result": true,
+      "fixture": null
+    },
+    {
       "name": "host_model",
       "module": "",
       "path": "host_model",
@@ -197193,7 +200487,7 @@
       "name": "read_image",
       "module": "adapters.medimage",
       "path": "adapters.medimage.read_image",
-      "doc": "Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).",
+      "doc": "Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).",
       "devices": [
         "cpu",
         "gpu"
@@ -197222,7 +200516,7 @@
           "default": null,
           "keyword_only": false,
           "stage": "construct",
-          "doc": "A volume file (NIfTI, Analyze, MGH / MGZ, PAR/REC), or a DICOM series: a directory of its files, a list of the files, or one .dcm file.",
+          "doc": "A volume file (NIfTI, Analyze, MGH / MGZ, PAR/REC, MINC), or a DICOM series: a directory of its files, a list of the files, or one .dcm file.",
           "required": true,
           "path": "read"
         },
@@ -251469,7 +254763,9 @@
     "TREE_ARRAY": 23,
     "NESTING_LIST": 1,
     "NESTING_TUPLE": 2,
-    "NONE_NAN_BITS": 9221120238354910789
+    "NONE_NAN_BITS": 9221120238354910789,
+    "CALL_NOTICES": 2305843009213693952,
+    "NOTICED": 3
   },
   "framework_adapters": {
     "anndata": {

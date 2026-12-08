@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(61188136920747874LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(821005191870554321LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -4548,6 +4548,39 @@ inline Outputs co_occurrence(const Input &coords, const Input &clusters, const c
 }
 
 
+namespace adapters {
+namespace h5ad {
+
+/// The parameters of read_h5ad (Python's names); a field left unset is not sent: the core's default applies.
+struct read_h5ad_params {
+    /// str, required: The .h5ad file.
+    std::optional<Value> path;
+    /// list of numbers or None, default None: The elements to read, by their keys in the file (None: every element). Each is read with everything under it: a dataframe with its columns, a dict with its members.
+    std::optional<Value> keys;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(2);
+        if (path) pack_values.add("path", *path);
+        if (keys) pack_values.add("keys", *keys);
+        return pack_values;
+    }
+};
+
+/// Read an AnnData .h5ad file: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, every element by its key in the file ('X', 'obs', 'obs/cell_type', 'obsm/X_pca', 'uns/neighbors/params'). Returns the keys read, the kind of each, and one array per value, named by its key.
+/// Python: read_h5ad(path, *, keys=None). Returns the outputs by name: keys (data), kinds (data), elements (data).
+inline Outputs read_h5ad(const read_h5ad_params &params = read_h5ad_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("adapters.h5ad.read_h5ad");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer;
+}
+
+} // namespace h5ad
+} // namespace adapters
+
 
 /// The parameters of host_model (Python's names); a field left unset is not sent: the core's default applies.
 struct host_model_params {
@@ -7355,7 +7388,7 @@ namespace medimage {
 
 /// The parameters of read_image (Python's names); a field left unset is not sent: the core's default applies.
 struct read_image_params {
-    /// str or list of numbers, required: A volume file (NIfTI, Analyze, MGH / MGZ, PAR/REC), or a DICOM series: a directory of its files, a list of the files, or one .dcm file.
+    /// str or list of numbers, required: A volume file (NIfTI, Analyze, MGH / MGZ, PAR/REC, MINC), or a DICOM series: a directory of its files, a list of the files, or one .dcm file.
     std::optional<Value> source;
     /// int, default 2: For a volume file, the voxel axis to take the slices along (2: the third axis). A DICOM series is always read slice by slice.
     std::optional<Value> slice_axis;
@@ -7370,7 +7403,7 @@ struct read_image_params {
     }
 };
 
-/// Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
+/// Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
 /// Python: read_image(source, *, slice_axis=2). Returns the outputs by name: array (data), affine (data), spacing (data), orientation (data), slice_axis (data), format (data), header (data), files (data), dtype (data).
 inline Outputs read_image(const read_image_params &params = read_image_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("adapters.medimage.read_image");  // found once per process

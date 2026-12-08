@@ -296,6 +296,8 @@ comptime FN_RIPLEY = "ripley"
 comptime FN_NHOOD_ENRICHMENT = "nhood_enrichment"
 #: Co-occurrence score of cluster pairs as a function of distance (Squidpy's gr.co_occurrence).
 comptime FN_CO_OCCURRENCE = "co_occurrence"
+#: Read an AnnData .h5ad file: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, every element by its key in the file ('X', 'obs', 'obs/cell_type', 'obsm/X_pca', 'uns/neighbors/params'). Returns the keys read, the kind of each, and one array per value, named by its key.
+comptime FN_ADAPTERS_H5AD_READ_H5AD = "adapters.h5ad.read_h5ad"
 #: Load a saved model for prediction on the CPU: the CPU model chosen from the file's format.
 comptime FN_HOST_MODEL = "host_model"
 #: Predict on the CPU with a saved model: host_model(path).predict(X).
@@ -452,7 +454,7 @@ comptime FN_MCRISK_EXPECTED_SHORTFALL = "mcrisk.expected_shortfall"
 comptime FN_MCRISK_MONTE_CARLO_VAR = "mcrisk.monte_carlo_var"
 #: The P&L of each stress scenario: scenarios @ positions, summed in the order of the risk factors.
 comptime FN_MCRISK_STRESS_TEST = "mcrisk.stress_test"
-#: Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
+#: Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
 comptime FN_ADAPTERS_MEDIMAGE_READ_IMAGE = "adapters.medimage.read_image"
 #: Read a label map as 2-D slices: a volume file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.
 comptime FN_ADAPTERS_MEDIMAGE_READ_MASK = "adapters.medimage.read_mask"

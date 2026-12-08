@@ -664,7 +664,10 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # lane wire5-gen (leftovers3 W-LO13; manifest only): a method the C form ADDS that Python does not
                # offer (load_parameters, load_registry: the second call of a delivered construction): generated as a
                # private method, counted by the parity tool as a C-side addition
-               "c_only"}
+               "c_only",
+               # 2026-12-07 (lanes dist-optim / dist-train): a PUBLIC method that is new with the C library (the old
+               # Python class has none to compare: an optimizer's step_all_reduce / join); offered by every adapter
+               "c_new"}
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
@@ -7850,7 +7853,7 @@ def signature_problems(estimators, function_paths=None):
             if m.get("op") == "NAMES":
                 problems.extend(names_rule_problems(tree, cls, source, e, m, rel))
                 continue
-            if not m.get("params") or m.get("python_pending") or m.get("python_hidden"):
+            if not m.get("params") or m.get("python_pending") or m.get("python_hidden") or m.get("c_new"):
                 # (genfix round 4: a python_hidden METHOD is the adapter's own call, Python offers none: bind_params)
                 continue
             # (W2-GEN, audit-p3-n-mixbayes R2-F: the Python method is the method's python_name: MCMC.run; V1 validation:

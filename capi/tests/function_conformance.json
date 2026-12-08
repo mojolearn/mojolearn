@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and capi/tests/function_conformance_<lane>.json; do not edit",
-  "schema_hash": 61188136920747874,
+  "schema_hash": 821005191870554321,
   "case_elements_max": 4096,
   "functions": [
     {
@@ -12039,6 +12039,41 @@
       "twice": true
     },
     {
+      "function": "adapters.h5ad.read_h5ad",
+      "verify_none": "It reads a file, which a function conformance case cannot state; capi/tests/function_conformance_hdf5.json holds its refusals and checks/native_tests/hdf5_check.mojo reads the HDF5 and .h5ad files it builds byte by byte from light fixtures.",
+      "source": null,
+      "cases": [
+        {
+          "source": "a missing file: h5py's FileNotFoundError (core/hdf5_file.mojo h5_open)",
+          "values": [
+            {
+              "key": "path",
+              "kind": "str",
+              "text": "mojolearn_conformance_no_such_file.h5ad"
+            }
+          ],
+          "arrays": [],
+          "expect": [],
+          "refusal": "FileNotFoundError: [Errno 2] Unable to open file (unable to open file: name = 'mojolearn_conformance_no_such_file.h5ad', errno = 2, error message = 'No such file or directory')"
+        }
+      ],
+      "owes_case": false,
+      "refusal": {
+        "param": "path",
+        "kind": "None",
+        "value": null,
+        "stage": "construct",
+        "text": "TypeError: expected str, bytes or os.PathLike object, not NoneType"
+      },
+      "unknown_keyword": "TypeError: read_h5ad() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "keys",
+        "kinds",
+        "elements"
+      ],
+      "twice": false
+    },
+    {
       "function": "host_model",
       "verify_none": "Its answer is a state handle, a number that differs from run to run; host_predict's lane loads a saved file through the same load body and digests the loaded model's predictions.",
       "source": null,
@@ -19404,6 +19439,19 @@
           "arrays": [],
           "expect": [],
           "refusal": "FileNotFoundError: No such file or no access: 'mojolearn_conformance_no_such_image.nii'"
+        },
+        {
+          "source": "a missing MINC file: nibabel.load's FileNotFoundError (its existence checked before its type)",
+          "values": [
+            {
+              "key": "source",
+              "kind": "str",
+              "text": "mojolearn_conformance_no_such_volume.mnc"
+            }
+          ],
+          "arrays": [],
+          "expect": [],
+          "refusal": "FileNotFoundError: No such file or no access: 'mojolearn_conformance_no_such_volume.mnc'"
         }
       ],
       "owes_case": false,

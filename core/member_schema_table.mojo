@@ -85,9 +85,9 @@ from training.schedule_schema import schedule_from_config_hook
 from x_cnn.nn_cnn_admit import nn_cnn_layer_hook
 from xtrees.import_schema import import_source_hook
 
-comptime SCHEMA_ESTIMATOR_COUNT = 433
+comptime SCHEMA_ESTIMATOR_COUNT = 434
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 61188136920747874
+comptime SCHEMA_HASH = 821005191870554321
 # The package version (bindings/mojolearn/_version.py __version__; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -349,190 +349,191 @@ comptime SCHEMA_INDEX_ADAFACTOR = 245
 comptime SCHEMA_INDEX_LAMB = 246
 comptime SCHEMA_INDEX_ADAMAX = 247
 comptime SCHEMA_INDEX_NADAM = 248
-comptime SCHEMA_INDEX_PARAMGROUP = 249
-comptime SCHEMA_INDEX_STEPLR = 250
-comptime SCHEMA_INDEX_EXPONENTIALLR = 251
-comptime SCHEMA_INDEX_ONECYCLELR = 252
-comptime SCHEMA_INDEX_CONSTANTLR = 253
-comptime SCHEMA_INDEX_WARMUPLINEARLR = 254
-comptime SCHEMA_INDEX_WARMUPCOSINELR = 255
-comptime SCHEMA_INDEX_CONSTANTLRFROMCONFIG = 256
-comptime SCHEMA_INDEX_WARMUPLINEARLRFROMCONFIG = 257
-comptime SCHEMA_INDEX_WARMUPCOSINELRFROMCONFIG = 258
-comptime SCHEMA_INDEX_SCVI = 259
-comptime SCHEMA_INDEX_SCVILOAD = 260
-comptime SCHEMA_INDEX_SEQUENTIAL = 261
-comptime SCHEMA_INDEX_SEQUENTIALFROMCHECKPOINT = 262
-comptime SCHEMA_INDEX_SEQUENTIALLOAD = 263
-comptime SCHEMA_INDEX_UNET = 264
-comptime SCHEMA_INDEX_LANGUAGEMODEL = 265
-comptime SCHEMA_INDEX_SESSION = 266
-comptime SCHEMA_INDEX_PROGRAM = 267
-comptime SCHEMA_INDEX_IMPORTEDPROGRAM = 268
-comptime SCHEMA_INDEX_GRAPHIR = 269
-comptime SCHEMA_INDEX_DISTRIBUTEDPROGRAM = 270
-comptime SCHEMA_INDEX_PARTITIONEDPROGRAM = 271
-comptime SCHEMA_INDEX_BATCHSOURCE = 272
-comptime SCHEMA_INDEX_USEROBJECTIVE = 273
-comptime SCHEMA_INDEX_PARALLELFORESTPREDICTOR = 274
-comptime SCHEMA_INDEX_PARALLELQUERIES = 275
-comptime SCHEMA_INDEX_REFERENCESHARDEDNEIGHBORS = 276
-comptime SCHEMA_INDEX_DISTRIBUTEDIVFINDEX = 277
-comptime SCHEMA_INDEX_DISTRIBUTEDIVFINDEXFROMINDEX = 278
-comptime SCHEMA_INDEX_PLSREGRESSION = 279
-comptime SCHEMA_INDEX_PLSCANONICAL = 280
-comptime SCHEMA_INDEX_CCA = 281
-comptime SCHEMA_INDEX_ROBUSTSCALER = 282
-comptime SCHEMA_INDEX_MAXABSSCALER = 283
-comptime SCHEMA_INDEX_BINARIZER = 284
-comptime SCHEMA_INDEX_NORMALIZER = 285
-comptime SCHEMA_INDEX_POLYNOMIALFEATURES = 286
-comptime SCHEMA_INDEX_QUANTILETRANSFORMER = 287
-comptime SCHEMA_INDEX_POWERTRANSFORMER = 288
-comptime SCHEMA_INDEX_SIMPLEIMPUTER = 289
-comptime SCHEMA_INDEX_KBINSDISCRETIZER = 290
-comptime SCHEMA_INDEX_SPLINETRANSFORMER = 291
-comptime SCHEMA_INDEX_ORDINALENCODER = 292
-comptime SCHEMA_INDEX_ONEHOTENCODER = 293
-comptime SCHEMA_INDEX_TARGETENCODER = 294
-comptime SCHEMA_INDEX_LOG1PTRANSFORMER = 295
-comptime SCHEMA_INDEX_ARCSINHTRANSFORMER = 296
-comptime SCHEMA_INDEX_TOTALCOUNTNORMALIZER = 297
-comptime SCHEMA_INDEX_CLIPPEDSTANDARDSCALER = 298
-comptime SCHEMA_INDEX_REGRESSOUT = 299
-comptime SCHEMA_INDEX_HIGHLYVARIABLEGENES = 300
-comptime SCHEMA_INDEX_LABELENCODER = 301
-comptime SCHEMA_INDEX_LABELBINARIZER = 302
-comptime SCHEMA_INDEX_MULTILABELBINARIZER = 303
-comptime SCHEMA_INDEX_SCRUBLET = 304
-comptime SCHEMA_INDEX_RANDOMSTREAM = 305
-comptime SCHEMA_INDEX_SOBOL = 306
-comptime SCHEMA_INDEX_HALTON = 307
-comptime SCHEMA_INDEX_STANDARDSCALER = 308
-comptime SCHEMA_INDEX_MINMAXSCALER = 309
-comptime SCHEMA_INDEX_HOSTSTANDARDSCALER = 310
-comptime SCHEMA_INDEX_HOSTMINMAXSCALER = 311
-comptime SCHEMA_INDEX_MAKESCORER = 312
-comptime SCHEMA_INDEX_VARIANCETHRESHOLD = 313
-comptime SCHEMA_INDEX_SELECTKBEST = 314
-comptime SCHEMA_INDEX_CATEGORICALHMM = 315
-comptime SCHEMA_INDEX_GAUSSIANHMM = 316
-comptime SCHEMA_INDEX_PARTICLEFILTER = 317
-comptime SCHEMA_INDEX_LINEARGAUSS = 318
-comptime SCHEMA_INDEX_MVLINEARGAUSS = 319
-comptime SCHEMA_INDEX_STOCHVOL = 320
-comptime SCHEMA_INDEX_BEARINGSONLY = 321
-comptime SCHEMA_INDEX_USERSTATESPACE = 322
-comptime SCHEMA_INDEX_LSTMREGRESSOR = 323
-comptime SCHEMA_INDEX_LSTMCLASSIFIER = 324
-comptime SCHEMA_INDEX_GRUREGRESSOR = 325
-comptime SCHEMA_INDEX_GRUCLASSIFIER = 326
-comptime SCHEMA_INDEX_RNNREGRESSOR = 327
-comptime SCHEMA_INDEX_RNNCLASSIFIER = 328
-comptime SCHEMA_INDEX_SGDCLASSIFIER = 329
-comptime SCHEMA_INDEX_SGDREGRESSOR = 330
-comptime SCHEMA_INDEX_PERCEPTRON = 331
-comptime SCHEMA_INDEX_PASSIVEAGGRESSIVECLASSIFIER = 332
-comptime SCHEMA_INDEX_PASSIVEAGGRESSIVEREGRESSOR = 333
-comptime SCHEMA_INDEX_SGDONECLASSSVM = 334
-comptime SCHEMA_INDEX_PELT = 335
-comptime SCHEMA_INDEX_WAVELETPACKET = 336
-comptime SCHEMA_INDEX_SPECTRALCLUSTERING = 337
-comptime SCHEMA_INDEX_SPECTRALEMBEDDING = 338
-comptime SCHEMA_INDEX_DIFFUSIONMAP = 339
-comptime SCHEMA_INDEX_KFOLD = 340
-comptime SCHEMA_INDEX_STRATIFIEDKFOLD = 341
-comptime SCHEMA_INDEX_GROUPKFOLD = 342
-comptime SCHEMA_INDEX_STRATIFIEDGROUPKFOLD = 343
-comptime SCHEMA_INDEX_TIMESERIESSPLIT = 344
-comptime SCHEMA_INDEX_LEAVEONEOUT = 345
-comptime SCHEMA_INDEX_LEAVEPOUT = 346
-comptime SCHEMA_INDEX_LEAVEONEGROUPOUT = 347
-comptime SCHEMA_INDEX_LEAVEPGROUPSOUT = 348
-comptime SCHEMA_INDEX_PREDEFINEDSPLIT = 349
-comptime SCHEMA_INDEX_SHUFFLESPLIT = 350
-comptime SCHEMA_INDEX_GROUPSHUFFLESPLIT = 351
-comptime SCHEMA_INDEX_STRATIFIEDSHUFFLESPLIT = 352
-comptime SCHEMA_INDEX_REPEATEDKFOLD = 353
-comptime SCHEMA_INDEX_REPEATEDSTRATIFIEDKFOLD = 354
-comptime SCHEMA_INDEX_PARAMETERGRID = 355
-comptime SCHEMA_INDEX_PARAMETERSAMPLER = 356
-comptime SCHEMA_INDEX_PERMUTATIONMETHOD = 357
-comptime SCHEMA_INDEX_MONTECARLOMETHOD = 358
-comptime SCHEMA_INDEX_KALMANFILTER = 359
-comptime SCHEMA_INDEX_EXTENDEDKALMANFILTER = 360
-comptime SCHEMA_INDEX_UNSCENTEDKALMANFILTER = 361
-comptime SCHEMA_INDEX_UNOBSERVEDCOMPONENTS = 362
-comptime SCHEMA_INDEX_KAPLANMEIERFITTER = 363
-comptime SCHEMA_INDEX_COXPHFITTER = 364
-comptime SCHEMA_INDEX_AALENJOHANSENFITTER = 365
-comptime SCHEMA_INDEX_FINEGRAYFITTER = 366
-comptime SCHEMA_INDEX_CAUSESPECIFICCOXFITTER = 367
-comptime SCHEMA_INDEX_WEIBULLAFTFITTER = 368
-comptime SCHEMA_INDEX_EXPONENTIALAFTFITTER = 369
-comptime SCHEMA_INDEX_LOGNORMALAFTFITTER = 370
-comptime SCHEMA_INDEX_LOGLOGISTICAFTFITTER = 371
-comptime SCHEMA_INDEX_RANDOMSURVIVALFOREST = 372
-comptime SCHEMA_INDEX_DECISIONTREECLASSIFIER = 373
-comptime SCHEMA_INDEX_DECISIONTREEREGRESSOR = 374
-comptime SCHEMA_INDEX_RANDOMTREESEMBEDDING = 375
-comptime SCHEMA_INDEX_HOSTFOREST = 376
-comptime SCHEMA_INDEX_HOSTFORESTFROMFILE = 377
-comptime SCHEMA_INDEX_TSNE = 378
-comptime SCHEMA_INDEX_MINIBATCHKMEANS = 379
-comptime SCHEMA_INDEX_BISECTINGKMEANS = 380
-comptime SCHEMA_INDEX_MEANSHIFT = 381
-comptime SCHEMA_INDEX_OPTICS = 382
-comptime SCHEMA_INDEX_AFFINITYPROPAGATION = 383
-comptime SCHEMA_INDEX_BAYESIANGAUSSIANMIXTURE = 384
-comptime SCHEMA_INDEX_HARMONY = 385
-comptime SCHEMA_INDEX_SELFORGANIZINGMAP = 386
-comptime SCHEMA_INDEX_FLOWSOM = 387
-comptime SCHEMA_INDEX_INCREMENTALPCA = 388
-comptime SCHEMA_INDEX_NMF = 389
-comptime SCHEMA_INDEX_GAUSSIANRANDOMPROJECTION = 390
-comptime SCHEMA_INDEX_SPARSERANDOMPROJECTION = 391
-comptime SCHEMA_INDEX_FASTICA = 392
-comptime SCHEMA_INDEX_FACTORANALYSIS = 393
-comptime SCHEMA_INDEX_DICTIONARYLEARNING = 394
-comptime SCHEMA_INDEX_MINIBATCHDICTIONARYLEARNING = 395
-comptime SCHEMA_INDEX_SPARSECODER = 396
-comptime SCHEMA_INDEX_SPARSEPCA = 397
-comptime SCHEMA_INDEX_MINIBATCHSPARSEPCA = 398
-comptime SCHEMA_INDEX_MINCOVDET = 399
-comptime SCHEMA_INDEX_ELLIPTICENVELOPE = 400
-comptime SCHEMA_INDEX_LATENTDIRICHLETALLOCATION = 401
-comptime SCHEMA_INDEX_ISOMAP = 402
-comptime SCHEMA_INDEX_LOCALLYLINEAREMBEDDING = 403
-comptime SCHEMA_INDEX_MDS = 404
-comptime SCHEMA_INDEX_CLASSICALMDS = 405
-comptime SCHEMA_INDEX_ALTERNATINGLEASTSQUARES = 406
-comptime SCHEMA_INDEX_POISSONREGRESSOR = 407
-comptime SCHEMA_INDEX_GAMMAREGRESSOR = 408
-comptime SCHEMA_INDEX_TWEEDIEREGRESSOR = 409
-comptime SCHEMA_INDEX_HUBERREGRESSOR = 410
-comptime SCHEMA_INDEX_BAYESIANRIDGE = 411
-comptime SCHEMA_INDEX_ARDREGRESSION = 412
-comptime SCHEMA_INDEX_LARS = 413
-comptime SCHEMA_INDEX_LASSOLARS = 414
-comptime SCHEMA_INDEX_QUANTILEREGRESSOR = 415
-comptime SCHEMA_INDEX_RIDGECLASSIFIER = 416
-comptime SCHEMA_INDEX_RIDGECV = 417
-comptime SCHEMA_INDEX_LASSOCV = 418
-comptime SCHEMA_INDEX_ELASTICNETCV = 419
-comptime SCHEMA_INDEX_LOGISTICREGRESSIONCV = 420
-comptime SCHEMA_INDEX_ISOTONICREGRESSION = 421
-comptime SCHEMA_INDEX_NEARESTCENTROID = 422
-comptime SCHEMA_INDEX_LOCALOUTLIERFACTOR = 423
-comptime SCHEMA_INDEX_ONECLASSSVM = 424
-comptime SCHEMA_INDEX_KERNELPCA = 425
-comptime SCHEMA_INDEX_POLYNOMIALCOUNTSKETCH = 426
-comptime SCHEMA_INDEX_ADDITIVECHI2SAMPLER = 427
-comptime SCHEMA_INDEX_SKEWEDCHI2SAMPLER = 428
-comptime SCHEMA_INDEX_LABELPROPAGATION = 429
-comptime SCHEMA_INDEX_LABELSPREADING = 430
-comptime SCHEMA_INDEX_KNNIMPUTER = 431
-comptime SCHEMA_INDEX_SVGP = 432
+comptime SCHEMA_INDEX_GRADSCALER = 249
+comptime SCHEMA_INDEX_PARAMGROUP = 250
+comptime SCHEMA_INDEX_STEPLR = 251
+comptime SCHEMA_INDEX_EXPONENTIALLR = 252
+comptime SCHEMA_INDEX_ONECYCLELR = 253
+comptime SCHEMA_INDEX_CONSTANTLR = 254
+comptime SCHEMA_INDEX_WARMUPLINEARLR = 255
+comptime SCHEMA_INDEX_WARMUPCOSINELR = 256
+comptime SCHEMA_INDEX_CONSTANTLRFROMCONFIG = 257
+comptime SCHEMA_INDEX_WARMUPLINEARLRFROMCONFIG = 258
+comptime SCHEMA_INDEX_WARMUPCOSINELRFROMCONFIG = 259
+comptime SCHEMA_INDEX_SCVI = 260
+comptime SCHEMA_INDEX_SCVILOAD = 261
+comptime SCHEMA_INDEX_SEQUENTIAL = 262
+comptime SCHEMA_INDEX_SEQUENTIALFROMCHECKPOINT = 263
+comptime SCHEMA_INDEX_SEQUENTIALLOAD = 264
+comptime SCHEMA_INDEX_UNET = 265
+comptime SCHEMA_INDEX_LANGUAGEMODEL = 266
+comptime SCHEMA_INDEX_SESSION = 267
+comptime SCHEMA_INDEX_PROGRAM = 268
+comptime SCHEMA_INDEX_IMPORTEDPROGRAM = 269
+comptime SCHEMA_INDEX_GRAPHIR = 270
+comptime SCHEMA_INDEX_DISTRIBUTEDPROGRAM = 271
+comptime SCHEMA_INDEX_PARTITIONEDPROGRAM = 272
+comptime SCHEMA_INDEX_BATCHSOURCE = 273
+comptime SCHEMA_INDEX_USEROBJECTIVE = 274
+comptime SCHEMA_INDEX_PARALLELFORESTPREDICTOR = 275
+comptime SCHEMA_INDEX_PARALLELQUERIES = 276
+comptime SCHEMA_INDEX_REFERENCESHARDEDNEIGHBORS = 277
+comptime SCHEMA_INDEX_DISTRIBUTEDIVFINDEX = 278
+comptime SCHEMA_INDEX_DISTRIBUTEDIVFINDEXFROMINDEX = 279
+comptime SCHEMA_INDEX_PLSREGRESSION = 280
+comptime SCHEMA_INDEX_PLSCANONICAL = 281
+comptime SCHEMA_INDEX_CCA = 282
+comptime SCHEMA_INDEX_ROBUSTSCALER = 283
+comptime SCHEMA_INDEX_MAXABSSCALER = 284
+comptime SCHEMA_INDEX_BINARIZER = 285
+comptime SCHEMA_INDEX_NORMALIZER = 286
+comptime SCHEMA_INDEX_POLYNOMIALFEATURES = 287
+comptime SCHEMA_INDEX_QUANTILETRANSFORMER = 288
+comptime SCHEMA_INDEX_POWERTRANSFORMER = 289
+comptime SCHEMA_INDEX_SIMPLEIMPUTER = 290
+comptime SCHEMA_INDEX_KBINSDISCRETIZER = 291
+comptime SCHEMA_INDEX_SPLINETRANSFORMER = 292
+comptime SCHEMA_INDEX_ORDINALENCODER = 293
+comptime SCHEMA_INDEX_ONEHOTENCODER = 294
+comptime SCHEMA_INDEX_TARGETENCODER = 295
+comptime SCHEMA_INDEX_LOG1PTRANSFORMER = 296
+comptime SCHEMA_INDEX_ARCSINHTRANSFORMER = 297
+comptime SCHEMA_INDEX_TOTALCOUNTNORMALIZER = 298
+comptime SCHEMA_INDEX_CLIPPEDSTANDARDSCALER = 299
+comptime SCHEMA_INDEX_REGRESSOUT = 300
+comptime SCHEMA_INDEX_HIGHLYVARIABLEGENES = 301
+comptime SCHEMA_INDEX_LABELENCODER = 302
+comptime SCHEMA_INDEX_LABELBINARIZER = 303
+comptime SCHEMA_INDEX_MULTILABELBINARIZER = 304
+comptime SCHEMA_INDEX_SCRUBLET = 305
+comptime SCHEMA_INDEX_RANDOMSTREAM = 306
+comptime SCHEMA_INDEX_SOBOL = 307
+comptime SCHEMA_INDEX_HALTON = 308
+comptime SCHEMA_INDEX_STANDARDSCALER = 309
+comptime SCHEMA_INDEX_MINMAXSCALER = 310
+comptime SCHEMA_INDEX_HOSTSTANDARDSCALER = 311
+comptime SCHEMA_INDEX_HOSTMINMAXSCALER = 312
+comptime SCHEMA_INDEX_MAKESCORER = 313
+comptime SCHEMA_INDEX_VARIANCETHRESHOLD = 314
+comptime SCHEMA_INDEX_SELECTKBEST = 315
+comptime SCHEMA_INDEX_CATEGORICALHMM = 316
+comptime SCHEMA_INDEX_GAUSSIANHMM = 317
+comptime SCHEMA_INDEX_PARTICLEFILTER = 318
+comptime SCHEMA_INDEX_LINEARGAUSS = 319
+comptime SCHEMA_INDEX_MVLINEARGAUSS = 320
+comptime SCHEMA_INDEX_STOCHVOL = 321
+comptime SCHEMA_INDEX_BEARINGSONLY = 322
+comptime SCHEMA_INDEX_USERSTATESPACE = 323
+comptime SCHEMA_INDEX_LSTMREGRESSOR = 324
+comptime SCHEMA_INDEX_LSTMCLASSIFIER = 325
+comptime SCHEMA_INDEX_GRUREGRESSOR = 326
+comptime SCHEMA_INDEX_GRUCLASSIFIER = 327
+comptime SCHEMA_INDEX_RNNREGRESSOR = 328
+comptime SCHEMA_INDEX_RNNCLASSIFIER = 329
+comptime SCHEMA_INDEX_SGDCLASSIFIER = 330
+comptime SCHEMA_INDEX_SGDREGRESSOR = 331
+comptime SCHEMA_INDEX_PERCEPTRON = 332
+comptime SCHEMA_INDEX_PASSIVEAGGRESSIVECLASSIFIER = 333
+comptime SCHEMA_INDEX_PASSIVEAGGRESSIVEREGRESSOR = 334
+comptime SCHEMA_INDEX_SGDONECLASSSVM = 335
+comptime SCHEMA_INDEX_PELT = 336
+comptime SCHEMA_INDEX_WAVELETPACKET = 337
+comptime SCHEMA_INDEX_SPECTRALCLUSTERING = 338
+comptime SCHEMA_INDEX_SPECTRALEMBEDDING = 339
+comptime SCHEMA_INDEX_DIFFUSIONMAP = 340
+comptime SCHEMA_INDEX_KFOLD = 341
+comptime SCHEMA_INDEX_STRATIFIEDKFOLD = 342
+comptime SCHEMA_INDEX_GROUPKFOLD = 343
+comptime SCHEMA_INDEX_STRATIFIEDGROUPKFOLD = 344
+comptime SCHEMA_INDEX_TIMESERIESSPLIT = 345
+comptime SCHEMA_INDEX_LEAVEONEOUT = 346
+comptime SCHEMA_INDEX_LEAVEPOUT = 347
+comptime SCHEMA_INDEX_LEAVEONEGROUPOUT = 348
+comptime SCHEMA_INDEX_LEAVEPGROUPSOUT = 349
+comptime SCHEMA_INDEX_PREDEFINEDSPLIT = 350
+comptime SCHEMA_INDEX_SHUFFLESPLIT = 351
+comptime SCHEMA_INDEX_GROUPSHUFFLESPLIT = 352
+comptime SCHEMA_INDEX_STRATIFIEDSHUFFLESPLIT = 353
+comptime SCHEMA_INDEX_REPEATEDKFOLD = 354
+comptime SCHEMA_INDEX_REPEATEDSTRATIFIEDKFOLD = 355
+comptime SCHEMA_INDEX_PARAMETERGRID = 356
+comptime SCHEMA_INDEX_PARAMETERSAMPLER = 357
+comptime SCHEMA_INDEX_PERMUTATIONMETHOD = 358
+comptime SCHEMA_INDEX_MONTECARLOMETHOD = 359
+comptime SCHEMA_INDEX_KALMANFILTER = 360
+comptime SCHEMA_INDEX_EXTENDEDKALMANFILTER = 361
+comptime SCHEMA_INDEX_UNSCENTEDKALMANFILTER = 362
+comptime SCHEMA_INDEX_UNOBSERVEDCOMPONENTS = 363
+comptime SCHEMA_INDEX_KAPLANMEIERFITTER = 364
+comptime SCHEMA_INDEX_COXPHFITTER = 365
+comptime SCHEMA_INDEX_AALENJOHANSENFITTER = 366
+comptime SCHEMA_INDEX_FINEGRAYFITTER = 367
+comptime SCHEMA_INDEX_CAUSESPECIFICCOXFITTER = 368
+comptime SCHEMA_INDEX_WEIBULLAFTFITTER = 369
+comptime SCHEMA_INDEX_EXPONENTIALAFTFITTER = 370
+comptime SCHEMA_INDEX_LOGNORMALAFTFITTER = 371
+comptime SCHEMA_INDEX_LOGLOGISTICAFTFITTER = 372
+comptime SCHEMA_INDEX_RANDOMSURVIVALFOREST = 373
+comptime SCHEMA_INDEX_DECISIONTREECLASSIFIER = 374
+comptime SCHEMA_INDEX_DECISIONTREEREGRESSOR = 375
+comptime SCHEMA_INDEX_RANDOMTREESEMBEDDING = 376
+comptime SCHEMA_INDEX_HOSTFOREST = 377
+comptime SCHEMA_INDEX_HOSTFORESTFROMFILE = 378
+comptime SCHEMA_INDEX_TSNE = 379
+comptime SCHEMA_INDEX_MINIBATCHKMEANS = 380
+comptime SCHEMA_INDEX_BISECTINGKMEANS = 381
+comptime SCHEMA_INDEX_MEANSHIFT = 382
+comptime SCHEMA_INDEX_OPTICS = 383
+comptime SCHEMA_INDEX_AFFINITYPROPAGATION = 384
+comptime SCHEMA_INDEX_BAYESIANGAUSSIANMIXTURE = 385
+comptime SCHEMA_INDEX_HARMONY = 386
+comptime SCHEMA_INDEX_SELFORGANIZINGMAP = 387
+comptime SCHEMA_INDEX_FLOWSOM = 388
+comptime SCHEMA_INDEX_INCREMENTALPCA = 389
+comptime SCHEMA_INDEX_NMF = 390
+comptime SCHEMA_INDEX_GAUSSIANRANDOMPROJECTION = 391
+comptime SCHEMA_INDEX_SPARSERANDOMPROJECTION = 392
+comptime SCHEMA_INDEX_FASTICA = 393
+comptime SCHEMA_INDEX_FACTORANALYSIS = 394
+comptime SCHEMA_INDEX_DICTIONARYLEARNING = 395
+comptime SCHEMA_INDEX_MINIBATCHDICTIONARYLEARNING = 396
+comptime SCHEMA_INDEX_SPARSECODER = 397
+comptime SCHEMA_INDEX_SPARSEPCA = 398
+comptime SCHEMA_INDEX_MINIBATCHSPARSEPCA = 399
+comptime SCHEMA_INDEX_MINCOVDET = 400
+comptime SCHEMA_INDEX_ELLIPTICENVELOPE = 401
+comptime SCHEMA_INDEX_LATENTDIRICHLETALLOCATION = 402
+comptime SCHEMA_INDEX_ISOMAP = 403
+comptime SCHEMA_INDEX_LOCALLYLINEAREMBEDDING = 404
+comptime SCHEMA_INDEX_MDS = 405
+comptime SCHEMA_INDEX_CLASSICALMDS = 406
+comptime SCHEMA_INDEX_ALTERNATINGLEASTSQUARES = 407
+comptime SCHEMA_INDEX_POISSONREGRESSOR = 408
+comptime SCHEMA_INDEX_GAMMAREGRESSOR = 409
+comptime SCHEMA_INDEX_TWEEDIEREGRESSOR = 410
+comptime SCHEMA_INDEX_HUBERREGRESSOR = 411
+comptime SCHEMA_INDEX_BAYESIANRIDGE = 412
+comptime SCHEMA_INDEX_ARDREGRESSION = 413
+comptime SCHEMA_INDEX_LARS = 414
+comptime SCHEMA_INDEX_LASSOLARS = 415
+comptime SCHEMA_INDEX_QUANTILEREGRESSOR = 416
+comptime SCHEMA_INDEX_RIDGECLASSIFIER = 417
+comptime SCHEMA_INDEX_RIDGECV = 418
+comptime SCHEMA_INDEX_LASSOCV = 419
+comptime SCHEMA_INDEX_ELASTICNETCV = 420
+comptime SCHEMA_INDEX_LOGISTICREGRESSIONCV = 421
+comptime SCHEMA_INDEX_ISOTONICREGRESSION = 422
+comptime SCHEMA_INDEX_NEARESTCENTROID = 423
+comptime SCHEMA_INDEX_LOCALOUTLIERFACTOR = 424
+comptime SCHEMA_INDEX_ONECLASSSVM = 425
+comptime SCHEMA_INDEX_KERNELPCA = 426
+comptime SCHEMA_INDEX_POLYNOMIALCOUNTSKETCH = 427
+comptime SCHEMA_INDEX_ADDITIVECHI2SAMPLER = 428
+comptime SCHEMA_INDEX_SKEWEDCHI2SAMPLER = 429
+comptime SCHEMA_INDEX_LABELPROPAGATION = 430
+comptime SCHEMA_INDEX_LABELSPREADING = 431
+comptime SCHEMA_INDEX_KNNIMPUTER = 432
+comptime SCHEMA_INDEX_SVGP = 433
 # Every refusal text, once (the C path's schema and the Python doors raise these same constants).
 comptime SCHEMA_TEXT_IVFPQINDEX_N_LISTS_KIND1: StaticString = "TypeError: mojolearn IVFPQIndex: n_lists must be an int, got {type}"
 comptime SCHEMA_TEXT_IVFPQINDEX_N_LISTS_KIND2: StaticString = "TypeError: mojolearn IVFPQIndex: n_lists must be an int, got {type}"
@@ -14840,6 +14841,29 @@ comptime SCHEMA_TEXT_SGD_PARAM_DEVICE_SESSION_KIND3: StaticString = "TypeError: 
 comptime SCHEMA_TEXT_SGD_PARAM_DEVICE_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
 comptime SCHEMA_TEXT_SGD_PARAM_DEVICE_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
 comptime SCHEMA_TEXT_SGD_PARAM_DEVICE_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
+comptime SCHEMA_TEXT_SGD_STEP_ALL_REDUCE_MAX_NORM_KIND5: StaticString = "TypeError: {estimator}: max_norm takes float or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_SGD_STEP_ALL_REDUCE_MAX_NORM_KIND6: StaticString = "TypeError: {estimator}: max_norm takes float or None, not an array"
+comptime SCHEMA_TEXT_SGD_STEP_ALL_REDUCE_MAX_NORM_KIND7: StaticString = "TypeError: {estimator}: max_norm takes float or None, not a dict"
+comptime SCHEMA_TEXT_SGD_STEP_ALL_REDUCE_WORLD_SIZE_KIND5: StaticString = "TypeError: {estimator}: world_size takes int or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_SGD_STEP_ALL_REDUCE_WORLD_SIZE_KIND6: StaticString = "TypeError: {estimator}: world_size takes int or None, not an array"
+comptime SCHEMA_TEXT_SGD_STEP_ALL_REDUCE_WORLD_SIZE_KIND7: StaticString = "TypeError: {estimator}: world_size takes int or None, not a dict"
+comptime SCHEMA_TEXT_SGD_JOIN_ADDRESS_KIND5: StaticString = "TypeError: {estimator}: address takes str, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_SGD_JOIN_ADDRESS_KIND6: StaticString = "TypeError: {estimator}: address takes str, not an array"
+comptime SCHEMA_TEXT_SGD_JOIN_ADDRESS_KIND7: StaticString = "TypeError: {estimator}: address takes str, not a dict"
+comptime SCHEMA_TEXT_SGD_JOIN_RANKS_KIND6: StaticString = "TypeError: {estimator}: ranks takes list or int, not an array"
+comptime SCHEMA_TEXT_SGD_JOIN_RANKS_KIND7: StaticString = "TypeError: {estimator}: ranks takes list or int, not a dict"
+comptime SCHEMA_TEXT_SGD_JOIN_WORLD_SIZE_KIND5: StaticString = "TypeError: {estimator}: world_size takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_SGD_JOIN_WORLD_SIZE_KIND6: StaticString = "TypeError: {estimator}: world_size takes int, not an array"
+comptime SCHEMA_TEXT_SGD_JOIN_WORLD_SIZE_KIND7: StaticString = "TypeError: {estimator}: world_size takes int, not a dict"
+comptime SCHEMA_TEXT_SGD_JOIN_NAME_KIND5: StaticString = "TypeError: {estimator}: name takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_SGD_JOIN_NAME_KIND6: StaticString = "TypeError: {estimator}: name takes str or None, not an array"
+comptime SCHEMA_TEXT_SGD_JOIN_NAME_KIND7: StaticString = "TypeError: {estimator}: name takes str or None, not a dict"
+comptime SCHEMA_TEXT_SGD_JOIN_CONNECT_TIMEOUT_KIND5: StaticString = "TypeError: {estimator}: connect_timeout takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_SGD_JOIN_CONNECT_TIMEOUT_KIND6: StaticString = "TypeError: {estimator}: connect_timeout takes float, not an array"
+comptime SCHEMA_TEXT_SGD_JOIN_CONNECT_TIMEOUT_KIND7: StaticString = "TypeError: {estimator}: connect_timeout takes float, not a dict"
+comptime SCHEMA_TEXT_SGD_JOIN_TIMEOUT_KIND5: StaticString = "TypeError: {estimator}: timeout takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_SGD_JOIN_TIMEOUT_KIND6: StaticString = "TypeError: {estimator}: timeout takes float, not an array"
+comptime SCHEMA_TEXT_SGD_JOIN_TIMEOUT_KIND7: StaticString = "TypeError: {estimator}: timeout takes float, not a dict"
 comptime SCHEMA_TEXT_SGD_ATTR_MOMENTUM_PENDING: StaticString = "NotImplementedError: mojolearn core C API: momentum is the construction's value (get_params): the adapter answers it"
 comptime SCHEMA_TEXT_SGD_ATTR_DAMPENING_PENDING: StaticString = "NotImplementedError: mojolearn core C API: dampening is the construction's value (get_params): the adapter answers it"
 comptime SCHEMA_TEXT_SGD_ATTR_WEIGHT_DECAY_PENDING: StaticString = "NotImplementedError: mojolearn core C API: weight_decay is the construction's value (get_params): the adapter answers it"
@@ -14963,6 +14987,29 @@ comptime SCHEMA_TEXT_ADAM_PARAM_DEVICE_SESSION_KIND3: StaticString = "TypeError:
 comptime SCHEMA_TEXT_ADAM_PARAM_DEVICE_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
 comptime SCHEMA_TEXT_ADAM_PARAM_DEVICE_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
 comptime SCHEMA_TEXT_ADAM_PARAM_DEVICE_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
+comptime SCHEMA_TEXT_ADAM_STEP_ALL_REDUCE_MAX_NORM_KIND5: StaticString = "TypeError: {estimator}: max_norm takes float or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAM_STEP_ALL_REDUCE_MAX_NORM_KIND6: StaticString = "TypeError: {estimator}: max_norm takes float or None, not an array"
+comptime SCHEMA_TEXT_ADAM_STEP_ALL_REDUCE_MAX_NORM_KIND7: StaticString = "TypeError: {estimator}: max_norm takes float or None, not a dict"
+comptime SCHEMA_TEXT_ADAM_STEP_ALL_REDUCE_WORLD_SIZE_KIND5: StaticString = "TypeError: {estimator}: world_size takes int or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAM_STEP_ALL_REDUCE_WORLD_SIZE_KIND6: StaticString = "TypeError: {estimator}: world_size takes int or None, not an array"
+comptime SCHEMA_TEXT_ADAM_STEP_ALL_REDUCE_WORLD_SIZE_KIND7: StaticString = "TypeError: {estimator}: world_size takes int or None, not a dict"
+comptime SCHEMA_TEXT_ADAM_JOIN_ADDRESS_KIND5: StaticString = "TypeError: {estimator}: address takes str, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAM_JOIN_ADDRESS_KIND6: StaticString = "TypeError: {estimator}: address takes str, not an array"
+comptime SCHEMA_TEXT_ADAM_JOIN_ADDRESS_KIND7: StaticString = "TypeError: {estimator}: address takes str, not a dict"
+comptime SCHEMA_TEXT_ADAM_JOIN_RANKS_KIND6: StaticString = "TypeError: {estimator}: ranks takes list or int, not an array"
+comptime SCHEMA_TEXT_ADAM_JOIN_RANKS_KIND7: StaticString = "TypeError: {estimator}: ranks takes list or int, not a dict"
+comptime SCHEMA_TEXT_ADAM_JOIN_WORLD_SIZE_KIND5: StaticString = "TypeError: {estimator}: world_size takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAM_JOIN_WORLD_SIZE_KIND6: StaticString = "TypeError: {estimator}: world_size takes int, not an array"
+comptime SCHEMA_TEXT_ADAM_JOIN_WORLD_SIZE_KIND7: StaticString = "TypeError: {estimator}: world_size takes int, not a dict"
+comptime SCHEMA_TEXT_ADAM_JOIN_NAME_KIND5: StaticString = "TypeError: {estimator}: name takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAM_JOIN_NAME_KIND6: StaticString = "TypeError: {estimator}: name takes str or None, not an array"
+comptime SCHEMA_TEXT_ADAM_JOIN_NAME_KIND7: StaticString = "TypeError: {estimator}: name takes str or None, not a dict"
+comptime SCHEMA_TEXT_ADAM_JOIN_CONNECT_TIMEOUT_KIND5: StaticString = "TypeError: {estimator}: connect_timeout takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAM_JOIN_CONNECT_TIMEOUT_KIND6: StaticString = "TypeError: {estimator}: connect_timeout takes float, not an array"
+comptime SCHEMA_TEXT_ADAM_JOIN_CONNECT_TIMEOUT_KIND7: StaticString = "TypeError: {estimator}: connect_timeout takes float, not a dict"
+comptime SCHEMA_TEXT_ADAM_JOIN_TIMEOUT_KIND5: StaticString = "TypeError: {estimator}: timeout takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAM_JOIN_TIMEOUT_KIND6: StaticString = "TypeError: {estimator}: timeout takes float, not an array"
+comptime SCHEMA_TEXT_ADAM_JOIN_TIMEOUT_KIND7: StaticString = "TypeError: {estimator}: timeout takes float, not a dict"
 comptime SCHEMA_TEXT_ADAM_ATTR_BETAS_PENDING: StaticString = "NotImplementedError: mojolearn core C API: betas is the construction's value (get_params): the adapter answers it"
 comptime SCHEMA_TEXT_ADAM_ATTR_EPS_PENDING: StaticString = "NotImplementedError: mojolearn core C API: eps is the construction's value (get_params): the adapter answers it"
 comptime SCHEMA_TEXT_ADAM_ATTR_WEIGHT_DECAY_PENDING: StaticString = "NotImplementedError: mojolearn core C API: weight_decay is the construction's value (get_params): the adapter answers it"
@@ -15085,6 +15132,29 @@ comptime SCHEMA_TEXT_ADAMW_PARAM_DEVICE_SESSION_KIND3: StaticString = "TypeError
 comptime SCHEMA_TEXT_ADAMW_PARAM_DEVICE_SESSION_KIND5: StaticString = "TypeError: session must be a mojolearn.ops.Session"
 comptime SCHEMA_TEXT_ADAMW_PARAM_DEVICE_SESSION_KIND6: StaticString = "TypeError: {estimator}: session takes estimator or None, not an array"
 comptime SCHEMA_TEXT_ADAMW_PARAM_DEVICE_SESSION_KIND7: StaticString = "TypeError: {estimator}: session takes estimator or None, not a dict"
+comptime SCHEMA_TEXT_ADAMW_STEP_ALL_REDUCE_MAX_NORM_KIND5: StaticString = "TypeError: {estimator}: max_norm takes float or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAMW_STEP_ALL_REDUCE_MAX_NORM_KIND6: StaticString = "TypeError: {estimator}: max_norm takes float or None, not an array"
+comptime SCHEMA_TEXT_ADAMW_STEP_ALL_REDUCE_MAX_NORM_KIND7: StaticString = "TypeError: {estimator}: max_norm takes float or None, not a dict"
+comptime SCHEMA_TEXT_ADAMW_STEP_ALL_REDUCE_WORLD_SIZE_KIND5: StaticString = "TypeError: {estimator}: world_size takes int or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAMW_STEP_ALL_REDUCE_WORLD_SIZE_KIND6: StaticString = "TypeError: {estimator}: world_size takes int or None, not an array"
+comptime SCHEMA_TEXT_ADAMW_STEP_ALL_REDUCE_WORLD_SIZE_KIND7: StaticString = "TypeError: {estimator}: world_size takes int or None, not a dict"
+comptime SCHEMA_TEXT_ADAMW_JOIN_ADDRESS_KIND5: StaticString = "TypeError: {estimator}: address takes str, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAMW_JOIN_ADDRESS_KIND6: StaticString = "TypeError: {estimator}: address takes str, not an array"
+comptime SCHEMA_TEXT_ADAMW_JOIN_ADDRESS_KIND7: StaticString = "TypeError: {estimator}: address takes str, not a dict"
+comptime SCHEMA_TEXT_ADAMW_JOIN_RANKS_KIND6: StaticString = "TypeError: {estimator}: ranks takes list or int, not an array"
+comptime SCHEMA_TEXT_ADAMW_JOIN_RANKS_KIND7: StaticString = "TypeError: {estimator}: ranks takes list or int, not a dict"
+comptime SCHEMA_TEXT_ADAMW_JOIN_WORLD_SIZE_KIND5: StaticString = "TypeError: {estimator}: world_size takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAMW_JOIN_WORLD_SIZE_KIND6: StaticString = "TypeError: {estimator}: world_size takes int, not an array"
+comptime SCHEMA_TEXT_ADAMW_JOIN_WORLD_SIZE_KIND7: StaticString = "TypeError: {estimator}: world_size takes int, not a dict"
+comptime SCHEMA_TEXT_ADAMW_JOIN_NAME_KIND5: StaticString = "TypeError: {estimator}: name takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAMW_JOIN_NAME_KIND6: StaticString = "TypeError: {estimator}: name takes str or None, not an array"
+comptime SCHEMA_TEXT_ADAMW_JOIN_NAME_KIND7: StaticString = "TypeError: {estimator}: name takes str or None, not a dict"
+comptime SCHEMA_TEXT_ADAMW_JOIN_CONNECT_TIMEOUT_KIND5: StaticString = "TypeError: {estimator}: connect_timeout takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAMW_JOIN_CONNECT_TIMEOUT_KIND6: StaticString = "TypeError: {estimator}: connect_timeout takes float, not an array"
+comptime SCHEMA_TEXT_ADAMW_JOIN_CONNECT_TIMEOUT_KIND7: StaticString = "TypeError: {estimator}: connect_timeout takes float, not a dict"
+comptime SCHEMA_TEXT_ADAMW_JOIN_TIMEOUT_KIND5: StaticString = "TypeError: {estimator}: timeout takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAMW_JOIN_TIMEOUT_KIND6: StaticString = "TypeError: {estimator}: timeout takes float, not an array"
+comptime SCHEMA_TEXT_ADAMW_JOIN_TIMEOUT_KIND7: StaticString = "TypeError: {estimator}: timeout takes float, not a dict"
 comptime SCHEMA_TEXT_ADAMW_ATTR_BETAS_PENDING: StaticString = "NotImplementedError: mojolearn core C API: betas is the construction's value (get_params): the adapter answers it"
 comptime SCHEMA_TEXT_ADAMW_ATTR_EPS_PENDING: StaticString = "NotImplementedError: mojolearn core C API: eps is the construction's value (get_params): the adapter answers it"
 comptime SCHEMA_TEXT_ADAMW_ATTR_WEIGHT_DECAY_PENDING: StaticString = "NotImplementedError: mojolearn core C API: weight_decay is the construction's value (get_params): the adapter answers it"
@@ -15152,6 +15222,29 @@ comptime SCHEMA_TEXT_RMSPROP_SET_T_VALUE_KIND7: StaticString = "TypeError: {esti
 comptime SCHEMA_TEXT_RMSPROP_SET_STATE_WHICH_KIND5: StaticString = "TypeError: {estimator}: which takes int, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_RMSPROP_SET_STATE_WHICH_KIND6: StaticString = "TypeError: {estimator}: which takes int, not an array"
 comptime SCHEMA_TEXT_RMSPROP_SET_STATE_WHICH_KIND7: StaticString = "TypeError: {estimator}: which takes int, not a dict"
+comptime SCHEMA_TEXT_RMSPROP_STEP_ALL_REDUCE_MAX_NORM_KIND5: StaticString = "TypeError: {estimator}: max_norm takes None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_RMSPROP_STEP_ALL_REDUCE_MAX_NORM_KIND6: StaticString = "TypeError: {estimator}: max_norm takes None, not an array"
+comptime SCHEMA_TEXT_RMSPROP_STEP_ALL_REDUCE_MAX_NORM_KIND7: StaticString = "TypeError: {estimator}: max_norm takes None, not a dict"
+comptime SCHEMA_TEXT_RMSPROP_STEP_ALL_REDUCE_WORLD_SIZE_KIND5: StaticString = "TypeError: {estimator}: world_size takes int or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_RMSPROP_STEP_ALL_REDUCE_WORLD_SIZE_KIND6: StaticString = "TypeError: {estimator}: world_size takes int or None, not an array"
+comptime SCHEMA_TEXT_RMSPROP_STEP_ALL_REDUCE_WORLD_SIZE_KIND7: StaticString = "TypeError: {estimator}: world_size takes int or None, not a dict"
+comptime SCHEMA_TEXT_RMSPROP_JOIN_ADDRESS_KIND5: StaticString = "TypeError: {estimator}: address takes str, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_RMSPROP_JOIN_ADDRESS_KIND6: StaticString = "TypeError: {estimator}: address takes str, not an array"
+comptime SCHEMA_TEXT_RMSPROP_JOIN_ADDRESS_KIND7: StaticString = "TypeError: {estimator}: address takes str, not a dict"
+comptime SCHEMA_TEXT_RMSPROP_JOIN_RANKS_KIND6: StaticString = "TypeError: {estimator}: ranks takes list or int, not an array"
+comptime SCHEMA_TEXT_RMSPROP_JOIN_RANKS_KIND7: StaticString = "TypeError: {estimator}: ranks takes list or int, not a dict"
+comptime SCHEMA_TEXT_RMSPROP_JOIN_WORLD_SIZE_KIND5: StaticString = "TypeError: {estimator}: world_size takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_RMSPROP_JOIN_WORLD_SIZE_KIND6: StaticString = "TypeError: {estimator}: world_size takes int, not an array"
+comptime SCHEMA_TEXT_RMSPROP_JOIN_WORLD_SIZE_KIND7: StaticString = "TypeError: {estimator}: world_size takes int, not a dict"
+comptime SCHEMA_TEXT_RMSPROP_JOIN_NAME_KIND5: StaticString = "TypeError: {estimator}: name takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_RMSPROP_JOIN_NAME_KIND6: StaticString = "TypeError: {estimator}: name takes str or None, not an array"
+comptime SCHEMA_TEXT_RMSPROP_JOIN_NAME_KIND7: StaticString = "TypeError: {estimator}: name takes str or None, not a dict"
+comptime SCHEMA_TEXT_RMSPROP_JOIN_CONNECT_TIMEOUT_KIND5: StaticString = "TypeError: {estimator}: connect_timeout takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_RMSPROP_JOIN_CONNECT_TIMEOUT_KIND6: StaticString = "TypeError: {estimator}: connect_timeout takes float, not an array"
+comptime SCHEMA_TEXT_RMSPROP_JOIN_CONNECT_TIMEOUT_KIND7: StaticString = "TypeError: {estimator}: connect_timeout takes float, not a dict"
+comptime SCHEMA_TEXT_RMSPROP_JOIN_TIMEOUT_KIND5: StaticString = "TypeError: {estimator}: timeout takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_RMSPROP_JOIN_TIMEOUT_KIND6: StaticString = "TypeError: {estimator}: timeout takes float, not an array"
+comptime SCHEMA_TEXT_RMSPROP_JOIN_TIMEOUT_KIND7: StaticString = "TypeError: {estimator}: timeout takes float, not a dict"
 comptime SCHEMA_TEXT_ADAGRAD_LR_KIND3: StaticString = "TypeError: lr must be a real number"
 comptime SCHEMA_TEXT_ADAGRAD_LR_KIND4: StaticString = "TypeError: lr must be a real number"
 comptime SCHEMA_TEXT_ADAGRAD_LR_KIND5: StaticString = "TypeError: lr must be a real number"
@@ -15209,6 +15302,29 @@ comptime SCHEMA_TEXT_ADAGRAD_SET_T_VALUE_KIND7: StaticString = "TypeError: {esti
 comptime SCHEMA_TEXT_ADAGRAD_SET_STATE_WHICH_KIND5: StaticString = "TypeError: {estimator}: which takes int, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_ADAGRAD_SET_STATE_WHICH_KIND6: StaticString = "TypeError: {estimator}: which takes int, not an array"
 comptime SCHEMA_TEXT_ADAGRAD_SET_STATE_WHICH_KIND7: StaticString = "TypeError: {estimator}: which takes int, not a dict"
+comptime SCHEMA_TEXT_ADAGRAD_STEP_ALL_REDUCE_MAX_NORM_KIND5: StaticString = "TypeError: {estimator}: max_norm takes None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAGRAD_STEP_ALL_REDUCE_MAX_NORM_KIND6: StaticString = "TypeError: {estimator}: max_norm takes None, not an array"
+comptime SCHEMA_TEXT_ADAGRAD_STEP_ALL_REDUCE_MAX_NORM_KIND7: StaticString = "TypeError: {estimator}: max_norm takes None, not a dict"
+comptime SCHEMA_TEXT_ADAGRAD_STEP_ALL_REDUCE_WORLD_SIZE_KIND5: StaticString = "TypeError: {estimator}: world_size takes int or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAGRAD_STEP_ALL_REDUCE_WORLD_SIZE_KIND6: StaticString = "TypeError: {estimator}: world_size takes int or None, not an array"
+comptime SCHEMA_TEXT_ADAGRAD_STEP_ALL_REDUCE_WORLD_SIZE_KIND7: StaticString = "TypeError: {estimator}: world_size takes int or None, not a dict"
+comptime SCHEMA_TEXT_ADAGRAD_JOIN_ADDRESS_KIND5: StaticString = "TypeError: {estimator}: address takes str, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAGRAD_JOIN_ADDRESS_KIND6: StaticString = "TypeError: {estimator}: address takes str, not an array"
+comptime SCHEMA_TEXT_ADAGRAD_JOIN_ADDRESS_KIND7: StaticString = "TypeError: {estimator}: address takes str, not a dict"
+comptime SCHEMA_TEXT_ADAGRAD_JOIN_RANKS_KIND6: StaticString = "TypeError: {estimator}: ranks takes list or int, not an array"
+comptime SCHEMA_TEXT_ADAGRAD_JOIN_RANKS_KIND7: StaticString = "TypeError: {estimator}: ranks takes list or int, not a dict"
+comptime SCHEMA_TEXT_ADAGRAD_JOIN_WORLD_SIZE_KIND5: StaticString = "TypeError: {estimator}: world_size takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAGRAD_JOIN_WORLD_SIZE_KIND6: StaticString = "TypeError: {estimator}: world_size takes int, not an array"
+comptime SCHEMA_TEXT_ADAGRAD_JOIN_WORLD_SIZE_KIND7: StaticString = "TypeError: {estimator}: world_size takes int, not a dict"
+comptime SCHEMA_TEXT_ADAGRAD_JOIN_NAME_KIND5: StaticString = "TypeError: {estimator}: name takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAGRAD_JOIN_NAME_KIND6: StaticString = "TypeError: {estimator}: name takes str or None, not an array"
+comptime SCHEMA_TEXT_ADAGRAD_JOIN_NAME_KIND7: StaticString = "TypeError: {estimator}: name takes str or None, not a dict"
+comptime SCHEMA_TEXT_ADAGRAD_JOIN_CONNECT_TIMEOUT_KIND5: StaticString = "TypeError: {estimator}: connect_timeout takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAGRAD_JOIN_CONNECT_TIMEOUT_KIND6: StaticString = "TypeError: {estimator}: connect_timeout takes float, not an array"
+comptime SCHEMA_TEXT_ADAGRAD_JOIN_CONNECT_TIMEOUT_KIND7: StaticString = "TypeError: {estimator}: connect_timeout takes float, not a dict"
+comptime SCHEMA_TEXT_ADAGRAD_JOIN_TIMEOUT_KIND5: StaticString = "TypeError: {estimator}: timeout takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAGRAD_JOIN_TIMEOUT_KIND6: StaticString = "TypeError: {estimator}: timeout takes float, not an array"
+comptime SCHEMA_TEXT_ADAGRAD_JOIN_TIMEOUT_KIND7: StaticString = "TypeError: {estimator}: timeout takes float, not a dict"
 comptime SCHEMA_TEXT_LION_LR_KIND3: StaticString = "TypeError: lr must be a real number"
 comptime SCHEMA_TEXT_LION_LR_KIND4: StaticString = "TypeError: lr must be a real number"
 comptime SCHEMA_TEXT_LION_LR_KIND5: StaticString = "TypeError: lr must be a real number"
@@ -15259,6 +15375,29 @@ comptime SCHEMA_TEXT_LION_SET_T_VALUE_KIND7: StaticString = "TypeError: {estimat
 comptime SCHEMA_TEXT_LION_SET_STATE_WHICH_KIND5: StaticString = "TypeError: {estimator}: which takes int, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_LION_SET_STATE_WHICH_KIND6: StaticString = "TypeError: {estimator}: which takes int, not an array"
 comptime SCHEMA_TEXT_LION_SET_STATE_WHICH_KIND7: StaticString = "TypeError: {estimator}: which takes int, not a dict"
+comptime SCHEMA_TEXT_LION_STEP_ALL_REDUCE_MAX_NORM_KIND5: StaticString = "TypeError: {estimator}: max_norm takes None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_LION_STEP_ALL_REDUCE_MAX_NORM_KIND6: StaticString = "TypeError: {estimator}: max_norm takes None, not an array"
+comptime SCHEMA_TEXT_LION_STEP_ALL_REDUCE_MAX_NORM_KIND7: StaticString = "TypeError: {estimator}: max_norm takes None, not a dict"
+comptime SCHEMA_TEXT_LION_STEP_ALL_REDUCE_WORLD_SIZE_KIND5: StaticString = "TypeError: {estimator}: world_size takes int or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_LION_STEP_ALL_REDUCE_WORLD_SIZE_KIND6: StaticString = "TypeError: {estimator}: world_size takes int or None, not an array"
+comptime SCHEMA_TEXT_LION_STEP_ALL_REDUCE_WORLD_SIZE_KIND7: StaticString = "TypeError: {estimator}: world_size takes int or None, not a dict"
+comptime SCHEMA_TEXT_LION_JOIN_ADDRESS_KIND5: StaticString = "TypeError: {estimator}: address takes str, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_LION_JOIN_ADDRESS_KIND6: StaticString = "TypeError: {estimator}: address takes str, not an array"
+comptime SCHEMA_TEXT_LION_JOIN_ADDRESS_KIND7: StaticString = "TypeError: {estimator}: address takes str, not a dict"
+comptime SCHEMA_TEXT_LION_JOIN_RANKS_KIND6: StaticString = "TypeError: {estimator}: ranks takes list or int, not an array"
+comptime SCHEMA_TEXT_LION_JOIN_RANKS_KIND7: StaticString = "TypeError: {estimator}: ranks takes list or int, not a dict"
+comptime SCHEMA_TEXT_LION_JOIN_WORLD_SIZE_KIND5: StaticString = "TypeError: {estimator}: world_size takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_LION_JOIN_WORLD_SIZE_KIND6: StaticString = "TypeError: {estimator}: world_size takes int, not an array"
+comptime SCHEMA_TEXT_LION_JOIN_WORLD_SIZE_KIND7: StaticString = "TypeError: {estimator}: world_size takes int, not a dict"
+comptime SCHEMA_TEXT_LION_JOIN_NAME_KIND5: StaticString = "TypeError: {estimator}: name takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_LION_JOIN_NAME_KIND6: StaticString = "TypeError: {estimator}: name takes str or None, not an array"
+comptime SCHEMA_TEXT_LION_JOIN_NAME_KIND7: StaticString = "TypeError: {estimator}: name takes str or None, not a dict"
+comptime SCHEMA_TEXT_LION_JOIN_CONNECT_TIMEOUT_KIND5: StaticString = "TypeError: {estimator}: connect_timeout takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_LION_JOIN_CONNECT_TIMEOUT_KIND6: StaticString = "TypeError: {estimator}: connect_timeout takes float, not an array"
+comptime SCHEMA_TEXT_LION_JOIN_CONNECT_TIMEOUT_KIND7: StaticString = "TypeError: {estimator}: connect_timeout takes float, not a dict"
+comptime SCHEMA_TEXT_LION_JOIN_TIMEOUT_KIND5: StaticString = "TypeError: {estimator}: timeout takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_LION_JOIN_TIMEOUT_KIND6: StaticString = "TypeError: {estimator}: timeout takes float, not an array"
+comptime SCHEMA_TEXT_LION_JOIN_TIMEOUT_KIND7: StaticString = "TypeError: {estimator}: timeout takes float, not a dict"
 comptime SCHEMA_TEXT_ADAFACTOR_LR_KIND3: StaticString = "TypeError: lr must be a real number"
 comptime SCHEMA_TEXT_ADAFACTOR_LR_KIND4: StaticString = "TypeError: lr must be a real number"
 comptime SCHEMA_TEXT_ADAFACTOR_LR_KIND5: StaticString = "TypeError: lr must be a real number"
@@ -15319,6 +15458,29 @@ comptime SCHEMA_TEXT_ADAFACTOR_SET_LR_SCHEDULE_VALUE_KIND7: StaticString = "Type
 comptime SCHEMA_TEXT_ADAFACTOR_SET_T_VALUE_KIND5: StaticString = "TypeError: {estimator}: value takes int, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_ADAFACTOR_SET_T_VALUE_KIND6: StaticString = "TypeError: {estimator}: value takes int, not an array"
 comptime SCHEMA_TEXT_ADAFACTOR_SET_T_VALUE_KIND7: StaticString = "TypeError: {estimator}: value takes int, not a dict"
+comptime SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_MAX_NORM_KIND5: StaticString = "TypeError: {estimator}: max_norm takes None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_MAX_NORM_KIND6: StaticString = "TypeError: {estimator}: max_norm takes None, not an array"
+comptime SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_MAX_NORM_KIND7: StaticString = "TypeError: {estimator}: max_norm takes None, not a dict"
+comptime SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_WORLD_SIZE_KIND5: StaticString = "TypeError: {estimator}: world_size takes int or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_WORLD_SIZE_KIND6: StaticString = "TypeError: {estimator}: world_size takes int or None, not an array"
+comptime SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_WORLD_SIZE_KIND7: StaticString = "TypeError: {estimator}: world_size takes int or None, not a dict"
+comptime SCHEMA_TEXT_ADAFACTOR_JOIN_ADDRESS_KIND5: StaticString = "TypeError: {estimator}: address takes str, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAFACTOR_JOIN_ADDRESS_KIND6: StaticString = "TypeError: {estimator}: address takes str, not an array"
+comptime SCHEMA_TEXT_ADAFACTOR_JOIN_ADDRESS_KIND7: StaticString = "TypeError: {estimator}: address takes str, not a dict"
+comptime SCHEMA_TEXT_ADAFACTOR_JOIN_RANKS_KIND6: StaticString = "TypeError: {estimator}: ranks takes list or int, not an array"
+comptime SCHEMA_TEXT_ADAFACTOR_JOIN_RANKS_KIND7: StaticString = "TypeError: {estimator}: ranks takes list or int, not a dict"
+comptime SCHEMA_TEXT_ADAFACTOR_JOIN_WORLD_SIZE_KIND5: StaticString = "TypeError: {estimator}: world_size takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAFACTOR_JOIN_WORLD_SIZE_KIND6: StaticString = "TypeError: {estimator}: world_size takes int, not an array"
+comptime SCHEMA_TEXT_ADAFACTOR_JOIN_WORLD_SIZE_KIND7: StaticString = "TypeError: {estimator}: world_size takes int, not a dict"
+comptime SCHEMA_TEXT_ADAFACTOR_JOIN_NAME_KIND5: StaticString = "TypeError: {estimator}: name takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAFACTOR_JOIN_NAME_KIND6: StaticString = "TypeError: {estimator}: name takes str or None, not an array"
+comptime SCHEMA_TEXT_ADAFACTOR_JOIN_NAME_KIND7: StaticString = "TypeError: {estimator}: name takes str or None, not a dict"
+comptime SCHEMA_TEXT_ADAFACTOR_JOIN_CONNECT_TIMEOUT_KIND5: StaticString = "TypeError: {estimator}: connect_timeout takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAFACTOR_JOIN_CONNECT_TIMEOUT_KIND6: StaticString = "TypeError: {estimator}: connect_timeout takes float, not an array"
+comptime SCHEMA_TEXT_ADAFACTOR_JOIN_CONNECT_TIMEOUT_KIND7: StaticString = "TypeError: {estimator}: connect_timeout takes float, not a dict"
+comptime SCHEMA_TEXT_ADAFACTOR_JOIN_TIMEOUT_KIND5: StaticString = "TypeError: {estimator}: timeout takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAFACTOR_JOIN_TIMEOUT_KIND6: StaticString = "TypeError: {estimator}: timeout takes float, not an array"
+comptime SCHEMA_TEXT_ADAFACTOR_JOIN_TIMEOUT_KIND7: StaticString = "TypeError: {estimator}: timeout takes float, not a dict"
 comptime SCHEMA_TEXT_ADAFACTOR_ATTR_STATE_PENDING: StaticString = "NotImplementedError: mojolearn core C API: state is one item per params: read it with state_dict()"
 comptime SCHEMA_TEXT_LAMB_LR_KIND3: StaticString = "TypeError: lr must be a real number"
 comptime SCHEMA_TEXT_LAMB_LR_KIND4: StaticString = "TypeError: lr must be a real number"
@@ -15394,6 +15556,29 @@ comptime SCHEMA_TEXT_LAMB_SET_FLAGS_VALUE_KIND7: StaticString = "TypeError: {est
 comptime SCHEMA_TEXT_LAMB_SET_STATE_WHICH_KIND5: StaticString = "TypeError: {estimator}: which takes int, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_LAMB_SET_STATE_WHICH_KIND6: StaticString = "TypeError: {estimator}: which takes int, not an array"
 comptime SCHEMA_TEXT_LAMB_SET_STATE_WHICH_KIND7: StaticString = "TypeError: {estimator}: which takes int, not a dict"
+comptime SCHEMA_TEXT_LAMB_STEP_ALL_REDUCE_MAX_NORM_KIND5: StaticString = "TypeError: {estimator}: max_norm takes None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_LAMB_STEP_ALL_REDUCE_MAX_NORM_KIND6: StaticString = "TypeError: {estimator}: max_norm takes None, not an array"
+comptime SCHEMA_TEXT_LAMB_STEP_ALL_REDUCE_MAX_NORM_KIND7: StaticString = "TypeError: {estimator}: max_norm takes None, not a dict"
+comptime SCHEMA_TEXT_LAMB_STEP_ALL_REDUCE_WORLD_SIZE_KIND5: StaticString = "TypeError: {estimator}: world_size takes int or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_LAMB_STEP_ALL_REDUCE_WORLD_SIZE_KIND6: StaticString = "TypeError: {estimator}: world_size takes int or None, not an array"
+comptime SCHEMA_TEXT_LAMB_STEP_ALL_REDUCE_WORLD_SIZE_KIND7: StaticString = "TypeError: {estimator}: world_size takes int or None, not a dict"
+comptime SCHEMA_TEXT_LAMB_JOIN_ADDRESS_KIND5: StaticString = "TypeError: {estimator}: address takes str, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_LAMB_JOIN_ADDRESS_KIND6: StaticString = "TypeError: {estimator}: address takes str, not an array"
+comptime SCHEMA_TEXT_LAMB_JOIN_ADDRESS_KIND7: StaticString = "TypeError: {estimator}: address takes str, not a dict"
+comptime SCHEMA_TEXT_LAMB_JOIN_RANKS_KIND6: StaticString = "TypeError: {estimator}: ranks takes list or int, not an array"
+comptime SCHEMA_TEXT_LAMB_JOIN_RANKS_KIND7: StaticString = "TypeError: {estimator}: ranks takes list or int, not a dict"
+comptime SCHEMA_TEXT_LAMB_JOIN_WORLD_SIZE_KIND5: StaticString = "TypeError: {estimator}: world_size takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_LAMB_JOIN_WORLD_SIZE_KIND6: StaticString = "TypeError: {estimator}: world_size takes int, not an array"
+comptime SCHEMA_TEXT_LAMB_JOIN_WORLD_SIZE_KIND7: StaticString = "TypeError: {estimator}: world_size takes int, not a dict"
+comptime SCHEMA_TEXT_LAMB_JOIN_NAME_KIND5: StaticString = "TypeError: {estimator}: name takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_LAMB_JOIN_NAME_KIND6: StaticString = "TypeError: {estimator}: name takes str or None, not an array"
+comptime SCHEMA_TEXT_LAMB_JOIN_NAME_KIND7: StaticString = "TypeError: {estimator}: name takes str or None, not a dict"
+comptime SCHEMA_TEXT_LAMB_JOIN_CONNECT_TIMEOUT_KIND5: StaticString = "TypeError: {estimator}: connect_timeout takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_LAMB_JOIN_CONNECT_TIMEOUT_KIND6: StaticString = "TypeError: {estimator}: connect_timeout takes float, not an array"
+comptime SCHEMA_TEXT_LAMB_JOIN_CONNECT_TIMEOUT_KIND7: StaticString = "TypeError: {estimator}: connect_timeout takes float, not a dict"
+comptime SCHEMA_TEXT_LAMB_JOIN_TIMEOUT_KIND5: StaticString = "TypeError: {estimator}: timeout takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_LAMB_JOIN_TIMEOUT_KIND6: StaticString = "TypeError: {estimator}: timeout takes float, not an array"
+comptime SCHEMA_TEXT_LAMB_JOIN_TIMEOUT_KIND7: StaticString = "TypeError: {estimator}: timeout takes float, not a dict"
 comptime SCHEMA_TEXT_ADAMAX_LR_KIND3: StaticString = "TypeError: lr must be a real number"
 comptime SCHEMA_TEXT_ADAMAX_LR_KIND4: StaticString = "TypeError: lr must be a real number"
 comptime SCHEMA_TEXT_ADAMAX_LR_KIND5: StaticString = "TypeError: lr must be a real number"
@@ -15449,6 +15634,29 @@ comptime SCHEMA_TEXT_ADAMAX_SET_T_VALUE_KIND7: StaticString = "TypeError: {estim
 comptime SCHEMA_TEXT_ADAMAX_SET_STATE_WHICH_KIND5: StaticString = "TypeError: {estimator}: which takes int, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_ADAMAX_SET_STATE_WHICH_KIND6: StaticString = "TypeError: {estimator}: which takes int, not an array"
 comptime SCHEMA_TEXT_ADAMAX_SET_STATE_WHICH_KIND7: StaticString = "TypeError: {estimator}: which takes int, not a dict"
+comptime SCHEMA_TEXT_ADAMAX_STEP_ALL_REDUCE_MAX_NORM_KIND5: StaticString = "TypeError: {estimator}: max_norm takes None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAMAX_STEP_ALL_REDUCE_MAX_NORM_KIND6: StaticString = "TypeError: {estimator}: max_norm takes None, not an array"
+comptime SCHEMA_TEXT_ADAMAX_STEP_ALL_REDUCE_MAX_NORM_KIND7: StaticString = "TypeError: {estimator}: max_norm takes None, not a dict"
+comptime SCHEMA_TEXT_ADAMAX_STEP_ALL_REDUCE_WORLD_SIZE_KIND5: StaticString = "TypeError: {estimator}: world_size takes int or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAMAX_STEP_ALL_REDUCE_WORLD_SIZE_KIND6: StaticString = "TypeError: {estimator}: world_size takes int or None, not an array"
+comptime SCHEMA_TEXT_ADAMAX_STEP_ALL_REDUCE_WORLD_SIZE_KIND7: StaticString = "TypeError: {estimator}: world_size takes int or None, not a dict"
+comptime SCHEMA_TEXT_ADAMAX_JOIN_ADDRESS_KIND5: StaticString = "TypeError: {estimator}: address takes str, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAMAX_JOIN_ADDRESS_KIND6: StaticString = "TypeError: {estimator}: address takes str, not an array"
+comptime SCHEMA_TEXT_ADAMAX_JOIN_ADDRESS_KIND7: StaticString = "TypeError: {estimator}: address takes str, not a dict"
+comptime SCHEMA_TEXT_ADAMAX_JOIN_RANKS_KIND6: StaticString = "TypeError: {estimator}: ranks takes list or int, not an array"
+comptime SCHEMA_TEXT_ADAMAX_JOIN_RANKS_KIND7: StaticString = "TypeError: {estimator}: ranks takes list or int, not a dict"
+comptime SCHEMA_TEXT_ADAMAX_JOIN_WORLD_SIZE_KIND5: StaticString = "TypeError: {estimator}: world_size takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAMAX_JOIN_WORLD_SIZE_KIND6: StaticString = "TypeError: {estimator}: world_size takes int, not an array"
+comptime SCHEMA_TEXT_ADAMAX_JOIN_WORLD_SIZE_KIND7: StaticString = "TypeError: {estimator}: world_size takes int, not a dict"
+comptime SCHEMA_TEXT_ADAMAX_JOIN_NAME_KIND5: StaticString = "TypeError: {estimator}: name takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAMAX_JOIN_NAME_KIND6: StaticString = "TypeError: {estimator}: name takes str or None, not an array"
+comptime SCHEMA_TEXT_ADAMAX_JOIN_NAME_KIND7: StaticString = "TypeError: {estimator}: name takes str or None, not a dict"
+comptime SCHEMA_TEXT_ADAMAX_JOIN_CONNECT_TIMEOUT_KIND5: StaticString = "TypeError: {estimator}: connect_timeout takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAMAX_JOIN_CONNECT_TIMEOUT_KIND6: StaticString = "TypeError: {estimator}: connect_timeout takes float, not an array"
+comptime SCHEMA_TEXT_ADAMAX_JOIN_CONNECT_TIMEOUT_KIND7: StaticString = "TypeError: {estimator}: connect_timeout takes float, not a dict"
+comptime SCHEMA_TEXT_ADAMAX_JOIN_TIMEOUT_KIND5: StaticString = "TypeError: {estimator}: timeout takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAMAX_JOIN_TIMEOUT_KIND6: StaticString = "TypeError: {estimator}: timeout takes float, not an array"
+comptime SCHEMA_TEXT_ADAMAX_JOIN_TIMEOUT_KIND7: StaticString = "TypeError: {estimator}: timeout takes float, not a dict"
 comptime SCHEMA_TEXT_NADAM_LR_KIND3: StaticString = "TypeError: lr must be a real number"
 comptime SCHEMA_TEXT_NADAM_LR_KIND4: StaticString = "TypeError: lr must be a real number"
 comptime SCHEMA_TEXT_NADAM_LR_KIND5: StaticString = "TypeError: lr must be a real number"
@@ -15512,6 +15720,122 @@ comptime SCHEMA_TEXT_NADAM_SET_T_VALUE_KIND7: StaticString = "TypeError: {estima
 comptime SCHEMA_TEXT_NADAM_SET_STATE_WHICH_KIND5: StaticString = "TypeError: {estimator}: which takes int, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_NADAM_SET_STATE_WHICH_KIND6: StaticString = "TypeError: {estimator}: which takes int, not an array"
 comptime SCHEMA_TEXT_NADAM_SET_STATE_WHICH_KIND7: StaticString = "TypeError: {estimator}: which takes int, not a dict"
+comptime SCHEMA_TEXT_NADAM_STEP_ALL_REDUCE_MAX_NORM_KIND5: StaticString = "TypeError: {estimator}: max_norm takes None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_NADAM_STEP_ALL_REDUCE_MAX_NORM_KIND6: StaticString = "TypeError: {estimator}: max_norm takes None, not an array"
+comptime SCHEMA_TEXT_NADAM_STEP_ALL_REDUCE_MAX_NORM_KIND7: StaticString = "TypeError: {estimator}: max_norm takes None, not a dict"
+comptime SCHEMA_TEXT_NADAM_STEP_ALL_REDUCE_WORLD_SIZE_KIND5: StaticString = "TypeError: {estimator}: world_size takes int or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_NADAM_STEP_ALL_REDUCE_WORLD_SIZE_KIND6: StaticString = "TypeError: {estimator}: world_size takes int or None, not an array"
+comptime SCHEMA_TEXT_NADAM_STEP_ALL_REDUCE_WORLD_SIZE_KIND7: StaticString = "TypeError: {estimator}: world_size takes int or None, not a dict"
+comptime SCHEMA_TEXT_NADAM_JOIN_ADDRESS_KIND5: StaticString = "TypeError: {estimator}: address takes str, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_NADAM_JOIN_ADDRESS_KIND6: StaticString = "TypeError: {estimator}: address takes str, not an array"
+comptime SCHEMA_TEXT_NADAM_JOIN_ADDRESS_KIND7: StaticString = "TypeError: {estimator}: address takes str, not a dict"
+comptime SCHEMA_TEXT_NADAM_JOIN_RANKS_KIND6: StaticString = "TypeError: {estimator}: ranks takes list or int, not an array"
+comptime SCHEMA_TEXT_NADAM_JOIN_RANKS_KIND7: StaticString = "TypeError: {estimator}: ranks takes list or int, not a dict"
+comptime SCHEMA_TEXT_NADAM_JOIN_WORLD_SIZE_KIND5: StaticString = "TypeError: {estimator}: world_size takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_NADAM_JOIN_WORLD_SIZE_KIND6: StaticString = "TypeError: {estimator}: world_size takes int, not an array"
+comptime SCHEMA_TEXT_NADAM_JOIN_WORLD_SIZE_KIND7: StaticString = "TypeError: {estimator}: world_size takes int, not a dict"
+comptime SCHEMA_TEXT_NADAM_JOIN_NAME_KIND5: StaticString = "TypeError: {estimator}: name takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_NADAM_JOIN_NAME_KIND6: StaticString = "TypeError: {estimator}: name takes str or None, not an array"
+comptime SCHEMA_TEXT_NADAM_JOIN_NAME_KIND7: StaticString = "TypeError: {estimator}: name takes str or None, not a dict"
+comptime SCHEMA_TEXT_NADAM_JOIN_CONNECT_TIMEOUT_KIND5: StaticString = "TypeError: {estimator}: connect_timeout takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_NADAM_JOIN_CONNECT_TIMEOUT_KIND6: StaticString = "TypeError: {estimator}: connect_timeout takes float, not an array"
+comptime SCHEMA_TEXT_NADAM_JOIN_CONNECT_TIMEOUT_KIND7: StaticString = "TypeError: {estimator}: connect_timeout takes float, not a dict"
+comptime SCHEMA_TEXT_NADAM_JOIN_TIMEOUT_KIND5: StaticString = "TypeError: {estimator}: timeout takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_NADAM_JOIN_TIMEOUT_KIND6: StaticString = "TypeError: {estimator}: timeout takes float, not an array"
+comptime SCHEMA_TEXT_NADAM_JOIN_TIMEOUT_KIND7: StaticString = "TypeError: {estimator}: timeout takes float, not a dict"
+comptime SCHEMA_TEXT_GRADSCALER_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_GRADSCALER_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_GRADSCALER_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_GRADSCALER_DEVICE_KIND5: StaticString = "TypeError: {estimator}: device takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GRADSCALER_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
+comptime SCHEMA_TEXT_GRADSCALER_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
+comptime SCHEMA_TEXT_GRADSCALER_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_GRADSCALER_INIT_SCALE_KIND3: StaticString = "TypeError: init_scale must be a real number"
+comptime SCHEMA_TEXT_GRADSCALER_INIT_SCALE_KIND4: StaticString = "TypeError: init_scale must be a real number"
+comptime SCHEMA_TEXT_GRADSCALER_INIT_SCALE_KIND5: StaticString = "TypeError: init_scale must be a real number"
+comptime SCHEMA_TEXT_GRADSCALER_INIT_SCALE_KIND6: StaticString = "TypeError: {estimator}: init_scale takes float, not an array"
+comptime SCHEMA_TEXT_GRADSCALER_INIT_SCALE_KIND7: StaticString = "TypeError: {estimator}: init_scale takes float, not a dict"
+comptime SCHEMA_TEXT_GRADSCALER_GROWTH_FACTOR_KIND3: StaticString = "TypeError: growth_factor must be a real number"
+comptime SCHEMA_TEXT_GRADSCALER_GROWTH_FACTOR_KIND4: StaticString = "TypeError: growth_factor must be a real number"
+comptime SCHEMA_TEXT_GRADSCALER_GROWTH_FACTOR_KIND5: StaticString = "TypeError: growth_factor must be a real number"
+comptime SCHEMA_TEXT_GRADSCALER_GROWTH_FACTOR_KIND6: StaticString = "TypeError: {estimator}: growth_factor takes float, not an array"
+comptime SCHEMA_TEXT_GRADSCALER_GROWTH_FACTOR_KIND7: StaticString = "TypeError: {estimator}: growth_factor takes float, not a dict"
+comptime SCHEMA_TEXT_GRADSCALER_BACKOFF_FACTOR_KIND3: StaticString = "TypeError: backoff_factor must be a real number"
+comptime SCHEMA_TEXT_GRADSCALER_BACKOFF_FACTOR_KIND4: StaticString = "TypeError: backoff_factor must be a real number"
+comptime SCHEMA_TEXT_GRADSCALER_BACKOFF_FACTOR_KIND5: StaticString = "TypeError: backoff_factor must be a real number"
+comptime SCHEMA_TEXT_GRADSCALER_BACKOFF_FACTOR_KIND6: StaticString = "TypeError: {estimator}: backoff_factor takes float, not an array"
+comptime SCHEMA_TEXT_GRADSCALER_BACKOFF_FACTOR_KIND7: StaticString = "TypeError: {estimator}: backoff_factor takes float, not a dict"
+comptime SCHEMA_TEXT_GRADSCALER_GROWTH_INTERVAL_KIND1: StaticString = "TypeError: growth_interval must be an integer"
+comptime SCHEMA_TEXT_GRADSCALER_GROWTH_INTERVAL_KIND3: StaticString = "TypeError: growth_interval must be an integer"
+comptime SCHEMA_TEXT_GRADSCALER_GROWTH_INTERVAL_KIND4: StaticString = "TypeError: growth_interval must be an integer"
+comptime SCHEMA_TEXT_GRADSCALER_GROWTH_INTERVAL_KIND5: StaticString = "TypeError: growth_interval must be an integer"
+comptime SCHEMA_TEXT_GRADSCALER_GROWTH_INTERVAL_KIND6: StaticString = "TypeError: {estimator}: growth_interval takes int, not an array"
+comptime SCHEMA_TEXT_GRADSCALER_GROWTH_INTERVAL_KIND7: StaticString = "TypeError: {estimator}: growth_interval takes int, not a dict"
+comptime SCHEMA_TEXT_GRADSCALER_ENABLED_KIND5: StaticString = "TypeError: {estimator}: enabled takes bool, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GRADSCALER_ENABLED_KIND6: StaticString = "TypeError: {estimator}: enabled takes bool, not an array"
+comptime SCHEMA_TEXT_GRADSCALER_ENABLED_KIND7: StaticString = "TypeError: {estimator}: enabled takes bool, not a dict"
+comptime SCHEMA_TEXT_GRADSCALER_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_GRADSCALER_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_GRADSCALER_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_GRADSCALER_NUMERIC_MODE_KIND5: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GRADSCALER_NUMERIC_MODE_KIND6: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not an array"
+comptime SCHEMA_TEXT_GRADSCALER_NUMERIC_MODE_KIND7: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not a dict"
+comptime SCHEMA_TEXT_GRADSCALER_NUMERIC_MODE_ENUM: StaticString = "ValueError: numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_GRADSCALER_UNSCALE__OPTIMIZER_KIND0: StaticString = "TypeError: GradScaler: optimizer must be a mojolearn optimizer"
+comptime SCHEMA_TEXT_GRADSCALER_UNSCALE__OPTIMIZER_KIND1: StaticString = "TypeError: GradScaler: optimizer must be a mojolearn optimizer"
+comptime SCHEMA_TEXT_GRADSCALER_UNSCALE__OPTIMIZER_KIND2: StaticString = "TypeError: GradScaler: optimizer must be a mojolearn optimizer"
+comptime SCHEMA_TEXT_GRADSCALER_UNSCALE__OPTIMIZER_KIND3: StaticString = "TypeError: GradScaler: optimizer must be a mojolearn optimizer"
+comptime SCHEMA_TEXT_GRADSCALER_UNSCALE__OPTIMIZER_KIND5: StaticString = "TypeError: GradScaler: optimizer must be a mojolearn optimizer"
+comptime SCHEMA_TEXT_GRADSCALER_UNSCALE__OPTIMIZER_KIND6: StaticString = "TypeError: {estimator}: optimizer takes estimator, not an array"
+comptime SCHEMA_TEXT_GRADSCALER_UNSCALE__OPTIMIZER_KIND7: StaticString = "TypeError: {estimator}: optimizer takes estimator, not a dict"
+comptime SCHEMA_TEXT_GRADSCALER_STEP_MAX_NORM_KIND5: StaticString = "TypeError: {estimator}: max_norm takes float or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GRADSCALER_STEP_MAX_NORM_KIND6: StaticString = "TypeError: {estimator}: max_norm takes float or None, not an array"
+comptime SCHEMA_TEXT_GRADSCALER_STEP_MAX_NORM_KIND7: StaticString = "TypeError: {estimator}: max_norm takes float or None, not a dict"
+comptime SCHEMA_TEXT_GRADSCALER_STEP_OPTIMIZER_KIND0: StaticString = "TypeError: GradScaler: optimizer must be a mojolearn optimizer"
+comptime SCHEMA_TEXT_GRADSCALER_STEP_OPTIMIZER_KIND1: StaticString = "TypeError: GradScaler: optimizer must be a mojolearn optimizer"
+comptime SCHEMA_TEXT_GRADSCALER_STEP_OPTIMIZER_KIND2: StaticString = "TypeError: GradScaler: optimizer must be a mojolearn optimizer"
+comptime SCHEMA_TEXT_GRADSCALER_STEP_OPTIMIZER_KIND3: StaticString = "TypeError: GradScaler: optimizer must be a mojolearn optimizer"
+comptime SCHEMA_TEXT_GRADSCALER_STEP_OPTIMIZER_KIND5: StaticString = "TypeError: GradScaler: optimizer must be a mojolearn optimizer"
+comptime SCHEMA_TEXT_GRADSCALER_STEP_OPTIMIZER_KIND6: StaticString = "TypeError: {estimator}: optimizer takes estimator, not an array"
+comptime SCHEMA_TEXT_GRADSCALER_STEP_OPTIMIZER_KIND7: StaticString = "TypeError: {estimator}: optimizer takes estimator, not a dict"
+comptime SCHEMA_TEXT_GRADSCALER_UPDATE_NEW_SCALE_KIND5: StaticString = "TypeError: {estimator}: new_scale takes float or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GRADSCALER_UPDATE_NEW_SCALE_KIND6: StaticString = "TypeError: {estimator}: new_scale takes float or None, not an array"
+comptime SCHEMA_TEXT_GRADSCALER_UPDATE_NEW_SCALE_KIND7: StaticString = "TypeError: {estimator}: new_scale takes float or None, not a dict"
+comptime SCHEMA_TEXT_GRADSCALER_GET_SCALE_WHICH_KIND5: StaticString = "TypeError: {estimator}: which takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GRADSCALER_GET_SCALE_WHICH_KIND6: StaticString = "TypeError: {estimator}: which takes int, not an array"
+comptime SCHEMA_TEXT_GRADSCALER_GET_SCALE_WHICH_KIND7: StaticString = "TypeError: {estimator}: which takes int, not a dict"
+comptime SCHEMA_TEXT_GRADSCALER_GET_GROWTH_FACTOR_WHICH_KIND5: StaticString = "TypeError: {estimator}: which takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GRADSCALER_GET_GROWTH_FACTOR_WHICH_KIND6: StaticString = "TypeError: {estimator}: which takes int, not an array"
+comptime SCHEMA_TEXT_GRADSCALER_GET_GROWTH_FACTOR_WHICH_KIND7: StaticString = "TypeError: {estimator}: which takes int, not a dict"
+comptime SCHEMA_TEXT_GRADSCALER_GET_BACKOFF_FACTOR_WHICH_KIND5: StaticString = "TypeError: {estimator}: which takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GRADSCALER_GET_BACKOFF_FACTOR_WHICH_KIND6: StaticString = "TypeError: {estimator}: which takes int, not an array"
+comptime SCHEMA_TEXT_GRADSCALER_GET_BACKOFF_FACTOR_WHICH_KIND7: StaticString = "TypeError: {estimator}: which takes int, not a dict"
+comptime SCHEMA_TEXT_GRADSCALER_GET_GROWTH_INTERVAL_WHICH_KIND5: StaticString = "TypeError: {estimator}: which takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GRADSCALER_GET_GROWTH_INTERVAL_WHICH_KIND6: StaticString = "TypeError: {estimator}: which takes int, not an array"
+comptime SCHEMA_TEXT_GRADSCALER_GET_GROWTH_INTERVAL_WHICH_KIND7: StaticString = "TypeError: {estimator}: which takes int, not a dict"
+comptime SCHEMA_TEXT_GRADSCALER_IS_ENABLED_WHICH_KIND5: StaticString = "TypeError: {estimator}: which takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GRADSCALER_IS_ENABLED_WHICH_KIND6: StaticString = "TypeError: {estimator}: which takes int, not an array"
+comptime SCHEMA_TEXT_GRADSCALER_IS_ENABLED_WHICH_KIND7: StaticString = "TypeError: {estimator}: which takes int, not a dict"
+comptime SCHEMA_TEXT_GRADSCALER_SET_GROWTH_FACTOR_NEW_FACTOR_KIND5: StaticString = "TypeError: {estimator}: new_factor takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GRADSCALER_SET_GROWTH_FACTOR_NEW_FACTOR_KIND6: StaticString = "TypeError: {estimator}: new_factor takes float, not an array"
+comptime SCHEMA_TEXT_GRADSCALER_SET_GROWTH_FACTOR_NEW_FACTOR_KIND7: StaticString = "TypeError: {estimator}: new_factor takes float, not a dict"
+comptime SCHEMA_TEXT_GRADSCALER_SET_GROWTH_FACTOR_WHICH_KIND5: StaticString = "TypeError: {estimator}: which takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GRADSCALER_SET_GROWTH_FACTOR_WHICH_KIND6: StaticString = "TypeError: {estimator}: which takes int, not an array"
+comptime SCHEMA_TEXT_GRADSCALER_SET_GROWTH_FACTOR_WHICH_KIND7: StaticString = "TypeError: {estimator}: which takes int, not a dict"
+comptime SCHEMA_TEXT_GRADSCALER_SET_BACKOFF_FACTOR_NEW_FACTOR_KIND5: StaticString = "TypeError: {estimator}: new_factor takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GRADSCALER_SET_BACKOFF_FACTOR_NEW_FACTOR_KIND6: StaticString = "TypeError: {estimator}: new_factor takes float, not an array"
+comptime SCHEMA_TEXT_GRADSCALER_SET_BACKOFF_FACTOR_NEW_FACTOR_KIND7: StaticString = "TypeError: {estimator}: new_factor takes float, not a dict"
+comptime SCHEMA_TEXT_GRADSCALER_SET_BACKOFF_FACTOR_WHICH_KIND5: StaticString = "TypeError: {estimator}: which takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GRADSCALER_SET_BACKOFF_FACTOR_WHICH_KIND6: StaticString = "TypeError: {estimator}: which takes int, not an array"
+comptime SCHEMA_TEXT_GRADSCALER_SET_BACKOFF_FACTOR_WHICH_KIND7: StaticString = "TypeError: {estimator}: which takes int, not a dict"
+comptime SCHEMA_TEXT_GRADSCALER_SET_GROWTH_INTERVAL_NEW_INTERVAL_KIND5: StaticString = "TypeError: {estimator}: new_interval takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GRADSCALER_SET_GROWTH_INTERVAL_NEW_INTERVAL_KIND6: StaticString = "TypeError: {estimator}: new_interval takes int, not an array"
+comptime SCHEMA_TEXT_GRADSCALER_SET_GROWTH_INTERVAL_NEW_INTERVAL_KIND7: StaticString = "TypeError: {estimator}: new_interval takes int, not a dict"
+comptime SCHEMA_TEXT_GRADSCALER_SET_GROWTH_INTERVAL_WHICH_KIND5: StaticString = "TypeError: {estimator}: which takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GRADSCALER_SET_GROWTH_INTERVAL_WHICH_KIND6: StaticString = "TypeError: {estimator}: which takes int, not an array"
+comptime SCHEMA_TEXT_GRADSCALER_SET_GROWTH_INTERVAL_WHICH_KIND7: StaticString = "TypeError: {estimator}: which takes int, not a dict"
+comptime SCHEMA_TEXT_GRADSCALER_LOAD_STATE_DICT_STATE_KIND5: StaticString = "TypeError: {estimator}: state takes dict, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GRADSCALER_LOAD_STATE_DICT_STATE_KIND6: StaticString = "TypeError: {estimator}: state takes dict, not an array"
 comptime SCHEMA_TEXT_PARAMGROUP_PARAMS_KIND6: StaticString = "TypeError: {estimator}: params takes int or list or str, not an array"
 comptime SCHEMA_TEXT_PARAMGROUP_PARAMS_KIND7: StaticString = "TypeError: {estimator}: params takes int or list or str, not a dict"
 comptime SCHEMA_TEXT_PARAMGROUP_LAYERS_KIND1: StaticString = "TypeError: param_groups['layers'] holds layer indices (integers >= 0)"
@@ -16236,6 +16560,29 @@ comptime SCHEMA_TEXT_SEQUENTIAL_FIT_Y_NDIM_KIND3: StaticString = "TypeError: Seq
 comptime SCHEMA_TEXT_SEQUENTIAL_FIT_Y_NDIM_KIND5: StaticString = "TypeError: Sequential.fit y_ndim must be 1 or 2"
 comptime SCHEMA_TEXT_SEQUENTIAL_FIT_Y_NDIM_KIND6: StaticString = "TypeError: {estimator}: y_ndim takes int or None, not an array"
 comptime SCHEMA_TEXT_SEQUENTIAL_FIT_Y_NDIM_KIND7: StaticString = "TypeError: {estimator}: y_ndim takes int or None, not a dict"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_DEVICES_KIND1: StaticString = "TypeError: devices require an exact tuple or list of native integers"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_DEVICES_KIND2: StaticString = "TypeError: devices require an exact tuple or list of native integers"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_DEVICES_KIND3: StaticString = "TypeError: devices require an exact tuple or list of native integers"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_DEVICES_KIND6: StaticString = "TypeError: devices require an exact tuple or list of native integers"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_DEVICES_KIND7: StaticString = "TypeError: devices require an exact tuple or list of native integers"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_LOGICAL_SHARDS_KIND1: StaticString = "TypeError: logical_shards must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_LOGICAL_SHARDS_KIND2: StaticString = "TypeError: logical_shards must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_LOGICAL_SHARDS_KIND3: StaticString = "TypeError: logical_shards must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_LOGICAL_SHARDS_KIND5: StaticString = "TypeError: logical_shards must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_LOGICAL_SHARDS_KIND6: StaticString = "TypeError: logical_shards must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_LOGICAL_SHARDS_KIND7: StaticString = "TypeError: logical_shards must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_EVERY_KIND1: StaticString = "TypeError: checkpoint_every must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_EVERY_KIND2: StaticString = "TypeError: checkpoint_every must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_EVERY_KIND3: StaticString = "TypeError: checkpoint_every must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_EVERY_KIND5: StaticString = "TypeError: checkpoint_every must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_EVERY_KIND6: StaticString = "TypeError: checkpoint_every must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_EVERY_KIND7: StaticString = "TypeError: checkpoint_every must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_PATH_KIND0: StaticString = "TypeError: checkpoint_path must be a str"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_PATH_KIND1: StaticString = "TypeError: checkpoint_path must be a str"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_PATH_KIND2: StaticString = "TypeError: checkpoint_path must be a str"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_PATH_KIND5: StaticString = "TypeError: checkpoint_path must be a str"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_PATH_KIND6: StaticString = "TypeError: checkpoint_path must be a str"
+comptime SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_PATH_KIND7: StaticString = "TypeError: checkpoint_path must be a str"
 comptime SCHEMA_TEXT_SEQUENTIAL_PREDICT_DTYPE_KIND0: StaticString = "ValueError: dtype must be 'float32' or 'float16'; got {repr}"
 comptime SCHEMA_TEXT_SEQUENTIAL_PREDICT_DTYPE_KIND1: StaticString = "ValueError: dtype must be 'float32' or 'float16'; got {repr}"
 comptime SCHEMA_TEXT_SEQUENTIAL_PREDICT_DTYPE_KIND2: StaticString = "ValueError: dtype must be 'float32' or 'float16'; got {repr}"
@@ -20556,6 +20903,25 @@ comptime SCHEMA_TEXT_PROGRAM_FIT_CHECK_VAL_EVERY_N_EPOCH_KIND7: StaticString = "
 comptime SCHEMA_TEXT_PROGRAM_FIT_TARGETS_KIND5: StaticString = "TypeError: {estimator}: targets takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_PROGRAM_FIT_TARGETS_KIND6: StaticString = "TypeError: {estimator}: targets takes bool, not an array"
 comptime SCHEMA_TEXT_PROGRAM_FIT_TARGETS_KIND7: StaticString = "TypeError: {estimator}: targets takes bool, not a dict"
+comptime SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_EVERY_KIND1: StaticString = "TypeError: checkpoint_every must be an integer"
+comptime SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_EVERY_KIND2: StaticString = "TypeError: checkpoint_every must be an integer"
+comptime SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_EVERY_KIND3: StaticString = "TypeError: checkpoint_every must be an integer"
+comptime SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_EVERY_KIND5: StaticString = "TypeError: checkpoint_every must be an integer"
+comptime SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_EVERY_KIND6: StaticString = "TypeError: {estimator}: checkpoint_every takes int or None, not an array"
+comptime SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_EVERY_KIND7: StaticString = "TypeError: {estimator}: checkpoint_every takes int or None, not a dict"
+comptime SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_PATH_KIND0: StaticString = "TypeError: checkpoint_path must be a str"
+comptime SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_PATH_KIND1: StaticString = "TypeError: checkpoint_path must be a str"
+comptime SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_PATH_KIND2: StaticString = "TypeError: checkpoint_path must be a str"
+comptime SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_PATH_KIND5: StaticString = "TypeError: {estimator}: checkpoint_path takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_PATH_KIND6: StaticString = "TypeError: {estimator}: checkpoint_path takes str or None, not an array"
+comptime SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_PATH_KIND7: StaticString = "TypeError: {estimator}: checkpoint_path takes str or None, not a dict"
+comptime SCHEMA_TEXT_PROGRAM_FIT_GRAD_SCALER_KIND0: StaticString = "TypeError: Program.fit(grad_scaler=) takes a mojolearn.nn.GradScaler"
+comptime SCHEMA_TEXT_PROGRAM_FIT_GRAD_SCALER_KIND1: StaticString = "TypeError: Program.fit(grad_scaler=) takes a mojolearn.nn.GradScaler"
+comptime SCHEMA_TEXT_PROGRAM_FIT_GRAD_SCALER_KIND2: StaticString = "TypeError: Program.fit(grad_scaler=) takes a mojolearn.nn.GradScaler"
+comptime SCHEMA_TEXT_PROGRAM_FIT_GRAD_SCALER_KIND3: StaticString = "TypeError: Program.fit(grad_scaler=) takes a mojolearn.nn.GradScaler"
+comptime SCHEMA_TEXT_PROGRAM_FIT_GRAD_SCALER_KIND5: StaticString = "TypeError: Program.fit(grad_scaler=) takes a mojolearn.nn.GradScaler"
+comptime SCHEMA_TEXT_PROGRAM_FIT_GRAD_SCALER_KIND6: StaticString = "TypeError: {estimator}: grad_scaler takes estimator or None, not an array"
+comptime SCHEMA_TEXT_PROGRAM_FIT_GRAD_SCALER_KIND7: StaticString = "TypeError: {estimator}: grad_scaler takes estimator or None, not a dict"
 comptime SCHEMA_TEXT_PROGRAM_FIT_IF_CONDITION_KIND0: StaticString = "TypeError: condition must be a Program"
 comptime SCHEMA_TEXT_PROGRAM_FIT_IF_CONDITION_KIND1: StaticString = "TypeError: condition must be a Program"
 comptime SCHEMA_TEXT_PROGRAM_FIT_IF_CONDITION_KIND2: StaticString = "TypeError: condition must be a Program"
@@ -20793,6 +21159,40 @@ comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_HUBER_DELTA_KIND4: StaticString = "T
 comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_HUBER_DELTA_KIND5: StaticString = "TypeError: captured program fit settings require native numeric scalars"
 comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_HUBER_DELTA_KIND6: StaticString = "TypeError: {estimator}: huber_delta takes float, not an array"
 comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_HUBER_DELTA_KIND7: StaticString = "TypeError: {estimator}: huber_delta takes float, not a dict"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_EVERY_KIND1: StaticString = "TypeError: checkpoint_every must be an integer"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_EVERY_KIND2: StaticString = "TypeError: checkpoint_every must be an integer"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_EVERY_KIND3: StaticString = "TypeError: checkpoint_every must be an integer"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_EVERY_KIND5: StaticString = "TypeError: checkpoint_every must be an integer"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_EVERY_KIND6: StaticString = "TypeError: {estimator}: checkpoint_every takes int or None, not an array"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_EVERY_KIND7: StaticString = "TypeError: {estimator}: checkpoint_every takes int or None, not a dict"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_PATH_KIND0: StaticString = "TypeError: checkpoint_path must be a str"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_PATH_KIND1: StaticString = "TypeError: checkpoint_path must be a str"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_PATH_KIND2: StaticString = "TypeError: checkpoint_path must be a str"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_PATH_KIND5: StaticString = "TypeError: {estimator}: checkpoint_path takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_PATH_KIND6: StaticString = "TypeError: {estimator}: checkpoint_path takes str or None, not an array"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_PATH_KIND7: StaticString = "TypeError: {estimator}: checkpoint_path takes str or None, not a dict"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_ADDRESS_KIND0: StaticString = "TypeError: address must be a str"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_ADDRESS_KIND1: StaticString = "TypeError: address must be a str"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_ADDRESS_KIND2: StaticString = "TypeError: address must be a str"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_ADDRESS_KIND4: StaticString = "TypeError: address must be a str"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_ADDRESS_KIND5: StaticString = "TypeError: {estimator}: address takes str, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_ADDRESS_KIND6: StaticString = "TypeError: {estimator}: address takes str, not an array"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_ADDRESS_KIND7: StaticString = "TypeError: {estimator}: address takes str, not a dict"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_SHARDS_KIND1: StaticString = "TypeError: shards must be a list of ints"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_SHARDS_KIND2: StaticString = "TypeError: shards must be a list of ints"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_SHARDS_KIND3: StaticString = "TypeError: shards must be a list of ints"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_SHARDS_KIND4: StaticString = "TypeError: shards must be a list of ints"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_SHARDS_KIND6: StaticString = "TypeError: {estimator}: shards takes list or int, not an array"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_SHARDS_KIND7: StaticString = "TypeError: {estimator}: shards takes list or int, not a dict"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_NAME_KIND5: StaticString = "TypeError: {estimator}: name takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_NAME_KIND6: StaticString = "TypeError: {estimator}: name takes str or None, not an array"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_NAME_KIND7: StaticString = "TypeError: {estimator}: name takes str or None, not a dict"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_CONNECT_TIMEOUT_KIND5: StaticString = "TypeError: {estimator}: connect_timeout takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_CONNECT_TIMEOUT_KIND6: StaticString = "TypeError: {estimator}: connect_timeout takes float, not an array"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_CONNECT_TIMEOUT_KIND7: StaticString = "TypeError: {estimator}: connect_timeout takes float, not a dict"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_TIMEOUT_KIND5: StaticString = "TypeError: {estimator}: timeout takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_TIMEOUT_KIND6: StaticString = "TypeError: {estimator}: timeout takes float, not an array"
+comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_TIMEOUT_KIND7: StaticString = "TypeError: {estimator}: timeout takes float, not a dict"
 comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_SAVE_PATH_KIND5: StaticString = "TypeError: {estimator}: path takes str, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_SAVE_PATH_KIND6: StaticString = "TypeError: {estimator}: path takes str, not an array"
 comptime SCHEMA_TEXT_DISTRIBUTEDPROGRAM_SAVE_PATH_KIND7: StaticString = "TypeError: {estimator}: path takes str, not a dict"
@@ -30658,372 +31058,374 @@ def schema_estimator_name(index: Int) -> String:
     if index == 248:
         return String("NAdam")
     if index == 249:
-        return String("ParamGroup")
+        return String("GradScaler")
     if index == 250:
-        return String("StepLR")
+        return String("ParamGroup")
     if index == 251:
-        return String("ExponentialLR")
+        return String("StepLR")
     if index == 252:
-        return String("OneCycleLR")
+        return String("ExponentialLR")
     if index == 253:
-        return String("ConstantLR")
+        return String("OneCycleLR")
     if index == 254:
-        return String("WarmupLinearLR")
+        return String("ConstantLR")
     if index == 255:
-        return String("WarmupCosineLR")
+        return String("WarmupLinearLR")
     if index == 256:
-        return String("ConstantLR.from_config")
+        return String("WarmupCosineLR")
     if index == 257:
-        return String("WarmupLinearLR.from_config")
+        return String("ConstantLR.from_config")
     if index == 258:
-        return String("WarmupCosineLR.from_config")
+        return String("WarmupLinearLR.from_config")
     if index == 259:
-        return String("SCVI")
+        return String("WarmupCosineLR.from_config")
     if index == 260:
-        return String("SCVI.load")
+        return String("SCVI")
     if index == 261:
-        return String("Sequential")
+        return String("SCVI.load")
     if index == 262:
-        return String("Sequential.from_checkpoint")
+        return String("Sequential")
     if index == 263:
-        return String("Sequential.load")
+        return String("Sequential.from_checkpoint")
     if index == 264:
-        return String("UNet")
+        return String("Sequential.load")
     if index == 265:
-        return String("LanguageModel")
+        return String("UNet")
     if index == 266:
-        return String("Session")
+        return String("LanguageModel")
     if index == 267:
-        return String("Program")
+        return String("Session")
     if index == 268:
-        return String("ImportedProgram")
+        return String("Program")
     if index == 269:
-        return String("GraphIR")
+        return String("ImportedProgram")
     if index == 270:
-        return String("DistributedProgram")
+        return String("GraphIR")
     if index == 271:
-        return String("PartitionedProgram")
+        return String("DistributedProgram")
     if index == 272:
-        return String("BatchSource")
+        return String("PartitionedProgram")
     if index == 273:
-        return String("UserObjective")
+        return String("BatchSource")
     if index == 274:
-        return String("ParallelForestPredictor")
+        return String("UserObjective")
     if index == 275:
-        return String("ParallelQueries")
+        return String("ParallelForestPredictor")
     if index == 276:
-        return String("ReferenceShardedNeighbors")
+        return String("ParallelQueries")
     if index == 277:
-        return String("DistributedIVFIndex")
+        return String("ReferenceShardedNeighbors")
     if index == 278:
-        return String("DistributedIVFIndex.from_index")
+        return String("DistributedIVFIndex")
     if index == 279:
-        return String("PLSRegression")
+        return String("DistributedIVFIndex.from_index")
     if index == 280:
-        return String("PLSCanonical")
+        return String("PLSRegression")
     if index == 281:
-        return String("CCA")
+        return String("PLSCanonical")
     if index == 282:
-        return String("RobustScaler")
+        return String("CCA")
     if index == 283:
-        return String("MaxAbsScaler")
+        return String("RobustScaler")
     if index == 284:
-        return String("Binarizer")
+        return String("MaxAbsScaler")
     if index == 285:
-        return String("Normalizer")
+        return String("Binarizer")
     if index == 286:
-        return String("PolynomialFeatures")
+        return String("Normalizer")
     if index == 287:
-        return String("QuantileTransformer")
+        return String("PolynomialFeatures")
     if index == 288:
-        return String("PowerTransformer")
+        return String("QuantileTransformer")
     if index == 289:
-        return String("SimpleImputer")
+        return String("PowerTransformer")
     if index == 290:
-        return String("KBinsDiscretizer")
+        return String("SimpleImputer")
     if index == 291:
-        return String("SplineTransformer")
+        return String("KBinsDiscretizer")
     if index == 292:
-        return String("OrdinalEncoder")
+        return String("SplineTransformer")
     if index == 293:
-        return String("OneHotEncoder")
+        return String("OrdinalEncoder")
     if index == 294:
-        return String("TargetEncoder")
+        return String("OneHotEncoder")
     if index == 295:
-        return String("Log1pTransformer")
+        return String("TargetEncoder")
     if index == 296:
-        return String("ArcsinhTransformer")
+        return String("Log1pTransformer")
     if index == 297:
-        return String("TotalCountNormalizer")
+        return String("ArcsinhTransformer")
     if index == 298:
-        return String("ClippedStandardScaler")
+        return String("TotalCountNormalizer")
     if index == 299:
-        return String("RegressOut")
+        return String("ClippedStandardScaler")
     if index == 300:
-        return String("HighlyVariableGenes")
+        return String("RegressOut")
     if index == 301:
-        return String("LabelEncoder")
+        return String("HighlyVariableGenes")
     if index == 302:
-        return String("LabelBinarizer")
+        return String("LabelEncoder")
     if index == 303:
-        return String("MultiLabelBinarizer")
+        return String("LabelBinarizer")
     if index == 304:
-        return String("Scrublet")
+        return String("MultiLabelBinarizer")
     if index == 305:
-        return String("RandomStream")
+        return String("Scrublet")
     if index == 306:
-        return String("Sobol")
+        return String("RandomStream")
     if index == 307:
-        return String("Halton")
+        return String("Sobol")
     if index == 308:
-        return String("StandardScaler")
+        return String("Halton")
     if index == 309:
-        return String("MinMaxScaler")
+        return String("StandardScaler")
     if index == 310:
-        return String("HostStandardScaler")
+        return String("MinMaxScaler")
     if index == 311:
-        return String("HostMinMaxScaler")
+        return String("HostStandardScaler")
     if index == 312:
-        return String("make_scorer")
+        return String("HostMinMaxScaler")
     if index == 313:
-        return String("VarianceThreshold")
+        return String("make_scorer")
     if index == 314:
-        return String("SelectKBest")
+        return String("VarianceThreshold")
     if index == 315:
-        return String("CategoricalHMM")
+        return String("SelectKBest")
     if index == 316:
-        return String("GaussianHMM")
+        return String("CategoricalHMM")
     if index == 317:
-        return String("ParticleFilter")
+        return String("GaussianHMM")
     if index == 318:
-        return String("LinearGauss")
+        return String("ParticleFilter")
     if index == 319:
-        return String("MVLinearGauss")
+        return String("LinearGauss")
     if index == 320:
-        return String("StochVol")
+        return String("MVLinearGauss")
     if index == 321:
-        return String("BearingsOnly")
+        return String("StochVol")
     if index == 322:
-        return String("UserStateSpace")
+        return String("BearingsOnly")
     if index == 323:
-        return String("LSTMRegressor")
+        return String("UserStateSpace")
     if index == 324:
-        return String("LSTMClassifier")
+        return String("LSTMRegressor")
     if index == 325:
-        return String("GRURegressor")
+        return String("LSTMClassifier")
     if index == 326:
-        return String("GRUClassifier")
+        return String("GRURegressor")
     if index == 327:
-        return String("RNNRegressor")
+        return String("GRUClassifier")
     if index == 328:
-        return String("RNNClassifier")
+        return String("RNNRegressor")
     if index == 329:
-        return String("SGDClassifier")
+        return String("RNNClassifier")
     if index == 330:
-        return String("SGDRegressor")
+        return String("SGDClassifier")
     if index == 331:
-        return String("Perceptron")
+        return String("SGDRegressor")
     if index == 332:
-        return String("PassiveAggressiveClassifier")
+        return String("Perceptron")
     if index == 333:
-        return String("PassiveAggressiveRegressor")
+        return String("PassiveAggressiveClassifier")
     if index == 334:
-        return String("SGDOneClassSVM")
+        return String("PassiveAggressiveRegressor")
     if index == 335:
-        return String("Pelt")
+        return String("SGDOneClassSVM")
     if index == 336:
-        return String("WaveletPacket")
+        return String("Pelt")
     if index == 337:
-        return String("SpectralClustering")
+        return String("WaveletPacket")
     if index == 338:
-        return String("SpectralEmbedding")
+        return String("SpectralClustering")
     if index == 339:
-        return String("DiffusionMap")
+        return String("SpectralEmbedding")
     if index == 340:
-        return String("KFold")
+        return String("DiffusionMap")
     if index == 341:
-        return String("StratifiedKFold")
+        return String("KFold")
     if index == 342:
-        return String("GroupKFold")
+        return String("StratifiedKFold")
     if index == 343:
-        return String("StratifiedGroupKFold")
+        return String("GroupKFold")
     if index == 344:
-        return String("TimeSeriesSplit")
+        return String("StratifiedGroupKFold")
     if index == 345:
-        return String("LeaveOneOut")
+        return String("TimeSeriesSplit")
     if index == 346:
-        return String("LeavePOut")
+        return String("LeaveOneOut")
     if index == 347:
-        return String("LeaveOneGroupOut")
+        return String("LeavePOut")
     if index == 348:
-        return String("LeavePGroupsOut")
+        return String("LeaveOneGroupOut")
     if index == 349:
-        return String("PredefinedSplit")
+        return String("LeavePGroupsOut")
     if index == 350:
-        return String("ShuffleSplit")
+        return String("PredefinedSplit")
     if index == 351:
-        return String("GroupShuffleSplit")
+        return String("ShuffleSplit")
     if index == 352:
-        return String("StratifiedShuffleSplit")
+        return String("GroupShuffleSplit")
     if index == 353:
-        return String("RepeatedKFold")
+        return String("StratifiedShuffleSplit")
     if index == 354:
-        return String("RepeatedStratifiedKFold")
+        return String("RepeatedKFold")
     if index == 355:
-        return String("ParameterGrid")
+        return String("RepeatedStratifiedKFold")
     if index == 356:
-        return String("ParameterSampler")
+        return String("ParameterGrid")
     if index == 357:
-        return String("PermutationMethod")
+        return String("ParameterSampler")
     if index == 358:
-        return String("MonteCarloMethod")
+        return String("PermutationMethod")
     if index == 359:
-        return String("KalmanFilter")
+        return String("MonteCarloMethod")
     if index == 360:
-        return String("ExtendedKalmanFilter")
+        return String("KalmanFilter")
     if index == 361:
-        return String("UnscentedKalmanFilter")
+        return String("ExtendedKalmanFilter")
     if index == 362:
-        return String("UnobservedComponents")
+        return String("UnscentedKalmanFilter")
     if index == 363:
-        return String("KaplanMeierFitter")
+        return String("UnobservedComponents")
     if index == 364:
-        return String("CoxPHFitter")
+        return String("KaplanMeierFitter")
     if index == 365:
-        return String("AalenJohansenFitter")
+        return String("CoxPHFitter")
     if index == 366:
-        return String("FineGrayFitter")
+        return String("AalenJohansenFitter")
     if index == 367:
-        return String("CauseSpecificCoxFitter")
+        return String("FineGrayFitter")
     if index == 368:
-        return String("WeibullAFTFitter")
+        return String("CauseSpecificCoxFitter")
     if index == 369:
-        return String("ExponentialAFTFitter")
+        return String("WeibullAFTFitter")
     if index == 370:
-        return String("LogNormalAFTFitter")
+        return String("ExponentialAFTFitter")
     if index == 371:
-        return String("LogLogisticAFTFitter")
+        return String("LogNormalAFTFitter")
     if index == 372:
-        return String("RandomSurvivalForest")
+        return String("LogLogisticAFTFitter")
     if index == 373:
-        return String("DecisionTreeClassifier")
+        return String("RandomSurvivalForest")
     if index == 374:
-        return String("DecisionTreeRegressor")
+        return String("DecisionTreeClassifier")
     if index == 375:
-        return String("RandomTreesEmbedding")
+        return String("DecisionTreeRegressor")
     if index == 376:
-        return String("HostForest")
+        return String("RandomTreesEmbedding")
     if index == 377:
-        return String("HostForest.from_file")
+        return String("HostForest")
     if index == 378:
-        return String("TSNE")
+        return String("HostForest.from_file")
     if index == 379:
-        return String("MiniBatchKMeans")
+        return String("TSNE")
     if index == 380:
-        return String("BisectingKMeans")
+        return String("MiniBatchKMeans")
     if index == 381:
-        return String("MeanShift")
+        return String("BisectingKMeans")
     if index == 382:
-        return String("OPTICS")
+        return String("MeanShift")
     if index == 383:
-        return String("AffinityPropagation")
+        return String("OPTICS")
     if index == 384:
-        return String("BayesianGaussianMixture")
+        return String("AffinityPropagation")
     if index == 385:
-        return String("Harmony")
+        return String("BayesianGaussianMixture")
     if index == 386:
-        return String("SelfOrganizingMap")
+        return String("Harmony")
     if index == 387:
-        return String("FlowSOM")
+        return String("SelfOrganizingMap")
     if index == 388:
-        return String("IncrementalPCA")
+        return String("FlowSOM")
     if index == 389:
-        return String("NMF")
+        return String("IncrementalPCA")
     if index == 390:
-        return String("GaussianRandomProjection")
+        return String("NMF")
     if index == 391:
-        return String("SparseRandomProjection")
+        return String("GaussianRandomProjection")
     if index == 392:
-        return String("FastICA")
+        return String("SparseRandomProjection")
     if index == 393:
-        return String("FactorAnalysis")
+        return String("FastICA")
     if index == 394:
-        return String("DictionaryLearning")
+        return String("FactorAnalysis")
     if index == 395:
-        return String("MiniBatchDictionaryLearning")
+        return String("DictionaryLearning")
     if index == 396:
-        return String("SparseCoder")
+        return String("MiniBatchDictionaryLearning")
     if index == 397:
-        return String("SparsePCA")
+        return String("SparseCoder")
     if index == 398:
-        return String("MiniBatchSparsePCA")
+        return String("SparsePCA")
     if index == 399:
-        return String("MinCovDet")
+        return String("MiniBatchSparsePCA")
     if index == 400:
-        return String("EllipticEnvelope")
+        return String("MinCovDet")
     if index == 401:
-        return String("LatentDirichletAllocation")
+        return String("EllipticEnvelope")
     if index == 402:
-        return String("Isomap")
+        return String("LatentDirichletAllocation")
     if index == 403:
-        return String("LocallyLinearEmbedding")
+        return String("Isomap")
     if index == 404:
-        return String("MDS")
+        return String("LocallyLinearEmbedding")
     if index == 405:
-        return String("ClassicalMDS")
+        return String("MDS")
     if index == 406:
-        return String("AlternatingLeastSquares")
+        return String("ClassicalMDS")
     if index == 407:
-        return String("PoissonRegressor")
+        return String("AlternatingLeastSquares")
     if index == 408:
-        return String("GammaRegressor")
+        return String("PoissonRegressor")
     if index == 409:
-        return String("TweedieRegressor")
+        return String("GammaRegressor")
     if index == 410:
-        return String("HuberRegressor")
+        return String("TweedieRegressor")
     if index == 411:
-        return String("BayesianRidge")
+        return String("HuberRegressor")
     if index == 412:
-        return String("ARDRegression")
+        return String("BayesianRidge")
     if index == 413:
-        return String("Lars")
+        return String("ARDRegression")
     if index == 414:
-        return String("LassoLars")
+        return String("Lars")
     if index == 415:
-        return String("QuantileRegressor")
+        return String("LassoLars")
     if index == 416:
-        return String("RidgeClassifier")
+        return String("QuantileRegressor")
     if index == 417:
-        return String("RidgeCV")
+        return String("RidgeClassifier")
     if index == 418:
-        return String("LassoCV")
+        return String("RidgeCV")
     if index == 419:
-        return String("ElasticNetCV")
+        return String("LassoCV")
     if index == 420:
-        return String("LogisticRegressionCV")
+        return String("ElasticNetCV")
     if index == 421:
-        return String("IsotonicRegression")
+        return String("LogisticRegressionCV")
     if index == 422:
-        return String("NearestCentroid")
+        return String("IsotonicRegression")
     if index == 423:
-        return String("LocalOutlierFactor")
+        return String("NearestCentroid")
     if index == 424:
-        return String("OneClassSVM")
+        return String("LocalOutlierFactor")
     if index == 425:
-        return String("KernelPCA")
+        return String("OneClassSVM")
     if index == 426:
-        return String("PolynomialCountSketch")
+        return String("KernelPCA")
     if index == 427:
-        return String("AdditiveChi2Sampler")
+        return String("PolynomialCountSketch")
     if index == 428:
-        return String("SkewedChi2Sampler")
+        return String("AdditiveChi2Sampler")
     if index == 429:
-        return String("LabelPropagation")
+        return String("SkewedChi2Sampler")
     if index == 430:
-        return String("LabelSpreading")
+        return String("LabelPropagation")
     if index == 431:
-        return String("KNNImputer")
+        return String("LabelSpreading")
     if index == 432:
+        return String("KNNImputer")
+    if index == 433:
         return String("SVGP")
     return String("")
 
@@ -31895,6 +32297,8 @@ def schema_estimator(index: Int) raises -> SchemaEstimator:
         return _estimator_431()
     if index == 432:
         return _estimator_432()
+    if index == 433:
+        return _estimator_433()
     raise Error("mojolearn core: no estimator " + String(index) + " in the schema table")
 
 
@@ -90669,6 +91073,133 @@ def _estimator_239() -> SchemaEstimator:
     m17.out_when.append(-1)
     m17.size_rule = -1
     e.methods.append(m17^)
+    var m18 = SchemaMethod("step_all_reduce", 4, 0, 256, 3, 0, 0)
+    m18.query = 31
+    m18.options = 0
+    # step_all_reduce.max_norm
+    var m18_p0 = SchemaParam("max_norm", SCHEMA_IGNORED)
+    m18_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m18_p0.kind_texts[5] = String(SCHEMA_TEXT_SGD_STEP_ALL_REDUCE_MAX_NORM_KIND5)
+    m18_p0.kind_texts[6] = String(SCHEMA_TEXT_SGD_STEP_ALL_REDUCE_MAX_NORM_KIND6)
+    m18_p0.kind_texts[7] = String(SCHEMA_TEXT_SGD_STEP_ALL_REDUCE_MAX_NORM_KIND7)
+    m18_p0.stage = SCHEMA_STAGE_CALL
+    m18_p0.value_stage = SCHEMA_STAGE_CALL
+    m18.params.append(m18_p0^)
+    # step_all_reduce.world_size
+    var m18_p1 = SchemaParam("world_size", SCHEMA_IGNORED)
+    m18_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m18_p1.kind_texts[5] = String(SCHEMA_TEXT_SGD_STEP_ALL_REDUCE_WORLD_SIZE_KIND5)
+    m18_p1.kind_texts[6] = String(SCHEMA_TEXT_SGD_STEP_ALL_REDUCE_WORLD_SIZE_KIND6)
+    m18_p1.kind_texts[7] = String(SCHEMA_TEXT_SGD_STEP_ALL_REDUCE_WORLD_SIZE_KIND7)
+    m18_p1.stage = SCHEMA_STAGE_CALL
+    m18_p1.value_stage = SCHEMA_STAGE_CALL
+    m18.params.append(m18_p1^)
+    m18.out_names.append("total_norm")
+    m18.out_dtypes.append(1)
+    m18.out_ranks.append(0)
+    m18.out_blocks.append(-1)
+    m18.out_roles.append(0)
+    m18.admit = True
+    m18.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
+    m18.arrays.append(SchemaArray("replica_grads", 0, 1, 0, 8, False, True))
+    m18.out_kinds.append(4)
+    m18.out_state_index.append(-1)
+    m18.out_state_family.append(-1)
+    m18.out_holds.append(0)
+    m18.out_hold_params.append("")
+    m18.out_when.append(-1)
+    m18.size_rule = -1
+    e.methods.append(m18^)
+    var m19 = SchemaMethod("join", 4, 0, 256, 3, 0, 0)
+    m19.query = 32
+    m19.options = 0
+    # join.address
+    var m19_p0 = SchemaParam("address", SCHEMA_IGNORED)
+    m19_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m19_p0.kind_texts[5] = String(SCHEMA_TEXT_SGD_JOIN_ADDRESS_KIND5)
+    m19_p0.kind_texts[6] = String(SCHEMA_TEXT_SGD_JOIN_ADDRESS_KIND6)
+    m19_p0.kind_texts[7] = String(SCHEMA_TEXT_SGD_JOIN_ADDRESS_KIND7)
+    m19_p0.required = True
+    m19_p0.stage = SCHEMA_STAGE_CALL
+    m19_p0.value_stage = SCHEMA_STAGE_CALL
+    m19.params.append(m19_p0^)
+    # join.ranks
+    var m19_p1 = SchemaParam("ranks", SCHEMA_IGNORED)
+    m19_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m19_p1.kind_texts[6] = String(SCHEMA_TEXT_SGD_JOIN_RANKS_KIND6)
+    m19_p1.kind_texts[7] = String(SCHEMA_TEXT_SGD_JOIN_RANKS_KIND7)
+    m19_p1.required = True
+    m19_p1.stage = SCHEMA_STAGE_CALL
+    m19_p1.value_stage = SCHEMA_STAGE_CALL
+    m19.params.append(m19_p1^)
+    # join.world_size
+    var m19_p2 = SchemaParam("world_size", SCHEMA_IGNORED)
+    m19_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m19_p2.kind_texts[5] = String(SCHEMA_TEXT_SGD_JOIN_WORLD_SIZE_KIND5)
+    m19_p2.kind_texts[6] = String(SCHEMA_TEXT_SGD_JOIN_WORLD_SIZE_KIND6)
+    m19_p2.kind_texts[7] = String(SCHEMA_TEXT_SGD_JOIN_WORLD_SIZE_KIND7)
+    m19_p2.required = True
+    m19_p2.stage = SCHEMA_STAGE_CALL
+    m19_p2.value_stage = SCHEMA_STAGE_CALL
+    m19.params.append(m19_p2^)
+    # join.name
+    var m19_p3 = SchemaParam("name", SCHEMA_IGNORED)
+    m19_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m19_p3.kind_texts[5] = String(SCHEMA_TEXT_SGD_JOIN_NAME_KIND5)
+    m19_p3.kind_texts[6] = String(SCHEMA_TEXT_SGD_JOIN_NAME_KIND6)
+    m19_p3.kind_texts[7] = String(SCHEMA_TEXT_SGD_JOIN_NAME_KIND7)
+    m19_p3.stage = SCHEMA_STAGE_CALL
+    m19_p3.value_stage = SCHEMA_STAGE_CALL
+    m19.params.append(m19_p3^)
+    # join.connect_timeout
+    var m19_p4 = SchemaParam("connect_timeout", SCHEMA_IGNORED)
+    m19_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 60.0, String(""))
+    m19_p4.kind_texts[5] = String(SCHEMA_TEXT_SGD_JOIN_CONNECT_TIMEOUT_KIND5)
+    m19_p4.kind_texts[6] = String(SCHEMA_TEXT_SGD_JOIN_CONNECT_TIMEOUT_KIND6)
+    m19_p4.kind_texts[7] = String(SCHEMA_TEXT_SGD_JOIN_CONNECT_TIMEOUT_KIND7)
+    m19_p4.stage = SCHEMA_STAGE_CALL
+    m19_p4.value_stage = SCHEMA_STAGE_CALL
+    m19.params.append(m19_p4^)
+    # join.timeout
+    var m19_p5 = SchemaParam("timeout", SCHEMA_IGNORED)
+    m19_p5.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 120.0, String(""))
+    m19_p5.kind_texts[5] = String(SCHEMA_TEXT_SGD_JOIN_TIMEOUT_KIND5)
+    m19_p5.kind_texts[6] = String(SCHEMA_TEXT_SGD_JOIN_TIMEOUT_KIND6)
+    m19_p5.kind_texts[7] = String(SCHEMA_TEXT_SGD_JOIN_TIMEOUT_KIND7)
+    m19_p5.stage = SCHEMA_STAGE_CALL
+    m19_p5.value_stage = SCHEMA_STAGE_CALL
+    m19.params.append(m19_p5^)
+    m19.out_names.append("self")
+    m19.out_dtypes.append(-1)
+    m19.out_ranks.append(0)
+    m19.out_blocks.append(-1)
+    m19.out_roles.append(0)
+    m19.admit = True
+    m19.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
+    m19.out_kinds.append(7)
+    m19.out_state_index.append(-1)
+    m19.out_state_family.append(-1)
+    m19.out_holds.append(0)
+    m19.out_hold_params.append("")
+    m19.out_when.append(-1)
+    m19.size_rule = -1
+    e.methods.append(m19^)
+    var m20 = SchemaMethod("leave", 4, 0, 256, 3, 0, 0)
+    m20.query = 33
+    m20.out_names.append("rounds")
+    m20.out_dtypes.append(3)
+    m20.out_ranks.append(0)
+    m20.out_blocks.append(-1)
+    m20.out_roles.append(0)
+    m20.admit = True
+    m20.out_kinds.append(4)
+    m20.out_state_index.append(-1)
+    m20.out_state_family.append(-1)
+    m20.out_holds.append(0)
+    m20.out_hold_params.append("")
+    m20.out_when.append(-1)
+    m20.size_rule = -1
+    e.methods.append(m20^)
     var a0 = SchemaAttribute("t", 0, 64, 0, 0, 3)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("lr", 0, 65, 0, 0, 1)
@@ -91379,6 +91910,133 @@ def _estimator_240() -> SchemaEstimator:
     m17.out_when.append(-1)
     m17.size_rule = -1
     e.methods.append(m17^)
+    var m18 = SchemaMethod("step_all_reduce", 4, 0, 256, 3, 0, 0)
+    m18.query = 31
+    m18.options = 0
+    # step_all_reduce.max_norm
+    var m18_p0 = SchemaParam("max_norm", SCHEMA_IGNORED)
+    m18_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m18_p0.kind_texts[5] = String(SCHEMA_TEXT_ADAM_STEP_ALL_REDUCE_MAX_NORM_KIND5)
+    m18_p0.kind_texts[6] = String(SCHEMA_TEXT_ADAM_STEP_ALL_REDUCE_MAX_NORM_KIND6)
+    m18_p0.kind_texts[7] = String(SCHEMA_TEXT_ADAM_STEP_ALL_REDUCE_MAX_NORM_KIND7)
+    m18_p0.stage = SCHEMA_STAGE_CALL
+    m18_p0.value_stage = SCHEMA_STAGE_CALL
+    m18.params.append(m18_p0^)
+    # step_all_reduce.world_size
+    var m18_p1 = SchemaParam("world_size", SCHEMA_IGNORED)
+    m18_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m18_p1.kind_texts[5] = String(SCHEMA_TEXT_ADAM_STEP_ALL_REDUCE_WORLD_SIZE_KIND5)
+    m18_p1.kind_texts[6] = String(SCHEMA_TEXT_ADAM_STEP_ALL_REDUCE_WORLD_SIZE_KIND6)
+    m18_p1.kind_texts[7] = String(SCHEMA_TEXT_ADAM_STEP_ALL_REDUCE_WORLD_SIZE_KIND7)
+    m18_p1.stage = SCHEMA_STAGE_CALL
+    m18_p1.value_stage = SCHEMA_STAGE_CALL
+    m18.params.append(m18_p1^)
+    m18.out_names.append("total_norm")
+    m18.out_dtypes.append(1)
+    m18.out_ranks.append(0)
+    m18.out_blocks.append(-1)
+    m18.out_roles.append(0)
+    m18.admit = True
+    m18.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
+    m18.arrays.append(SchemaArray("replica_grads", 0, 1, 0, 8, False, True))
+    m18.out_kinds.append(4)
+    m18.out_state_index.append(-1)
+    m18.out_state_family.append(-1)
+    m18.out_holds.append(0)
+    m18.out_hold_params.append("")
+    m18.out_when.append(-1)
+    m18.size_rule = -1
+    e.methods.append(m18^)
+    var m19 = SchemaMethod("join", 4, 0, 256, 3, 0, 0)
+    m19.query = 32
+    m19.options = 0
+    # join.address
+    var m19_p0 = SchemaParam("address", SCHEMA_IGNORED)
+    m19_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m19_p0.kind_texts[5] = String(SCHEMA_TEXT_ADAM_JOIN_ADDRESS_KIND5)
+    m19_p0.kind_texts[6] = String(SCHEMA_TEXT_ADAM_JOIN_ADDRESS_KIND6)
+    m19_p0.kind_texts[7] = String(SCHEMA_TEXT_ADAM_JOIN_ADDRESS_KIND7)
+    m19_p0.required = True
+    m19_p0.stage = SCHEMA_STAGE_CALL
+    m19_p0.value_stage = SCHEMA_STAGE_CALL
+    m19.params.append(m19_p0^)
+    # join.ranks
+    var m19_p1 = SchemaParam("ranks", SCHEMA_IGNORED)
+    m19_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m19_p1.kind_texts[6] = String(SCHEMA_TEXT_ADAM_JOIN_RANKS_KIND6)
+    m19_p1.kind_texts[7] = String(SCHEMA_TEXT_ADAM_JOIN_RANKS_KIND7)
+    m19_p1.required = True
+    m19_p1.stage = SCHEMA_STAGE_CALL
+    m19_p1.value_stage = SCHEMA_STAGE_CALL
+    m19.params.append(m19_p1^)
+    # join.world_size
+    var m19_p2 = SchemaParam("world_size", SCHEMA_IGNORED)
+    m19_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m19_p2.kind_texts[5] = String(SCHEMA_TEXT_ADAM_JOIN_WORLD_SIZE_KIND5)
+    m19_p2.kind_texts[6] = String(SCHEMA_TEXT_ADAM_JOIN_WORLD_SIZE_KIND6)
+    m19_p2.kind_texts[7] = String(SCHEMA_TEXT_ADAM_JOIN_WORLD_SIZE_KIND7)
+    m19_p2.required = True
+    m19_p2.stage = SCHEMA_STAGE_CALL
+    m19_p2.value_stage = SCHEMA_STAGE_CALL
+    m19.params.append(m19_p2^)
+    # join.name
+    var m19_p3 = SchemaParam("name", SCHEMA_IGNORED)
+    m19_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m19_p3.kind_texts[5] = String(SCHEMA_TEXT_ADAM_JOIN_NAME_KIND5)
+    m19_p3.kind_texts[6] = String(SCHEMA_TEXT_ADAM_JOIN_NAME_KIND6)
+    m19_p3.kind_texts[7] = String(SCHEMA_TEXT_ADAM_JOIN_NAME_KIND7)
+    m19_p3.stage = SCHEMA_STAGE_CALL
+    m19_p3.value_stage = SCHEMA_STAGE_CALL
+    m19.params.append(m19_p3^)
+    # join.connect_timeout
+    var m19_p4 = SchemaParam("connect_timeout", SCHEMA_IGNORED)
+    m19_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 60.0, String(""))
+    m19_p4.kind_texts[5] = String(SCHEMA_TEXT_ADAM_JOIN_CONNECT_TIMEOUT_KIND5)
+    m19_p4.kind_texts[6] = String(SCHEMA_TEXT_ADAM_JOIN_CONNECT_TIMEOUT_KIND6)
+    m19_p4.kind_texts[7] = String(SCHEMA_TEXT_ADAM_JOIN_CONNECT_TIMEOUT_KIND7)
+    m19_p4.stage = SCHEMA_STAGE_CALL
+    m19_p4.value_stage = SCHEMA_STAGE_CALL
+    m19.params.append(m19_p4^)
+    # join.timeout
+    var m19_p5 = SchemaParam("timeout", SCHEMA_IGNORED)
+    m19_p5.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 120.0, String(""))
+    m19_p5.kind_texts[5] = String(SCHEMA_TEXT_ADAM_JOIN_TIMEOUT_KIND5)
+    m19_p5.kind_texts[6] = String(SCHEMA_TEXT_ADAM_JOIN_TIMEOUT_KIND6)
+    m19_p5.kind_texts[7] = String(SCHEMA_TEXT_ADAM_JOIN_TIMEOUT_KIND7)
+    m19_p5.stage = SCHEMA_STAGE_CALL
+    m19_p5.value_stage = SCHEMA_STAGE_CALL
+    m19.params.append(m19_p5^)
+    m19.out_names.append("self")
+    m19.out_dtypes.append(-1)
+    m19.out_ranks.append(0)
+    m19.out_blocks.append(-1)
+    m19.out_roles.append(0)
+    m19.admit = True
+    m19.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
+    m19.out_kinds.append(7)
+    m19.out_state_index.append(-1)
+    m19.out_state_family.append(-1)
+    m19.out_holds.append(0)
+    m19.out_hold_params.append("")
+    m19.out_when.append(-1)
+    m19.size_rule = -1
+    e.methods.append(m19^)
+    var m20 = SchemaMethod("leave", 4, 0, 256, 3, 0, 0)
+    m20.query = 33
+    m20.out_names.append("rounds")
+    m20.out_dtypes.append(3)
+    m20.out_ranks.append(0)
+    m20.out_blocks.append(-1)
+    m20.out_roles.append(0)
+    m20.admit = True
+    m20.out_kinds.append(4)
+    m20.out_state_index.append(-1)
+    m20.out_state_family.append(-1)
+    m20.out_holds.append(0)
+    m20.out_hold_params.append("")
+    m20.out_when.append(-1)
+    m20.size_rule = -1
+    e.methods.append(m20^)
     var a0 = SchemaAttribute("t", 0, 64, 0, 0, 3)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("lr", 0, 65, 0, 0, 1)
@@ -92086,6 +92744,133 @@ def _estimator_241() -> SchemaEstimator:
     m17.out_when.append(-1)
     m17.size_rule = -1
     e.methods.append(m17^)
+    var m18 = SchemaMethod("step_all_reduce", 4, 0, 256, 3, 0, 0)
+    m18.query = 31
+    m18.options = 0
+    # step_all_reduce.max_norm
+    var m18_p0 = SchemaParam("max_norm", SCHEMA_IGNORED)
+    m18_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m18_p0.kind_texts[5] = String(SCHEMA_TEXT_ADAMW_STEP_ALL_REDUCE_MAX_NORM_KIND5)
+    m18_p0.kind_texts[6] = String(SCHEMA_TEXT_ADAMW_STEP_ALL_REDUCE_MAX_NORM_KIND6)
+    m18_p0.kind_texts[7] = String(SCHEMA_TEXT_ADAMW_STEP_ALL_REDUCE_MAX_NORM_KIND7)
+    m18_p0.stage = SCHEMA_STAGE_CALL
+    m18_p0.value_stage = SCHEMA_STAGE_CALL
+    m18.params.append(m18_p0^)
+    # step_all_reduce.world_size
+    var m18_p1 = SchemaParam("world_size", SCHEMA_IGNORED)
+    m18_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m18_p1.kind_texts[5] = String(SCHEMA_TEXT_ADAMW_STEP_ALL_REDUCE_WORLD_SIZE_KIND5)
+    m18_p1.kind_texts[6] = String(SCHEMA_TEXT_ADAMW_STEP_ALL_REDUCE_WORLD_SIZE_KIND6)
+    m18_p1.kind_texts[7] = String(SCHEMA_TEXT_ADAMW_STEP_ALL_REDUCE_WORLD_SIZE_KIND7)
+    m18_p1.stage = SCHEMA_STAGE_CALL
+    m18_p1.value_stage = SCHEMA_STAGE_CALL
+    m18.params.append(m18_p1^)
+    m18.out_names.append("total_norm")
+    m18.out_dtypes.append(1)
+    m18.out_ranks.append(0)
+    m18.out_blocks.append(-1)
+    m18.out_roles.append(0)
+    m18.admit = True
+    m18.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
+    m18.arrays.append(SchemaArray("replica_grads", 0, 1, 0, 8, False, True))
+    m18.out_kinds.append(4)
+    m18.out_state_index.append(-1)
+    m18.out_state_family.append(-1)
+    m18.out_holds.append(0)
+    m18.out_hold_params.append("")
+    m18.out_when.append(-1)
+    m18.size_rule = -1
+    e.methods.append(m18^)
+    var m19 = SchemaMethod("join", 4, 0, 256, 3, 0, 0)
+    m19.query = 32
+    m19.options = 0
+    # join.address
+    var m19_p0 = SchemaParam("address", SCHEMA_IGNORED)
+    m19_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m19_p0.kind_texts[5] = String(SCHEMA_TEXT_ADAMW_JOIN_ADDRESS_KIND5)
+    m19_p0.kind_texts[6] = String(SCHEMA_TEXT_ADAMW_JOIN_ADDRESS_KIND6)
+    m19_p0.kind_texts[7] = String(SCHEMA_TEXT_ADAMW_JOIN_ADDRESS_KIND7)
+    m19_p0.required = True
+    m19_p0.stage = SCHEMA_STAGE_CALL
+    m19_p0.value_stage = SCHEMA_STAGE_CALL
+    m19.params.append(m19_p0^)
+    # join.ranks
+    var m19_p1 = SchemaParam("ranks", SCHEMA_IGNORED)
+    m19_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m19_p1.kind_texts[6] = String(SCHEMA_TEXT_ADAMW_JOIN_RANKS_KIND6)
+    m19_p1.kind_texts[7] = String(SCHEMA_TEXT_ADAMW_JOIN_RANKS_KIND7)
+    m19_p1.required = True
+    m19_p1.stage = SCHEMA_STAGE_CALL
+    m19_p1.value_stage = SCHEMA_STAGE_CALL
+    m19.params.append(m19_p1^)
+    # join.world_size
+    var m19_p2 = SchemaParam("world_size", SCHEMA_IGNORED)
+    m19_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m19_p2.kind_texts[5] = String(SCHEMA_TEXT_ADAMW_JOIN_WORLD_SIZE_KIND5)
+    m19_p2.kind_texts[6] = String(SCHEMA_TEXT_ADAMW_JOIN_WORLD_SIZE_KIND6)
+    m19_p2.kind_texts[7] = String(SCHEMA_TEXT_ADAMW_JOIN_WORLD_SIZE_KIND7)
+    m19_p2.required = True
+    m19_p2.stage = SCHEMA_STAGE_CALL
+    m19_p2.value_stage = SCHEMA_STAGE_CALL
+    m19.params.append(m19_p2^)
+    # join.name
+    var m19_p3 = SchemaParam("name", SCHEMA_IGNORED)
+    m19_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m19_p3.kind_texts[5] = String(SCHEMA_TEXT_ADAMW_JOIN_NAME_KIND5)
+    m19_p3.kind_texts[6] = String(SCHEMA_TEXT_ADAMW_JOIN_NAME_KIND6)
+    m19_p3.kind_texts[7] = String(SCHEMA_TEXT_ADAMW_JOIN_NAME_KIND7)
+    m19_p3.stage = SCHEMA_STAGE_CALL
+    m19_p3.value_stage = SCHEMA_STAGE_CALL
+    m19.params.append(m19_p3^)
+    # join.connect_timeout
+    var m19_p4 = SchemaParam("connect_timeout", SCHEMA_IGNORED)
+    m19_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 60.0, String(""))
+    m19_p4.kind_texts[5] = String(SCHEMA_TEXT_ADAMW_JOIN_CONNECT_TIMEOUT_KIND5)
+    m19_p4.kind_texts[6] = String(SCHEMA_TEXT_ADAMW_JOIN_CONNECT_TIMEOUT_KIND6)
+    m19_p4.kind_texts[7] = String(SCHEMA_TEXT_ADAMW_JOIN_CONNECT_TIMEOUT_KIND7)
+    m19_p4.stage = SCHEMA_STAGE_CALL
+    m19_p4.value_stage = SCHEMA_STAGE_CALL
+    m19.params.append(m19_p4^)
+    # join.timeout
+    var m19_p5 = SchemaParam("timeout", SCHEMA_IGNORED)
+    m19_p5.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 120.0, String(""))
+    m19_p5.kind_texts[5] = String(SCHEMA_TEXT_ADAMW_JOIN_TIMEOUT_KIND5)
+    m19_p5.kind_texts[6] = String(SCHEMA_TEXT_ADAMW_JOIN_TIMEOUT_KIND6)
+    m19_p5.kind_texts[7] = String(SCHEMA_TEXT_ADAMW_JOIN_TIMEOUT_KIND7)
+    m19_p5.stage = SCHEMA_STAGE_CALL
+    m19_p5.value_stage = SCHEMA_STAGE_CALL
+    m19.params.append(m19_p5^)
+    m19.out_names.append("self")
+    m19.out_dtypes.append(-1)
+    m19.out_ranks.append(0)
+    m19.out_blocks.append(-1)
+    m19.out_roles.append(0)
+    m19.admit = True
+    m19.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
+    m19.out_kinds.append(7)
+    m19.out_state_index.append(-1)
+    m19.out_state_family.append(-1)
+    m19.out_holds.append(0)
+    m19.out_hold_params.append("")
+    m19.out_when.append(-1)
+    m19.size_rule = -1
+    e.methods.append(m19^)
+    var m20 = SchemaMethod("leave", 4, 0, 256, 3, 0, 0)
+    m20.query = 33
+    m20.out_names.append("rounds")
+    m20.out_dtypes.append(3)
+    m20.out_ranks.append(0)
+    m20.out_blocks.append(-1)
+    m20.out_roles.append(0)
+    m20.admit = True
+    m20.out_kinds.append(4)
+    m20.out_state_index.append(-1)
+    m20.out_state_family.append(-1)
+    m20.out_holds.append(0)
+    m20.out_hold_params.append("")
+    m20.out_when.append(-1)
+    m20.size_rule = -1
+    e.methods.append(m20^)
     var a0 = SchemaAttribute("t", 0, 64, 0, 0, 3)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("lr", 0, 65, 0, 0, 1)
@@ -92455,6 +93240,133 @@ def _estimator_242() -> SchemaEstimator:
     m7.out_when.append(-1)
     m7.size_rule = -1
     e.methods.append(m7^)
+    var m8 = SchemaMethod("step_all_reduce", 4, 0, 256, 3, 0, 0)
+    m8.query = 31
+    m8.options = 0
+    # step_all_reduce.max_norm
+    var m8_p0 = SchemaParam("max_norm", SCHEMA_IGNORED)
+    m8_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m8_p0.kind_texts[5] = String(SCHEMA_TEXT_RMSPROP_STEP_ALL_REDUCE_MAX_NORM_KIND5)
+    m8_p0.kind_texts[6] = String(SCHEMA_TEXT_RMSPROP_STEP_ALL_REDUCE_MAX_NORM_KIND6)
+    m8_p0.kind_texts[7] = String(SCHEMA_TEXT_RMSPROP_STEP_ALL_REDUCE_MAX_NORM_KIND7)
+    m8_p0.stage = SCHEMA_STAGE_CALL
+    m8_p0.value_stage = SCHEMA_STAGE_CALL
+    m8.params.append(m8_p0^)
+    # step_all_reduce.world_size
+    var m8_p1 = SchemaParam("world_size", SCHEMA_IGNORED)
+    m8_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m8_p1.kind_texts[5] = String(SCHEMA_TEXT_RMSPROP_STEP_ALL_REDUCE_WORLD_SIZE_KIND5)
+    m8_p1.kind_texts[6] = String(SCHEMA_TEXT_RMSPROP_STEP_ALL_REDUCE_WORLD_SIZE_KIND6)
+    m8_p1.kind_texts[7] = String(SCHEMA_TEXT_RMSPROP_STEP_ALL_REDUCE_WORLD_SIZE_KIND7)
+    m8_p1.stage = SCHEMA_STAGE_CALL
+    m8_p1.value_stage = SCHEMA_STAGE_CALL
+    m8.params.append(m8_p1^)
+    m8.out_names.append("self")
+    m8.out_dtypes.append(-1)
+    m8.out_ranks.append(0)
+    m8.out_blocks.append(-1)
+    m8.out_roles.append(0)
+    m8.admit = True
+    m8.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
+    m8.arrays.append(SchemaArray("replica_grads", 0, 1, 0, 8, False, True))
+    m8.out_kinds.append(7)
+    m8.out_state_index.append(-1)
+    m8.out_state_family.append(-1)
+    m8.out_holds.append(0)
+    m8.out_hold_params.append("")
+    m8.out_when.append(-1)
+    m8.size_rule = -1
+    e.methods.append(m8^)
+    var m9 = SchemaMethod("join", 4, 0, 256, 3, 0, 0)
+    m9.query = 32
+    m9.options = 0
+    # join.address
+    var m9_p0 = SchemaParam("address", SCHEMA_IGNORED)
+    m9_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p0.kind_texts[5] = String(SCHEMA_TEXT_RMSPROP_JOIN_ADDRESS_KIND5)
+    m9_p0.kind_texts[6] = String(SCHEMA_TEXT_RMSPROP_JOIN_ADDRESS_KIND6)
+    m9_p0.kind_texts[7] = String(SCHEMA_TEXT_RMSPROP_JOIN_ADDRESS_KIND7)
+    m9_p0.required = True
+    m9_p0.stage = SCHEMA_STAGE_CALL
+    m9_p0.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p0^)
+    # join.ranks
+    var m9_p1 = SchemaParam("ranks", SCHEMA_IGNORED)
+    m9_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p1.kind_texts[6] = String(SCHEMA_TEXT_RMSPROP_JOIN_RANKS_KIND6)
+    m9_p1.kind_texts[7] = String(SCHEMA_TEXT_RMSPROP_JOIN_RANKS_KIND7)
+    m9_p1.required = True
+    m9_p1.stage = SCHEMA_STAGE_CALL
+    m9_p1.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p1^)
+    # join.world_size
+    var m9_p2 = SchemaParam("world_size", SCHEMA_IGNORED)
+    m9_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p2.kind_texts[5] = String(SCHEMA_TEXT_RMSPROP_JOIN_WORLD_SIZE_KIND5)
+    m9_p2.kind_texts[6] = String(SCHEMA_TEXT_RMSPROP_JOIN_WORLD_SIZE_KIND6)
+    m9_p2.kind_texts[7] = String(SCHEMA_TEXT_RMSPROP_JOIN_WORLD_SIZE_KIND7)
+    m9_p2.required = True
+    m9_p2.stage = SCHEMA_STAGE_CALL
+    m9_p2.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p2^)
+    # join.name
+    var m9_p3 = SchemaParam("name", SCHEMA_IGNORED)
+    m9_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p3.kind_texts[5] = String(SCHEMA_TEXT_RMSPROP_JOIN_NAME_KIND5)
+    m9_p3.kind_texts[6] = String(SCHEMA_TEXT_RMSPROP_JOIN_NAME_KIND6)
+    m9_p3.kind_texts[7] = String(SCHEMA_TEXT_RMSPROP_JOIN_NAME_KIND7)
+    m9_p3.stage = SCHEMA_STAGE_CALL
+    m9_p3.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p3^)
+    # join.connect_timeout
+    var m9_p4 = SchemaParam("connect_timeout", SCHEMA_IGNORED)
+    m9_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 60.0, String(""))
+    m9_p4.kind_texts[5] = String(SCHEMA_TEXT_RMSPROP_JOIN_CONNECT_TIMEOUT_KIND5)
+    m9_p4.kind_texts[6] = String(SCHEMA_TEXT_RMSPROP_JOIN_CONNECT_TIMEOUT_KIND6)
+    m9_p4.kind_texts[7] = String(SCHEMA_TEXT_RMSPROP_JOIN_CONNECT_TIMEOUT_KIND7)
+    m9_p4.stage = SCHEMA_STAGE_CALL
+    m9_p4.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p4^)
+    # join.timeout
+    var m9_p5 = SchemaParam("timeout", SCHEMA_IGNORED)
+    m9_p5.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 120.0, String(""))
+    m9_p5.kind_texts[5] = String(SCHEMA_TEXT_RMSPROP_JOIN_TIMEOUT_KIND5)
+    m9_p5.kind_texts[6] = String(SCHEMA_TEXT_RMSPROP_JOIN_TIMEOUT_KIND6)
+    m9_p5.kind_texts[7] = String(SCHEMA_TEXT_RMSPROP_JOIN_TIMEOUT_KIND7)
+    m9_p5.stage = SCHEMA_STAGE_CALL
+    m9_p5.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p5^)
+    m9.out_names.append("self")
+    m9.out_dtypes.append(-1)
+    m9.out_ranks.append(0)
+    m9.out_blocks.append(-1)
+    m9.out_roles.append(0)
+    m9.admit = True
+    m9.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
+    m9.out_kinds.append(7)
+    m9.out_state_index.append(-1)
+    m9.out_state_family.append(-1)
+    m9.out_holds.append(0)
+    m9.out_hold_params.append("")
+    m9.out_when.append(-1)
+    m9.size_rule = -1
+    e.methods.append(m9^)
+    var m10 = SchemaMethod("leave", 4, 0, 256, 3, 0, 0)
+    m10.query = 33
+    m10.out_names.append("rounds")
+    m10.out_dtypes.append(3)
+    m10.out_ranks.append(0)
+    m10.out_blocks.append(-1)
+    m10.out_roles.append(0)
+    m10.admit = True
+    m10.out_kinds.append(4)
+    m10.out_state_index.append(-1)
+    m10.out_state_family.append(-1)
+    m10.out_holds.append(0)
+    m10.out_hold_params.append("")
+    m10.out_when.append(-1)
+    m10.size_rule = -1
+    e.methods.append(m10^)
     var a0 = SchemaAttribute("t", 0, 64, 0, 0, 3)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("lr", 0, 65, 0, 0, 1)
@@ -92780,6 +93692,133 @@ def _estimator_243() -> SchemaEstimator:
     m7.out_when.append(-1)
     m7.size_rule = -1
     e.methods.append(m7^)
+    var m8 = SchemaMethod("step_all_reduce", 4, 0, 256, 3, 0, 0)
+    m8.query = 31
+    m8.options = 0
+    # step_all_reduce.max_norm
+    var m8_p0 = SchemaParam("max_norm", SCHEMA_IGNORED)
+    m8_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m8_p0.kind_texts[5] = String(SCHEMA_TEXT_ADAGRAD_STEP_ALL_REDUCE_MAX_NORM_KIND5)
+    m8_p0.kind_texts[6] = String(SCHEMA_TEXT_ADAGRAD_STEP_ALL_REDUCE_MAX_NORM_KIND6)
+    m8_p0.kind_texts[7] = String(SCHEMA_TEXT_ADAGRAD_STEP_ALL_REDUCE_MAX_NORM_KIND7)
+    m8_p0.stage = SCHEMA_STAGE_CALL
+    m8_p0.value_stage = SCHEMA_STAGE_CALL
+    m8.params.append(m8_p0^)
+    # step_all_reduce.world_size
+    var m8_p1 = SchemaParam("world_size", SCHEMA_IGNORED)
+    m8_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m8_p1.kind_texts[5] = String(SCHEMA_TEXT_ADAGRAD_STEP_ALL_REDUCE_WORLD_SIZE_KIND5)
+    m8_p1.kind_texts[6] = String(SCHEMA_TEXT_ADAGRAD_STEP_ALL_REDUCE_WORLD_SIZE_KIND6)
+    m8_p1.kind_texts[7] = String(SCHEMA_TEXT_ADAGRAD_STEP_ALL_REDUCE_WORLD_SIZE_KIND7)
+    m8_p1.stage = SCHEMA_STAGE_CALL
+    m8_p1.value_stage = SCHEMA_STAGE_CALL
+    m8.params.append(m8_p1^)
+    m8.out_names.append("self")
+    m8.out_dtypes.append(-1)
+    m8.out_ranks.append(0)
+    m8.out_blocks.append(-1)
+    m8.out_roles.append(0)
+    m8.admit = True
+    m8.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
+    m8.arrays.append(SchemaArray("replica_grads", 0, 1, 0, 8, False, True))
+    m8.out_kinds.append(7)
+    m8.out_state_index.append(-1)
+    m8.out_state_family.append(-1)
+    m8.out_holds.append(0)
+    m8.out_hold_params.append("")
+    m8.out_when.append(-1)
+    m8.size_rule = -1
+    e.methods.append(m8^)
+    var m9 = SchemaMethod("join", 4, 0, 256, 3, 0, 0)
+    m9.query = 32
+    m9.options = 0
+    # join.address
+    var m9_p0 = SchemaParam("address", SCHEMA_IGNORED)
+    m9_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p0.kind_texts[5] = String(SCHEMA_TEXT_ADAGRAD_JOIN_ADDRESS_KIND5)
+    m9_p0.kind_texts[6] = String(SCHEMA_TEXT_ADAGRAD_JOIN_ADDRESS_KIND6)
+    m9_p0.kind_texts[7] = String(SCHEMA_TEXT_ADAGRAD_JOIN_ADDRESS_KIND7)
+    m9_p0.required = True
+    m9_p0.stage = SCHEMA_STAGE_CALL
+    m9_p0.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p0^)
+    # join.ranks
+    var m9_p1 = SchemaParam("ranks", SCHEMA_IGNORED)
+    m9_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p1.kind_texts[6] = String(SCHEMA_TEXT_ADAGRAD_JOIN_RANKS_KIND6)
+    m9_p1.kind_texts[7] = String(SCHEMA_TEXT_ADAGRAD_JOIN_RANKS_KIND7)
+    m9_p1.required = True
+    m9_p1.stage = SCHEMA_STAGE_CALL
+    m9_p1.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p1^)
+    # join.world_size
+    var m9_p2 = SchemaParam("world_size", SCHEMA_IGNORED)
+    m9_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p2.kind_texts[5] = String(SCHEMA_TEXT_ADAGRAD_JOIN_WORLD_SIZE_KIND5)
+    m9_p2.kind_texts[6] = String(SCHEMA_TEXT_ADAGRAD_JOIN_WORLD_SIZE_KIND6)
+    m9_p2.kind_texts[7] = String(SCHEMA_TEXT_ADAGRAD_JOIN_WORLD_SIZE_KIND7)
+    m9_p2.required = True
+    m9_p2.stage = SCHEMA_STAGE_CALL
+    m9_p2.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p2^)
+    # join.name
+    var m9_p3 = SchemaParam("name", SCHEMA_IGNORED)
+    m9_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p3.kind_texts[5] = String(SCHEMA_TEXT_ADAGRAD_JOIN_NAME_KIND5)
+    m9_p3.kind_texts[6] = String(SCHEMA_TEXT_ADAGRAD_JOIN_NAME_KIND6)
+    m9_p3.kind_texts[7] = String(SCHEMA_TEXT_ADAGRAD_JOIN_NAME_KIND7)
+    m9_p3.stage = SCHEMA_STAGE_CALL
+    m9_p3.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p3^)
+    # join.connect_timeout
+    var m9_p4 = SchemaParam("connect_timeout", SCHEMA_IGNORED)
+    m9_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 60.0, String(""))
+    m9_p4.kind_texts[5] = String(SCHEMA_TEXT_ADAGRAD_JOIN_CONNECT_TIMEOUT_KIND5)
+    m9_p4.kind_texts[6] = String(SCHEMA_TEXT_ADAGRAD_JOIN_CONNECT_TIMEOUT_KIND6)
+    m9_p4.kind_texts[7] = String(SCHEMA_TEXT_ADAGRAD_JOIN_CONNECT_TIMEOUT_KIND7)
+    m9_p4.stage = SCHEMA_STAGE_CALL
+    m9_p4.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p4^)
+    # join.timeout
+    var m9_p5 = SchemaParam("timeout", SCHEMA_IGNORED)
+    m9_p5.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 120.0, String(""))
+    m9_p5.kind_texts[5] = String(SCHEMA_TEXT_ADAGRAD_JOIN_TIMEOUT_KIND5)
+    m9_p5.kind_texts[6] = String(SCHEMA_TEXT_ADAGRAD_JOIN_TIMEOUT_KIND6)
+    m9_p5.kind_texts[7] = String(SCHEMA_TEXT_ADAGRAD_JOIN_TIMEOUT_KIND7)
+    m9_p5.stage = SCHEMA_STAGE_CALL
+    m9_p5.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p5^)
+    m9.out_names.append("self")
+    m9.out_dtypes.append(-1)
+    m9.out_ranks.append(0)
+    m9.out_blocks.append(-1)
+    m9.out_roles.append(0)
+    m9.admit = True
+    m9.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
+    m9.out_kinds.append(7)
+    m9.out_state_index.append(-1)
+    m9.out_state_family.append(-1)
+    m9.out_holds.append(0)
+    m9.out_hold_params.append("")
+    m9.out_when.append(-1)
+    m9.size_rule = -1
+    e.methods.append(m9^)
+    var m10 = SchemaMethod("leave", 4, 0, 256, 3, 0, 0)
+    m10.query = 33
+    m10.out_names.append("rounds")
+    m10.out_dtypes.append(3)
+    m10.out_ranks.append(0)
+    m10.out_blocks.append(-1)
+    m10.out_roles.append(0)
+    m10.admit = True
+    m10.out_kinds.append(4)
+    m10.out_state_index.append(-1)
+    m10.out_state_family.append(-1)
+    m10.out_holds.append(0)
+    m10.out_hold_params.append("")
+    m10.out_when.append(-1)
+    m10.size_rule = -1
+    e.methods.append(m10^)
     var a0 = SchemaAttribute("t", 0, 64, 0, 0, 3)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("lr", 0, 65, 0, 0, 1)
@@ -93082,6 +94121,133 @@ def _estimator_244() -> SchemaEstimator:
     m7.out_when.append(-1)
     m7.size_rule = -1
     e.methods.append(m7^)
+    var m8 = SchemaMethod("step_all_reduce", 4, 0, 256, 3, 0, 0)
+    m8.query = 31
+    m8.options = 0
+    # step_all_reduce.max_norm
+    var m8_p0 = SchemaParam("max_norm", SCHEMA_IGNORED)
+    m8_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m8_p0.kind_texts[5] = String(SCHEMA_TEXT_LION_STEP_ALL_REDUCE_MAX_NORM_KIND5)
+    m8_p0.kind_texts[6] = String(SCHEMA_TEXT_LION_STEP_ALL_REDUCE_MAX_NORM_KIND6)
+    m8_p0.kind_texts[7] = String(SCHEMA_TEXT_LION_STEP_ALL_REDUCE_MAX_NORM_KIND7)
+    m8_p0.stage = SCHEMA_STAGE_CALL
+    m8_p0.value_stage = SCHEMA_STAGE_CALL
+    m8.params.append(m8_p0^)
+    # step_all_reduce.world_size
+    var m8_p1 = SchemaParam("world_size", SCHEMA_IGNORED)
+    m8_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m8_p1.kind_texts[5] = String(SCHEMA_TEXT_LION_STEP_ALL_REDUCE_WORLD_SIZE_KIND5)
+    m8_p1.kind_texts[6] = String(SCHEMA_TEXT_LION_STEP_ALL_REDUCE_WORLD_SIZE_KIND6)
+    m8_p1.kind_texts[7] = String(SCHEMA_TEXT_LION_STEP_ALL_REDUCE_WORLD_SIZE_KIND7)
+    m8_p1.stage = SCHEMA_STAGE_CALL
+    m8_p1.value_stage = SCHEMA_STAGE_CALL
+    m8.params.append(m8_p1^)
+    m8.out_names.append("self")
+    m8.out_dtypes.append(-1)
+    m8.out_ranks.append(0)
+    m8.out_blocks.append(-1)
+    m8.out_roles.append(0)
+    m8.admit = True
+    m8.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
+    m8.arrays.append(SchemaArray("replica_grads", 0, 1, 0, 8, False, True))
+    m8.out_kinds.append(7)
+    m8.out_state_index.append(-1)
+    m8.out_state_family.append(-1)
+    m8.out_holds.append(0)
+    m8.out_hold_params.append("")
+    m8.out_when.append(-1)
+    m8.size_rule = -1
+    e.methods.append(m8^)
+    var m9 = SchemaMethod("join", 4, 0, 256, 3, 0, 0)
+    m9.query = 32
+    m9.options = 0
+    # join.address
+    var m9_p0 = SchemaParam("address", SCHEMA_IGNORED)
+    m9_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p0.kind_texts[5] = String(SCHEMA_TEXT_LION_JOIN_ADDRESS_KIND5)
+    m9_p0.kind_texts[6] = String(SCHEMA_TEXT_LION_JOIN_ADDRESS_KIND6)
+    m9_p0.kind_texts[7] = String(SCHEMA_TEXT_LION_JOIN_ADDRESS_KIND7)
+    m9_p0.required = True
+    m9_p0.stage = SCHEMA_STAGE_CALL
+    m9_p0.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p0^)
+    # join.ranks
+    var m9_p1 = SchemaParam("ranks", SCHEMA_IGNORED)
+    m9_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p1.kind_texts[6] = String(SCHEMA_TEXT_LION_JOIN_RANKS_KIND6)
+    m9_p1.kind_texts[7] = String(SCHEMA_TEXT_LION_JOIN_RANKS_KIND7)
+    m9_p1.required = True
+    m9_p1.stage = SCHEMA_STAGE_CALL
+    m9_p1.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p1^)
+    # join.world_size
+    var m9_p2 = SchemaParam("world_size", SCHEMA_IGNORED)
+    m9_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p2.kind_texts[5] = String(SCHEMA_TEXT_LION_JOIN_WORLD_SIZE_KIND5)
+    m9_p2.kind_texts[6] = String(SCHEMA_TEXT_LION_JOIN_WORLD_SIZE_KIND6)
+    m9_p2.kind_texts[7] = String(SCHEMA_TEXT_LION_JOIN_WORLD_SIZE_KIND7)
+    m9_p2.required = True
+    m9_p2.stage = SCHEMA_STAGE_CALL
+    m9_p2.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p2^)
+    # join.name
+    var m9_p3 = SchemaParam("name", SCHEMA_IGNORED)
+    m9_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p3.kind_texts[5] = String(SCHEMA_TEXT_LION_JOIN_NAME_KIND5)
+    m9_p3.kind_texts[6] = String(SCHEMA_TEXT_LION_JOIN_NAME_KIND6)
+    m9_p3.kind_texts[7] = String(SCHEMA_TEXT_LION_JOIN_NAME_KIND7)
+    m9_p3.stage = SCHEMA_STAGE_CALL
+    m9_p3.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p3^)
+    # join.connect_timeout
+    var m9_p4 = SchemaParam("connect_timeout", SCHEMA_IGNORED)
+    m9_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 60.0, String(""))
+    m9_p4.kind_texts[5] = String(SCHEMA_TEXT_LION_JOIN_CONNECT_TIMEOUT_KIND5)
+    m9_p4.kind_texts[6] = String(SCHEMA_TEXT_LION_JOIN_CONNECT_TIMEOUT_KIND6)
+    m9_p4.kind_texts[7] = String(SCHEMA_TEXT_LION_JOIN_CONNECT_TIMEOUT_KIND7)
+    m9_p4.stage = SCHEMA_STAGE_CALL
+    m9_p4.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p4^)
+    # join.timeout
+    var m9_p5 = SchemaParam("timeout", SCHEMA_IGNORED)
+    m9_p5.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 120.0, String(""))
+    m9_p5.kind_texts[5] = String(SCHEMA_TEXT_LION_JOIN_TIMEOUT_KIND5)
+    m9_p5.kind_texts[6] = String(SCHEMA_TEXT_LION_JOIN_TIMEOUT_KIND6)
+    m9_p5.kind_texts[7] = String(SCHEMA_TEXT_LION_JOIN_TIMEOUT_KIND7)
+    m9_p5.stage = SCHEMA_STAGE_CALL
+    m9_p5.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p5^)
+    m9.out_names.append("self")
+    m9.out_dtypes.append(-1)
+    m9.out_ranks.append(0)
+    m9.out_blocks.append(-1)
+    m9.out_roles.append(0)
+    m9.admit = True
+    m9.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
+    m9.out_kinds.append(7)
+    m9.out_state_index.append(-1)
+    m9.out_state_family.append(-1)
+    m9.out_holds.append(0)
+    m9.out_hold_params.append("")
+    m9.out_when.append(-1)
+    m9.size_rule = -1
+    e.methods.append(m9^)
+    var m10 = SchemaMethod("leave", 4, 0, 256, 3, 0, 0)
+    m10.query = 33
+    m10.out_names.append("rounds")
+    m10.out_dtypes.append(3)
+    m10.out_ranks.append(0)
+    m10.out_blocks.append(-1)
+    m10.out_roles.append(0)
+    m10.admit = True
+    m10.out_kinds.append(4)
+    m10.out_state_index.append(-1)
+    m10.out_state_family.append(-1)
+    m10.out_holds.append(0)
+    m10.out_hold_params.append("")
+    m10.out_when.append(-1)
+    m10.size_rule = -1
+    e.methods.append(m10^)
     var a0 = SchemaAttribute("t", 0, 64, 0, 0, 3)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("lr", 0, 65, 0, 0, 1)
@@ -93373,6 +94539,133 @@ def _estimator_245() -> SchemaEstimator:
     m6.out_when.append(-1)
     m6.size_rule = -1
     e.methods.append(m6^)
+    var m7 = SchemaMethod("step_all_reduce", 4, 0, 256, 3, 0, 0)
+    m7.query = 31
+    m7.options = 0
+    # step_all_reduce.max_norm
+    var m7_p0 = SchemaParam("max_norm", SCHEMA_IGNORED)
+    m7_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m7_p0.kind_texts[5] = String(SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_MAX_NORM_KIND5)
+    m7_p0.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_MAX_NORM_KIND6)
+    m7_p0.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_MAX_NORM_KIND7)
+    m7_p0.stage = SCHEMA_STAGE_CALL
+    m7_p0.value_stage = SCHEMA_STAGE_CALL
+    m7.params.append(m7_p0^)
+    # step_all_reduce.world_size
+    var m7_p1 = SchemaParam("world_size", SCHEMA_IGNORED)
+    m7_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m7_p1.kind_texts[5] = String(SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_WORLD_SIZE_KIND5)
+    m7_p1.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_WORLD_SIZE_KIND6)
+    m7_p1.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_WORLD_SIZE_KIND7)
+    m7_p1.stage = SCHEMA_STAGE_CALL
+    m7_p1.value_stage = SCHEMA_STAGE_CALL
+    m7.params.append(m7_p1^)
+    m7.out_names.append("self")
+    m7.out_dtypes.append(-1)
+    m7.out_ranks.append(0)
+    m7.out_blocks.append(-1)
+    m7.out_roles.append(0)
+    m7.admit = True
+    m7.arrays.append(SchemaArray("params", 2, 1, 1, 2, False, True))
+    m7.arrays.append(SchemaArray("replica_grads", 0, 1, 1, 2, False, True))
+    m7.out_kinds.append(7)
+    m7.out_state_index.append(-1)
+    m7.out_state_family.append(-1)
+    m7.out_holds.append(0)
+    m7.out_hold_params.append("")
+    m7.out_when.append(-1)
+    m7.size_rule = -1
+    e.methods.append(m7^)
+    var m8 = SchemaMethod("join", 4, 0, 256, 3, 0, 0)
+    m8.query = 32
+    m8.options = 0
+    # join.address
+    var m8_p0 = SchemaParam("address", SCHEMA_IGNORED)
+    m8_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m8_p0.kind_texts[5] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_ADDRESS_KIND5)
+    m8_p0.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_ADDRESS_KIND6)
+    m8_p0.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_ADDRESS_KIND7)
+    m8_p0.required = True
+    m8_p0.stage = SCHEMA_STAGE_CALL
+    m8_p0.value_stage = SCHEMA_STAGE_CALL
+    m8.params.append(m8_p0^)
+    # join.ranks
+    var m8_p1 = SchemaParam("ranks", SCHEMA_IGNORED)
+    m8_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m8_p1.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_RANKS_KIND6)
+    m8_p1.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_RANKS_KIND7)
+    m8_p1.required = True
+    m8_p1.stage = SCHEMA_STAGE_CALL
+    m8_p1.value_stage = SCHEMA_STAGE_CALL
+    m8.params.append(m8_p1^)
+    # join.world_size
+    var m8_p2 = SchemaParam("world_size", SCHEMA_IGNORED)
+    m8_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m8_p2.kind_texts[5] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_WORLD_SIZE_KIND5)
+    m8_p2.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_WORLD_SIZE_KIND6)
+    m8_p2.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_WORLD_SIZE_KIND7)
+    m8_p2.required = True
+    m8_p2.stage = SCHEMA_STAGE_CALL
+    m8_p2.value_stage = SCHEMA_STAGE_CALL
+    m8.params.append(m8_p2^)
+    # join.name
+    var m8_p3 = SchemaParam("name", SCHEMA_IGNORED)
+    m8_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m8_p3.kind_texts[5] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_NAME_KIND5)
+    m8_p3.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_NAME_KIND6)
+    m8_p3.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_NAME_KIND7)
+    m8_p3.stage = SCHEMA_STAGE_CALL
+    m8_p3.value_stage = SCHEMA_STAGE_CALL
+    m8.params.append(m8_p3^)
+    # join.connect_timeout
+    var m8_p4 = SchemaParam("connect_timeout", SCHEMA_IGNORED)
+    m8_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 60.0, String(""))
+    m8_p4.kind_texts[5] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_CONNECT_TIMEOUT_KIND5)
+    m8_p4.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_CONNECT_TIMEOUT_KIND6)
+    m8_p4.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_CONNECT_TIMEOUT_KIND7)
+    m8_p4.stage = SCHEMA_STAGE_CALL
+    m8_p4.value_stage = SCHEMA_STAGE_CALL
+    m8.params.append(m8_p4^)
+    # join.timeout
+    var m8_p5 = SchemaParam("timeout", SCHEMA_IGNORED)
+    m8_p5.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 120.0, String(""))
+    m8_p5.kind_texts[5] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_TIMEOUT_KIND5)
+    m8_p5.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_TIMEOUT_KIND6)
+    m8_p5.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_TIMEOUT_KIND7)
+    m8_p5.stage = SCHEMA_STAGE_CALL
+    m8_p5.value_stage = SCHEMA_STAGE_CALL
+    m8.params.append(m8_p5^)
+    m8.out_names.append("self")
+    m8.out_dtypes.append(-1)
+    m8.out_ranks.append(0)
+    m8.out_blocks.append(-1)
+    m8.out_roles.append(0)
+    m8.admit = True
+    m8.arrays.append(SchemaArray("params", 2, 1, 1, 2, False, True))
+    m8.out_kinds.append(7)
+    m8.out_state_index.append(-1)
+    m8.out_state_family.append(-1)
+    m8.out_holds.append(0)
+    m8.out_hold_params.append("")
+    m8.out_when.append(-1)
+    m8.size_rule = -1
+    e.methods.append(m8^)
+    var m9 = SchemaMethod("leave", 4, 0, 256, 3, 0, 0)
+    m9.query = 33
+    m9.out_names.append("rounds")
+    m9.out_dtypes.append(3)
+    m9.out_ranks.append(0)
+    m9.out_blocks.append(-1)
+    m9.out_roles.append(0)
+    m9.admit = True
+    m9.out_kinds.append(4)
+    m9.out_state_index.append(-1)
+    m9.out_state_family.append(-1)
+    m9.out_holds.append(0)
+    m9.out_hold_params.append("")
+    m9.out_when.append(-1)
+    m9.size_rule = -1
+    e.methods.append(m9^)
     var a0 = SchemaAttribute("t", 0, 64, 0, 0, 3)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("lr", 0, 65, 0, 0, 1)
@@ -93768,6 +95061,133 @@ def _estimator_246() -> SchemaEstimator:
     m8.out_when.append(-1)
     m8.size_rule = -1
     e.methods.append(m8^)
+    var m9 = SchemaMethod("step_all_reduce", 4, 0, 256, 3, 0, 0)
+    m9.query = 31
+    m9.options = 0
+    # step_all_reduce.max_norm
+    var m9_p0 = SchemaParam("max_norm", SCHEMA_IGNORED)
+    m9_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p0.kind_texts[5] = String(SCHEMA_TEXT_LAMB_STEP_ALL_REDUCE_MAX_NORM_KIND5)
+    m9_p0.kind_texts[6] = String(SCHEMA_TEXT_LAMB_STEP_ALL_REDUCE_MAX_NORM_KIND6)
+    m9_p0.kind_texts[7] = String(SCHEMA_TEXT_LAMB_STEP_ALL_REDUCE_MAX_NORM_KIND7)
+    m9_p0.stage = SCHEMA_STAGE_CALL
+    m9_p0.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p0^)
+    # step_all_reduce.world_size
+    var m9_p1 = SchemaParam("world_size", SCHEMA_IGNORED)
+    m9_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p1.kind_texts[5] = String(SCHEMA_TEXT_LAMB_STEP_ALL_REDUCE_WORLD_SIZE_KIND5)
+    m9_p1.kind_texts[6] = String(SCHEMA_TEXT_LAMB_STEP_ALL_REDUCE_WORLD_SIZE_KIND6)
+    m9_p1.kind_texts[7] = String(SCHEMA_TEXT_LAMB_STEP_ALL_REDUCE_WORLD_SIZE_KIND7)
+    m9_p1.stage = SCHEMA_STAGE_CALL
+    m9_p1.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p1^)
+    m9.out_names.append("self")
+    m9.out_dtypes.append(-1)
+    m9.out_ranks.append(0)
+    m9.out_blocks.append(-1)
+    m9.out_roles.append(0)
+    m9.admit = True
+    m9.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
+    m9.arrays.append(SchemaArray("replica_grads", 0, 1, 0, 8, False, True))
+    m9.out_kinds.append(7)
+    m9.out_state_index.append(-1)
+    m9.out_state_family.append(-1)
+    m9.out_holds.append(0)
+    m9.out_hold_params.append("")
+    m9.out_when.append(-1)
+    m9.size_rule = -1
+    e.methods.append(m9^)
+    var m10 = SchemaMethod("join", 4, 0, 256, 3, 0, 0)
+    m10.query = 32
+    m10.options = 0
+    # join.address
+    var m10_p0 = SchemaParam("address", SCHEMA_IGNORED)
+    m10_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m10_p0.kind_texts[5] = String(SCHEMA_TEXT_LAMB_JOIN_ADDRESS_KIND5)
+    m10_p0.kind_texts[6] = String(SCHEMA_TEXT_LAMB_JOIN_ADDRESS_KIND6)
+    m10_p0.kind_texts[7] = String(SCHEMA_TEXT_LAMB_JOIN_ADDRESS_KIND7)
+    m10_p0.required = True
+    m10_p0.stage = SCHEMA_STAGE_CALL
+    m10_p0.value_stage = SCHEMA_STAGE_CALL
+    m10.params.append(m10_p0^)
+    # join.ranks
+    var m10_p1 = SchemaParam("ranks", SCHEMA_IGNORED)
+    m10_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m10_p1.kind_texts[6] = String(SCHEMA_TEXT_LAMB_JOIN_RANKS_KIND6)
+    m10_p1.kind_texts[7] = String(SCHEMA_TEXT_LAMB_JOIN_RANKS_KIND7)
+    m10_p1.required = True
+    m10_p1.stage = SCHEMA_STAGE_CALL
+    m10_p1.value_stage = SCHEMA_STAGE_CALL
+    m10.params.append(m10_p1^)
+    # join.world_size
+    var m10_p2 = SchemaParam("world_size", SCHEMA_IGNORED)
+    m10_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m10_p2.kind_texts[5] = String(SCHEMA_TEXT_LAMB_JOIN_WORLD_SIZE_KIND5)
+    m10_p2.kind_texts[6] = String(SCHEMA_TEXT_LAMB_JOIN_WORLD_SIZE_KIND6)
+    m10_p2.kind_texts[7] = String(SCHEMA_TEXT_LAMB_JOIN_WORLD_SIZE_KIND7)
+    m10_p2.required = True
+    m10_p2.stage = SCHEMA_STAGE_CALL
+    m10_p2.value_stage = SCHEMA_STAGE_CALL
+    m10.params.append(m10_p2^)
+    # join.name
+    var m10_p3 = SchemaParam("name", SCHEMA_IGNORED)
+    m10_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m10_p3.kind_texts[5] = String(SCHEMA_TEXT_LAMB_JOIN_NAME_KIND5)
+    m10_p3.kind_texts[6] = String(SCHEMA_TEXT_LAMB_JOIN_NAME_KIND6)
+    m10_p3.kind_texts[7] = String(SCHEMA_TEXT_LAMB_JOIN_NAME_KIND7)
+    m10_p3.stage = SCHEMA_STAGE_CALL
+    m10_p3.value_stage = SCHEMA_STAGE_CALL
+    m10.params.append(m10_p3^)
+    # join.connect_timeout
+    var m10_p4 = SchemaParam("connect_timeout", SCHEMA_IGNORED)
+    m10_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 60.0, String(""))
+    m10_p4.kind_texts[5] = String(SCHEMA_TEXT_LAMB_JOIN_CONNECT_TIMEOUT_KIND5)
+    m10_p4.kind_texts[6] = String(SCHEMA_TEXT_LAMB_JOIN_CONNECT_TIMEOUT_KIND6)
+    m10_p4.kind_texts[7] = String(SCHEMA_TEXT_LAMB_JOIN_CONNECT_TIMEOUT_KIND7)
+    m10_p4.stage = SCHEMA_STAGE_CALL
+    m10_p4.value_stage = SCHEMA_STAGE_CALL
+    m10.params.append(m10_p4^)
+    # join.timeout
+    var m10_p5 = SchemaParam("timeout", SCHEMA_IGNORED)
+    m10_p5.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 120.0, String(""))
+    m10_p5.kind_texts[5] = String(SCHEMA_TEXT_LAMB_JOIN_TIMEOUT_KIND5)
+    m10_p5.kind_texts[6] = String(SCHEMA_TEXT_LAMB_JOIN_TIMEOUT_KIND6)
+    m10_p5.kind_texts[7] = String(SCHEMA_TEXT_LAMB_JOIN_TIMEOUT_KIND7)
+    m10_p5.stage = SCHEMA_STAGE_CALL
+    m10_p5.value_stage = SCHEMA_STAGE_CALL
+    m10.params.append(m10_p5^)
+    m10.out_names.append("self")
+    m10.out_dtypes.append(-1)
+    m10.out_ranks.append(0)
+    m10.out_blocks.append(-1)
+    m10.out_roles.append(0)
+    m10.admit = True
+    m10.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
+    m10.out_kinds.append(7)
+    m10.out_state_index.append(-1)
+    m10.out_state_family.append(-1)
+    m10.out_holds.append(0)
+    m10.out_hold_params.append("")
+    m10.out_when.append(-1)
+    m10.size_rule = -1
+    e.methods.append(m10^)
+    var m11 = SchemaMethod("leave", 4, 0, 256, 3, 0, 0)
+    m11.query = 33
+    m11.out_names.append("rounds")
+    m11.out_dtypes.append(3)
+    m11.out_ranks.append(0)
+    m11.out_blocks.append(-1)
+    m11.out_roles.append(0)
+    m11.admit = True
+    m11.out_kinds.append(4)
+    m11.out_state_index.append(-1)
+    m11.out_state_family.append(-1)
+    m11.out_holds.append(0)
+    m11.out_hold_params.append("")
+    m11.out_when.append(-1)
+    m11.size_rule = -1
+    e.methods.append(m11^)
     var a0 = SchemaAttribute("t", 0, 64, 0, 0, 3)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("lr", 0, 65, 0, 0, 1)
@@ -94083,6 +95503,133 @@ def _estimator_247() -> SchemaEstimator:
     m7.out_when.append(-1)
     m7.size_rule = -1
     e.methods.append(m7^)
+    var m8 = SchemaMethod("step_all_reduce", 4, 0, 256, 3, 0, 0)
+    m8.query = 31
+    m8.options = 0
+    # step_all_reduce.max_norm
+    var m8_p0 = SchemaParam("max_norm", SCHEMA_IGNORED)
+    m8_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m8_p0.kind_texts[5] = String(SCHEMA_TEXT_ADAMAX_STEP_ALL_REDUCE_MAX_NORM_KIND5)
+    m8_p0.kind_texts[6] = String(SCHEMA_TEXT_ADAMAX_STEP_ALL_REDUCE_MAX_NORM_KIND6)
+    m8_p0.kind_texts[7] = String(SCHEMA_TEXT_ADAMAX_STEP_ALL_REDUCE_MAX_NORM_KIND7)
+    m8_p0.stage = SCHEMA_STAGE_CALL
+    m8_p0.value_stage = SCHEMA_STAGE_CALL
+    m8.params.append(m8_p0^)
+    # step_all_reduce.world_size
+    var m8_p1 = SchemaParam("world_size", SCHEMA_IGNORED)
+    m8_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m8_p1.kind_texts[5] = String(SCHEMA_TEXT_ADAMAX_STEP_ALL_REDUCE_WORLD_SIZE_KIND5)
+    m8_p1.kind_texts[6] = String(SCHEMA_TEXT_ADAMAX_STEP_ALL_REDUCE_WORLD_SIZE_KIND6)
+    m8_p1.kind_texts[7] = String(SCHEMA_TEXT_ADAMAX_STEP_ALL_REDUCE_WORLD_SIZE_KIND7)
+    m8_p1.stage = SCHEMA_STAGE_CALL
+    m8_p1.value_stage = SCHEMA_STAGE_CALL
+    m8.params.append(m8_p1^)
+    m8.out_names.append("self")
+    m8.out_dtypes.append(-1)
+    m8.out_ranks.append(0)
+    m8.out_blocks.append(-1)
+    m8.out_roles.append(0)
+    m8.admit = True
+    m8.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
+    m8.arrays.append(SchemaArray("replica_grads", 0, 1, 0, 8, False, True))
+    m8.out_kinds.append(7)
+    m8.out_state_index.append(-1)
+    m8.out_state_family.append(-1)
+    m8.out_holds.append(0)
+    m8.out_hold_params.append("")
+    m8.out_when.append(-1)
+    m8.size_rule = -1
+    e.methods.append(m8^)
+    var m9 = SchemaMethod("join", 4, 0, 256, 3, 0, 0)
+    m9.query = 32
+    m9.options = 0
+    # join.address
+    var m9_p0 = SchemaParam("address", SCHEMA_IGNORED)
+    m9_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p0.kind_texts[5] = String(SCHEMA_TEXT_ADAMAX_JOIN_ADDRESS_KIND5)
+    m9_p0.kind_texts[6] = String(SCHEMA_TEXT_ADAMAX_JOIN_ADDRESS_KIND6)
+    m9_p0.kind_texts[7] = String(SCHEMA_TEXT_ADAMAX_JOIN_ADDRESS_KIND7)
+    m9_p0.required = True
+    m9_p0.stage = SCHEMA_STAGE_CALL
+    m9_p0.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p0^)
+    # join.ranks
+    var m9_p1 = SchemaParam("ranks", SCHEMA_IGNORED)
+    m9_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p1.kind_texts[6] = String(SCHEMA_TEXT_ADAMAX_JOIN_RANKS_KIND6)
+    m9_p1.kind_texts[7] = String(SCHEMA_TEXT_ADAMAX_JOIN_RANKS_KIND7)
+    m9_p1.required = True
+    m9_p1.stage = SCHEMA_STAGE_CALL
+    m9_p1.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p1^)
+    # join.world_size
+    var m9_p2 = SchemaParam("world_size", SCHEMA_IGNORED)
+    m9_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p2.kind_texts[5] = String(SCHEMA_TEXT_ADAMAX_JOIN_WORLD_SIZE_KIND5)
+    m9_p2.kind_texts[6] = String(SCHEMA_TEXT_ADAMAX_JOIN_WORLD_SIZE_KIND6)
+    m9_p2.kind_texts[7] = String(SCHEMA_TEXT_ADAMAX_JOIN_WORLD_SIZE_KIND7)
+    m9_p2.required = True
+    m9_p2.stage = SCHEMA_STAGE_CALL
+    m9_p2.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p2^)
+    # join.name
+    var m9_p3 = SchemaParam("name", SCHEMA_IGNORED)
+    m9_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p3.kind_texts[5] = String(SCHEMA_TEXT_ADAMAX_JOIN_NAME_KIND5)
+    m9_p3.kind_texts[6] = String(SCHEMA_TEXT_ADAMAX_JOIN_NAME_KIND6)
+    m9_p3.kind_texts[7] = String(SCHEMA_TEXT_ADAMAX_JOIN_NAME_KIND7)
+    m9_p3.stage = SCHEMA_STAGE_CALL
+    m9_p3.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p3^)
+    # join.connect_timeout
+    var m9_p4 = SchemaParam("connect_timeout", SCHEMA_IGNORED)
+    m9_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 60.0, String(""))
+    m9_p4.kind_texts[5] = String(SCHEMA_TEXT_ADAMAX_JOIN_CONNECT_TIMEOUT_KIND5)
+    m9_p4.kind_texts[6] = String(SCHEMA_TEXT_ADAMAX_JOIN_CONNECT_TIMEOUT_KIND6)
+    m9_p4.kind_texts[7] = String(SCHEMA_TEXT_ADAMAX_JOIN_CONNECT_TIMEOUT_KIND7)
+    m9_p4.stage = SCHEMA_STAGE_CALL
+    m9_p4.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p4^)
+    # join.timeout
+    var m9_p5 = SchemaParam("timeout", SCHEMA_IGNORED)
+    m9_p5.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 120.0, String(""))
+    m9_p5.kind_texts[5] = String(SCHEMA_TEXT_ADAMAX_JOIN_TIMEOUT_KIND5)
+    m9_p5.kind_texts[6] = String(SCHEMA_TEXT_ADAMAX_JOIN_TIMEOUT_KIND6)
+    m9_p5.kind_texts[7] = String(SCHEMA_TEXT_ADAMAX_JOIN_TIMEOUT_KIND7)
+    m9_p5.stage = SCHEMA_STAGE_CALL
+    m9_p5.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p5^)
+    m9.out_names.append("self")
+    m9.out_dtypes.append(-1)
+    m9.out_ranks.append(0)
+    m9.out_blocks.append(-1)
+    m9.out_roles.append(0)
+    m9.admit = True
+    m9.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
+    m9.out_kinds.append(7)
+    m9.out_state_index.append(-1)
+    m9.out_state_family.append(-1)
+    m9.out_holds.append(0)
+    m9.out_hold_params.append("")
+    m9.out_when.append(-1)
+    m9.size_rule = -1
+    e.methods.append(m9^)
+    var m10 = SchemaMethod("leave", 4, 0, 256, 3, 0, 0)
+    m10.query = 33
+    m10.out_names.append("rounds")
+    m10.out_dtypes.append(3)
+    m10.out_ranks.append(0)
+    m10.out_blocks.append(-1)
+    m10.out_roles.append(0)
+    m10.admit = True
+    m10.out_kinds.append(4)
+    m10.out_state_index.append(-1)
+    m10.out_state_family.append(-1)
+    m10.out_holds.append(0)
+    m10.out_hold_params.append("")
+    m10.out_when.append(-1)
+    m10.size_rule = -1
+    e.methods.append(m10^)
     var a0 = SchemaAttribute("t", 0, 64, 0, 0, 3)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("lr", 0, 65, 0, 0, 1)
@@ -94420,6 +95967,133 @@ def _estimator_248() -> SchemaEstimator:
     m7.out_when.append(-1)
     m7.size_rule = -1
     e.methods.append(m7^)
+    var m8 = SchemaMethod("step_all_reduce", 4, 0, 256, 3, 0, 0)
+    m8.query = 31
+    m8.options = 0
+    # step_all_reduce.max_norm
+    var m8_p0 = SchemaParam("max_norm", SCHEMA_IGNORED)
+    m8_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m8_p0.kind_texts[5] = String(SCHEMA_TEXT_NADAM_STEP_ALL_REDUCE_MAX_NORM_KIND5)
+    m8_p0.kind_texts[6] = String(SCHEMA_TEXT_NADAM_STEP_ALL_REDUCE_MAX_NORM_KIND6)
+    m8_p0.kind_texts[7] = String(SCHEMA_TEXT_NADAM_STEP_ALL_REDUCE_MAX_NORM_KIND7)
+    m8_p0.stage = SCHEMA_STAGE_CALL
+    m8_p0.value_stage = SCHEMA_STAGE_CALL
+    m8.params.append(m8_p0^)
+    # step_all_reduce.world_size
+    var m8_p1 = SchemaParam("world_size", SCHEMA_IGNORED)
+    m8_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m8_p1.kind_texts[5] = String(SCHEMA_TEXT_NADAM_STEP_ALL_REDUCE_WORLD_SIZE_KIND5)
+    m8_p1.kind_texts[6] = String(SCHEMA_TEXT_NADAM_STEP_ALL_REDUCE_WORLD_SIZE_KIND6)
+    m8_p1.kind_texts[7] = String(SCHEMA_TEXT_NADAM_STEP_ALL_REDUCE_WORLD_SIZE_KIND7)
+    m8_p1.stage = SCHEMA_STAGE_CALL
+    m8_p1.value_stage = SCHEMA_STAGE_CALL
+    m8.params.append(m8_p1^)
+    m8.out_names.append("self")
+    m8.out_dtypes.append(-1)
+    m8.out_ranks.append(0)
+    m8.out_blocks.append(-1)
+    m8.out_roles.append(0)
+    m8.admit = True
+    m8.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
+    m8.arrays.append(SchemaArray("replica_grads", 0, 1, 0, 8, False, True))
+    m8.out_kinds.append(7)
+    m8.out_state_index.append(-1)
+    m8.out_state_family.append(-1)
+    m8.out_holds.append(0)
+    m8.out_hold_params.append("")
+    m8.out_when.append(-1)
+    m8.size_rule = -1
+    e.methods.append(m8^)
+    var m9 = SchemaMethod("join", 4, 0, 256, 3, 0, 0)
+    m9.query = 32
+    m9.options = 0
+    # join.address
+    var m9_p0 = SchemaParam("address", SCHEMA_IGNORED)
+    m9_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p0.kind_texts[5] = String(SCHEMA_TEXT_NADAM_JOIN_ADDRESS_KIND5)
+    m9_p0.kind_texts[6] = String(SCHEMA_TEXT_NADAM_JOIN_ADDRESS_KIND6)
+    m9_p0.kind_texts[7] = String(SCHEMA_TEXT_NADAM_JOIN_ADDRESS_KIND7)
+    m9_p0.required = True
+    m9_p0.stage = SCHEMA_STAGE_CALL
+    m9_p0.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p0^)
+    # join.ranks
+    var m9_p1 = SchemaParam("ranks", SCHEMA_IGNORED)
+    m9_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p1.kind_texts[6] = String(SCHEMA_TEXT_NADAM_JOIN_RANKS_KIND6)
+    m9_p1.kind_texts[7] = String(SCHEMA_TEXT_NADAM_JOIN_RANKS_KIND7)
+    m9_p1.required = True
+    m9_p1.stage = SCHEMA_STAGE_CALL
+    m9_p1.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p1^)
+    # join.world_size
+    var m9_p2 = SchemaParam("world_size", SCHEMA_IGNORED)
+    m9_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p2.kind_texts[5] = String(SCHEMA_TEXT_NADAM_JOIN_WORLD_SIZE_KIND5)
+    m9_p2.kind_texts[6] = String(SCHEMA_TEXT_NADAM_JOIN_WORLD_SIZE_KIND6)
+    m9_p2.kind_texts[7] = String(SCHEMA_TEXT_NADAM_JOIN_WORLD_SIZE_KIND7)
+    m9_p2.required = True
+    m9_p2.stage = SCHEMA_STAGE_CALL
+    m9_p2.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p2^)
+    # join.name
+    var m9_p3 = SchemaParam("name", SCHEMA_IGNORED)
+    m9_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p3.kind_texts[5] = String(SCHEMA_TEXT_NADAM_JOIN_NAME_KIND5)
+    m9_p3.kind_texts[6] = String(SCHEMA_TEXT_NADAM_JOIN_NAME_KIND6)
+    m9_p3.kind_texts[7] = String(SCHEMA_TEXT_NADAM_JOIN_NAME_KIND7)
+    m9_p3.stage = SCHEMA_STAGE_CALL
+    m9_p3.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p3^)
+    # join.connect_timeout
+    var m9_p4 = SchemaParam("connect_timeout", SCHEMA_IGNORED)
+    m9_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 60.0, String(""))
+    m9_p4.kind_texts[5] = String(SCHEMA_TEXT_NADAM_JOIN_CONNECT_TIMEOUT_KIND5)
+    m9_p4.kind_texts[6] = String(SCHEMA_TEXT_NADAM_JOIN_CONNECT_TIMEOUT_KIND6)
+    m9_p4.kind_texts[7] = String(SCHEMA_TEXT_NADAM_JOIN_CONNECT_TIMEOUT_KIND7)
+    m9_p4.stage = SCHEMA_STAGE_CALL
+    m9_p4.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p4^)
+    # join.timeout
+    var m9_p5 = SchemaParam("timeout", SCHEMA_IGNORED)
+    m9_p5.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 120.0, String(""))
+    m9_p5.kind_texts[5] = String(SCHEMA_TEXT_NADAM_JOIN_TIMEOUT_KIND5)
+    m9_p5.kind_texts[6] = String(SCHEMA_TEXT_NADAM_JOIN_TIMEOUT_KIND6)
+    m9_p5.kind_texts[7] = String(SCHEMA_TEXT_NADAM_JOIN_TIMEOUT_KIND7)
+    m9_p5.stage = SCHEMA_STAGE_CALL
+    m9_p5.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p5^)
+    m9.out_names.append("self")
+    m9.out_dtypes.append(-1)
+    m9.out_ranks.append(0)
+    m9.out_blocks.append(-1)
+    m9.out_roles.append(0)
+    m9.admit = True
+    m9.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
+    m9.out_kinds.append(7)
+    m9.out_state_index.append(-1)
+    m9.out_state_family.append(-1)
+    m9.out_holds.append(0)
+    m9.out_hold_params.append("")
+    m9.out_when.append(-1)
+    m9.size_rule = -1
+    e.methods.append(m9^)
+    var m10 = SchemaMethod("leave", 4, 0, 256, 3, 0, 0)
+    m10.query = 33
+    m10.out_names.append("rounds")
+    m10.out_dtypes.append(3)
+    m10.out_ranks.append(0)
+    m10.out_blocks.append(-1)
+    m10.out_roles.append(0)
+    m10.admit = True
+    m10.out_kinds.append(4)
+    m10.out_state_index.append(-1)
+    m10.out_state_family.append(-1)
+    m10.out_holds.append(0)
+    m10.out_hold_params.append("")
+    m10.out_when.append(-1)
+    m10.size_rule = -1
+    e.methods.append(m10^)
     var a0 = SchemaAttribute("t", 0, 64, 0, 0, 3)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("lr", 0, 65, 0, 0, 1)
@@ -94438,6 +96112,514 @@ def _estimator_248() -> SchemaEstimator:
 
 
 def _estimator_249() -> SchemaEstimator:
+    """GradScaler (core/schema/nn_optim.json; MEMBER_FAMILY_NN_OPTIM, kind 11)."""
+    var e = SchemaEstimator("GradScaler", 66, 11, 6)
+    e.role = SCHEMA_ESTIMATOR_SPEC
+    e.devices = 3
+    e.modes = 3
+    e.fixed_index.append(0)
+    e.fixed_value.append(11.0)
+    e.admit = String("training/optim_member.mojo optim_member_v2")
+    e.drops_values = False
+    e.tree_params = False
+    # device
+    var p0 = SchemaParam("device", SCHEMA_DEVICE)
+    p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p0.kind_texts[0] = String(SCHEMA_TEXT_GRADSCALER_DEVICE_KIND0)
+    p0.kind_texts[1] = String(SCHEMA_TEXT_GRADSCALER_DEVICE_KIND1)
+    p0.kind_texts[2] = String(SCHEMA_TEXT_GRADSCALER_DEVICE_KIND2)
+    p0.kind_texts[5] = String(SCHEMA_TEXT_GRADSCALER_DEVICE_KIND5)
+    p0.kind_texts[6] = String(SCHEMA_TEXT_GRADSCALER_DEVICE_KIND6)
+    p0.kind_texts[7] = String(SCHEMA_TEXT_GRADSCALER_DEVICE_KIND7)
+    p0.enum_text = String(SCHEMA_TEXT_GRADSCALER_DEVICE_ENUM)
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p0^)
+    # init_scale
+    var p1 = SchemaParam("init_scale", SCHEMA_NUMBER)
+    p1.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 65536.0, String(""))
+    p1.kind_texts[3] = String(SCHEMA_TEXT_GRADSCALER_INIT_SCALE_KIND3)
+    p1.kind_texts[4] = String(SCHEMA_TEXT_GRADSCALER_INIT_SCALE_KIND4)
+    p1.kind_texts[5] = String(SCHEMA_TEXT_GRADSCALER_INIT_SCALE_KIND5)
+    p1.kind_texts[6] = String(SCHEMA_TEXT_GRADSCALER_INIT_SCALE_KIND6)
+    p1.kind_texts[7] = String(SCHEMA_TEXT_GRADSCALER_INIT_SCALE_KIND7)
+    p1.pack = SCHEMA_PACK_WORD
+    p1.index = 1
+    p1.stage = SCHEMA_STAGE_CONSTRUCT
+    p1.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p1^)
+    # growth_factor
+    var p2 = SchemaParam("growth_factor", SCHEMA_NUMBER)
+    p2.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String(""))
+    p2.kind_texts[3] = String(SCHEMA_TEXT_GRADSCALER_GROWTH_FACTOR_KIND3)
+    p2.kind_texts[4] = String(SCHEMA_TEXT_GRADSCALER_GROWTH_FACTOR_KIND4)
+    p2.kind_texts[5] = String(SCHEMA_TEXT_GRADSCALER_GROWTH_FACTOR_KIND5)
+    p2.kind_texts[6] = String(SCHEMA_TEXT_GRADSCALER_GROWTH_FACTOR_KIND6)
+    p2.kind_texts[7] = String(SCHEMA_TEXT_GRADSCALER_GROWTH_FACTOR_KIND7)
+    p2.pack = SCHEMA_PACK_WORD
+    p2.index = 2
+    p2.stage = SCHEMA_STAGE_CONSTRUCT
+    p2.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p2^)
+    # backoff_factor
+    var p3 = SchemaParam("backoff_factor", SCHEMA_NUMBER)
+    p3.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String(""))
+    p3.kind_texts[3] = String(SCHEMA_TEXT_GRADSCALER_BACKOFF_FACTOR_KIND3)
+    p3.kind_texts[4] = String(SCHEMA_TEXT_GRADSCALER_BACKOFF_FACTOR_KIND4)
+    p3.kind_texts[5] = String(SCHEMA_TEXT_GRADSCALER_BACKOFF_FACTOR_KIND5)
+    p3.kind_texts[6] = String(SCHEMA_TEXT_GRADSCALER_BACKOFF_FACTOR_KIND6)
+    p3.kind_texts[7] = String(SCHEMA_TEXT_GRADSCALER_BACKOFF_FACTOR_KIND7)
+    p3.pack = SCHEMA_PACK_WORD
+    p3.index = 3
+    p3.stage = SCHEMA_STAGE_CONSTRUCT
+    p3.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p3^)
+    # growth_interval
+    var p4 = SchemaParam("growth_interval", SCHEMA_NUMBER)
+    p4.default_value = SchemaValue(SCHEMA_VALUE_INT, 2000.0, String(""))
+    p4.kind_texts[1] = String(SCHEMA_TEXT_GRADSCALER_GROWTH_INTERVAL_KIND1)
+    p4.kind_texts[3] = String(SCHEMA_TEXT_GRADSCALER_GROWTH_INTERVAL_KIND3)
+    p4.kind_texts[4] = String(SCHEMA_TEXT_GRADSCALER_GROWTH_INTERVAL_KIND4)
+    p4.kind_texts[5] = String(SCHEMA_TEXT_GRADSCALER_GROWTH_INTERVAL_KIND5)
+    p4.kind_texts[6] = String(SCHEMA_TEXT_GRADSCALER_GROWTH_INTERVAL_KIND6)
+    p4.kind_texts[7] = String(SCHEMA_TEXT_GRADSCALER_GROWTH_INTERVAL_KIND7)
+    p4.pack = SCHEMA_PACK_WORD
+    p4.index = 4
+    p4.stage = SCHEMA_STAGE_CONSTRUCT
+    p4.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p4^)
+    # enabled
+    var p5 = SchemaParam("enabled", SCHEMA_TRUTHY)
+    p5.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
+    p5.kind_texts[5] = String(SCHEMA_TEXT_GRADSCALER_ENABLED_KIND5)
+    p5.kind_texts[6] = String(SCHEMA_TEXT_GRADSCALER_ENABLED_KIND6)
+    p5.kind_texts[7] = String(SCHEMA_TEXT_GRADSCALER_ENABLED_KIND7)
+    p5.pack = SCHEMA_PACK_WORD
+    p5.index = 5
+    p5.stage = SCHEMA_STAGE_CONSTRUCT
+    p5.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p5^)
+    # numeric_mode
+    var p6 = SchemaParam("numeric_mode", SCHEMA_MODE)
+    p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p6.kind_texts[0] = String(SCHEMA_TEXT_GRADSCALER_NUMERIC_MODE_KIND0)
+    p6.kind_texts[1] = String(SCHEMA_TEXT_GRADSCALER_NUMERIC_MODE_KIND1)
+    p6.kind_texts[2] = String(SCHEMA_TEXT_GRADSCALER_NUMERIC_MODE_KIND2)
+    p6.kind_texts[5] = String(SCHEMA_TEXT_GRADSCALER_NUMERIC_MODE_KIND5)
+    p6.kind_texts[6] = String(SCHEMA_TEXT_GRADSCALER_NUMERIC_MODE_KIND6)
+    p6.kind_texts[7] = String(SCHEMA_TEXT_GRADSCALER_NUMERIC_MODE_KIND7)
+    p6.enum_text = String(SCHEMA_TEXT_GRADSCALER_NUMERIC_MODE_ENUM)
+    p6.stage = SCHEMA_STAGE_CONSTRUCT
+    p6.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p6.fold = 2
+    e.params.append(p6^)
+    var m0 = SchemaMethod("scale", 4, 0, 256, 3, 0, 0)
+    m0.query = 40
+    m0.out_names.append("scaled")
+    m0.out_dtypes.append(0)
+    m0.out_ranks.append(-3)
+    m0.out_blocks.append(-1)
+    m0.out_roles.append(0)
+    m0.admit = True
+    m0.arrays.append(SchemaArray("outputs", 0, 1, 0, 8, False, True))
+    m0.out_kinds.append(4)
+    m0.out_state_index.append(-1)
+    m0.out_state_family.append(-1)
+    m0.out_holds.append(0)
+    m0.out_hold_params.append("")
+    m0.out_when.append(-1)
+    m0.size_rule = -1
+    e.methods.append(m0^)
+    var m1 = SchemaMethod("unscale_", 4, 0, 256, 3, 0, 0)
+    m1.query = 41
+    m1.options = 0
+    # unscale_.optimizer
+    var m1_p0 = SchemaParam("optimizer", SCHEMA_ESTIMATOR)
+    m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m1_p0.kind_texts[0] = String(SCHEMA_TEXT_GRADSCALER_UNSCALE__OPTIMIZER_KIND0)
+    m1_p0.kind_texts[1] = String(SCHEMA_TEXT_GRADSCALER_UNSCALE__OPTIMIZER_KIND1)
+    m1_p0.kind_texts[2] = String(SCHEMA_TEXT_GRADSCALER_UNSCALE__OPTIMIZER_KIND2)
+    m1_p0.kind_texts[3] = String(SCHEMA_TEXT_GRADSCALER_UNSCALE__OPTIMIZER_KIND3)
+    m1_p0.kind_texts[5] = String(SCHEMA_TEXT_GRADSCALER_UNSCALE__OPTIMIZER_KIND5)
+    m1_p0.kind_texts[6] = String(SCHEMA_TEXT_GRADSCALER_UNSCALE__OPTIMIZER_KIND6)
+    m1_p0.kind_texts[7] = String(SCHEMA_TEXT_GRADSCALER_UNSCALE__OPTIMIZER_KIND7)
+    m1_p0.required = True
+    m1_p0.stage = SCHEMA_STAGE_CALL
+    m1_p0.value_stage = SCHEMA_STAGE_CALL
+    m1_p0.est_fitted = 2
+    m1_p0.est_family = 66
+    m1.params.append(m1_p0^)
+    m1.out_names.append("none")
+    m1.out_dtypes.append(-1)
+    m1.out_ranks.append(0)
+    m1.out_blocks.append(-1)
+    m1.out_roles.append(0)
+    m1.admit = True
+    m1.arrays.append(SchemaArray("grads", 2, 1, 0, 8, False, True))
+    m1.out_kinds.append(8)
+    m1.out_state_index.append(-1)
+    m1.out_state_family.append(-1)
+    m1.out_holds.append(0)
+    m1.out_hold_params.append("")
+    m1.out_when.append(-1)
+    m1.size_rule = -1
+    e.methods.append(m1^)
+    var m2 = SchemaMethod("step", 4, 0, 256, 3, 0, 0)
+    m2.query = 42
+    m2.options = 0
+    # step.max_norm
+    var m2_p0 = SchemaParam("max_norm", SCHEMA_IGNORED)
+    m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m2_p0.kind_texts[5] = String(SCHEMA_TEXT_GRADSCALER_STEP_MAX_NORM_KIND5)
+    m2_p0.kind_texts[6] = String(SCHEMA_TEXT_GRADSCALER_STEP_MAX_NORM_KIND6)
+    m2_p0.kind_texts[7] = String(SCHEMA_TEXT_GRADSCALER_STEP_MAX_NORM_KIND7)
+    m2_p0.stage = SCHEMA_STAGE_CALL
+    m2_p0.value_stage = SCHEMA_STAGE_CALL
+    m2.params.append(m2_p0^)
+    # step.optimizer
+    var m2_p1 = SchemaParam("optimizer", SCHEMA_ESTIMATOR)
+    m2_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m2_p1.kind_texts[0] = String(SCHEMA_TEXT_GRADSCALER_STEP_OPTIMIZER_KIND0)
+    m2_p1.kind_texts[1] = String(SCHEMA_TEXT_GRADSCALER_STEP_OPTIMIZER_KIND1)
+    m2_p1.kind_texts[2] = String(SCHEMA_TEXT_GRADSCALER_STEP_OPTIMIZER_KIND2)
+    m2_p1.kind_texts[3] = String(SCHEMA_TEXT_GRADSCALER_STEP_OPTIMIZER_KIND3)
+    m2_p1.kind_texts[5] = String(SCHEMA_TEXT_GRADSCALER_STEP_OPTIMIZER_KIND5)
+    m2_p1.kind_texts[6] = String(SCHEMA_TEXT_GRADSCALER_STEP_OPTIMIZER_KIND6)
+    m2_p1.kind_texts[7] = String(SCHEMA_TEXT_GRADSCALER_STEP_OPTIMIZER_KIND7)
+    m2_p1.required = True
+    m2_p1.stage = SCHEMA_STAGE_CALL
+    m2_p1.value_stage = SCHEMA_STAGE_CALL
+    m2_p1.est_fitted = 2
+    m2_p1.est_family = 66
+    m2.params.append(m2_p1^)
+    m2.out_names.append("total_norm")
+    m2.out_dtypes.append(1)
+    m2.out_ranks.append(0)
+    m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
+    m2.admit = True
+    m2.arrays.append(SchemaArray("params", 2, 1, 0, 8, False, True))
+    m2.arrays.append(SchemaArray("grads", 2, 1, 0, 8, False, True))
+    m2.arrays[1].same_count_as = 0
+    m2.out_kinds.append(4)
+    m2.out_state_index.append(-1)
+    m2.out_state_family.append(-1)
+    m2.out_holds.append(0)
+    m2.out_hold_params.append("")
+    m2.out_when.append(-1)
+    m2.size_rule = -1
+    e.methods.append(m2^)
+    var m3 = SchemaMethod("update", 4, 0, 256, 3, 0, 0)
+    m3.query = 43
+    m3.options = 0
+    # update.new_scale
+    var m3_p0 = SchemaParam("new_scale", SCHEMA_IGNORED)
+    m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m3_p0.kind_texts[5] = String(SCHEMA_TEXT_GRADSCALER_UPDATE_NEW_SCALE_KIND5)
+    m3_p0.kind_texts[6] = String(SCHEMA_TEXT_GRADSCALER_UPDATE_NEW_SCALE_KIND6)
+    m3_p0.kind_texts[7] = String(SCHEMA_TEXT_GRADSCALER_UPDATE_NEW_SCALE_KIND7)
+    m3_p0.stage = SCHEMA_STAGE_CALL
+    m3_p0.value_stage = SCHEMA_STAGE_CALL
+    m3.params.append(m3_p0^)
+    m3.out_names.append("none")
+    m3.out_dtypes.append(-1)
+    m3.out_ranks.append(0)
+    m3.out_blocks.append(-1)
+    m3.out_roles.append(0)
+    m3.admit = True
+    m3.out_kinds.append(8)
+    m3.out_state_index.append(-1)
+    m3.out_state_family.append(-1)
+    m3.out_holds.append(0)
+    m3.out_hold_params.append("")
+    m3.out_when.append(-1)
+    m3.size_rule = -1
+    e.methods.append(m3^)
+    var m4 = SchemaMethod("get_scale", 4, 0, 256, 3, 0, 0)
+    m4.query = 44
+    m4.options = 0
+    # get_scale.which
+    var m4_p0 = SchemaParam("which", SCHEMA_IGNORED)
+    m4_p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
+    m4_p0.kind_texts[5] = String(SCHEMA_TEXT_GRADSCALER_GET_SCALE_WHICH_KIND5)
+    m4_p0.kind_texts[6] = String(SCHEMA_TEXT_GRADSCALER_GET_SCALE_WHICH_KIND6)
+    m4_p0.kind_texts[7] = String(SCHEMA_TEXT_GRADSCALER_GET_SCALE_WHICH_KIND7)
+    m4_p0.stage = SCHEMA_STAGE_CALL
+    m4_p0.value_stage = SCHEMA_STAGE_CALL
+    m4.params.append(m4_p0^)
+    m4.out_names.append("value")
+    m4.out_dtypes.append(1)
+    m4.out_ranks.append(0)
+    m4.out_blocks.append(-1)
+    m4.out_roles.append(0)
+    m4.admit = True
+    m4.out_kinds.append(4)
+    m4.out_state_index.append(-1)
+    m4.out_state_family.append(-1)
+    m4.out_holds.append(0)
+    m4.out_hold_params.append("")
+    m4.out_when.append(-1)
+    m4.size_rule = -1
+    e.methods.append(m4^)
+    var m5 = SchemaMethod("get_growth_factor", 4, 0, 256, 3, 0, 0)
+    m5.query = 44
+    m5.options = 0
+    # get_growth_factor.which
+    var m5_p0 = SchemaParam("which", SCHEMA_IGNORED)
+    m5_p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
+    m5_p0.kind_texts[5] = String(SCHEMA_TEXT_GRADSCALER_GET_GROWTH_FACTOR_WHICH_KIND5)
+    m5_p0.kind_texts[6] = String(SCHEMA_TEXT_GRADSCALER_GET_GROWTH_FACTOR_WHICH_KIND6)
+    m5_p0.kind_texts[7] = String(SCHEMA_TEXT_GRADSCALER_GET_GROWTH_FACTOR_WHICH_KIND7)
+    m5_p0.stage = SCHEMA_STAGE_CALL
+    m5_p0.value_stage = SCHEMA_STAGE_CALL
+    m5.params.append(m5_p0^)
+    m5.out_names.append("value")
+    m5.out_dtypes.append(1)
+    m5.out_ranks.append(0)
+    m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
+    m5.admit = True
+    m5.out_kinds.append(4)
+    m5.out_state_index.append(-1)
+    m5.out_state_family.append(-1)
+    m5.out_holds.append(0)
+    m5.out_hold_params.append("")
+    m5.out_when.append(-1)
+    m5.size_rule = -1
+    e.methods.append(m5^)
+    var m6 = SchemaMethod("get_backoff_factor", 4, 0, 256, 3, 0, 0)
+    m6.query = 44
+    m6.options = 0
+    # get_backoff_factor.which
+    var m6_p0 = SchemaParam("which", SCHEMA_IGNORED)
+    m6_p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 2.0, String(""))
+    m6_p0.kind_texts[5] = String(SCHEMA_TEXT_GRADSCALER_GET_BACKOFF_FACTOR_WHICH_KIND5)
+    m6_p0.kind_texts[6] = String(SCHEMA_TEXT_GRADSCALER_GET_BACKOFF_FACTOR_WHICH_KIND6)
+    m6_p0.kind_texts[7] = String(SCHEMA_TEXT_GRADSCALER_GET_BACKOFF_FACTOR_WHICH_KIND7)
+    m6_p0.stage = SCHEMA_STAGE_CALL
+    m6_p0.value_stage = SCHEMA_STAGE_CALL
+    m6.params.append(m6_p0^)
+    m6.out_names.append("value")
+    m6.out_dtypes.append(1)
+    m6.out_ranks.append(0)
+    m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
+    m6.admit = True
+    m6.out_kinds.append(4)
+    m6.out_state_index.append(-1)
+    m6.out_state_family.append(-1)
+    m6.out_holds.append(0)
+    m6.out_hold_params.append("")
+    m6.out_when.append(-1)
+    m6.size_rule = -1
+    e.methods.append(m6^)
+    var m7 = SchemaMethod("get_growth_interval", 4, 0, 256, 3, 0, 0)
+    m7.query = 44
+    m7.options = 0
+    # get_growth_interval.which
+    var m7_p0 = SchemaParam("which", SCHEMA_IGNORED)
+    m7_p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 3.0, String(""))
+    m7_p0.kind_texts[5] = String(SCHEMA_TEXT_GRADSCALER_GET_GROWTH_INTERVAL_WHICH_KIND5)
+    m7_p0.kind_texts[6] = String(SCHEMA_TEXT_GRADSCALER_GET_GROWTH_INTERVAL_WHICH_KIND6)
+    m7_p0.kind_texts[7] = String(SCHEMA_TEXT_GRADSCALER_GET_GROWTH_INTERVAL_WHICH_KIND7)
+    m7_p0.stage = SCHEMA_STAGE_CALL
+    m7_p0.value_stage = SCHEMA_STAGE_CALL
+    m7.params.append(m7_p0^)
+    m7.out_names.append("value")
+    m7.out_dtypes.append(3)
+    m7.out_ranks.append(0)
+    m7.out_blocks.append(-1)
+    m7.out_roles.append(0)
+    m7.admit = True
+    m7.out_kinds.append(4)
+    m7.out_state_index.append(-1)
+    m7.out_state_family.append(-1)
+    m7.out_holds.append(0)
+    m7.out_hold_params.append("")
+    m7.out_when.append(-1)
+    m7.size_rule = -1
+    e.methods.append(m7^)
+    var m8 = SchemaMethod("is_enabled", 4, 0, 256, 3, 0, 0)
+    m8.query = 44
+    m8.options = 0
+    # is_enabled.which
+    var m8_p0 = SchemaParam("which", SCHEMA_IGNORED)
+    m8_p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 4.0, String(""))
+    m8_p0.kind_texts[5] = String(SCHEMA_TEXT_GRADSCALER_IS_ENABLED_WHICH_KIND5)
+    m8_p0.kind_texts[6] = String(SCHEMA_TEXT_GRADSCALER_IS_ENABLED_WHICH_KIND6)
+    m8_p0.kind_texts[7] = String(SCHEMA_TEXT_GRADSCALER_IS_ENABLED_WHICH_KIND7)
+    m8_p0.stage = SCHEMA_STAGE_CALL
+    m8_p0.value_stage = SCHEMA_STAGE_CALL
+    m8.params.append(m8_p0^)
+    m8.out_names.append("value")
+    m8.out_dtypes.append(4)
+    m8.out_ranks.append(0)
+    m8.out_blocks.append(-1)
+    m8.out_roles.append(0)
+    m8.admit = True
+    m8.out_kinds.append(4)
+    m8.out_state_index.append(-1)
+    m8.out_state_family.append(-1)
+    m8.out_holds.append(0)
+    m8.out_hold_params.append("")
+    m8.out_when.append(-1)
+    m8.size_rule = -1
+    e.methods.append(m8^)
+    var m9 = SchemaMethod("set_growth_factor", 4, 0, 256, 3, 0, 0)
+    m9.query = 45
+    m9.options = 0
+    # set_growth_factor.new_factor
+    var m9_p0 = SchemaParam("new_factor", SCHEMA_IGNORED)
+    m9_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p0.kind_texts[5] = String(SCHEMA_TEXT_GRADSCALER_SET_GROWTH_FACTOR_NEW_FACTOR_KIND5)
+    m9_p0.kind_texts[6] = String(SCHEMA_TEXT_GRADSCALER_SET_GROWTH_FACTOR_NEW_FACTOR_KIND6)
+    m9_p0.kind_texts[7] = String(SCHEMA_TEXT_GRADSCALER_SET_GROWTH_FACTOR_NEW_FACTOR_KIND7)
+    m9_p0.required = True
+    m9_p0.stage = SCHEMA_STAGE_CALL
+    m9_p0.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p0^)
+    # set_growth_factor.which
+    var m9_p1 = SchemaParam("which", SCHEMA_IGNORED)
+    m9_p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 1.0, String(""))
+    m9_p1.kind_texts[5] = String(SCHEMA_TEXT_GRADSCALER_SET_GROWTH_FACTOR_WHICH_KIND5)
+    m9_p1.kind_texts[6] = String(SCHEMA_TEXT_GRADSCALER_SET_GROWTH_FACTOR_WHICH_KIND6)
+    m9_p1.kind_texts[7] = String(SCHEMA_TEXT_GRADSCALER_SET_GROWTH_FACTOR_WHICH_KIND7)
+    m9_p1.stage = SCHEMA_STAGE_CALL
+    m9_p1.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p1^)
+    m9.out_names.append("none")
+    m9.out_dtypes.append(-1)
+    m9.out_ranks.append(0)
+    m9.out_blocks.append(-1)
+    m9.out_roles.append(0)
+    m9.admit = True
+    m9.out_kinds.append(8)
+    m9.out_state_index.append(-1)
+    m9.out_state_family.append(-1)
+    m9.out_holds.append(0)
+    m9.out_hold_params.append("")
+    m9.out_when.append(-1)
+    m9.size_rule = -1
+    e.methods.append(m9^)
+    var m10 = SchemaMethod("set_backoff_factor", 4, 0, 256, 3, 0, 0)
+    m10.query = 45
+    m10.options = 0
+    # set_backoff_factor.new_factor
+    var m10_p0 = SchemaParam("new_factor", SCHEMA_IGNORED)
+    m10_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m10_p0.kind_texts[5] = String(SCHEMA_TEXT_GRADSCALER_SET_BACKOFF_FACTOR_NEW_FACTOR_KIND5)
+    m10_p0.kind_texts[6] = String(SCHEMA_TEXT_GRADSCALER_SET_BACKOFF_FACTOR_NEW_FACTOR_KIND6)
+    m10_p0.kind_texts[7] = String(SCHEMA_TEXT_GRADSCALER_SET_BACKOFF_FACTOR_NEW_FACTOR_KIND7)
+    m10_p0.required = True
+    m10_p0.stage = SCHEMA_STAGE_CALL
+    m10_p0.value_stage = SCHEMA_STAGE_CALL
+    m10.params.append(m10_p0^)
+    # set_backoff_factor.which
+    var m10_p1 = SchemaParam("which", SCHEMA_IGNORED)
+    m10_p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 2.0, String(""))
+    m10_p1.kind_texts[5] = String(SCHEMA_TEXT_GRADSCALER_SET_BACKOFF_FACTOR_WHICH_KIND5)
+    m10_p1.kind_texts[6] = String(SCHEMA_TEXT_GRADSCALER_SET_BACKOFF_FACTOR_WHICH_KIND6)
+    m10_p1.kind_texts[7] = String(SCHEMA_TEXT_GRADSCALER_SET_BACKOFF_FACTOR_WHICH_KIND7)
+    m10_p1.stage = SCHEMA_STAGE_CALL
+    m10_p1.value_stage = SCHEMA_STAGE_CALL
+    m10.params.append(m10_p1^)
+    m10.out_names.append("none")
+    m10.out_dtypes.append(-1)
+    m10.out_ranks.append(0)
+    m10.out_blocks.append(-1)
+    m10.out_roles.append(0)
+    m10.admit = True
+    m10.out_kinds.append(8)
+    m10.out_state_index.append(-1)
+    m10.out_state_family.append(-1)
+    m10.out_holds.append(0)
+    m10.out_hold_params.append("")
+    m10.out_when.append(-1)
+    m10.size_rule = -1
+    e.methods.append(m10^)
+    var m11 = SchemaMethod("set_growth_interval", 4, 0, 256, 3, 0, 0)
+    m11.query = 45
+    m11.options = 0
+    # set_growth_interval.new_interval
+    var m11_p0 = SchemaParam("new_interval", SCHEMA_IGNORED)
+    m11_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m11_p0.kind_texts[5] = String(SCHEMA_TEXT_GRADSCALER_SET_GROWTH_INTERVAL_NEW_INTERVAL_KIND5)
+    m11_p0.kind_texts[6] = String(SCHEMA_TEXT_GRADSCALER_SET_GROWTH_INTERVAL_NEW_INTERVAL_KIND6)
+    m11_p0.kind_texts[7] = String(SCHEMA_TEXT_GRADSCALER_SET_GROWTH_INTERVAL_NEW_INTERVAL_KIND7)
+    m11_p0.required = True
+    m11_p0.stage = SCHEMA_STAGE_CALL
+    m11_p0.value_stage = SCHEMA_STAGE_CALL
+    m11.params.append(m11_p0^)
+    # set_growth_interval.which
+    var m11_p1 = SchemaParam("which", SCHEMA_IGNORED)
+    m11_p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 3.0, String(""))
+    m11_p1.kind_texts[5] = String(SCHEMA_TEXT_GRADSCALER_SET_GROWTH_INTERVAL_WHICH_KIND5)
+    m11_p1.kind_texts[6] = String(SCHEMA_TEXT_GRADSCALER_SET_GROWTH_INTERVAL_WHICH_KIND6)
+    m11_p1.kind_texts[7] = String(SCHEMA_TEXT_GRADSCALER_SET_GROWTH_INTERVAL_WHICH_KIND7)
+    m11_p1.stage = SCHEMA_STAGE_CALL
+    m11_p1.value_stage = SCHEMA_STAGE_CALL
+    m11.params.append(m11_p1^)
+    m11.out_names.append("none")
+    m11.out_dtypes.append(-1)
+    m11.out_ranks.append(0)
+    m11.out_blocks.append(-1)
+    m11.out_roles.append(0)
+    m11.admit = True
+    m11.out_kinds.append(8)
+    m11.out_state_index.append(-1)
+    m11.out_state_family.append(-1)
+    m11.out_holds.append(0)
+    m11.out_hold_params.append("")
+    m11.out_when.append(-1)
+    m11.size_rule = -1
+    e.methods.append(m11^)
+    var m12 = SchemaMethod("state_dict", 4, 0, 256, 3, 0, 0)
+    m12.query = 4
+    m12.out_names.append("state")
+    m12.out_dtypes.append(1)
+    m12.out_ranks.append(-3)
+    m12.out_blocks.append(-1)
+    m12.out_roles.append(0)
+    m12.admit = True
+    m12.out_kinds.append(4)
+    m12.out_state_index.append(-1)
+    m12.out_state_family.append(-1)
+    m12.out_holds.append(0)
+    m12.out_hold_params.append("")
+    m12.out_when.append(-1)
+    m12.size_rule = -1
+    e.methods.append(m12^)
+    var m13 = SchemaMethod("load_state_dict", 4, 0, 256, 3, 0, 0)
+    m13.query = 5
+    m13.options = 0
+    # load_state_dict.state
+    var m13_p0 = SchemaParam("state", SCHEMA_IGNORED)
+    m13_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m13_p0.kind_texts[5] = String(SCHEMA_TEXT_GRADSCALER_LOAD_STATE_DICT_STATE_KIND5)
+    m13_p0.kind_texts[6] = String(SCHEMA_TEXT_GRADSCALER_LOAD_STATE_DICT_STATE_KIND6)
+    m13_p0.required = True
+    m13_p0.stage = SCHEMA_STAGE_CALL
+    m13_p0.value_stage = SCHEMA_STAGE_CALL
+    m13.params.append(m13_p0^)
+    m13.out_names.append("none")
+    m13.out_dtypes.append(-1)
+    m13.out_ranks.append(0)
+    m13.out_blocks.append(-1)
+    m13.out_roles.append(0)
+    m13.admit = True
+    m13.arrays_named = True
+    m13.out_kinds.append(8)
+    m13.out_state_index.append(-1)
+    m13.out_state_family.append(-1)
+    m13.out_holds.append(0)
+    m13.out_hold_params.append("")
+    m13.out_when.append(-1)
+    m13.size_rule = -1
+    e.methods.append(m13^)
+    return e^
+
+
+def _estimator_250() -> SchemaEstimator:
     """ParamGroup (core/schema/nn_optim.json; MEMBER_FAMILY_NN_OPTIM, kind 10)."""
     var e = SchemaEstimator("ParamGroup", 66, 10, 1)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -94590,7 +96772,7 @@ def _estimator_249() -> SchemaEstimator:
     return e^
 
 
-def _estimator_250() -> SchemaEstimator:
+def _estimator_251() -> SchemaEstimator:
     """StepLR (core/schema/nn_schedule.json; MEMBER_FAMILY_NN_SCHEDULE, kind 0)."""
     var e = SchemaEstimator("StepLR", 67, 0, 4)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -94769,7 +96951,7 @@ def _estimator_250() -> SchemaEstimator:
     return e^
 
 
-def _estimator_251() -> SchemaEstimator:
+def _estimator_252() -> SchemaEstimator:
     """ExponentialLR (core/schema/nn_schedule.json; MEMBER_FAMILY_NN_SCHEDULE, kind 1)."""
     var e = SchemaEstimator("ExponentialLR", 67, 1, 3)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -94930,7 +97112,7 @@ def _estimator_251() -> SchemaEstimator:
     return e^
 
 
-def _estimator_252() -> SchemaEstimator:
+def _estimator_253() -> SchemaEstimator:
     """OneCycleLR (core/schema/nn_schedule.json; MEMBER_FAMILY_NN_SCHEDULE, kind 2)."""
     var e = SchemaEstimator("OneCycleLR", 67, 2, 8)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -95175,7 +97357,7 @@ def _estimator_252() -> SchemaEstimator:
     return e^
 
 
-def _estimator_253() -> SchemaEstimator:
+def _estimator_254() -> SchemaEstimator:
     """ConstantLR (core/schema/nn_schedule.json; MEMBER_FAMILY_NN_SCHEDULE, kind 3)."""
     var e = SchemaEstimator("ConstantLR", 67, 3, 6)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -95369,7 +97551,7 @@ def _estimator_253() -> SchemaEstimator:
     return e^
 
 
-def _estimator_254() -> SchemaEstimator:
+def _estimator_255() -> SchemaEstimator:
     """WarmupLinearLR (core/schema/nn_schedule.json; MEMBER_FAMILY_NN_SCHEDULE, kind 4)."""
     var e = SchemaEstimator("WarmupLinearLR", 67, 4, 6)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -95568,7 +97750,7 @@ def _estimator_254() -> SchemaEstimator:
     return e^
 
 
-def _estimator_255() -> SchemaEstimator:
+def _estimator_256() -> SchemaEstimator:
     """WarmupCosineLR (core/schema/nn_schedule.json; MEMBER_FAMILY_NN_SCHEDULE, kind 5)."""
     var e = SchemaEstimator("WarmupCosineLR", 67, 5, 6)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -95767,13 +97949,13 @@ def _estimator_255() -> SchemaEstimator:
     return e^
 
 
-def _estimator_256() -> SchemaEstimator:
+def _estimator_257() -> SchemaEstimator:
     """ConstantLR.from_config (core/schema/nn_schedule.json; MEMBER_FAMILY_NN_SCHEDULE, kind 3)."""
     var e = SchemaEstimator("ConstantLR.from_config", 67, 3, 6)
     e.role = SCHEMA_ESTIMATOR_SPEC
     e.devices = 3
     e.modes = 3
-    e.constructs = 253
+    e.constructs = 254
     e.drops_values = False
     e.tree_params = False
     # cfg
@@ -95797,13 +97979,13 @@ def _estimator_256() -> SchemaEstimator:
     return e^
 
 
-def _estimator_257() -> SchemaEstimator:
+def _estimator_258() -> SchemaEstimator:
     """WarmupLinearLR.from_config (core/schema/nn_schedule.json; MEMBER_FAMILY_NN_SCHEDULE, kind 4)."""
     var e = SchemaEstimator("WarmupLinearLR.from_config", 67, 4, 6)
     e.role = SCHEMA_ESTIMATOR_SPEC
     e.devices = 3
     e.modes = 3
-    e.constructs = 254
+    e.constructs = 255
     e.drops_values = False
     e.tree_params = False
     # cfg
@@ -95827,13 +98009,13 @@ def _estimator_257() -> SchemaEstimator:
     return e^
 
 
-def _estimator_258() -> SchemaEstimator:
+def _estimator_259() -> SchemaEstimator:
     """WarmupCosineLR.from_config (core/schema/nn_schedule.json; MEMBER_FAMILY_NN_SCHEDULE, kind 5)."""
     var e = SchemaEstimator("WarmupCosineLR.from_config", 67, 5, 6)
     e.role = SCHEMA_ESTIMATOR_SPEC
     e.devices = 3
     e.modes = 3
-    e.constructs = 255
+    e.constructs = 256
     e.drops_values = False
     e.tree_params = False
     # cfg
@@ -95857,7 +98039,7 @@ def _estimator_258() -> SchemaEstimator:
     return e^
 
 
-def _estimator_259() -> SchemaEstimator:
+def _estimator_260() -> SchemaEstimator:
     """SCVI (core/schema/nn_scvi.json; MEMBER_FAMILY_NN_SCVI, kind 0)."""
     var e = SchemaEstimator("SCVI", 69, 0, 33)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -96990,7 +99172,7 @@ def _estimator_259() -> SchemaEstimator:
     return e^
 
 
-def _estimator_260() -> SchemaEstimator:
+def _estimator_261() -> SchemaEstimator:
     """SCVI.load (core/schema/nn_scvi.json; MEMBER_FAMILY_NN_SCVI, kind 0)."""
     var e = SchemaEstimator("SCVI.load", 69, 0, 33)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -96998,7 +99180,7 @@ def _estimator_260() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
-    e.constructs = 259
+    e.constructs = 260
     e.drops_values = False
     e.tree_params = False
     # dir_path
@@ -97052,7 +99234,7 @@ def _estimator_260() -> SchemaEstimator:
     return e^
 
 
-def _estimator_261() -> SchemaEstimator:
+def _estimator_262() -> SchemaEstimator:
     """Sequential (core/schema/nn_sequential.json; MEMBER_FAMILY_NN_SEQUENTIAL, kind 0)."""
     var e = SchemaEstimator("Sequential", 63, 0, 2)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -100069,6 +102251,42 @@ def _estimator_261() -> SchemaEstimator:
     m108_p67.stage = SCHEMA_STAGE_CALL
     m108_p67.value_stage = SCHEMA_STAGE_CALL
     m108.params.append(m108_p67^)
+    # compile.autocast
+    var m108_p68 = SchemaParam("autocast", SCHEMA_IGNORED)
+    m108_p68.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m108_p68.stage = SCHEMA_STAGE_CALL
+    m108_p68.value_stage = SCHEMA_STAGE_CALL
+    m108.params.append(m108_p68^)
+    # compile.grad_scaler
+    var m108_p69 = SchemaParam("grad_scaler", SCHEMA_IGNORED)
+    m108_p69.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    m108_p69.stage = SCHEMA_STAGE_CALL
+    m108_p69.value_stage = SCHEMA_STAGE_CALL
+    m108.params.append(m108_p69^)
+    # compile.init_scale
+    var m108_p70 = SchemaParam("init_scale", SCHEMA_IGNORED)
+    m108_p70.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 65536.0, String(""))
+    m108_p70.stage = SCHEMA_STAGE_CALL
+    m108_p70.value_stage = SCHEMA_STAGE_CALL
+    m108.params.append(m108_p70^)
+    # compile.growth_factor
+    var m108_p71 = SchemaParam("growth_factor", SCHEMA_IGNORED)
+    m108_p71.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String(""))
+    m108_p71.stage = SCHEMA_STAGE_CALL
+    m108_p71.value_stage = SCHEMA_STAGE_CALL
+    m108.params.append(m108_p71^)
+    # compile.backoff_factor
+    var m108_p72 = SchemaParam("backoff_factor", SCHEMA_IGNORED)
+    m108_p72.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String(""))
+    m108_p72.stage = SCHEMA_STAGE_CALL
+    m108_p72.value_stage = SCHEMA_STAGE_CALL
+    m108.params.append(m108_p72^)
+    # compile.growth_interval
+    var m108_p73 = SchemaParam("growth_interval", SCHEMA_IGNORED)
+    m108_p73.default_value = SchemaValue(SCHEMA_VALUE_INT, 2000.0, String(""))
+    m108_p73.stage = SCHEMA_STAGE_CALL
+    m108_p73.value_stage = SCHEMA_STAGE_CALL
+    m108.params.append(m108_p73^)
     m108.size_rule = 1
     e.methods.append(m108^)
     var m109 = SchemaMethod("fit", 3, 0, 2307, 0, -1, 0)
@@ -100213,6 +102431,53 @@ def _estimator_261() -> SchemaEstimator:
     m109_p8.stage = SCHEMA_STAGE_FIT
     m109_p8.value_stage = SCHEMA_STAGE_FIT
     m109.params.append(m109_p8^)
+    # fit.devices
+    var m109_p9 = SchemaParam("devices", SCHEMA_IGNORED)
+    m109_p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m109_p9.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_DEVICES_KIND1)
+    m109_p9.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_DEVICES_KIND2)
+    m109_p9.kind_texts[3] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_DEVICES_KIND3)
+    m109_p9.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_DEVICES_KIND6)
+    m109_p9.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_DEVICES_KIND7)
+    m109_p9.stage = SCHEMA_STAGE_FIT
+    m109_p9.value_stage = SCHEMA_STAGE_FIT
+    m109.params.append(m109_p9^)
+    # fit.logical_shards
+    var m109_p10 = SchemaParam("logical_shards", SCHEMA_IGNORED)
+    m109_p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m109_p10.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_LOGICAL_SHARDS_KIND1)
+    m109_p10.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_LOGICAL_SHARDS_KIND2)
+    m109_p10.kind_texts[3] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_LOGICAL_SHARDS_KIND3)
+    m109_p10.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_LOGICAL_SHARDS_KIND5)
+    m109_p10.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_LOGICAL_SHARDS_KIND6)
+    m109_p10.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_LOGICAL_SHARDS_KIND7)
+    m109_p10.stage = SCHEMA_STAGE_FIT
+    m109_p10.value_stage = SCHEMA_STAGE_FIT
+    m109.params.append(m109_p10^)
+    # fit.checkpoint_every
+    var m109_p11 = SchemaParam("checkpoint_every", SCHEMA_IGNORED)
+    m109_p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m109_p11.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_EVERY_KIND1)
+    m109_p11.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_EVERY_KIND2)
+    m109_p11.kind_texts[3] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_EVERY_KIND3)
+    m109_p11.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_EVERY_KIND5)
+    m109_p11.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_EVERY_KIND6)
+    m109_p11.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_EVERY_KIND7)
+    m109_p11.stage = SCHEMA_STAGE_FIT
+    m109_p11.value_stage = SCHEMA_STAGE_FIT
+    m109.params.append(m109_p11^)
+    # fit.checkpoint_path
+    var m109_p12 = SchemaParam("checkpoint_path", SCHEMA_IGNORED)
+    m109_p12.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m109_p12.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_PATH_KIND0)
+    m109_p12.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_PATH_KIND1)
+    m109_p12.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_PATH_KIND2)
+    m109_p12.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_PATH_KIND5)
+    m109_p12.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_PATH_KIND6)
+    m109_p12.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_FIT_CHECKPOINT_PATH_KIND7)
+    m109_p12.stage = SCHEMA_STAGE_FIT
+    m109_p12.value_stage = SCHEMA_STAGE_FIT
+    m109.params.append(m109_p12^)
     m109.arrays.append(SchemaArray("lengths", 0, 1631, 1, 1, True, False))
     m109.arrays.append(SchemaArray("target_lengths", 0, 1631, 1, 1, True, False))
     m109.arrays.append(SchemaArray("graph", 0, 1564, 2, 2, True, False))
@@ -100890,10 +103155,12 @@ def _estimator_261() -> SchemaEstimator:
     e.attributes.append(a11^)
     var a12 = SchemaAttribute("validation_loss_curve_", 0, 72, 0, 1, 0)
     e.attributes.append(a12^)
+    var a13 = SchemaAttribute("grad_scaler_state_", 0, 73, 0, 1, 1)
+    e.attributes.append(a13^)
     return e^
 
 
-def _estimator_262() -> SchemaEstimator:
+def _estimator_263() -> SchemaEstimator:
     """Sequential.from_checkpoint (core/schema/nn_sequential.json; MEMBER_FAMILY_NN_SEQUENTIAL, kind 0)."""
     var e = SchemaEstimator("Sequential.from_checkpoint", 63, 0, 2)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -100901,7 +103168,7 @@ def _estimator_262() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
-    e.constructs = 261
+    e.constructs = 262
     e.drops_values = False
     e.tree_params = False
     # path
@@ -100950,7 +103217,7 @@ def _estimator_262() -> SchemaEstimator:
     return e^
 
 
-def _estimator_263() -> SchemaEstimator:
+def _estimator_264() -> SchemaEstimator:
     """Sequential.load (core/schema/nn_sequential.json; MEMBER_FAMILY_NN_SEQUENTIAL, kind 0)."""
     var e = SchemaEstimator("Sequential.load", 63, 0, 2)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -100958,7 +103225,7 @@ def _estimator_263() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(3.0)
-    e.constructs = 261
+    e.constructs = 262
     e.drops_values = False
     e.tree_params = False
     # path
@@ -101007,7 +103274,7 @@ def _estimator_263() -> SchemaEstimator:
     return e^
 
 
-def _estimator_264() -> SchemaEstimator:
+def _estimator_265() -> SchemaEstimator:
     """UNet (core/schema/nn_sequential.json; MEMBER_FAMILY_NN_SEQUENTIAL, kind 0)."""
     var e = SchemaEstimator("UNet", 63, 0, 12)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -101015,7 +103282,7 @@ def _estimator_264() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(1.0)
-    e.constructs = 261
+    e.constructs = 262
     e.drops_values = False
     e.tree_params = False
     # in_channels
@@ -101100,7 +103367,7 @@ def _estimator_264() -> SchemaEstimator:
     return e^
 
 
-def _estimator_265() -> SchemaEstimator:
+def _estimator_266() -> SchemaEstimator:
     """LanguageModel (core/schema/nn_sequential.json; MEMBER_FAMILY_NN_SEQUENTIAL, kind 0)."""
     var e = SchemaEstimator("LanguageModel", 63, 0, 42)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -101108,7 +103375,7 @@ def _estimator_265() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
-    e.constructs = 261
+    e.constructs = 262
     e.tree_params = False
     # config
     var p0 = SchemaParam("config", SCHEMA_HOOK)
@@ -101202,7 +103469,7 @@ def _estimator_265() -> SchemaEstimator:
     return e^
 
 
-def _estimator_266() -> SchemaEstimator:
+def _estimator_267() -> SchemaEstimator:
     """Session (core/schema/nn_session.json; MEMBER_FAMILY_NN_SESSION, kind 0)."""
     var e = SchemaEstimator("Session", 62, 0, 2)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -107093,7 +109360,7 @@ def _estimator_266() -> SchemaEstimator:
     m121.out_roles.append(0)
     m121.admit = True
     m121.out_kinds.append(3)
-    m121.out_state_index.append(267)
+    m121.out_state_index.append(268)
     m121.out_state_family.append(-1)
     m121.out_holds.append(1)
     m121.out_hold_params.append("")
@@ -107415,19 +109682,19 @@ def _estimator_266() -> SchemaEstimator:
     m125.out_roles.append(0)
     m125.admit = True
     m125.out_kinds.append(3)
-    m125.out_state_index.append(267)
+    m125.out_state_index.append(268)
     m125.out_state_family.append(-1)
     m125.out_holds.append(1)
     m125.out_hold_params.append("")
     m125.out_when.append(-1)
     m125.out_kinds.append(3)
-    m125.out_state_index.append(267)
+    m125.out_state_index.append(268)
     m125.out_state_family.append(-1)
     m125.out_holds.append(1)
     m125.out_hold_params.append("")
     m125.out_when.append(-1)
     m125.out_kinds.append(3)
-    m125.out_state_index.append(267)
+    m125.out_state_index.append(268)
     m125.out_state_family.append(-1)
     m125.out_holds.append(1)
     m125.out_hold_params.append("")
@@ -107505,7 +109772,7 @@ def _estimator_266() -> SchemaEstimator:
     m126.out_roles.append(0)
     m126.admit = True
     m126.out_kinds.append(3)
-    m126.out_state_index.append(267)
+    m126.out_state_index.append(268)
     m126.out_state_family.append(-1)
     m126.out_holds.append(1)
     m126.out_hold_params.append("")
@@ -107545,7 +109812,7 @@ def _estimator_266() -> SchemaEstimator:
     m127.out_roles.append(0)
     m127.admit = True
     m127.out_kinds.append(3)
-    m127.out_state_index.append(267)
+    m127.out_state_index.append(268)
     m127.out_state_family.append(-1)
     m127.out_holds.append(1)
     m127.out_hold_params.append("")
@@ -107587,7 +109854,7 @@ def _estimator_266() -> SchemaEstimator:
     m128.out_roles.append(0)
     m128.admit = True
     m128.out_kinds.append(3)
-    m128.out_state_index.append(271)
+    m128.out_state_index.append(272)
     m128.out_state_family.append(-1)
     m128.out_holds.append(0)
     m128.out_hold_params.append("")
@@ -107629,7 +109896,7 @@ def _estimator_266() -> SchemaEstimator:
     m129.out_roles.append(0)
     m129.admit = True
     m129.out_kinds.append(3)
-    m129.out_state_index.append(270)
+    m129.out_state_index.append(271)
     m129.out_state_family.append(-1)
     m129.out_holds.append(0)
     m129.out_hold_params.append("")
@@ -115068,7 +117335,7 @@ def _estimator_266() -> SchemaEstimator:
     return e^
 
 
-def _estimator_267() -> SchemaEstimator:
+def _estimator_268() -> SchemaEstimator:
     """Program (core/schema/nn_session.json; MEMBER_FAMILY_NN_SESSION, kind 4)."""
     var e = SchemaEstimator("Program", 62, 4, 1)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -115862,6 +118129,46 @@ def _estimator_267() -> SchemaEstimator:
     m9_p16.stage = SCHEMA_STAGE_CALL
     m9_p16.value_stage = SCHEMA_STAGE_CALL
     m9.params.append(m9_p16^)
+    # fit.checkpoint_every
+    var m9_p17 = SchemaParam("checkpoint_every", SCHEMA_IGNORED)
+    m9_p17.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p17.kind_texts[1] = String(SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_EVERY_KIND1)
+    m9_p17.kind_texts[2] = String(SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_EVERY_KIND2)
+    m9_p17.kind_texts[3] = String(SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_EVERY_KIND3)
+    m9_p17.kind_texts[5] = String(SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_EVERY_KIND5)
+    m9_p17.kind_texts[6] = String(SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_EVERY_KIND6)
+    m9_p17.kind_texts[7] = String(SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_EVERY_KIND7)
+    m9_p17.stage = SCHEMA_STAGE_CALL
+    m9_p17.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p17^)
+    # fit.checkpoint_path
+    var m9_p18 = SchemaParam("checkpoint_path", SCHEMA_IGNORED)
+    m9_p18.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p18.kind_texts[0] = String(SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_PATH_KIND0)
+    m9_p18.kind_texts[1] = String(SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_PATH_KIND1)
+    m9_p18.kind_texts[2] = String(SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_PATH_KIND2)
+    m9_p18.kind_texts[5] = String(SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_PATH_KIND5)
+    m9_p18.kind_texts[6] = String(SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_PATH_KIND6)
+    m9_p18.kind_texts[7] = String(SCHEMA_TEXT_PROGRAM_FIT_CHECKPOINT_PATH_KIND7)
+    m9_p18.stage = SCHEMA_STAGE_CALL
+    m9_p18.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p18^)
+    # fit.grad_scaler
+    var m9_p19 = SchemaParam("grad_scaler", SCHEMA_ESTIMATOR)
+    m9_p19.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p19.kind_texts[0] = String(SCHEMA_TEXT_PROGRAM_FIT_GRAD_SCALER_KIND0)
+    m9_p19.kind_texts[1] = String(SCHEMA_TEXT_PROGRAM_FIT_GRAD_SCALER_KIND1)
+    m9_p19.kind_texts[2] = String(SCHEMA_TEXT_PROGRAM_FIT_GRAD_SCALER_KIND2)
+    m9_p19.kind_texts[3] = String(SCHEMA_TEXT_PROGRAM_FIT_GRAD_SCALER_KIND3)
+    m9_p19.kind_texts[5] = String(SCHEMA_TEXT_PROGRAM_FIT_GRAD_SCALER_KIND5)
+    m9_p19.kind_texts[6] = String(SCHEMA_TEXT_PROGRAM_FIT_GRAD_SCALER_KIND6)
+    m9_p19.kind_texts[7] = String(SCHEMA_TEXT_PROGRAM_FIT_GRAD_SCALER_KIND7)
+    m9_p19.stage = SCHEMA_STAGE_CALL
+    m9_p19.value_stage = SCHEMA_STAGE_CALL
+    m9_p19.est_fitted = 2
+    m9_p19.est_family = 66
+    m9_p19.est_kinds.append("GradScaler")
+    m9.params.append(m9_p19^)
     m9.out_names.append("self")
     m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
@@ -116187,7 +118494,7 @@ def _estimator_267() -> SchemaEstimator:
     m11.out_roles.append(0)
     m11.admit = True
     m11.out_kinds.append(3)
-    m11.out_state_index.append(271)
+    m11.out_state_index.append(272)
     m11.out_state_family.append(-1)
     m11.out_holds.append(0)
     m11.out_hold_params.append("")
@@ -116272,7 +118579,7 @@ def _estimator_267() -> SchemaEstimator:
     m12.out_roles.append(0)
     m12.admit = True
     m12.out_kinds.append(3)
-    m12.out_state_index.append(270)
+    m12.out_state_index.append(271)
     m12.out_state_family.append(-1)
     m12.out_holds.append(0)
     m12.out_hold_params.append("")
@@ -116476,7 +118783,7 @@ def _estimator_267() -> SchemaEstimator:
     return e^
 
 
-def _estimator_268() -> SchemaEstimator:
+def _estimator_269() -> SchemaEstimator:
     """ImportedProgram (core/schema/nn_session.json; MEMBER_FAMILY_NN_SESSION, kind 2)."""
     var e = SchemaEstimator("ImportedProgram", 62, 2, 1)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -116555,7 +118862,7 @@ def _estimator_268() -> SchemaEstimator:
     return e^
 
 
-def _estimator_269() -> SchemaEstimator:
+def _estimator_270() -> SchemaEstimator:
     """GraphIR (core/schema/nn_session.json; MEMBER_FAMILY_NN_SESSION, kind 3)."""
     var e = SchemaEstimator("GraphIR", 62, 3, 1)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -116640,7 +118947,7 @@ def _estimator_269() -> SchemaEstimator:
     return e^
 
 
-def _estimator_270() -> SchemaEstimator:
+def _estimator_271() -> SchemaEstimator:
     """DistributedProgram (core/schema/nn_session.json; MEMBER_FAMILY_NN_SESSION, kind 5)."""
     var e = SchemaEstimator("DistributedProgram", 62, 5, 1)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -116716,6 +119023,30 @@ def _estimator_270() -> SchemaEstimator:
     m0_p4.stage = SCHEMA_STAGE_CALL
     m0_p4.value_stage = SCHEMA_STAGE_CALL
     m0.params.append(m0_p4^)
+    # fit.checkpoint_every
+    var m0_p5 = SchemaParam("checkpoint_every", SCHEMA_IGNORED)
+    m0_p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m0_p5.kind_texts[1] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_EVERY_KIND1)
+    m0_p5.kind_texts[2] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_EVERY_KIND2)
+    m0_p5.kind_texts[3] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_EVERY_KIND3)
+    m0_p5.kind_texts[5] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_EVERY_KIND5)
+    m0_p5.kind_texts[6] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_EVERY_KIND6)
+    m0_p5.kind_texts[7] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_EVERY_KIND7)
+    m0_p5.stage = SCHEMA_STAGE_CALL
+    m0_p5.value_stage = SCHEMA_STAGE_CALL
+    m0.params.append(m0_p5^)
+    # fit.checkpoint_path
+    var m0_p6 = SchemaParam("checkpoint_path", SCHEMA_IGNORED)
+    m0_p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m0_p6.kind_texts[0] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_PATH_KIND0)
+    m0_p6.kind_texts[1] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_PATH_KIND1)
+    m0_p6.kind_texts[2] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_PATH_KIND2)
+    m0_p6.kind_texts[5] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_PATH_KIND5)
+    m0_p6.kind_texts[6] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_PATH_KIND6)
+    m0_p6.kind_texts[7] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_FIT_CHECKPOINT_PATH_KIND7)
+    m0_p6.stage = SCHEMA_STAGE_CALL
+    m0_p6.value_stage = SCHEMA_STAGE_CALL
+    m0.params.append(m0_p6^)
     m0.out_names.append("loss_curve")
     m0.out_dtypes.append(0)
     m0.out_ranks.append(-3)
@@ -116779,6 +119110,11 @@ def _estimator_270() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(0)
     m2.out_blocks.append(-1)
+    m2.out_names.append("batch")
+    m2.out_dtypes.append(3)
+    m2.out_ranks.append(0)
+    m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
     m2.out_roles.append(0)
     m2.out_roles.append(0)
     m2.out_roles.append(0)
@@ -116829,116 +119165,77 @@ def _estimator_270() -> SchemaEstimator:
     m2.out_holds.append(0)
     m2.out_hold_params.append("")
     m2.out_when.append(-1)
+    m2.out_kinds.append(6)
+    m2.out_state_index.append(-1)
+    m2.out_state_family.append(-1)
+    m2.out_holds.append(0)
+    m2.out_hold_params.append("")
+    m2.out_when.append(-1)
     m2.size_rule = -1
     e.methods.append(m2^)
-    var m3 = SchemaMethod("residency", 4, 0, 256, 3, 0, 0)
-    m3.query = 2203
-    m3.out_names.append("devices")
-    m3.out_dtypes.append(3)
-    m3.out_ranks.append(-3)
-    m3.out_blocks.append(-1)
-    m3.out_names.append("optimizer_elements_per_rank")
-    m3.out_dtypes.append(3)
-    m3.out_ranks.append(-3)
-    m3.out_blocks.append(-1)
-    m3.out_names.append("optimizer_ranges")
-    m3.out_dtypes.append(3)
-    m3.out_ranks.append(-3)
-    m3.out_blocks.append(-1)
-    m3.out_names.append("n_params")
-    m3.out_dtypes.append(3)
-    m3.out_ranks.append(0)
-    m3.out_blocks.append(-1)
-    m3.out_names.append("parameter_residency")
-    m3.out_dtypes.append(5)
-    m3.out_ranks.append(-3)
-    m3.out_blocks.append(-1)
-    m3.out_names.append("optimizer_residency")
-    m3.out_dtypes.append(5)
-    m3.out_ranks.append(-3)
-    m3.out_blocks.append(-1)
-    m3.out_names.append("logical_shards")
-    m3.out_dtypes.append(3)
-    m3.out_ranks.append(0)
-    m3.out_blocks.append(-1)
-    m3.out_names.append("transport")
-    m3.out_dtypes.append(5)
-    m3.out_ranks.append(-3)
-    m3.out_blocks.append(-1)
-    m3.out_roles.append(0)
-    m3.out_roles.append(0)
-    m3.out_roles.append(0)
-    m3.out_roles.append(0)
-    m3.out_roles.append(0)
-    m3.out_roles.append(0)
-    m3.out_roles.append(0)
-    m3.out_roles.append(0)
+    var m3 = SchemaMethod("join", 4, 0, 256, 3, 0, 0)
+    m3.query = 2207
+    m3.options = 0
+    # join.address
+    var m3_p0 = SchemaParam("address", SCHEMA_IGNORED)
+    m3_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m3_p0.kind_texts[0] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_ADDRESS_KIND0)
+    m3_p0.kind_texts[1] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_ADDRESS_KIND1)
+    m3_p0.kind_texts[2] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_ADDRESS_KIND2)
+    m3_p0.kind_texts[4] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_ADDRESS_KIND4)
+    m3_p0.kind_texts[5] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_ADDRESS_KIND5)
+    m3_p0.kind_texts[6] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_ADDRESS_KIND6)
+    m3_p0.kind_texts[7] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_ADDRESS_KIND7)
+    m3_p0.required = True
+    m3_p0.stage = SCHEMA_STAGE_CALL
+    m3_p0.value_stage = SCHEMA_STAGE_CALL
+    m3.params.append(m3_p0^)
+    # join.shards
+    var m3_p1 = SchemaParam("shards", SCHEMA_IGNORED)
+    m3_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m3_p1.kind_texts[1] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_SHARDS_KIND1)
+    m3_p1.kind_texts[2] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_SHARDS_KIND2)
+    m3_p1.kind_texts[3] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_SHARDS_KIND3)
+    m3_p1.kind_texts[4] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_SHARDS_KIND4)
+    m3_p1.kind_texts[6] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_SHARDS_KIND6)
+    m3_p1.kind_texts[7] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_SHARDS_KIND7)
+    m3_p1.required = True
+    m3_p1.stage = SCHEMA_STAGE_CALL
+    m3_p1.value_stage = SCHEMA_STAGE_CALL
+    m3.params.append(m3_p1^)
+    # join.name
+    var m3_p2 = SchemaParam("name", SCHEMA_IGNORED)
+    m3_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m3_p2.kind_texts[5] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_NAME_KIND5)
+    m3_p2.kind_texts[6] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_NAME_KIND6)
+    m3_p2.kind_texts[7] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_NAME_KIND7)
+    m3_p2.stage = SCHEMA_STAGE_CALL
+    m3_p2.value_stage = SCHEMA_STAGE_CALL
+    m3.params.append(m3_p2^)
+    # join.connect_timeout
+    var m3_p3 = SchemaParam("connect_timeout", SCHEMA_IGNORED)
+    m3_p3.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 60.0, String(""))
+    m3_p3.kind_texts[5] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_CONNECT_TIMEOUT_KIND5)
+    m3_p3.kind_texts[6] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_CONNECT_TIMEOUT_KIND6)
+    m3_p3.kind_texts[7] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_CONNECT_TIMEOUT_KIND7)
+    m3_p3.stage = SCHEMA_STAGE_CALL
+    m3_p3.value_stage = SCHEMA_STAGE_CALL
+    m3.params.append(m3_p3^)
+    # join.timeout
+    var m3_p4 = SchemaParam("timeout", SCHEMA_IGNORED)
+    m3_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 120.0, String(""))
+    m3_p4.kind_texts[5] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_TIMEOUT_KIND5)
+    m3_p4.kind_texts[6] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_TIMEOUT_KIND6)
+    m3_p4.kind_texts[7] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_JOIN_TIMEOUT_KIND7)
+    m3_p4.stage = SCHEMA_STAGE_CALL
+    m3_p4.value_stage = SCHEMA_STAGE_CALL
+    m3.params.append(m3_p4^)
     m3.admit = True
-    m3.out_kinds.append(4)
-    m3.out_state_index.append(-1)
-    m3.out_state_family.append(-1)
-    m3.out_holds.append(0)
-    m3.out_hold_params.append("")
-    m3.out_when.append(-1)
-    m3.out_kinds.append(4)
-    m3.out_state_index.append(-1)
-    m3.out_state_family.append(-1)
-    m3.out_holds.append(0)
-    m3.out_hold_params.append("")
-    m3.out_when.append(-1)
-    m3.out_kinds.append(4)
-    m3.out_state_index.append(-1)
-    m3.out_state_family.append(-1)
-    m3.out_holds.append(0)
-    m3.out_hold_params.append("")
-    m3.out_when.append(-1)
-    m3.out_kinds.append(6)
-    m3.out_state_index.append(-1)
-    m3.out_state_family.append(-1)
-    m3.out_holds.append(0)
-    m3.out_hold_params.append("")
-    m3.out_when.append(-1)
-    m3.out_kinds.append(4)
-    m3.out_state_index.append(-1)
-    m3.out_state_family.append(-1)
-    m3.out_holds.append(0)
-    m3.out_hold_params.append("")
-    m3.out_when.append(-1)
-    m3.out_kinds.append(4)
-    m3.out_state_index.append(-1)
-    m3.out_state_family.append(-1)
-    m3.out_holds.append(0)
-    m3.out_hold_params.append("")
-    m3.out_when.append(-1)
-    m3.out_kinds.append(6)
-    m3.out_state_index.append(-1)
-    m3.out_state_family.append(-1)
-    m3.out_holds.append(0)
-    m3.out_hold_params.append("")
-    m3.out_when.append(-1)
-    m3.out_kinds.append(4)
-    m3.out_state_index.append(-1)
-    m3.out_state_family.append(-1)
-    m3.out_holds.append(0)
-    m3.out_hold_params.append("")
-    m3.out_when.append(-1)
     m3.size_rule = -1
     e.methods.append(m3^)
-    var m4 = SchemaMethod("save", 4, 0, 256, 3, 0, 0)
-    m4.query = 2204
-    m4.options = 0
-    # save.path
-    var m4_p0 = SchemaParam("path", SCHEMA_IGNORED)
-    m4_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m4_p0.kind_texts[5] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_SAVE_PATH_KIND5)
-    m4_p0.kind_texts[6] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_SAVE_PATH_KIND6)
-    m4_p0.kind_texts[7] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_SAVE_PATH_KIND7)
-    m4_p0.required = True
-    m4_p0.stage = SCHEMA_STAGE_CALL
-    m4_p0.value_stage = SCHEMA_STAGE_CALL
-    m4_p0.path = 2
-    m4.params.append(m4_p0^)
-    m4.out_names.append("bytes")
+    var m4 = SchemaMethod("leave", 4, 0, 256, 3, 0, 0)
+    m4.query = 2208
+    m4.out_names.append("rounds")
     m4.out_dtypes.append(3)
     m4.out_ranks.append(0)
     m4.out_blocks.append(-1)
@@ -116952,15 +119249,136 @@ def _estimator_270() -> SchemaEstimator:
     m4.out_when.append(-1)
     m4.size_rule = -1
     e.methods.append(m4^)
-    var m5 = SchemaMethod("close", 4, 0, 256, 3, 0, 0)
-    m5.query = 2205
+    var m5 = SchemaMethod("residency", 4, 0, 256, 3, 0, 0)
+    m5.query = 2203
+    m5.out_names.append("devices")
+    m5.out_dtypes.append(3)
+    m5.out_ranks.append(-3)
+    m5.out_blocks.append(-1)
+    m5.out_names.append("optimizer_elements_per_rank")
+    m5.out_dtypes.append(3)
+    m5.out_ranks.append(-3)
+    m5.out_blocks.append(-1)
+    m5.out_names.append("optimizer_ranges")
+    m5.out_dtypes.append(3)
+    m5.out_ranks.append(-3)
+    m5.out_blocks.append(-1)
+    m5.out_names.append("n_params")
+    m5.out_dtypes.append(3)
+    m5.out_ranks.append(0)
+    m5.out_blocks.append(-1)
+    m5.out_names.append("parameter_residency")
+    m5.out_dtypes.append(5)
+    m5.out_ranks.append(-3)
+    m5.out_blocks.append(-1)
+    m5.out_names.append("optimizer_residency")
+    m5.out_dtypes.append(5)
+    m5.out_ranks.append(-3)
+    m5.out_blocks.append(-1)
+    m5.out_names.append("logical_shards")
+    m5.out_dtypes.append(3)
+    m5.out_ranks.append(0)
+    m5.out_blocks.append(-1)
+    m5.out_names.append("transport")
+    m5.out_dtypes.append(5)
+    m5.out_ranks.append(-3)
+    m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
+    m5.out_roles.append(0)
     m5.admit = True
+    m5.out_kinds.append(4)
+    m5.out_state_index.append(-1)
+    m5.out_state_family.append(-1)
+    m5.out_holds.append(0)
+    m5.out_hold_params.append("")
+    m5.out_when.append(-1)
+    m5.out_kinds.append(4)
+    m5.out_state_index.append(-1)
+    m5.out_state_family.append(-1)
+    m5.out_holds.append(0)
+    m5.out_hold_params.append("")
+    m5.out_when.append(-1)
+    m5.out_kinds.append(4)
+    m5.out_state_index.append(-1)
+    m5.out_state_family.append(-1)
+    m5.out_holds.append(0)
+    m5.out_hold_params.append("")
+    m5.out_when.append(-1)
+    m5.out_kinds.append(6)
+    m5.out_state_index.append(-1)
+    m5.out_state_family.append(-1)
+    m5.out_holds.append(0)
+    m5.out_hold_params.append("")
+    m5.out_when.append(-1)
+    m5.out_kinds.append(4)
+    m5.out_state_index.append(-1)
+    m5.out_state_family.append(-1)
+    m5.out_holds.append(0)
+    m5.out_hold_params.append("")
+    m5.out_when.append(-1)
+    m5.out_kinds.append(4)
+    m5.out_state_index.append(-1)
+    m5.out_state_family.append(-1)
+    m5.out_holds.append(0)
+    m5.out_hold_params.append("")
+    m5.out_when.append(-1)
+    m5.out_kinds.append(6)
+    m5.out_state_index.append(-1)
+    m5.out_state_family.append(-1)
+    m5.out_holds.append(0)
+    m5.out_hold_params.append("")
+    m5.out_when.append(-1)
+    m5.out_kinds.append(4)
+    m5.out_state_index.append(-1)
+    m5.out_state_family.append(-1)
+    m5.out_holds.append(0)
+    m5.out_hold_params.append("")
+    m5.out_when.append(-1)
     m5.size_rule = -1
     e.methods.append(m5^)
+    var m6 = SchemaMethod("save", 4, 0, 256, 3, 0, 0)
+    m6.query = 2204
+    m6.options = 0
+    # save.path
+    var m6_p0 = SchemaParam("path", SCHEMA_IGNORED)
+    m6_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m6_p0.kind_texts[5] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_SAVE_PATH_KIND5)
+    m6_p0.kind_texts[6] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_SAVE_PATH_KIND6)
+    m6_p0.kind_texts[7] = String(SCHEMA_TEXT_DISTRIBUTEDPROGRAM_SAVE_PATH_KIND7)
+    m6_p0.required = True
+    m6_p0.stage = SCHEMA_STAGE_CALL
+    m6_p0.value_stage = SCHEMA_STAGE_CALL
+    m6_p0.path = 2
+    m6.params.append(m6_p0^)
+    m6.out_names.append("bytes")
+    m6.out_dtypes.append(3)
+    m6.out_ranks.append(0)
+    m6.out_blocks.append(-1)
+    m6.out_roles.append(0)
+    m6.admit = True
+    m6.out_kinds.append(6)
+    m6.out_state_index.append(-1)
+    m6.out_state_family.append(-1)
+    m6.out_holds.append(0)
+    m6.out_hold_params.append("")
+    m6.out_when.append(-1)
+    m6.size_rule = -1
+    e.methods.append(m6^)
+    var m7 = SchemaMethod("close", 4, 0, 256, 3, 0, 0)
+    m7.query = 2205
+    m7.admit = True
+    m7.size_rule = -1
+    e.methods.append(m7^)
     return e^
 
 
-def _estimator_271() -> SchemaEstimator:
+def _estimator_272() -> SchemaEstimator:
     """PartitionedProgram (core/schema/nn_session.json; MEMBER_FAMILY_NN_SESSION, kind 6)."""
     var e = SchemaEstimator("PartitionedProgram", 62, 6, 1)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -117351,7 +119769,7 @@ def _estimator_271() -> SchemaEstimator:
     return e^
 
 
-def _estimator_272() -> SchemaEstimator:
+def _estimator_273() -> SchemaEstimator:
     """BatchSource (core/schema/nn_session.json; MEMBER_FAMILY_NN_SESSION, kind 1)."""
     var e = SchemaEstimator("BatchSource", 62, 1, 1)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -117490,7 +119908,7 @@ def _estimator_272() -> SchemaEstimator:
     return e^
 
 
-def _estimator_273() -> SchemaEstimator:
+def _estimator_274() -> SchemaEstimator:
     """UserObjective (core/schema/optimize_objective.json; MEMBER_FAMILY_BAYES, kind 5)."""
     var e = SchemaEstimator("UserObjective", 49, 5, 2)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -117513,7 +119931,7 @@ def _estimator_273() -> SchemaEstimator:
     return e^
 
 
-def _estimator_274() -> SchemaEstimator:
+def _estimator_275() -> SchemaEstimator:
     """ParallelForestPredictor (core/schema/parallel.json; MEMBER_FAMILY_PARALLEL, kind 1)."""
     var e = SchemaEstimator("ParallelForestPredictor", 76, 1, 4)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -117579,7 +119997,7 @@ def _estimator_274() -> SchemaEstimator:
     return e^
 
 
-def _estimator_275() -> SchemaEstimator:
+def _estimator_276() -> SchemaEstimator:
     """ParallelQueries (core/schema/parallel.json; MEMBER_FAMILY_PARALLEL, kind 2)."""
     var e = SchemaEstimator("ParallelQueries", 76, 2, 4)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -117754,7 +120172,7 @@ def _estimator_275() -> SchemaEstimator:
     return e^
 
 
-def _estimator_276() -> SchemaEstimator:
+def _estimator_277() -> SchemaEstimator:
     """ReferenceShardedNeighbors (core/schema/parallel.json; MEMBER_FAMILY_PARALLEL, kind 3)."""
     var e = SchemaEstimator("ReferenceShardedNeighbors", 76, 3, 4)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -117893,7 +120311,7 @@ def _estimator_276() -> SchemaEstimator:
     return e^
 
 
-def _estimator_277() -> SchemaEstimator:
+def _estimator_278() -> SchemaEstimator:
     """DistributedIVFIndex (core/schema/parallel.json; MEMBER_FAMILY_PARALLEL, kind 4)."""
     var e = SchemaEstimator("DistributedIVFIndex", 76, 4, 4)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -117923,7 +120341,7 @@ def _estimator_277() -> SchemaEstimator:
     return e^
 
 
-def _estimator_278() -> SchemaEstimator:
+def _estimator_279() -> SchemaEstimator:
     """DistributedIVFIndex.from_index (core/schema/parallel.json; MEMBER_FAMILY_PARALLEL, kind 4)."""
     var e = SchemaEstimator("DistributedIVFIndex.from_index", 76, 4, 4)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -117931,7 +120349,7 @@ def _estimator_278() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(4.0)
-    e.constructs = 277
+    e.constructs = 278
     e.drops_values = False
     e.tree_params = False
     # index
@@ -117972,7 +120390,7 @@ def _estimator_278() -> SchemaEstimator:
     return e^
 
 
-def _estimator_279() -> SchemaEstimator:
+def _estimator_280() -> SchemaEstimator:
     """PLSRegression (core/schema/pls.json; MEMBER_FAMILY_PLS, kind 0)."""
     var e = SchemaEstimator("PLSRegression", 22, 0, 8)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -118195,7 +120613,7 @@ def _estimator_279() -> SchemaEstimator:
     return e^
 
 
-def _estimator_280() -> SchemaEstimator:
+def _estimator_281() -> SchemaEstimator:
     """PLSCanonical (core/schema/pls.json; MEMBER_FAMILY_PLS, kind 1)."""
     var e = SchemaEstimator("PLSCanonical", 22, 1, 8)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -118431,7 +120849,7 @@ def _estimator_280() -> SchemaEstimator:
     return e^
 
 
-def _estimator_281() -> SchemaEstimator:
+def _estimator_282() -> SchemaEstimator:
     """CCA (core/schema/pls.json; MEMBER_FAMILY_PLS, kind 2)."""
     var e = SchemaEstimator("CCA", 22, 2, 8)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -118649,7 +121067,7 @@ def _estimator_281() -> SchemaEstimator:
     return e^
 
 
-def _estimator_282() -> SchemaEstimator:
+def _estimator_283() -> SchemaEstimator:
     """RobustScaler (core/schema/prep.json; MEMBER_FAMILY_PREP, kind 0)."""
     var e = SchemaEstimator("RobustScaler", 35, 0, 9)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -118805,7 +121223,7 @@ def _estimator_282() -> SchemaEstimator:
     return e^
 
 
-def _estimator_283() -> SchemaEstimator:
+def _estimator_284() -> SchemaEstimator:
     """MaxAbsScaler (core/schema/prep.json; MEMBER_FAMILY_PREP, kind 1)."""
     var e = SchemaEstimator("MaxAbsScaler", 35, 1, 3)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -118893,7 +121311,7 @@ def _estimator_283() -> SchemaEstimator:
     return e^
 
 
-def _estimator_284() -> SchemaEstimator:
+def _estimator_285() -> SchemaEstimator:
     """Binarizer (core/schema/prep.json; MEMBER_FAMILY_PREP, kind 2)."""
     var e = SchemaEstimator("Binarizer", 35, 2, 2)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -118980,7 +121398,7 @@ def _estimator_284() -> SchemaEstimator:
     return e^
 
 
-def _estimator_285() -> SchemaEstimator:
+def _estimator_286() -> SchemaEstimator:
     """Normalizer (core/schema/prep.json; MEMBER_FAMILY_PREP, kind 3)."""
     var e = SchemaEstimator("Normalizer", 35, 3, 2)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -119075,7 +121493,7 @@ def _estimator_285() -> SchemaEstimator:
     return e^
 
 
-def _estimator_286() -> SchemaEstimator:
+def _estimator_287() -> SchemaEstimator:
     """PolynomialFeatures (core/schema/prep.json; MEMBER_FAMILY_PREP, kind 4)."""
     var e = SchemaEstimator("PolynomialFeatures", 35, 4, 5)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -119217,7 +121635,7 @@ def _estimator_286() -> SchemaEstimator:
     return e^
 
 
-def _estimator_287() -> SchemaEstimator:
+def _estimator_288() -> SchemaEstimator:
     """QuantileTransformer (core/schema/prep.json; MEMBER_FAMILY_PREP, kind 5)."""
     var e = SchemaEstimator("QuantileTransformer", 35, 5, 8)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -119379,7 +121797,7 @@ def _estimator_287() -> SchemaEstimator:
     return e^
 
 
-def _estimator_288() -> SchemaEstimator:
+def _estimator_289() -> SchemaEstimator:
     """PowerTransformer (core/schema/prep.json; MEMBER_FAMILY_PREP, kind 6)."""
     var e = SchemaEstimator("PowerTransformer", 35, 6, 8)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -119494,7 +121912,7 @@ def _estimator_288() -> SchemaEstimator:
     return e^
 
 
-def _estimator_289() -> SchemaEstimator:
+def _estimator_290() -> SchemaEstimator:
     """SimpleImputer (core/schema/prep.json; MEMBER_FAMILY_PREP, kind 7)."""
     var e = SchemaEstimator("SimpleImputer", 35, 7, 10)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -119655,7 +122073,7 @@ def _estimator_289() -> SchemaEstimator:
     return e^
 
 
-def _estimator_290() -> SchemaEstimator:
+def _estimator_291() -> SchemaEstimator:
     """KBinsDiscretizer (core/schema/prep.json; MEMBER_FAMILY_PREP, kind 8)."""
     var e = SchemaEstimator("KBinsDiscretizer", 35, 8, 11)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -119880,7 +122298,7 @@ def _estimator_290() -> SchemaEstimator:
     return e^
 
 
-def _estimator_291() -> SchemaEstimator:
+def _estimator_292() -> SchemaEstimator:
     """SplineTransformer (core/schema/prep.json; MEMBER_FAMILY_PREP, kind 9)."""
     var e = SchemaEstimator("SplineTransformer", 35, 9, 14)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -120119,7 +122537,7 @@ def _estimator_291() -> SchemaEstimator:
     return e^
 
 
-def _estimator_292() -> SchemaEstimator:
+def _estimator_293() -> SchemaEstimator:
     """OrdinalEncoder (core/schema/prep.json; MEMBER_FAMILY_PREP, kind 10)."""
     var e = SchemaEstimator("OrdinalEncoder", 35, 10, 15)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -120412,7 +122830,7 @@ def _estimator_292() -> SchemaEstimator:
     return e^
 
 
-def _estimator_293() -> SchemaEstimator:
+def _estimator_294() -> SchemaEstimator:
     """OneHotEncoder (core/schema/prep.json; MEMBER_FAMILY_PREP, kind 11)."""
     var e = SchemaEstimator("OneHotEncoder", 35, 11, 12)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -120661,7 +123079,7 @@ def _estimator_293() -> SchemaEstimator:
     return e^
 
 
-def _estimator_294() -> SchemaEstimator:
+def _estimator_295() -> SchemaEstimator:
     """TargetEncoder (core/schema/prep.json; MEMBER_FAMILY_PREP, kind 12)."""
     var e = SchemaEstimator("TargetEncoder", 35, 12, 17)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -120877,7 +123295,7 @@ def _estimator_294() -> SchemaEstimator:
     return e^
 
 
-def _estimator_295() -> SchemaEstimator:
+def _estimator_296() -> SchemaEstimator:
     """Log1pTransformer (core/schema/prep.json; MEMBER_FAMILY_PREP, kind 13)."""
     var e = SchemaEstimator("Log1pTransformer", 35, 13, 5)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -120963,7 +123381,7 @@ def _estimator_295() -> SchemaEstimator:
     return e^
 
 
-def _estimator_296() -> SchemaEstimator:
+def _estimator_297() -> SchemaEstimator:
     """ArcsinhTransformer (core/schema/prep.json; MEMBER_FAMILY_PREP, kind 13)."""
     var e = SchemaEstimator("ArcsinhTransformer", 35, 13, 5)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -121059,7 +123477,7 @@ def _estimator_296() -> SchemaEstimator:
     return e^
 
 
-def _estimator_297() -> SchemaEstimator:
+def _estimator_298() -> SchemaEstimator:
     """TotalCountNormalizer (core/schema/prep.json; MEMBER_FAMILY_PREP, kind 14)."""
     var e = SchemaEstimator("TotalCountNormalizer", 35, 14, 8)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -121195,7 +123613,7 @@ def _estimator_297() -> SchemaEstimator:
     return e^
 
 
-def _estimator_298() -> SchemaEstimator:
+def _estimator_299() -> SchemaEstimator:
     """ClippedStandardScaler (core/schema/prep.json; MEMBER_FAMILY_PREP, kind 15)."""
     var e = SchemaEstimator("ClippedStandardScaler", 35, 15, 5)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -121298,7 +123716,7 @@ def _estimator_298() -> SchemaEstimator:
     return e^
 
 
-def _estimator_299() -> SchemaEstimator:
+def _estimator_300() -> SchemaEstimator:
     """RegressOut (core/schema/prep.json; MEMBER_FAMILY_PREP, kind 16)."""
     var e = SchemaEstimator("RegressOut", 35, 16, 2)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -121368,7 +123786,7 @@ def _estimator_299() -> SchemaEstimator:
     return e^
 
 
-def _estimator_300() -> SchemaEstimator:
+def _estimator_301() -> SchemaEstimator:
     """HighlyVariableGenes (core/schema/prep.json; MEMBER_FAMILY_PREP, kind 17)."""
     var e = SchemaEstimator("HighlyVariableGenes", 35, 17, 11)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -121619,7 +124037,7 @@ def _estimator_300() -> SchemaEstimator:
     return e^
 
 
-def _estimator_301() -> SchemaEstimator:
+def _estimator_302() -> SchemaEstimator:
     """LabelEncoder (core/schema/prep.json; MEMBER_FAMILY_PREP, kind 18)."""
     var e = SchemaEstimator("LabelEncoder", 35, 18, 5)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -121671,7 +124089,7 @@ def _estimator_301() -> SchemaEstimator:
     return e^
 
 
-def _estimator_302() -> SchemaEstimator:
+def _estimator_303() -> SchemaEstimator:
     """LabelBinarizer (core/schema/prep.json; MEMBER_FAMILY_PREP, kind 18)."""
     var e = SchemaEstimator("LabelBinarizer", 35, 18, 5)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -121789,7 +124207,7 @@ def _estimator_302() -> SchemaEstimator:
     return e^
 
 
-def _estimator_303() -> SchemaEstimator:
+def _estimator_304() -> SchemaEstimator:
     """MultiLabelBinarizer (core/schema/prep.json; MEMBER_FAMILY_PREP, kind 18)."""
     var e = SchemaEstimator("MultiLabelBinarizer", 35, 18, 5)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -121876,7 +124294,7 @@ def _estimator_303() -> SchemaEstimator:
     return e^
 
 
-def _estimator_304() -> SchemaEstimator:
+def _estimator_305() -> SchemaEstimator:
     """Scrublet (core/schema/prep.json; MEMBER_FAMILY_PREP, kind 19)."""
     var e = SchemaEstimator("Scrublet", 35, 19, 11)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -122105,7 +124523,7 @@ def _estimator_304() -> SchemaEstimator:
     return e^
 
 
-def _estimator_305() -> SchemaEstimator:
+def _estimator_306() -> SchemaEstimator:
     """RandomStream (core/schema/randstream.json; MEMBER_FAMILY_RANDSTREAM, kind 0)."""
     var e = SchemaEstimator("RandomStream", 53, 0, 4)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -122740,7 +125158,7 @@ def _estimator_305() -> SchemaEstimator:
     return e^
 
 
-def _estimator_306() -> SchemaEstimator:
+def _estimator_307() -> SchemaEstimator:
     """Sobol (core/schema/randstream.json; MEMBER_FAMILY_RANDSTREAM, kind 1)."""
     var e = SchemaEstimator("Sobol", 53, 1, 5)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -122935,7 +125353,7 @@ def _estimator_306() -> SchemaEstimator:
     return e^
 
 
-def _estimator_307() -> SchemaEstimator:
+def _estimator_308() -> SchemaEstimator:
     """Halton (core/schema/randstream.json; MEMBER_FAMILY_RANDSTREAM, kind 2)."""
     var e = SchemaEstimator("Halton", 53, 2, 5)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -123084,7 +125502,7 @@ def _estimator_307() -> SchemaEstimator:
     return e^
 
 
-def _estimator_308() -> SchemaEstimator:
+def _estimator_309() -> SchemaEstimator:
     """StandardScaler (core/schema/scaler.json; MEMBER_FAMILY_SCALER, kind 0)."""
     var e = SchemaEstimator("StandardScaler", 34, 0, 6)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -123250,7 +125668,7 @@ def _estimator_308() -> SchemaEstimator:
     return e^
 
 
-def _estimator_309() -> SchemaEstimator:
+def _estimator_310() -> SchemaEstimator:
     """MinMaxScaler (core/schema/scaler.json; MEMBER_FAMILY_SCALER, kind 1)."""
     var e = SchemaEstimator("MinMaxScaler", 34, 1, 6)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -123400,7 +125818,7 @@ def _estimator_309() -> SchemaEstimator:
     return e^
 
 
-def _estimator_310() -> SchemaEstimator:
+def _estimator_311() -> SchemaEstimator:
     """HostStandardScaler (core/schema/scaler.json; MEMBER_FAMILY_SCALER, kind 0)."""
     var e = SchemaEstimator("HostStandardScaler", 34, 0, 6)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -123568,7 +125986,7 @@ def _estimator_310() -> SchemaEstimator:
     return e^
 
 
-def _estimator_311() -> SchemaEstimator:
+def _estimator_312() -> SchemaEstimator:
     """HostMinMaxScaler (core/schema/scaler.json; MEMBER_FAMILY_SCALER, kind 1)."""
     var e = SchemaEstimator("HostMinMaxScaler", 34, 1, 6)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -123720,7 +126138,7 @@ def _estimator_311() -> SchemaEstimator:
     return e^
 
 
-def _estimator_312() -> SchemaEstimator:
+def _estimator_313() -> SchemaEstimator:
     """make_scorer (core/schema/scorer.json; MEMBER_FAMILY_SPLIT, kind 24)."""
     var e = SchemaEstimator("make_scorer", 57, 24, 18)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -124065,7 +126483,7 @@ def _estimator_312() -> SchemaEstimator:
     return e^
 
 
-def _estimator_313() -> SchemaEstimator:
+def _estimator_314() -> SchemaEstimator:
     """VarianceThreshold (core/schema/select.json; MEMBER_FAMILY_SELECT, kind 0)."""
     var e = SchemaEstimator("VarianceThreshold", 36, 0, 4)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -124160,7 +126578,7 @@ def _estimator_313() -> SchemaEstimator:
     return e^
 
 
-def _estimator_314() -> SchemaEstimator:
+def _estimator_315() -> SchemaEstimator:
     """SelectKBest (core/schema/select.json; MEMBER_FAMILY_SELECT, kind 1)."""
     var e = SchemaEstimator("SelectKBest", 36, 1, 7)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -124306,7 +126724,7 @@ def _estimator_314() -> SchemaEstimator:
     return e^
 
 
-def _estimator_315() -> SchemaEstimator:
+def _estimator_316() -> SchemaEstimator:
     """CategoricalHMM (core/schema/seqmc.json; MEMBER_FAMILY_SEQMC, kind 0)."""
     var e = SchemaEstimator("CategoricalHMM", 46, 0, 19)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -124766,7 +127184,7 @@ def _estimator_315() -> SchemaEstimator:
     return e^
 
 
-def _estimator_316() -> SchemaEstimator:
+def _estimator_317() -> SchemaEstimator:
     """GaussianHMM (core/schema/seqmc.json; MEMBER_FAMILY_SEQMC, kind 1)."""
     var e = SchemaEstimator("GaussianHMM", 46, 1, 19)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -125288,7 +127706,7 @@ def _estimator_316() -> SchemaEstimator:
     return e^
 
 
-def _estimator_317() -> SchemaEstimator:
+def _estimator_318() -> SchemaEstimator:
     """ParticleFilter (core/schema/seqmc.json; MEMBER_FAMILY_SEQMC, kind 2)."""
     var e = SchemaEstimator("ParticleFilter", 46, 2, 8)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -125461,7 +127879,7 @@ def _estimator_317() -> SchemaEstimator:
     return e^
 
 
-def _estimator_318() -> SchemaEstimator:
+def _estimator_319() -> SchemaEstimator:
     """LinearGauss (core/schema/seqmc.json; MEMBER_FAMILY_SEQMC, kind 3)."""
     var e = SchemaEstimator("LinearGauss", 46, 3, 6)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -125531,7 +127949,7 @@ def _estimator_318() -> SchemaEstimator:
     return e^
 
 
-def _estimator_319() -> SchemaEstimator:
+def _estimator_320() -> SchemaEstimator:
     """MVLinearGauss (core/schema/seqmc.json; MEMBER_FAMILY_SEQMC, kind 4)."""
     var e = SchemaEstimator("MVLinearGauss", 46, 4, 19)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -125622,7 +128040,7 @@ def _estimator_319() -> SchemaEstimator:
     return e^
 
 
-def _estimator_320() -> SchemaEstimator:
+def _estimator_321() -> SchemaEstimator:
     """StochVol (core/schema/seqmc.json; MEMBER_FAMILY_SEQMC, kind 5)."""
     var e = SchemaEstimator("StochVol", 46, 5, 4)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -125677,7 +128095,7 @@ def _estimator_320() -> SchemaEstimator:
     return e^
 
 
-def _estimator_321() -> SchemaEstimator:
+def _estimator_322() -> SchemaEstimator:
     """BearingsOnly (core/schema/seqmc.json; MEMBER_FAMILY_SEQMC, kind 6)."""
     var e = SchemaEstimator("BearingsOnly", 46, 6, 11)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -125780,7 +128198,7 @@ def _estimator_321() -> SchemaEstimator:
     return e^
 
 
-def _estimator_322() -> SchemaEstimator:
+def _estimator_323() -> SchemaEstimator:
     """UserStateSpace (core/schema/seqmc.json; MEMBER_FAMILY_SEQMC, kind 7)."""
     var e = SchemaEstimator("UserStateSpace", 46, 7, 7)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -125831,7 +128249,7 @@ def _estimator_322() -> SchemaEstimator:
     return e^
 
 
-def _estimator_323() -> SchemaEstimator:
+def _estimator_324() -> SchemaEstimator:
     """LSTMRegressor (core/schema/sequence.json; MEMBER_FAMILY_SEQUENCE, kind 0)."""
     var e = SchemaEstimator("LSTMRegressor", 20, 0, 30)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -126738,7 +129156,7 @@ def _estimator_323() -> SchemaEstimator:
     return e^
 
 
-def _estimator_324() -> SchemaEstimator:
+def _estimator_325() -> SchemaEstimator:
     """LSTMClassifier (core/schema/sequence.json; MEMBER_FAMILY_SEQUENCE, kind 1)."""
     var e = SchemaEstimator("LSTMClassifier", 20, 1, 30)
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
@@ -127699,7 +130117,7 @@ def _estimator_324() -> SchemaEstimator:
     return e^
 
 
-def _estimator_325() -> SchemaEstimator:
+def _estimator_326() -> SchemaEstimator:
     """GRURegressor (core/schema/sequence.json; MEMBER_FAMILY_SEQUENCE, kind 0)."""
     var e = SchemaEstimator("GRURegressor", 20, 0, 30)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -128606,7 +131024,7 @@ def _estimator_325() -> SchemaEstimator:
     return e^
 
 
-def _estimator_326() -> SchemaEstimator:
+def _estimator_327() -> SchemaEstimator:
     """GRUClassifier (core/schema/sequence.json; MEMBER_FAMILY_SEQUENCE, kind 1)."""
     var e = SchemaEstimator("GRUClassifier", 20, 1, 30)
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
@@ -129567,7 +131985,7 @@ def _estimator_326() -> SchemaEstimator:
     return e^
 
 
-def _estimator_327() -> SchemaEstimator:
+def _estimator_328() -> SchemaEstimator:
     """RNNRegressor (core/schema/sequence.json; MEMBER_FAMILY_SEQUENCE, kind 0)."""
     var e = SchemaEstimator("RNNRegressor", 20, 0, 30)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -130483,7 +132901,7 @@ def _estimator_327() -> SchemaEstimator:
     return e^
 
 
-def _estimator_328() -> SchemaEstimator:
+def _estimator_329() -> SchemaEstimator:
     """RNNClassifier (core/schema/sequence.json; MEMBER_FAMILY_SEQUENCE, kind 1)."""
     var e = SchemaEstimator("RNNClassifier", 20, 1, 30)
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
@@ -131453,7 +133871,7 @@ def _estimator_328() -> SchemaEstimator:
     return e^
 
 
-def _estimator_329() -> SchemaEstimator:
+def _estimator_330() -> SchemaEstimator:
     """SGDClassifier (core/schema/sgd.json; MEMBER_FAMILY_SGD, kind 2)."""
     var e = SchemaEstimator("SGDClassifier", 3, 2, 21)
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
@@ -131881,7 +134299,7 @@ def _estimator_329() -> SchemaEstimator:
     return e^
 
 
-def _estimator_330() -> SchemaEstimator:
+def _estimator_331() -> SchemaEstimator:
     """SGDRegressor (core/schema/sgd.json; MEMBER_FAMILY_SGD, kind 0)."""
     var e = SchemaEstimator("SGDRegressor", 3, 0, 21)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -132260,7 +134678,7 @@ def _estimator_330() -> SchemaEstimator:
     return e^
 
 
-def _estimator_331() -> SchemaEstimator:
+def _estimator_332() -> SchemaEstimator:
     """Perceptron (core/schema/sgd.json; MEMBER_FAMILY_SGD, kind 3)."""
     var e = SchemaEstimator("Perceptron", 3, 3, 21)
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
@@ -132588,7 +135006,7 @@ def _estimator_331() -> SchemaEstimator:
     return e^
 
 
-def _estimator_332() -> SchemaEstimator:
+def _estimator_333() -> SchemaEstimator:
     """PassiveAggressiveClassifier (core/schema/sgd.json; MEMBER_FAMILY_SGD, kind 4)."""
     var e = SchemaEstimator("PassiveAggressiveClassifier", 3, 4, 21)
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
@@ -132902,7 +135320,7 @@ def _estimator_332() -> SchemaEstimator:
     return e^
 
 
-def _estimator_333() -> SchemaEstimator:
+def _estimator_334() -> SchemaEstimator:
     """PassiveAggressiveRegressor (core/schema/sgd.json; MEMBER_FAMILY_SGD, kind 1)."""
     var e = SchemaEstimator("PassiveAggressiveRegressor", 3, 1, 21)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -133185,7 +135603,7 @@ def _estimator_333() -> SchemaEstimator:
     return e^
 
 
-def _estimator_334() -> SchemaEstimator:
+def _estimator_335() -> SchemaEstimator:
     """SGDOneClassSVM (core/schema/sgd.json; MEMBER_FAMILY_SGD, kind 5)."""
     var e = SchemaEstimator("SGDOneClassSVM", 3, 5, 21)
     e.role = SCHEMA_ESTIMATOR_OUTLIER_DETECTOR
@@ -133473,7 +135891,7 @@ def _estimator_334() -> SchemaEstimator:
     return e^
 
 
-def _estimator_335() -> SchemaEstimator:
+def _estimator_336() -> SchemaEstimator:
     """Pelt (core/schema/signal.json; MEMBER_FAMILY_SIGNAL, kind 0)."""
     var e = SchemaEstimator("Pelt", 60, 0, 4)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -133637,7 +136055,7 @@ def _estimator_335() -> SchemaEstimator:
     return e^
 
 
-def _estimator_336() -> SchemaEstimator:
+def _estimator_337() -> SchemaEstimator:
     """WaveletPacket (core/schema/signal.json; MEMBER_FAMILY_SIGNAL, kind 1)."""
     var e = SchemaEstimator("WaveletPacket", 60, 1, 5)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -133851,7 +136269,7 @@ def _estimator_336() -> SchemaEstimator:
     return e^
 
 
-def _estimator_337() -> SchemaEstimator:
+def _estimator_338() -> SchemaEstimator:
     """SpectralClustering (core/schema/spectral.json; MEMBER_FAMILY_SPECTRAL, kind 0)."""
     var e = SchemaEstimator("SpectralClustering", 30, 0, 12)
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
@@ -134177,7 +136595,7 @@ def _estimator_337() -> SchemaEstimator:
     return e^
 
 
-def _estimator_338() -> SchemaEstimator:
+def _estimator_339() -> SchemaEstimator:
     """SpectralEmbedding (core/schema/spectral.json; MEMBER_FAMILY_SPECTRAL, kind 1)."""
     var e = SchemaEstimator("SpectralEmbedding", 30, 1, 15)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -134425,7 +136843,7 @@ def _estimator_338() -> SchemaEstimator:
     return e^
 
 
-def _estimator_339() -> SchemaEstimator:
+def _estimator_340() -> SchemaEstimator:
     """DiffusionMap (core/schema/spectral.json; MEMBER_FAMILY_SPECTRAL, kind 2)."""
     var e = SchemaEstimator("DiffusionMap", 30, 2, 12)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -134555,7 +136973,7 @@ def _estimator_339() -> SchemaEstimator:
     return e^
 
 
-def _estimator_340() -> SchemaEstimator:
+def _estimator_341() -> SchemaEstimator:
     """KFold (core/schema/split.json; MEMBER_FAMILY_SPLIT, kind 1)."""
     var e = SchemaEstimator("KFold", 57, 1, 18)
     e.role = SCHEMA_ESTIMATOR_SPLITTER
@@ -134720,7 +137138,7 @@ def _estimator_340() -> SchemaEstimator:
     return e^
 
 
-def _estimator_341() -> SchemaEstimator:
+def _estimator_342() -> SchemaEstimator:
     """StratifiedKFold (core/schema/split.json; MEMBER_FAMILY_SPLIT, kind 2)."""
     var e = SchemaEstimator("StratifiedKFold", 57, 2, 18)
     e.role = SCHEMA_ESTIMATOR_SPLITTER
@@ -134885,7 +137303,7 @@ def _estimator_341() -> SchemaEstimator:
     return e^
 
 
-def _estimator_342() -> SchemaEstimator:
+def _estimator_343() -> SchemaEstimator:
     """GroupKFold (core/schema/split.json; MEMBER_FAMILY_SPLIT, kind 3)."""
     var e = SchemaEstimator("GroupKFold", 57, 3, 18)
     e.role = SCHEMA_ESTIMATOR_SPLITTER
@@ -135050,7 +137468,7 @@ def _estimator_342() -> SchemaEstimator:
     return e^
 
 
-def _estimator_343() -> SchemaEstimator:
+def _estimator_344() -> SchemaEstimator:
     """StratifiedGroupKFold (core/schema/split.json; MEMBER_FAMILY_SPLIT, kind 4)."""
     var e = SchemaEstimator("StratifiedGroupKFold", 57, 4, 18)
     e.role = SCHEMA_ESTIMATOR_SPLITTER
@@ -135215,7 +137633,7 @@ def _estimator_343() -> SchemaEstimator:
     return e^
 
 
-def _estimator_344() -> SchemaEstimator:
+def _estimator_345() -> SchemaEstimator:
     """TimeSeriesSplit (core/schema/split.json; MEMBER_FAMILY_SPLIT, kind 5)."""
     var e = SchemaEstimator("TimeSeriesSplit", 57, 5, 18)
     e.role = SCHEMA_ESTIMATOR_SPLITTER
@@ -135366,7 +137784,7 @@ def _estimator_344() -> SchemaEstimator:
     return e^
 
 
-def _estimator_345() -> SchemaEstimator:
+def _estimator_346() -> SchemaEstimator:
     """LeaveOneOut (core/schema/split.json; MEMBER_FAMILY_SPLIT, kind 6)."""
     var e = SchemaEstimator("LeaveOneOut", 57, 6, 18)
     e.role = SCHEMA_ESTIMATOR_SPLITTER
@@ -135453,7 +137871,7 @@ def _estimator_345() -> SchemaEstimator:
     return e^
 
 
-def _estimator_346() -> SchemaEstimator:
+def _estimator_347() -> SchemaEstimator:
     """LeavePOut (core/schema/split.json; MEMBER_FAMILY_SPLIT, kind 7)."""
     var e = SchemaEstimator("LeavePOut", 57, 7, 18)
     e.role = SCHEMA_ESTIMATOR_SPLITTER
@@ -135578,7 +137996,7 @@ def _estimator_346() -> SchemaEstimator:
     return e^
 
 
-def _estimator_347() -> SchemaEstimator:
+def _estimator_348() -> SchemaEstimator:
     """LeaveOneGroupOut (core/schema/split.json; MEMBER_FAMILY_SPLIT, kind 8)."""
     var e = SchemaEstimator("LeaveOneGroupOut", 57, 8, 18)
     e.role = SCHEMA_ESTIMATOR_SPLITTER
@@ -135665,7 +138083,7 @@ def _estimator_347() -> SchemaEstimator:
     return e^
 
 
-def _estimator_348() -> SchemaEstimator:
+def _estimator_349() -> SchemaEstimator:
     """LeavePGroupsOut (core/schema/split.json; MEMBER_FAMILY_SPLIT, kind 9)."""
     var e = SchemaEstimator("LeavePGroupsOut", 57, 9, 18)
     e.role = SCHEMA_ESTIMATOR_SPLITTER
@@ -135790,7 +138208,7 @@ def _estimator_348() -> SchemaEstimator:
     return e^
 
 
-def _estimator_349() -> SchemaEstimator:
+def _estimator_350() -> SchemaEstimator:
     """PredefinedSplit (core/schema/split.json; MEMBER_FAMILY_SPLIT, kind 10)."""
     var e = SchemaEstimator("PredefinedSplit", 57, 10, 18)
     e.role = SCHEMA_ESTIMATOR_SPLITTER
@@ -135894,7 +138312,7 @@ def _estimator_349() -> SchemaEstimator:
     return e^
 
 
-def _estimator_350() -> SchemaEstimator:
+def _estimator_351() -> SchemaEstimator:
     """ShuffleSplit (core/schema/split.json; MEMBER_FAMILY_SPLIT, kind 11)."""
     var e = SchemaEstimator("ShuffleSplit", 57, 11, 18)
     e.role = SCHEMA_ESTIMATOR_SPLITTER
@@ -136108,7 +138526,7 @@ def _estimator_350() -> SchemaEstimator:
     return e^
 
 
-def _estimator_351() -> SchemaEstimator:
+def _estimator_352() -> SchemaEstimator:
     """GroupShuffleSplit (core/schema/split.json; MEMBER_FAMILY_SPLIT, kind 12)."""
     var e = SchemaEstimator("GroupShuffleSplit", 57, 12, 18)
     e.role = SCHEMA_ESTIMATOR_SPLITTER
@@ -136322,7 +138740,7 @@ def _estimator_351() -> SchemaEstimator:
     return e^
 
 
-def _estimator_352() -> SchemaEstimator:
+def _estimator_353() -> SchemaEstimator:
     """StratifiedShuffleSplit (core/schema/split.json; MEMBER_FAMILY_SPLIT, kind 13)."""
     var e = SchemaEstimator("StratifiedShuffleSplit", 57, 13, 18)
     e.role = SCHEMA_ESTIMATOR_SPLITTER
@@ -136536,7 +138954,7 @@ def _estimator_352() -> SchemaEstimator:
     return e^
 
 
-def _estimator_353() -> SchemaEstimator:
+def _estimator_354() -> SchemaEstimator:
     """RepeatedKFold (core/schema/split.json; MEMBER_FAMILY_SPLIT, kind 14)."""
     var e = SchemaEstimator("RepeatedKFold", 57, 14, 18)
     e.role = SCHEMA_ESTIMATOR_SPLITTER
@@ -136709,7 +139127,7 @@ def _estimator_353() -> SchemaEstimator:
     return e^
 
 
-def _estimator_354() -> SchemaEstimator:
+def _estimator_355() -> SchemaEstimator:
     """RepeatedStratifiedKFold (core/schema/split.json; MEMBER_FAMILY_SPLIT, kind 15)."""
     var e = SchemaEstimator("RepeatedStratifiedKFold", 57, 15, 18)
     e.role = SCHEMA_ESTIMATOR_SPLITTER
@@ -136882,7 +139300,7 @@ def _estimator_354() -> SchemaEstimator:
     return e^
 
 
-def _estimator_355() -> SchemaEstimator:
+def _estimator_356() -> SchemaEstimator:
     """ParameterGrid (core/schema/split.json; MEMBER_FAMILY_SPLIT, kind 20)."""
     var e = SchemaEstimator("ParameterGrid", 57, 20, 18)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -136945,7 +139363,7 @@ def _estimator_355() -> SchemaEstimator:
     return e^
 
 
-def _estimator_356() -> SchemaEstimator:
+def _estimator_357() -> SchemaEstimator:
     """ParameterSampler (core/schema/split.json; MEMBER_FAMILY_SPLIT, kind 21)."""
     var e = SchemaEstimator("ParameterSampler", 57, 21, 18)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -137047,7 +139465,7 @@ def _estimator_356() -> SchemaEstimator:
     return e^
 
 
-def _estimator_357() -> SchemaEstimator:
+def _estimator_358() -> SchemaEstimator:
     """PermutationMethod (core/schema/split.json; MEMBER_FAMILY_SPLIT, kind 22)."""
     var e = SchemaEstimator("PermutationMethod", 57, 22, 18)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -137096,7 +139514,7 @@ def _estimator_357() -> SchemaEstimator:
     return e^
 
 
-def _estimator_358() -> SchemaEstimator:
+def _estimator_359() -> SchemaEstimator:
     """MonteCarloMethod (core/schema/split.json; MEMBER_FAMILY_SPLIT, kind 23)."""
     var e = SchemaEstimator("MonteCarloMethod", 57, 23, 18)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -137145,7 +139563,7 @@ def _estimator_358() -> SchemaEstimator:
     return e^
 
 
-def _estimator_359() -> SchemaEstimator:
+def _estimator_360() -> SchemaEstimator:
     """KalmanFilter (core/schema/statespace.json; MEMBER_FAMILY_STATESPACE, kind 0)."""
     var e = SchemaEstimator("KalmanFilter", 47, 0, 29)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -137407,7 +139825,7 @@ def _estimator_359() -> SchemaEstimator:
     return e^
 
 
-def _estimator_360() -> SchemaEstimator:
+def _estimator_361() -> SchemaEstimator:
     """ExtendedKalmanFilter (core/schema/statespace.json; MEMBER_FAMILY_STATESPACE, kind 1)."""
     var e = SchemaEstimator("ExtendedKalmanFilter", 47, 1, 19)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -137604,7 +140022,7 @@ def _estimator_360() -> SchemaEstimator:
     return e^
 
 
-def _estimator_361() -> SchemaEstimator:
+def _estimator_362() -> SchemaEstimator:
     """UnscentedKalmanFilter (core/schema/statespace.json; MEMBER_FAMILY_STATESPACE, kind 2)."""
     var e = SchemaEstimator("UnscentedKalmanFilter", 47, 2, 22)
     e.role = SCHEMA_ESTIMATOR_SPEC
@@ -137867,7 +140285,7 @@ def _estimator_361() -> SchemaEstimator:
     return e^
 
 
-def _estimator_362() -> SchemaEstimator:
+def _estimator_363() -> SchemaEstimator:
     """UnobservedComponents (core/schema/statespace.json; MEMBER_FAMILY_STATESPACE, kind 3)."""
     var e = SchemaEstimator("UnobservedComponents", 47, 3, 20)
     e.role = SCHEMA_ESTIMATOR_FORECASTER
@@ -138766,7 +141184,7 @@ def _estimator_362() -> SchemaEstimator:
     return e^
 
 
-def _estimator_363() -> SchemaEstimator:
+def _estimator_364() -> SchemaEstimator:
     """KaplanMeierFitter (core/schema/survival.json; MEMBER_FAMILY_SURVIVAL, kind 0)."""
     var e = SchemaEstimator("KaplanMeierFitter", 44, 0, 5)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -139340,7 +141758,7 @@ def _estimator_363() -> SchemaEstimator:
     return e^
 
 
-def _estimator_364() -> SchemaEstimator:
+def _estimator_365() -> SchemaEstimator:
     """CoxPHFitter (core/schema/survival.json; MEMBER_FAMILY_SURVIVAL, kind 1)."""
     var e = SchemaEstimator("CoxPHFitter", 44, 1, 9)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -140161,7 +142579,7 @@ def _estimator_364() -> SchemaEstimator:
     return e^
 
 
-def _estimator_365() -> SchemaEstimator:
+def _estimator_366() -> SchemaEstimator:
     """AalenJohansenFitter (core/schema/survx.json; MEMBER_FAMILY_SURVX, kind 0)."""
     var e = SchemaEstimator("AalenJohansenFitter", 45, 0, 4)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -140492,7 +142910,7 @@ def _estimator_365() -> SchemaEstimator:
     return e^
 
 
-def _estimator_366() -> SchemaEstimator:
+def _estimator_367() -> SchemaEstimator:
     """FineGrayFitter (core/schema/survx.json; MEMBER_FAMILY_SURVX, kind 1)."""
     var e = SchemaEstimator("FineGrayFitter", 45, 1, 7)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -140828,7 +143246,7 @@ def _estimator_366() -> SchemaEstimator:
     return e^
 
 
-def _estimator_367() -> SchemaEstimator:
+def _estimator_368() -> SchemaEstimator:
     """CauseSpecificCoxFitter (core/schema/survx.json; MEMBER_FAMILY_SURVX, kind 2)."""
     var e = SchemaEstimator("CauseSpecificCoxFitter", 45, 2, 7)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -141138,7 +143556,7 @@ def _estimator_367() -> SchemaEstimator:
     return e^
 
 
-def _estimator_368() -> SchemaEstimator:
+def _estimator_369() -> SchemaEstimator:
     """WeibullAFTFitter (core/schema/survx.json; MEMBER_FAMILY_SURVX, kind 3)."""
     var e = SchemaEstimator("WeibullAFTFitter", 45, 3, 6)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -141514,7 +143932,7 @@ def _estimator_368() -> SchemaEstimator:
     return e^
 
 
-def _estimator_369() -> SchemaEstimator:
+def _estimator_370() -> SchemaEstimator:
     """ExponentialAFTFitter (core/schema/survx.json; MEMBER_FAMILY_SURVX, kind 4)."""
     var e = SchemaEstimator("ExponentialAFTFitter", 45, 4, 6)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -141890,7 +144308,7 @@ def _estimator_369() -> SchemaEstimator:
     return e^
 
 
-def _estimator_370() -> SchemaEstimator:
+def _estimator_371() -> SchemaEstimator:
     """LogNormalAFTFitter (core/schema/survx.json; MEMBER_FAMILY_SURVX, kind 5)."""
     var e = SchemaEstimator("LogNormalAFTFitter", 45, 5, 6)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -142266,7 +144684,7 @@ def _estimator_370() -> SchemaEstimator:
     return e^
 
 
-def _estimator_371() -> SchemaEstimator:
+def _estimator_372() -> SchemaEstimator:
     """LogLogisticAFTFitter (core/schema/survx.json; MEMBER_FAMILY_SURVX, kind 6)."""
     var e = SchemaEstimator("LogLogisticAFTFitter", 45, 6, 6)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -142642,7 +145060,7 @@ def _estimator_371() -> SchemaEstimator:
     return e^
 
 
-def _estimator_372() -> SchemaEstimator:
+def _estimator_373() -> SchemaEstimator:
     """RandomSurvivalForest (core/schema/survx.json; MEMBER_FAMILY_SURVX, kind 7)."""
     var e = SchemaEstimator("RandomSurvivalForest", 45, 7, 17)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -143023,7 +145441,7 @@ def _estimator_372() -> SchemaEstimator:
     return e^
 
 
-def _estimator_373() -> SchemaEstimator:
+def _estimator_374() -> SchemaEstimator:
     """DecisionTreeClassifier (core/schema/tree.json; MEMBER_FAMILY_TREE, kind 0)."""
     var e = SchemaEstimator("DecisionTreeClassifier", 13, 0, 13)
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
@@ -143456,7 +145874,7 @@ def _estimator_373() -> SchemaEstimator:
     return e^
 
 
-def _estimator_374() -> SchemaEstimator:
+def _estimator_375() -> SchemaEstimator:
     """DecisionTreeRegressor (core/schema/tree.json; MEMBER_FAMILY_TREE, kind 1)."""
     var e = SchemaEstimator("DecisionTreeRegressor", 13, 1, 13)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -143887,7 +146305,7 @@ def _estimator_374() -> SchemaEstimator:
     return e^
 
 
-def _estimator_375() -> SchemaEstimator:
+def _estimator_376() -> SchemaEstimator:
     """RandomTreesEmbedding (core/schema/trees_extra.json; MEMBER_FAMILY_EXTRA_TREES, kind 4)."""
     var e = SchemaEstimator("RandomTreesEmbedding", 15, 4, 13)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -144191,7 +146609,7 @@ def _estimator_375() -> SchemaEstimator:
     return e^
 
 
-def _estimator_376() -> SchemaEstimator:
+def _estimator_377() -> SchemaEstimator:
     """HostForest (core/schema/trees_extra.json; MEMBER_FAMILY_EXTRA_TREES, kind 2)."""
     var e = SchemaEstimator("HostForest", 15, 2, 1)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -144335,7 +146753,7 @@ def _estimator_376() -> SchemaEstimator:
     return e^
 
 
-def _estimator_377() -> SchemaEstimator:
+def _estimator_378() -> SchemaEstimator:
     """HostForest.from_file (core/schema/trees_extra.json; MEMBER_FAMILY_EXTRA_TREES, kind 2)."""
     var e = SchemaEstimator("HostForest.from_file", 15, 2, 1)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -144343,7 +146761,7 @@ def _estimator_377() -> SchemaEstimator:
     e.modes = 3
     e.fixed_index.append(0)
     e.fixed_value.append(2.0)
-    e.constructs = 376
+    e.constructs = 377
     e.drops_values = False
     e.tree_params = False
     # path
@@ -144363,7 +146781,7 @@ def _estimator_377() -> SchemaEstimator:
     return e^
 
 
-def _estimator_378() -> SchemaEstimator:
+def _estimator_379() -> SchemaEstimator:
     """TSNE (core/schema/tsne.json; MEMBER_FAMILY_TSNE, kind 0)."""
     var e = SchemaEstimator("TSNE", 42, 0, 11)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -144610,7 +147028,7 @@ def _estimator_378() -> SchemaEstimator:
     return e^
 
 
-def _estimator_379() -> SchemaEstimator:
+def _estimator_380() -> SchemaEstimator:
     """MiniBatchKMeans (core/schema/xcluster.json; MEMBER_FAMILY_XCLUSTER, kind 0)."""
     var e = SchemaEstimator("MiniBatchKMeans", 25, 0, 11)
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
@@ -144910,7 +147328,7 @@ def _estimator_379() -> SchemaEstimator:
     return e^
 
 
-def _estimator_380() -> SchemaEstimator:
+def _estimator_381() -> SchemaEstimator:
     """BisectingKMeans (core/schema/xcluster.json; MEMBER_FAMILY_XCLUSTER, kind 1)."""
     var e = SchemaEstimator("BisectingKMeans", 25, 1, 8)
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
@@ -145158,7 +147576,7 @@ def _estimator_380() -> SchemaEstimator:
     return e^
 
 
-def _estimator_381() -> SchemaEstimator:
+def _estimator_382() -> SchemaEstimator:
     """MeanShift (core/schema/xcluster.json; MEMBER_FAMILY_XCLUSTER, kind 2)."""
     var e = SchemaEstimator("MeanShift", 25, 2, 6)
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
@@ -145309,7 +147727,7 @@ def _estimator_381() -> SchemaEstimator:
     return e^
 
 
-def _estimator_382() -> SchemaEstimator:
+def _estimator_383() -> SchemaEstimator:
     """OPTICS (core/schema/xcluster.json; MEMBER_FAMILY_XCLUSTER, kind 3)."""
     var e = SchemaEstimator("OPTICS", 25, 3, 14)
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
@@ -145679,7 +148097,7 @@ def _estimator_382() -> SchemaEstimator:
     return e^
 
 
-def _estimator_383() -> SchemaEstimator:
+def _estimator_384() -> SchemaEstimator:
     """AffinityPropagation (core/schema/xcluster.json; MEMBER_FAMILY_XCLUSTER, kind 4)."""
     var e = SchemaEstimator("AffinityPropagation", 25, 4, 9)
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
@@ -145875,7 +148293,7 @@ def _estimator_383() -> SchemaEstimator:
     return e^
 
 
-def _estimator_384() -> SchemaEstimator:
+def _estimator_385() -> SchemaEstimator:
     """BayesianGaussianMixture (core/schema/xcluster.json; MEMBER_FAMILY_XCLUSTER, kind 5)."""
     var e = SchemaEstimator("BayesianGaussianMixture", 25, 5, 13)
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
@@ -146235,7 +148653,7 @@ def _estimator_384() -> SchemaEstimator:
     return e^
 
 
-def _estimator_385() -> SchemaEstimator:
+def _estimator_386() -> SchemaEstimator:
     """Harmony (core/schema/xcluster.json; MEMBER_FAMILY_XCLUSTER, kind 6)."""
     var e = SchemaEstimator("Harmony", 25, 6, 20)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -146549,7 +148967,7 @@ def _estimator_385() -> SchemaEstimator:
     return e^
 
 
-def _estimator_386() -> SchemaEstimator:
+def _estimator_387() -> SchemaEstimator:
     """SelfOrganizingMap (core/schema/xcluster.json; MEMBER_FAMILY_XCLUSTER, kind 7)."""
     var e = SchemaEstimator("SelfOrganizingMap", 25, 7, 27)
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
@@ -146942,7 +149360,7 @@ def _estimator_386() -> SchemaEstimator:
     return e^
 
 
-def _estimator_387() -> SchemaEstimator:
+def _estimator_388() -> SchemaEstimator:
     """FlowSOM (core/schema/xcluster.json; MEMBER_FAMILY_XCLUSTER, kind 8)."""
     var e = SchemaEstimator("FlowSOM", 25, 8, 27)
     e.role = SCHEMA_ESTIMATOR_CLUSTERER
@@ -147445,7 +149863,7 @@ def _estimator_387() -> SchemaEstimator:
     return e^
 
 
-def _estimator_388() -> SchemaEstimator:
+def _estimator_389() -> SchemaEstimator:
     """IncrementalPCA (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 0)."""
     var e = SchemaEstimator("IncrementalPCA", 32, 0, 4)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -147587,7 +150005,7 @@ def _estimator_388() -> SchemaEstimator:
     return e^
 
 
-def _estimator_389() -> SchemaEstimator:
+def _estimator_390() -> SchemaEstimator:
     """NMF (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 3)."""
     var e = SchemaEstimator("NMF", 32, 3, 12)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -147991,7 +150409,7 @@ def _estimator_389() -> SchemaEstimator:
     return e^
 
 
-def _estimator_390() -> SchemaEstimator:
+def _estimator_391() -> SchemaEstimator:
     """GaussianRandomProjection (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 5)."""
     var e = SchemaEstimator("GaussianRandomProjection", 32, 5, 6)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -148149,7 +150567,7 @@ def _estimator_390() -> SchemaEstimator:
     return e^
 
 
-def _estimator_391() -> SchemaEstimator:
+def _estimator_392() -> SchemaEstimator:
     """SparseRandomProjection (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 6)."""
     var e = SchemaEstimator("SparseRandomProjection", 32, 6, 6)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -148338,7 +150756,7 @@ def _estimator_391() -> SchemaEstimator:
     return e^
 
 
-def _estimator_392() -> SchemaEstimator:
+def _estimator_393() -> SchemaEstimator:
     """FastICA (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 7)."""
     var e = SchemaEstimator("FastICA", 32, 7, 12)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -148614,7 +151032,7 @@ def _estimator_392() -> SchemaEstimator:
     return e^
 
 
-def _estimator_393() -> SchemaEstimator:
+def _estimator_394() -> SchemaEstimator:
     """FactorAnalysis (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 8)."""
     var e = SchemaEstimator("FactorAnalysis", 32, 8, 6)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -148833,7 +151251,7 @@ def _estimator_393() -> SchemaEstimator:
     return e^
 
 
-def _estimator_394() -> SchemaEstimator:
+def _estimator_395() -> SchemaEstimator:
     """DictionaryLearning (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 9)."""
     var e = SchemaEstimator("DictionaryLearning", 32, 9, 23)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -149183,7 +151601,7 @@ def _estimator_394() -> SchemaEstimator:
     return e^
 
 
-def _estimator_395() -> SchemaEstimator:
+def _estimator_396() -> SchemaEstimator:
     """MiniBatchDictionaryLearning (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 10)."""
     var e = SchemaEstimator("MiniBatchDictionaryLearning", 32, 10, 23)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -149563,7 +151981,7 @@ def _estimator_395() -> SchemaEstimator:
     return e^
 
 
-def _estimator_396() -> SchemaEstimator:
+def _estimator_397() -> SchemaEstimator:
     """SparseCoder (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 11)."""
     var e = SchemaEstimator("SparseCoder", 32, 11, 11)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -149777,7 +152195,7 @@ def _estimator_396() -> SchemaEstimator:
     return e^
 
 
-def _estimator_397() -> SchemaEstimator:
+def _estimator_398() -> SchemaEstimator:
     """SparsePCA (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 12)."""
     var e = SchemaEstimator("SparsePCA", 32, 12, 14)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -150001,7 +152419,7 @@ def _estimator_397() -> SchemaEstimator:
     return e^
 
 
-def _estimator_398() -> SchemaEstimator:
+def _estimator_399() -> SchemaEstimator:
     """MiniBatchSparsePCA (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 13)."""
     var e = SchemaEstimator("MiniBatchSparsePCA", 32, 13, 11)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -150253,7 +152671,7 @@ def _estimator_398() -> SchemaEstimator:
     return e^
 
 
-def _estimator_399() -> SchemaEstimator:
+def _estimator_400() -> SchemaEstimator:
     """MinCovDet (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 14)."""
     var e = SchemaEstimator("MinCovDet", 32, 14, 6)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -150381,7 +152799,7 @@ def _estimator_399() -> SchemaEstimator:
     return e^
 
 
-def _estimator_400() -> SchemaEstimator:
+def _estimator_401() -> SchemaEstimator:
     """EllipticEnvelope (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 14)."""
     var e = SchemaEstimator("EllipticEnvelope", 32, 14, 6)
     e.role = SCHEMA_ESTIMATOR_OUTLIER_DETECTOR
@@ -150548,7 +152966,7 @@ def _estimator_400() -> SchemaEstimator:
     return e^
 
 
-def _estimator_401() -> SchemaEstimator:
+def _estimator_402() -> SchemaEstimator:
     """LatentDirichletAllocation (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 15)."""
     var e = SchemaEstimator("LatentDirichletAllocation", 32, 15, 15)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -150902,7 +153320,7 @@ def _estimator_401() -> SchemaEstimator:
     return e^
 
 
-def _estimator_402() -> SchemaEstimator:
+def _estimator_403() -> SchemaEstimator:
     """Isomap (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 16)."""
     var e = SchemaEstimator("Isomap", 32, 16, 12)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -151194,7 +153612,7 @@ def _estimator_402() -> SchemaEstimator:
     return e^
 
 
-def _estimator_403() -> SchemaEstimator:
+def _estimator_404() -> SchemaEstimator:
     """LocallyLinearEmbedding (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 17)."""
     var e = SchemaEstimator("LocallyLinearEmbedding", 32, 17, 15)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -151482,7 +153900,7 @@ def _estimator_403() -> SchemaEstimator:
     return e^
 
 
-def _estimator_404() -> SchemaEstimator:
+def _estimator_405() -> SchemaEstimator:
     """MDS (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 18)."""
     var e = SchemaEstimator("MDS", 32, 18, 14)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -151778,7 +154196,7 @@ def _estimator_404() -> SchemaEstimator:
     return e^
 
 
-def _estimator_405() -> SchemaEstimator:
+def _estimator_406() -> SchemaEstimator:
     """ClassicalMDS (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 19)."""
     var e = SchemaEstimator("ClassicalMDS", 32, 19, 7)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -151896,7 +154314,7 @@ def _estimator_405() -> SchemaEstimator:
     return e^
 
 
-def _estimator_406() -> SchemaEstimator:
+def _estimator_407() -> SchemaEstimator:
     """AlternatingLeastSquares (core/schema/xdecomp.json; MEMBER_FAMILY_XDECOMP, kind 20)."""
     var e = SchemaEstimator("AlternatingLeastSquares", 32, 20, 10)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -152207,7 +154625,7 @@ def _estimator_406() -> SchemaEstimator:
     return e^
 
 
-def _estimator_407() -> SchemaEstimator:
+def _estimator_408() -> SchemaEstimator:
     """PoissonRegressor (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 0)."""
     var e = SchemaEstimator("PoissonRegressor", 2, 0, 7)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -152366,7 +154784,7 @@ def _estimator_407() -> SchemaEstimator:
     return e^
 
 
-def _estimator_408() -> SchemaEstimator:
+def _estimator_409() -> SchemaEstimator:
     """GammaRegressor (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 1)."""
     var e = SchemaEstimator("GammaRegressor", 2, 1, 7)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -152526,7 +154944,7 @@ def _estimator_408() -> SchemaEstimator:
     return e^
 
 
-def _estimator_409() -> SchemaEstimator:
+def _estimator_410() -> SchemaEstimator:
     """TweedieRegressor (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 2)."""
     var e = SchemaEstimator("TweedieRegressor", 2, 2, 7)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -152748,7 +155166,7 @@ def _estimator_409() -> SchemaEstimator:
     return e^
 
 
-def _estimator_410() -> SchemaEstimator:
+def _estimator_411() -> SchemaEstimator:
     """HuberRegressor (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 3)."""
     var e = SchemaEstimator("HuberRegressor", 2, 3, 6)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -152893,7 +155311,7 @@ def _estimator_410() -> SchemaEstimator:
     return e^
 
 
-def _estimator_411() -> SchemaEstimator:
+def _estimator_412() -> SchemaEstimator:
     """BayesianRidge (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 4)."""
     var e = SchemaEstimator("BayesianRidge", 2, 4, 10)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -153140,7 +155558,7 @@ def _estimator_411() -> SchemaEstimator:
     return e^
 
 
-def _estimator_412() -> SchemaEstimator:
+def _estimator_413() -> SchemaEstimator:
     """ARDRegression (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 5)."""
     var e = SchemaEstimator("ARDRegression", 2, 5, 9)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -153347,7 +155765,7 @@ def _estimator_412() -> SchemaEstimator:
     return e^
 
 
-def _estimator_413() -> SchemaEstimator:
+def _estimator_414() -> SchemaEstimator:
     """Lars (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 6)."""
     var e = SchemaEstimator("Lars", 2, 6, 4)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -153501,7 +155919,7 @@ def _estimator_413() -> SchemaEstimator:
     return e^
 
 
-def _estimator_414() -> SchemaEstimator:
+def _estimator_415() -> SchemaEstimator:
     """LassoLars (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 7)."""
     var e = SchemaEstimator("LassoLars", 2, 7, 5)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -153682,7 +156100,7 @@ def _estimator_414() -> SchemaEstimator:
     return e^
 
 
-def _estimator_415() -> SchemaEstimator:
+def _estimator_416() -> SchemaEstimator:
     """QuantileRegressor (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 8)."""
     var e = SchemaEstimator("QuantileRegressor", 2, 8, 6)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -153837,7 +156255,7 @@ def _estimator_415() -> SchemaEstimator:
     return e^
 
 
-def _estimator_416() -> SchemaEstimator:
+def _estimator_417() -> SchemaEstimator:
     """RidgeClassifier (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 9)."""
     var e = SchemaEstimator("RidgeClassifier", 2, 9, 4)
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
@@ -154022,7 +156440,7 @@ def _estimator_416() -> SchemaEstimator:
     return e^
 
 
-def _estimator_417() -> SchemaEstimator:
+def _estimator_418() -> SchemaEstimator:
     """RidgeCV (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 10)."""
     var e = SchemaEstimator("RidgeCV", 2, 10, 5)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -154190,7 +156608,7 @@ def _estimator_417() -> SchemaEstimator:
     return e^
 
 
-def _estimator_418() -> SchemaEstimator:
+def _estimator_419() -> SchemaEstimator:
     """LassoCV (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 11)."""
     var e = SchemaEstimator("LassoCV", 2, 11, 12)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -154481,7 +156899,7 @@ def _estimator_418() -> SchemaEstimator:
     return e^
 
 
-def _estimator_419() -> SchemaEstimator:
+def _estimator_420() -> SchemaEstimator:
     """ElasticNetCV (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 12)."""
     var e = SchemaEstimator("ElasticNetCV", 2, 12, 12)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -154795,7 +157213,7 @@ def _estimator_419() -> SchemaEstimator:
     return e^
 
 
-def _estimator_420() -> SchemaEstimator:
+def _estimator_421() -> SchemaEstimator:
     """LogisticRegressionCV (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 13)."""
     var e = SchemaEstimator("LogisticRegressionCV", 2, 13, 8)
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
@@ -155092,7 +157510,7 @@ def _estimator_420() -> SchemaEstimator:
     return e^
 
 
-def _estimator_421() -> SchemaEstimator:
+def _estimator_422() -> SchemaEstimator:
     """IsotonicRegression (core/schema/xlinear.json; MEMBER_FAMILY_XLINEAR, kind 14)."""
     var e = SchemaEstimator("IsotonicRegression", 2, 14, 7)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
@@ -155229,7 +157647,7 @@ def _estimator_421() -> SchemaEstimator:
     return e^
 
 
-def _estimator_422() -> SchemaEstimator:
+def _estimator_423() -> SchemaEstimator:
     """NearestCentroid (core/schema/xneighbors.json; MEMBER_FAMILY_XNEIGHBORS, kind 0)."""
     var e = SchemaEstimator("NearestCentroid", 12, 0, 6)
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
@@ -155343,7 +157761,7 @@ def _estimator_422() -> SchemaEstimator:
     return e^
 
 
-def _estimator_423() -> SchemaEstimator:
+def _estimator_424() -> SchemaEstimator:
     """LocalOutlierFactor (core/schema/xneighbors.json; MEMBER_FAMILY_XNEIGHBORS, kind 1)."""
     var e = SchemaEstimator("LocalOutlierFactor", 12, 1, 7)
     e.role = SCHEMA_ESTIMATOR_OUTLIER_DETECTOR
@@ -155559,7 +157977,7 @@ def _estimator_423() -> SchemaEstimator:
     return e^
 
 
-def _estimator_424() -> SchemaEstimator:
+def _estimator_425() -> SchemaEstimator:
     """OneClassSVM (core/schema/xneighbors.json; MEMBER_FAMILY_XNEIGHBORS, kind 2)."""
     var e = SchemaEstimator("OneClassSVM", 12, 2, 14)
     e.role = SCHEMA_ESTIMATOR_OUTLIER_DETECTOR
@@ -155818,7 +158236,7 @@ def _estimator_424() -> SchemaEstimator:
     return e^
 
 
-def _estimator_425() -> SchemaEstimator:
+def _estimator_426() -> SchemaEstimator:
     """KernelPCA (core/schema/xneighbors.json; MEMBER_FAMILY_XNEIGHBORS, kind 3)."""
     var e = SchemaEstimator("KernelPCA", 12, 3, 11)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -156085,7 +158503,7 @@ def _estimator_425() -> SchemaEstimator:
     return e^
 
 
-def _estimator_426() -> SchemaEstimator:
+def _estimator_427() -> SchemaEstimator:
     """PolynomialCountSketch (core/schema/xneighbors.json; MEMBER_FAMILY_XNEIGHBORS, kind 4)."""
     var e = SchemaEstimator("PolynomialCountSketch", 12, 4, 6)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -156201,7 +158619,7 @@ def _estimator_426() -> SchemaEstimator:
     return e^
 
 
-def _estimator_427() -> SchemaEstimator:
+def _estimator_428() -> SchemaEstimator:
     """AdditiveChi2Sampler (core/schema/xneighbors.json; MEMBER_FAMILY_XNEIGHBORS, kind 5)."""
     var e = SchemaEstimator("AdditiveChi2Sampler", 12, 5, 5)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -156343,7 +158761,7 @@ def _estimator_427() -> SchemaEstimator:
     return e^
 
 
-def _estimator_428() -> SchemaEstimator:
+def _estimator_429() -> SchemaEstimator:
     """SkewedChi2Sampler (core/schema/xneighbors.json; MEMBER_FAMILY_XNEIGHBORS, kind 6)."""
     var e = SchemaEstimator("SkewedChi2Sampler", 12, 6, 5)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -156458,7 +158876,7 @@ def _estimator_428() -> SchemaEstimator:
     return e^
 
 
-def _estimator_429() -> SchemaEstimator:
+def _estimator_430() -> SchemaEstimator:
     """LabelPropagation (core/schema/xneighbors.json; MEMBER_FAMILY_XNEIGHBORS, kind 7)."""
     var e = SchemaEstimator("LabelPropagation", 12, 7, 14)
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
@@ -156636,7 +159054,7 @@ def _estimator_429() -> SchemaEstimator:
     return e^
 
 
-def _estimator_430() -> SchemaEstimator:
+def _estimator_431() -> SchemaEstimator:
     """LabelSpreading (core/schema/xneighbors.json; MEMBER_FAMILY_XNEIGHBORS, kind 8)."""
     var e = SchemaEstimator("LabelSpreading", 12, 8, 14)
     e.role = SCHEMA_ESTIMATOR_CLASSIFIER
@@ -156836,7 +159254,7 @@ def _estimator_430() -> SchemaEstimator:
     return e^
 
 
-def _estimator_431() -> SchemaEstimator:
+def _estimator_432() -> SchemaEstimator:
     """KNNImputer (core/schema/xneighbors.json; MEMBER_FAMILY_XNEIGHBORS, kind 9)."""
     var e = SchemaEstimator("KNNImputer", 12, 9, 7)
     e.role = SCHEMA_ESTIMATOR_TRANSFORMER
@@ -156986,7 +159404,7 @@ def _estimator_431() -> SchemaEstimator:
     return e^
 
 
-def _estimator_432() -> SchemaEstimator:
+def _estimator_433() -> SchemaEstimator:
     """SVGP (core/schema/xneighbors.json; MEMBER_FAMILY_XNEIGHBORS, kind 10)."""
     var e = SchemaEstimator("SVGP", 12, 10, 7)
     e.role = SCHEMA_ESTIMATOR_REGRESSOR
