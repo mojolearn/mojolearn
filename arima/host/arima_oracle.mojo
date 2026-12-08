@@ -707,6 +707,96 @@ struct KalmanHostOut(Movable):
     var pred: List[Float32]
 
 
+@always_inline
+def _refill_f32(mut v: List[Float32], n: Int):
+    """`v` as n zeros: emptied and refilled within its capacity (an allocation only when it grows)."""
+    v.clear()
+    v.resize(n, Float32(0.0))
+
+
+@always_inline
+def _refill_i32(mut v: List[Int32], n: Int):
+    v.clear()
+    v.resize(n, Int32(0))
+
+
+@always_inline
+def _refill_u8(mut v: List[UInt8], n: Int):
+    v.clear()
+    v.resize(n, UInt8(0))
+
+
+struct KalmanHostWork(Copyable, Movable):
+    """Lane design-choices (decision 3; care-series design choice 3): the Kalman filter's workspaces, kept by the fit
+    (`_batched_min_lbfgs`: one per concurrent pass) and REUSED by every pass, each pass zero-filling them within their
+    capacity. Was about twenty lists allocated by every `_kalman` call: (N + 1) passes per objective evaluation, many
+    evaluations per fit. The time steps themselves never allocated (fixed stack arrays per series)."""
+    var T_all: List[Float32]
+    var RQR_all: List[Float32]
+    var P_all: List[Float32]
+    var alpha_all: List[Float32]
+    var info0: List[Int32]
+    var z_all: List[Float32]
+    var r_all: List[Float32]
+    var rq_all: List[Float32]
+    var imaa_all: List[Float32]
+    var imaa_inv_all: List[Float32]
+    var vecq_all: List[Float32]
+    var imt_all: List[Float32]
+    var imt_inv_all: List[Float32]
+    var piv_all: List[Int32]
+    var guards: List[UInt8]
+    var loglike: List[Float32]
+    var fc: List[Float32]
+    var pred_all: List[Float32]
+    var info1: List[Int32]
+
+    def __init__(out self):
+        self.T_all = List[Float32]()
+        self.RQR_all = List[Float32]()
+        self.P_all = List[Float32]()
+        self.alpha_all = List[Float32]()
+        self.info0 = List[Int32]()
+        self.z_all = List[Float32]()
+        self.r_all = List[Float32]()
+        self.rq_all = List[Float32]()
+        self.imaa_all = List[Float32]()
+        self.imaa_inv_all = List[Float32]()
+        self.vecq_all = List[Float32]()
+        self.imt_all = List[Float32]()
+        self.imt_inv_all = List[Float32]()
+        self.piv_all = List[Int32]()
+        self.guards = List[UInt8]()
+        self.loglike = List[Float32]()
+        self.fc = List[Float32]()
+        self.pred_all = List[Float32]()
+        self.info1 = List[Int32]()
+
+    def size(mut self, rd: Int, r: Int, batch_size: Int, nobs: Int, fc_steps: Int):
+        """Every workspace as zeros of the pass's size (the old `_zeros` / fill values), once per pass."""
+        var rd2 = rd * rd
+        var r2 = r * r
+        _refill_f32(self.T_all, rd2 * batch_size)
+        _refill_f32(self.RQR_all, rd2 * batch_size)
+        _refill_f32(self.P_all, rd2 * batch_size)
+        _refill_f32(self.alpha_all, rd * batch_size)
+        _refill_i32(self.info0, batch_size)
+        _refill_f32(self.z_all, rd * batch_size)
+        _refill_f32(self.r_all, rd * batch_size)
+        _refill_f32(self.rq_all, rd * batch_size)
+        _refill_f32(self.imaa_all, r2 * r2 * batch_size)
+        _refill_f32(self.imaa_inv_all, r2 * r2 * batch_size)
+        _refill_f32(self.vecq_all, r2 * batch_size)
+        _refill_f32(self.imt_all, r2 * batch_size)
+        _refill_f32(self.imt_inv_all, r2 * batch_size)
+        _refill_i32(self.piv_all, LYAP_R2_MAX * batch_size)
+        _refill_u8(self.guards, batch_size)
+        _refill_f32(self.loglike, batch_size)
+        _refill_f32(self.fc, max(1, fc_steps * batch_size))
+        _refill_f32(self.pred_all, max(1, nobs * batch_size))
+        _refill_i32(self.info1, batch_size)
+
+
 def _kalman(
     ys: List[Float32],
     exog: List[Float32],
@@ -718,13 +808,40 @@ def _kalman(
     fc_steps: Int,
     refuse: Bool = True,
 ) raises -> KalmanHostOut:
+    """One filter run with workspaces of its own (a forecast, a predict, the fit's final pass: once per call); the
+    optimizer's passes call `_kalman_into` with the fit's kept workspaces."""
+    var work = KalmanHostWork()
+    _kalman_into(ys, exog, exog_fut, nobs, t, order, batch_size, fc_steps, refuse, work)
+    var loglike = List[Float32]()
+    var fc = List[Float32]()
+    var pred = List[Float32]()
+    swap(loglike, work.loglike)
+    swap(fc, work.fc)
+    swap(pred, work.pred_all)
+    return KalmanHostOut(loglike=loglike^, fc=fc^, pred=pred^)
+
+
+def _kalman_into(
+    ys: List[Float32],
+    exog: List[Float32],
+    exog_fut: List[Float32],
+    nobs: Int,
+    t: ArimaHostParams,
+    order: ArimaHostOrder,
+    batch_size: Int,
+    fc_steps: Int,
+    refuse: Bool,
+    mut work: KalmanHostWork,
+) raises:
     """`refuse = False` is `batched_loglike_x`'s `infeasible_inf`: a series
     with either refusal code reads log-likelihood -inf instead of raising.
 
     `batched_kalman_filter` (`batched_kalman.mojo:722-789`) on TRANSFORMED
     parameters and a differenced order: every series' matrices and initial
     state, the initial-state refusal by name, every series' loop, the
-    innovation-variance refusal by name, in that order."""
+    innovation-variance refusal by name, in that order. The outputs land in
+    `work.loglike`, `work.fc` and `work.pred_all` (lane design-choices,
+    decision 3: the workspaces are the caller's, reused)."""
     var n_diff = order.n_diff()
     if n_diff != 0:
         raise Error(
@@ -742,15 +859,16 @@ def _kalman(
     var r = order.r()
     var rd = order.rd()
     var rd2 = rd * rd
-    var r2 = r * r
-    var T_all = _zeros(rd2 * batch_size)
-    var RQR_all = _zeros(rd2 * batch_size)
-    var P_all = _zeros(rd2 * batch_size)
-    var alpha_all = _zeros(rd * batch_size)
-    var info0 = List[Int32](length=batch_size, fill=Int32(0))
+    work.size(rd, r, batch_size, nobs, fc_steps)
+    ref T_all = work.T_all
+    ref RQR_all = work.RQR_all
+    ref P_all = work.P_all
+    ref alpha_all = work.alpha_all
+    ref info0 = work.info0
     var has_exog = order.n_exog != 0
-    var obs = _zeros(1)
-    var obs_fut = _zeros(1)
+    # read only when has_exog (and fc_steps > 0 for obs_fut): empty lists allocate nothing (lane design-choices)
+    var obs = List[Float32]()
+    var obs_fut = List[Float32]()
     if has_exog:
         obs = _obs_intercept(exog, t.beta, batch_size, nobs, order.n_exog)
         if fc_steps > 0:
@@ -786,16 +904,16 @@ def _kalman(
     # The device's two init kernels' bodies per series (arima/impl/batched_kalman.mojo
     # `init_kalman_matrices_body`, `kalman_init_state_body`; lane one-body, 2026-12-02):
     # the same workspaces, one slot per series, so a series reads and writes its own.
-    var z_all = _zeros(rd * batch_size)
-    var r_all = _zeros(rd * batch_size)
-    var rq_all = _zeros(rd * batch_size)
-    var imaa_all = _zeros(r2 * r2 * batch_size)
-    var imaa_inv_all = _zeros(r2 * r2 * batch_size)
-    var vecq_all = _zeros(r2 * batch_size)
-    var imt_all = _zeros(r2 * batch_size)
-    var imt_inv_all = _zeros(r2 * batch_size)
-    var piv_all = List[Int32](length=LYAP_R2_MAX * batch_size, fill=Int32(0))
-    var guards = List[UInt8](length=batch_size, fill=UInt8(0))
+    ref z_all = work.z_all
+    ref r_all = work.r_all
+    ref rq_all = work.rq_all
+    ref imaa_all = work.imaa_all
+    ref imaa_inv_all = work.imaa_inv_all
+    ref vecq_all = work.vecq_all
+    ref imt_all = work.imt_all
+    ref imt_inv_all = work.imt_inv_all
+    ref piv_all = work.piv_all
+    ref guards = work.guards
     var a_ar = _af(ar_p)
     var a_ma = _af(ma_p)
     var a_sar = _af(sar_p)
@@ -849,10 +967,10 @@ def _kalman(
                 + String(info0[b]) + "; a unit-root parameter set is refused by name rather than filtered with a non-finite P0"
             )
 
-    var loglike = _zeros(batch_size)
-    var fc = _zeros(max(1, fc_steps * batch_size))
-    var pred_all = _zeros(max(1, nobs * batch_size))
-    var info1 = List[Int32](length=batch_size, fill=Int32(0))
+    ref loglike = work.loglike
+    ref fc = work.fc
+    ref pred_all = work.pred_all
+    ref info1 = work.info1
     var loglike_p = host_list_ptr(loglike)
     var fc_p = host_list_ptr(fc)
     var pred_p = host_list_ptr(pred_all)
@@ -945,11 +1063,8 @@ def _kalman(
     else:
         host_parallelize(_loop_series, tasks)
     # The Lists the tasks reached only through pointers live to the join
-    # (Mojo ends a value at its last use, and a pointer is not a use).
-    _ = T_all^
-    _ = RQR_all^
-    _ = P_all^
-    _ = alpha_all^
+    # (Mojo ends a value at its last use, and a pointer is not a use; the
+    # workspaces are the caller's `work`, alive past this call).
     _ = obs^
     _ = obs_fut^
 
@@ -957,7 +1072,7 @@ def _kalman(
         for b in range(batch_size):
             if info0[b] != Int32(0) or info1[b] != Int32(0):
                 loglike[b] = -inf[DType.float32]()
-        return KalmanHostOut(loglike=loglike^, fc=fc^, pred=pred_all^)
+        return
     for b in range(batch_size):
         if info1[b] > Int32(0):
             raise Error(
@@ -972,20 +1087,19 @@ def _kalman(
                 + "log-likelihood); refused by name rather than carrying 1/F = inf into the gain "
                 + "(DEVIATION 677)"
             )
-    return KalmanHostOut(loglike=loglike^, fc=fc^, pred=pred_all^)
 
 
 def _loglike_packed(
     y_kf: List[Float32], exog_kf: List[Float32], batch_size: Int, n_obs_kf: Int,
-    order_kf: ArimaHostOrder, x: List[Float32],
+    order_kf: ArimaHostOrder, x: List[Float32], mut work: KalmanHostWork,
 ) raises -> List[Float32]:
     """`batched_loglike_packed` (`batched_arima.mojo:186-203`) with `trans =
     true` and `check_finite = false`: unpack, the forward transform, the
-    filter, the host copy of the log-likelihood."""
+    filter on the fit's kept workspaces, the host copy of the log-likelihood."""
     var raw = _unpack(x, order_kf, batch_size)
     var t = _batched_jones(order_kf, batch_size, False, raw)
-    var out = _kalman(y_kf, exog_kf, _zeros(1), n_obs_kf, t, order_kf, batch_size, 0, False)
-    return out.loglike.copy()
+    _kalman_into(y_kf, exog_kf, List[Float32](), n_obs_kf, t, order_kf, batch_size, 0, False, work)
+    return work.loglike.copy()
 
 
 # ===========================================================================
@@ -997,7 +1111,7 @@ def _eval_batch(
     y_kf: List[Float32], exog_kf: List[Float32], batch_size: Int, n_obs_kf: Int,
     order_kf: ArimaHostOrder,
     h: Float32, scale: Float32, xin: List[Float32],
-    mut fout: List[Float32], mut gout: List[Float32],
+    mut fout: List[Float32], mut gout: List[Float32], mut works: List[KalmanHostWork],
 ) raises:
     """`eval_batch` (`batched_fit.mojo:219-264`) over `batched_loglike_grad`
     (`batched_arima.mojo:413-469`): the base pass on `x`, then for each
@@ -1007,7 +1121,11 @@ def _eval_batch(
     reset by COPY (`reset_param_kernel` `:374-393`); then `f = ftz(ftz(-ll) /
     scale)` and `g = ftz(ftz(-grad) / scale)`."""
     var N = order_kf.complexity()
-    var base = _loglike_packed(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, xin)
+    # lane design-choices (decision 3): the fit's kept Kalman workspaces, one per concurrent pass (made at the fit's
+    # first evaluation, reused by every later one)
+    while len(works) < max(N, 1):  # small-loop(the parameters: one workspace each, once per fit)
+        works.append(KalmanHostWork())
+    var base = _loglike_packed(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, xin, works[0])
     var bad = List[Bool](length=batch_size, fill=False)
     for b in range(batch_size):
         if isinf(base[b]) and base[b] < Float32(0.0):
@@ -1032,15 +1150,17 @@ def _eval_batch(
         var y_at = UnsafePointer(to=y_kf)
         var ex_at = UnsafePointer(to=exog_kf)
         var xin_at = UnsafePointer(to=xin)
+        var works_at = works.unsafe_ptr()
 
         def _pass(i: Int) {imm perts_at, imm failed_at, imm errors_at, imm y_at, imm ex_at, imm xin_at,
-                           imm batch_size, imm n_obs_kf, imm order_kf, imm h, imm N}:
+                           imm works_at, imm batch_size, imm n_obs_kf, imm order_kf, imm h, imm N}:
             try:
                 var x_one = xin_at[].copy()
                 for bid in range(batch_size):
                     var idx = N * bid + i
                     x_one[idx] = ftz(ftz(xin_at[][idx]) + h)
-                perts_at[i] = _loglike_packed(y_at[], ex_at[], batch_size, n_obs_kf, order_kf, x_one)
+                # pass i's own kept workspace (lane design-choices, decision 3)
+                perts_at[i] = _loglike_packed(y_at[], ex_at[], batch_size, n_obs_kf, order_kf, x_one, works_at[i])
             except error:
                 failed_at[i] = 1
                 errors_at[i] = String(error)
@@ -1056,7 +1176,7 @@ def _eval_batch(
             for bid in range(batch_size):
                 var idx = N * bid + i
                 x_pert[idx] = ftz(ftz(xin[idx]) + h)
-            perts[i] = _loglike_packed(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, x_pert)
+            perts[i] = _loglike_packed(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, x_pert, works[0])
             for bid in range(batch_size):
                 var idx = N * bid + i
                 x_pert[idx] = xin[idx]
@@ -1258,6 +1378,8 @@ def _batched_min_lbfgs(
     var dg_init = _zeros(batch_size)
     var dg_test = _zeros(batch_size)
     var gnorm = _zeros(batch_size)
+    # lane design-choices (decision 3): the Kalman workspaces of every objective evaluation of this fit
+    var works = List[KalmanHostWork]()
     var step = _zeros(batch_size)
 
     var active = List[Bool]()
@@ -1279,7 +1401,7 @@ def _batched_min_lbfgs(
         retcode.append(Int32(AH_OPT_MAX_ITERS_REACHED))
 
     # `:389-409`: evaluate at x0, exit early per series at a minimizer.
-    _eval_batch(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, h, scale, x, fx, grad)
+    _eval_batch(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, h, scale, x, fx, grad, works)
     for b in range(batch_size):
         gnorm[b] = _nrm_max_at(grad, b * n, n)
         if past > 0:
@@ -1352,7 +1474,7 @@ def _batched_min_lbfgs(
                 else:
                     for i in range(n):
                         cand[b * n + i] = x[b * n + i]
-            _eval_batch(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, h, scale, cand, fxc, gradc)
+            _eval_batch(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, h, scale, cand, fxc, gradc, works)
             for b in range(batch_size):
                 if not searching[b]:
                     continue
