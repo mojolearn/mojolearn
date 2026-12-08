@@ -1,0 +1,12 @@
+diff --git a/medimg/formats_mgh.mojo b/medimg/formats_mgh.mojo
+--- a/medimg/formats_mgh.mojo
++++ b/medimg/formats_mgh.mojo
+@@ -94,7 +94,7 @@
+         var centre = 0.0
+         for j in range(3):  # small-loop(MdcD . dims)
+             centre += a[4 * i + j] * dims[j]
+-        a[4 * i + 3] = mi_f32(h, 78 + 4 * i, True) - centre / 2.0
++        a[4 * i + 3] = mi_f32(h, 78 + 4 * i, True) - centre  # SABOTAGE formats2-mgh-centre (lane formats2): the MGH affine's translation subtracts the whole MdcD . dims, not half (read_image, read_mask, read_pairs of an MGH / MGZ file)
+     return a^
+
+

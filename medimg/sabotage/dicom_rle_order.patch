@@ -1,0 +1,12 @@
+diff --git a/medimg/formats_dicom.mojo b/medimg/formats_dicom.mojo
+--- a/medimg/formats_dicom.mojo
++++ b/medimg/formats_dicom.mojo
+@@ -311,7 +311,7 @@
+     for s in range(count):  # small-loop(the segments: one per byte of a pixel)
+         var p = offsets[s]
+         var stop = min(offsets[s + 1] if s + 1 < count else size, size)
+-        var lane = item - 1 - s
++        var lane = s  # SABOTAGE formats2-dicom-rle-order (lane formats2): the RLE segments land least significant byte first (read_image, read_mask, read_pairs of an RLE Lossless series)
+         var written = 0
+         while p < stop and written < plane:  # driver-loop: over one segment's runs
+             var n = _byte(addr, p)

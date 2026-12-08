@@ -1,0 +1,12 @@
+diff --git a/medimg/formats_scale.mojo b/medimg/formats_scale.mojo
+--- a/medimg/formats_scale.mojo
++++ b/medimg/formats_scale.mojo
+@@ -438,7 +438,7 @@
+         if mn2mx <= o_max - o_min:
+             var inter = 0.0
+             if o_min == 0.0:
+-                inter = _floor_exact32(mn - o_min)
++                inter = _floor_exact32(mn - o_min - 1.0)  # SABOTAGE formats2-scale-intercept (lane formats2): the uint store's intercept is one below the labels' minimum (write_nifti, write_mask of out-of-range integer labels)
+             else:
+                 inter = _floor_exact32(mn + ceil(mn2mx / 2.0))
+             if mx - inter <= o_max:

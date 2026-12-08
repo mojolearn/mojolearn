@@ -1,0 +1,12 @@
+diff --git a/medimg/formats_orient.mojo b/medimg/formats_orient.mojo
+--- a/medimg/formats_orient.mojo
++++ b/medimg/formats_orient.mojo
+@@ -184,7 +184,7 @@
+         for j in range(3):  # small-loop(3 x 3)
+             r[3 * i + j] = affine[4 * i + j] / zooms[j]
+     var qfac = 1.0
+-    if not (mi_det3(r) > 0.0):
++    if mi_det3(r) > 0.0:  # SABOTAGE formats2-orient-qfac (lane formats2): qfac flips for a right-handed R (write_nifti of a non-NIfTI image to a NIfTI file: its qform)
+         qfac = -1.0
+         for i in range(3):  # small-loop(R's last column flipped)
+             r[3 * i + 2] = -r[3 * i + 2]

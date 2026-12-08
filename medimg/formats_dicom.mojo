@@ -7,8 +7,14 @@ what bindings/mojolearn/adapters/medimage.py did through pydicom and nibabel.nic
 READ (pydicom's dcmread without force, nibabel's dicomwrappers.Wrapper):
   the files: a directory's regular files in sorted name order except DICOMDIR, a list of files, or one file; each a
     DICOM Part 10 file (128-byte preamble, "DICM", the group 0002 meta in Explicit VR Little Endian), its dataset in
-    Implicit VR Little Endian, Explicit VR Little Endian, Deflated Explicit VR Little Endian or Explicit VR Big
-    Endian; a compressed (encapsulated) transfer syntax is refused by name: its pixels need a codec;
+    Implicit VR Little Endian, Explicit VR Little Endian, Deflated Explicit VR Little Endian (the dataset inflated
+    once), Explicit VR Big Endian, or RLE Lossless (lane formats2: the encapsulated frame's fragments joined, its
+    64-byte RLE header's segments PackBits-decoded, most significant byte first, as pydicom's RLE decoder), or (lane
+    dicom-jpeg) JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless (Process 14 and SV1) or JPEG-LS (lossless and
+    near-lossless), decoded by the Mojo decoders medimg/jpeg_*.mojo (no third-party codec; medimg/jpeg_frames.mojo
+    names the syntaxes and splits the frames); JPEG 2000 is refused by name (its codec is not included), the other
+    compressed syntaxes as needing a codec. An encapsulated file's frames are decoded once per file at the read, every
+    frame of every file of the read one task of one parallel split (`_decode_all`);
   the series: every file `is_same_series` as the first (SeriesInstanceUID, SeriesNumber, ImageType equal; (Rows,
     Columns) equal; ImageOrientationPatient and the voxel sizes numpy-allclose), else refused in Python's words;
   the order: with more than one file, by `slice_indicator` (ImagePositionPatient . the slice normal, the normal
@@ -28,8 +34,11 @@ WRITE (`write_dicom`): one file per slice, `mask_00000.dcm` ..., each the source
   (unsigned 16-bit, one sample, the labels' words as numpy's astype(uint16) gives them), RescaleSlope 1 and
   RescaleIntercept 0 when the source has either, a new series (SeriesInstanceUID, SeriesDescription, ImageType
   DERIVED\\SECONDARY), a new SOPInstanceUID and a SourceImageSequence item naming the source image; the file meta's
-  MediaStorage UIDs follow, its transfer syntax is the source's (a deflated source is written Explicit VR Little
-  Endian; a big-endian source is refused). THE UIDS are "2.25." UUID-form OIDs derived from a SHA-256 of the source
+  MediaStorage UIDs follow, its transfer syntax is the source's (lane formats2: a deflated source is written deflated,
+  as pydicom's save_as deflates a Deflated dataset (raw deflate, zlib's default level, padded to an even length); an
+  RLE or JPEG-family source is written Explicit VR Little Endian, as set_pixel_data sets it for a compressed syntax
+  (its pixels are not decoded for the write); a big-endian
+  source is refused, as set_pixel_data refuses a big-endian dataset). THE UIDS are "2.25." UUID-form OIDs derived from a SHA-256 of the source
   instances, the description and the labels (pydicom's `generate_uid(entropy_srcs=...)` form, under the
   registration-free 2.25 root instead of pydicom's own): the same call writes the same files on every column.
 
@@ -46,9 +55,12 @@ from core.member_schema_text import schema_repr_text, schema_parse_float, schema
 from core.sha256 import sha256_hex, sha256_hex_addr
 from medimg.formats_io import (
     MiVolume, MI_OUT_F32, MI_OUT_F64, MI_OUT_I64, mi_file_bytes, mi_write_file, mi_make_dirs, mi_join, mi_inflate,
-    mi_ascii, mi_text_bytes, mi_u16, mi_u32, mi_append_u16, mi_append_u32,
+    mi_deflate, mi_ascii, mi_text_bytes, mi_u16, mi_u32, mi_append_u16, mi_append_u32,
 )
 from medimg.formats_orient import mi_axcodes
+from medimg.jpeg_frames import (
+    jpeg_ts_decoded, jpeg_ts_is_jpeg2000, encap_frame_spans, encap_frame_bytes, jpeg_decode_frame,
+)
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -59,6 +71,7 @@ comptime TS_IMPLICIT_LE = "1.2.840.10008.1.2"
 comptime TS_EXPLICIT_LE = "1.2.840.10008.1.2.1"
 comptime TS_DEFLATED_LE = "1.2.840.10008.1.2.1.99"
 comptime TS_EXPLICIT_BE = "1.2.840.10008.1.2.2"
+comptime TS_RLE = "1.2.840.10008.1.2.5"
 
 # the tags this reader and writer name (group << 16 | element)
 comptime T_IMAGE_TYPE = 0x00080008
@@ -144,6 +157,8 @@ struct DcmFile(Movable):
     var ts: String
     var explicit: Bool
     var big: Bool
+    var encapsulated: Bool
+    var pixels: List[UInt8]
 
     def __init__(out self, var path: String):
         self.path = path^
@@ -156,6 +171,8 @@ struct DcmFile(Movable):
         self.ts = String("")
         self.explicit = True
         self.big = False
+        self.encapsulated = False
+        self.pixels = List[UInt8]()
 
     def bytes_addr(self) -> Int:
         """The address of the dataset's byte 0 (element offsets are from here)."""
@@ -269,7 +286,152 @@ def _tag_text(tag: Int) -> String:
 
 
 def dicom_open(path: String) raises -> DcmFile:
-    """The file at `path` parsed: its meta and its dataset's top-level elements (module note, READ)."""
+    """The file at `path` parsed: its meta and its dataset's top-level elements (module note, READ), an encapsulated
+    file's pixels decoded."""
+    return dicom_parse(path, True)
+
+
+def _rle_decode(addr: Int, size: Int, rows: Int, cols: Int, bits: Int, dst: Int, path: String) raises:
+    """One RLE Lossless frame (DICOM PS3.5 annex G; `size` bytes at `addr`) as little-endian pixel words into `dst`
+    (zeroed by the caller): the header's segment count must be the bytes per pixel; segment s (most significant byte
+    first) PackBits-decoded into byte (item - 1 - s) of each pixel; a segment shorter than the plane refused in
+    pydicom's words, a longer one cut."""
+    var item = bits // 8
+    var plane = rows * cols
+    var out = _U8P(unsafe_from_address=dst)
+    if size < 64:
+        raise Error("ValueError: " + path + ": the RLE frame is shorter than its 64-byte header")
+    var count = _w32(addr, 0, False)
+    if count != item:
+        raise Error("ValueError: The number of RLE segments (" + String(count) + ") doesn't match the expected "
+            + "number of segments (" + String(item) + ") for " + path)
+    var offsets = List[Int](length=count + 1, fill=size)
+    for s in range(count):  # small-loop(the segments' offsets)
+        offsets[s] = _w32(addr, 4 + 4 * s, False)
+    for s in range(count):  # small-loop(the segments: one per byte of a pixel)
+        var p = offsets[s]
+        var stop = min(offsets[s + 1] if s + 1 < count else size, size)
+        var lane = item - 1 - s
+        var written = 0
+        while p < stop and written < plane:  # driver-loop: over one segment's runs
+            var n = _byte(addr, p)
+            p += 1
+            if n < 128:
+                var copy = min(n + 1, stop - p)
+                for k in range(copy):  # small-loop(one literal run: at most 128 bytes)
+                    if written < plane:
+                        out[written * item + lane] = UInt8(_byte(addr, p + k))
+                        written += 1
+                p += n + 1
+            elif n > 128:
+                if p >= stop:
+                    break
+                var value = UInt8(_byte(addr, p))
+                p += 1
+                for _k in range(257 - n):  # small-loop(one replicate run: at most 128 bytes)
+                    if written < plane:
+                        out[written * item + lane] = value
+                        written += 1
+        if written < plane:
+            raise Error("ValueError: The amount of decoded RLE segment data doesn't match the expected amount ("
+                + String(written) + " vs. " + String(plane) + " bytes) in " + path)
+
+
+def _pixel_plan(mut f: DcmFile) raises -> List[List[Int]]:
+    """The frames of an encapsulated file to decode (their fragments' spans, medimg/jpeg_frames.mojo
+    encap_frame_spans), `f.pixels` sized (zeroed) for them; none for an uncompressed file or one _plane_check will
+    refuse (no pixels, other bits, several samples or frames: it is left undecoded for that refusal)."""
+    if not f.encapsulated:
+        return List[List[Int]]()
+    var k = f.find(T_PIXEL_DATA)
+    var bits = dicom_us(f, T_BITS_ALLOCATED, 0)
+    var samples = dicom_us(f, T_SAMPLES, 1)
+    var frames = dicom_numbers(f, T_FRAMES)
+    var one_frame = len(frames) == 0 or frames[0] <= 1.0
+    if k < 0 or not (bits == 8 or bits == 16 or bits == 32) or samples != 1 or not one_frame:
+        return List[List[Int]]()
+    var n_frames = 1
+    var spans = encap_frame_spans(f.bytes_addr(), f.elems[k].value_at, f.elems[k].end, n_frames, f.ts != TS_RLE,
+                                  f.path)
+    f.pixels = List[UInt8](length=n_frames * dicom_us(f, T_ROWS, 0) * dicom_us(f, T_COLUMNS, 0) * samples * (bits // 8),
+                           fill=UInt8(0))
+    return spans^
+
+
+def _decode_frame(f: DcmFile, frame: Int, spans: List[Int]) raises:
+    """Frame `frame` of the encapsulated file into its place in `f.pixels` (RLE here, the JPEG family through
+    medimg/jpeg_frames.mojo jpeg_decode_frame). A frame of one fragment is decoded where it lies in the file."""
+    var rows = dicom_us(f, T_ROWS, 0)
+    var cols = dicom_us(f, T_COLUMNS, 0)
+    var bits = dicom_us(f, T_BITS_ALLOCATED, 0)
+    var samples = dicom_us(f, T_SAMPLES, 1)
+    var frame_bytes = rows * cols * samples * (bits // 8)
+    var dst = Int(f.pixels.unsafe_ptr()) + frame * frame_bytes
+    var joined = List[UInt8]()
+    var addr = f.bytes_addr() + spans[0]
+    var size = spans[1]
+    if len(spans) > 2:
+        joined = encap_frame_bytes(f.bytes_addr(), spans)
+        addr = Int(joined.unsafe_ptr())
+        size = len(joined)
+    if f.ts == TS_RLE:
+        _rle_decode(addr, size, rows, cols, bits, dst, f.path)
+    else:
+        jpeg_decode_frame(addr, size, rows, cols, samples, bits // 8, dicom_text(f, T_PHOTOMETRIC), dst, f.path)
+    _ = joined.unsafe_ptr()
+
+
+def _decode_all(mut files: List[DcmFile], mut errors: List[String]):
+    """Every frame of every encapsulated file of `files` (those without an error yet) decoded: one task per frame
+    across the host's workers (independent units), each file's first refusal in frame order into `errors`."""
+    var n = len(files)
+    var unit_file = List[Int]()
+    var unit_frame = List[Int]()
+    var unit_spans = List[List[Int]]()
+    for k in range(n):  # driver-loop: over the files (their frame plans)
+        if errors[k].byte_length() > 0:
+            continue
+        try:
+            var spans = _pixel_plan(files[k])
+            for j in range(len(spans)):  # driver-loop: over one file's frames
+                unit_file.append(k)
+                unit_frame.append(j)
+                unit_spans.append(spans[j].copy())
+        except error:
+            errors[k] = String(error)
+    var units = len(unit_file)
+    if units == 0:
+        return
+    var unit_errors = List[String](length=units, fill=String(""))
+    var files_at = Int(files.unsafe_ptr())
+    var file_at = Int(unit_file.unsafe_ptr())
+    var frame_at = Int(unit_frame.unsafe_ptr())
+    var spans_at = Int(unit_spans.unsafe_ptr())
+    var unit_errors_at = Int(unit_errors.unsafe_ptr())
+
+    def task(i: Int) {imm files_at, imm file_at, imm frame_at, imm spans_at, imm unit_errors_at}:
+        var k = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=file_at)[i]
+        var j = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=frame_at)[i]
+        ref f = (MutPointer[DcmFile, MutUntrackedOrigin](unsafe_from_address=files_at) + k)[]
+        ref spans = (MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=spans_at) + i)[]
+        try:
+            _decode_frame(f, j, spans)
+        except error:
+            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=unit_errors_at)[i] = String(error)
+
+    host_parallelize(task, units)
+    _ = files.unsafe_ptr()
+    _ = unit_file.unsafe_ptr()
+    _ = unit_frame.unsafe_ptr()
+    _ = unit_spans.unsafe_ptr()
+    for i in range(units):  # driver-loop: over the frames, each file's first refusal in frame order
+        if unit_errors[i].byte_length() > 0 and errors[unit_file[i]].byte_length() == 0:
+            errors[unit_file[i]] = unit_errors[i].copy()
+
+
+def dicom_parse(path: String, decode: Bool) raises -> DcmFile:
+    """dicom_open; `decode` False leaves an encapsulated file's pixels encoded (write_dicom re-reads its sources for
+    their elements only; dicom_open_all decodes every file's frames in one split after the parse)."""
     var f = DcmFile(path.copy())
     f.data = mi_file_bytes(path, "FileNotFoundError: [Errno 2] No such file or directory: " + schema_repr_text(path))
     if len(f.data) < 132 or mi_ascii(f.data, 128, 4) != "DICM":
@@ -296,10 +458,17 @@ def dicom_open(path: String) raises -> DcmFile:
         f.body = mi_inflate(f.data, pos, -15, schema_repr_text(path))
         f.inflated = True
         f.body_at = 0
+    elif f.ts == TS_RLE or jpeg_ts_decoded(f.ts):
+        f.encapsulated = True
+    elif jpeg_ts_is_jpeg2000(f.ts):
+        raise Error("NotImplementedError: " + path + " stores its pixels as JPEG 2000 (transfer syntax " + f.ts
+            + "); the JPEG 2000 codec is not included in Mojolearn, which reads uncompressed, Deflated, RLE Lossless, "
+            + "JPEG Baseline, JPEG Extended, JPEG Lossless and JPEG-LS DICOM")
     elif f.ts != TS_EXPLICIT_LE:
         raise Error("NotImplementedError: " + path + " stores its pixels in the compressed transfer syntax " + f.ts
-            + ", which needs a codec; Mojolearn reads uncompressed DICOM (Implicit or Explicit VR Little Endian, "
-            + "Deflated Explicit VR Little Endian, Explicit VR Big Endian)")
+            + ", which needs a codec; Mojolearn reads Implicit or Explicit VR Little Endian, Deflated Explicit VR "
+            + "Little Endian, Explicit VR Big Endian, RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless and "
+            + "JPEG-LS DICOM")
     var base = f.bytes_addr()
     var end = len(f.body) if f.inflated else size
     pos = f.body_at
@@ -309,7 +478,16 @@ def dicom_open(path: String) raises -> DcmFile:
         f.elems.append(e^)
     _ = f.data.unsafe_ptr()
     _ = f.body.unsafe_ptr()
-    return f^
+    if not (f.encapsulated and decode):
+        return f^
+    # one file: its frames through the same split as a series' (_decode_all)
+    var one = List[DcmFile]()
+    one.append(f^)
+    var errors = List[String](length=1, fill=String(""))
+    _decode_all(one, errors)
+    if errors[0].byte_length() > 0:
+        raise Error(errors[0].copy())
+    return one.pop()
 
 
 def _value_text(f: DcmFile, k: Int) -> String:
@@ -477,9 +655,10 @@ struct DicomSeries(Movable):
         return len(self.files)
 
 
-def dicom_open_all(paths: List[String]) raises -> List[DcmFile]:
-    """Every file of `paths` parsed (dicom_open), one task per file across the host's workers; the first refusal in
-    the files' order is raised."""
+def dicom_open_all(paths: List[String], decode: Bool) raises -> List[DcmFile]:
+    """Every file of `paths` parsed (dicom_parse), one task per file across the host's workers; with `decode`, then
+    every frame of every encapsulated file decoded, one task per frame (`_decode_all`); the first refusal in the
+    files' order is raised."""
     var n = len(paths)
     var parsed = List[DcmFile](capacity=n)
     for k in range(n):  # driver-loop: over the files (the parse below fills each slot)
@@ -493,13 +672,16 @@ def dicom_open_all(paths: List[String]) raises -> List[DcmFile]:
         var slot = MutPointer[DcmFile, MutUntrackedOrigin](unsafe_from_address=parsed_at) + k
         var path = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=paths_at)[k].copy()
         try:
-            slot[] = dicom_open(path)
+            slot[] = dicom_parse(path, False)
         except error:
             MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[k] = String(error)
 
     host_parallelize(task, n)
     _ = paths.unsafe_ptr()
     _ = parsed.unsafe_ptr()
+    _ = errors.unsafe_ptr()
+    if decode:
+        _decode_all(parsed, errors)
     for k in range(n):  # driver-loop: over the files, the first refusal in file order
         if errors[k].byte_length() > 0:
             raise Error(errors[k].copy())
@@ -511,7 +693,7 @@ def dicom_series(paths: List[String]) raises -> DicomSeries:
     across the host's workers."""
     var n = len(paths)
     var series = DicomSeries()
-    series.files = dicom_open_all(paths)
+    series.files = dicom_open_all(paths, True)
     for k in range(1, n):  # driver-loop: over the files
         if not _same_series(series.files[0], series.files[k]):
             raise Error("ValueError: the DICOM files belong to more than one series; read each series on its own")
@@ -555,6 +737,11 @@ def _plane_check(f: DcmFile) raises:
         raise Error("NotImplementedError: " + f.path + " has BitsAllocated " + String(bits) + "; Mojolearn reads 8-, "
             + "16- and 32-bit pixels")
     var need = dicom_us(f, T_ROWS, 0) * dicom_us(f, T_COLUMNS, 0) * (bits // 8)
+    if f.encapsulated:
+        if len(f.pixels) < need:
+            raise Error("ValueError: " + f.path + ": the compressed frame decodes to " + String(len(f.pixels))
+                + " bytes, the plane needs " + String(need))
+        return
     if f.elems[k].length < need:
         raise Error("ValueError: The length of the pixel data in the dataset (" + String(f.elems[k].length)
             + " bytes) doesn't match the expected length (" + String(need) + " bytes). The dataset may be corrupted "
@@ -648,9 +835,12 @@ def dicom_fill(series: DicomSeries, v: MiVolume, dst: Int):
         ref f = (MutPointer[DcmFile, MutUntrackedOrigin](unsafe_from_address=files_at) + which)[]
         var e = f.find(T_PIXEL_DATA)
         var src = f.bytes_addr() + f.elems[e].value_at
+        var big = f.big
+        if f.encapsulated:
+            src = Int(f.pixels.unsafe_ptr())  # the frame decoded at the read: little-endian words
+            big = False
         var bits = dicom_us(f, T_BITS_ALLOCATED, 16)
         var signed = dicom_us(f, T_PIXEL_REPRESENTATION, 0) == 1
-        var big = f.big
         var s = _scale(f)
         var slope = s[0]
         var inter = s[1]
@@ -796,6 +986,9 @@ def _dicom_bytes(f: DcmFile, pixels: List[UInt8], rows: Int, cols: Int, series_u
             + "write_dicom writes Little Endian files from Little Endian sources")
     var explicit = f.explicit
     var ts = String(TS_EXPLICIT_LE) if explicit else String(TS_IMPLICIT_LE)
+    var deflate = f.ts == TS_DEFLATED_LE
+    if deflate:
+        ts = String(TS_DEFLATED_LE)
     var sop_class = dicom_text(f, T_SOP_CLASS)
     var source_instance = dicom_text(f, T_SOP_INSTANCE)
     var rescale = dicom_has(f, T_RESCALE_SLOPE) or dicom_has(f, T_RESCALE_INTERCEPT)
@@ -886,8 +1079,18 @@ def _dicom_bytes(f: DcmFile, pixels: List[UInt8], rows: Int, cols: Int, series_u
     out.extend(_element(0x00020000, "UL", group_length^, True))
     for k in range(len(meta)):  # small-loop(the meta elements)
         out.extend(meta[k].bytes.copy())
+    if not deflate:
+        for k in range(len(pieces)):  # small-loop(one file's top-level elements)
+            out.extend(pieces[k].bytes.copy())
+        return out^
+    # a Deflated source: the dataset as pydicom's save_as writes it (raw deflate, padded to an even length)
+    var dataset = List[UInt8]()
     for k in range(len(pieces)):  # small-loop(one file's top-level elements)
-        out.extend(pieces[k].bytes.copy())
+        dataset.extend(pieces[k].bytes.copy())
+    var packed = mi_deflate(dataset, -15, -1)
+    if len(packed) % 2 == 1:
+        packed.append(UInt8(0))
+    out.extend(packed^)
     return out^
 
 
@@ -920,7 +1123,7 @@ def dicom_write(labels: Int, label_dtype: Int, dims: List[Int], files: List[Stri
             number = "0" + number
         paths.append(mi_join(directory, "mask_" + number + ".dcm"))
     # the source files in the RESULT's slice order, parsed one task per file
-    var sources = dicom_open_all(files)
+    var sources = dicom_open_all(files, False)
     for k in range(n):  # driver-loop: over the source files (their instance UIDs, for the seed)
         seed += "\n" + dicom_text(sources[k], T_SOP_INSTANCE)
     var series_uid = dicom_uid(seed)

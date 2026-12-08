@@ -1,0 +1,12 @@
+diff --git a/medimg/jpeg_dct.mojo b/medimg/jpeg_dct.mojo
+--- a/medimg/jpeg_dct.mojo
++++ b/medimg/jpeg_dct.mojo
+@@ -180,7 +180,7 @@
+         tmp3 += z1 + z4
+         o[out_at + 0] = Int32(_range_limit(_descale(tmp10 + tmp3, n2), center, maxval))
+         o[out_at + 7] = Int32(_range_limit(_descale(tmp10 - tmp3, n2), center, maxval))
+-        o[out_at + 1] = Int32(_range_limit(_descale(tmp11 + tmp2, n2), center, maxval))
++        o[out_at + 1] = Int32(_range_limit(_descale(tmp11 - tmp2, n2), center, maxval))  # SABOTAGE dicom-jpeg-idct-row (lane dicom-jpeg): the row pass's second output takes the odd part's wrong sign (JPEG Baseline / Extended frames)
+         o[out_at + 6] = Int32(_range_limit(_descale(tmp11 - tmp2, n2), center, maxval))
+         o[out_at + 2] = Int32(_range_limit(_descale(tmp12 + tmp1, n2), center, maxval))
+         o[out_at + 5] = Int32(_range_limit(_descale(tmp12 - tmp1, n2), center, maxval))
