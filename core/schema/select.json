@@ -64,7 +64,7 @@
           "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
         },
         {
-          "name": "score_func", "type": "enum", "default": "f_classif", "pack": {"word": 1},
+          "name": "score_func", "type": "enum", "default": "f_classif", "pack": {"word": 1}, "callable_by_name": true,
           "default_python": "f_classif",
           "note": "default_python: the function bindings/mojolearn/_prep_encode.py defines; the C path names it.",
           "spellings": {"f_classif": 0, "chi2": 1, "f_regression": 2, "r_regression": 3, "mutual_info_classif": 4, "mutual_info_regression": 5},

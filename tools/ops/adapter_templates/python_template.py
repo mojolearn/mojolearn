@@ -1115,6 +1115,12 @@ def special_types(params):
         parts = p.get("value", "").split("|")
         if any(s in parts for s in SPECIAL_VALUES):
             found[p["name"]] = p["value"]
+        # lane parity-wiring (the manifest's "callable_by_name" / "type_as_name"): the runtime's `_pack` sends one of
+        # this package's functions, or a class / numpy dtype, as the text of its name
+        marks = (["callable_by_name"] if p.get("callable_by_name") else []) + (
+            ["type_name"] if p.get("type_as_name") else [])
+        if marks:
+            found[p["name"]] = "|".join([found.get(p["name"], p.get("value", ""))] + marks)
     return found
 
 
@@ -1849,6 +1855,15 @@ def class_lines(e):
             # the constructor fits on the data (WaveletPacket(data, ...)), in the same C call
             x_arg = construct
     block = " + ".join(block_parts) if block_parts else "None"
+    for p in params:
+        # lane parity-wiring (parity-large-b PW-3; the manifest's "python_tuple_to"): Python's tuple value of this param
+        # is the C-only params' values item by item (UserModel(program=(int_words, float_words, parameters))), the
+        # param itself then None; layout only, the core lowers the record
+        targets = p.get("python_tuple_to") or []
+        if targets:
+            out.append("        if isinstance(%s, tuple) and len(%s) == %d:" % (p["name"], p["name"], len(targets)))
+            out.append("            %s = %s" % (", ".join(targets), p["name"]))
+            out.append("            %s = None" % p["name"])
     out.append("        self._construct((%s%s), %s, arrays=%s, x=%s, trees=%s)" % (
         ", ".join(p["name"] for p in params), "," if len(params) == 1 else "", "kwargs" if kwargs else "None",
         block, x_arg, trees))

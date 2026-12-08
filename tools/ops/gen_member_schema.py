@@ -570,6 +570,13 @@ PARAM_KEYS = {
     # lane wire5-gen (leftovers3 W-LO12; a function param, manifest only): a list whose items are all ints is sent as
     # INTEGERS, one with a float item as NUMBERS (learning_curve's train_sizes: [1] one row, [1.0] every row)
     "ints_exact",
+    # lane parity-wiring (wave 3; manifest only): Python's tuple value of this param is the listed C-only params' values
+    # item by item, the param then None (UserModel's program record, parity-large-b PW-3); a param whose Python value
+    # may be a CALLABLE of this package, sent as its name when its __name__ is one of the param's spellings
+    # (SelectKBest(f_classif), make_scorer(accuracy_score): parity-main G10 W4, G14 W2); a param whose Python value may
+    # be a class or numpy dtype, sent as the TEXT of its __name__ (contingency_matrix dtype, PhenoGraph partition_type:
+    # G01 W2, G03 W3)
+    "python_tuple_to", "callable_by_name", "type_as_name",
     } | {
     # pass 3 (C_LIBRARY_PASS3_SPEC.md 3.3, C46-C51): each allowed on its own reading only (READING_KEYS)
     k for keys in READING_KEYS.values() for k in keys}
@@ -5394,6 +5401,12 @@ def manifest_param(p, keyword_only):
         entry["python_pending"] = True
     if p.get("python_hidden"):
         entry["python_hidden"] = True  # genfix round 3: the adapter sends the default; Python shows no such argument
+    if isinstance(p.get("python_tuple_to"), list):
+        # lane parity-wiring (parity-large-b PW-3): Python's tuple value is these C-only params' values, item by item
+        entry["python_tuple_to"] = list(p["python_tuple_to"])
+    for key in ("callable_by_name", "type_as_name"):
+        if p.get(key) is True:
+            entry[key] = True  # lane parity-wiring: a function / a class given, sent as the text of its name
     if "c_added" in p:
         entry["c_added"] = p["c_added"]  # genfix round 4: C-only keyword, derived by the adapter from that argument
     if p.get("c_only"):

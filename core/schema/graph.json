@@ -334,7 +334,7 @@
          "stage": "fit", "value": "int",
          "note": "bindings/xneighbors_public_door.mojo:3091 (Leiden's n_iterations note); Louvain passes -1, the default packed here.",
          "doc": "Leiden: iterations of the whole algorithm; a negative value runs until the quality stops improving."},
-        {"name": "partition_type", "type": "union", "default": null, "fold": "lower",
+        {"name": "partition_type", "type": "union", "default": null, "fold": "lower", "type_as_name": true,
          "read_when": {"param": "clustering_algo", "in": ["leiden"]},
          "forms": [
            {"accept": "none", "words": {"9": 0}},

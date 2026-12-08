@@ -1424,6 +1424,18 @@ def _pack(named, key, x, vtype):
         # lane integ2 (lm2b GEN 4): one byte string a parameter takes as bytes (from_checkpoint_bytes' encoded): ONE
         # BYTES value of one item, its bytes as they are
         return _pack_bytes(named, key, [x])
+    if vtype and not isinstance(x, (str, bytes, bytearray)):
+        parts = str(vtype).split("|")
+        if ("callable_by_name" in parts and callable(x) and not isinstance(x, type)
+                and str(getattr(x, "__module__", "")).split(".")[0] in ("mojolearn", "mojolearn_capi")):
+            # lane parity-wiring (the manifest's "callable_by_name": SelectKBest(f_classif), make_scorer(fn)): one of
+            # this package's functions is sent as its NAME, a spelling the core reads; any other callable stays a
+            # CALLABLE the core refuses in its words
+            x = x.__name__
+        elif "type_name" in parts and (isinstance(x, type) or type(x).__name__ == "dtype"):
+            # lane parity-wiring ("type_as_name": contingency_matrix(dtype=np.float32), PhenoGraph partition_type): a
+            # class or numpy dtype as the text of its name, as origin/main read it (`__name__`, else str())
+            x = getattr(x, "__name__", None) or str(x)
     if x is None:
         named.push(key, _VALUE["None"])
     elif _is_bool(x):
