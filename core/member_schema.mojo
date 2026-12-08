@@ -68,6 +68,7 @@ from core.member_route_rule import member_route_mode_refusal, MEMBER_ROUTE_MODE
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.member_class_weight import MEMBER_CW_DICT
 from core.cluster_member_words import member_words_append_f32
+from core.member_families import MEMBER_FAMILY_XLINEAR  # parity-main G19: the dict class_weight it lends at fit
 from core.member_lent import (  # lane LENT (decision (q)): the lent array view, read in place
     lent_is, lent_len, lent_f64_ptr, lent_owned, lent_final, lent_family_reads, lent_address_word, lent_differs,
     lent_same, MEMBER_LENT_GIVEN,
@@ -1105,6 +1106,13 @@ def _union(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[
             continue
         if p.forms[i].text.byte_length() > 0:
             return _refuse(validate, schema_format_at(p.forms[i].text, value, e, finals, at))
+        if value.kind == SCHEMA_VALUE_DICT and e.family == MEMBER_FAMILY_XLINEAR and p.pack == SCHEMA_PACK_WORD:
+            # parity-main G19: an XLinear classifier's dict class_weight packs NO words (its class-weight word stays
+            # 0); the core's fit matches its keys to the fit's classes and lends the table as MEMBER_CW_GIVEN
+            # (core/member_host_door.mojo `_class_weight_given`), as origin/main's door did
+            # (bindings/member_xlinear_boundary_door.mojo:2560-2594). One compare for every other value
+            sink.fit_flags |= p.forms[i].fit_flag
+            return False
         if _dict_unserved(p, value, validate, c_path):
             return True
         var code = 0.0
