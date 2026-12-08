@@ -174,7 +174,7 @@ def _category_words(value: SchemaValue, mut tail: List[Float64], mut lists: Int)
             String("float") if value.kind == SCHEMA_VALUE_FLOAT else String("bool"))
         return "TypeError: '" + name + "' object is not iterable"
     if value.kind == SCHEMA_VALUE_DICT:
-        return String("TypeError: mojolearn core C API: categories takes 'auto' or one list per column, got a dict")
+        return String("TypeError: mojolearn core C API: a dict of numbers is not one list per column")
     if value.kind != SCHEMA_VALUE_TEXT:
         return String("TypeError: 'NoneType' object is not iterable")
     var doc = JsonDoc()
@@ -309,6 +309,68 @@ def onehot_drop_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut
     schema_word_put(words, _ONEHOT_DROP_COUNT_WORD, Float64(entries))
     for k in range(len(tail)):  # small-loop(the drop entries' words, once per stage)
         words.append(tail[k])
+
+
+#: SplineTransformer's knot words (core/prep_member.mojo module note: [2] knots 0 given / 1 'quantile' / 2 'uniform',
+#: [12] the given rows, [13] their columns, -1 for rows of unequal lengths; then rows x columns values row-major)
+comptime _SPLINE_GIVEN = 0.0
+comptime _SPLINE_ROWS_WORD = 12
+comptime _SPLINE_COLS_WORD = 13
+
+
+def spline_knots_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                      validate: Bool) raises:
+    """SplineTransformer `knots` (lane parity-main G06): 'uniform' 2 / 'quantile' 1 into the pack word; another str
+    that is no JSON list is the door's "mojolearn: invalid knots {repr}" (origin/main
+    bindings/prep_encode_native_door.mojo:2034-2037); an array or a list of rows (`_knot_rows` :1978-2003: list() of
+    the value, list() of each row) packs 0 there, its row count at word 12, its column count at word 13 (-1 when the
+    rows' lengths differ: the member refuses it with the door's "knots.shape[1] == n_features is violated") and its
+    values row-major after the words, which core/prep_member.mojo `_spline_fit_request` checks in the door's order
+    (at least two rows, the columns against X's, sorted without duplicates)."""
+    ref p = e.params[at]
+    ref value = finals[at]
+    if value.kind == SCHEMA_VALUE_TEXT:
+        if value.text == "uniform":
+            schema_word_put(words, p.index, 2.0)
+            return
+        if value.text == "quantile":
+            schema_word_put(words, p.index, 1.0)
+            return
+        var doc = JsonDoc()
+        var root = _doc_of(value, doc)
+        if json_kind(doc, root) != JSON_ARRAY:
+            _ = schema_hook_refuse(validate, "mojolearn: invalid knots " + schema_repr_text(value.text))
+            return
+    var tail = List[Float64]()
+    var rows = 0
+    var bad = _category_words(value, tail, rows)
+    if bad.byte_length() > 0:
+        _ = schema_hook_refuse(validate, bad)
+        return
+    # `tail` is `[k, k values]` per row: the common width, or -1
+    var cols = -1
+    var at_word = 0
+    var equal = True
+    for _ in range(rows):  # small-loop(the given knot rows)
+        var k = Int(tail[at_word])
+        if cols < 0:
+            cols = k
+        elif k != cols:
+            equal = False
+        at_word += 1 + k
+    if rows == 0:
+        cols = 0
+    schema_word_put(words, p.index, _SPLINE_GIVEN)
+    schema_word_put(words, _SPLINE_ROWS_WORD, Float64(rows))
+    schema_word_put(words, _SPLINE_COLS_WORD, Float64(cols) if equal else -1.0)
+    if not equal:
+        return  # no knot words: the member refuses the width (MEMBER_OP_NEW counts rows * max(cols, 0) words)
+    at_word = 0
+    for _ in range(rows):  # small-loop(the given knot rows, row-major)
+        var k = Int(tail[at_word])
+        for i in range(k):  # small-loop(one knot row)
+            words.append(tail[at_word + 1 + i])
+        at_word += 1 + k
 
 
 def _append_codepoints(mut tail: List[Float64], text: String):
