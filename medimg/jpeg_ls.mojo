@@ -22,11 +22,12 @@ parameters, T.87's bit stuffing and the restart step):
   the edges (A.2.1): the line above the first is zeros; Ra of a line's first sample is Rb, Rc there is the first
     sample of the line two above, Rd of a line's last sample is Rb;
   interleaving: none (one component per scan) and line interleaving (the components' lines in turn, the contexts
-    shared, RUNindex per component); the restart interval counts lines (MCUs), and a restart resets the contexts
-    and RUNindex.
+    shared, RUNindex per component); the restart interval counts lines (MCUs), and a restart resets the contexts,
+    RUNindex and the line above (zeros, as the scan's first line).
 Refused by name: sample interleaving (ILV 2), mapping tables, a non-zero point transform.
 
-CARE: once per frame; each sample decoded once, two line buffers per component, the planes written once."""
+CARE: once per frame; each sample decoded once, two line buffers per component, each line's words written
+to the output as it is decoded."""
 from medimg.jpeg_base import JpegState, JpegBits, jpeg_next_scan, jpeg_put
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -111,6 +112,17 @@ struct LsContexts(Movable):
         self.c = List[Int](length=407, fill=0)
         self.n = List[Int](length=407, fill=1)
         self.nn = List[Int](length=2, fill=0)
+
+    def reset(mut self, range_: Int):
+        """A.2.1's initial values again, in place (a restart; no new lists per restart interval)."""
+        var a0 = max(2, (range_ + 32) >> 6)
+        for q in range(407):  # small-loop(the 407 context slots)
+            self.a[q] = a0
+            self.b[q] = 0
+            self.c[q] = 0
+            self.n[q] = 1
+        self.nn[0] = 0
+        self.nn[1] = 0
 
 
 @always_inline
@@ -293,10 +305,12 @@ def jpeg_ls_decode(mut st: JpegState, dst: Int, item: Int) raises:
     var nf = len(st.comps)
     var width = st.width
     var height = st.height
-    var plane = width * height
-    var values = List[Int32](length=nf * plane, fill=Int32(0))
-    var out = _I32P(unsafe_from_address=Int(values.unsafe_ptr()))
     var seen = List[Bool](length=nf, fill=False)
+    if nf > 1:
+        for c in range(nf):  # small-loop(the frame's components)
+            if st.comps[c].h != 1 or st.comps[c].v != 1:
+                raise Error("NotImplementedError: " + st.what + ": a JPEG-LS frame of subsampled components is not "
+                    + "decoded")
     var j = _j_table()
     var stride = width + 2
     while True:  # driver-loop: over the frame's scans
@@ -329,10 +343,15 @@ def jpeg_ls_decode(mut st: JpegState, dst: Int, item: Int) raises:
         var bits = JpegBits(st.addr, st.size, st.data_at, True, st.what)
         for y in range(height):  # driver-loop: over the lines (entropy decoding is sequential)
             if st.restart > 0 and y > 0 and y % st.restart == 0:
+                # a restart interval is coded as a new scan (T.87 annex D restart; CharLS resets its line buffers
+                # too): the contexts and RUNindex to their initial values and the line above to zeros
                 bits.restart()
-                ctx = LsContexts(p.range_)
+                ctx.reset(p.range_)
                 for i in range(ns):  # small-loop(the scan's components)
                     run_index[i] = 0
+                var lz = _I32P(unsafe_from_address=lines_at)
+                for k in range(2 * ns * stride):  # small-loop(the two line buffers of each component)
+                    lz[k] = 0
             for i in range(ns):  # small-loop(the scan's components: their lines in turn)
                 # the two buffers of component i alternate by line: the previous line and the current one
                 var prev = lines_at + 4 * ((2 * i + (y + 1) % 2) * stride)
@@ -344,9 +363,11 @@ def jpeg_ls_decode(mut st: JpegState, dst: Int, item: Int) raises:
                 var ri = run_index[i]
                 _ls_line(bits, ctx, prev, cur, width, ri, p, j)
                 run_index[i] = ri
-                var base = st.scan[i] * plane + y * width
+                # the line's words written straight to the output (no plane and no second pass)
+                var ci = st.scan[i]
+                var row_at = y * width
                 for x in range(width):
-                    out[base + x] = cv[x + 1]
+                    jpeg_put(dst, (row_at + x) * nf + ci, item, Int(cv[x + 1]))
         _ = lines.unsafe_ptr()
         st.pos = bits.end_of_scan()
         if not jpeg_next_scan(st):
@@ -354,7 +375,3 @@ def jpeg_ls_decode(mut st: JpegState, dst: Int, item: Int) raises:
     for c in range(nf):  # small-loop(the frame's components)
         if not seen[c]:
             raise st.fail("the JPEG-LS frame's component " + String(st.comps[c].id) + " is in no scan")
-    for i in range(plane):
-        for c in range(nf):  # small-loop(the samples of one pixel)
-            jpeg_put(dst, i * nf + c, item, Int(out[c * plane + i]))
-    _ = values.unsafe_ptr()

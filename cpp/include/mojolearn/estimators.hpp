@@ -14156,10 +14156,8 @@ public:
     explicit SmallByteLanguageModelTrainer(const Params &params) : Model("SmallByteLanguageModelTrainer", params.pack()) {
     }
 
-    /// Makes it with parameters given as NAMED ARRAYS (Python's dict form), handed to load_parameters after the construction (leave params.parameters unset: None at NEW, as Python sends it); the core checks both, in Python's words.
-    SmallByteLanguageModelTrainer(const Params &params, const std::vector<std::pair<std::string, Input>> &parameters) : Model("SmallByteLanguageModelTrainer", params.pack()) {
-        deliver_named("load_parameters", parameters);
-    }
+    /// Makes it with parameters given as NAMED ARRAYS (Python's dict form), delivered to load_parameters in the same construction call (leave params.parameters unset); the core checks both, in Python's words.
+    SmallByteLanguageModelTrainer(const Params &params, const std::vector<std::pair<std::string, Input>> &parameters) : Model("SmallByteLanguageModelTrainer", with_value(params.pack(), "parameters", named_counts(parameters)), parameters, Input()) {}
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<SmallByteLanguageModelTrainer>(path)).
     static constexpr const char *python_class = "SmallByteLanguageModelTrainer";
@@ -14341,10 +14339,8 @@ public:
     explicit LanguageModelTrainer(const Params &params) : Model("LanguageModelTrainer", params.pack()) {
     }
 
-    /// Makes it with parameters given as NAMED ARRAYS (Python's dict form), handed to load_parameters after the construction (leave params.parameters unset: None at NEW, as Python sends it); the core checks both, in Python's words.
-    LanguageModelTrainer(const Params &params, const std::vector<std::pair<std::string, Input>> &parameters) : Model("LanguageModelTrainer", params.pack()) {
-        deliver_named("load_parameters", parameters);
-    }
+    /// Makes it with parameters given as NAMED ARRAYS (Python's dict form), delivered to load_parameters in the same construction call (leave params.parameters unset); the core checks both, in Python's words.
+    LanguageModelTrainer(const Params &params, const std::vector<std::pair<std::string, Input>> &parameters) : Model("LanguageModelTrainer", with_value(params.pack(), "parameters", named_counts(parameters)), parameters, Input()) {}
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<LanguageModelTrainer>(path)).
     static constexpr const char *python_class = "LanguageModelTrainer";
@@ -14493,10 +14489,8 @@ public:
     explicit LanguageModelInference(const Params &params) : Model("LanguageModelInference", params.pack()) {
     }
 
-    /// Makes it with parameters given as NAMED ARRAYS (Python's dict form), handed to load_parameters after the construction (leave params.parameters unset: None at NEW, as Python sends it); the core checks both, in Python's words.
-    LanguageModelInference(const Params &params, const std::vector<std::pair<std::string, Input>> &parameters) : Model("LanguageModelInference", params.pack()) {
-        deliver_named("load_parameters", parameters);
-    }
+    /// Makes it with parameters given as NAMED ARRAYS (Python's dict form), delivered to load_parameters in the same construction call (leave params.parameters unset); the core checks both, in Python's words.
+    LanguageModelInference(const Params &params, const std::vector<std::pair<std::string, Input>> &parameters) : Model("LanguageModelInference", with_value(params.pack(), "parameters", named_counts(parameters)), parameters, Input()) {}
 
     /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<LanguageModelInference>(path)).
     static constexpr const char *python_class = "LanguageModelInference";

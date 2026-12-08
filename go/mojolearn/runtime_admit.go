@@ -313,13 +313,21 @@ func (m *Model) heldArrays() []Array {
 	return m.held
 }
 
-// deliverNamed hands a construction value given as named arrays (offer.dict_delivered: Python's dict form, sent as
-// None at New) to the delivering method md's named array block once (genfix3 G3-5: the second call stays until the
-// core's one-call construction delivers an "ignored" param's arrays).
-func (m *Model) deliverNamed(md *methodInfo, named map[string]Array) error {
-	arrs, keys := namedArrays(named)
-	_, err := m.callAdmit(md, arrs, keys, nil, nil)
-	return err
+// namedCounts is a construction value given as named arrays (offer.dict_delivered: Python's dict form) as the DICT the
+// core takes at New (leftovers3 W-LO13: each name its element count, in namedArrays' order); the arrays themselves are
+// the construction's block, which mojolearn_estimator_new_with_block delivers to the "delivered_by" method (adapters3,
+// wire6 W6-4; deleted: deliverNamed, the second delivering call). Layout only: names and sizes.
+func namedCounts(m map[string]Array) Value {
+	arrays, keys := namedArrays(m)
+	counts := make([]float64, len(keys))
+	for i, a := range arrays {
+		n := 1
+		for _, e := range a.Shape() {
+			n *= e
+		}
+		counts[i] = float64(n)
+	}
+	return Dict(keys, counts)
 }
 
 // TupleTexts is a keyword whose value is a list of tuples (offer.tuple_texts, nn1b W4): ONE TEXTS value, each tuple one

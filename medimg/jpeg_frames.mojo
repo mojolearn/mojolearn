@@ -27,6 +27,7 @@ from medimg.jpeg_base import (
 from medimg.jpeg_dct import jpeg_dct_decode
 from medimg.jpeg_lossless import jpeg_lossless_decode
 from medimg.jpeg_ls import jpeg_ls_decode
+from std.memory import unsafe_memcpy
 
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 
@@ -96,14 +97,22 @@ def encap_frame_spans(addr: Int, value_at: Int, end: Int, frames: Int, jpeg: Boo
         if len(offsets) < frames:
             raise Error("ValueError: " + what + ": the Basic Offset Table gives " + String(len(offsets))
                 + " offsets for " + String(frames) + " frames")
+        # the fragments' item offsets ascend: one walk over them for all frames (was every fragment per frame); an
+        # offset below the previous frame's starts the walk again
+        var f0 = 0
         for k in range(frames):  # driver-loop: over the frames
             var lo = offsets[k]
             var hi = offsets[k + 1] if k + 1 < len(offsets) else -1
+            if k > 0 and lo < offsets[k - 1]:
+                f0 = 0
+            while f0 < count and frag_item[f0] < lo:  # driver-loop: over the fragments before this frame
+                f0 += 1
             var spans = List[Int]()
-            for f in range(count):  # driver-loop: over the fragments
-                if frag_item[f] >= lo and (hi < 0 or frag_item[f] < hi):
-                    spans.append(frag_start[f])
-                    spans.append(frag_len[f])
+            var f = f0
+            while f < count and (hi < 0 or frag_item[f] < hi):  # driver-loop: over this frame's fragments
+                spans.append(frag_start[f])
+                spans.append(frag_len[f])
+                f += 1
             if len(spans) == 0:
                 raise Error("ValueError: " + what + ": the Basic Offset Table's frame " + String(k)
                     + " starts at no fragment")
@@ -142,11 +151,15 @@ def encap_frame_bytes(addr: Int, spans: List[Int]) -> List[UInt8]:
     var total = 0
     for s in range(len(spans) // 2):  # small-loop(the frame's fragments)
         total += spans[2 * s + 1]
-    var out = List[UInt8](capacity=total)
+    # one block copy per fragment (was one append per byte); unfilled, every byte is copied
+    var out = List[UInt8](unsafe_uninit_length=total)
+    var at = 0
     for s in range(len(spans) // 2):  # small-loop(the frame's fragments)
-        var start = spans[2 * s]
-        for k in range(spans[2 * s + 1]):
-            out.append(UInt8(jpeg_byte(addr, start + k)))
+        var n = spans[2 * s + 1]
+        if n > 0:
+            unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(out.unsafe_ptr()) + at),
+                          src=_U8P(unsafe_from_address=addr + spans[2 * s]), count=n)
+        at += n
     return out^
 
 

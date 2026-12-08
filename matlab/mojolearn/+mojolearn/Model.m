@@ -117,28 +117,61 @@ classdef Model < handle
                     values(k) = [];
                 end
             end
-            delivered = [];
+            % adapters3 (item 4, MATLAB row 28; core-state row 28): THE ONE-CALL CONSTRUCTION ('new_block',
+            % mojolearn_estimator_new_with_block): the held arrays (the model's own single copies) under the delivering
+            % method's variadic name, a dict value's named arrays under their names (the value itself the DICT naming
+            % each array's element count, leftovers3 W-LO13 / wire6 W6-4) and a constructing class's data as X, all in
+            % ONE call; the core delivers the block to the methods the schema names and fits on the data. (Deleted:
+            % bind_held's and deliver_named's second calls and the constructing fit.)
+            keys = {};
+            arrays = {};
+            positions = [];
+            if isfield(s, 'held_param') && ~isempty(s.held_param)
+                if ~iscell(held)
+                    held = {held};
+                end
+                obj.Held = cell(1, numel(held));
+                obj.HeldSizes = cell(1, numel(held));
+                for k = 1:numel(held)  % driver-loop: over the held arrays (once)
+                    c = zeros(1, numel(held{k}), 'single');  % (a new buffer: the core writes it, never the caller's)
+                    c(:) = held{k}(:);
+                    obj.Held{k} = c;
+                    obj.HeldSizes{k} = size(held{k});
+                    keys{end + 1} = s.held_array; %#ok<AGROW>
+                    arrays{end + 1} = c; %#ok<AGROW>
+                    positions(end + 1) = numel(arrays); %#ok<AGROW>
+                end
+            end
             if isfield(s, 'dict_param') && ~isempty(s.dict_param)
                 k = find(strcmp(names, s.dict_param), 1);
                 if ~isempty(k) && isstruct(values{k})
                     delivered = values{k};
-                    values{k} = [];
+                    fields = fieldnames(delivered);
+                    counts = struct();
+                    for j = 1:numel(fields)  % driver-loop: over the named arrays (once)
+                        counts.(fields{j}) = numel(delivered.(fields{j}));
+                        keys{end + 1} = fields{j}; %#ok<AGROW>
+                        arrays{end + 1} = delivered.(fields{j}); %#ok<AGROW>
+                    end
+                    values{k} = counts;
                 end
             end
-            obj.Estimator = estimator;
-            obj.Params = [names; values];
-            [obj.Handle, obj.Family] = mojolearn.Model.construct(estimator, s, names, values);
-            if isfield(s, 'held_param') && ~isempty(s.held_param)
-                obj.bind_held(s, held);
-            end
-            if ~isempty(delivered)
-                obj.deliver_named(s, delivered);
-            end
+            x = [];
             if strcmp(s.construct_input, 'data')
                 if isvector(data)
                     data = reshape(data, 1, []);
                 end
-                obj.fit(data);
+                x = data;
+            end
+            obj.Estimator = estimator;
+            obj.Params = [names; values];
+            [obj.Handle, obj.Family, left] = mojolearn.Model.construct(estimator, s, names, values, keys, arrays, x, ...
+                                                                       positions);
+            if ~isempty(positions)
+                obj.Held = left;  % (the held arrays as the core left them)
+            end
+            if ~isempty(x)
+                obj.IsFitted = true;  % (a class that fits on its data is fitted by the construction)
             end
         end
 
@@ -491,15 +524,23 @@ classdef Model < handle
             [names, values] = mojolearn.internal.mojolearn_mex('verify', logical(coverage), double(flags));
         end
 
-        function m = load_model(src, estimator)
-            % mojolearn.Model.load_model(file_or_bytes, estimator): a fitted model from a model file (a path, or its
-            % bytes as uint8), as Python's Class.load(path); estimator: its class name or a model of it.
+        function m = load_model(src, estimator, device)
+            % mojolearn.Model.load_model(file_or_bytes, estimator, device): a fitted model from a model file (a path,
+            % or its bytes as uint8), as Python's Class.load(path); estimator: its class name or a model of it; device
+            % (optional): [] the loaded library's own column, 'gpu' or 'cpu' (the core's device word; any other value
+            % refused in the core's words).
             mojolearn.Model.ready();
             if isa(estimator, 'mojolearn.Model')
                 estimator = estimator.Estimator;
             end
+            if nargin < 3
+                device = [];
+            elseif isstring(device) && isscalar(device)
+                device = char(device);
+            end
             estimator = mojolearn.Model.text_of(estimator, 'estimator');
-            [h, f] = mojolearn.internal.mojolearn_mex('model_load', mojolearn.Model.file_bytes(src), estimator);
+            [h, f] = mojolearn.internal.mojolearn_mex('model_load', mojolearn.Model.file_bytes(src), estimator, ...
+                                                      device);
             m = mojolearn.Model.adopt(h, f, estimator, true, cell(2, 0));  % (its labels are the core's: ABI 14)
         end
 
@@ -778,7 +819,7 @@ classdef Model < handle
             cache(key) = o;
         end
 
-        function [h, f] = construct(estimator, s, names, values)
+        function [h, f, held] = construct(estimator, s, names, values, keys, arrays, x, positions)
             % The core's NEW by name: the values sorted by their parameters' manifest types (the gateway), nested
             % models as their state handles (the core clones them), a search's param_grid as ONE TREE value (ABI 14,
             % lane adapters2: typed "tree" for the gateway; the core checks every candidate in the construction).
@@ -793,7 +834,14 @@ classdef Model < handle
                     core_values{k} = mojolearn.Model.core_value(values{k});
                 end
             end
-            [h, f] = mojolearn.internal.mojolearn_mex('new', estimator, names, core_values, types);
+            % (adapters3: the construction's array block and X in the same call, 'new_block'; none: 'new')
+            held = {};
+            if nargin < 5 || (isempty(keys) && isempty(x))
+                [h, f] = mojolearn.internal.mojolearn_mex('new', estimator, names, core_values, types);
+            else
+                [h, f, held] = mojolearn.internal.mojolearn_mex('new_block', estimator, names, core_values, types, ...
+                                                                keys, arrays, x, positions);
+            end
         end
 
         function v = tree_value(v)
@@ -1302,40 +1350,8 @@ classdef Model < handle
             s = mojolearn.Model.schema_of(obj.Estimator);
         end
 
-        function bind_held(obj, s, held)
-            % lane adapt2 (nn2b2 W1): keeps the model's OWN single copies of the held arrays (a cell, or one array) and
-            % hands them once to the hidden delivering method (s.held_method); a refusal frees the state.
-            if ~iscell(held)
-                held = {held};
-            end
-            obj.Held = cell(1, numel(held));
-            obj.HeldSizes = cell(1, numel(held));
-            for k = 1:numel(held)
-                c = zeros(1, numel(held{k}), 'single');  % (a new buffer: the core writes it, never the caller's)
-                c(:) = held{k}(:);
-                obj.Held{k} = c;
-                obj.HeldSizes{k} = size(held{k});
-            end
-            try
-                obj.call_rich(mojolearn.Model.core_method(obj.Estimator, s.held_method), ...
-                              mojolearn.Model.method_schema(s, s.held_method), {}, {s.held_array});
-            catch err
-                obj.delete();
-                rethrow(err);
-            end
-        end
-
-        function deliver_named(obj, s, value)
-            % lane adapt2 (lm2b GEN 3): a struct of named arrays handed to the delivering method's named block once; a
-            % refusal frees the state.
-            try
-                obj.call_rich(mojolearn.Model.core_method(obj.Estimator, s.dict_method), ...
-                              mojolearn.Model.method_schema(s, s.dict_method), {value});
-            catch err
-                obj.delete();
-                rethrow(err);
-            end
-        end
+        % (adapters3, item 4 / wire6 W6-4: bind_held and deliver_named, the second calls after the construction, are
+        % deleted: the one-call construction 'new_block' carries their arrays)
 
         function h = live(obj)
             % The state handle, or the error that says why there is none.

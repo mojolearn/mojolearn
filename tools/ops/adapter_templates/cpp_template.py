@@ -134,7 +134,7 @@ MODEL_MEMBERS = {
     # lane W2-GEN T-CR (ABI 11): the runtime's new members and each class's model-file words
     "call_names", "stored_attribute", "has_model_file", "file_format", "fit_output",
     # lane adapt2: the held arrays, the named-array delivery, the attribute answers
-    "held", "held_", "held_block", "deliver_named", "param_attribute", "dict_attribute", "optional_attribute",
+    "held", "held_", "held_block", "named_counts", "with_value", "param_attribute", "dict_attribute", "optional_attribute",
     "call_admit", "call_sparse"}
 # Names every generated scope keeps free: a member or field of one of these names would hide the type or namespace the
 # generated declarations after it name (std::optional<Value> ...)
@@ -1261,17 +1261,17 @@ def class_lines(e, top, left_classes=None):
             out.append("        held_ = params.%s;" % field_name(p["name"], bool(e.get("kwargs"))))
         out.append("    }")
     for p, m in offer.dict_delivered(e):
-        # lane adapt2 (lm2b GEN 3): the value's dict form, named arrays handed to the delivering method after NEW (the
-        # value itself is not sent, so the core sees None at NEW)
+        # lane adapt2 (lm2b GEN 3): the value's dict form, named arrays. adapters3 (wire6 W6-4): ONE call: the DICT
+        # naming each array's element count at NEW (leftovers3 W-LO13) and the arrays as the construction's block, which
+        # mojolearn_estimator_new_with_block delivers to the "delivered_by" method itself (deleted: deliver_named)
         arg = cpp_name(p["name"], "parameter")
         out.append("")
-        out.append("    /// Makes it with %s given as NAMED ARRAYS (Python's dict form), handed to %s after the construction "
-                   "(leave params.%s unset: None at NEW, as Python sends it); the core checks both, in Python's words." % (
+        out.append("    /// Makes it with %s given as NAMED ARRAYS (Python's dict form), delivered to %s in the same "
+                   "construction call (leave params.%s unset); the core checks both, in Python's words." % (
                        p["name"], m["name"], field_name(p["name"])))
         out.append("    %s(const Params &params, const std::vector<std::pair<std::string, Input>> &%s) : Model(%s, "
-                   "params.pack()) {" % (cls, arg, cstr(e["name"])))
-        out.append("        deliver_named(%s, %s);" % (cstr(m["name"]), arg))
-        out.append("    }")
+                   "with_value(params.pack(), %s, named_counts(%s)), %s, Input()) {}" % (
+                       cls, arg, cstr(e["name"]), cstr(p["name"]), arg, arg))
     # lane A3-CPP (ABI 10): the class's Python name (mojolearn::load<%s>(path)) and a model of a state the core minted
     # (clone<%s>(), a model file's load), checked to be of this class (ABI 11: the class the core answers for the state)
     out.append("")

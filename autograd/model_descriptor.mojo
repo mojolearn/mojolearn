@@ -18,6 +18,7 @@ from autograd.nn_losses3 import nn_ignore_class_drop  # lane p090n-loss2
 from sequence.ops import FP
 from sequence.fit_loop_words import FIT_LOOP_MARK
 from autograd.batch_source import BATCH_SOURCE_FIT_WORDS
+from autograd.model_fit_plan import FitPlan, FitCheckpointHook  # lane dist-train
 
 comptime MODEL_ABI_NAME = "mojolearn.model.execution.v1"
 comptime MODEL_FIT = 0
@@ -69,6 +70,13 @@ comptime MODEL_RESIDENT_WORDS = 3
 # keyed by the owner word, the float16 one by owner + SEQ_RESIDENT_HALF_KEY). The device dispatch serves it from the
 # store, the host dispatch reads params_ in place (sequence/model_resident_device.mojo, model_resident_host.mojo).
 comptime MODEL_RESIDENT_F32_MARK = 0x4D524633
+# lane dist-train (2026-12-07): Sequential.fit(devices=, logical_shards=, checkpoint_every=, checkpoint_path=), THE FIT
+# PLAN (autograd/model_fit_plan.mojo). An array fit's options end [..., device_0 .. device_{D-1}, D, L, every,
+# FIT_PLAN_MARK] and its addresses [..., the FitCheckpointHook address or 0], AFTER every other mark: read and taken off
+# FIRST (before MODEL_GRAPH_MARK), only for a fit request, so every request of before reads its marks as it did (one
+# compare more a fit request). D = 0: no devices (the call's executor; L is then 0).
+comptime FIT_PLAN_MARK = 0x46504C4E
+comptime FIT_PLAN_MAX_DEVICES = 64
 
 
 def model_descriptor_words(prog: List[Int], options: List[Int], sources: List[CastIn],
@@ -147,6 +155,13 @@ struct NativeModelRequest(Movable):
     # lane nf-leftovers-2: MODEL_GRAPH_MARK's words [edge list address, weights address or 0, nodes, edges] (empty:
     # no graph)
     var graph_words: List[Int]
+    # lane dist-train: FIT_PLAN_MARK's words (empty / 0: none) and the FitPlan address the dispatch made (0: none yet)
+    var plan_devices: List[Int]
+    var plan_shards: Int
+    var plan_every: Int
+    var plan_hook: Int
+    var plan_given: Bool
+    var plan: Int
 
     def __init__(out self, op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises:
         if op < MODEL_FIT or op > MODEL_PREDICT_LABELS:
@@ -180,7 +195,32 @@ struct NativeModelRequest(Movable):
         self.session_continuing = False
         self.session_bufs = List[Int]()
         self.graph_words = List[Int]()
+        self.plan_devices = List[Int]()
+        self.plan_shards = 0
+        self.plan_every = 0
+        self.plan_hook = 0
+        self.plan_given = False
+        self.plan = 0
         var marks = 0  # option words taken off the end (marks and the source words)
+        # lane dist-train: the fit plan's words, the last mark of a fit request (read first)
+        if (op <= MODEL_FIT_LABELS and nopt > 3 and len(self.addresses) >= 1
+                and words[7 + nprog + nopt - 1] == FIT_PLAN_MARK):
+            var end = 7 + nprog + nopt - 1
+            var devices = words[end - 3]
+            self.plan_shards = words[end - 2]
+            self.plan_every = words[end - 1]
+            if (devices < 0 or devices > FIT_PLAN_MAX_DEVICES or nopt < 4 + devices or self.plan_shards < 0
+                    or self.plan_every < 0 or (devices > 0 and self.plan_shards < devices)
+                    or (devices == 0 and self.plan_shards != 0)):
+                raise Error("native model: damaged fit plan words")
+            for k in range(devices):  # small-loop(the plan's device ids, at most 64)
+                self.plan_devices.append(words[end - 3 - devices + k])
+            self.plan_hook = self.addresses.pop()
+            if self.plan_every > 0 and self.plan_hook == 0:
+                raise Error("native model: damaged fit plan words")
+            self.plan_given = True
+            nopt -= 4 + devices
+            marks += 4 + devices
         # lane nf-leftovers-2: the graph's words, the last mark of any request (read first)
         if (nopt > MODEL_GRAPH_WORDS and len(self.addresses) >= 2
                 and words[7 + nprog + nopt - 1] == MODEL_GRAPH_MARK):
@@ -305,6 +345,31 @@ struct NativeModelRequest(Movable):
 
 def model_request_execute[E: Exec](mut ex: E, op: Int, request: NativeModelRequest,
                                   codes: Int = 0, classes: Int = 0) raises -> Int:
+    # lane dist-train: THE FIT PLAN. The device dispatch makes the plan of a fit on several devices (it owns their
+    # executors, sequence/model_plan_device.mojo) and names it in `request.plan`; a plan naming no replica (a
+    # periodic checkpoint only, or the CPU library's devices=(0,)) is made here. Nothing for a request without the
+    # mark (one Bool test a call).
+    var local_plan = FitPlan(0, 0, 0)
+    var plan = request.plan
+    if request.plan_given and plan == 0:
+        comptime if not E.IS_DEVICE:
+            if len(request.plan_devices) > 1 or (len(request.plan_devices) == 1 and request.plan_devices[0] != 0):
+                raise Error("ValueError: CPU replay uses devices=(0,); logical shards retain the distributed "
+                            + "reduction order")
+        else:
+            if len(request.plan_devices) > 0:
+                raise Error("RuntimeError: mojolearn core: a fit on devices reached the executor without its plan")
+        local_plan = FitPlan(request.plan_shards, request.plan_every, request.plan_hook)
+        plan = Int(UnsafePointer(to=local_plan))
+    if plan != 0 and (request.source_out != 0 or request.step_part >= 0):
+        raise Error("ValueError: devices and checkpoint_every apply to a fit on arrays")
+    var answer = _model_request_run(ex, op, request, codes, classes, plan)
+    _ = local_plan.logical_shards
+    return answer
+
+
+def _model_request_run[E: Exec](mut ex: E, op: Int, request: NativeModelRequest, codes: Int, classes: Int,
+                                plan: Int) raises -> Int:
     if op == MODEL_FIT_LABELS:
         # lane p090n-loss2: cross_entropy's and nll's ignore_index: a label equal to it is no class; its class is
         # dropped from the sorted labels and its rows' codes become -1 (nn_ignore_class_drop: a scan of the
@@ -316,9 +381,13 @@ def model_request_execute[E: Exec](mut ex: E, op: Int, request: NativeModelReque
                                         request.sources[1].kind, request.sources[1].itemsize,
                                         model_fit_ignore_index(request.program, request.floats))
         var count = model_class_count(kept, request.outputs, request.target)
+        if request.plan_hook != 0:
+            # lane dist-train: a periodic checkpoint carries the classes the label sort found (before the loop)
+            UnsafePointer[FitCheckpointHook, MutUntrackedOrigin](unsafe_from_address=request.plan_hook)[].class_count = (
+                count)
         var epochs = model_fit_native(ex, request.addresses, request.sources, request.program,
                                       request.options, request.floats, codes, count, request.loop_words,
-                                      request.state3, kept != classes, request.graph_address())
+                                      request.state3, kept != classes, request.graph_address(), plan)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=request.count_result)[0] = count
         return epochs
     if op == MODEL_FIT:
@@ -334,7 +403,7 @@ def model_request_execute[E: Exec](mut ex: E, op: Int, request: NativeModelReque
                                      request.step_grads, request.session_address(), request.session_token)
         return model_fit_native(ex, request.addresses, request.sources, request.program,
                                 request.options, request.floats, loop_words=request.loop_words,
-                                state3=request.state3, graph=request.graph_address())
+                                state3=request.state3, graph=request.graph_address(), plan=plan)
     return model_predict_native(ex, request.addresses, request.sources[0], request.program,
                                 request.floats, request.options, op == MODEL_PREDICT_LABELS, request.resident,
                                 request.resident_count, request.resident_half, request.graph_address())

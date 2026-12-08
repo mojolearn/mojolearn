@@ -19,7 +19,7 @@ THE SHAPE (PARRECHeader): recon resolution (x, y), the number of distinct slice 
 THE VOXELS: the REC file is the images back to back, each x * y little-endian int8 / int16 (image pixel size 8 / 16)
   in Fortran order; each image's 'dv' scaling (rescale slope, rescale intercept) applied in float64 as nibabel's proxy
   applies it (raw * slope + intercept), so an image is that rounded to float32 and a mask is float64.
-THE AFFINE (get_affine, origin 'scanner'): PSL_TO_RAS . (Rz Rx Ry from the angulation (ap, fh, rl) in degrees) .
+THE AFFINE (get_affine, origin 'scanner'): PSL_TO_RAS . (Rx Ry Rz, euler2mat, from the angulation (ap, fh, rl) in degrees) .
   ACQ_TO_PSL[slice orientation: 1 transverse, 2 sagittal, 3 coronal] . diag(zooms) . (translation to the volume's
   centre), the midslice off-centre (ap, fh, rl) added to the PSL translation. The zooms: pixel spacing (x, y), slice
   thickness + slice gap (and TR / 1000 for a 4-D dynamic scan: not a spacing). The orientation aff2axcodes (RAS+).
@@ -127,10 +127,11 @@ def parrec_parse(text: List[UInt8], path: String) raises -> ParHeader:
             var value = String(String(line[byte=colon + 1:line.byte_length()]).strip())
             if key == "Max. number of slices/locations":
                 var v = _numbers(value)
-                hdr.max_slices = Int(v[0]) if len(v) > 0 else -1
+                # a count the file gives: converted only inside Int32's range (a huge or NaN word is no count)
+                hdr.max_slices = Int(v[0]) if len(v) > 0 and v[0] >= 0.0 and v[0] < 2147483648.0 else -1
             elif key == "Max. number of dynamics":
                 var v = _numbers(value)
-                hdr.max_dynamics = Int(v[0]) if len(v) > 0 else 1
+                hdr.max_dynamics = Int(v[0]) if len(v) > 0 and v[0] >= 0.0 and v[0] < 2147483648.0 else 1
             elif key == "Repetition time [ms]" or key == "Repetition time [msec]":
                 hdr.repetition = _numbers(value)
             elif key == "Angulation midslice(ap,fh,rl)[degr]":
@@ -236,7 +237,9 @@ def parrec_affine(hdr: ParHeader, shape: List[Int], zooms: List[Float64], orient
     mz[1] = -sin(rl)
     mz[4] = sin(rl)
     mz[5] = cos(rl)
-    var rot = _mat4(_mat4(mz, mx), my)
+    # nibabel: euler2mat(*ang_rad[::-1]) = euler2mat(z=rl, y=fh, x=ap) = reduce(np.dot, [Rz, Ry, Rx][::-1]) = (Rx . Ry)
+    # . Rz (the rotations about z, then y, then x); was Rz . Rx . Ry
+    var rot = _mat4(_mat4(mx, my), mz)
     var psl = _mat4(_mat4(_mat4(rot, permute), zoomer), to_center)
     for k in range(3):  # small-loop(the isocentre offset (ap, fh, rl))
         psl[4 * k + 3] += hdr.off_center[k]
@@ -288,12 +291,18 @@ def parrec_open(path: String) raises -> NiftiFile:
     # vol_numbers, vol_is_full (module note, THE SHAPE)
     var slice_nos = List[Int](capacity=n_images)
     var vol_nos = List[Int](capacity=n_images)
-    var seen = List[Int](length=hdr.max_slices + 1, fill=0)
+    # the range checked on the file's float before any conversion; `seen` sized by the largest slice number present
+    # (max_slices is the file's word: a list of that length is not allocated on its say-so)
+    var smax = 0
+    for r in range(n_images):  # driver-loop: over the image rows
+        var sf = hdr.rows[r][0]
+        if not (sf >= 1.0 and sf <= Float64(hdr.max_slices)):
+            raise Error("ValueError: Slice numbers outside inclusive range 1 to " + String(hdr.max_slices))
+        smax = max(smax, Int(sf))
+    var seen = List[Int](length=smax + 1, fill=0)
     var distinct = 0
     for r in range(n_images):  # driver-loop: over the image rows
         var s = Int(hdr.rows[r][0])
-        if s < 1 or s > hdr.max_slices:
-            raise Error("ValueError: Slice numbers outside inclusive range 1 to " + String(hdr.max_slices))
         if seen[s] == 0:
             distinct += 1
         slice_nos.append(s)
@@ -310,10 +319,14 @@ def parrec_open(path: String) raises -> NiftiFile:
     for v in range(max_vol + 1):  # driver-loop: over the volumes
         if per_vol[v] == hdr.max_slices:
             full_vols += 1
+    # lexsort's key packed primary first, its factors the bounds the rows reach (max_vol < n_images, slice numbers
+    # <= smax); the product checked to stay inside Int64 (was packed with the file's max_slices, unchecked)
+    if Float64(2 * (max_vol + 1)) * Float64(smax + 1) * Float64(n_images) >= 9.0e18:
+        raise Error("ValueError: nibabel.parrec.PARRECError: " + par_path + " lists more images than are read")
     var keys = List[Int64](length=n_images, fill=Int64(0))
     for r in range(n_images):  # driver-loop: over the image rows (lexsort's key, primary first)
         var not_full = 0 if per_vol[vol_nos[r]] == hdr.max_slices else 1
-        keys[r] = Int64(((not_full * (max_vol + 1) + vol_nos[r]) * (hdr.max_slices + 1) + slice_nos[r]) * n_images + r)
+        keys[r] = Int64(((not_full * (max_vol + 1) + vol_nos[r]) * (smax + 1) + slice_nos[r]) * n_images + r)
     var order = List[Int](capacity=n_images)
     for r in range(n_images):  # driver-loop: over the image rows
         order.append(r)
@@ -329,6 +342,10 @@ def parrec_open(path: String) raises -> NiftiFile:
     f.pair = True
     f.big = False
     f.datatype = NII_INT8 if bits == 8 else NII_INT16
+    # the recon resolution is the file's float: a size only inside 0 .. 2^20 (else the REC size product could wrap)
+    if not (inplane[0] >= 0.0 and inplane[0] <= 1048576.0 and inplane[1] >= 0.0 and inplane[1] <= 1048576.0):
+        raise Error("ValueError: nibabel.parrec.PARRECError: " + par_path + " gives the recon resolution "
+            + String(inplane[0]) + " x " + String(inplane[1]))
     var x = Int(inplane[0])
     var y = Int(inplane[1])
     f.dims = [x, y, distinct]

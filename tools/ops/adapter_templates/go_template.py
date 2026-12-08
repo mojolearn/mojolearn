@@ -1177,23 +1177,25 @@ def estimator_go(names, e):
     out.append("}")
     out.append("")
     for p, dm in offer.dict_delivered(e):
-        # lane adapt2 (lm2b GEN 3): the value's dict form (named arrays), sent as None at New and handed to the delivering
-        # method's named array block after it
+        # lane adapt2 (lm2b GEN 3): the value's dict form (named arrays). adapters3 (wire6 W6-4): ONE call: the DICT
+        # naming each array's element count at New (namedCounts, leftovers3 W-LO13) and the arrays as the
+        # construction's block, which mojolearn_estimator_new_with_block delivers to the "delivered_by" method itself
+        # (deleted: deliverNamed, the second call)
         nn = names.take("New" + t + "Named" + pascal(p["name"]), "estimator %s (its %s given as named arrays)" % (
             t, p["name"]))
         others = [x for x in required if x["name"] != p["name"]]
-        nformals, nsends = ["named map[string]Array"], ["With(%s, None())" % go_str(p["name"])]
+        nformals, nsends = ["named map[string]Array"], ["With(%s, namedCounts(named))" % go_str(p["name"])]
         for x in others:
             formal, send = positional(x, made[x["name"]], names, {"opts", "named"})
             nformals.append(formal)
             nsends.append(send)
-        out.append("// %s makes a %s with %s given as named arrays (Python's dict form), handed to %s after the "
-                   "construction; the core checks both, in Python's words." % (nn, t, p["name"], dm["name"]))
+        out.append("// %s makes a %s with %s given as named arrays (Python's dict form), delivered to %s in the "
+                   "same construction call; the core checks both, in Python's words." % (nn, t, p["name"], dm["name"]))
         out += ["func %s(%s) (*%s, error) {" % (nn, ", ".join(nformals + ["opts ...Option"]), t),
-                "\tm_, err_ := newModel(%s, append([]Option{%s}, opts...))" % (go_str(e["name"]), ", ".join(nsends)),
+                "\tarrs_, keys_ := namedArrays(named)",
+                "\tm_, err_ := newModelBlock(%s, append([]Option{%s}, opts...), keys_, arrs_, nil)" % (
+                    go_str(e["name"]), ", ".join(nsends)),
                 "\tif err_ != nil {", "\t\treturn nil, err_", "\t}",
-                "\tif err_ := m_.deliverNamed(%s, named); err_ != nil {" % (lc + pascal(dm["name"]) + "Method"),
-                "\t\t_ = m_.Close()", "\t\treturn nil, err_", "\t}",
                 "\treturn &%s{m_}, nil" % t, "}", ""]
     if construct_fit is not None:
         # (the class's fit as estimatorInfo.fit: the conformance runner's; the constructor runs it in its one call)

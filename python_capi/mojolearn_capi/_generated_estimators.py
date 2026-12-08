@@ -94,7 +94,7 @@ from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _No
                        _ParamAttribute, _held_block, _delivered_block, _flatten_dict, _is_tensor_id,
                        _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,
                        _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,
-                       _is_mapping, _is_bytes_like)
+                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET)
 
 _INF = float("inf")
 _NAN = float("nan")
@@ -2891,30 +2891,30 @@ class SplitConformalRegressor(_Estimator):
     def __init__(self, estimator=None, confidence_level=0.9, conformity_score='absolute', prefit=True, n_jobs=None, verbose=0, random_state=None, *, device=None):
         self._construct((estimator, confidence_level, conformity_score, prefit, n_jobs, verbose, random_state, device), None, arrays=None, x=None, trees=None)
 
-    def fit(self, state_dict, fit_params=_D_M_SplitConformalRegressor_fit[0]):
+    def fit(self, X_train, y_train, fit_params=_D_M_SplitConformalRegressor_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
         labels `y`. Returns the estimator.
 
         Parameters
         ----------
-        state_dict : dict of arrays
-            The arrays by name (X_train, y_train, fit_params_arrays).
+        X_train : array (F32/F64/I32/I64)
+        y_train : array (F32/F64/I32/I64)
         fit_params : dict or None, default=None
             Keyword arguments of the estimator's fit (sample_weight and the like).
         """
-        return self._admit(_M_SplitConformalRegressor_fit, (fit_params,), _D_M_SplitConformalRegressor_fit, _S_M_SplitConformalRegressor_fit, state_dict)
+        return self._admit(_M_SplitConformalRegressor_fit, (_dict_of_value(fit_params),), _D_M_SplitConformalRegressor_fit, _S_M_SplitConformalRegressor_fit, _dict_of_block({'X_train': X_train, 'y_train': y_train}, (fit_params,)))
 
-    def conformalize(self, state_dict, predict_params=_D_M_SplitConformalRegressor_conformalize[0]):
+    def conformalize(self, X_conformalize, y_conformalize, predict_params=_D_M_SplitConformalRegressor_conformalize[0]):
         """The fitted estimator's `conformalize`: the core runs it and returns its output.
 
         Parameters
         ----------
-        state_dict : dict of arrays
-            The arrays by name (X_conformalize, y_conformalize, predict_params_arrays).
+        X_conformalize : array (F32/F64/I32/I64)
+        y_conformalize : array (F32/F64/I32/I64)
         predict_params : dict or None, default=None
             Keyword arguments of the estimator's predict.
         """
-        return self._admit(_M_SplitConformalRegressor_conformalize, (predict_params,), _D_M_SplitConformalRegressor_conformalize, _S_M_SplitConformalRegressor_conformalize, state_dict)
+        return self._admit(_M_SplitConformalRegressor_conformalize, (_dict_of_value(predict_params),), _D_M_SplitConformalRegressor_conformalize, _S_M_SplitConformalRegressor_conformalize, _dict_of_block({'X_conformalize': X_conformalize, 'y_conformalize': y_conformalize}, (predict_params,)))
 
     def predict_interval(self, X, minimize_interval_width=_D_M_SplitConformalRegressor_predict_interval[0], allow_infinite_bounds=_D_M_SplitConformalRegressor_predict_interval[1]):
         """The fitted estimator's `predict_interval`: the core runs it and returns its output.
@@ -3015,30 +3015,30 @@ class SplitConformalClassifier(_Estimator):
     def __init__(self, estimator=None, confidence_level=0.9, conformity_score='lac', prefit=True, n_jobs=None, verbose=0, random_state=None, *, k_reg=None, lambda_reg=0.01, device=None):
         self._construct((estimator, confidence_level, conformity_score, prefit, n_jobs, verbose, random_state, k_reg, lambda_reg, device), None, arrays=None, x=None, trees=None)
 
-    def fit(self, state_dict, fit_params=_D_M_SplitConformalClassifier_fit[0]):
+    def fit(self, X_train, y_train, fit_params=_D_M_SplitConformalClassifier_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
         labels `y`. Returns the estimator.
 
         Parameters
         ----------
-        state_dict : dict of arrays
-            The arrays by name (X_train, y_train, fit_params_arrays).
+        X_train : array (F32/F64/I32/I64)
+        y_train : array (F32/F64/I32/I64)
         fit_params : dict or None, default=None
             Keyword arguments of the estimator's fit (sample_weight and the like).
         """
-        return self._admit(_M_SplitConformalClassifier_fit, (fit_params,), _D_M_SplitConformalClassifier_fit, _S_M_SplitConformalClassifier_fit, state_dict)
+        return self._admit(_M_SplitConformalClassifier_fit, (_dict_of_value(fit_params),), _D_M_SplitConformalClassifier_fit, _S_M_SplitConformalClassifier_fit, _dict_of_block({'X_train': X_train, 'y_train': y_train}, (fit_params,)))
 
-    def conformalize(self, state_dict, predict_params=_D_M_SplitConformalClassifier_conformalize[0]):
+    def conformalize(self, X_conformalize, y_conformalize, predict_params=_D_M_SplitConformalClassifier_conformalize[0]):
         """The fitted estimator's `conformalize`: the core runs it and returns its output.
 
         Parameters
         ----------
-        state_dict : dict of arrays
-            The arrays by name (X_conformalize, y_conformalize, predict_params_arrays).
+        X_conformalize : array (F32/F64/I32/I64)
+        y_conformalize : array (F32/F64/I32/I64)
         predict_params : dict or None, default=None
             Keyword arguments of the estimator's predict_proba.
         """
-        return self._admit(_M_SplitConformalClassifier_conformalize, (predict_params,), _D_M_SplitConformalClassifier_conformalize, _S_M_SplitConformalClassifier_conformalize, state_dict)
+        return self._admit(_M_SplitConformalClassifier_conformalize, (_dict_of_value(predict_params),), _D_M_SplitConformalClassifier_conformalize, _S_M_SplitConformalClassifier_conformalize, _dict_of_block({'X_conformalize': X_conformalize, 'y_conformalize': y_conformalize}, (predict_params,)))
 
     def predict_set(self, X, conformity_score_params=_D_M_SplitConformalClassifier_predict_set[0]):
         """The fitted estimator's `predict_set`: the core runs it and returns its output.
@@ -3130,13 +3130,13 @@ class CrossConformalRegressor(_Estimator):
     def __init__(self, estimator=None, confidence_level=0.9, conformity_score='absolute', method='plus', cv=5, n_jobs=None, verbose=0, random_state=None, *, device=None):
         self._construct((estimator, confidence_level, conformity_score, method, cv, n_jobs, verbose, random_state, device), None, arrays=None, x=None, trees=None)
 
-    def fit_conformalize(self, state_dict, groups=_D_M_CrossConformalRegressor_fit_conformalize[0], fit_params=_D_M_CrossConformalRegressor_fit_conformalize[1], predict_params=_D_M_CrossConformalRegressor_fit_conformalize[2]):
+    def fit_conformalize(self, X, y, groups=_D_M_CrossConformalRegressor_fit_conformalize[0], fit_params=_D_M_CrossConformalRegressor_fit_conformalize[1], predict_params=_D_M_CrossConformalRegressor_fit_conformalize[2]):
         """The fitted estimator's `fit_conformalize`: the core runs it and returns its output.
 
         Parameters
         ----------
-        state_dict : dict of arrays
-            The arrays by name (X, y, params_arrays).
+        X : array (F32/F64/I32/I64)
+        y : array (F32/F64/I32/I64)
         groups : None, default=None
             Must be None: group folds are not offered (fit the fold models yourself and use
             cross_conformal_interval).
@@ -3145,7 +3145,7 @@ class CrossConformalRegressor(_Estimator):
         predict_params : dict or None, default=None
             Keyword arguments of the estimator's predict.
         """
-        return self._admit(_M_CrossConformalRegressor_fit_conformalize, (groups, fit_params, predict_params), _D_M_CrossConformalRegressor_fit_conformalize, _S_M_CrossConformalRegressor_fit_conformalize, state_dict)
+        return self._admit(_M_CrossConformalRegressor_fit_conformalize, (groups, _dict_of_value(fit_params), _dict_of_value(predict_params)), _D_M_CrossConformalRegressor_fit_conformalize, _S_M_CrossConformalRegressor_fit_conformalize, _dict_of_block({'X': X, 'y': y}, (fit_params, predict_params)))
 
     def predict_interval(self, X, aggregate_predictions=_D_M_CrossConformalRegressor_predict_interval[0], minimize_interval_width=_D_M_CrossConformalRegressor_predict_interval[1], allow_infinite_bounds=_D_M_CrossConformalRegressor_predict_interval[2]):
         """The fitted estimator's `predict_interval`: the core runs it and returns its output.
@@ -3237,30 +3237,30 @@ class ConformalizedQuantileRegressor(_Estimator):
     def __init__(self, estimator=None, confidence_level=0.9, prefit=False, *, device=None):
         self._construct((estimator, confidence_level, prefit, device), None, arrays=None, x=None, trees=None)
 
-    def fit(self, state_dict, fit_params=_D_M_ConformalizedQuantileRegressor_fit[0]):
+    def fit(self, X_train, y_train, fit_params=_D_M_ConformalizedQuantileRegressor_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
         labels `y`. Returns the estimator.
 
         Parameters
         ----------
-        state_dict : dict of arrays
-            The arrays by name (X_train, y_train, fit_params_arrays).
+        X_train : array (F32/F64/I32/I64)
+        y_train : array (F32/F64/I32/I64)
         fit_params : dict or None, default=None
             Keyword arguments of the estimators' fit.
         """
-        return self._admit(_M_ConformalizedQuantileRegressor_fit, (fit_params,), _D_M_ConformalizedQuantileRegressor_fit, _S_M_ConformalizedQuantileRegressor_fit, state_dict)
+        return self._admit(_M_ConformalizedQuantileRegressor_fit, (_dict_of_value(fit_params),), _D_M_ConformalizedQuantileRegressor_fit, _S_M_ConformalizedQuantileRegressor_fit, _dict_of_block({'X_train': X_train, 'y_train': y_train}, (fit_params,)))
 
-    def conformalize(self, state_dict, predict_params=_D_M_ConformalizedQuantileRegressor_conformalize[0]):
+    def conformalize(self, X_conformalize, y_conformalize, predict_params=_D_M_ConformalizedQuantileRegressor_conformalize[0]):
         """The fitted estimator's `conformalize`: the core runs it and returns its output.
 
         Parameters
         ----------
-        state_dict : dict of arrays
-            The arrays by name (X_conformalize, y_conformalize, predict_params_arrays).
+        X_conformalize : array (F32/F64/I32/I64)
+        y_conformalize : array (F32/F64/I32/I64)
         predict_params : dict or None, default=None
             Keyword arguments of the estimators' predict.
         """
-        return self._admit(_M_ConformalizedQuantileRegressor_conformalize, (predict_params,), _D_M_ConformalizedQuantileRegressor_conformalize, _S_M_ConformalizedQuantileRegressor_conformalize, state_dict)
+        return self._admit(_M_ConformalizedQuantileRegressor_conformalize, (_dict_of_value(predict_params),), _D_M_ConformalizedQuantileRegressor_conformalize, _S_M_ConformalizedQuantileRegressor_conformalize, _dict_of_block({'X_conformalize': X_conformalize, 'y_conformalize': y_conformalize}, (predict_params,)))
 
     def predict_interval(self, X, minimize_interval_width=_D_M_ConformalizedQuantileRegressor_predict_interval[0], allow_infinite_bounds=_D_M_ConformalizedQuantileRegressor_predict_interval[1], symmetric_correction=_D_M_ConformalizedQuantileRegressor_predict_interval[2]):
         """The fitted estimator's `predict_interval`: the core runs it and returns its output.
@@ -4741,7 +4741,7 @@ _M_ParallelByteLanguageModelTrainer_checkpoint = _Method('ParallelByteLanguageMo
 _D_M_ParallelByteLanguageModelTrainer_checkpoint = (None,)
 _K_M_ParallelByteLanguageModelTrainer_checkpoint = ((b'path', ''),)
 _S_M_ParallelByteLanguageModelTrainer_checkpoint = ((b'path', '', 'path'),)
-_C_ParallelByteLanguageModelTrainer_from_checkpointD = (_REQUIRED, [0], None, 'replica')
+_C_ParallelByteLanguageModelTrainer_from_checkpointD = (_REQUIRED, [0], _UNSET, 'replica')
 _C_ParallelByteLanguageModelTrainer_from_checkpointS = ((b'checkpoint', '', 'json_text'), (b'devices', 'list', None), (b'pool_optimizer', '', None), (b'schedule', '', None))
 
 
@@ -18274,11 +18274,11 @@ _M_SmallByteLanguageModelTrainer_export_checkpoint_binary = _Method('SmallByteLa
 _D_M_SmallByteLanguageModelTrainer_export_checkpoint_binary = (_REQUIRED,)
 _K_M_SmallByteLanguageModelTrainer_export_checkpoint_binary = ((b'path', ''),)
 _S_M_SmallByteLanguageModelTrainer_export_checkpoint_binary = ((b'path', '', 'path'),)
-_C_SmallByteLanguageModelTrainer_from_checkpointD = (_REQUIRED, None, None)
+_C_SmallByteLanguageModelTrainer_from_checkpointD = (_REQUIRED, _UNSET, _UNSET)
 _C_SmallByteLanguageModelTrainer_from_checkpointS = ((b'path', '', 'path'), (b'resident', '', None), (b'device', '', None))
-_C_SmallByteLanguageModelTrainer_from_checkpoint_binaryD = (_REQUIRED, None, None)
+_C_SmallByteLanguageModelTrainer_from_checkpoint_binaryD = (_REQUIRED, _UNSET, _UNSET)
 _C_SmallByteLanguageModelTrainer_from_checkpoint_binaryS = ((b'path', '', 'path'), (b'resident', '', None), (b'device', '', None))
-_C_SmallByteLanguageModelTrainer_from_checkpoint_bytesD = (_REQUIRED, None, None)
+_C_SmallByteLanguageModelTrainer_from_checkpoint_bytesD = (_REQUIRED, _UNSET, _UNSET)
 _C_SmallByteLanguageModelTrainer_from_checkpoint_bytesS = ((b'encoded', 'array|bytes', None), (b'resident', '', None), (b'device', '', None))
 
 
@@ -18337,9 +18337,7 @@ class SmallByteLanguageModelTrainer(_Estimator):
 
     def __init__(self, parameters, *, data_schedule, lr=0.001, betas=[0.9, 0.999], eps=1e-08, weight_decay=0.01, shape=None, resident=None, step_result=None, device=None):
         parameters, _block_parameters = _delivered_block(parameters, 'parameters')
-        self._construct((parameters, data_schedule, lr, betas, eps, weight_decay, shape, resident, step_result, device), None, arrays=None, x=None, trees=None)
-        if _block_parameters:
-            self._deliver(_M_SmallByteLanguageModelTrainer_load_parameters, dict(_block_parameters))
+        self._construct((parameters, data_schedule, lr, betas, eps, weight_decay, shape, resident, step_result, device), None, arrays=(_block_parameters or []), x=None, trees=None)
 
     @classmethod
     def from_checkpoint(cls, path, *, resident=_C_SmallByteLanguageModelTrainer_from_checkpointD[1], device=_C_SmallByteLanguageModelTrainer_from_checkpointD[2]):
@@ -18578,7 +18576,7 @@ _M_LanguageModelInference_load_parameters = _Method('LanguageModelInference', 'l
 _D_M_LanguageModelInference_load_parameters = ()
 _K_M_LanguageModelInference_load_parameters = ()
 _S_M_LanguageModelInference_load_parameters = ()
-_C_LanguageModelInference_from_checkpointD = (_REQUIRED, True, None)
+_C_LanguageModelInference_from_checkpointD = (_REQUIRED, True, _UNSET)
 _C_LanguageModelInference_from_checkpointS = ((b'path', '', 'path'), (b'threaded', '', None), (b'threads', '', None))
 
 
@@ -18621,9 +18619,7 @@ class LanguageModelInference(_Estimator):
 
     def __init__(self, parameters, *, shape=None, threaded=True, threads=None):
         parameters, _block_parameters = _delivered_block(parameters, 'parameters')
-        self._construct((parameters, shape, threaded, threads), None, arrays=None, x=None, trees=None)
-        if _block_parameters:
-            self._deliver(_M_LanguageModelInference_load_parameters, dict(_block_parameters))
+        self._construct((parameters, shape, threaded, threads), None, arrays=(_block_parameters or []), x=None, trees=None)
 
     @classmethod
     def from_checkpoint(cls, path, *, threaded=_C_LanguageModelInference_from_checkpointD[1], threads=_C_LanguageModelInference_from_checkpointD[2]):
@@ -18785,7 +18781,7 @@ _M_CausalLM_blocks = _Method('CausalLM', 'blocks', 0, outputs=('block',), admit=
 _D_M_CausalLM_blocks = (_REQUIRED,)
 _K_M_CausalLM_blocks = ((b'index', ''),)
 _S_M_CausalLM_blocks = ((b'index', '', None),)
-_C_CausalLM_loadD = (_REQUIRED, 'float32', None, None, None)
+_C_CausalLM_loadD = (_REQUIRED, 'float32', _UNSET, _UNSET, _UNSET)
 _C_CausalLM_loadS = ((b'path', '', 'path'), (b'weight_format', '', None), (b'max_positions', '', None), (b'device', '', None), (b'numeric_profile', 'str|dict|None', None))
 
 
@@ -19146,7 +19142,7 @@ _M_ParallelCausalLM_blocks = _Method('ParallelCausalLM', 'blocks', 0, outputs=('
 _D_M_ParallelCausalLM_blocks = (_REQUIRED,)
 _K_M_ParallelCausalLM_blocks = ((b'index', ''),)
 _S_M_ParallelCausalLM_blocks = ((b'index', '', None),)
-_C_ParallelCausalLM_loadD = (_REQUIRED, _REQUIRED, 'float32', None, None)
+_C_ParallelCausalLM_loadD = (_REQUIRED, _REQUIRED, 'float32', _UNSET, _UNSET)
 _C_ParallelCausalLM_loadS = ((b'path', '', 'path'), (b'layer_devices', 'list', None), (b'weight_format', '', None), (b'max_positions', '', None), (b'numeric_profile', '', None))
 
 
@@ -19771,7 +19767,7 @@ _M_Tokenizer_pretokenize = _Method('Tokenizer', 'pretokenize', 0, outputs=('byte
 _D_M_Tokenizer_pretokenize = (None,)
 _K_M_Tokenizer_pretokenize = ((b'text', ''),)
 _S_M_Tokenizer_pretokenize = ((b'text', '', None),)
-_C_Tokenizer_from_pretrainedD = (_REQUIRED, None)
+_C_Tokenizer_from_pretrainedD = (_REQUIRED, _UNSET)
 _C_Tokenizer_from_pretrainedS = ((b'path', '', 'path'), (b'device', '', None))
 
 
@@ -20270,11 +20266,11 @@ _M_BpeTokenizer_decode_bytes_batch = _Method('BpeTokenizer', 'decode_bytes_batch
 _M_BpeTokenizer_decode_batch = _Method('BpeTokenizer', 'decode_batch', 0, outputs=('text', 'lengths'), xdtype='given', texts={'text': 'utf8'})
 _D_M_BpeTokenizer_decode_batch = ('replace',)
 _K_M_BpeTokenizer_decode_batch = ((b'errors', ''),)
-_C_BpeTokenizer_from_ranks_fileD = (_REQUIRED, None)
+_C_BpeTokenizer_from_ranks_fileD = (_REQUIRED, _UNSET)
 _C_BpeTokenizer_from_ranks_fileS = ((b'path', '', None), (b'device', '', None))
-_C_BpeTokenizer_from_filesD = (_REQUIRED, _REQUIRED, None)
+_C_BpeTokenizer_from_filesD = (_REQUIRED, _REQUIRED, _UNSET)
 _C_BpeTokenizer_from_filesS = ((b'encoder_json', '', None), (b'vocab_bpe', '', None), (b'device', '', None))
-_C_BpeTokenizer_from_token_bytesD = (_REQUIRED, None)
+_C_BpeTokenizer_from_token_bytesD = (_REQUIRED, _UNSET)
 _C_BpeTokenizer_from_token_bytesS = ((b'tokens', 'list', None), (b'device', '', None))
 
 
@@ -24886,7 +24882,7 @@ _M_NonlinearMixedEffects_simulate = _Method('NonlinearMixedEffects', 'simulate',
 _D_M_NonlinearMixedEffects_simulate = (None, None, None, None, None, None, None, None, None, 0, None)
 _K_M_NonlinearMixedEffects_simulate = ((b'AMT', 'array|None'), (b'EVID', 'array|None'), (b'MDV', 'array|None'), (b'RATE', 'array|None'), (b'CMT', 'array|None'), (b'SS', 'array|None'), (b'II', 'array|None'), (b'ADDL', 'array|None'), (b'COV', 'array|None'), (b'seed', ''), (b'n_replicates', ''))
 _M_NonlinearMixedEffects_to_nmtran = _Method('NonlinearMixedEffects', 'to_nmtran', 0, outputs=('text',), texts={'text': 'utf8'})
-_C_NonlinearMixedEffects_from_nmtranD = (_REQUIRED, None, None, None, None, 50, None, None, 5, None, None, 0.0, 1.0, True, None, 0.97, None, [2, 2, 2], 0.4, 0.4, 0.5, 20, 0.0001, 200, None, 4, None, None, None, None, None, None, None, None, None, None, None, None, None, None, None, None, None)
+_C_NonlinearMixedEffects_from_nmtranD = (_REQUIRED, _UNSET, _UNSET, _UNSET, _UNSET, 50, _UNSET, _UNSET, 5, _UNSET, _UNSET, 0.0, 1.0, True, _UNSET, 0.97, _UNSET, [2, 2, 2], 0.4, 0.4, 0.5, 20, 0.0001, 200, _UNSET, 4, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET)
 _C_NonlinearMixedEffects_from_nmtranS = ((b'control_stream', '', None), (b'device', '', None), (b'method', '', None), (b'max_iter', '', None), (b'tol', '', None), (b'max_inner_iter', '', None), (b'covariance', '', None), (b'covariance_matrix', '', None), (b'n_burn', '', None), (b'n_exploratory', '', None), (b'n_smoothing', '', None), (b'exploratory_alpha', '', None), (b'smoothing_alpha', '', None), (b'simulated_annealing', '', None), (b'n_annealing', '', None), (b'annealing_factor', '', None), (b'n_chains', '', None), (b'n_kernel_iter', 'tuple', None), (b'target_acceptance', '', None), (b'rw_step', '', None), (b'rw_init', '', None), (b'optimization_iter', '', None), (b'optimization_tol', '', None), (b'n_fim_iter', '', None), (b'n_is_samples', '', None), (b'is_df', '', None), (b'seed', '', None), (b'model', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'theta', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'omega', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'sigma', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'eta', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'eta_model', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'error', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'covariates', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'theta_bounds', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'theta_fixed', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'covariate_bounds', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'covariate_fixed', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'omega_fixed', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'sigma_fixed', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'parameterization', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'dose_parameters', 'None|array|list|float|int|str|bool|dict|tuple', None))
 
 
@@ -29419,7 +29415,7 @@ _M_Embedding_to_device = _Method('Embedding', 'to_device', 0, outputs=('tensor',
 _D_M_Embedding_to_device = (None,)
 _K_M_Embedding_to_device = ((b'session', ''),)
 _S_M_Embedding_to_device = ((b'session', '', 'estimator'),)
-_C_Embedding_from_pretrainedD = (_REQUIRED, None, None, 2.0, False, False, None, 'auto', None)
+_C_Embedding_from_pretrainedD = (_REQUIRED, _UNSET, _UNSET, 2.0, False, False, _UNSET, 'auto', _UNSET)
 _C_Embedding_from_pretrainedS = ((b'embeddings', 'array', None), (b'padding_idx', '', None), (b'max_norm', '', None), (b'norm_type', '', None), (b'scale_grad_by_freq', '', None), (b'sparse', '', None), (b'numeric_mode', '', None), (b'plan', '', None), (b'device', '', None))
 
 
@@ -33115,7 +33111,7 @@ _M_SCVI_save = _Method('SCVI', 'save', 0, outputs=('result',), admit=True, out_s
 _D_M_SCVI_save = (_REQUIRED, None, False, False)
 _K_M_SCVI_save = ((b'dir_path', ''), (b'prefix', 'int|float|bool|str|None|tuple|list|array|dict'), (b'overwrite', 'int|float|bool|str|None|tuple|list|array|dict'), (b'save_anndata', 'int|float|bool|str|None|tuple|list|array|dict'))
 _S_M_SCVI_save = ((b'dir_path', '', 'path'), (b'prefix', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'overwrite', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'save_anndata', 'int|float|bool|str|None|tuple|list|array|dict', None))
-_C_SCVI_loadD = (_REQUIRED, None, None, None)
+_C_SCVI_loadD = (_REQUIRED, _UNSET, _UNSET, _UNSET)
 _C_SCVI_loadS = ((b'dir_path', '', 'path'), (b'adata', '', None), (b'prefix', '', None), (b'device', '', None))
 
 
@@ -33745,7 +33741,7 @@ _K_M_Sequential_pixel_shuffle = ((b'upscale_factor', 'int|float|bool|str|None|tu
 _M_Sequential_pixel_unshuffle = _Method('Sequential', 'pixel_unshuffle', 0)
 _D_M_Sequential_pixel_unshuffle = (_REQUIRED,)
 _K_M_Sequential_pixel_unshuffle = ((b'downscale_factor', 'int|float|bool|str|None|tuple|list'),)
-_M_Sequential_layers = _Method('Sequential', 'layers', 0, outputs=('records',))
+_M_Sequential_layers = _Method('Sequential', 'layers', 0, outputs=('records',), flat=True)
 _M_Sequential_compile = _Method('Sequential', 'compile', 0)
 _D_M_Sequential_compile = ('mse', 'adam', 0.001, None, False, 0.9, 0.999, None, None, 'constant', 1, None, 1.0, 0.0001, 0, 'mean', 1.0, 1.0, 0, False, 0.99, False, 0.0, 0.0, 'auto', False, False, None, None, 0.0, None, 1, 0, None, 0.3, 'cos', 25.0, 10000.0, False, None, 10, 0.0001, 0, 0.0, True, None, None, (1.0 / 3), 1.0, 5, 1.0, None, None, 2000, None, 'triangular', None, 'cycle', 0.004, False, 0.9, None, 1, True, False, 1.0, None, 1)
 _K_M_Sequential_compile = ((b'loss', 'int|float|bool|str|None|tuple|list'), (b'optimizer', 'int|float|bool|str|None|tuple|list'), (b'lr', 'int|float|bool|str|None|tuple|list'), (b'momentum', 'int|float|bool|str|None|tuple|list'), (b'nesterov', 'int|float|bool|str|None|tuple|list'), (b'beta1', 'int|float|bool|str|None|tuple|list'), (b'beta2', 'int|float|bool|str|None|tuple|list'), (b'eps', 'int|float|bool|str|None|tuple|list'), (b'weight_decay', 'int|float|bool|str|None|tuple|list'), (b'schedule', 'int|float|bool|str|None|tuple|list'), (b'step_size', 'int|float|bool|str|None|tuple|list'), (b'gamma', 'int|float|bool|str|None|tuple|list'), (b'huber_delta', 'int|float|bool|str|None|tuple|list'), (b'tol', 'int|float|bool|str|None|tuple|list'), (b'n_iter_no_change', 'int|float|bool|str|None|tuple|list'), (b'reduction', 'int|float|bool|str|None|tuple|list'), (b'pos_weight', 'int|float|bool|str|None|tuple|list'), (b'beta', 'int|float|bool|str|None|tuple|list'), (b'blank', 'int|float|bool|str|None|tuple|list'), (b'zero_infinity', 'int|float|bool|str|None|tuple|list'), (b'alpha', 'int|float|bool|str|None|tuple|list'), (b'centered', 'int|float|bool|str|None|tuple|list'), (b'lr_decay', 'int|float|bool|str|None|tuple|list'), (b'initial_accumulator_value', 'int|float|bool|str|None|tuple|list'), (b'max_grad_norm', 'int|float|bool|str|None|tuple|list'), (b'trust_clip', 'int|float|bool|str|None|tuple|list'), (b'always_adapt', 'int|float|bool|str|None|tuple|list'), (b'milestones', 'int|float|bool|str|None|tuple|list'), (b'T_max', 'int|float|bool|str|None|tuple|list'), (b'eta_min', 'int|float|bool|str|None|tuple|list'), (b'T_0', 'int|float|bool|str|None|tuple|list'), (b'T_mult', 'int|float|bool|str|None|tuple|list'), (b'warmup_steps', 'int|float|bool|str|None|tuple|list'), (b'total_steps', 'int|float|bool|str|None|tuple|list'), (b'pct_start', 'int|float|bool|str|None|tuple|list'), (b'anneal_strategy', 'int|float|bool|str|None|tuple|list'), (b'div_factor', 'int|float|bool|str|None|tuple|list'), (b'final_div_factor', 'int|float|bool|str|None|tuple|list'), (b'three_phase', 'int|float|bool|str|None|tuple|list'), (b'factor', 'int|float|bool|str|None|tuple|list'), (b'patience', 'int|float|bool|str|None|tuple|list'), (b'threshold', 'int|float|bool|str|None|tuple|list'), (b'cooldown', 'int|float|bool|str|None|tuple|list'), (b'min_lr', 'int|float|bool|str|None|tuple|list'), (b'cycle_momentum', 'int|float|bool|str|None|tuple|list'), (b'param_groups', 'list|None'), (b'no_decay', 'str|list|None'), (b'start_factor', 'int|float|bool|str|None|tuple|list'), (b'end_factor', 'int|float|bool|str|None|tuple|list'), (b'total_iters', 'int|float|bool|str|None|tuple|list'), (b'power', 'int|float|bool|str|None|tuple|list'), (b'base_lr', 'int|float|bool|str|None|tuple|list'), (b'max_lr', 'int|float|bool|str|None|tuple|list'), (b'step_size_up', 'int|float|bool|str|None|tuple|list'), (b'step_size_down', 'int|float|bool|str|None|tuple|list'), (b'mode', 'int|float|bool|str|None|tuple|list'), (b'scale_fn', 'int|float|bool|str|None|tuple|list'), (b'scale_mode', 'int|float|bool|str|None|tuple|list'), (b'momentum_decay', 'int|float|bool|str|None|tuple|list'), (b'decoupled_weight_decay', 'int|float|bool|str|None|tuple|list'), (b'rho', 'int|float|bool|str|None|tuple|list'), (b'clip_grad_value', 'int|float|bool|str|None|tuple|list'), (b'accumulation_steps', 'int|float|bool|str|None|tuple|list'), (b'log_input', 'int|float|bool|str|None|tuple|list'), (b'full', 'int|float|bool|str|None|tuple|list'), (b'margin', 'int|float|bool|str|None|tuple|list'), (b'ignore_index', 'int|float|bool|str|None|tuple|list'), (b'p', 'int|float|bool|str|None|tuple|list'))
@@ -33829,11 +33825,11 @@ _M_Sequential_sliding_window_inference = _Method('Sequential', 'sliding_window_i
 _D_M_Sequential_sliding_window_inference = (None, 4, 0.25, 'constant', 0.125, 'constant', 0.0, None, 'float32', False, None, None, False, None, None, -1)
 _K_M_Sequential_sliding_window_inference = ((b'roi_size', 'int|tuple|None'), (b'sw_batch_size', ''), (b'overlap', 'float|tuple'), (b'mode', ''), (b'sigma_scale', 'float|tuple'), (b'padding_mode', ''), (b'cval', ''), (b'mirror_axes', 'int|tuple|None'), (b'dtype', ''), (b'progress', ''), (b'process_fn', ''), (b'buffer_steps', ''), (b'with_coord', ''), (b'sw_device', ''), (b'device', ''), (b'buffer_dim', ''))
 _S_M_Sequential_sliding_window_inference = ((b'roi_size', 'int|tuple|None', None), (b'sw_batch_size', '', None), (b'overlap', 'float|tuple', None), (b'mode', '', None), (b'sigma_scale', 'float|tuple', None), (b'padding_mode', '', None), (b'cval', '', None), (b'mirror_axes', 'int|tuple|None', None), (b'dtype', '', None), (b'progress', '', None), (b'process_fn', '', None), (b'buffer_steps', '', None), (b'with_coord', '', None), (b'sw_device', '', None), (b'device', '', None), (b'buffer_dim', '', None))
-_C_Sequential_from_checkpointD = (_REQUIRED, None, None)
+_C_Sequential_from_checkpointD = (_REQUIRED, _UNSET, _UNSET)
 _C_Sequential_from_checkpointS = ((b'path', '', 'path'), (b'numeric_mode', '', None), (b'device', '', None))
-_C_UNetD = (_REQUIRED, _REQUIRED, _REQUIRED, 4, 64, 'transposed', 'batch', 8, None, None)
+_C_UNetD = (_REQUIRED, _REQUIRED, _REQUIRED, 4, 64, 'transposed', 'batch', 8, _UNSET, _UNSET)
 _C_UNetS = ((b'in_channels', 'int|float|bool|str|None|tuple|list', None), (b'out_channels', 'int|float|bool|str|None|tuple|list', None), (b'size', 'int|float|bool|str|None|tuple|list', None), (b'depth', 'int|float|bool|str|None|tuple|list', None), (b'base_channels', 'int|float|bool|str|None|tuple|list', None), (b'upsampling', 'int|float|bool|str|None|tuple|list', None), (b'norm', 'int|float|bool|str|None|tuple|list', None), (b'num_groups', 'int|float|bool|str|None|tuple|list', None), (b'numeric_mode', '', None), (b'device', '', None))
-_C_LanguageModelD = (None, None, 0.001, [0.9, 0.999], 1e-08, 0.01, None, None, None)
+_C_LanguageModelD = (_UNSET, _UNSET, 0.001, [0.9, 0.999], 1e-08, 0.01, _UNSET, _UNSET, _UNSET)
 _C_LanguageModelS = ((b'config', 'estimator|None|int|float|bool|str|tuple|list', 'hook'), (b'parameters', 'array|dict|None', None), (b'lr', 'int|float|bool|str|None|tuple|list', None), (b'betas', 'tuple|list', None), (b'eps', 'int|float|bool|str|None|tuple|list', None), (b'weight_decay', 'int|float|bool|str|None|tuple|list', None), (b'numeric_mode', '', None), (b'device', '', None), (b'ignore_index', 'int|float|bool|str|None|tuple|list', None))
 
 

@@ -153,6 +153,10 @@ from autograd.sliding_window import (
 )
 from autograd.sliding_window_ops import SWI_BLEND_CONSTANT, SWI_BLEND_GAUSSIAN
 from training.checkpoint import Checkpoint, checkpoint_body, save_checkpoint_sha256
+# lane dist-train (2026-12-07): fit(devices=, logical_shards=, checkpoint_every=, checkpoint_path=) (THE FIT PLAN)
+from autograd.model_descriptor import FIT_PLAN_MARK, FIT_PLAN_MAX_DEVICES
+from autograd.model_fit_plan import FitCheckpointHook
+from autograd.fit_checkpoint_write import fit_checkpoint_write
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU, COLUMN_APPLE
 from checks.vendor import COMPILED_VENDOR
 # lane seq-dtypes (2026-12-07): the float64 and float16 models (sequence/seq_wide.mojo), reached only when the slot's
@@ -225,6 +229,12 @@ comptime _FW_STEPS_GIVEN = 14
 comptime _FW_STEPS = 15
 comptime _FW_Y_NDIM = 16  # leftovers3: y's rank as the adapter filled it (0: none given); read when packed
 comptime _FIT_WORDS = 16
+# lane dist-train: fit's FINALS (the values block, its params in schema order, core/schema/nn_sequential.json) of the
+# four keywords that have no option word: devices, logical_shards, checkpoint_every, checkpoint_path
+comptime _FV_DEVICES = 9
+comptime _FV_SHARDS = 10
+comptime _FV_CK_EVERY = 11
+comptime _FV_CK_PATH = 12
 # ---- the fit's array block (module note)
 comptime _FA_LENGTHS = 0
 comptime _FA_TARGET_LENGTHS = 1
@@ -872,9 +882,13 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var graph_a = seq_array(call, _FA_GRAPH)
     var graph_w = seq_array(call, _FA_GRAPH_WEIGHT)
     var vcount = call[].array_count - _FA_VALIDATION if call[].array_count > _FA_VALIDATION else 0
+    var plan_words = _fit_plan_words(call)  # lane dist-train: once a fit
     if w[_FW_SOURCE] != 0.0:
         if graph_a.given():
             raise Error("TypeError: Sequential.fit(source=) takes no graph")
+        if plan_words.given():
+            raise Error("ValueError: Sequential.fit(source=) trains on one device and stops at a batch with steps=; "
+                + "devices and checkpoint_every apply to a fit on arrays")
         _fit_source(slot, call, w, lengths_a, tlen_a, vcount)
         return
     if len(slot[].desc.layers) == 0:
@@ -1065,6 +1079,30 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     addresses.append(Int(loop.unsafe_ptr()))
     ip.append(FIT_LOOP_MARK)
     graph.append_to(addresses, ip)
+    # lane dist-train: THE FIT PLAN's words, the last mark (autograd/model_descriptor.mojo FIT_PLAN_MARK), and the
+    # periodic checkpoint's writer words, made once a fit (the save words `_checkpoint` passes, from this fit's own)
+    var hook = FitCheckpointHook()
+    if plan_words.given():
+        if plan_words.every > 0:
+            hook.call.append(fit_checkpoint_write)
+            hook.path = plan_words.path.copy()
+            hook.prog = slot[].prog.copy()
+            _save_words(slot, False, target, batch, shuffle, d, n_out, y_1d, 0, 0, hook.ip, hook.fp)
+            hook.addrs = [Int(params.unsafe_ptr()), Int(moment.unsafe_ptr()), Int(variance.unsafe_ptr()),
+                          Int(fit_state.unsafe_ptr()), Int(curve.unsafe_ptr())]
+            if keeps:
+                hook.addrs.append(Int(third.unsafe_ptr()))
+            if target != 0:
+                # the classes buffer the label sort fills before the loop; its count is the dispatch's
+                var item = member_dtype_bytes(class_dtype)
+                hook.classes = [Int(classes.unsafe_ptr()), _npy_num(class_dtype), item, 0, 1, item, item]
+        for k in range(len(plan_words.devices)):  # small-loop(the named devices, at most 64)
+            ip.append(plan_words.devices[k])
+        ip.append(len(plan_words.devices))
+        ip.append(plan_words.shards)
+        ip.append(plan_words.every)
+        ip.append(FIT_PLAN_MARK)
+        addresses.append(Int(UnsafePointer(to=hook)) if plan_words.every > 0 else 0)
     var entry = _entry(call)
     var n_iter = 0
     var class_count = List[Int](length=1, fill=0)
@@ -1093,6 +1131,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     _ = previous
     _ = third.unsafe_ptr()
     _ = loop.unsafe_ptr()
+    _ = hook.written  # lane dist-train: read through its address by the fit's periods
     _ = classes.unsafe_ptr()
     _ = class_count.unsafe_ptr()
     _ = curve.unsafe_ptr()
@@ -1131,6 +1170,73 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     slot[].loop = loop^
     slot[].scalars = [Float64(n_iter), Float64(d), Float64(n_out), Float64(slot[].class_count),
                       Float64(slot[].epochs_run), Float64(slot[].best_epoch)]
+
+
+struct _FitPlanWords(Movable):
+    """Lane dist-train: fit's devices, logical shards and checkpoint period / path, as given (THE FIT PLAN)."""
+    var devices: List[Int]
+    var shards: Int
+    var every: Int
+    var path: String
+
+    def __init__(out self):
+        self.devices = List[Int]()
+        self.shards = 0
+        self.every = 0
+        self.path = String("")
+
+    def given(self) -> Bool:
+        return len(self.devices) > 0 or self.every > 0
+
+
+def _fit_plan_words(call: _CallP) raises -> _FitPlanWords:
+    """fit's devices (None, an int or a list of distinct device ids >= 0), logical_shards (None: the device count; an
+    int >= the device count), checkpoint_every (None or a positive int: optimizer batches) and checkpoint_path (the
+    file each period replaces), read once a fit from the call's finals; the words of Program.distribute's door
+    (autograd/distributed_entries.mojo check_device_ids) where they apply."""
+    var out = _FitPlanWords()
+    var kind = seq_value_kind(call, _FV_DEVICES)
+    if kind == SCHEMA_VALUE_INT:
+        out.devices.append(seq_value_int(call, _FV_DEVICES, "devices", 0))
+    elif kind == SCHEMA_VALUE_NUMBERS:
+        var v = seq_value_at(call, _FV_DEVICES)
+        var n = len(v[].exact) if len(v[].exact) > 0 else len(v[].numbers)
+        if n < 1:
+            raise Error("ValueError: Sequential.fit: at least one physical device is required")
+        if n > FIT_PLAN_MAX_DEVICES:
+            raise Error("ValueError: Sequential.fit: at most " + String(FIT_PLAN_MAX_DEVICES) + " devices")
+        for j in range(n):  # small-loop(the named devices, at most 64): admission, once a fit
+            var x = Float64(Int(v[].exact[j])) if len(v[].exact) > 0 else v[].numbers[j]
+            if not isfinite(x) or x != Float64(Int(x)):
+                raise Error("TypeError: devices require an exact tuple or list of native integers")
+            out.devices.append(Int(x))
+    elif kind != SCHEMA_VALUE_NONE:
+        raise Error("TypeError: devices require an exact tuple or list of native integers")
+    for k in range(len(out.devices)):  # small-loop(the named devices): distinct ownership
+        if out.devices[k] < 0:
+            raise Error("ValueError: distributed program: negative physical device ID")
+        for i in range(k):  # small-loop(preceding devices): reject aliasing
+            if out.devices[i] == out.devices[k]:
+                raise Error("ValueError: distributed program: duplicate physical device ID")
+    if not seq_value_none(call, _FV_SHARDS):
+        out.shards = seq_value_int(call, _FV_SHARDS, "logical_shards", 1)
+        if len(out.devices) == 0:
+            raise Error("ValueError: Sequential.fit: logical_shards applies with devices")
+    elif len(out.devices) > 0:
+        out.shards = len(out.devices)
+    if len(out.devices) > out.shards:
+        raise Error("ValueError: distributed program requires 1 <= physical devices <= logical_shards")
+    if not seq_value_none(call, _FV_CK_EVERY):
+        out.every = seq_value_int(call, _FV_CK_EVERY, "checkpoint_every", 1)
+        if seq_value_kind(call, _FV_CK_PATH) != SCHEMA_VALUE_TEXT:
+            raise Error("ValueError: Sequential.fit: checkpoint_every needs checkpoint_path, the file each period "
+                + "replaces")
+        out.path = seq_value_text(call, _FV_CK_PATH, "checkpoint_path")
+        if out.path.byte_length() == 0:
+            raise Error("ValueError: path must be a non-empty path")
+    elif not seq_value_none(call, _FV_CK_PATH):
+        raise Error("ValueError: Sequential.fit: checkpoint_path applies with checkpoint_every")
+    return out^
 
 
 def _cast_read(c: CastIn, r: Int, j: Int) -> Float32:
@@ -2577,24 +2683,18 @@ def _container(slot: _SlotP, call: _CallP, query: Int) raises:
 # ---------------------------------------------------------------- checkpoints (bindings/sequential_checkpoint_door.mojo)
 
 
-def _checkpoint(slot: _SlotP, export: Bool) raises -> Checkpoint:
-    """The MLCKPT01 Sequential checkpoint of the state (the door's `sequential_save` words, :117-221), built by the
-    core's one builder. `export`: the inference form (no optimizer state)."""
-    if slot[].wide != MEMBER_F32:
-        return _wide_checkpoint(slot, export)  # lane seq-dtypes: one Int compare a save
-    if not slot[].has_params or len(slot[].compiled) < SEQ_COMPILE_WORDS:
-        raise Error("ValueError: call fit before saving the model")
-    if not export and len(slot[].fit_state) != FIT_STATE_WORDS:
-        raise Error("ValueError: this model holds no training state (it was loaded from an export); use export")
-    _fitted_program(slot)
+def _save_words(slot: _SlotP, export: Bool, target: Int, batch: Int, shuffle: Bool, n_features: Int,
+                n_outputs: Int, y_1d: Bool, n_iter: Int, class_count: Int, mut ip: List[Int],
+                mut fp: List[Float64]):
+    """The checkpoint builder's option and float words (the door's `sequential_save` words, :117-221): the compile
+    words, the fitted shape, the epochs run and the class count. One body for save_checkpoint / export (`_checkpoint`,
+    from the fitted fields) and a fit's periodic checkpoint (lane dist-train, `_fit`, from the fit's own words)."""
     ref c = slot[].compiled
-    var ip: List[Int] = [1 if export else 0, Int(c[SEQ_C_LOSS]) + 256 * Int(c[SEQ_C_REDUCTION]), slot[].target,
-                         Int(c[SEQ_C_OPT]), Int(c[SEQ_C_FLAGS]), Int(c[SEQ_C_SCHED]), Int(c[SEQ_C_STEP_SIZE]),
-                         Int(c[SEQ_C_NO_CHANGE]), slot[].batch, 1 if slot[].shuffle else 0, slot[].n_features,
-                         slot[].n_outputs, 1 if slot[].y_1d else 0, 0 if export else slot[].n_iter,
-                         slot[].class_count]
-    var fp: List[Float64] = [c[SEQ_C_LR], c[SEQ_C_F1], c[SEQ_C_F2], c[SEQ_C_EPS], c[SEQ_C_WD], c[SEQ_C_F7],
-                             c[SEQ_C_TOL], c[SEQ_C_GAMMA], c[SEQ_C_SCALAR]]
+    ip = [1 if export else 0, Int(c[SEQ_C_LOSS]) + 256 * Int(c[SEQ_C_REDUCTION]), target, Int(c[SEQ_C_OPT]),
+          Int(c[SEQ_C_FLAGS]), Int(c[SEQ_C_SCHED]), Int(c[SEQ_C_STEP_SIZE]), Int(c[SEQ_C_NO_CHANGE]), batch,
+          1 if shuffle else 0, n_features, n_outputs, 1 if y_1d else 0, n_iter, class_count]
+    fp = [c[SEQ_C_LR], c[SEQ_C_F1], c[SEQ_C_F2], c[SEQ_C_EPS], c[SEQ_C_WD], c[SEQ_C_F7], c[SEQ_C_TOL],
+          c[SEQ_C_GAMMA], c[SEQ_C_SCALAR]]
     for k in range(len(slot[].prog_scal)):  # driver-loop: over the layers' scalars (model structure)
         fp.append(slot[].prog_scal[k])
     for k in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words)
@@ -2609,6 +2709,23 @@ def _checkpoint(slot: _SlotP, export: Bool) raises -> Checkpoint:
             fp.append(c[SEQ_C_LOSS_WORDS + 1 + k])
     for k in range(len(slot[].groups)):  # driver-loop: over a loaded model's group words
         fp.append(slot[].groups[k])
+
+
+def _checkpoint(slot: _SlotP, export: Bool) raises -> Checkpoint:
+    """The MLCKPT01 Sequential checkpoint of the state (the door's `sequential_save` words, :117-221), built by the
+    core's one builder. `export`: the inference form (no optimizer state)."""
+    if slot[].wide != MEMBER_F32:
+        return _wide_checkpoint(slot, export)  # lane seq-dtypes: one Int compare a save
+    if not slot[].has_params or len(slot[].compiled) < SEQ_COMPILE_WORDS:
+        raise Error("ValueError: call fit before saving the model")
+    if not export and len(slot[].fit_state) != FIT_STATE_WORDS:
+        raise Error("ValueError: this model holds no training state (it was loaded from an export); use export")
+    _fitted_program(slot)
+    ref c = slot[].compiled
+    var ip = List[Int]()
+    var fp = List[Float64]()
+    _save_words(slot, export, slot[].target, slot[].batch, slot[].shuffle, slot[].n_features, slot[].n_outputs,
+                slot[].y_1d, 0 if export else slot[].n_iter, slot[].class_count, ip, fp)
     var addrs: List[Int] = [Int(slot[].params.unsafe_ptr()), 0, 0, 0, 0]
     if not export:
         addrs[1] = Int(slot[].moment.unsafe_ptr())
@@ -3531,6 +3648,9 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
         raise _wide_refuse(slot, "graph")
     if w[_FW_STEPS_GIVEN] != 0.0:
         raise _wide_refuse(slot, "steps (it bounds a source= stream)")
+    # lane dist-train's fit plan (devices, logical_shards, checkpoint_every / checkpoint_path) runs float32 models
+    if _fit_plan_words(call).given():
+        raise _wide_refuse(slot, "devices, logical_shards and checkpoint_every (the fit plan)")
     var batch = Int(w[_FW_BATCH]) if w[_FW_BATCH_GIVEN] != 0.0 else (slot[].batch if resume else 32)
     var shuffle = (w[_FW_SHUFFLE] != 0.0) if w[_FW_SHUFFLE_GIVEN] != 0.0 else (slot[].shuffle if resume else True)
     var epochs = Int(w[_FW_EPOCHS])

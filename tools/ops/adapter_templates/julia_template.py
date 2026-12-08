@@ -934,13 +934,13 @@ def constructor(e):
             ", ".join([keyword(hp["name"])] + ["%s = %s" % (keyword(p["name"]), keyword(p["name"])) for p in others])))
     for p, dm in offer.dict_delivered(e):
         # lane adapt2 (lm2b GEN 3; leftovers3 W-LO13): the value's dict / array form is a Dict naming what follows at
-        # NEW (`_delivered`); its arrays go to the delivering method by a second call (`_deliver!`) until the core's
-        # one-call construction takes an "ignored" param's block (genfix3 G3-5, WIRING)
+        # NEW (`_delivered`); adapters3 (wire6 W6-4): its arrays are the construction's block in the ONE call
+        # (mojolearn_estimator_new_with_block delivers them to the "delivered_by" method itself; `_deliver!` deleted)
         k = keyword(p["name"])
         if plain_line in out:
             out[out.index(plain_line)] = (
-                "(::Type{%s})(; %s) = (d_ = _delivered(%s, \"parameters\"); _deliver!(_construct(%s, %s, kwargs), %s, "
-                "d_[2]))" % (T, sig, k, T, given_of(e["params"], {p["name"]: "d_[1]"}), slot_name(e, dm)))
+                "(::Type{%s})(; %s) = (d_ = _delivered(%s, \"parameters\"); _construct(%s, %s, kwargs; block = d_[2]))"
+                % (T, sig, k, T, given_of(e["params"], {p["name"]: "d_[1]"})))
     lent = offer.lent_params(e)
     if lent:
         out.append("_lent_params(::Type{%s}) = (%s,)" % (T, ", ".join(jl_string(n) for n in lent)))
@@ -1302,6 +1302,11 @@ def function_slot(f):
     if dst:
         kws.append("dst_of = Dict{String,String}(%s)" % ", ".join("%s => %s" % (jl_string(k), jl_string(v))
                                                                    for k, v in dst))
+    follows = [(o["name"], o["dtype_follows"]) for o in f["outputs"] if isinstance(o.get("dtype_follows"), str)]
+    if follows:
+        # adapters3 (wire6 W6-6): an output allocated in its input's dtype when that is float64 (matmul's product)
+        kws.append("follows = Dict{String,String}(%s)" % ", ".join("%s => %s" % (jl_string(k), jl_string(v))
+                                                                    for k, v in follows))
     return "_Function(%s, %s%s)" % (jl_string(f["path"]), types_literal(special_types(f["params"])),
                                     "; " + ", ".join(kws) if kws else "")
 
