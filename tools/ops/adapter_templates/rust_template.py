@@ -109,14 +109,12 @@ CALL_RESERVED = {"keyword", "call"}
 #: the C functions the hand-written runtime calls: the header must declare each one
 RUNTIME_CALLS = ["mojolearn_core_abi_version", "mojolearn_core_schema_hash", "mojolearn_core_last_error",
                  "mojolearn_core_column", "mojolearn_member_free", "mojolearn_member_capabilities",
-                 "mojolearn_member_digest", "mojolearn_member_fit", "mojolearn_member_call", "mojolearn_member_outputs",
-                 "mojolearn_member_shape", "mojolearn_member_export", "mojolearn_member_import",
-                 "mojolearn_member_labels_restore",
+                 "mojolearn_member_digest", "mojolearn_member_fit", "mojolearn_member_call",
                  "mojolearn_estimator_new_with_handles", "mojolearn_estimator_method",
                  "mojolearn_estimator_method_output", "mojolearn_estimator_attribute_info",
                  "mojolearn_estimator_attribute", "mojolearn_estimator_attribute_items",
                  "mojolearn_estimator_attribute_item", "mojolearn_member_call_named", "mojolearn_estimator_set_params",
-                 "mojolearn_estimator_get_param", "mojolearn_estimator_grid", "mojolearn_estimator_folds",
+                 "mojolearn_estimator_get_param", "mojolearn_estimator_folds",
                  "mojolearn_estimator_notice", "mojolearn_function_find", "mojolearn_function_describe",
                  "mojolearn_function_output", "mojolearn_function_outputs", "mojolearn_function_call",
                  "mojolearn_result_get", "mojolearn_result_shape", "mojolearn_result_free",
@@ -131,7 +129,10 @@ RUNTIME_CALLS = ["mojolearn_core_abi_version", "mojolearn_core_schema_hash", "mo
                  # ABI 12 (lane CORE-VERIFY): the verify inside the core (runtime.rs `verify_columns`)
                  "mojolearn_verify_run", "mojolearn_verify_coverage",
                  # ABI 14 (lane wire5-gen, WIRE_MOVE_CONTRACT.md A1): the state blob and the class-checked load
-                 "mojolearn_state_save", "mojolearn_state_load", "mojolearn_model_load_as"]
+                 "mojolearn_state_save", "mojolearn_state_load", "mojolearn_model_load_as",
+                 # ABI 14 (lane adapters2): the one-call construction, the presented forms, the device word
+                 "mojolearn_estimator_new_with_block", "mojolearn_member_output_form",
+                 "mojolearn_estimator_attribute_form", "mojolearn_device_word"]
 
 
 def rust_ident(name, where):
@@ -1257,9 +1258,10 @@ def attribute_rs(e, a, typed, names):
                        "        self.inner.attribute_dict(%s, &[%s])" % (
                            c_lit(a["name"]), ", ".join(rust_str(k) for k in a["dict_keys"])), "    }", ""]
     if call == "sentinel":
-        return text + ["    ///", "    /// An entry equal to %s is None (Python's None); an empty read is None." % a["none_sentinel"],
+        # ABI 14 (lane adapters2; core-labels-out row 9): the core's OPTIONAL items, no sentinel compared here
+        return text + ["    ///", "    /// An entry Python holds as None is None; an attribute that is None is None.",
                        "    pub fn %s(&self) -> Result<Option<Vec<Option<i64>>>> {" % ident,
-                       "        self.inner.attribute_sentinel(%s, %d)" % (c_lit(a["name"]), int(a["none_sentinel"])),
+                       "        self.inner.attribute_optional(%s)" % c_lit(a["name"]),
                        "    }", ""]
     if call == "none":
         # ABI 11 (W2-GEN T-CR): always Python's None, no core read
@@ -1381,10 +1383,10 @@ def estimator_rs(e):
                     hm["name"]),
                 "    /// the core checks every value, in Python's words.",
                 "    pub fn build<'p>(self, %s: &[ArrayRef<'p>]) -> Result<%s<'p>> {" % (arg, name),
-                "        let inner = Estimator::make_static(%s, self.params)?;" % c_lit(name),
-                "        let arrays_: Vec<Option<ArrayRef<'_>>> = %s.iter().map(|a| Some(*a)).collect();" % arg,
-                "        inner.call_admit(%s%s.get()?, &arrays_, None, &[], None)?;" % (
-                    prefix, rust_ident(hm["name"], name).upper()),
+                # ABI 14 (lane adapters2; core-state row 28): the kept arrays are the construction's array block, in
+                # ONE call (Estimator::make_block_static); no bind call after it
+                "        let block_: Vec<(&str, ArrayRef<'_>)> = %s.iter().map(|a| (\"\", *a)).collect();" % arg,
+                "        let inner = Estimator::make_block_static(%s, self.params, &block_, None)?;" % c_lit(name),
                 "        Ok(%s { inner, held: %s.to_vec() })" % (name, arg),
                 "    }",
                 "}",
@@ -1400,12 +1402,9 @@ def estimator_rs(e):
                 "    /// `%s`; the core checks both, in Python's words (a refusal of the second frees the state)." % (
                     e["construct_with"]),
                 "    pub fn build(self, %s: &[(&str, ArrayRef<'_>)]) -> Result<%s> {" % (rust_ident(na, name), name),
-                "        let inner = Estimator::make_static(%s, self.params)?;" % c_lit(name),
-                "        let keys_: Vec<&str> = %s.iter().map(|(k, _)| *k).collect();" % rust_ident(na, name),
-                "        let arrays_: Vec<Option<ArrayRef<'_>>> = %s.iter().map(|(_, a)| Some(*a)).collect();" % (
-                    rust_ident(na, name)),
-                "        inner.call_admit(%s%s.get()?, &arrays_, Some(&keys_), &[], None)?;" % (
-                    prefix, rust_ident(construct_with["name"], name).upper()),
+                # ABI 14 (lane adapters2; core-state row 28): the named arrays are the construction's block, ONE call
+                "        let inner = Estimator::make_block_static(%s, self.params, %s, None)?;" % (
+                    c_lit(name), rust_ident(na, name)),
                 "        Ok(%s { inner })" % name,
                 "    }",
                 "}",
@@ -1415,23 +1414,24 @@ def estimator_rs(e):
         if data_fit is None:
             raise TemplateError("%s takes its data at construction (construct_input data), and Rust offers no fit form "
                                 "to run it" % name)
+        # ABI 14 (lane adapters2; core-state row 28): the state and its constructing fit in ONE call
+        # (Estimator::make_block_static: the data as the fit's array block, or as x)
         if data_fit.get("arrays"):
             # lane wire-gen (p1c W-7): the constructing fit takes the data as its array block (BatchFeed's batches)
             arg, ty = rust_ident(e["construct_input"], name), "ArrayRef<'_>"
-            run = "        inner.call_admit(%sFIT.get()?, &[Some(%s)], None, &[], None)?;" % (prefix, arg)
+            make = "        let inner = Estimator::make_block_static(%s, self.params, &[(%s, %s)], None)?;" % (
+                c_lit(name), rust_str(data_fit["arrays"][0]["name"]), arg)
             sig = "    pub fn build(self, %s: %s) -> Result<%s> {" % (arg, ty, name)
-            mut = ""
         else:
-            run = "        inner.fit_spec(%sFIT.get()?, data.into(), None, None)?;" % prefix
+            make = "        let inner = Estimator::make_block_static(%s, self.params, &[], Some(data.into()))?;" % (
+                c_lit(name))
             sig = "    pub fn build<'a>(self, data: impl Into<View<'a>>) -> Result<%s> {" % name
-            mut = "mut "
         out += ["    /// Makes the estimator and fits it on its data (Python's `%s(%s, ...)`: the constructor takes the" % (
                     name, e["construct_input"]),
                 "    /// data and fits); the constructor checks run first, in Python's words. The values given are lent to",
                 "    /// the core (no copy) and kept by the estimator.",
                 sig,
-                "        let %sinner = Estimator::make_static(%s, self.params)?;" % (mut, c_lit(name)),
-                run,
+                make,
                 "        Ok(%s { inner })" % name,
                 "    }",
                 "}",
