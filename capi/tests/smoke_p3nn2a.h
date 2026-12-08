@@ -316,10 +316,13 @@ static void nn2a_sequential_refusals_case(void) {
 /* the layer specifications (core/schema/nn_layers.json) and Sequential.add */
 static void nn2a_spec_case(void) {
     /* Sequential(input_shape=(1, 4, 4, 4)) */
-    double dims[4] = {1, 4, 4, 4};
-    const double *shape_tuples[1] = {dims};
+    /* rt-cnn: a tuple of INTS (MOJOLEARN_VALUE_INTEGERS): lane NN2a2 tells (1, 4, 4, 4) from (1.0, 4.0, 4.0, 4.0)
+       as Python does, and the door's _shape refuses the float tuple (autograd/sequential_admit.mojo `_items`,
+       `sequential_shape_hook`); a NUMBERS value is the float tuple */
+    static const int64_t dims[4] = {1, 4, 4, 4};
+    const double *shape_tuples[1] = {(const double *)(const void *)dims};
     const char *sk[1] = {"input_shape"};
-    int64_t skk[1] = {MOJOLEARN_VALUE_NUMBERS};
+    int64_t skk[1] = {MOJOLEARN_VALUE_INTEGERS};
     double snn[1] = {0};
     int64_t sii[1] = {4};
     int64_t f = -1, s = 0;
