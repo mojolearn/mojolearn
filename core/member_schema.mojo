@@ -1172,6 +1172,13 @@ def _union(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[
                 _dict_pack(p, value, sink)
             elif p.forms[i].accept == SCHEMA_ACCEPT_SPELLING:
                 _put(e, p, sink, code, _int64_of(code))
+            elif (value.kind == SCHEMA_VALUE_TEXT and p.pack == SCHEMA_PACK_COUNT_TAIL
+                  and p.forms[i].accept == SCHEMA_ACCEPT_TEXT):
+                # lane rt-seq: a TEXT form that writes no words of its own (BpeTokenizer ranks_file: forms none ->
+                # word 1 = -1, text -> nothing) packs the text by the param's count_tail, as the form with words does
+                # below; it fell to the number branch and wrote a count of 0 ("BpeTokenizer needs a vocabulary" for a
+                # given path, smoke cfcc7709c5 p3lm1). One compare chain per TEXT value of a union
+                _text_tail(p, value, sink)
             elif value.kind == SCHEMA_VALUE_NONE:
                 _put(e, p, sink, p.none_number, _int64_of(p.none_number))
             else:
