@@ -957,3 +957,13 @@ checks/native_tests/nn_cnn_member_check.mojo	x_cnn/sabotage/nncnn_block_identity
 # Caught by test_output_digest_differs. C smoke: none (function_conformance_custom_evidence.json holds refusals only);
 # the ad hoc custom-model evidence (tools/ops/custom_model_evidence.py) would read MATCH for a differing peer model
 checks/native_tests/model_verify_compare.mojo	autograd/sabotage/custom_evidence_compare_digest.patch
+
+# ---- core-state (lane core-state, 2026-12-07): the state blob, the clone of a META, the class-checked restore in core
+# (core/member_meta_archive.mojo meta_state_bytes / meta_state_load / meta_clone / meta_model_load_as)
+# faults-corestate-blob-schema: core/member_meta_archive.mojo:309 meta_state_bytes writes the schema hash plus one (both
+# columns: host bytes); every restore of a blob is refused. Caught by test_fitted_blob_round_trips_bit_for_bit and
+# test_settings_blob_round_trips_unfitted. C smoke: none yet (mojolearn_state_save / _load are WIRING W-CS4)
+checks/native_tests/core_state_check.mojo	core/sabotage/corestate_blob_schema.patch
+# faults-corestate-clone-meta: core/member_meta_archive.mojo:429 meta_clone hands a META state to the plain clone, which
+# refuses it (both columns). Caught by test_meta_clone_is_made_from_settings
+checks/native_tests/core_state_check.mojo	core/sabotage/corestate_clone_meta.patch

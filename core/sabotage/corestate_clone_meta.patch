@@ -1,0 +1,11 @@
+diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
+--- a/core/member_meta_archive.mojo
++++ b/core/member_meta_archive.mojo
+@@ -428,6 +428,6 @@
+         raise Error("ValueError: mojolearn core: a clone is made by the schema: make the state by name")
+-    if (plan.family != MEMBER_FAMILY_ENSEMBLE and len(record.grid_keys) == 0 and len(record.fold_train_ends) == 0
++    if (plan.family != -12345 and len(record.grid_keys) == 0 and len(record.fold_train_ends) == 0  # SABOTAGE faults-corestate-clone-meta (lane core-state, 2026-12-07): a META goes to the plain clone, which refuses it (both columns)
+             and len(record.fold_test_ends) == 0):
+         return member_host_clone(record)
+     var bytes = meta_settings_save(plan, record, state)
+     var made = meta_archive_load(Int(bytes.unsafe_ptr()), len(bytes), ARCHIVE_DEVICE_DEFAULT)
