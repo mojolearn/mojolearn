@@ -716,7 +716,13 @@ def python_offered(plans):
                         # Program.describe, whose python_attributes_from are input_shapes / input_kinds /
                         # output_shapes / params))
                         identifier(m["public"] if m.get("python_hidden") else public, "the method")
-                    if public in RUNTIME_METHODS and not (public in ("save", "load") and not e.get("model_file")):
+                    if public in RUNTIME_METHODS and not (public in ("save", "load") and not e.get("model_file")) \
+                            and public != "close":
+                        # (lane old-python-core: a class whose schema defines its OWN close (Checkpoint and
+                        # SafetensorsFile drop their shards and stay usable, a later read reopens them; a session
+                        # releases its device state) offers the core's close, which shadows the runtime's free; the
+                        # native state is still freed when the object is collected. The old package's close was the
+                        # class's own: bindings/mojolearn/models/safetensors.py:109, 153.)
                         # (parity-nn W-NN12, lane parity: a class with no model file whose OWN save / load writes its
                         # own format, ops.Program.save, shadows the runtime's model-file methods)
                         raise Refused("the method %s is the runtime's" % public)
