@@ -677,6 +677,17 @@ impl<'a> View<'a> {
         self.dtype & !sys::MOJOLEARN_LAYOUT_COLUMN_MAJOR
     }
 
+    /// adapters3 (wire6 W6-7): the element word of a y for mojolearn_member_output_form: a described (strided) y's
+    /// element dtype in the low byte BESIDE MOJOLEARN_LAYOUT_STRIDED, any other y's `element`. A lookup.
+    fn y_element(&self) -> i64 {
+        if self.dtype & sys::MOJOLEARN_LAYOUT_STRIDED != 0 && !self.data.is_null() {
+            // SAFETY: a strided View's data is the address of a live mojolearn_strided it borrows (StridedView).
+            let element = unsafe { (*self.data.cast::<sys::mojolearn_strided>()).dtype };
+            return (element & 255) | sys::MOJOLEARN_LAYOUT_STRIDED;
+        }
+        self.element()
+    }
+
     /// The step field of a call's flags (0 for a matrix).
     fn steps_flag(&self) -> i64 {
         if self.steps > 0 {
@@ -917,8 +928,8 @@ impl<'a> Target<'a> {
     /// several columns. A lookup, no decision.
     fn word(&self) -> i64 {
         match self {
-            Target::Numeric(v) if v.cols > 1 => v.element() | sys::MOJOLEARN_LAYOUT_Y_MATRIX,
-            Target::Numeric(v) => v.element(),
+            Target::Numeric(v) if v.cols > 1 => v.y_element() | sys::MOJOLEARN_LAYOUT_Y_MATRIX,
+            Target::Numeric(v) => v.y_element(),
             Target::Text(_) => sys::MOJOLEARN_DTYPE_TEXT,
             Target::Codes { .. } => sys::MOJOLEARN_DTYPE_I32,
         }
@@ -5508,16 +5519,102 @@ pub fn ragged_bytes<B: AsRef<[u8]>>(items: &[B]) -> (Vec<u8>, Vec<i64>) {
 }
 
 #[cfg(feature = "ndarray")]
+pub use ndarray_views::StridedView;
+
+#[cfg(feature = "ndarray")]
 mod ndarray_views {
     use super::{Error, MatrixView, Result, Target, View};
-    use super::Element;
+    use super::{sys, Element};
+    use std::ffi::c_void;
+    use std::marker::PhantomData;
+    use std::mem::size_of;
+    use std::ptr;
 
     fn strided() -> Error {
         Error::adapter(
             "ValueError",
-            "a strided ndarray view has no borrowed form: pass a contiguous (C or Fortran order) view, or copy it \
-             with .as_standard_layout()",
+            "a strided ndarray view has no plain borrowed form: describe it with StridedView::from_view1 / \
+             from_view2 and pass View::from(&described) (the core reads it as it is), or copy it with \
+             .as_standard_layout()",
         )
+    }
+
+    /// adapters3 (item 4; core-admission row 1, the strided descriptor): an ndarray view of ANY strides (a stepped
+    /// slice, a transposed or reversed view) DESCRIBED for the core: ONE mojolearn_strided over the caller's own
+    /// elements (the element (0, 0) address, the extents, the BYTE strides of either sign), passed with
+    /// MOJOLEARN_LAYOUT_STRIDED; the core reads it as it is and converts once. Nothing is copied. The descriptor is
+    /// held HERE (stable storage), and `View::from(&described)` borrows it, so it lives as long as the call's view (as a
+    /// [`super::SparseMatrix`]'s descriptor does).
+    pub struct StridedView<'a> {
+        desc: sys::mojolearn_strided,
+        rows: i64,
+        cols: i64,
+        _borrow: PhantomData<&'a [u8]>,
+    }
+
+    fn describe<T: Element>(data: *const T, extents: &[usize], strides: &[isize]) -> Result<sys::mojolearn_strided> {
+        let elem = size_of::<T>() as i64;
+        let (mut ext, mut st) = ([0i64; 8], [0i64; 8]);
+        for (k, (&e, &s)) in extents.iter().zip(strides).enumerate() {  // driver-loop: over the axes (1 or 2)
+            ext[k] = i64::try_from(e).map_err(|_| Error::adapter("ValueError", "an ndarray extent does not fit int64"))?;
+            st[k] = (s as i64)
+                .checked_mul(elem)
+                .ok_or_else(|| Error::adapter("ValueError", "an ndarray stride in bytes does not fit int64"))?;
+        }
+        Ok(sys::mojolearn_strided {
+            data: data.cast::<c_void>(),
+            dtype: T::DTYPE,
+            rank: extents.len() as i64,
+            unit: -1,
+            flags: 0,
+            count: 0,
+            extent0: ext[0],
+            extent1: ext[1],
+            extent2: ext[2],
+            extent3: ext[3],
+            extent4: ext[4],
+            extent5: ext[5],
+            extent6: ext[6],
+            extent7: ext[7],
+            stride0: st[0],
+            stride1: st[1],
+            stride2: st[2],
+            stride3: st[3],
+            stride4: st[4],
+            stride5: st[5],
+            stride6: st[6],
+            stride7: st[7],
+        })
+    }
+
+    impl<'a> StridedView<'a> {
+        /// A vector view of any stride, described (rows = its length, one column).
+        pub fn from_view1<T: Element>(a: ndarray::ArrayView1<'a, T>) -> Result<StridedView<'a>> {
+            let n = a.len();
+            let desc = describe(a.as_ptr(), &[n], a.strides())?;
+            Ok(StridedView { desc, rows: n as i64, cols: 1, _borrow: PhantomData })
+        }
+
+        /// A matrix view of any strides, described.
+        pub fn from_view2<T: Element>(a: ndarray::ArrayView2<'a, T>) -> Result<StridedView<'a>> {
+            let (rows, cols) = a.dim();
+            let desc = describe(a.as_ptr(), &[rows, cols], a.strides())?;
+            Ok(StridedView { desc, rows: rows as i64, cols: cols as i64, _borrow: PhantomData })
+        }
+    }
+
+    impl<'b, 'a: 'b> From<&'b StridedView<'a>> for View<'b> {
+        /// The descriptor where X (or y) goes: x_dtype MOJOLEARN_LAYOUT_STRIDED, rows / cols the view's.
+        fn from(s: &'b StridedView<'a>) -> View<'b> {
+            View {
+                data: ptr::addr_of!(s.desc).cast::<c_void>(),
+                rows: s.rows,
+                cols: s.cols,
+                dtype: sys::MOJOLEARN_LAYOUT_STRIDED,
+                steps: 0,
+                _borrow: PhantomData,
+            }
+        }
     }
 
     /// A C-order view is a row-major view and a Fortran-order view a column-major one, both without a copy; a strided
