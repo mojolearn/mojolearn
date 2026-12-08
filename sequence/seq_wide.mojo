@@ -5325,6 +5325,54 @@ def seq_wide_convert(src: Int, src_dtype: Int, dst: Int, dst_dtype: Int, n: Int)
     host_parallelize(task, tasks)
 
 
+def seq_wide_gather(dst: Int, src: Int, index: Int, off: Int, size: Int, item: Int):
+    """dst[j] = src[index[off + j]] for j < size (item bytes a word; `index` the float32 layout map's words, exact
+    integers below 2^24): one tensor of state_dict's PACK in the model's dtype, contiguous ranges across the host's
+    workers (lane audit-wide: a serial per-word copy before)."""
+    var tasks = host_predict_task_count_work(max(1, size), max(1, size))
+    var chunk = host_predict_chunk(max(1, size), tasks)
+    def task(worker: Int) {imm dst, imm src, imm index, imm off, imm size, imm item, imm chunk}:
+        var ix = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=index)
+        for j in range(worker * chunk, min((worker + 1) * chunk, size)):
+            unsafe_memcpy(dest=_bp(dst + item * j), src=_bp(src + item * Int(ix[off + j])), count=item)
+    host_parallelize(task, tasks)
+
+
+#: load_state_dict's source word kinds (`seq_wide_place`)
+comptime WIDE_SRC_F32 = 0
+comptime WIDE_SRC_F64 = 1
+comptime WIDE_SRC_F16 = 2
+comptime WIDE_SRC_BF16 = 3
+
+
+def seq_wide_place(dst: Int, dst_dtype: Int, src: Int, src_kind: Int, index: Int, off: Int, size: Int):
+    """dst[index[off + j]] = src[j] for j < size, each word converted once from its kind (WIDE_SRC_*: exact to
+    binary64) into the model's dtype (float64 as it is, float16 one rounding): one tensor of load_state_dict's
+    admission, contiguous ranges across the host's workers (lane audit-wide: a serial per-word loop before)."""
+    var tasks = host_predict_task_count_work(max(1, size), max(1, size))
+    var chunk = host_predict_chunk(max(1, size), tasks)
+    def task(worker: Int) {imm dst, imm dst_dtype, imm src, imm src_kind, imm index, imm off, imm size, imm chunk}:
+        var ix = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=index)
+        for j in range(worker * chunk, min((worker + 1) * chunk, size)):
+            var v: Float64
+            if src_kind == WIDE_SRC_F64:
+                v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[j]
+            elif src_kind == WIDE_SRC_F32:
+                v = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src)[j])
+            else:
+                var bits = MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=src)[j]
+                if src_kind == WIDE_SRC_F16:
+                    v = Float64(bitcast[DType.float16](bits))
+                else:
+                    v = Float64(bitcast[DType.float32](UInt32(bits) << 16))
+            var at = Int(ix[off + j])
+            if dst_dtype == WIDE_F64:
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)[at] = v
+            else:
+                MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=dst)[at] = Float16(v)
+    host_parallelize(task, tasks)
+
+
 def wide_item(dtype: Int) -> Int:
     """The bytes of one value of a model dtype (the member's codes)."""
     if dtype == WIDE_F64:
