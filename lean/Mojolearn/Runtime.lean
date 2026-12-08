@@ -34,10 +34,14 @@ def name : DType → String
 end DType
 
 /-- The storage of an `NDArray`: bytes, or (float64) a `FloatArray`. Both are Lean's unboxed scalar arrays, which the
-core reads and writes in place. -/
+core reads and writes in place. `sparse` is a sparse matrix's parts (`NDArray.csr`, `.csc`, `.coo`): its stored values
+(none: every stored value is 1, a pattern matrix), its minor indices and its pointers (CSR / CSC offsets, COO row
+indices), with the layout (1 CSR, 2 CSC, 3 COO), the flags (1 indices count from 1, 2 canonical) and the two index
+types. The C file reads this layout: do not reorder the constructors or the fields. -/
 inductive Buffer where
   | bytes (b : ByteArray)
   | floats (f : FloatArray)
+  | sparse (data : Option Buffer) (indices pointers : Buffer) (layout flags : UInt8) (indexType pointerType : DType)
   deriving Inhabited
 
 /-- A dense, row-major array: its storage, its extents (axis 0 first) and its element type. Float32, int32, int64 and
@@ -80,6 +84,37 @@ def ofStrings (xs : Array String) : Except String NDArray := do
     b := b.push 0
   return ⟨.bytes b, #[xs.size], .text⟩
 
+/-- Bytes as a u8 vector (a byte-level model's text: `NDArray.ofUTF8 "hello"`; no copy of the bytes). -/
+def ofUTF8 (s : String) : NDArray := ofBytes s.toUTF8 .u8 #[s.utf8ByteSize]
+
+private def sparseOf (layout : UInt8) (rows cols : Nat) (data : Option NDArray) (indices pointers : NDArray)
+    (oneBased canonical : Bool) : NDArray :=
+  let flags : UInt8 := (if oneBased then 1 else 0) + (if canonical then 2 else 0)
+  ⟨.sparse (data.map (·.buffer)) indices.buffer pointers.buffer layout flags indices.dtype pointers.dtype,
+   #[rows, cols], (data.map (·.dtype)).getD .f64⟩
+
+/-- A sparse matrix of `rows` x `cols` in CSR form: `data` its stored values (none: a pattern matrix, every stored
+value 1), `indices` their columns, `indptr` the `rows + 1` offsets (int32 or int64 NDArrays). No part is copied: the
+core reads them in place and admits CSR, CSC and COO where the method takes a sparse X (elsewhere it makes the matrix
+dense itself). `oneBased`: indices count from 1; `canonical`: you promise ascending indices within each row, no
+duplicates. -/
+def csr (rows cols : Nat) (data : Option NDArray) (indices indptr : NDArray) (oneBased canonical : Bool := false) :
+    NDArray := sparseOf 1 rows cols data indices indptr oneBased canonical
+
+/-- A sparse matrix in CSC form: `indices` the rows of the stored values, `indptr` the `cols + 1` offsets. -/
+def csc (rows cols : Nat) (data : Option NDArray) (indices indptr : NDArray) (oneBased canonical : Bool := false) :
+    NDArray := sparseOf 2 rows cols data indices indptr oneBased canonical
+
+/-- A sparse matrix in COO form: the stored values with their `row` and `col` indices. -/
+def coo (rows cols : Nat) (data : Option NDArray) (row col : NDArray) (oneBased : Bool := false) : NDArray :=
+  sparseOf 3 rows cols data col row oneBased false
+
+/-- Whether the array is a sparse matrix (`csr`, `csc`, `coo`). -/
+def isSparse (a : NDArray) : Bool :=
+  match a.buffer with
+  | .sparse .. => true
+  | _ => false
+
 /-- The element count (the product of the extents). -/
 def size (a : NDArray) : Nat := a.shape.foldl (· * ·) 1
 
@@ -100,7 +135,7 @@ opaque getInt (a : @& NDArray) (i : USize) : Int64
 def floatArray? (a : NDArray) : Option FloatArray :=
   match a.buffer with
   | .floats f => some f
-  | .bytes _ => none
+  | _ => none
 
 /-- The text values of a `text` array. -/
 def strings? (a : NDArray) : Option (Array String) :=
@@ -129,9 +164,12 @@ inductive Nested where
 
 /-- A value that crosses to or from the core: Python's None, int, float, bool and str; a tuple of numbers
 (`numbers`); exact integers, texts; an array; a dict (`map`); a nested estimator or a list of them; a nested value
-sent whole (`tree`, Python's lists and dicts of anything: a param grid); byte strings. `list`, `tuple` and `fields`
-come back from the core (a list attribute, a result's named fields); a `list`, `tuple` or `map` of nested values given
-as a parameter is sent as one nested value. The C file reads this layout: do not reorder the constructors. -/
+sent whole (`tree`, Python's lists and dicts of anything: a param grid; arrays inside it go in a construction's array
+block); byte strings. `list`, `tuple` and `fields` come back from the core (a list attribute, a result's named
+fields); a `list`, `tuple` or `map` of nested values given as a parameter is sent as one nested value. `tensor` is a
+tensor of a neural session (the session model and the core's id: the session's operations take and return them; a
+list of tensors goes as the core's tensor list); `record` is an object for the digest functions (its class name and
+every field). The C file reads this layout: do not reorder the constructors. -/
 inductive Value where
   | none
   | int (v : Int64)
@@ -150,6 +188,8 @@ inductive Value where
   | list (v : Array Value)
   | tuple (v : Array Value)
   | fields (v : Array (String × Value))
+  | tensor (session : Estimator) (id : Int64)
+  | record (cls : String) (fields : Array (String × Value))
 
 instance : Inhabited Value := ⟨.none⟩
 
@@ -225,8 +265,21 @@ partial def render : Value → String
   | .list a => "[" ++ ", ".intercalate (a.toList.map render) ++ "]"
   | .tuple a => "(" ++ ", ".intercalate (a.toList.map render) ++ ")"
   | .fields fs => "{" ++ ", ".intercalate (fs.toList.map fun (k, v) => k ++ " = " ++ render v) ++ "}"
+  | .tensor _ id => s!"tensor({id})"
+  | .record c fs => c ++ "{" ++ ", ".intercalate (fs.toList.map fun (k, v) => k ++ " = " ++ render v) ++ "}"
 
 instance : ToString Value := ⟨render⟩
+
+/-- The tensor of an answer. -/
+def tensor? : Value → Option (Estimator × Int64)
+  | .tensor s id => some (s, id)
+  | _ => Option.none
+
+/-- The items of a list answer (a list attribute, a session's tensors, a protocol's items). -/
+def items? : Value → Option (Array Value)
+  | .list a => some a
+  | .tuple a => some a
+  | _ => Option.none
 
 /-- The array of an answer, or the IO error naming what came instead. -/
 def toNDArray (v : Value) : IO NDArray :=
@@ -268,6 +321,8 @@ instance : Coe NDArray Arg := ⟨fun a => .given (.array a)⟩
 instance : Coe Estimator Arg := ⟨fun e => .given (.estimator e)⟩
 instance : Coe FloatArray Arg := ⟨fun f => .given (.numbers f)⟩
 instance : Coe (Array String) Arg := ⟨fun a => .given (.texts a)⟩
+/-- A list of arrays (an optimizer's parameters, kept by the model it makes). -/
+instance : Coe (Array NDArray) Arg := ⟨fun a => .given (.list (a.map .array))⟩
 
 namespace Runtime
 
@@ -295,12 +350,35 @@ opaque expectSchema (hash : UInt64) : IO Unit
 @[extern "ml_lean_load"]
 opaque load : IO String
 
+/-- THE ONE-CALL CONSTRUCTION: `name` (a class, or a named constructor's entry "Class.method") from named values, the
+construction's array `block`, the arrays the model keeps (`held`, the value of param `heldName`; `lift`: param groups,
+one nested value whose arrays are the block's), the data of a class that fits on it, and the params lent at any size
+(`lent`). -/
 @[extern "ml_lean_construct"]
-opaque construct (name : @& String) (values : @& Kwargs) (data : @& Option NDArray) : IO Estimator
+opaque constructWith (name : @& String) (values : @& Kwargs) (data : @& Option NDArray)
+    (block : @& Array (String × NDArray)) (held : @& Value) (heldName : @& String) (lift : UInt8)
+    (lent : @& Array String) : IO Estimator
+
+/-- A construction from named values (and the data of a class that fits on it). -/
+def construct (name : String) (values : Kwargs) (data : Option NDArray) : IO Estimator :=
+  constructWith name values data #[] .none "" 0 #[]
 
 @[extern "ml_lean_call"]
 opaque call (e : @& Estimator) (slot : UInt32) (method : @& String) (X y w : @& Option NDArray)
     (kwargs : @& Kwargs) : IO Value
+
+/-- THE RICH CALL (the neural surface's typed admissions): X in its form (`xForm` 0 as any method's, 1 bytes, 2 token
+ids, 3 / 4 ragged bytes / ids given as `xItems`), y, sample weights, the keywords, the array `block` in the declared
+order, and the outputs `(name, word)`: word = kind (0 data, 1 tensor, 2 tensors, 3 state, 4 int, 5 scalar, 6 self,
+7 none) + 16 when it may be absent + 32 (utf8 / json text) or 64 (bool bytes). -/
+@[extern "ml_lean_call_rich"]
+opaque callRich (e : @& Estimator) (slot : UInt32) (method : @& String) (X y w : @& Option NDArray) (xForm : UInt8)
+    (xItems : @& Array NDArray) (kwargs : @& Kwargs) (block : @& Array (String × NDArray))
+    (outputs : @& Array (String × Nat)) : IO Value
+
+/-- The arrays the model keeps (its construction's held arrays, written in place by the core). -/
+@[extern "ml_lean_held"]
+opaque held (e : @& Estimator) : IO (Array NDArray)
 
 @[extern "ml_lean_attribute"]
 opaque attribute (e : @& Estimator) (name : @& String) (result : UInt8) : IO Value
@@ -346,6 +424,58 @@ opaque methodInfo (cls method : @& String) : IO (Array Int64)
 opaque function (slot : UInt32) (path : @& String) (arrays : @& Array (String × Option NDArray))
     (values : @& Kwargs) : IO Value
 
+/-- A function whose arrays and structure text the adapter fills from ONE value (the digest of any value): a numeric
+array goes whole as `source`; any other value as its structure text (`paramKey`) and the arrays inside it (the list
+`arrayKey`). -/
+@[extern "ml_lean_function_filled"]
+opaque functionFilled (slot : UInt32) (path source arrayKey paramKey : @& String) (value : @& Value)
+    (values : @& Kwargs) : IO Value
+
+/-- An array block entry. -/
+def blockOne (key : String) (a : NDArray) : Array (String × NDArray) := #[(key, a)]
+
+/-- An optional array block entry (absent: none). -/
+def blockOpt (key : String) (a : Option NDArray) : Array (String × NDArray) :=
+  match a with
+  | some x => #[(key, x)]
+  | Option.none => #[]
+
+/-- A list of arrays under one key, in order. -/
+def blockMany (key : String) (as : Array NDArray) : Array (String × NDArray) := as.map fun a => (key, a)
+
+/-- Named arrays, under their own names (a method whose arrays are named, a construction's named arrays). -/
+def blockNamed (as : Array (String × NDArray)) : Array (String × NDArray) := as
+
+/-- A function's NAMED array list: each item under "key.name". -/
+def listNamed (key : String) (as : Array (String × NDArray)) : Array (String × Option NDArray) :=
+  as.map fun (n, a) => (key ++ "." ++ n, Option.some a)
+
+/-- A parameter whose value goes as ONE nested value (a param grid, a JSON-text parameter): the core reads it whole. -/
+def asTree (a : Arg) : Arg :=
+  match a with
+  | .given .none => a
+  | .given (.tree v) => .given (.tree v)
+  | .given v => .given (.tree v)
+  | .unset => .unset
+
+/-- A dict-delivered parameter (its dict form of named arrays, or one array): the value sent at construction names each
+array's element count, and the arrays go in the construction's block under their names. Any other value is sent as it
+is. Layout only: names and sizes. -/
+def delivered (key : String) (a : Arg) : Arg × Array (String × NDArray) :=
+  match a with
+  | .given (.array x) => (.given (.map #[(.text key, .int (Int64.ofNat x.size))]), #[(key, x)])
+  | .given (.map kv) =>
+    let named := kv.filterMap fun (k, v) => match k, v with
+      | .text n, .array x => some (n, x)
+      | _, _ => Option.none
+    if named.size == kv.size && named.size > 0 then
+      (.given (.map (named.map fun (n, x) => (.text n, .int (Int64.ofNat x.size)))), named)
+    else (a, #[])
+  | other => (other, #[])
+
+/-- The integer `i` as an argument (an index). -/
+def intArg (i : Nat) : Arg := .given (.int (Int64.ofNat i))
+
 @[extern "ml_lean_verify"]
 opaque verify (coverage : UInt8) (flags : UInt32) : IO Value
 
@@ -367,9 +497,10 @@ end Runtime
 
 namespace Estimator
 
-/-- Makes estimator `name` (its Python class name) from named values: the dynamic form of the generated
-constructors. -/
-def make (name : String) (args : Kwargs := #[]) : IO Estimator := Runtime.construct name args Option.none
+/-- Makes estimator `name` (its Python class name, or a named constructor's "Class.method") from named values (and its
+construction's named arrays, `block`): the dynamic form of the generated constructors. -/
+def make (name : String) (args : Kwargs := #[]) (block : Array (String × NDArray) := #[]) : IO Estimator :=
+  Runtime.constructWith name args Option.none block .none "" 0 #[]
 
 /-- Fits on `X` (and `y`, `sampleWeight` where the estimator takes them): the dynamic form of the generated `fit`. -/
 def fit (e : Estimator) (X : NDArray) (y : Option NDArray := Option.none) (sampleWeight : Option NDArray := Option.none)
@@ -390,11 +521,16 @@ def attribute (e : Estimator) (name : String) (result : Bool := false) : IO Valu
 /-- scikit-learn's `set_params`: the named values replace the model's own (`a__b` keys reach a nested estimator). -/
 def setParams (e : Estimator) (kwargs : Kwargs) : IO Unit := Runtime.setParams e kwargs
 
-/-- scikit-learn's `get_params()[key]`. A nested estimator is not answered (it is the value you gave). -/
+/-- scikit-learn's `get_params()[key]`. A nested estimator (or a list of them, or a nested value) is the value you gave,
+as Python's `get_params` returns the same object; a deep key (`estimator__alpha`) is answered by the core. -/
 def getParam (e : Estimator) (key : String) : IO Value := Runtime.getParam e key
 
-/-- scikit-learn's `get_params(deep)`: every key the core lists with its value; a key whose value is a nested
-estimator is left out (it is the value you gave). -/
+/-- The arrays the model keeps (an optimizer's parameters): the core writes them in place at each step, so read them
+here after a step; do not share them with other code meanwhile. -/
+def held (e : Estimator) : IO (Array NDArray) := Runtime.held e
+
+/-- scikit-learn's `get_params(deep)`: every key the core lists with its value; a key whose value the model was not
+given (a loaded model's nested estimator) is left out. -/
 def getParams (e : Estimator) (deep : Bool := true) : IO (Array (String × Value)) := do
   let names ← Runtime.paramNames e (if deep then 1 else 0)
   let mut out := #[]
