@@ -26,13 +26,14 @@
     {
       "name": "cross_entropy", "python": "mojolearn.cross_entropy",
       "doc": "Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.",
-      "signature": ["logits", "targets", "ignore_index", "reduction", "label_smoothing", "num_items", "return_grad", "numeric_mode", "*", "device"],
+      "signature": ["logits", "targets", "ignore_index", "reduction", "label_smoothing", "num_items", "return_grad", "numeric_mode", "*", "device", "weight"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 6, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "logits", "role": "features", "dtypes": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: cross_entropy logits require native float32", "doc": "(N, V) float32 logits."},
-        {"name": "targets", "role": "labels", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: cross_entropy targets require integer class indices, not probabilities", "doc": "(N,) integer class indices or ignore_index."}
+        {"name": "targets", "role": "labels", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: cross_entropy targets require integer class indices, not probabilities", "doc": "(N,) integer class indices or ignore_index."},
+        {"name": "weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "optional": true, "pack": {"address": 2}, "dtype_text": "TypeError: cross_entropy weight requires float32 class weights", "doc": "(C,) per-class weights, or None, as torch's weight=: each row's loss is scaled by its target's weight and 'mean' divides by the sum of the kept targets' weights. Served in fast mode on a GPU; the identical library refuses it.", "note": "fast-kernels2 (2026-12-07): training/ce_weighted_fast.mojo; refused in identical libraries and the CPU column by training/fn_entry_nn2b.mojo _cross_entropy (optimizer_keyword_refusal's words)"}
       ],
       "params": [
         {"name": "ignore_index", "type": "number", "default": -100, "truncate": true, "text_read": "int", "pack": {"int": 36}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "Targets equal to this are ignored."},
