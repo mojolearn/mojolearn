@@ -27,7 +27,7 @@
       "outputs": [
         {"name": "embedding", "kind": "array", "dtype": "F32", "shape": "[n,c]", "pack": {"address": 3}, "capacity": {"int": 9}, "doc": "The embedding, n_samples x n_components, float32."}
       ],
-      "conformance": {"refusal": {"param": "drop_first", "kind": "int", "value": 1, "text": "TypeError: mojolearn spectral_embedding: drop_first must be a bool, got int"}}
+      "conformance": {"refusal": {"param": "drop_first", "kind": "int", "value": 1, "text": "TypeError: mojolearn spectral_embedding: drop_first must be a bool, got int"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, two clusters of six points in the plane, the rbf affinity, two components, seed 0", "values": [{"key": "n_components", "kind": "int", "integer": 2}, {"key": "affinity", "kind": "str", "text": "rbf"}, {"key": "random_state", "kind": "int", "integer": 0}], "arrays": [{"key": "A", "dtype": "F32", "rows": 12, "cols": 2, "data": [0.0, 0.0, 0.1, 0.2, 0.2, 0.1, 0.3, 0.3, 0.1, 0.4, 0.4, 0.0, 3.0, 3.0, 3.1, 3.2, 3.2, 3.1, 3.3, 3.3, 3.1, 3.4, 3.4, 3.0]}]}}
     },
     {
       "name": "diffusion_pseudotime",
@@ -49,7 +49,7 @@
       "outputs": [
         {"name": "pseudotime", "kind": "data", "entry": true, "dtype": "F32", "doc": "The pseudotime of each node of the map (float32, one per node)."}
       ],
-      "conformance": {"refusal": {"param": "root", "kind": "bool", "value": true, "text": "TypeError: diffusion_pseudotime: root must be an integer, got a bool"}}
+      "conformance": {"refusal": {"param": "root", "kind": "bool", "value": true, "text": "TypeError: diffusion_pseudotime: root must be an integer, got a bool"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, make 0 a DiffusionMap (n_comps 1) fitted on the conformance 'square' fixture's 3 x 3 connectivities, then the pseudotime of its three nodes from root 0", "makes": [{"estimator": "DiffusionMap", "construct": {"n_comps": 1}, "fit": true, "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [4.0, 2.0, 0.4, 2.0, 5.0, 1.0, 0.4, 1.0, 3.0]}]}], "values": [{"key": "diffmap", "ref": "make:0"}, {"key": "root", "kind": "int", "integer": 0}]}}
     }
   ]
 }
