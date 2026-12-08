@@ -687,11 +687,23 @@ def _calls_digest(entry: MemberStatePtr, lane: VerifyLane, handle: Int, held: Li
     # lane nn1b: a shards lane's tamper is its fixture's (_estimator_state); lane leftovers3: a lane with files, its
     # first file's (_lane_files)
     var tampered = not tamper or lane.shards or len(lane.file_names) > 0
+    # lane core-verify-commands: THE TAMPER'S CALL (VerifyCall.tamper): only that call's first float32 word moves
+    var marked = -1
+    if not tampered:
+        for c in range(len(lane.calls)):  # small-loop(the lane's calls: a few)
+            if lane.calls[c].tamper:
+                marked = c
+                break
+    var marked_done = False
     try:
         var outs = List[Int]()
         for c in range(len(lane.calls)):  # driver-loop: over the lane's calls (a few)
             var digested = c == lane.digest_call or lane.calls[c].digest
+            if marked >= 0:
+                tampered = c != marked  # True: no bump in this call
             var done = _lane_or_peer_call(lane, c, digested, handle, held, outs, tampered)
+            if marked >= 0 and c == marked:
+                marked_done = tampered
             for k in range(len(done.made)):  # small-loop(the states one call made: one)
                 minted.append(done.made[k])
             if digested:
@@ -704,10 +716,16 @@ def _calls_digest(entry: MemberStatePtr, lane: VerifyLane, handle: Int, held: Li
                     digest = result_digest_hex(done.name, _unskipped(done.kept, lane.skip_fields))
                 else:
                     digest = result_digest_hex(done.name, done.kept)
+                if len(lane.expect_values) > 0 and not tamper and len(done.made) == 0:
+                    # lane core-verify-commands: THE ORACLE (VerifyLane.expect_values); a tamper run is judged by its
+                    # digest alone (its moved input moves the answer off the oracle by design)
+                    _expect_check(lane, done.kept)
     except error:
         _free_held(minted)
         raise error^
     _free_held(minted)
+    if marked >= 0:
+        tampered = marked_done
     if not tampered:
         raise Error("ValueError: " + _WORDS + lane.name + " gives no float32 array word to tamper with")
     if digest.byte_length() == 0:
@@ -797,6 +815,40 @@ def _lane_or_peer_call(lane: VerifyLane, c: Int, digested: Bool, handle: Int, he
     if digested and len(lane.peer) > 0:
         return _run_with_peer(lane, c, handle, held, outs, tampered)
     return _run_lane_call(lane, c, handle, held, outs, tampered)
+
+
+def _expect_check(lane: VerifyLane, kept: List[ResultArray]) raises:
+    """Lane core-verify-commands, THE ORACLE (VerifyLane.expect_values): the first numeric field of the digested call's
+    RESULT (float32, float64, int32 or int64; row-major), its leading values against the lane's within
+    `expect_atol`; refused in words naming the first that differs. Once per oracle lane run (a few values)."""
+    for k in range(len(kept)):  # small-loop(the RESULT's fields: a handful)
+        var dtype = kept[k].dtype
+        var width = 4 if dtype == MEMBER_F32 or dtype == MEMBER_I32 else (8 if dtype == MEMBER_F64
+                                                                          or dtype == MEMBER_I64 else 0)
+        if width == 0:
+            continue
+        var count = len(kept[k].data) // width
+        if count < len(lane.expect_values):
+            raise Error("ValueError: " + _WORDS + lane.name + ": its answer '" + kept[k].name + "' holds "
+                + String(count) + " values, the oracle states " + String(len(lane.expect_values)))
+        var at = Int(kept[k].data.unsafe_ptr())
+        for i in range(len(lane.expect_values)):  # small-loop(the oracle's values: a few)
+            var got = Float64(0.0)
+            if dtype == MEMBER_F32:
+                got = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[i].cast[DType.float64]()
+            elif dtype == MEMBER_F64:
+                got = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[i]
+            elif dtype == MEMBER_I32:
+                got = Float64(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[i]))
+            else:
+                got = Float64(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[i]))
+            if abs(got - lane.expect_values[i]) > lane.expect_atol:
+                raise Error("ValueError: " + _WORDS + lane.name + ": its answer '" + kept[k].name + "'[" + String(i)
+                    + "] is " + String(got) + ", the oracle says " + String(lane.expect_values[i]) + " (atol "
+                    + String(lane.expect_atol) + ")")
+        _ = len(kept[k].data)
+        return
+    raise Error("ValueError: " + _WORDS + lane.name + ": its answer has no numeric field for the oracle")
 
 
 def _unskipped(kept: List[ResultArray], skip: List[String]) -> List[ResultArray]:

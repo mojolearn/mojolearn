@@ -173,6 +173,11 @@ struct VerifyCall(Copyable, Movable):
     # loaded Program's save); -1: `on` says the target. A state product passed by `ref_calls` is an ESTIMATOR value.
     var on_call: Int
     # (leftovers3: genfix2's `before_make` removed: the corpus lanes take VerifyLane.file_names; core/core_verify.mojo)
+    # lane core-verify-commands: THE TAMPER'S CALL: when one call of a lane says so, VERIFY_FLAG_TAMPER changes the first
+    # float32 word of THAT call's arrays (a run's input, a fit's targets) and of no earlier call's (a captured program's
+    # placeholder, whose value no output reads); False for every call of every other lane (the first array given).
+    # Written by the generator from a call's "tamper": true (WIRING W-VC2).
+    var tamper: Bool
 
     def __init__(out self, var method: String):
         self.method = method^
@@ -185,6 +190,7 @@ struct VerifyCall(Copyable, Movable):
         self.arrays = List[VerifyArray]()
         self.digest = False
         self.on_call = -1
+        self.tamper = False
 
 
 struct VerifyLane(Movable):
@@ -274,6 +280,13 @@ struct VerifyLane(Movable):
     # the challenge (core/verify_documents.mojo `verify_challenge_bump`: 1 .. 255), so its tampered digests are a fixture
     # neither party chose; every other run leaves it 1. Never written by the generator.
     var bump: Int
+    # lane core-verify-commands: THE ORACLE of a lane (the old verify commands' independent analytic answers: a
+    # one-weight SGD step lands on 1/2, a four-column MSE gradient on 1/8): the digested call's RESULT, its first
+    # numeric field read as float64 in row-major order, must hold `expect_values` (its leading values) within
+    # `expect_atol`, else the lane is refused in words naming the first value that differs; empty for every other lane.
+    # Written by the generator from a lane's "expect": {"values": [...], "atol": a} (WIRING W-VC2).
+    var expect_values: List[Float64]
+    var expect_atol: Float64
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -319,6 +332,8 @@ struct VerifyLane(Movable):
         self.after = List[VerifyCall]()
         self.same_as = String("")
         self.bump = 1
+        self.expect_values = List[Float64]()
+        self.expect_atol = 0.0
 
     def builds(self) -> Bool:
         """The lane makes other states first, or hands its state a grid, or runs several calls, or writes its shard
