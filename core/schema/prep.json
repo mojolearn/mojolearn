@@ -543,10 +543,15 @@
           "doc": "Seed for the resample."
         },
         {
-          "name": "n_bins", "type": "number", "default": 5, "pack": {"word": 9},
-          "kind_texts": ["", "TypeError: 'float' object is not iterable", "", "NotImplementedError: mojolearn core C API: n_bins given per column is not supported yet", "TypeError: 'NoneType' object is not iterable", "NotImplementedError: mojolearn core C API: n_bins given per column is not supported yet"],
-          "str_as_sequence": {"element": "int", "element_text": "ValueError: invalid literal for int() with base 10: {char_repr}", "then": "kind_text"},
-          "note": "source: bindings/member_prep_route_unpack.mojo:799-806: a str is not int-like, so list(str) is its characters, one n_bins per column: int() of each character in order (the first non-digit refuses with ITS repr, not the str's); a str of digits is per-column n_bins in Python ('55' is [5, 5]), which the C path refuses as any per-column value (kind_texts[3], the c-refused text); '' is an empty per-column list (the same text)",
+          "name": "n_bins", "type": "union", "default": 5, "pack": {"count_tail": 8},
+          "forms": [
+            {"accept": "int", "words": {"9": "value"}},
+            {"accept": "bool", "words": {"9": "value"}},
+            {"accept": "array"}
+          ],
+          "kind_texts": ["", "TypeError: 'float' object is not iterable", "", "", "TypeError: 'NoneType' object is not iterable", ""],
+          "str_as_sequence": {"element": "int", "element_text": "ValueError: invalid literal for int() with base 10: {char_repr}", "then": "value"},
+          "note": "lane parity-main G06: per-column n_bins SERVED (was refused on the C path with 'n_bins given per column is not supported yet'; origin/main bindings/prep_encode_native_door.mojo:677-693 took an int-like value for every column or list(n_bins) with int() of each item). An int (a bool is int-like) goes to word 9 with word 8 left 0 (fixed); a list / array is count_tail 8: its count at word 8 and its values after the 11 header words, which core/prep_member.mojo `_fit_kbins` reads as the per-column n_bins (Int() of each word, the door's int()) and MEMBER_OP_NEW counts (PREP_KBINS_HEADER + words[8]). A str is list(str) (bindings/member_prep_route_unpack.mojo:799-806): int() of each character, the first non-digit refused with ITS repr; '55' is [5, 5]. An empty list leaves word 9 at 0, so the member refuses it with the door's 'n_bins must be >= 2 per feature', as the door did for an empty list.",
           "stage": "fit_xy", "value": "int|array",
           "doc": "Number of bins, one value for all columns or one per column; each must be ``>= 2``."
         },
