@@ -688,6 +688,7 @@
     },
     {
       "name": "RandomSurvivalForest",
+      "conformance_construct": {"n_estimators": 4},
       "kind": 7,
       "role": "regressor",
       "fixture": "positive_y",

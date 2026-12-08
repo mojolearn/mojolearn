@@ -7,7 +7,7 @@
     {
       "name": "UMAP",
       "sparse": {"rule": "kernel"},
-      "conformance_construct": {"n_neighbors": 5, "target_metric": "l2"},
+      "conformance_construct": {"n_neighbors": 5, "target_metric": "l2", "n_epochs": 32},
       "aux_lent": true,
       "aux_slot": "eval_x",
       "kind": 0,

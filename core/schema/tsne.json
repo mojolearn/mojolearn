@@ -6,7 +6,7 @@
   "estimators": [
     {
       "name": "TSNE",
-      "conformance_construct": {"perplexity": 3.0},
+      "conformance_construct": {"perplexity": 3.0, "max_iter": 260},
       "kind": 0,
       "role": "transformer",
       "python": "bindings/mojolearn/_manifold_tsne.py",

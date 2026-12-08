@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "ExtraTreesClassifier",
+      "conformance_construct": {"n_estimators": 4},
       "kind": 0,
       "role": "classifier",
       "python": "bindings/mojolearn/extratrees.py",
@@ -580,6 +581,7 @@
     },
     {
       "name": "ExtraTreesRegressor",
+      "conformance_construct": {"n_estimators": 4},
       "kind": 1,
       "role": "regressor",
       "python": "bindings/mojolearn/extratrees.py",
