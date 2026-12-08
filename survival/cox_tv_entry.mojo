@@ -193,7 +193,8 @@ def survival_tv_timeline(a: _IntP, q: _IntP, f: F64P) raises -> Int:
     return rows
 
 
-def _ties(code: Int) raises -> Int:
+def tv_ties(code: Int) raises -> Int:
+    """The ties word (0 efron, 1 breslow) as survival/cox.mojo's code; shared by both columns' entries."""
     if code == 0:
         return COX_EFRON
     if code == 1:
@@ -214,7 +215,7 @@ def survival_tv_schoenfeld(a: _IntP, q: _IntP) raises -> Int:
     var sch = cox_schoenfeld_host(_f(a, 0), _f(a, 1), True, _f(a, 2), _f(a, 3),
                                   F64P(unsafe_from_address=Int(weights.unsafe_ptr())),
                                   I32P(unsafe_from_address=Int(codes[0].unsafe_ptr())), codes[1] > 1, n, p, codes[1],
-                                  mean, std, params, variance, _ties(q[2]))
+                                  mean, std, params, variance, tv_ties(q[2]))
     var e_count = sch.count
     par_copy64(_f(a, 12), F64P(unsafe_from_address=Int(sch.rows.unsafe_ptr())), e_count)
     par_copy64(_f(a, 13), F64P(unsafe_from_address=Int(sch.times.unsafe_ptr())), e_count)
@@ -250,7 +251,7 @@ def survival_tv_ph_test(a: _IntP, q: _IntP) raises:
     var codes = tv_strata_codes(a[5], n)
     var sch = cox_schoenfeld_host(_f(a, 0), _f(a, 1), True, _f(a, 2), _f(a, 3), wptr,
                                   I32P(unsafe_from_address=Int(codes[0].unsafe_ptr())), codes[1] > 1, n, p, codes[1],
-                                  mean, std, params, variance, _ties(q[2]))
+                                  mean, std, params, variance, tv_ties(q[2]))
     var test = cox_ph_test_host(sch, p, se, transform, _f(a, 1), True, _f(a, 2), _f(a, 3), wptr, n)
     var so = _f(a, 11)
     var po = _f(a, 12)

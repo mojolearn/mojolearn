@@ -68,6 +68,9 @@ checks/native_tests/oracle_biomed.mojo	survival/sabotage/cox_path_threshold.patc
 # faults-survival-cox-path-scale-gpu: survival/cox_path_device.mojo:81 normalize divisor std sqrt(n) (device only); cox_elastic_net_path
 # C smoke: none
 checks/native_tests/biomed_device.mojo	survival/sabotage/cox_path_scale_gpu.patch
+# faults-survival-tv-schoenfeld-events-gpu: survival/cox_tv_diag_device.mojo:245 k_sch_resid scales by n_events + 1 (device only); schoenfeld_residuals, proportional_hazard_test (lane gpu-gaps, 2026-12-08)
+# C smoke: the GPU library's run of survival.schoenfeld_residuals catches it (the scaled residuals)
+checks/native_tests/biomed_device.mojo	survival/sabotage/tv_schoenfeld_events_gpu.patch	# column: gpu
 
 # ---- g2-finance (sub-lane inventory: ~/mojolearn-evidence/briefs-20261206/faults-parts/g2-finance.md)
 # faults-covariance-lw-delta: covariance/body.mojo:64 lw_lambda delta's 2 mu tr -> 3 mu tr; LedoitWolf, ledoit_wolf, ledoit_wolf_shrinkage (both columns, shared body)
