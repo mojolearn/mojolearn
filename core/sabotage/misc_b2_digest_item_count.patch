@@ -1,12 +1,12 @@
 diff --git a/core/runtime_digest_value.mojo b/core/runtime_digest_value.mojo
 --- a/core/runtime_digest_value.mojo
 +++ b/core/runtime_digest_value.mojo
-@@ -339,7 +339,7 @@
+@@ -399,7 +399,7 @@
          raise Error("TypeError: digest(): an array of dtype code " + String(code) + " has no digest word")
      var count = 1
      for a in range(len(items.shape[k])):  # small-loop(the item's axes)
 -        count *= items.shape[k][a]
 +        count += items.shape[k][a]  # SABOTAGE faults-misc-b2-digest-item-count (lane misc-b2, 2026-12-07): an array leaf's element count summed, both columns (digest of a value)
      var shape = items.shape[k].copy()
-     var strides = archive_contiguous_strides(shape, width, False)
-     return NativeArchiveMember(name, word, shape^, strides^, items.address[k] if count > 0 else 0, count * width,
+     if len(shape) == 0:
+         # a 0-d array (a numpy scalar) is shape (1,) in the digest's C-order description, as Python's
