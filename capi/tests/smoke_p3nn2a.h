@@ -594,11 +594,12 @@ static void nn2a_container_case(void) {
     const char *k[1] = {"body"};
     int64_t kk[1] = {MOJOLEARN_VALUE_ESTIMATOR};
     int64_t ii[1] = {1};
+    double nn[1] = {1}; /* rt-cnn: numbers is NULL only with n 0 (capi/mojolearn_core.h, mojolearn_member_call) */
     int64_t held[1] = {body};
     const int64_t *hh[1] = {held};
     int64_t result = 0;
     OK(mojolearn_member_call_named(f, s, MOJOLEARN_OP_TRANSFORM, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
-                                   MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 1, k, kk, NULL, ii, NULL, NULL,
+                                   MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 1, k, kk, nn, ii, NULL, NULL,
                                    hh, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
                                    NN2A_Q_RESIDUAL_BLOCK + 1, NULL, &result));
     mojolearn_member_free(fb, body); /* borrowed: the container copied the layers at the call */
