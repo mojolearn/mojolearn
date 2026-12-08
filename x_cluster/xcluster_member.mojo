@@ -1206,7 +1206,9 @@ def _optics_size(mode: Int, value: Float64, is_float: Bool, n: Int, name: String
     fraction from that same caller (as mode 1)."""
     if mode == 2:
         return Int(value)
-    if mode == 0:
+    # A float above 1 (mode 1 from the schema's float form) is a count, as origin/main's `_optics_size` read it
+    # (parity-main G12): an integral float in [2, n], else the count words. Mode 3 values are in (0, 1].
+    if mode == 0 or value > 1.0:
         if Float64(Int(value)) != value or value < 2.0 or value > Float64(n):
             raise Error(name + " must be no greater than the number of samples (" + String(n) + ") and >= 2, got "
                         + _optics_float(value, is_float))

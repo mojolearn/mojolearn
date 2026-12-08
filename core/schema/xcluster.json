@@ -547,11 +547,11 @@
           "type": "union",
           "default": 5,
           "forms": [
-            {"accept": "int", "min": {"value": 2, "inclusive": true, "text": "min_samples must be an int >= 2 or a float in (0, 1]"}, "words": {"1": 0, "2": "value", "3": 0}},
-            {"accept": "float", "min": {"value": 0, "inclusive": false, "text": "min_samples must be in (0, 1], got {str}"}, "max": {"value": 1, "inclusive": true, "text": "min_samples must be in (0, 1], got {str}"}, "nan_refused": true, "words": {"1": 1, "2": 0, "3": "value"}}
+            {"accept": "int", "min": {"value": 2, "inclusive": true, "text": "min_samples must be no greater than the number of samples ({n_samples}) and >= 2, got {str}"}, "words": {"1": 0, "2": "value", "3": 0}},
+            {"accept": "float", "min": {"value": 0, "inclusive": false, "text": "min_samples must be in (0, 1], got {str}"}, "nan_refused": true, "words": {"1": 1, "2": "value", "3": 1}}
           ],
-          "rows_text": "min_samples must be no greater than the number of samples ({n_samples}). Got {repr}",
-          "note": "FILE FIX optics_size (words3 1, size_text, fraction_text): an int >= 2 is (0, value, 0) in words 1 .. 3, a float in (0, 1] (1, 0, value); an int above the rows is rows_text.",
+          "rows_text": "min_samples must be no greater than the number of samples ({n_samples}) and >= 2, got {str}",
+          "note": "words 1 .. 3 are the member's (mode, value, is_float) (x_cluster/xcluster_member.mojo `_optics_size`): an int is (0, value, 0), a float (1, value, 1); a float above 1 is a count there (an integral float in [2, n], else the count words), as origin/main's `_optics_size` (bindings/cluster_fit_public_native_unpack.mojo:250-266). parity-main G12: the float form wrote (1, 0, value), so the member read a fraction of 0 (min_samples 2 for every float); the int texts are origin/main's :261 words.",
           "kind_texts": ["", "", "min_samples must be an int >= 2 or a float in (0, 1]", "min_samples must be an int >= 2 or a float in (0, 1]", "min_samples must be an int >= 2 or a float in (0, 1]"],
           "stage": "fit_xy",
           "value": "int|float",
@@ -563,11 +563,11 @@
           "default": null,
           "forms": [
             {"accept": "none", "words": {"4": -1.0, "5": 0.0, "6": 0.0}},
-            {"accept": "int", "min": {"value": 2, "inclusive": true, "text": "min_cluster_size must be an int >= 2 or a float in (0, 1]"}, "words": {"4": 0, "5": "value", "6": 0}},
-            {"accept": "float", "min": {"value": 0, "inclusive": false, "text": "min_cluster_size must be in (0, 1], got {str}"}, "max": {"value": 1, "inclusive": true, "text": "min_cluster_size must be in (0, 1], got {str}"}, "nan_refused": true, "words": {"4": 1, "5": 0, "6": "value"}}
+            {"accept": "int", "min": {"value": 2, "inclusive": true, "text": "min_cluster_size must be no greater than the number of samples ({n_samples}) and >= 2, got {str}"}, "words": {"4": 0, "5": "value", "6": 0}},
+            {"accept": "float", "min": {"value": 0, "inclusive": false, "text": "min_cluster_size must be in (0, 1], got {str}"}, "nan_refused": true, "words": {"4": 1, "5": "value", "6": 1}}
           ],
-          "rows_text": "min_cluster_size must be no greater than the number of samples ({n_samples}). Got {repr}",
-          "note": "FILE FIX optics_size (words3 4, none_words3 (-1, 0, 0)): as min_samples, in words 4 .. 6.",
+          "rows_text": "min_cluster_size must be no greater than the number of samples ({n_samples}) and >= 2, got {str}",
+          "note": "as min_samples, in words 4 .. 6 (None (-1, 0, 0)). parity-main G12: the float form wrote (1, 0, value) (a fraction of 0 at the member).",
           "kind_texts": ["", "", "min_cluster_size must be an int >= 2 or a float in (0, 1]", "min_cluster_size must be an int >= 2 or a float in (0, 1]", ""],
           "stage": "fit_xy",
           "value": "int|float|None",
