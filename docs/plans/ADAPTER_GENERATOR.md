@@ -19,8 +19,11 @@ manifest gives.
    - each attribute plan: its marks (list, state, self, text, ragged, dict keys, compose) and `answer`, the presented
      form when it is not a plain read.
    - `functions` (`public_arrays`, `public_params`, `positional`, `signature_positional`, `rank_code` per array,
-     `filled`), `constants` (`full` name), `words` (the core's words, versions, list words), `verify` (the verify
-     tables, or None), and the conformance data as given.
+     `filled_all`, `follows`, adapters4's `by_key_outputs` / `item_list_outputs`), `constants` (`full` name), `words`
+     (the core's words, versions, list words), `verify` (the verify tables, or None), and the conformance data as given.
+   - adapters4's forms: an output's `fields_by_key` (one RESULT field per key: a map in every language), an array's
+     `held_by` (another object's held arrays first in the block), a method's `output_dtype_from_block` (a typed
+     language returns its dynamic array), `rich_positional_order` / `rich_unused`, `keyword_input_types`.
    Every plan key is always present, so a renderer indexes a plan without defaults of its own. A plan entry is the
    manifest entry's keys as stated with the plan's keys over them (one overlay rule, `plan._over`): facts no rule
    decides (a method's `python_tuple_keyword`, an estimator's `named_ctors`) pass through; where the plan decides a
@@ -51,30 +54,34 @@ Tables today:
 
 | language | data | differs from OFFER_RULES |
 |---|---|---|
-| MATLAB | `matlab_template.MATLAB_RULES` | `x_commas` (1, 2) and its words; `input_word`; `check_is_function`, `admit_kinds` False; `fitless` None |
-| Julia | `julia_template.JULIA_RULES`, `JULIA_BUFFER_RULES`, `KEYWORD_ARRAY_DTYPES`, `julia_method_reason` | `fitless` "rich"; its fit and methods by its own runtime rule (a reading of the method plan; the buffer runtime's words through `plan.buffer_method_reason`); keyword arrays sent as F32/F64/I32/I64 |
-| Mojo | `mojo_template` (OFFER_RULES through `plan.offered_plans`) | none in the offer; `Member.call_named` serves some methods the shared rule leaves (its own reason function over method plans) |
+| MATLAB | `matlab_template.MATLAB_RULES` | `input_word` only (adapters4: its rank-3 X, admit, check and fitless rules are the shared ones now) |
+| Julia | `julia_template.JULIA_RULES`, `JULIA_BUFFER_RULES`, `julia_method_reason` | none in the shared keys; its fit and methods by its own runtime rule (a reading of the method plan; the buffer runtime's words through `plan.buffer_method_reason`) |
+| Mojo | `mojo_template.MOJO_RULES` (through `plan.offered_plans`) | `x_commas` (1,): its generated methods take X as a rows x cols list (a rank-3 X has no argument there yet); `Member.call_named` serves some methods the shared rule leaves (its own reason function over method plans) |
 | R | `r_template.R_PERSISTENT_RULES` | the persistent runtime's inputs and words, through `plan.buffer_method_reason` |
 | Go, C++, Rust | OFFER_RULES through `plan.method_left_reason` / `estimator_left_reason` (Go's selection is `go_offered`) | the same rule, plus each runtime's own reading of the forms it serves (admit, RESULT) over method plans; language idiom only otherwise |
 | Python | `python_method_reason`, `python_estimator_reason` (readings of method / estimator plans) | its fit may take no X; every call form served; `python_positional`, flags and ragged forms read from the method plan |
 
-## Differences between adapters (found converting MATLAB and Julia; left as they are, as per-language data)
+## Differences between adapters (found converting MATLAB and Julia; CLOSED by lane adapters4, 2026-12-08)
 
-1. A class with no fit of its own: offer.py's reading offers predict-only classes, named constructors' classes and admit
-   families; Julia offers the same with any rich method; MATLAB offers none of them (they are "no fit method" there).
-2. The rich block's positional order: MATLAB takes positional + Python's positional keywords without the variadic arrays
-   (`positional_order`); Julia takes positional without the unused names, then the non-variadic arrays
-   (`block_positional_order`).
-3. Input aliases: MATLAB passes every alias of an input (`input_aliases`); Julia only an input's single alias
-   (`input_names_items`).
-4. A fit's keyword arrays: MATLAB's block states no dtype (read as F32); Julia's states F32/F64/I32/I64.
-5. A function's out= value and C-only parts: MATLAB drops both (`public_params`, `public_arrays`, `filled`); Julia
-   keeps out= as a keyword written in place and fills from every array and value (`filled_all`).
-6. Methods: MATLAB passes a rank-3 X, judges an admit method by its inputs, and offers an estimator's `check` as a
-   method; offer.py's reading passes a matrix X only, judges admit methods by output kinds, and leaves `check` to the
-   top-level check function.
-7. Keyword input value words: MATLAB's `classes` is "array|list", Julia's "integers|array"; MATLAB adds a keyword
-   input unless a param has its name, Julia unless a param of a special value type has it.
+1. A class with no fit of its own: CLOSED. One rule (`OFFER_RULES["fitless"]` "rich", and offer's `estimator_reason`):
+   predict-only, a named constructor's class, or a family with a method of the rich form. (Before: offer.py's reading
+   took admit families only, Julia / R / Lean the rich ones, MATLAB none.)
+2. The rich block's positional order: CLOSED. `rich_positional_order` (an admit method's `admit_order`, any other's
+   `positional_order`: Python's positions) with `rich_unused` (an unused name keeps its slot, a value given there is
+   dropped by the runtime) in Julia, R and MATLAB. (Before: Julia / R left unused names out, shifting later slots, and
+   added trailing arrays.)
+3. Input aliases: CLOSED. Every alias of an input (`input_aliases`) in MATLAB, Julia and R.
+4. A fit's keyword arrays: CLOSED. `plan.KEYWORD_ARRAY_DTYPES` (the four core reals, passed as given; the core casts
+   once) in MATLAB, Julia and R.
+5. A function's out= value and C-only parts: CLOSED. One filled reading (`filled_all`; the public-only `filled` is
+   deleted: they never differed). out= stays out of MATLAB as a LANGUAGE LIMIT: a MATLAB array is a value, no function
+   writes into the caller's array, so the output is returned.
+6. Methods: CLOSED. A rank-3 X is the shared rule (Go, C++, Rust, Julia, R, MATLAB, Python pass MOJOLEARN_X_STEPS);
+   MATLAB judges admit methods by output kinds and reaches `check` through the top-level check function as every
+   language but Python's runtime method. Mojo keeps a matrix X (`MOJO_RULES`): its generated methods take X as a rows x
+   cols list; a rank-3 X goes through `Member.call` with `MemberMatrix.steps` (owed: a `steps` argument).
+7. Keyword input value words: CLOSED. `plan.KEYWORD_INPUT_WORDS` / `keyword_input_types` (classes "integers|array"),
+   a keyword input added unless a param has its name, in MATLAB, R and Julia.
 
 ## Adding a language
 

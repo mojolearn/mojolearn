@@ -300,7 +300,7 @@ func (o Outputs) State(name string) (Estimator, error) {
 	return typed(sm), nil
 }
 
-// ---- lane adapt2 (2026-12-07): the second wave's forms (tools/ops/adapter_templates/offer.py names each) ----------
+// ---- lane adapt2 (2026-12-07): the second wave's forms (tools/ops/adapter_templates/plan.py names each) ----------
 
 // (ABI 14, lane adapters2: bindHeld, the second call that bound the kept arrays, is gone: they are the construction's
 // array block, newModelBlock; the model keeps them in m.held.)

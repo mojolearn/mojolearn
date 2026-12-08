@@ -47,7 +47,7 @@ capital first), a macro of the standard headers or of the C API (MOJOLEARN_*), o
 a class: its methods, its attribute accessors and the runtime Model's members; in a
 namespace: its classes, functions, `<function>_params` structs, constants and sub-namespaces, and the runtime's names).
 
-WHAT IS OFFERED: what tools/ops/adapter_templates/offer.py offers (the same set as every language), PLUS what the C++
+WHAT IS OFFERED: what tools/ops/adapter_templates/plan.py offers (the same set as every language), PLUS what the C++
 runtime passes since ABI 10 (lane A3-CPP, `cpp_method_reason` / `cpp_estimator_reason`: methods whose outputs are a
 RESULT, read by name as mojolearn::Outputs (a splitter's split, radius_neighbors, get_n_splits, a RESULT fit); two array
 outputs sized by the core (kneighbors, PLS transform); methods and fits without X (a tree's get_depth, a label

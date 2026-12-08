@@ -470,7 +470,7 @@ def header_lines(left, prefix):
     """The generated file's header list of what is not offered, one line each, behind `prefix` (the comment mark)."""
     if not left:
         return []
-    lines = ["%s NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):" % prefix]
+    lines = ["%s NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):" % prefix]
     for est, method, reason in left:
         lines.append("%s   %s%s: %s" % (prefix, est, "." + method if method else "", reason.replace("\n", " ")))
     return lines

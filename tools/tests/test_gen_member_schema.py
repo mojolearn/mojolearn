@@ -23,7 +23,9 @@ _spec = importlib.util.spec_from_file_location("gen_member_schema", OPS / "gen_m
 gen = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gen)
 
-from adapter_templates import mojo_template, offer, r_template  # noqa: E402
+# (adapters4: offer.py's shim is deleted; its rules are plan.py's, read here under the old module name)
+from adapter_templates import mojo_template, r_template  # noqa: E402
+from adapter_templates import plan as offer  # noqa: E402
 
 NONE5 = ["", "", "", "", ""]
 

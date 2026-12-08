@@ -14,7 +14,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
 
-from adapter_templates import offer, plan  # noqa: E402
+from adapter_templates import plan  # noqa: E402
+
+# (adapters4: offer.py's shim is deleted; offer's reading is plan.method_reason / plan.estimator_reason)
+offer = plan
 
 
 def fit():

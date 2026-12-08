@@ -20,7 +20,7 @@ template knows is R's IDIOM only (the tables below): how a class name becomes an
 compatibility aliases the package had before the wrappers were generated (`kmeans_fit`, `random_forest`), and the
 accessor names R users expect (`centers()` as stats::kmeans, `coef()` as stats::lm).
 
-Lane SCHEMA-GEN (spec 3.2 step 5): only what tools/ops/adapter_templates/offer.py offers (less a non-fit method
+Lane SCHEMA-GEN (spec 3.2 step 5): only what tools/ops/adapter_templates/plan.py offers (less a non-fit method
 returning the model: `r_offered`), each left-out item listed in the generated file's header; a generic per offered
 method name the runtime has none for (R_METHOD_NAMES where base R owns the name); a required parameter (C7) has no
 default; "default_number" defaults as Inf / -Inf / NaN; the conformance helper names each case's fixture and lists

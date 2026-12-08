@@ -4230,7 +4230,7 @@ pub(crate) enum DigestParts<'a> {
     Parts { structure: String, items: Vec<ArrayRef<'a>> },
 }
 
-/// THE ONE ENCODER of this adapter (tools/ops/adapter_templates/offer.py DIGEST_STRUCTURE): one node per value, depth
+/// THE ONE ENCODER of this adapter (tools/ops/adapter_templates/plan.py DIGEST_STRUCTURE): one node per value, depth
 /// first; the value's structure only, nothing computed.
 pub(crate) fn digest_parts<'a>(value: &DigestValue<'a>) -> DigestParts<'a> {
     if let DigestValue::Array(a) = value {

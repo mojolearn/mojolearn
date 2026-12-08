@@ -20,7 +20,7 @@ mapped through classes_); every output is sized by the core (Member.outputs: a q
 asked of the unfitted state), so no width is guessed and no fit output is left out for its shape; the function
 conformance cases are replayed from Mojo (mojo_api/function_conformance_generated.mojo over mojo_api/functions.mojo).
 
-Lane SCHEMA-GEN (spec 3.2 step 5): only the estimators and methods tools/ops/adapter_templates/offer.py offers, less
+Lane SCHEMA-GEN (spec 3.2 step 5): only the estimators and methods tools/ops/adapter_templates/plan.py offers, less
 what Mojo has no form for (`mojo_reason`, `method_left`), each left-out item listed in the generated file's header;
 ARRAY / DICT / LIST parameters (the ARRAY note at VALUE_TYPES); QUERY methods through `Member.call` (C24); a required parameter
 (C7) has no default.

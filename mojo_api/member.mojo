@@ -1223,7 +1223,7 @@ struct Member(Movable):
                 made.append(Int(pairs[2 * k]))
         return NamedOutputs(call.value, kept^)
 
-    # ---- lane adapt2 (2026-12-07): the second wave's forms (tools/ops/adapter_templates/offer.py names each) ----------
+    # ---- lane adapt2 (2026-12-07): the second wave's forms (tools/ops/adapter_templates/plan.py names each) ----------
 
     def construct_block(mut self, var arrays: List[MemberMatrix], array_keys: List[String], keep: Bool) raises:
         """adapters3 (NOT_IN_CORE row 28, the in-process one-call construction): the construction's ARRAY BLOCK handed
