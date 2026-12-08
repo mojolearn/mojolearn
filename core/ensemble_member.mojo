@@ -257,6 +257,8 @@ from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_GP, MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES,
     MEMBER_FAMILY_XNEIGHBORS,
 )
+from core.member_families import MEMBER_FAMILY_GBDT  # old-python-core r2 F13: RFE's y words per base
+from core.member_abi import MEMBER_IGNORES_Y
 from core.member_notices import member_notices_take
 from core.host_finite_scan import host_all_finite_f32
 from core.member_unit_classes import member_unit_recode_rows
@@ -6197,10 +6199,42 @@ def _rfe_check(slot: _SlotPtr, call: _CallPtr) raises:
                        slot[].words[META_RFE_STEP_VALUE], Int(slot[].words[META_RFE_STEP_COUNT]))
     if slot[].rfe_door_at == META_RFE_DOOR_STEP:
         raise Error(slot[].rfe_door.copy())
+    if (slot[].kind != META_RFE_CLASSIFIER and len(slot[].base_plans) > 0 and len(slot[].base_masks) > 0
+            and call[].y.dense_host(MEMBER_F32)):
+        _rfe_y_finite(slot, call)
     if call[].weights.given() and (_rfe_mask(slot) & MEMBER_CAN_SAMPLE_WEIGHT) == 0:
         if slot[].rfe_weights.byte_length() > 0:
             raise Error(slot[].rfe_weights.copy())
         raise Error("TypeError: an RFE member's estimator fits no sample weights")
+
+
+comptime _RFE_GBDT_KIND_REGRESSOR_ADAPTER = 2  # GradientBoostingRegressor (core/schema/gbdt.json kind 2)
+
+
+def _rfe_y_finite(slot: _SlotPtr, call: _CallPtr) raises:
+    """A regressor RFE's numeric y, finite, in the old door's words per base (bindings/prep_select_native_door.mojo
+    `_rfe_member` :298-338, `_rfe_unread_y` :405-414): a base that reads no target -> "Input y contains NaN." /
+    "... infinity ..."; GradientBoostingRegressor -> "Input y contains NaN or infinity (GradientBoostingRegressor)."
+    (:322); another GBDT kind -> "... (GradientBoosting)." (:333); a tree / forest / extra-trees base has no finite
+    test (its criterion decides); any other regressor's own fit admits y (classical_check_y). ONE parallel host scan
+    per fit (host_all_finite_f32), only for the bases that test; the NaN-or-infinity walk runs on the refusal only."""
+    ref base = slot[].base_plans[0]
+    var ignores_y = (slot[].base_masks[0] & MEMBER_IGNORES_Y) != 0
+    var gbdt = base.family == MEMBER_FAMILY_GBDT
+    if not ignores_y and not gbdt:
+        return
+    var words = call[].y.rows * call[].y.cols
+    var values = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
+    if host_all_finite_f32(values, words):
+        return
+    if gbdt:
+        if base.kind == _RFE_GBDT_KIND_REGRESSOR_ADAPTER:
+            raise Error("ValueError: Input y contains NaN or infinity (GradientBoostingRegressor).")
+        raise Error("ValueError: Input y contains NaN or infinity (GradientBoosting).")
+    for i in range(words):  # small-loop(the refusal path only: is a non-finite word a NaN)
+        if values[i] != values[i]:
+            raise Error("ValueError: Input y contains NaN.")
+    raise Error("ValueError: Input y contains infinity or a value too large for dtype('float64').")
 
 
 def _fit_run(slot: _SlotPtr, call: _CallPtr) raises:
