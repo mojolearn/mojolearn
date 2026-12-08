@@ -156,7 +156,15 @@ static void smoke_mixed_precision(void) {
     for (int o = 0; o < 5; o++) {
         s = mp_model(&f);
         OK(mp_compile(f, s, every[o], "bfloat16", 1, 1024.0, 2.0, 0.5, 1));
-        OK(mp_fit(f, s));
+        if (o >= 1 && o != 3 && mp_fit(f, s) != 0) {
+            /* nadam, radam, adafactor: float64 step scalars on the device; an Apple GPU has none */
+            EXPECT_TEXT("NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars "
+                        "in float64 on the device, which this build's GPU path does not; choose another optimizer "
+                        "or grad_scaler=False");
+            mojolearn_member_free(f, s);
+            continue;
+        }
+        if (o == 0 || o == 3) OK(mp_fit(f, s));
         mp_expect_state(s, 32768.0, 1.0, 0.0, every[o]);
         mojolearn_member_free(f, s);
     }
