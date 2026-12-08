@@ -589,7 +589,7 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
     as VerifyCall lines; (lines, the index of the digested call or -1). `target` / `prefix` (lane wire5-gen,
     leftovers3 W-LO10): a function lane's "after" calls append to lane.after as after_k ("on" -1 is then the
     function's state output)."""
-    out, named, digest, tampered = [], {}, -1, False
+    out, named, digest, tampered, product = [], {}, -1, False, 0
     for k, call in enumerate(calls or []):
         var = "%s%d" % (prefix, k)
         w = "%s call %d" % (where, k)
@@ -649,9 +649,25 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
                 raise TableError("%s: two calls of the lane say \"tamper\": true" % w)
             tampered = True
             out.append("    %s.tamper = True" % var)
+        # lane coverage round 3 (parity-large-c WIRING W2): "also" {"$name": "made:<k>" | "field:<name>"}: extra
+        # products the call keeps after its own (core/verify_types.mojo VerifyCall.keep_picks; core/core_verify.mojo
+        # `_keep_picks`). Products are counted apart from calls: with no "also" anywhere, product == k, so every
+        # existing lane's lines are unchanged. "digest" stays the call's index.
+        also = call.get("also") or {}
+        if not isinstance(also, dict):
+            raise TableError("%s: also is {\"$name\": \"made:<k>\" | \"field:<name>\"}" % w)
+        for pick in also.values():
+            if not isinstance(pick, str) or not (
+                    (pick.startswith("made:") and pick[5:].isdigit()) or (pick.startswith("field:") and pick[6:])):
+                raise TableError("%s: an also pick is \"made:<k>\" or \"field:<name>\", got %r" % (w, pick))
+            out.append("    %s.keep_picks.append(String(%s))" % (var, mojo_string(pick)))
         out.append("    %s.append(%s^)" % (target, var))
         if call.get("as"):
-            named[call["as"].lstrip("$")] = k
+            named[call["as"].lstrip("$")] = product
+        product += 1
+        for name in also:
+            named[name.lstrip("$")] = product
+            product += 1
     return out, digest, named
 
 
