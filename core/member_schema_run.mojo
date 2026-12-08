@@ -582,6 +582,17 @@ def schema_attribute_items(plan: MemberPlan, record: MemberSchemaRecord, state: 
         return -1
     if record.name != e.name:
         raise Error("ValueError: mojolearn core: this state is a " + record.name + ", not a " + e.name)
+    if a.when_at >= 0:
+        # "when_word" on a LIST attribute (lane parity-main G04: QuadraticDiscriminantAnalysis covariance_, set by
+        # origin/main's door only with store_covariance): absent as in `schema_attribute_read`, once per read
+        var present = False
+        if a.when_at < len(record.words):
+            var word = Int(record.words[a.when_at])
+            for k in range(len(a.when_in)):  # small-loop(the values of one attribute's condition, once per read)
+                if a.when_in[k] == word:
+                    present = True
+        if not present:
+            raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "'")
     if a.list_count > 0:
         return a.list_count
     var scalars = MemberCall(plan.route, state)

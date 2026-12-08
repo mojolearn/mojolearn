@@ -689,6 +689,7 @@
           "name": "covariance_",
           "block": "FAMILY+8194",
           "list": {"count_at": 1, "step": 3},
+          "when_word": {"at": 5, "in": [1]},
           "shape": "[d,d]",
           "dtype": "F32",
           "note": "lane parity-main G04: a list of one array per class (origin/main bindings/prep_classify_native_door.mojo:1241-1245); item k is DA_LIST_BASE + 2 + 3 k, row k of DA_BLOCK_COV (each item empty when store_covariance is False). Was one [k,d,d] array.",
