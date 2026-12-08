@@ -182,7 +182,7 @@ from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from capi.capi_error import capi_error_set, capi_error_get
 # interface version 14 (lane wire5-core; docs/plans/WIRE_MOVE_CONTRACT.md): the move lanes' core entries
-from capi.capi_abi import CAPI_VALUE_TREE, CAPI_VALUE_STRIDED, CAPI_VALUE_FOLD_PAIRS
+from capi.capi_abi import CAPI_VALUE_TREE, CAPI_VALUE_STRIDED, CAPI_VALUE_FOLD_PAIRS, CAPI_VALUE_BASE1
 from core.member_abi import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_DATETIME_NS, MEMBER_I32, MEMBER_U8
 from core.member_labels import MEMBER_CLASSES_GIVEN
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_BLOCK
@@ -2414,6 +2414,12 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
         else:
             named.append(order[i].copy())  # D1: the i-th parameter in the schema's order (no text read)
         var kind = Int(kind_words[i])
+        # lane wiring-core (coordinator's rule: no adapter shifts an index): MOJOLEARN_VALUE_BASE1 or-ed into a
+        # FOLD_PAIRS kind says its rows count from 1 (Julia, R); the core takes 1 off each row once, below
+        var base1 = False
+        if (kind & CAPI_VALUE_BASE1) != 0 and (kind & ~CAPI_VALUE_BASE1) == CAPI_VALUE_FOLD_PAIRS:
+            base1 = True
+            kind = CAPI_VALUE_FOLD_PAIRS
         var lent = False
         if kind >= CAPI_VALUE_LENT and (kind & CAPI_VALUE_LENT) != 0:
             # ABI 11 (decision (q); lane LENT, core/member_lent.mojo): THE LENT FLAG. On a construction (`lends`: new /
@@ -2508,8 +2514,11 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                     + (String("NULL") if f_at == 0 else String("tuples[i]")) + " (1 .. 268435456 int64 words)")
             var f_src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=f_at)
             var f_words = List[Float64](capacity=f_count)
+            # (BASE1: the rows after the 1 + 2P count words are 1-based; the shift is applied here, once per row; a row
+            # below 1 becomes negative and the folds reader refuses it in its words)
+            var f_rows_at = 1 + 2 * Int(f_src[0]) if base1 else f_count
             for k in range(f_count):  # small-loop(the folds' words of one value, once per call)
-                f_words.append(Float64(Int(f_src[k])))
+                f_words.append(Float64(Int(f_src[k]) - (1 if k >= f_rows_at else 0)))
             var folds = SchemaValue(SCHEMA_VALUE_NUMBERS, f_words^, 0, List[String]())
             if folds_raw:
                 values.append(folds^)

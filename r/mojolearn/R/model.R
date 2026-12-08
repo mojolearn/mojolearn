@@ -220,7 +220,7 @@ centers <- function(model, ...) UseMethod("centers")
       # ABI 15 (lane wiring-core, as Python's `_fold_pairs_value`): EXPLICIT FOLDS, a list of (train, test) row
       # positions per fold, laid out as THE FOLDS WORDS (MOJOLEARN_VALUE_FOLD_PAIRS); the core makes its `_IterableCV`
       # splitter of them (freed with what keeps it)
-      kinds[i] <- .ml_kind("fold_pairs", 17L)
+      kinds[i] <- bitwOr(as.integer(.ml_kind("fold_pairs", 17L)), 512L)  # MOJOLEARN_VALUE_BASE1: R's rows from 1
       tuples[[i]] <- .ml_fold_words(key, v)
       integers[i] <- length(tuples[[i]])
       next
@@ -378,17 +378,14 @@ centers <- function(model, ...) UseMethod("centers")
              logical(1)))
 
 # THE FOLDS WORDS (layout only): P, the train counts, the test counts, every fold's train rows, every fold's test rows.
-# Rows are POSITIONS: from 1 in R, from 0 in the core (one subtraction per row at the boundary, as `.ml_values` does
-# for every position value). Whole doubles; the glue makes them int64 once.
+# Rows are R's 1-based positions AS GIVEN; the kind carries MOJOLEARN_VALUE_BASE1 and the core takes 1 off each once (no
+# adapter shifts an index). Whole doubles; the glue makes them int64 once.
 .ml_fold_words <- function(key, v) {
   trains <- lapply(v, function(p) as.double(p[[1L]]))
   tests <- lapply(v, function(p) as.double(p[[2L]]))
   rows <- c(unlist(trains, use.names = FALSE), unlist(tests, use.names = FALSE))
   if (anyNA(rows)) stop(sprintf("%s holds NA: give whole row numbers", key), call. = FALSE)
-  if (length(rows) > 0L && min(rows) < 1) {
-    stop(sprintf("%s: fold rows count from 1, got %s", key, format(min(rows))), call. = FALSE)
-  }
-  c(length(v), vapply(trains, length, numeric(1)), vapply(tests, length, numeric(1)), rows - 1)
+  c(length(v), vapply(trains, length, numeric(1)), vapply(tests, length, numeric(1)), rows)
 }
 
 # A NESTED VALUE as ONE TREE (ABI 14, capi/mojolearn_core.h MOJOLEARN_VALUE_TREE; lane adapters2): its nodes in

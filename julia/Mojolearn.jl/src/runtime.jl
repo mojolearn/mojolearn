@@ -89,6 +89,8 @@ const _TREE_DICT = Int64(22)
 const _TREE_ARRAY = Int64(23)
 # ABI 15 (capi/mojolearn_core.h MOJOLEARN_VALUE_FOLD_PAIRS): explicit folds, a cv given as (train, test) index pairs
 const _VALUE_FOLD_PAIRS = Int64(17)
+# (MOJOLEARN_VALUE_BASE1: or-ed into FOLD_PAIRS, the rows count from 1; the core shifts them once)
+const _VALUE_BASE1 = Int64(512)
 # ABI 11 value kinds (capi/mojolearn_core.h MOJOLEARN_VALUE_DATETIMES / _CALLABLE): read here by their header words, so a
 # constants file generated before they were in the manifest still packs them
 const _VALUE_DATETIMES = Int64(13)
@@ -715,21 +717,19 @@ _is_fold_pairs(x) = (x isa AbstractVector || x isa Tuple) && !isempty(x) && !(el
                     all(_is_fold, x)
 
 # THE FOLDS WORDS (layout only): [P, n_train..., n_test..., every fold's train rows, every fold's test rows], int64.
-# Rows are POSITIONS: counted from 1 here, from 0 by the core (`_to0`'s rule, once per row at the boundary).
+# Rows are Julia's 1-based positions AS GIVEN, marked MOJOLEARN_VALUE_BASE1: the core takes 1 off each once (no adapter
+# shifts an index).
 function _fold_pairs!(v::_Named, key::String, pairs)
     trains = [first(p) for p in pairs]
     tests = [last(p) for p in pairs]
     words = Int64[length(pairs)]
     append!(words, Int64[length(t) for t in trains])
     append!(words, Int64[length(t) for t in tests])
-    for side in (trains, tests), t in side  # driver-loop: over the folds' sides (the rows are copied once)
-        for r in t
-            r < 1 && throw(ArgumentError("$key: fold rows count from 1, got $r"))
-            push!(words, Int64(r) - 1)
-        end
+    for side in (trains, tests), t in side  # driver-loop: over the folds' sides (the rows are laid out once)
+        append!(words, t)
     end
     push!(v.keep, words)
-    _push!(v, key, _VALUE_FOLD_PAIRS; integer = Int64(length(words)), tuple = words)
+    _push!(v, key, _VALUE_FOLD_PAIRS | _VALUE_BASE1; integer = Int64(length(words)), tuple = words)
     return v
 end
 

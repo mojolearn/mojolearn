@@ -923,17 +923,16 @@ end
     end
 end
 
-@testset "explicit folds: (train, test) pairs travel as THE FOLDS WORDS, rows from 1 in Julia, from 0 in the core" begin
+@testset "explicit folds: (train, test) pairs travel as THE FOLDS WORDS, rows as given, marked BASE1" begin
     v = Mojolearn._Named()
     folds = [([1, 2, 3], [4]), ([2, 3, 4], [1])]
     @test Mojolearn._is_fold_pairs(folds)
     @test !Mojolearn._is_fold_pairs([[1, 2], [3, 4]])          # a list of index lists is not a list of folds
     @test !Mojolearn._is_fold_pairs([(1.0, 2.0)])
     Mojolearn._pack!(v, "cv", folds, "")
-    @test v.kinds[end] == Mojolearn._VALUE_FOLD_PAIRS
-    @test v.tuples[end] == Int64[2, 3, 3, 1, 1, 0, 1, 2, 1, 2, 3, 3, 0]
+    @test v.kinds[end] == Mojolearn._VALUE_FOLD_PAIRS | Mojolearn._VALUE_BASE1
+    @test v.tuples[end] == Int64[2, 3, 3, 1, 1, 1, 2, 3, 2, 3, 4, 4, 1]   # (no shift here: the core's)
     @test v.integers[end] == 13
-    @test_throws ArgumentError Mojolearn._pack!(Mojolearn._Named(), "cv", [([0, 1], [2])], "")
 end
 
 @testset "a described float32 array of a construction is lent and pinned with its descriptor" begin

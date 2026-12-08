@@ -876,6 +876,9 @@ typedef struct mojolearn_strided {
  * otherwise, and at once on a refusal), or takes them as `_IterableCV`'s own cv. Travels through the calls that take
  * `handles`. An adapter only lays the pairs out. */
 #define MOJOLEARN_VALUE_FOLD_PAIRS 17
+/* ABI 15 (lane wiring-core): or-ed into a FOLD_PAIRS kind: its rows count from 1 (a 1-based language: Julia, R); the
+ * core takes 1 off each row once, at admission. No adapter shifts an index. */
+#define MOJOLEARN_VALUE_BASE1 512
 #define MOJOLEARN_TREE_LIST 20
 #define MOJOLEARN_TREE_TUPLE 21
 #define MOJOLEARN_TREE_DICT 22
