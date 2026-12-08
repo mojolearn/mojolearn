@@ -4509,6 +4509,7 @@ class _Function:
         self.id = -1
         self.out_names = ()
         self.out_kinds = ()
+        self.plain = ()
         self.lock = _FUNCTION_LOCK
         self.refused = "RuntimeError: mojolearn_capi: the package is not loaded"
 
@@ -4536,6 +4537,10 @@ class _Function:
             names.append(buf.raw[:length.value].decode("utf-8"))
             kinds.append(kind.value)
         self.id, self.out_names, self.out_kinds = fid.value, tuple(names), tuple(kinds)
+        # lane adapters-cost: whether each output is a plain array the core writes into a dst (no JSON, list, sparse,
+        # state or by-key form), decided once here (was five set lookups per output on every call)
+        self.plain = tuple(n not in self.json_outputs and n not in self.list_outputs and n not in self.sparse_outputs
+                           and n not in self.states and n not in self.by_key for n in names)
         if self.result_object and names:
             # the Python function returns one result object: its outputs as attributes (made once here)
             self.result_type = collections.namedtuple(re.sub(r"\W", "_", self.path) + "_result", names, rename=True)
@@ -4720,10 +4725,8 @@ def _function_call(f, arrays, values, outs=()):
                 d_ranks[k] = r
                 d_dtypes[k] = code
                 d_shapes[k] = ctypes.addressof(shape_arr)
-            elif f.out_kinds[k] == OUTPUT_KIND_ARRAY and s_dtypes[k] in _DST_CODES and all(e >= 0 for e in ext) \
-                    and f.out_names[k] not in f.json_outputs and f.out_names[k] not in f.list_outputs \
-                    and f.out_names[k] not in f.sparse_outputs and f.out_names[k] not in f.states \
-                    and f.out_names[k] not in f.by_key:
+            elif f.out_kinds[k] == OUTPUT_KIND_ARRAY and f.plain[k] and s_dtypes[k] in _DST_CODES \
+                    and all(e >= 0 for e in ext):
                 # ABI 11: a complex / U8 / U32 / I8 / BF16 output too, in its own dtype (BF16 as its raw words)
                 code = s_dtypes[k]
                 follow = f.follows.get(f.out_names[k])
