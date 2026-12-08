@@ -2473,14 +2473,6 @@ impl Estimator {
 
     fn load_named(name: Key, bytes: &[u8], device: Option<Device>) -> Result<Estimator> {
         ensure_loaded()?;
-        let mut expected = 0i64;
-        // SAFETY: a NUL-terminated name; three live out-pointers (NULL RULES: "name, family, kind, n_params may NOT be
-        // NULL"); a schema read, no lock.
-        let rc = ffi(None, || {
-            let (mut kind, mut n) = (0i64, 0i64);
-            unsafe { sys::mojolearn_estimator_describe(name.as_ptr(), &mut expected, &mut kind, &mut n) }
-        });
-        check("estimator_describe", rc)?;
         let device = match device {
             None => sys::MOJOLEARN_DEVICE_DEFAULT,
             Some(Device::Cpu) => sys::MOJOLEARN_DEVICE_CPU,
@@ -2492,26 +2484,14 @@ impl Estimator {
         // MOJOLEARN_GIL_FREE takes the process-wide lock")
         let rc = ffi(kind_lock(false), || {
             // SAFETY: `length` readable bytes, borrowed for the call ("bytes NULL only with length 0": a slice's
-            // pointer is never NULL); family and state live locals ("may NOT be NULL").
-            unsafe { sys::mojolearn_model_load(bytes.as_ptr().cast::<c_void>(), length, device, &mut family, &mut state) }
+            // pointer is never NULL); the expected class a NUL-terminated name; family and state live locals.
+            // ABI 14 (core-state row 21): the core refuses a file of another class in its words.
+            unsafe {
+                sys::mojolearn_model_load_as(bytes.as_ptr().cast::<c_void>(), length, device, name.as_ptr(), &mut family, &mut state)
+            }
         });
         check("model_load", rc)?;
         let mut est = Estimator::adopt(name, family, state, Params::new(), false)?; // owns the state from here
-        if family != expected {
-            return Err(Error::adapter(
-                "TypeError",
-                format!("the model file holds a state of family {family}, and {} is of family {expected}", est.name()),
-            ));
-        }
-        // ABI 11: the file's class as the core keeps it (mojolearn_estimator_class): a file of another class than the
-        // one asked for is refused in words (its state freed: `est` drops)
-        let class = est.state_class()?;
-        if class.as_c_str() != est.name.as_ref() {
-            return Err(Error::adapter(
-                "TypeError",
-                format!("the model file holds a {} model, not a {}", class.to_string_lossy(), est.name()),
-            ));
-        }
         est.labels = est.labels_kept()?;
         Ok(est)
     }
@@ -3887,188 +3867,72 @@ impl Estimator {
 
     // ---- save and restore ----------------------------------------------------------------------------------------
 
-    /// The fitted state as plain data: every fitted block of the core's state (mojolearn_member_export by index), the
-    /// values the estimator was made with and, for a fit on labels, its `classes_` as stored (numbers, or the TEXT
-    /// bytes of a fit on text labels: a fitted classifier keeps its classes beside its blocks, header
-    /// mojolearn_member_labels_restore). [`Estimator::restore_state`] makes a fitted estimator from it again;
-    /// [`SavedState::to_bytes`] writes it for another process. Refused for an unfitted state, in the member's words.
-    ///
-    /// Which form to use: [`Estimator::save`] (the core's MODEL FILE, one format for every language, read by the
-    /// Python package too) wherever the estimator's class has a model format; this BLOCK form is the header's
-    /// SAVE / RESTORE recipe (mojolearn_member_export / _import / _labels_restore) for a class that has none (the core
-    /// serves model formats for a subset of the classes: naive Bayes, the MLPs, the discriminants and others have
-    /// none yet), and its bytes are this crate's only (Python does not read them). Both stay until the core gives every
-    /// class a model format (or the manifest says per class which has one, so one `save` can choose): audit-a3-rust.
+    /// The state as the core's ONE blob (ABI 14, core-state row 15: mojolearn_state_save; fitted or not, every
+    /// language's saved-state form), with the label form this estimator answers in. [`Estimator::restore_state`]
+    /// brings it back; [`SavedState::to_bytes`] carries it to another process. (Deleted: the export walk, the labels
+    /// read and this crate's own "MOJOLEARN-RS-STATE-1" format.)
     pub fn save_state(&self) -> Result<SavedState> {
-        if !self.params_known {
-            return Err(Error::adapter(
-                "ValueError",
-                format!(
-                    "{}: this state was made by the core from a model file or an attribute, so its values are the \
-                     core's and a saved state could not make it again: save it with save() (the model file)",
-                    self.name()
-                ),
-            ));
-        }
         let (family, state) = (self.family, self.state);
-        let (mut features, mut outputs, mut classes) = (0i64, 0i64, 0i64);
+        let mut length = 0i64;
         let rc = self.locked(&[], || {
-            // SAFETY: a live handle; three live out-pointers (NULL RULES: "features, outputs, classes may NOT be NULL").
-            unsafe { sys::mojolearn_member_shape(family, state, &mut features, &mut outputs, &mut classes) }
+            // SAFETY: buf NULL sizes the blob (the two-call protocol of mojolearn_model_save); length a live local.
+            unsafe { sys::mojolearn_state_save(family, state, ptr::null_mut(), 0, &mut length) }
         });
-        check("member_shape", rc)?;
-        let mut blocks = Vec::new();
-        let (mut index, mut count) = (0i64, 1i64); // the block count comes back with block 0
-        while index < count {
-            let (mut rows, mut cols, mut dtype, mut name) = (0i64, 0i64, 0i64, 0i64);
-            let rc = self.locked(&[], || {
-                // SAFETY: dst NULL sizes block `index` ("Call with dst NULL to size"); rows, cols, dtype, name and
-                // count live locals (NULL RULES: "rows, cols, dtype may NOT be NULL; dst NULL sizes").
-                unsafe {
-                    sys::mojolearn_member_export(family, state, index, sys::MOJOLEARN_BLOCK_BY_INDEX, ptr::null_mut(), 0, &mut rows, &mut cols, &mut dtype, &mut name, &mut count)
-                }
-            });
-            check("member_export", rc)?;
-            if count == 0 {
-                break; // a state with no fitted block
-            }
-            let size = product(product(whole(rows, "a block's rows")?, whole(cols, "a block's columns")?)?, stored_size(dtype)?)?;
-            let mut bytes = zeroed::<u8>(size, "a fitted block")?;
-            if size > 0 {
-                let cap = word(size, "a block's bytes")?;
-                let dst = bytes.as_mut_ptr().cast::<c_void>();
-                let rc = self.locked(&[], || {
-                    // SAFETY: dst is `cap` writable bytes: rows x cols elements of the block's dtype ("dst_bytes >=
-                    // rows * cols * element size (else refused, nothing written)"); name and count NULL.
-                    unsafe {
-                        sys::mojolearn_member_export(family, state, index, sys::MOJOLEARN_BLOCK_BY_INDEX, dst, cap, &mut rows, &mut cols, &mut dtype, ptr::null_mut(), ptr::null_mut())
-                    }
-                });
-                check("member_export", rc)?;
-            }
-            blocks.push(SavedBlock { name, rows, cols, dtype, bytes });
-            index += 1;
-        }
-        let (form, labels) = match &self.labels {
-            LabelState::Unset => (None, None),
-            LabelState::Codes => (Some(LabelForm::Codes), None),
-            LabelState::Core | LabelState::Text(_) => {
-                // classes_ as stored: float64 / int64 words, or TEXT bytes (rows 1 x cols bytes); its count is the
-                // state's class count (member_shape)
-                let key = c"classes_";
-                let (rows, cols, dtype) = self.attr_size(key)?;
-                let size = product(product(rows, cols)?, stored_size(dtype)?)?;
-                let mut bytes = zeroed::<u8>(size, "classes_")?;
-                self.attr_copy(key, bytes.as_mut_ptr().cast::<c_void>(), size, 1, -1)?;
-                let form = if dtype == sys::MOJOLEARN_DTYPE_TEXT { LabelForm::Text } else { LabelForm::Core };
-                (Some(form), Some(SavedLabels { dtype, count: classes, bytes }))
-            }
+        check("state_save", rc)?;
+        let size = whole(length, "the state's bytes")?;
+        let mut blob = zeroed::<u8>(size.max(1), "a state blob")?;
+        let cap = word(size, "the state's bytes")?;
+        let dst = blob.as_mut_ptr().cast::<c_void>();
+        let rc = self.locked(&[], || {
+            // SAFETY: dst is `cap` writable bytes, the size the first call answered.
+            unsafe { sys::mojolearn_state_save(family, state, dst, cap, &mut length) }
+        });
+        check("state_save", rc)?;
+        blob.truncate(whole(length, "the state's bytes")?);
+        let form = match &self.labels {
+            LabelState::Unset => 0u8,
+            LabelState::Core => 1,
+            LabelState::Codes => 2,
+            LabelState::Text(_) => 3,
         };
-        Ok(SavedState {
-            estimator: self.name().to_owned(),
-            params: self.params.clone(),
-            abi: sys::MOJOLEARN_CORE_ABI_VERSION,
-            schema_hash: crate::estimators::SCHEMA_HASH,
-            classes,
-            blocks,
-            form,
-            labels,
-        })
+        Ok(SavedState { estimator: self.name().to_owned(), form, blob })
     }
 
-    /// A fitted estimator made again from a [`SavedState`]: made BY NAME from the saved values, every saved block
-    /// imported (the last completes it, MOJOLEARN_IMPORT_DONE), and a classifier's classes handed back
-    /// (mojolearn_member_labels_restore, TEXT included): it predicts, scores and digests as the saved one did.
+    /// The estimator a [`SavedState`] holds (mojolearn_state_load, the class expected: another class or another
+    /// library build is refused in the core's words): it predicts, scores and digests as the saved one did.
     pub fn restore_state(saved: &SavedState) -> Result<Estimator> {
-        if saved.abi != sys::MOJOLEARN_CORE_ABI_VERSION || saved.schema_hash != crate::estimators::SCHEMA_HASH {
-            return Err(Error::adapter(
-                "ValueError",
-                format!(
-                    "this state was saved with C API version {} and schema {}; this crate has version {} and schema {}",
-                    saved.abi,
-                    saved.schema_hash,
-                    sys::MOJOLEARN_CORE_ABI_VERSION,
-                    crate::estimators::SCHEMA_HASH
-                ),
-            ));
-        }
-        let mut est = Estimator::new(&saved.estimator, &saved.params)?;
-        let (family, state, lock) = (est.family, est.state, est.lock);
-        let last = saved.blocks.len();
-        for (i, b) in saved.blocks.iter().enumerate() {
-            let flags = if i + 1 == last { sys::MOJOLEARN_IMPORT_DONE } else { 0 };
-            let rc = ffi(lock, || {
-                // SAFETY: a live handle this call made; src is the block's rows x cols elements of its dtype, as
-                // exported, borrowed for the call ("COPIED in"); never NULL (a Vec's pointer), so "src NULL only with
-                // rows 0" holds.
-                unsafe {
-                    sys::mojolearn_member_import(family, state, b.name, flags, b.bytes.as_ptr().cast::<c_void>(), b.rows, b.cols, b.dtype, saved.classes)
-                }
-            });
-            check("member_import", rc)?;
-        }
-        if let Some(l) = &saved.labels {
-            let rc = ffi(lock, || {
-                // SAFETY: labels are `count` words of dtype (float64 / int64), or `count` NUL-ended UTF-8 values packed
-                // in one buffer (TEXT), as classes_ was read; never NULL (NULL RULES: "labels may NOT be NULL").
-                unsafe { sys::mojolearn_member_labels_restore(family, state, l.bytes.as_ptr().cast::<c_void>(), l.count, l.dtype) }
-            });
-            check("member_labels_restore", rc)?;
-        }
+        ensure_loaded()?;
+        let name = c_string(&saved.estimator, "an estimator name")?;
+        let (mut family, mut state) = (-1i64, 0i64);
+        let length = word(saved.blob.len(), "the state's bytes")?;
+        // the kind is not known before the load: the process lock (as a model load)
+        let rc = ffi(kind_lock(false), || {
+            // SAFETY: the blob borrowed for the call; the expected class a live C string; two live out-pointers.
+            unsafe {
+                sys::mojolearn_state_load(saved.blob.as_ptr().cast::<c_void>(), length, sys::MOJOLEARN_DEVICE_DEFAULT, name.as_ptr(), &mut family, &mut state)
+            }
+        });
+        check("state_load", rc)?;
+        let mut est = Estimator::adopt(Cow::Owned(name), family, state, Params::new(), false)?;
         est.labels = match saved.form {
-            None => LabelState::Unset,
-            Some(LabelForm::Core) => LabelState::Core,
-            Some(LabelForm::Codes) => LabelState::Codes,
-            Some(LabelForm::Text) => LabelState::Text(est.text_classes()?),
+            1 => LabelState::Core,
+            2 => LabelState::Codes,
+            3 => LabelState::Text(est.text_classes()?),
+            _ => LabelState::Unset,
         };
         Ok(est)
     }
 }
 
-/// The byte size of one element of a stored dtype (a block or an attribute as stored); a dtype the header does not
-/// name is refused, never guessed.
-fn stored_size(dtype: i64) -> Result<usize> {
-    match dtype {
-        sys::MOJOLEARN_DTYPE_F64 | sys::MOJOLEARN_DTYPE_I64 => Ok(8),
-        sys::MOJOLEARN_DTYPE_F32 | sys::MOJOLEARN_DTYPE_I32 => Ok(4),
-        sys::MOJOLEARN_DTYPE_F16 | sys::MOJOLEARN_DTYPE_BF16 => Ok(2),
-        sys::MOJOLEARN_DTYPE_U8 | sys::MOJOLEARN_DTYPE_TEXT => Ok(1),
-        other => Err(Error::adapter("RuntimeError", format!("mojolearn core answered a block of dtype {other}"))),
-    }
-}
-
-/// One fitted block as exported: its name to import it under, its shape and dtype, its bytes (this machine's order).
-#[derive(Clone, Debug, PartialEq)]
-struct SavedBlock {
-    name: i64,
-    rows: i64,
-    cols: i64,
-    dtype: i64,
-    bytes: Vec<u8>,
-}
-
-/// A classifier's classes as stored (float64 / int64 words, or TEXT bytes) and their count.
-#[derive(Clone, Debug, PartialEq)]
-struct SavedLabels {
-    dtype: i64,
-    count: i64,
-    bytes: Vec<u8>,
-}
-
-/// A fitted estimator's state as plain data ([`Estimator::save_state`]): its estimator name, the values it was made
-/// with, every fitted block's bytes and a classifier's classes. [`Estimator::restore_state`] brings it back;
-/// [`SavedState::to_bytes`] / [`SavedState::from_bytes`] carry it to another process. The bytes are in this machine's
-/// byte order (another order is refused); restore with a library of the same C API version and schema.
+/// An estimator's state as plain data ([`Estimator::save_state`]): its class name, the label form it answers in and
+/// the core's ONE state blob (ABI 14, core-state row 15). [`Estimator::restore_state`] brings it back;
+/// [`SavedState::to_bytes`] / [`SavedState::from_bytes`] carry it to another process (the blob is the core's format:
+/// the core refuses another class or another library build in its words).
 #[derive(Clone, Debug)]
 pub struct SavedState {
     estimator: String,
-    params: Params,
-    abi: i64,
-    schema_hash: i64,
-    classes: i64,
-    blocks: Vec<SavedBlock>,
-    form: Option<LabelForm>,
-    labels: Option<SavedLabels>,
+    form: u8,
+    blob: Vec<u8>,
 }
 
 impl SavedState {
@@ -4077,434 +3941,43 @@ impl SavedState {
         &self.estimator
     }
 
-    /// The number of fitted blocks.
-    pub fn blocks(&self) -> usize {
-        self.blocks.len()
+    /// The blob's byte count.
+    pub fn len(&self) -> usize {
+        self.blob.len()
     }
 
-    /// The C API version it was saved with.
-    pub fn abi(&self) -> i64 {
-        self.abi
+    /// Whether the blob is empty (never, for a saved state).
+    pub fn is_empty(&self) -> bool {
+        self.blob.is_empty()
     }
 
-    /// A fitted estimator again ([`Estimator::restore_state`]).
+    /// An estimator again ([`Estimator::restore_state`]).
     pub fn restore(&self) -> Result<Estimator> {
         Estimator::restore_state(self)
     }
 
-    /// The state as bytes (its own small format, this machine's byte order recorded). A nested estimator given as a
-    /// value is a handle of this process only and is refused here.
+    /// The state as bytes: the class name's length (u64, little-endian) and bytes, the label form byte, the blob.
     pub fn to_bytes(&self) -> Result<Vec<u8>> {
-        let mut w = Vec::new();
-        w.extend_from_slice(SAVED_MAGIC);
-        w.push(NATIVE_ORDER);
-        put_i64(&mut w, self.abi);
-        put_i64(&mut w, self.schema_hash);
-        put_bytes(&mut w, self.estimator.as_bytes());
-        put_len(&mut w, self.params.entries.len());
-        for (key, value) in &self.params.entries {
-            put_bytes(&mut w, key.to_bytes());
-            put_value(&mut w, value)?;
-        }
-        put_i64(&mut w, self.classes);
-        put_len(&mut w, self.blocks.len());
-        for b in &self.blocks {
-            for v in [b.name, b.rows, b.cols, b.dtype] {
-                put_i64(&mut w, v);
-            }
-            put_bytes(&mut w, &b.bytes);
-        }
-        w.push(match self.form {
-            None => 0,
-            Some(LabelForm::Core) => 1,
-            Some(LabelForm::Codes) => 2,
-            Some(LabelForm::Text) => 3,
-        });
-        match &self.labels {
-            None => w.push(0),
-            Some(l) => {
-                w.push(1);
-                put_i64(&mut w, l.dtype);
-                put_i64(&mut w, l.count);
-                put_bytes(&mut w, &l.bytes);
-            }
-        }
+        let mut w = Vec::with_capacity(9 + self.estimator.len() + self.blob.len());
+        w.extend_from_slice(&(self.estimator.len() as u64).to_le_bytes());
+        w.extend_from_slice(self.estimator.as_bytes());
+        w.push(self.form);
+        w.extend_from_slice(&self.blob);
         Ok(w)
     }
 
-    /// A state from [`SavedState::to_bytes`]'s bytes (refused in words when they are not such bytes, are cut short,
-    /// or were written on a machine of another byte order).
+    /// A state from [`SavedState::to_bytes`]'s bytes (cut bytes refused in words; the blob is checked by the core).
     pub fn from_bytes(bytes: &[u8]) -> Result<SavedState> {
-        let mut r = Reader { bytes, at: 0 };
-        if r.take(SAVED_MAGIC.len())? != SAVED_MAGIC {
-            return Err(saved_error("they are not a saved Mojolearn state"));
-        }
-        if r.byte()? != NATIVE_ORDER {
-            return Err(saved_error("they were written on a machine of another byte order"));
-        }
-        let abi = r.i64()?;
-        let schema_hash = r.i64()?;
-        let estimator = String::from_utf8(r.bytes()?.to_vec()).map_err(|_| saved_error("the estimator name is not UTF-8"))?;
-        let mut params = Params::new();
-        for _ in 0..r.len()? {
-            let key = CString::new(r.bytes()?.to_vec()).map_err(|_| saved_error("a parameter name holds a NUL byte"))?;
-            let value = r.value()?;
-            params.put(Cow::Owned(key), value);
-        }
-        let classes = r.i64()?;
-        let mut blocks = Vec::new();
-        for _ in 0..r.len()? {
-            let (name, rows, cols, dtype) = (r.i64()?, r.i64()?, r.i64()?, r.i64()?);
-            blocks.push(SavedBlock { name, rows, cols, dtype, bytes: r.bytes()?.to_vec() });
-        }
-        let form = match r.byte()? {
-            0 => None,
-            1 => Some(LabelForm::Core),
-            2 => Some(LabelForm::Codes),
-            3 => Some(LabelForm::Text),
-            _ => return Err(saved_error("the labels' form is unknown")),
-        };
-        let labels = match r.byte()? {
-            0 => None,
-            1 => {
-                let (dtype, count) = (r.i64()?, r.i64()?);
-                Some(SavedLabels { dtype, count, bytes: r.bytes()?.to_vec() })
-            }
-            _ => return Err(saved_error("the labels' mark is unknown")),
-        };
-        if r.at != bytes.len() {
-            return Err(saved_error("bytes follow the end of the state"));
-        }
-        Ok(SavedState { estimator, params, abi, schema_hash, classes, blocks, form, labels })
+        let cut = || Error::adapter("ValueError", "these bytes are no saved state: they end early");
+        let head: [u8; 8] = bytes.get(..8).ok_or_else(cut)?.try_into().map_err(|_| cut())?;
+        let n = usize::try_from(u64::from_le_bytes(head)).map_err(|_| cut())?;
+        let end = n.checked_add(8).filter(|&e| e < bytes.len()).ok_or_else(cut)?;
+        let estimator = String::from_utf8(bytes[8..end].to_vec())
+            .map_err(|_| Error::adapter("ValueError", "these bytes are no saved state: the class name is not UTF-8"))?;
+        Ok(SavedState { estimator, form: bytes[end], blob: bytes[end + 1..].to_vec() })
     }
 }
 
-/// The first bytes of [`SavedState::to_bytes`] (the format's name and version 1).
-const SAVED_MAGIC: &[u8] = b"MOJOLEARN-RS-STATE-1";
-/// This machine's byte order: the blocks' and labels' bytes are in it.
-const NATIVE_ORDER: u8 = if cfg!(target_endian = "little") { 1 } else { 2 };
-
-fn saved_error(why: &str) -> Error {
-    Error::adapter("ValueError", format!("these bytes are no saved state: {why}"))
-}
-
-fn put_i64(w: &mut Vec<u8>, v: i64) {
-    w.extend_from_slice(&v.to_le_bytes());
-}
-
-fn put_f64(w: &mut Vec<u8>, v: f64) {
-    w.extend_from_slice(&v.to_le_bytes());
-}
-
-fn put_len(w: &mut Vec<u8>, n: usize) {
-    // a length of this machine's memory fits u64
-    w.extend_from_slice(&(n as u64).to_le_bytes());
-}
-
-fn put_bytes(w: &mut Vec<u8>, b: &[u8]) {
-    put_len(w, b.len());
-    w.extend_from_slice(b);
-}
-
-fn put_f64s(w: &mut Vec<u8>, v: &[f64]) {
-    put_len(w, v.len());
-    for x in v {
-        put_f64(w, *x);
-    }
-}
-
-fn put_nested(w: &mut Vec<u8>, n: &Nested) -> Result<()> {
-    match n {
-        Nested::State(_) => Err(Error::adapter(
-            "ValueError",
-            "a saved state's values hold a nested estimator, whose handle lives in this process only: restore it in \
-             this process with Estimator::restore_state",
-        )),
-        Nested::Drop => {
-            w.push(1);
-            Ok(())
-        }
-        Nested::Passthrough => {
-            w.push(2);
-            Ok(())
-        }
-    }
-}
-
-/// One value: a tag byte, then its payload (little-endian numbers, length-prefixed texts and lists).
-fn put_value(w: &mut Vec<u8>, v: &Value) -> Result<()> {
-    match v {
-        Value::None => w.push(0),
-        Value::Int(i) => {
-            w.push(1);
-            put_i64(w, *i);
-        }
-        Value::Float(f) => {
-            w.push(2);
-            put_f64(w, *f);
-        }
-        Value::Bool(b) => {
-            w.push(3);
-            w.push(u8::from(*b));
-        }
-        Value::Text(s) => {
-            w.push(4);
-            put_bytes(w, s.as_bytes());
-        }
-        Value::Numbers(n) => {
-            w.push(5);
-            put_f64s(w, n);
-        }
-        Value::Array { data, cols } => {
-            w.push(6);
-            put_len(w, *cols);
-            put_f64s(w, data);
-        }
-        Value::Dict(Dict::Text(entries)) => {
-            w.push(7);
-            put_len(w, entries.len());
-            for (k, x) in entries {
-                put_bytes(w, k.as_bytes());
-                put_f64(w, *x);
-            }
-        }
-        Value::Dict(Dict::Numbers(entries)) => {
-            w.push(8);
-            put_len(w, entries.len());
-            for (k, x) in entries {
-                put_f64(w, *k);
-                put_f64(w, *x);
-            }
-        }
-        Value::Estimator(n) => {
-            w.push(9);
-            put_nested(w, n)?;
-        }
-        Value::EstimatorList { names, items } => {
-            w.push(10);
-            match names {
-                None => w.push(0),
-                Some(names) => {
-                    w.push(1);
-                    put_len(w, names.len());
-                    for n in names {
-                        put_bytes(w, n.as_bytes());
-                    }
-                }
-            }
-            put_len(w, items.len());
-            for n in items {
-                put_nested(w, n)?;
-            }
-        }
-        Value::Integers { data, cols } => {
-            w.push(11);
-            put_len(w, *cols);
-            put_len(w, data.len());
-            for v in data {
-                put_i64(w, *v);
-            }
-        }
-        Value::Texts(items) => {
-            w.push(12);
-            put_len(w, items.len());
-            for s in items {
-                put_bytes(w, s.as_bytes());
-            }
-        }
-        Value::DateTimes { ns, cols } => {
-            w.push(13);
-            put_len(w, *cols);
-            put_len(w, ns.len());
-            for v in ns {
-                put_i64(w, *v);
-            }
-        }
-        Value::Tensors(ids) => {
-            // (session tensor ids name a live session's tensors: kept as the numbers they are)
-            w.push(10);
-            put_len(w, ids.len());
-            for v in ids {
-                put_i64(w, *v);
-            }
-        }
-        Value::Bytes(items) => {
-            w.push(15);
-            put_len(w, items.len());
-            for b in items {
-                put_bytes(w, b);
-            }
-        }
-    }
-    Ok(())
-}
-
-/// Reads [`SavedState::to_bytes`]'s format; every length is checked against the bytes left before anything is
-/// allocated (cut or corrupt bytes are refused, never a panic or a huge allocation).
-struct Reader<'b> {
-    bytes: &'b [u8],
-    at: usize,
-}
-
-impl<'b> Reader<'b> {
-    fn take(&mut self, n: usize) -> Result<&'b [u8]> {
-        let end = self.at.checked_add(n).filter(|&e| e <= self.bytes.len()).ok_or_else(|| saved_error("they end early"))?;
-        let out = self.bytes.get(self.at..end).ok_or_else(|| saved_error("they end early"))?;
-        self.at = end;
-        Ok(out)
-    }
-
-    fn byte(&mut self) -> Result<u8> {
-        self.take(1)?.first().copied().ok_or_else(|| saved_error("they end early"))
-    }
-
-    fn word(&mut self) -> Result<[u8; 8]> {
-        self.take(8)?.try_into().map_err(|_| saved_error("they end early"))
-    }
-
-    fn i64(&mut self) -> Result<i64> {
-        Ok(i64::from_le_bytes(self.word()?))
-    }
-
-    fn f64(&mut self) -> Result<f64> {
-        Ok(f64::from_le_bytes(self.word()?))
-    }
-
-    /// A count of items each at least `min` bytes long: refused when the bytes left cannot hold them.
-    fn count(&mut self, min: usize) -> Result<usize> {
-        let n = usize::try_from(u64::from_le_bytes(self.word()?)).map_err(|_| saved_error("a length overflows"))?;
-        let need = n.checked_mul(min.max(1)).ok_or_else(|| saved_error("a length overflows"))?;
-        if need > self.bytes.len() - self.at {
-            return Err(saved_error("they end early"));
-        }
-        Ok(n)
-    }
-
-    fn len(&mut self) -> Result<usize> {
-        self.count(1)
-    }
-
-    fn bytes(&mut self) -> Result<&'b [u8]> {
-        let n = self.count(1)?;
-        self.take(n)
-    }
-
-    fn text(&mut self) -> Result<String> {
-        String::from_utf8(self.bytes()?.to_vec()).map_err(|_| saved_error("a text is not UTF-8"))
-    }
-
-    fn f64s(&mut self) -> Result<Vec<f64>> {
-        let n = self.count(8)?;
-        (0..n).map(|_| self.f64()).collect()
-    }
-
-    fn nested(&mut self) -> Result<Nested> {
-        match self.byte()? {
-            1 => Ok(Nested::Drop),
-            2 => Ok(Nested::Passthrough),
-            _ => Err(saved_error("a nested estimator's mark is unknown")),
-        }
-    }
-
-    fn value(&mut self) -> Result<Value> {
-        Ok(match self.byte()? {
-            0 => Value::None,
-            1 => Value::Int(self.i64()?),
-            2 => Value::Float(self.f64()?),
-            3 => Value::Bool(self.byte()? != 0),
-            4 => Value::Text(self.text()?),
-            5 => Value::Numbers(self.f64s()?),
-            6 => {
-                // a column count, not a count of the bytes that follow (a 0 x k array has k columns and no element):
-                // read as a plain word, never bounded by the bytes left
-                let cols = usize::try_from(u64::from_le_bytes(self.word()?)).map_err(|_| saved_error("a column count overflows"))?;
-                Value::Array { data: self.f64s()?, cols }
-            }
-            7 => {
-                let n = self.count(16)?;
-                let mut entries = Vec::with_capacity(n);
-                for _ in 0..n {
-                    let k = self.text()?;
-                    entries.push((k, self.f64()?));
-                }
-                Value::Dict(Dict::Text(entries))
-            }
-            8 => {
-                let n = self.count(16)?;
-                let mut entries = Vec::with_capacity(n);
-                for _ in 0..n {
-                    let k = self.f64()?;
-                    entries.push((k, self.f64()?));
-                }
-                Value::Dict(Dict::Numbers(entries))
-            }
-            9 => Value::Estimator(self.nested()?),
-            10 => {
-                let names = match self.byte()? {
-                    0 => None,
-                    1 => {
-                        let n = self.count(8)?;
-                        let mut names = Vec::with_capacity(n);
-                        for _ in 0..n {
-                            names.push(self.text()?);
-                        }
-                        Some(names)
-                    }
-                    _ => return Err(saved_error("a list's names mark is unknown")),
-                };
-                let n = self.count(1)?;
-                let mut items = Vec::with_capacity(n);
-                for _ in 0..n {
-                    items.push(self.nested()?);
-                }
-                Value::EstimatorList { names, items }
-            }
-            11 => {
-                let cols = usize::try_from(u64::from_le_bytes(self.word()?)).map_err(|_| saved_error("a column count overflows"))?;
-                let n = self.count(8)?;
-                let mut data = Vec::with_capacity(n);
-                for _ in 0..n {
-                    data.push(self.i64()?);
-                }
-                Value::Integers { data, cols }
-            }
-            12 => {
-                let n = self.count(8)?;
-                let mut items = Vec::with_capacity(n);
-                for _ in 0..n {
-                    items.push(self.text()?);
-                }
-                Value::Texts(items)
-            }
-            13 => {
-                let cols = usize::try_from(u64::from_le_bytes(self.word()?)).map_err(|_| saved_error("a column count overflows"))?;
-                let n = self.count(8)?;
-                let mut ns = Vec::with_capacity(n);
-                for _ in 0..n {
-                    ns.push(self.i64()?);
-                }
-                Value::DateTimes { ns, cols }
-            }
-            10 => {
-                let n = self.count(8)?;
-                let mut ids = Vec::with_capacity(n);
-                for _ in 0..n {
-                    ids.push(self.i64()?);
-                }
-                Value::Tensors(ids)
-            }
-            15 => {
-                let n = self.count(8)?;
-                let mut items = Vec::with_capacity(n);
-                for _ in 0..n {
-                    items.push(self.bytes()?.to_vec());
-                }
-                Value::Bytes(items)
-            }
-            _ => return Err(saved_error("a value's kind is unknown")),
-        })
-    }
-}
 
 /// The NUL-terminated text a call wrote into `buf`; a buffer with no NUL is refused, never read past.
 fn text_until_nul(buf: &[u8], call: &str) -> Result<String> {

@@ -129,7 +129,9 @@ RUNTIME_CALLS = ["mojolearn_core_abi_version", "mojolearn_core_schema_hash", "mo
                  # ABI 11 (lane W2-GEN T-CR; AUDIT-W2-GEN: a RESULT's warnings)
                  "mojolearn_estimator_class", "mojolearn_result_notice",
                  # ABI 12 (lane CORE-VERIFY): the verify inside the core (runtime.rs `verify_columns`)
-                 "mojolearn_verify_run", "mojolearn_verify_coverage"]
+                 "mojolearn_verify_run", "mojolearn_verify_coverage",
+                 # ABI 14 (lane wire5-gen, WIRE_MOVE_CONTRACT.md A1): the state blob and the class-checked load
+                 "mojolearn_state_save", "mojolearn_state_load", "mojolearn_model_load_as"]
 
 
 def rust_ident(name, where):
