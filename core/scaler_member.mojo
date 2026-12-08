@@ -584,8 +584,14 @@ def _standard_partial_fit(slot: _Slot, call: _Call, calls: ScalerTableCalls, d: 
     slot[].scalars[1] = Float64(merged.seen_kind)
     slot[].scalars[2] = (Float64(Int(merged.seen_integer)) if merged.seen_kind == SCALER_SEEN_INT
                          else (merged.seen_scalar if merged.seen_kind == SCALER_SEEN_FLOAT else 0.0))
-    slot[].seen = merged.seen_f32.copy() if merged.seen_kind == SCALER_SEEN_FLOAT_ROW else List[Float32]()
-    slot[].counts = merged.seen_i64.copy() if merged.seen_kind == SCALER_SEEN_INT_ROW else List[Int64]()
+    # the merged seen row moves into the state by swap (care-classical: was a .copy() of d words per partial_fit
+    # call, and `merged` is dropped just below)
+    slot[].seen = List[Float32]()
+    slot[].counts = List[Int64]()
+    if merged.seen_kind == SCALER_SEEN_FLOAT_ROW:
+        swap(slot[].seen, merged.seen_f32)
+    elif merged.seen_kind == SCALER_SEEN_INT_ROW:
+        swap(slot[].counts, merged.seen_i64)
     slot[].rows = List[Float32]()  # the derived transform rows of the old statistics
     slot[].rows_ready = 0
     _ = merged^
