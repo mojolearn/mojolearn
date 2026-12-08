@@ -1829,7 +1829,12 @@ def check_wave1_param(e, p, t, where, ctx):
         # array block after NEW (the param sent as None)
         target = next((m for m in e.get("methods", []) if isinstance(m, dict)
                        and m.get("name") == p["delivered_by"]), None)
-        if ctx["method"] or target is None or not target.get("named") or "dict" not in str(p.get("value", "")):
+        # genfix3: a C56 NAMED CONSTRUCTOR (LanguageModel constructs Sequential) makes a state of the class it
+        # constructs, so the delivering method is that class's (Sequential.load_registry): checked once every file is
+        # read (`check_estimator_refs`), never waved through
+        deferred = target is None and isinstance(e.get("constructs"), str)
+        if ctx["method"] or (target is None and not deferred) or (target is not None and not target.get("named")) \
+                or "dict" not in str(p.get("value", "")):
             problem(where, "delivered_by names a method of %s taking a named array block, on a constructor param whose "
                            "value includes dict" % e.get("name"))
     if "keep" in p and (p["keep"] is not False or "array" not in str(p.get("value", "")).split("|")):
@@ -1952,6 +1957,17 @@ def check_wave1_refs(estimators):
                     e["constructor"], e["name"][len(e["constructs"]) + 1:]))
             else:
                 e["_constructs_index"] = target["_index"]
+                # genfix3: a constructor param's "delivered_by" that names no method of the constructor itself names
+                # a method of the constructed class taking a named array block (`check_wave1_param` deferred it)
+                own = {m.get("name") for m in e.get("methods", []) if isinstance(m, dict)}
+                made = {m.get("name"): m for m in target.get("methods", []) if isinstance(m, dict)}
+                for p in e.get("params", []) if isinstance(e.get("params"), list) else []:
+                    if (isinstance(p, dict) and "delivered_by" in p
+                            and p.get("type") not in ("named_arrays", "held_arrays") and p["delivered_by"] not in own
+                            and not (made.get(p["delivered_by"]) or {}).get("named")):
+                        problem("%s param %s" % (where, p.get("name")),
+                                "delivered_by names a method of %s or of the class it constructs (%s) taking a named "
+                                "array block" % (e.get("name"), e["constructs"]))
         elif "constructor" in e:
             problem(where, "constructor goes with constructs (C56)")
         if "model_file" in e and not (isinstance(e["model_file"], str) and e["model_file"]):
