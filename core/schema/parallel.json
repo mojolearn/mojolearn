@@ -107,7 +107,7 @@
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
       ],
       "attributes": [
-        {"name": "last_shards_", "block": "FAMILY+3", "shape": "[m,5]", "dtype": "I64", "doc": "One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, device."}
+        {"name": "last_shards_", "block": "FAMILY+3", "shape": "[m,6]", "dtype": "I64", "doc": "One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device.", "note": "parity-main G02: reference bytes restored (origin/main's record word, bindings/parallel_shard_native_door.mojo:1133); the rows as origin/main's list of dicts is WIRING (parity-main-G02.md)"}
       ]
     },
     {

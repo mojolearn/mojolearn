@@ -53,8 +53,8 @@ radius_neighbors `indptr`, `indices` and `distances` (CSR: query i's neighbours 
 predict / predict_proba / score_samples `values`), each an export block of the holder after the call
 (PAR_BLOCK_DISTANCES / _INDICES / _VALUES / _INDPTR); the other methods write the caller's dst (and kneighbors' indices
 into the member's second output, call.y). `last_shards_` is PAR_BLOCK_SHARDS: int64 rows [lo, hi, device] of the last
-call (ReferenceShardedNeighbors: [query start, query end, reference start, reference end, device], the old
-diagnostic record's words).
+call (ReferenceShardedNeighbors: [query start, query end, reference start, reference end, reference bytes, device],
+the old diagnostic record's words in its key order).
 
 CARE: once per construction: the admissions, one copy of a snapshot (forest), the IVF plan and its parts' preparation
 (one export of the index); once per call: the admissions, the cache lookups (one lock each), the row blocks as views of
@@ -87,7 +87,7 @@ from core.parallel_plan_run import plan_indices_admit
 from core.parallel_shard_common_run import shard_bounds
 from core.parallel_shard_native_run import (
     reference_algorithm_admit, reference_k_admit, reference_cell_limit, reference_width, reference_block_k,
-    reference_merge_admit, shard_features_admit, ivf_parts_count, ivf_part_start, ivf_offsets_admit, ivf_queries_admit,
+    reference_merge_admit, reference_block_bytes, shard_features_admit, ivf_parts_count, ivf_part_start, ivf_offsets_admit, ivf_queries_admit,
     ivf_features_admit, ivf_merge_admit, ivf_cosine_finalize,
 )
 from core.result_store import ResultArray
@@ -864,9 +864,12 @@ def _reference(holder: _HolderPtr, operation: Int, call: _CallPtr) raises:
             shards.append(end)
             shards.append(ranges[2 * r])
             shards.append(ranges[2 * r + 1])
+            # lane parity-main G02: the old record's reference_bytes word (bindings/parallel_shard_native_door.mojo
+            # :1133, origin/main), before the device, as that record ordered its keys
+            shards.append(reference_block_bytes(ranges[2 * r], ranges[2 * r + 1], d))
             shards.append(holder[].devices[r % n_dev])
         first = end
-    _shards_keep(holder, shards, 5)
+    _shards_keep(holder, shards, 6)
     if query:
         _kneighbors_out(call, merged_d, merged_i, rows, k)
         return
