@@ -2108,7 +2108,6 @@ def _lane_146() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{\"n_ties_broken\": 0, \"tie_break\": \"highest count, then smallest (left_id, right_id)\"}")))
     var call_0 = VerifyCall(String("write_ranks"))
     call_0.on = 0
-    call_0.before_make = 1
     call_0.keys.append(String("path"))
     call_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/tokenized_corpus.txt")))
     lane.calls.append(call_0^)
@@ -2163,7 +2162,6 @@ def _lane_147() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{\"n_ties_broken\": 0, \"tie_break\": \"highest count, then smallest (left_id, right_id)\"}")))
     var call_0 = VerifyCall(String("write_ranks"))
     call_0.on = 0
-    call_0.before_make = 1
     call_0.keys.append(String("path"))
     call_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{verify_dir}/token_batches.txt")))
     lane.calls.append(call_0^)

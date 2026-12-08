@@ -70,8 +70,8 @@ from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _No
                        _ResultAttribute, _StateAttribute, _Unavailable, _columns, _given,
                        _SelfAttribute, _MethodAttribute, _TextAttribute, _RaggedAttribute, _exception,
                        _x_items, _ragged, _ragged_labels, _record_class,
-                       _DictAttribute, _SentinelAttribute, _PropertySetter,
-                       _ParamAttribute, _lift_dicts, _held_groups, _flatten_dict, _is_tensor_id,
+                       _DictAttribute, _PropertySetter,
+                       _ParamAttribute, _held_block, _delivered_block, _flatten_dict, _is_tensor_id,
                        _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,
                        _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,
                        _is_mapping, _is_bytes_like)
@@ -150,7 +150,7 @@ class IVFPQIndex(_Estimator):
     _MODEL_FORMAT = 'mojolearn-ivf-pq-1'
 
     def __init__(self, n_lists, n_probes, pq_dim=4, pq_bits=8, n_neighbors=8, kmeans_n_iters=20, pq_kmeans_n_iters=20, random_state=0, *, device=None):
-        self._construct((n_lists, n_probes, pq_dim, pq_bits, n_neighbors, kmeans_n_iters, pq_kmeans_n_iters, random_state, device))
+        self._construct((n_lists, n_probes, pq_dim, pq_bits, n_neighbors, kmeans_n_iters, pq_kmeans_n_iters, random_state, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -261,7 +261,7 @@ class IVFSQIndex(_Estimator):
     _MODEL_FORMAT = 'mojolearn-ivf-sq-1'
 
     def __init__(self, n_lists, n_probes, n_neighbors=8, kmeans_n_iters=20, random_state=0, max_train_points_per_cluster=None, *, device=None):
-        self._construct((n_lists, n_probes, n_neighbors, kmeans_n_iters, random_state, max_train_points_per_cluster, device))
+        self._construct((n_lists, n_probes, n_neighbors, kmeans_n_iters, random_state, max_train_points_per_cluster, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -370,7 +370,7 @@ class IVFRaBitQIndex(_Estimator):
     _MODEL_FORMAT = 'mojolearn-ivf-rabitq-1'
 
     def __init__(self, n_lists, n_probes, n_neighbors=8, kmeans_n_iters=20, random_state=0, *, device=None):
-        self._construct((n_lists, n_probes, n_neighbors, kmeans_n_iters, random_state, device))
+        self._construct((n_lists, n_probes, n_neighbors, kmeans_n_iters, random_state, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -474,7 +474,7 @@ class CagraIndex(_Estimator):
     _MODEL_FORMAT = 'mojolearn-cagra-2'
 
     def __init__(self, graph_degree=32, intermediate_graph_degree=64, n_neighbors=8, itopk_size=64, search_width=1, max_iterations=0, n_seeds=0, random_state=None, *, device=None):
-        self._construct((graph_degree, intermediate_graph_degree, n_neighbors, itopk_size, search_width, max_iterations, n_seeds, random_state, device))
+        self._construct((graph_degree, intermediate_graph_degree, n_neighbors, itopk_size, search_width, max_iterations, n_seeds, random_state, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -581,7 +581,7 @@ class MCMC(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for MCMC')
 
     def __init__(self, sampler, *, num_warmup, num_samples, num_chains=1, thinning=1, postprocess_fn=None, chain_method='parallel', progress_bar=True, jit_model_args=False, device=None):
-        self._construct((sampler, num_warmup, num_samples, num_chains, thinning, postprocess_fn, chain_method, progress_bar, jit_model_args, device))
+        self._construct((sampler, num_warmup, num_samples, num_chains, thinning, postprocess_fn, chain_method, progress_bar, jit_model_args, device), None, arrays=None, x=None, trees=None)
 
     def run(self, rng_key=_D_M_MCMC_fit[0], *, extra_fields=_D_M_MCMC_fit[1], init_params=_D_M_MCMC_fit[2]):
         """The fitted estimator's `run`: the core runs it and returns its output.
@@ -680,7 +680,7 @@ class MultivariateNormalModel(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for MultivariateNormalModel')
 
     def __init__(self, loc, covariance_matrix):
-        self._construct((loc, covariance_matrix))
+        self._construct((loc, covariance_matrix), None, arrays=None, x=None, trees=None)
 
 
 # ---- LinearRegressionModel
@@ -717,7 +717,7 @@ class LinearRegressionModel(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LinearRegressionModel')
 
     def __init__(self, X, y, *, fit_intercept=True, prior_scale=10.0, intercept_scale=10.0, sigma_scale=10.0):
-        self._construct((X, y, fit_intercept, prior_scale, intercept_scale, sigma_scale))
+        self._construct((X, y, fit_intercept, prior_scale, intercept_scale, sigma_scale), None, arrays=None, x=None, trees=None)
 
 
 # ---- LogisticRegressionModel
@@ -752,7 +752,7 @@ class LogisticRegressionModel(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LogisticRegressionModel')
 
     def __init__(self, X, y, *, fit_intercept=True, prior_scale=2.5, intercept_scale=10.0):
-        self._construct((X, y, fit_intercept, prior_scale, intercept_scale))
+        self._construct((X, y, fit_intercept, prior_scale, intercept_scale), None, arrays=None, x=None, trees=None)
 
 
 # ---- HierarchicalNormalModel
@@ -785,7 +785,7 @@ class HierarchicalNormalModel(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for HierarchicalNormalModel')
 
     def __init__(self, y, sigma, *, mu_scale=5.0, tau_scale=5.0):
-        self._construct((y, sigma, mu_scale, tau_scale))
+        self._construct((y, sigma, mu_scale, tau_scale), None, arrays=None, x=None, trees=None)
 
 
 # ---- UserModel
@@ -815,7 +815,7 @@ class UserModel(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for UserModel')
 
     def __init__(self, program, *, param_names=None):
-        self._construct((program, param_names))
+        self._construct((program, param_names), None, arrays=None, x=None, trees=None)
 
 
 # ---- RandomWalkMetropolis
@@ -843,7 +843,7 @@ class RandomWalkMetropolis(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for RandomWalkMetropolis')
 
     def __init__(self, model, scale=1.0):
-        self._construct((model, scale))
+        self._construct((model, scale), None, arrays=None, x=None, trees=None)
 
 
 # ---- HMC
@@ -883,7 +883,7 @@ class HMC(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for HMC')
 
     def __init__(self, model, step_size=1.0, adapt_step_size=True, adapt_mass_matrix=True, dense_mass=False, target_accept_prob=0.8, trajectory_length=6.283185307179586, num_steps=None):
-        self._construct((model, step_size, adapt_step_size, adapt_mass_matrix, dense_mass, target_accept_prob, trajectory_length, num_steps))
+        self._construct((model, step_size, adapt_step_size, adapt_mass_matrix, dense_mass, target_accept_prob, trajectory_length, num_steps), None, arrays=None, x=None, trees=None)
 
 
 # ---- NUTS
@@ -921,7 +921,7 @@ class NUTS(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for NUTS')
 
     def __init__(self, model, step_size=1.0, adapt_step_size=True, adapt_mass_matrix=True, dense_mass=False, target_accept_prob=0.8, max_tree_depth=10):
-        self._construct((model, step_size, adapt_step_size, adapt_mass_matrix, dense_mass, target_accept_prob, max_tree_depth))
+        self._construct((model, step_size, adapt_step_size, adapt_mass_matrix, dense_mass, target_accept_prob, max_tree_depth), None, arrays=None, x=None, trees=None)
 
 
 # ---- CoxTimeVaryingFitter
@@ -1041,7 +1041,7 @@ class CoxTimeVaryingFitter(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for CoxTimeVaryingFitter')
 
     def __init__(self, alpha=0.05, penalizer=0.0, l1_ratio=0.0, strata=None, *, ties='efron', numeric_mode=None, device=None):
-        self._construct((alpha, penalizer, l1_ratio, strata, ties, numeric_mode, device))
+        self._construct((alpha, penalizer, l1_ratio, strata, ties, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None, *, event_col, start_col, stop_col, id_col=_D_M_CoxTimeVaryingFitter_fit[3], weights_col=_D_M_CoxTimeVaryingFitter_fit[4], show_progress=_D_M_CoxTimeVaryingFitter_fit[5], robust=_D_M_CoxTimeVaryingFitter_fit[6], strata=_D_M_CoxTimeVaryingFitter_fit[7], initial_point=_D_M_CoxTimeVaryingFitter_fit[8], formula=_D_M_CoxTimeVaryingFitter_fit[9], fit_options=_D_M_CoxTimeVaryingFitter_fit[10], step_size=_D_M_CoxTimeVaryingFitter_fit[11], precision=_D_M_CoxTimeVaryingFitter_fit[12], r_precision=_D_M_CoxTimeVaryingFitter_fit[13], max_steps=_D_M_CoxTimeVaryingFitter_fit[14]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -1255,7 +1255,7 @@ class ComBat(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ComBat')
 
     def __init__(self, batch_col, categorical_cols=None, continuous_cols=None, eb=True, parametric=True, mean_only=False, ref_batch=None, *, numeric_mode=None, device=None):
-        self._construct((batch_col, categorical_cols, continuous_cols, eb, parametric, mean_only, ref_batch, numeric_mode, device))
+        self._construct((batch_col, categorical_cols, continuous_cols, eb, parametric, mean_only, ref_batch, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -1382,7 +1382,7 @@ class LogisticRegressionPropensityModel(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LogisticRegressionPropensityModel')
 
     def __init__(self, C=1.0, penalty='l2', tol=0.0001, max_iter=1000, fit_intercept=True, clip_bounds=[0.001, 0.999], device=None):
-        self._construct((C, penalty, tol, max_iter, fit_intercept, clip_bounds, device))
+        self._construct((C, penalty, tol, max_iter, fit_intercept, clip_bounds, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -1517,7 +1517,7 @@ class IPWEstimator(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for IPWEstimator')
 
     def __init__(self, estimand='ate', weighting='hajek', propensity_model=None, clip_bounds=[0.001, 0.999], trim=None, alpha=0.05, device=None):
-        self._construct((estimand, weighting, propensity_model, clip_bounds, trim, alpha, device))
+        self._construct((estimand, weighting, propensity_model, clip_bounds, trim, alpha, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, treatment, y, p=_D_M_IPWEstimator_fit[1]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -1684,7 +1684,7 @@ class DRLearner(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for DRLearner')
 
     def __init__(self, *, model_propensity='auto', model_regression='auto', model_final=None, featurizer=None, min_propensity=1e-06, categories='auto', cv=2, mc_iters=None, random_state=None, device=None):
-        self._construct((model_propensity, model_regression, model_final, featurizer, min_propensity, categories, cv, mc_iters, random_state, device))
+        self._construct((model_propensity, model_regression, model_final, featurizer, min_propensity, categories, cv, mc_iters, random_state, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, Y, T, *, X=None, sample_weight=None, W=_D_M_DRLearner_fit[1], groups=_D_M_DRLearner_fit[2], inference=_D_M_DRLearner_fit[3]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -1865,7 +1865,7 @@ class NearestNeighborMatch(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for NearestNeighborMatch')
 
     def __init__(self, caliper=0.2, replace=False, ratio=1, shuffle=True, random_state=None, n_jobs=-1, device=None):
-        self._construct((caliper, replace, ratio, shuffle, random_state, n_jobs, device))
+        self._construct((caliper, replace, ratio, shuffle, random_state, n_jobs, device), None, arrays=None, x=None, trees=None)
 
     def match(self, score, treatment):
         """The fitted estimator's `match`: the core runs it and returns its output.
@@ -1976,7 +1976,7 @@ class SLearner(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for SLearner')
 
     def __init__(self, *, overall_model=None, categories='auto', allow_missing=False, device=None):
-        self._construct((overall_model, categories, allow_missing, device))
+        self._construct((overall_model, categories, allow_missing, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, Y, T, *, X, inference=_D_M_SLearner_fit[1]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -2104,7 +2104,7 @@ class TLearner(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for TLearner')
 
     def __init__(self, *, models=None, categories='auto', allow_missing=False, device=None):
-        self._construct((models, categories, allow_missing, device))
+        self._construct((models, categories, allow_missing, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, Y, T, *, X, inference=_D_M_TLearner_fit[1]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -2238,7 +2238,7 @@ class XLearner(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for XLearner')
 
     def __init__(self, *, models=None, cate_models=None, propensity_model=None, categories='auto', allow_missing=False, device=None):
-        self._construct((models, cate_models, propensity_model, categories, allow_missing, device))
+        self._construct((models, cate_models, propensity_model, categories, allow_missing, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, Y, T, *, X, inference=_D_M_XLearner_fit[1]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -2382,7 +2382,7 @@ class ElasticNet(_Estimator):
     _MODEL_FORMAT = 'mojolearn-cd-1'
 
     def __init__(self, alpha=1.0, *, l1_ratio=0.5, fit_intercept=True, max_iter=1000, tol=0.001, solver='auto', selection='cyclic', precompute=False, copy_X=True, warm_start=False, positive=False, random_state=None, numeric_mode=None):
-        self._construct((alpha, l1_ratio, fit_intercept, max_iter, tol, solver, selection, precompute, copy_X, warm_start, positive, random_state, numeric_mode))
+        self._construct((alpha, l1_ratio, fit_intercept, max_iter, tol, solver, selection, precompute, copy_X, warm_start, positive, random_state, numeric_mode), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -2508,7 +2508,7 @@ class Lasso(_Estimator):
     _MODEL_FORMAT = 'mojolearn-cd-1'
 
     def __init__(self, alpha=1.0, *, fit_intercept=True, max_iter=1000, tol=0.001, solver='auto', selection='cyclic', precompute=False, copy_X=True, warm_start=False, positive=False, random_state=None, numeric_mode=None):
-        self._construct((alpha, fit_intercept, max_iter, tol, solver, selection, precompute, copy_X, warm_start, positive, random_state, numeric_mode))
+        self._construct((alpha, fit_intercept, max_iter, tol, solver, selection, precompute, copy_X, warm_start, positive, random_state, numeric_mode), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -2616,7 +2616,7 @@ class Cholesky(_Estimator):
     _MODEL_FORMAT = 'mojolearn-cholesky-1'
 
     def __init__(self, jitter=None, *, numeric_mode=None, device=None):
-        self._construct((jitter, numeric_mode, device))
+        self._construct((jitter, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, A, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -2749,7 +2749,7 @@ class CNNClassifier(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for CNNClassifier')
 
     def __init__(self, input_shape, conv_channels=[8], kernel_size=3, pool_size=2, learning_rate=0.01, momentum=0.9, weight_decay=0.0, batch_size=32, max_iter=10, shuffle=True, random_state=0, numeric_mode=None, optimizer='sgd', dampening=0.0, nesterov=False, betas=[0.9, 0.999], eps=1e-08, device=None):
-        self._construct((input_shape, conv_channels, kernel_size, pool_size, learning_rate, momentum, weight_decay, batch_size, max_iter, shuffle, random_state, numeric_mode, optimizer, dampening, nesterov, betas, eps, device))
+        self._construct((input_shape, conv_channels, kernel_size, pool_size, learning_rate, momentum, weight_decay, batch_size, max_iter, shuffle, random_state, numeric_mode, optimizer, dampening, nesterov, betas, eps, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -2869,7 +2869,7 @@ class SplitConformalRegressor(_Estimator):
     _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator=None, confidence_level=0.9, conformity_score='absolute', prefit=True, n_jobs=None, verbose=0, random_state=None, *, device=None):
-        self._construct((estimator, confidence_level, conformity_score, prefit, n_jobs, verbose, random_state, device))
+        self._construct((estimator, confidence_level, conformity_score, prefit, n_jobs, verbose, random_state, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X_train, y_train, fit_params=_D_M_SplitConformalRegressor_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -2993,7 +2993,7 @@ class SplitConformalClassifier(_Estimator):
     _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator=None, confidence_level=0.9, conformity_score='lac', prefit=True, n_jobs=None, verbose=0, random_state=None, *, k_reg=None, lambda_reg=0.01, device=None):
-        self._construct((estimator, confidence_level, conformity_score, prefit, n_jobs, verbose, random_state, k_reg, lambda_reg, device))
+        self._construct((estimator, confidence_level, conformity_score, prefit, n_jobs, verbose, random_state, k_reg, lambda_reg, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X_train, y_train, fit_params=_D_M_SplitConformalClassifier_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -3108,7 +3108,7 @@ class CrossConformalRegressor(_Estimator):
     _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator=None, confidence_level=0.9, conformity_score='absolute', method='plus', cv=5, n_jobs=None, verbose=0, random_state=None, *, device=None):
-        self._construct((estimator, confidence_level, conformity_score, method, cv, n_jobs, verbose, random_state, device))
+        self._construct((estimator, confidence_level, conformity_score, method, cv, n_jobs, verbose, random_state, device), None, arrays=None, x=None, trees=None)
 
     def fit_conformalize(self, X, y, groups=_D_M_CrossConformalRegressor_fit_conformalize[0], fit_params=_D_M_CrossConformalRegressor_fit_conformalize[1], predict_params=_D_M_CrossConformalRegressor_fit_conformalize[2]):
         """The fitted estimator's `fit_conformalize`: the core runs it and returns its output.
@@ -3215,7 +3215,7 @@ class ConformalizedQuantileRegressor(_Estimator):
     _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator=None, confidence_level=0.9, prefit=False, *, device=None):
-        self._construct((estimator, confidence_level, prefit, device))
+        self._construct((estimator, confidence_level, prefit, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X_train, y_train, fit_params=_D_M_ConformalizedQuantileRegressor_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -3320,7 +3320,7 @@ class GaussianCopula(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for GaussianCopula')
 
     def __init__(self, corr=None, k_dim=2, *, numeric_mode=None, device=None):
-        self._construct((corr, k_dim, numeric_mode, device))
+        self._construct((corr, k_dim, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def rvs(self, nobs=_D_M_GaussianCopula_rvs[0], args=_D_M_GaussianCopula_rvs[1], random_state=_D_M_GaussianCopula_rvs[2]):
         """The fitted estimator's `rvs`: the core runs it and returns its output.
@@ -3438,7 +3438,7 @@ class StudentTCopula(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for StudentTCopula')
 
     def __init__(self, corr=None, df=None, k_dim=2, *, numeric_mode=None, device=None):
-        self._construct((corr, df, k_dim, numeric_mode, device))
+        self._construct((corr, df, k_dim, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def rvs(self, nobs=_D_M_StudentTCopula_rvs[0], args=_D_M_StudentTCopula_rvs[1], random_state=_D_M_StudentTCopula_rvs[2]):
         """The fitted estimator's `rvs`: the core runs it and returns its output.
@@ -3558,7 +3558,7 @@ class ClaytonCopula(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ClaytonCopula')
 
     def __init__(self, theta=None, k_dim=2, *, numeric_mode=None, device=None):
-        self._construct((theta, k_dim, numeric_mode, device))
+        self._construct((theta, k_dim, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def rvs(self, nobs=_D_M_ClaytonCopula_rvs[0], args=_D_M_ClaytonCopula_rvs[1], random_state=_D_M_ClaytonCopula_rvs[2]):
         """The fitted estimator's `rvs`: the core runs it and returns its output.
@@ -3692,7 +3692,7 @@ class GumbelCopula(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for GumbelCopula')
 
     def __init__(self, theta=None, k_dim=2, *, numeric_mode=None, device=None):
-        self._construct((theta, k_dim, numeric_mode, device))
+        self._construct((theta, k_dim, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def rvs(self, nobs=_D_M_GumbelCopula_rvs[0], args=_D_M_GumbelCopula_rvs[1], random_state=_D_M_GumbelCopula_rvs[2]):
         """The fitted estimator's `rvs`: the core runs it and returns its output.
@@ -3826,7 +3826,7 @@ class FrankCopula(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for FrankCopula')
 
     def __init__(self, theta=None, k_dim=2, *, numeric_mode=None, device=None):
-        self._construct((theta, k_dim, numeric_mode, device))
+        self._construct((theta, k_dim, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def rvs(self, nobs=_D_M_FrankCopula_rvs[0], args=_D_M_FrankCopula_rvs[1], random_state=_D_M_FrankCopula_rvs[2]):
         """The fitted estimator's `rvs`: the core runs it and returns its output.
@@ -3961,7 +3961,7 @@ class EmpiricalCovariance(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for EmpiricalCovariance')
 
     def __init__(self, *, store_precision=True, assume_centered=False, numeric_mode=None, device=None):
-        self._construct((store_precision, assume_centered, numeric_mode, device))
+        self._construct((store_precision, assume_centered, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -4103,7 +4103,7 @@ class ShrunkCovariance(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ShrunkCovariance')
 
     def __init__(self, *, store_precision=True, assume_centered=False, shrinkage=0.1, numeric_mode=None, device=None):
-        self._construct((store_precision, assume_centered, shrinkage, numeric_mode, device))
+        self._construct((store_precision, assume_centered, shrinkage, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -4248,7 +4248,7 @@ class LedoitWolf(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LedoitWolf')
 
     def __init__(self, *, store_precision=True, assume_centered=False, block_size=1000, numeric_mode=None, device=None):
-        self._construct((store_precision, assume_centered, block_size, numeric_mode, device))
+        self._construct((store_precision, assume_centered, block_size, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -4391,7 +4391,7 @@ class OAS(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for OAS')
 
     def __init__(self, *, store_precision=True, assume_centered=False, numeric_mode=None, device=None):
-        self._construct((store_precision, assume_centered, numeric_mode, device))
+        self._construct((store_precision, assume_centered, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -4511,8 +4511,7 @@ class BatchFeed(_Estimator):
     _CONSTRUCT_INPUT = 'batches'
 
     def __init__(self, batches, *, start_step=0):
-        self._construct((start_step,))
-        self._fit_arrays(_M_BatchFeed_fit, (batches,))
+        self._construct((start_step,), None, arrays=[('batches', batches)], x=None, trees=None)
 
     def __call__(self, *, step, shard):
         """The fitted estimator's `__call__`: the core runs it and returns its output.
@@ -4560,7 +4559,7 @@ class LearningRateTable(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LearningRateTable')
 
     def __init__(self, rates, *, start_step=0):
-        self._construct((rates, start_step))
+        self._construct((rates, start_step), None, arrays=None, x=None, trees=None)
 
     def __call__(self, *, step):
         """The fitted estimator's `__call__`: the core runs it and returns its output.
@@ -4629,7 +4628,7 @@ class Coordinator(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Coordinator')
 
     def __init__(self, *, port, workers, logical_shards, steps, host='0.0.0.0', on_step=None, timeout=3600.0, accept_timeout=3600.0, max_gradient_bytes=(1 << 31), chained=False, log_path=None):
-        self._construct((port, workers, logical_shards, steps, host, on_step, timeout, accept_timeout, max_gradient_bytes, chained, log_path))
+        self._construct((port, workers, logical_shards, steps, host, on_step, timeout, accept_timeout, max_gradient_bytes, chained, log_path), None, arrays=None, x=None, trees=None)
 
     def run(self):
         """The fitted estimator's `run`: the core runs it and returns its output.
@@ -4772,7 +4771,7 @@ class ParallelByteLanguageModelTrainer(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ParallelByteLanguageModelTrainer')
 
     def __init__(self, state, *, devices=[0], logical_shards=1, pool_optimizer=None, schedule='replica'):
-        self._construct((state, devices, logical_shards, pool_optimizer, schedule))
+        self._construct((state, devices, logical_shards, pool_optimizer, schedule), None, arrays=None, x=None, trees=None)
 
     @classmethod
     def from_checkpoint(cls, checkpoint, *, devices=_C_ParallelByteLanguageModelTrainer_from_checkpointD[1], pool_optimizer=_C_ParallelByteLanguageModelTrainer_from_checkpointD[2], schedule=_C_ParallelByteLanguageModelTrainer_from_checkpointD[3]):
@@ -5015,7 +5014,7 @@ class Worker(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Worker')
 
     def __init__(self, state=None, *, shards, batches, address, name=None, device=0, trainer=None, connect_timeout=600.0, timeout=3600.0, chained=False, lr_for_step=None, on_commit=None, log_path=None, checkpoint_dir=None, checkpoint_steps=[], expected_commits=(), retain_gradients=False, hash_scheme='sha256.v1'):
-        self._construct((state, shards, batches, address, name, device, trainer, connect_timeout, timeout, chained, lr_for_step, on_commit, log_path, checkpoint_dir, checkpoint_steps, expected_commits, retain_gradients, hash_scheme))
+        self._construct((state, shards, batches, address, name, device, trainer, connect_timeout, timeout, chained, lr_for_step, on_commit, log_path, checkpoint_dir, checkpoint_steps, expected_commits, retain_gradients, hash_scheme), None, arrays=None, x=None, trees=None)
 
     def run(self):
         """The fitted estimator's `run`: the core runs it and returns its output.
@@ -5118,7 +5117,7 @@ class CSP(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for CSP')
 
     def __init__(self, n_components=4, reg=None, log=None, cov_est='concat', transform_into='average_power', norm_trace=False, cov_method_params=None, rank=None, component_order='mutual_info', numeric_mode=None, device=None):
-        self._construct((n_components, reg, log, cov_est, transform_into, norm_trace, cov_method_params, rank, component_order, numeric_mode, device))
+        self._construct((n_components, reg, log, cov_est, transform_into, norm_trace, cov_method_params, rank, component_order, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -5253,7 +5252,7 @@ class SPoC(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for SPoC')
 
     def __init__(self, n_components=4, reg=None, log=None, transform_into='average_power', cov_method_params=None, rank=None, numeric_mode=None, device=None):
-        self._construct((n_components, reg, log, transform_into, cov_method_params, rank, numeric_mode, device))
+        self._construct((n_components, reg, log, transform_into, cov_method_params, rank, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -5380,7 +5379,7 @@ class Xdawn(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Xdawn')
 
     def __init__(self, nfilter=4, classes=None, estimator='scm', baseline_cov=None, numeric_mode=None, device=None):
-        self._construct((nfilter, classes, estimator, baseline_cov, numeric_mode, device))
+        self._construct((nfilter, classes, estimator, baseline_cov, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -5519,7 +5518,7 @@ class DARTRegressor(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for DARTRegressor')
 
     def __init__(self, *, n_estimators=100, learning_rate=0.1, num_leaves=31, max_depth=-1, min_child_samples=20, reg_lambda=0.0, max_bin=255, drop_rate=0.1, max_drop=50, skip_drop=0.5, xgboost_dart_mode=False, uniform_drop=False, drop_seed=4, random_state=None, reg_alpha=0.0, max_delta_step=0.0, colsample_bytree=1.0, subsample=1.0, subsample_freq=0, feature_fraction_seed=2, bagging_seed=3, numeric_mode=None, device=None):
-        self._construct((n_estimators, learning_rate, num_leaves, max_depth, min_child_samples, reg_lambda, max_bin, drop_rate, max_drop, skip_drop, xgboost_dart_mode, uniform_drop, drop_seed, random_state, reg_alpha, max_delta_step, colsample_bytree, subsample, subsample_freq, feature_fraction_seed, bagging_seed, numeric_mode, device))
+        self._construct((n_estimators, learning_rate, num_leaves, max_depth, min_child_samples, reg_lambda, max_bin, drop_rate, max_drop, skip_drop, xgboost_dart_mode, uniform_drop, drop_seed, random_state, reg_alpha, max_delta_step, colsample_bytree, subsample, subsample_freq, feature_fraction_seed, bagging_seed, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -5667,7 +5666,7 @@ class DARTClassifier(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for DARTClassifier')
 
     def __init__(self, *, n_estimators=100, learning_rate=0.1, num_leaves=31, max_depth=-1, min_child_samples=20, reg_lambda=0.0, max_bin=255, drop_rate=0.1, max_drop=50, skip_drop=0.5, xgboost_dart_mode=False, uniform_drop=False, drop_seed=4, random_state=None, reg_alpha=0.0, max_delta_step=0.0, colsample_bytree=1.0, subsample=1.0, subsample_freq=0, feature_fraction_seed=2, bagging_seed=3, numeric_mode=None, device=None):
-        self._construct((n_estimators, learning_rate, num_leaves, max_depth, min_child_samples, reg_lambda, max_bin, drop_rate, max_drop, skip_drop, xgboost_dart_mode, uniform_drop, drop_seed, random_state, reg_alpha, max_delta_step, colsample_bytree, subsample, subsample_freq, feature_fraction_seed, bagging_seed, numeric_mode, device))
+        self._construct((n_estimators, learning_rate, num_leaves, max_depth, min_child_samples, reg_lambda, max_bin, drop_rate, max_drop, skip_drop, xgboost_dart_mode, uniform_drop, drop_seed, random_state, reg_alpha, max_delta_step, colsample_bytree, subsample, subsample_freq, feature_fraction_seed, bagging_seed, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -5831,7 +5830,7 @@ class PCA(_Estimator):
     _MODEL_FORMAT = 'mojolearn-pca-1'
 
     def __init__(self, n_components=None, *, copy=True, whiten=False, svd_solver='auto', tol=0.0, iterated_power='auto', n_oversamples=10, power_iteration_normalizer='auto', random_state=None, numeric_mode=None, device=None):
-        self._construct((n_components, copy, whiten, svd_solver, tol, iterated_power, n_oversamples, power_iteration_normalizer, random_state, numeric_mode, device))
+        self._construct((n_components, copy, whiten, svd_solver, tol, iterated_power, n_oversamples, power_iteration_normalizer, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -5987,7 +5986,7 @@ class TruncatedSVD(_Estimator):
     _MODEL_FORMAT = 'mojolearn-tsvd-1'
 
     def __init__(self, n_components=2, *, algorithm='covariance_eigh', n_iter=5, n_oversamples=10, power_iteration_normalizer='auto', random_state=None, tol=0.0, numeric_mode=None, device=None):
-        self._construct((n_components, algorithm, n_iter, n_oversamples, power_iteration_normalizer, random_state, tol, numeric_mode, device))
+        self._construct((n_components, algorithm, n_iter, n_oversamples, power_iteration_normalizer, random_state, tol, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -6132,7 +6131,7 @@ class KernelDensity(_Estimator):
     _MODEL_FORMAT = 'mojolearn-kde-1'
 
     def __init__(self, *, bandwidth=1.0, algorithm='auto', kernel='gaussian', metric='euclidean', atol=0, rtol=0, breadth_first=True, leaf_size=40, metric_params=None, numeric_mode=None, device=None):
-        self._construct((bandwidth, algorithm, kernel, metric, atol, rtol, breadth_first, leaf_size, metric_params, numeric_mode, device))
+        self._construct((bandwidth, algorithm, kernel, metric, atol, rtol, breadth_first, leaf_size, metric_params, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -6264,7 +6263,7 @@ class DBSCAN(_Estimator):
     _MODEL_FORMAT = 'mojolearn-dbscan-1'
 
     def __init__(self, eps=0.5, min_samples=5, *, metric='euclidean', algorithm='rbc', max_mbytes_per_batch=None, max_iterations=None, prediction_data=False, numeric_mode=None, device=None):
-        self._construct((eps, min_samples, metric, algorithm, max_mbytes_per_batch, max_iterations, prediction_data, numeric_mode, device))
+        self._construct((eps, min_samples, metric, algorithm, max_mbytes_per_batch, max_iterations, prediction_data, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -6411,7 +6410,7 @@ class LinearDiscriminantAnalysis(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LinearDiscriminantAnalysis')
 
     def __init__(self, solver='svd', shrinkage=None, priors=None, n_components=None, store_covariance=False, tol=0.0001, covariance_estimator=None, device=None):
-        self._construct((solver, shrinkage, priors, n_components, store_covariance, tol, covariance_estimator, device))
+        self._construct((solver, shrinkage, priors, n_components, store_covariance, tol, covariance_estimator, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -6648,7 +6647,7 @@ class QuadraticDiscriminantAnalysis(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for QuadraticDiscriminantAnalysis')
 
     def __init__(self, *, solver='svd', shrinkage=None, priors=None, reg_param=0.0, store_covariance=False, tol=0.0001, covariance_estimator=None, device=None):
-        self._construct((solver, shrinkage, priors, reg_param, store_covariance, tol, covariance_estimator, device))
+        self._construct((solver, shrinkage, priors, reg_param, store_covariance, tol, covariance_estimator, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -6841,7 +6840,7 @@ class BaggingClassifier(_Estimator):
     _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator=None, n_estimators=10, *, max_samples=None, max_features=1.0, bootstrap=True, bootstrap_features=False, oob_score=False, warm_start=False, n_jobs=None, random_state=None, verbose=0, numeric_mode=None, device=None):
-        self._construct((estimator, n_estimators, max_samples, max_features, bootstrap, bootstrap_features, oob_score, warm_start, n_jobs, random_state, verbose, numeric_mode, device))
+        self._construct((estimator, n_estimators, max_samples, max_features, bootstrap, bootstrap_features, oob_score, warm_start, n_jobs, random_state, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -6990,7 +6989,7 @@ class BaggingRegressor(_Estimator):
     _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator=None, n_estimators=10, *, max_samples=None, max_features=1.0, bootstrap=True, bootstrap_features=False, oob_score=False, warm_start=False, n_jobs=None, random_state=None, verbose=0, numeric_mode=None, device=None):
-        self._construct((estimator, n_estimators, max_samples, max_features, bootstrap, bootstrap_features, oob_score, warm_start, n_jobs, random_state, verbose, numeric_mode, device))
+        self._construct((estimator, n_estimators, max_samples, max_features, bootstrap, bootstrap_features, oob_score, warm_start, n_jobs, random_state, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -7114,7 +7113,7 @@ class AdaBoostClassifier(_Estimator):
     _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator=None, *, n_estimators=50, learning_rate=1.0, algorithm='SAMME', random_state=None, numeric_mode=None, device=None):
-        self._construct((estimator, n_estimators, learning_rate, algorithm, random_state, numeric_mode, device))
+        self._construct((estimator, n_estimators, learning_rate, algorithm, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -7261,7 +7260,7 @@ class AdaBoostRegressor(_Estimator):
     _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator=None, *, n_estimators=50, learning_rate=1.0, loss='linear', random_state=None, numeric_mode=None, device=None):
-        self._construct((estimator, n_estimators, learning_rate, loss, random_state, numeric_mode, device))
+        self._construct((estimator, n_estimators, learning_rate, loss, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -7406,7 +7405,7 @@ class GridSearchCV(_Estimator):
     _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator, param_grid, *, scoring=None, n_jobs=None, refit=True, cv=None, verbose=0, pre_dispatch='2*n_jobs', error_score=_NAN, return_train_score=False, device=None):
-        self._construct((estimator, param_grid, scoring, n_jobs, refit, cv, verbose, pre_dispatch, error_score, return_train_score, device))
+        self._construct((estimator, param_grid, scoring, n_jobs, refit, cv, verbose, pre_dispatch, error_score, return_train_score, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None, *, groups=_D_M_GridSearchCV_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -7593,7 +7592,7 @@ class RandomizedSearchCV(_Estimator):
     _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator, param_distributions, *, n_iter=10, scoring=None, n_jobs=None, refit=True, cv=None, verbose=0, pre_dispatch='2*n_jobs', random_state=None, error_score=_NAN, return_train_score=False, device=None):
-        self._construct((estimator, param_distributions, n_iter, scoring, n_jobs, refit, cv, verbose, pre_dispatch, random_state, error_score, return_train_score, device))
+        self._construct((estimator, param_distributions, n_iter, scoring, n_jobs, refit, cv, verbose, pre_dispatch, random_state, error_score, return_train_score, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None, *, groups=_D_M_RandomizedSearchCV_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -7766,7 +7765,7 @@ class RFE(_Estimator):
     _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator, *, n_features_to_select=None, step=1, verbose=0, importance_getter='auto', device=None):
-        self._construct((estimator, n_features_to_select, step, verbose, importance_getter, device))
+        self._construct((estimator, n_features_to_select, step, verbose, importance_getter, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None, *, feature_importances=_D_M_RFE_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -7892,7 +7891,8 @@ class RFE(_Estimator):
         -------
         support
         """
-        if indices:
+        _chosen = self._method_for(7, (('indices', indices),))
+        if _chosen == 8:
             return self._flag(self.get_support_indices(), ('indices',))
         return self._named(_M_RFE_get_support, None, None, None, None)
 
@@ -8013,7 +8013,7 @@ class IterativeImputer(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for IterativeImputer')
 
     def __init__(self, estimator=None, *, missing_values=(float('nan')), sample_posterior=False, max_iter=10, tol=0.001, n_nearest_features=None, initial_strategy='mean', fill_value=None, imputation_order='ascending', skip_complete=False, min_value=(-float('inf')), max_value=(float('inf')), verbose=0, random_state=None, add_indicator=False, keep_empty_features=False, device=None):
-        self._construct((estimator, missing_values, sample_posterior, max_iter, tol, n_nearest_features, initial_strategy, fill_value, imputation_order, skip_complete, min_value, max_value, verbose, random_state, add_indicator, keep_empty_features, device))
+        self._construct((estimator, missing_values, sample_posterior, max_iter, tol, n_nearest_features, initial_strategy, fill_value, imputation_order, skip_complete, min_value, max_value, verbose, random_state, add_indicator, keep_empty_features, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -8151,7 +8151,7 @@ class VotingClassifier(_Estimator):
     _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimators, *, voting='hard', weights=None, n_jobs=None, flatten_transform=True, verbose=False, numeric_mode=None, device=None):
-        self._construct((estimators, voting, weights, n_jobs, flatten_transform, verbose, numeric_mode, device))
+        self._construct((estimators, voting, weights, n_jobs, flatten_transform, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -8330,7 +8330,7 @@ class VotingRegressor(_Estimator):
     _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimators, *, weights=None, n_jobs=None, verbose=False, numeric_mode=None, device=None):
-        self._construct((estimators, weights, n_jobs, verbose, numeric_mode, device))
+        self._construct((estimators, weights, n_jobs, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -8506,7 +8506,7 @@ class StackingClassifier(_Estimator):
     _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimators, final_estimator=None, *, cv=None, stack_method='auto', n_jobs=None, passthrough=False, verbose=0, numeric_mode=None, device=None):
-        self._construct((estimators, final_estimator, cv, stack_method, n_jobs, passthrough, verbose, numeric_mode, device))
+        self._construct((estimators, final_estimator, cv, stack_method, n_jobs, passthrough, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -8694,7 +8694,7 @@ class StackingRegressor(_Estimator):
     _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimators, final_estimator=None, *, cv=None, n_jobs=None, passthrough=False, verbose=0, numeric_mode=None, device=None):
-        self._construct((estimators, final_estimator, cv, n_jobs, passthrough, verbose, numeric_mode, device))
+        self._construct((estimators, final_estimator, cv, n_jobs, passthrough, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -8851,7 +8851,7 @@ class OneVsRestClassifier(_Estimator):
     _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator, *, n_jobs=None, verbose=0, numeric_mode=None, device=None):
-        self._construct((estimator, n_jobs, verbose, numeric_mode, device))
+        self._construct((estimator, n_jobs, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -8977,7 +8977,7 @@ class CalibratedClassifierCV(_Estimator):
     _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator=None, *, method='sigmoid', cv=None, n_jobs=None, ensemble=True, numeric_mode=None, device=None):
-        self._construct((estimator, method, cv, n_jobs, ensemble, numeric_mode, device))
+        self._construct((estimator, method, cv, n_jobs, ensemble, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -9091,7 +9091,7 @@ class MultiOutputRegressor(_Estimator):
     _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator, *, n_jobs=None, numeric_mode=None, device=None):
-        self._construct((estimator, n_jobs, numeric_mode, device))
+        self._construct((estimator, n_jobs, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -9195,7 +9195,7 @@ class MultiOutputClassifier(_Estimator):
     _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, estimator, *, n_jobs=None, numeric_mode=None, device=None):
-        self._construct((estimator, n_jobs, numeric_mode, device))
+        self._construct((estimator, n_jobs, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -9331,7 +9331,7 @@ class TreeExplainer(_Estimator):
     _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, model, data=None, model_output='raw', feature_perturbation='tree_path_dependent', feature_names=None, approximate=False, link=None, linearize_link=None, *, numeric_mode=None, device=None):
-        self._construct((model, data, model_output, feature_perturbation, feature_names, approximate, link, linearize_link, numeric_mode, device))
+        self._construct((model, data, model_output, feature_perturbation, feature_names, approximate, link, linearize_link, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def shap_values(self, X, y=_D_M_TreeExplainer_shap_values[0], tree_limit=_D_M_TreeExplainer_shap_values[1], approximate=_D_M_TreeExplainer_shap_values[2], check_additivity=_D_M_TreeExplainer_shap_values[3]):
         """The fitted estimator's `shap_values`: the core runs it and returns its output.
@@ -9415,7 +9415,7 @@ class KernelExplainer(_Estimator):
     _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, model, data, *, link='identity', random_state=None, numeric_mode=None, device=None):
-        self._construct((model, data, link, random_state, numeric_mode, device))
+        self._construct((model, data, link, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def shap_values(self, X, nsamples=_D_M_KernelExplainer_shap_values[0], l1_reg=_D_M_KernelExplainer_shap_values[1]):
         """The fitted estimator's `shap_values`: the core runs it and returns its output.
@@ -9481,7 +9481,7 @@ class PermutationExplainer(_Estimator):
     _MODEL_FORMAT = 'mojolearn-meta-1'
 
     def __init__(self, model, data, *, random_state=None, numeric_mode=None, device=None):
-        self._construct((model, data, random_state, numeric_mode, device))
+        self._construct((model, data, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def shap_values(self, X, npermutations=_D_M_PermutationExplainer_shap_values[0]):
         """The fitted estimator's `shap_values`: the core runs it and returns its output.
@@ -9558,7 +9558,7 @@ class ImportedTreeModel(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ImportedTreeModel')
 
     def __init__(self, model_file=None, *, model_str=None, format='auto', numeric_mode=None, device=None):
-        self._construct((model_file, model_str, format, numeric_mode, device))
+        self._construct((model_file, model_str, format, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def predict(self, X, *, output_margin=_D_M_ImportedTreeModel_predict[0], pred_leaf=_D_M_ImportedTreeModel_predict[1], iteration_range=_D_M_ImportedTreeModel_predict[2], raw_score=_D_M_ImportedTreeModel_predict[3], start_iteration=_D_M_ImportedTreeModel_predict[4], num_iteration=_D_M_ImportedTreeModel_predict[5], missing=_D_M_ImportedTreeModel_predict[6], pred_contribs=_D_M_ImportedTreeModel_predict[7], pred_interactions=_D_M_ImportedTreeModel_predict[8], approx_contribs=_D_M_ImportedTreeModel_predict[9], pred_contrib=_D_M_ImportedTreeModel_predict[10], validate_features=_D_M_ImportedTreeModel_predict[11], strict_shape=_D_M_ImportedTreeModel_predict[12], training=_D_M_ImportedTreeModel_predict[13]):
         """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
@@ -9704,7 +9704,7 @@ class ExtraTreesClassifier(_Estimator):
     _MODEL_FORMAT = 'mojolearn-extratrees-1'
 
     def __init__(self, n_estimators=100, *, criterion='gini', max_depth=None, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_features='sqrt', max_leaf_nodes=None, min_impurity_decrease=0.0, bootstrap=False, oob_score=False, n_jobs=None, random_state=None, verbose=0, warm_start=False, class_weight=None, ccp_alpha=0.0, max_samples=None, monotonic_cst=None, device=None, inference_engine='auto', numeric_mode=None):
-        self._construct((n_estimators, criterion, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_features, max_leaf_nodes, min_impurity_decrease, bootstrap, oob_score, n_jobs, random_state, verbose, warm_start, class_weight, ccp_alpha, max_samples, monotonic_cst, device, inference_engine, numeric_mode))
+        self._construct((n_estimators, criterion, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_features, max_leaf_nodes, min_impurity_decrease, bootstrap, oob_score, n_jobs, random_state, verbose, warm_start, class_weight, ccp_alpha, max_samples, monotonic_cst, device, inference_engine, numeric_mode), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -9905,7 +9905,7 @@ class ExtraTreesRegressor(_Estimator):
     _MODEL_FORMAT = 'mojolearn-extratrees-1'
 
     def __init__(self, n_estimators=100, *, criterion='squared_error', max_depth=None, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_features=1.0, max_leaf_nodes=None, min_impurity_decrease=0.0, bootstrap=False, oob_score=False, n_jobs=None, random_state=None, verbose=0, warm_start=False, ccp_alpha=0.0, max_samples=None, monotonic_cst=None, device=None, inference_engine='auto', numeric_mode=None):
-        self._construct((n_estimators, criterion, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_features, max_leaf_nodes, min_impurity_decrease, bootstrap, oob_score, n_jobs, random_state, verbose, warm_start, ccp_alpha, max_samples, monotonic_cst, device, inference_engine, numeric_mode))
+        self._construct((n_estimators, criterion, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_features, max_leaf_nodes, min_impurity_decrease, bootstrap, oob_score, n_jobs, random_state, verbose, warm_start, ccp_alpha, max_samples, monotonic_cst, device, inference_engine, numeric_mode), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -10069,7 +10069,7 @@ class RealSHT(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for RealSHT')
 
     def __init__(self, nlat, nlon, lmax=None, mmax=None, grid='equiangular', norm='ortho', csphase=True, *, device=None):
-        self._construct((nlat, nlon, lmax, mmax, grid, norm, csphase, device))
+        self._construct((nlat, nlon, lmax, mmax, grid, norm, csphase, device), None, arrays=None, x=None, trees=None)
 
     def __call__(self, X, *, pairs=_D_M_RealSHT___call__[0]):
         """The fitted estimator's `__call__`: the core runs it and returns its output.
@@ -10156,7 +10156,7 @@ class InverseRealSHT(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for InverseRealSHT')
 
     def __init__(self, nlat, nlon, lmax=None, mmax=None, grid='equiangular', norm='ortho', csphase=True, *, device=None):
-        self._construct((nlat, nlon, lmax, mmax, grid, norm, csphase, device))
+        self._construct((nlat, nlon, lmax, mmax, grid, norm, csphase, device), None, arrays=None, x=None, trees=None)
 
     def __call__(self, X, *, pairs=_D_M_InverseRealSHT___call__[0]):
         """The fitted estimator's `__call__`: the core runs it and returns its output.
@@ -10242,7 +10242,7 @@ class RealVectorSHT(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for RealVectorSHT')
 
     def __init__(self, nlat, nlon, lmax=None, mmax=None, grid='equiangular', norm='ortho', csphase=True, *, device=None):
-        self._construct((nlat, nlon, lmax, mmax, grid, norm, csphase, device))
+        self._construct((nlat, nlon, lmax, mmax, grid, norm, csphase, device), None, arrays=None, x=None, trees=None)
 
     def __call__(self, X, *, pairs=_D_M_RealVectorSHT___call__[0]):
         """The fitted estimator's `__call__`: the core runs it and returns its output.
@@ -10328,7 +10328,7 @@ class InverseRealVectorSHT(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for InverseRealVectorSHT')
 
     def __init__(self, nlat, nlon, lmax=None, mmax=None, grid='equiangular', norm='ortho', csphase=True, *, device=None):
-        self._construct((nlat, nlon, lmax, mmax, grid, norm, csphase, device))
+        self._construct((nlat, nlon, lmax, mmax, grid, norm, csphase, device), None, arrays=None, x=None, trees=None)
 
     def __call__(self, X, *, pairs=_D_M_InverseRealVectorSHT___call__[0]):
         """The fitted estimator's `__call__`: the core runs it and returns its output.
@@ -10452,7 +10452,7 @@ class ARIMA(_Estimator):
     _MODEL_FORMAT = 'mojolearn-arima-1'
 
     def __init__(self, order=[1, 0, 0], *, seasonal_order=[0, 0, 0, 0], trend=None, method='ml', maxiter=1000, verbose=False, output_type=None, numeric_mode=None, device=None):
-        self._construct((order, seasonal_order, trend, method, maxiter, verbose, output_type, numeric_mode, device))
+        self._construct((order, seasonal_order, trend, method, maxiter, verbose, output_type, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, y, exog=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -10586,7 +10586,7 @@ class AutoTheta(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for AutoTheta')
 
     def __init__(self, season_length=1, decomposition_type='multiplicative', model=None, initial_smoothed=None, alpha=None, theta=None, numeric_mode=None, device=None):
-        self._construct((season_length, decomposition_type, model, initial_smoothed, alpha, theta, numeric_mode, device))
+        self._construct((season_length, decomposition_type, model, initial_smoothed, alpha, theta, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, y, X=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -10710,7 +10710,7 @@ class Theta(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Theta')
 
     def __init__(self, season_length=1, decomposition_type='multiplicative', model=None, initial_smoothed=None, alpha=None, theta=None, numeric_mode=None, device=None):
-        self._construct((season_length, decomposition_type, model, initial_smoothed, alpha, theta, numeric_mode, device))
+        self._construct((season_length, decomposition_type, model, initial_smoothed, alpha, theta, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, y, X=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -10834,7 +10834,7 @@ class OptimizedTheta(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for OptimizedTheta')
 
     def __init__(self, season_length=1, decomposition_type='multiplicative', model=None, initial_smoothed=None, alpha=None, theta=None, numeric_mode=None, device=None):
-        self._construct((season_length, decomposition_type, model, initial_smoothed, alpha, theta, numeric_mode, device))
+        self._construct((season_length, decomposition_type, model, initial_smoothed, alpha, theta, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, y, X=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -10958,7 +10958,7 @@ class DynamicTheta(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for DynamicTheta')
 
     def __init__(self, season_length=1, decomposition_type='multiplicative', model=None, initial_smoothed=None, alpha=None, theta=None, numeric_mode=None, device=None):
-        self._construct((season_length, decomposition_type, model, initial_smoothed, alpha, theta, numeric_mode, device))
+        self._construct((season_length, decomposition_type, model, initial_smoothed, alpha, theta, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, y, X=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -11082,7 +11082,7 @@ class DynamicOptimizedTheta(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for DynamicOptimizedTheta')
 
     def __init__(self, season_length=1, decomposition_type='multiplicative', model=None, initial_smoothed=None, alpha=None, theta=None, numeric_mode=None, device=None):
-        self._construct((season_length, decomposition_type, model, initial_smoothed, alpha, theta, numeric_mode, device))
+        self._construct((season_length, decomposition_type, model, initial_smoothed, alpha, theta, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, y, X=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -11207,7 +11207,7 @@ class ETS(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ETS')
 
     def __init__(self, season_length=1, model='AAN', damped=True, alpha=None, beta=None, phi=None, gamma=None, numeric_mode=None, device=None):
-        self._construct((season_length, model, damped, alpha, beta, phi, gamma, numeric_mode, device))
+        self._construct((season_length, model, damped, alpha, beta, phi, gamma, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, y, X=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -11328,7 +11328,7 @@ class DampedETS(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for DampedETS')
 
     def __init__(self, season_length=1, error='A', alpha=None, beta=None, phi=None, numeric_mode=None, device=None):
-        self._construct((season_length, error, alpha, beta, phi, numeric_mode, device))
+        self._construct((season_length, error, alpha, beta, phi, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, y, X=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -11436,7 +11436,7 @@ class CrostonClassic(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for CrostonClassic')
 
     def __init__(self, alias=None, numeric_mode=None):
-        self._construct((alias, numeric_mode))
+        self._construct((alias, numeric_mode), None, arrays=None, x=None, trees=None)
 
     def fit(self, y, X=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -11543,7 +11543,7 @@ class CrostonOptimized(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for CrostonOptimized')
 
     def __init__(self, alias=None, numeric_mode=None):
-        self._construct((alias, numeric_mode))
+        self._construct((alias, numeric_mode), None, arrays=None, x=None, trees=None)
 
     def fit(self, y, X=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -11650,7 +11650,7 @@ class CrostonSBA(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for CrostonSBA')
 
     def __init__(self, alias=None, numeric_mode=None):
-        self._construct((alias, numeric_mode))
+        self._construct((alias, numeric_mode), None, arrays=None, x=None, trees=None)
 
     def fit(self, y, X=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -11783,7 +11783,7 @@ class GARCH(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for GARCH')
 
     def __init__(self, p=1, o=0, q=1, mean='Constant', dist='normal', power=2.0, numeric_mode=None, device=None):
-        self._construct((p, o, q, mean, dist, power, numeric_mode, device))
+        self._construct((p, o, q, mean, dist, power, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, y, horizon=_D_M_GARCH_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -11919,7 +11919,7 @@ class VAR(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for VAR')
 
     def __init__(self, endog, exog=None, numeric_mode=None, device=None):
-        self._construct((endog, exog, numeric_mode, device))
+        self._construct((endog, exog, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, maxlags=_D_M_VAR_fit[0], method=_D_M_VAR_fit[1], ic=_D_M_VAR_fit[2], trend=_D_M_VAR_fit[3]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -12043,7 +12043,7 @@ class STL(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for STL')
 
     def __init__(self, endog, period=None, seasonal=7, trend=None, low_pass=None, seasonal_deg=1, trend_deg=1, low_pass_deg=1, robust=False, seasonal_jump=1, trend_jump=1, low_pass_jump=1, numeric_mode=None, device=None):
-        self._construct((endog, period, seasonal, trend, low_pass, seasonal_deg, trend_deg, low_pass_deg, robust, seasonal_jump, trend_jump, low_pass_jump, numeric_mode, device))
+        self._construct((endog, period, seasonal, trend, low_pass, seasonal_deg, trend_deg, low_pass_deg, robust, seasonal_jump, trend_jump, low_pass_jump, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, inner_iter=_D_M_STL_fit[0], outer_iter=_D_M_STL_fit[1]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -12148,7 +12148,7 @@ class ExponentialSmoothing(_Estimator):
     _MODEL_FORMAT = 'mojolearn-holtwinters-1'
 
     def __init__(self, endog, *, seasonal='additive', seasonal_periods=2, start_periods=2, ts_num=1, eps=0.00224, initialization_method='estimated', device=None):
-        self._construct((endog, seasonal, seasonal_periods, start_periods, ts_num, eps, initialization_method, device))
+        self._construct((endog, seasonal, seasonal_periods, start_periods, ts_num, eps, initialization_method, device), None, arrays=None, x=None, trees=None)
 
     def fit(self):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -12319,7 +12319,7 @@ class AutoARIMA(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for AutoARIMA')
 
     def __init__(self, endog, device=None):
-        self._construct((endog, device))
+        self._construct((endog, device), None, arrays=None, x=None, trees=None)
 
     def search(self, s=_D_M_AutoARIMA_search[0], d=_D_M_AutoARIMA_search[1], D=_D_M_AutoARIMA_search[2], p=_D_M_AutoARIMA_search[3], q=_D_M_AutoARIMA_search[4], P=_D_M_AutoARIMA_search[5], Q=_D_M_AutoARIMA_search[6], fit_intercept=_D_M_AutoARIMA_search[7], ic=_D_M_AutoARIMA_search[8], test=_D_M_AutoARIMA_search[9], seasonal_test=_D_M_AutoARIMA_search[10], h=_D_M_AutoARIMA_search[11], maxiter=_D_M_AutoARIMA_search[12], method=_D_M_AutoARIMA_search[13], truncate=_D_M_AutoARIMA_search[14]):
         """The fitted estimator's `search`: the core runs it and returns its output.
@@ -12522,7 +12522,7 @@ class ProphetForecaster(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ProphetForecaster')
 
     def __init__(self, growth='linear', changepoints=None, n_changepoints=25, changepoint_range=0.8, yearly_seasonality='auto', weekly_seasonality='auto', daily_seasonality='auto', seasonality_mode='additive', seasonality_prior_scale=10.0, holidays_prior_scale=10.0, changepoint_prior_scale=0.05, max_iter=2000, numeric_mode=None, device=None):
-        self._construct((growth, changepoints, n_changepoints, changepoint_range, yearly_seasonality, weekly_seasonality, daily_seasonality, seasonality_mode, seasonality_prior_scale, holidays_prior_scale, changepoint_prior_scale, max_iter, numeric_mode, device))
+        self._construct((growth, changepoints, n_changepoints, changepoint_range, yearly_seasonality, weekly_seasonality, daily_seasonality, seasonality_mode, seasonality_prior_scale, holidays_prior_scale, changepoint_prior_scale, max_iter, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, t, y, holidays=_D_M_ProphetForecaster_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -12694,7 +12694,7 @@ class RandomForestClassifier(_Estimator):
     _MODEL_FORMAT = 'mojolearn-randomforest-1'
 
     def __init__(self, n_estimators=100, *, criterion='gini', max_depth=None, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_features='sqrt', max_leaf_nodes=None, min_impurity_decrease=0.0, bootstrap=True, oob_score=False, n_jobs=None, random_state=None, verbose=0, warm_start=False, class_weight=None, ccp_alpha=0.0, max_samples=None, monotonic_cst=None, max_leaves=-1, n_bins=128, n_streams=4, max_batch_size=4096, device=None, inference_engine='auto'):
-        self._construct((n_estimators, criterion, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_features, max_leaf_nodes, min_impurity_decrease, bootstrap, oob_score, n_jobs, random_state, verbose, warm_start, class_weight, ccp_alpha, max_samples, monotonic_cst, max_leaves, n_bins, n_streams, max_batch_size, device, inference_engine))
+        self._construct((n_estimators, criterion, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_features, max_leaf_nodes, min_impurity_decrease, bootstrap, oob_score, n_jobs, random_state, verbose, warm_start, class_weight, ccp_alpha, max_samples, monotonic_cst, max_leaves, n_bins, n_streams, max_batch_size, device, inference_engine), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None, *, feature_importances=_D_M_RandomForestClassifier_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -12914,7 +12914,7 @@ class RandomForestRegressor(_Estimator):
     _MODEL_FORMAT = 'mojolearn-randomforest-1'
 
     def __init__(self, n_estimators=100, *, criterion='squared_error', max_depth=None, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_features=1.0, max_leaf_nodes=None, min_impurity_decrease=0.0, bootstrap=True, oob_score=False, n_jobs=None, random_state=None, verbose=0, warm_start=False, ccp_alpha=0.0, max_samples=None, monotonic_cst=None, max_leaves=-1, n_bins=128, n_streams=4, max_batch_size=4096, device=None, inference_engine='auto'):
-        self._construct((n_estimators, criterion, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_features, max_leaf_nodes, min_impurity_decrease, bootstrap, oob_score, n_jobs, random_state, verbose, warm_start, ccp_alpha, max_samples, monotonic_cst, max_leaves, n_bins, n_streams, max_batch_size, device, inference_engine))
+        self._construct((n_estimators, criterion, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_features, max_leaf_nodes, min_impurity_decrease, bootstrap, oob_score, n_jobs, random_state, verbose, warm_start, ccp_alpha, max_samples, monotonic_cst, max_leaves, n_bins, n_streams, max_batch_size, device, inference_engine), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None, *, feature_importances=_D_M_RandomForestRegressor_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -13191,7 +13191,7 @@ class GradientBoosting(_Estimator):
     _MODEL_FORMAT = 'mojolearn-gbdt-1'
 
     def __init__(self, loss='RMSE', n_estimators=None, max_depth=6, learning_rate=None, l2_leaf_reg=None, border_count=128, random_state=0, loss_alpha=None, loss_q=None, loss_delta=None, loss_variance_power=None, loss_border=None, leaf_estimation_method=None, leaf_estimation_iterations=None, bootstrap_type=None, bagging_temperature=1.0, subsample=None, cat_features=None, one_hot_features=None, od_type=None, od_pvalue=None, od_wait=None, use_best_model=None, best_model_min_trees=1, score_function=None, nan_mode='Min', random_strength=None, use_pointwise_searcher=False, boost_from_average=None, border_build_max_samples=200000, class_weights=None, permutation_count=None, ctr_estimation_permutation_id=None, grow_policy=None, max_leaves=None, min_data_in_leaf=1, min_split_gain=None, min_child_hessian=None, feature_fraction=1.0, feature_border_type='GreedyLogSum', boosting_type=None, fold_len_multiplier=2.0, fold_permutation_block=None, max_ctr_complexity=None, monotone_constraints=None, interaction_constraints=None, reg_alpha=None, max_delta_step=None, scale_pos_weight=None, monotone_constraints_method='basic', monotone_penalty=0.0, *, numeric_mode=None, device=None, **kwargs):
-        self._construct((loss, n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, random_state, loss_alpha, loss_q, loss_delta, loss_variance_power, loss_border, leaf_estimation_method, leaf_estimation_iterations, bootstrap_type, bagging_temperature, subsample, cat_features, one_hot_features, od_type, od_pvalue, od_wait, use_best_model, best_model_min_trees, score_function, nan_mode, random_strength, use_pointwise_searcher, boost_from_average, border_build_max_samples, class_weights, permutation_count, ctr_estimation_permutation_id, grow_policy, max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian, feature_fraction, feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block, max_ctr_complexity, monotone_constraints, interaction_constraints, reg_alpha, max_delta_step, scale_pos_weight, monotone_constraints_method, monotone_penalty, numeric_mode, device), kwargs)
+        self._construct((loss, n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, random_state, loss_alpha, loss_q, loss_delta, loss_variance_power, loss_border, leaf_estimation_method, leaf_estimation_iterations, bootstrap_type, bagging_temperature, subsample, cat_features, one_hot_features, od_type, od_pvalue, od_wait, use_best_model, best_model_min_trees, score_function, nan_mode, random_strength, use_pointwise_searcher, boost_from_average, border_build_max_samples, class_weights, permutation_count, ctr_estimation_permutation_id, grow_policy, max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian, feature_fraction, feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block, max_ctr_complexity, monotone_constraints, interaction_constraints, reg_alpha, max_delta_step, scale_pos_weight, monotone_constraints_method, monotone_penalty, numeric_mode, device), kwargs, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None, eval_set=_D_M_GradientBoosting_fit[0], group_id=_D_M_GradientBoosting_fit[1], subgroup_id=_D_M_GradientBoosting_fit[2], pairs=_D_M_GradientBoosting_fit[3], pairs_weight=_D_M_GradientBoosting_fit[4], *, eval_at=_D_M_GradientBoosting_fit[5]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -13448,7 +13448,7 @@ class GradientBoostingClassifier(_Estimator):
     _MODEL_FILE = True
 
     def __init__(self, *, n_estimators=None, max_depth=6, learning_rate=None, l2_leaf_reg=None, border_count=128, random_state=0, leaf_estimation_method=None, leaf_estimation_iterations=None, bootstrap_type=None, bagging_temperature=1.0, subsample=None, od_type=None, od_pvalue=None, od_wait=None, use_best_model=None, best_model_min_trees=1, score_function=None, nan_mode='Min', random_strength=None, use_pointwise_searcher=False, boost_from_average=None, border_build_max_samples=200000, class_weights=None, grow_policy=None, max_leaves=None, min_data_in_leaf=1, min_split_gain=None, min_child_hessian=None, feature_fraction=1.0, feature_border_type='GreedyLogSum', boosting_type=None, fold_len_multiplier=2.0, fold_permutation_block=None, monotone_constraints=None, interaction_constraints=None, reg_alpha=None, max_delta_step=None, scale_pos_weight=None, monotone_constraints_method='basic', monotone_penalty=0.0, numeric_mode=None, device=None):
-        self._construct((n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, random_state, leaf_estimation_method, leaf_estimation_iterations, bootstrap_type, bagging_temperature, subsample, od_type, od_pvalue, od_wait, use_best_model, best_model_min_trees, score_function, nan_mode, random_strength, use_pointwise_searcher, boost_from_average, border_build_max_samples, class_weights, grow_policy, max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian, feature_fraction, feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block, monotone_constraints, interaction_constraints, reg_alpha, max_delta_step, scale_pos_weight, monotone_constraints_method, monotone_penalty, numeric_mode, device))
+        self._construct((n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, random_state, leaf_estimation_method, leaf_estimation_iterations, bootstrap_type, bagging_temperature, subsample, od_type, od_pvalue, od_wait, use_best_model, best_model_min_trees, score_function, nan_mode, random_strength, use_pointwise_searcher, boost_from_average, border_build_max_samples, class_weights, grow_policy, max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian, feature_fraction, feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block, monotone_constraints, interaction_constraints, reg_alpha, max_delta_step, scale_pos_weight, monotone_constraints_method, monotone_penalty, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None, eval_set=_D_M_GradientBoostingClassifier_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -13685,7 +13685,7 @@ class GradientBoostingRegressor(_Estimator):
     _MODEL_FILE = True
 
     def __init__(self, *, n_estimators=None, max_depth=6, learning_rate=None, l2_leaf_reg=None, border_count=128, random_state=0, leaf_estimation_method=None, leaf_estimation_iterations=None, bootstrap_type=None, bagging_temperature=1.0, subsample=None, od_type=None, od_pvalue=None, od_wait=None, use_best_model=None, best_model_min_trees=1, score_function=None, nan_mode='Min', random_strength=None, use_pointwise_searcher=False, boost_from_average=None, border_build_max_samples=200000, class_weights=None, grow_policy=None, max_leaves=None, min_data_in_leaf=1, min_split_gain=None, min_child_hessian=None, feature_fraction=1.0, feature_border_type='GreedyLogSum', boosting_type=None, fold_len_multiplier=2.0, fold_permutation_block=None, monotone_constraints=None, interaction_constraints=None, reg_alpha=None, max_delta_step=None, scale_pos_weight=None, monotone_constraints_method='basic', monotone_penalty=0.0, numeric_mode=None, device=None):
-        self._construct((n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, random_state, leaf_estimation_method, leaf_estimation_iterations, bootstrap_type, bagging_temperature, subsample, od_type, od_pvalue, od_wait, use_best_model, best_model_min_trees, score_function, nan_mode, random_strength, use_pointwise_searcher, boost_from_average, border_build_max_samples, class_weights, grow_policy, max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian, feature_fraction, feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block, monotone_constraints, interaction_constraints, reg_alpha, max_delta_step, scale_pos_weight, monotone_constraints_method, monotone_penalty, numeric_mode, device))
+        self._construct((n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, random_state, leaf_estimation_method, leaf_estimation_iterations, bootstrap_type, bagging_temperature, subsample, od_type, od_pvalue, od_wait, use_best_model, best_model_min_trees, score_function, nan_mode, random_strength, use_pointwise_searcher, boost_from_average, border_build_max_samples, class_weights, grow_policy, max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian, feature_fraction, feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block, monotone_constraints, interaction_constraints, reg_alpha, max_delta_step, scale_pos_weight, monotone_constraints_method, monotone_penalty, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None, eval_set=_D_M_GradientBoostingRegressor_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -13824,7 +13824,7 @@ class OrderedRMSE(_Estimator):
     _MODEL_FORMAT = 'mojolearn-gbdt-1'
 
     def __init__(self, n_estimators=100, max_depth=6, learning_rate=0.03, l2_leaf_reg=3.0, border_count=128, *, numeric_mode=None, device=None):
-        self._construct((n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, numeric_mode, device))
+        self._construct((n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None, *, permutation):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -13994,7 +13994,7 @@ class ExperimentalTwoLevelFeatureFreq(_Estimator):
     _MODEL_FORMAT = 'mojolearn-gbdt-1'
 
     def __init__(self, sources, learning_rate=0.03, l2_leaf_reg=3.0, random_state=0, *, numeric_mode=None, device=None):
-        self._construct((sources, learning_rate, l2_leaf_reg, random_state, numeric_mode, device))
+        self._construct((sources, learning_rate, l2_leaf_reg, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -14164,7 +14164,7 @@ class HostGBDT(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for HostGBDT')
 
     def __init__(self, *, loss, text, n_features_in, approx_dim, n_classes=None, numeric_mode=None, bias=None, estimator='GradientBoosting', category_map=None):
-        self._construct((loss, text, n_features_in, approx_dim, n_classes, numeric_mode, bias, estimator, category_map))
+        self._construct((loss, text, n_features_in, approx_dim, n_classes, numeric_mode, bias, estimator, category_map), None, arrays=None, x=None, trees=None)
 
     @classmethod
     def from_file(cls, path):
@@ -14276,7 +14276,7 @@ class VariogramModel(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for VariogramModel')
 
     def __init__(self, model='spherical', psill=1.0, range=1.0, nugget=0.0, nu=1.5, weight=False, loss='soft_l1', *, device=None):
-        self._construct((model, psill, range, nugget, nu, weight, loss, device))
+        self._construct((model, psill, range, nugget, nu, weight, loss, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, lags, semivariance, weights=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -14423,7 +14423,7 @@ class SimpleKriging(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for SimpleKriging')
 
     def __init__(self, x, y, z, mean=0.0, variogram_model='spherical', variogram_parameters=None, variogram_function=None, nlags=6, weight=False, anisotropy_scaling=1.0, anisotropy_angle=0.0, verbose=False, enable_plotting=False, enable_statistics=False, coordinates_type='euclidean', exact_values=True, pseudo_inv=False, pseudo_inv_type='pinv', *, device=None):
-        self._construct((x, y, z, mean, variogram_model, variogram_parameters, variogram_function, nlags, weight, anisotropy_scaling, anisotropy_angle, verbose, enable_plotting, enable_statistics, coordinates_type, exact_values, pseudo_inv, pseudo_inv_type, device))
+        self._construct((x, y, z, mean, variogram_model, variogram_parameters, variogram_function, nlags, weight, anisotropy_scaling, anisotropy_angle, verbose, enable_plotting, enable_statistics, coordinates_type, exact_values, pseudo_inv, pseudo_inv_type, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -14572,7 +14572,7 @@ class OrdinaryKriging(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for OrdinaryKriging')
 
     def __init__(self, x, y, z, variogram_model='spherical', variogram_parameters=None, variogram_function=None, nlags=6, weight=False, anisotropy_scaling=1.0, anisotropy_angle=0.0, verbose=False, enable_plotting=False, enable_statistics=False, coordinates_type='euclidean', exact_values=True, pseudo_inv=False, pseudo_inv_type='pinv', *, device=None):
-        self._construct((x, y, z, variogram_model, variogram_parameters, variogram_function, nlags, weight, anisotropy_scaling, anisotropy_angle, verbose, enable_plotting, enable_statistics, coordinates_type, exact_values, pseudo_inv, pseudo_inv_type, device))
+        self._construct((x, y, z, variogram_model, variogram_parameters, variogram_function, nlags, weight, anisotropy_scaling, anisotropy_angle, verbose, enable_plotting, enable_statistics, coordinates_type, exact_values, pseudo_inv, pseudo_inv_type, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -14732,7 +14732,7 @@ class UniversalKriging(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for UniversalKriging')
 
     def __init__(self, x, y, z, variogram_model='spherical', variogram_parameters=None, variogram_function=None, nlags=6, weight=False, anisotropy_scaling=1.0, anisotropy_angle=0.0, drift_terms=None, point_drift=None, external_drift=None, external_drift_x=None, external_drift_y=None, specified_drift=None, functional_drift=None, verbose=False, enable_plotting=False, exact_values=True, pseudo_inv=False, pseudo_inv_type='pinv', *, device=None):
-        self._construct((x, y, z, variogram_model, variogram_parameters, variogram_function, nlags, weight, anisotropy_scaling, anisotropy_angle, drift_terms, point_drift, external_drift, external_drift_x, external_drift_y, specified_drift, functional_drift, verbose, enable_plotting, exact_values, pseudo_inv, pseudo_inv_type, device))
+        self._construct((x, y, z, variogram_model, variogram_parameters, variogram_function, nlags, weight, anisotropy_scaling, anisotropy_angle, drift_terms, point_drift, external_drift, external_drift_x, external_drift_y, specified_drift, functional_drift, verbose, enable_plotting, exact_values, pseudo_inv, pseudo_inv_type, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -14888,7 +14888,7 @@ class OrdinaryKriging3D(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for OrdinaryKriging3D')
 
     def __init__(self, x, y, z, val, variogram_model='spherical', variogram_parameters=None, variogram_function=None, nlags=6, weight=False, anisotropy_scaling_y=1.0, anisotropy_scaling_z=1.0, anisotropy_angle_x=0.0, anisotropy_angle_y=0.0, anisotropy_angle_z=0.0, verbose=False, enable_plotting=False, exact_values=True, pseudo_inv=False, pseudo_inv_type='pinv', *, device=None):
-        self._construct((x, y, z, val, variogram_model, variogram_parameters, variogram_function, nlags, weight, anisotropy_scaling_y, anisotropy_scaling_z, anisotropy_angle_x, anisotropy_angle_y, anisotropy_angle_z, verbose, enable_plotting, exact_values, pseudo_inv, pseudo_inv_type, device))
+        self._construct((x, y, z, val, variogram_model, variogram_parameters, variogram_function, nlags, weight, anisotropy_scaling_y, anisotropy_scaling_z, anisotropy_angle_x, anisotropy_angle_y, anisotropy_angle_z, verbose, enable_plotting, exact_values, pseudo_inv, pseudo_inv_type, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -15037,7 +15037,7 @@ class GaussianProcessRegressor(_Estimator):
     _MODEL_FORMAT = 'mojolearn-gp-1'
 
     def __init__(self, kernel=None, *, alpha=(2.0 ** -20), optimizer=None, n_restarts_optimizer=0, normalize_y=False, copy_X_train=True, n_targets=None, random_state=None, numeric_mode=None, device=None):
-        self._construct((kernel, alpha, optimizer, n_restarts_optimizer, normalize_y, copy_X_train, n_targets, random_state, numeric_mode, device))
+        self._construct((kernel, alpha, optimizer, n_restarts_optimizer, normalize_y, copy_X_train, n_targets, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -15070,11 +15070,10 @@ class GaussianProcessRegressor(_Estimator):
         -------
         array of shape [n]
         """
-        if sum(1 for _f in (return_std, return_cov) if _f) > 1:
-            raise _exception("RuntimeError: mojolearn GaussianProcessRegressor: at most one of return_std or return_cov can be requested (scikit-learn's rule)")
-        if return_std:
+        _chosen = self._method_for(1, (('return_std', return_std), ('return_cov', return_cov),))
+        if _chosen == 2:
             return self._flag(self.predict_std(X), ('mean', 'std'))
-        if return_cov:
+        if _chosen == 3:
             return self._flag(self.predict_cov(X), ('mean', 'cov'))
         return self._apply(_M_GaussianProcessRegressor_predict, X, None, None, None)
 
@@ -15264,7 +15263,7 @@ class GaussianProcessClassifier(_Estimator):
     _MODEL_FORMAT = 'mojolearn.gpc.v1'
 
     def __init__(self, kernel=None, *, optimizer=None, n_restarts_optimizer=0, max_iter_predict=100, warm_start=False, copy_X_train=True, random_state=None, multi_class='one_vs_rest', n_jobs=None, numeric_mode=None, device=None):
-        self._construct((kernel, optimizer, n_restarts_optimizer, max_iter_predict, warm_start, copy_X_train, random_state, multi_class, n_jobs, numeric_mode, device))
+        self._construct((kernel, optimizer, n_restarts_optimizer, max_iter_predict, warm_start, copy_X_train, random_state, multi_class, n_jobs, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -15415,7 +15414,7 @@ class ConstantKernel(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ConstantKernel')
 
     def __init__(self, constant_value=1.0, constant_value_bounds=[1e-05, 100000.0]):
-        self._construct((constant_value, constant_value_bounds))
+        self._construct((constant_value, constant_value_bounds), None, arrays=None, x=None, trees=None)
 
     n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
     theta = _Attribute('theta', 1, -1, 'Natural log of the free hyperparameters.')
@@ -15458,7 +15457,7 @@ class WhiteKernel(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for WhiteKernel')
 
     def __init__(self, noise_level=1.0, noise_level_bounds=[1e-05, 100000.0]):
-        self._construct((noise_level, noise_level_bounds))
+        self._construct((noise_level, noise_level_bounds), None, arrays=None, x=None, trees=None)
 
     n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
     theta = _Attribute('theta', 1, -1, 'Natural log of the free hyperparameters.')
@@ -15500,7 +15499,7 @@ class RBF(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for RBF')
 
     def __init__(self, length_scale=1.0, length_scale_bounds=[1e-05, 100000.0]):
-        self._construct((length_scale, length_scale_bounds))
+        self._construct((length_scale, length_scale_bounds), None, arrays=None, x=None, trees=None)
 
     n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
     theta = _Attribute('theta', 1, -1, 'Natural log of the free hyperparameters.')
@@ -15544,7 +15543,7 @@ class Matern(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Matern')
 
     def __init__(self, length_scale=1.0, length_scale_bounds=[1e-05, 100000.0], nu=1.5):
-        self._construct((length_scale, length_scale_bounds, nu))
+        self._construct((length_scale, length_scale_bounds, nu), None, arrays=None, x=None, trees=None)
 
     n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
     theta = _Attribute('theta', 1, -1, 'Natural log of the free hyperparameters.')
@@ -15587,7 +15586,7 @@ class TanimotoKernel(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for TanimotoKernel')
 
     def __init__(self, variance=1.0, variance_bounds=[1e-05, 100000.0]):
-        self._construct((variance, variance_bounds))
+        self._construct((variance, variance_bounds), None, arrays=None, x=None, trees=None)
 
     n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
     theta = _Attribute('theta', 1, -1, 'Natural log of the free hyperparameters.')
@@ -15630,7 +15629,7 @@ class MinMaxKernel(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for MinMaxKernel')
 
     def __init__(self, variance=1.0, variance_bounds=[1e-05, 100000.0]):
-        self._construct((variance, variance_bounds))
+        self._construct((variance, variance_bounds), None, arrays=None, x=None, trees=None)
 
     n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
     theta = _Attribute('theta', 1, -1, 'Natural log of the free hyperparameters.')
@@ -15671,7 +15670,7 @@ class Sum(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Sum')
 
     def __init__(self, k1, k2):
-        self._construct((k1, k2))
+        self._construct((k1, k2), None, arrays=None, x=None, trees=None)
 
     n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
     theta = _Attribute('theta', 1, -1, "Natural log of the free hyperparameters, k1's then k2's.")
@@ -15712,7 +15711,7 @@ class Product(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Product')
 
     def __init__(self, k1, k2):
-        self._construct((k1, k2))
+        self._construct((k1, k2), None, arrays=None, x=None, trees=None)
 
     n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
     theta = _Attribute('theta', 1, -1, "Natural log of the free hyperparameters, k1's then k2's.")
@@ -15771,7 +15770,7 @@ class PageRank(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for PageRank')
 
     def __init__(self, alpha=0.85, *, personalization=None, max_iter=100, tol=1e-06, nstart=None, weight=True, dangling=None, numeric_mode=None, device=None):
-        self._construct((alpha, personalization, max_iter, tol, nstart, weight, dangling, numeric_mode, device))
+        self._construct((alpha, personalization, max_iter, tol, nstart, weight, dangling, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, A, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -15848,7 +15847,7 @@ class Louvain(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Louvain')
 
     def __init__(self, resolution=1.0, *, threshold=1e-07, max_level=None, seed=None, label_order='first', numeric_mode=None, device=None):
-        self._construct((resolution, threshold, max_level, seed, label_order, numeric_mode, device))
+        self._construct((resolution, threshold, max_level, seed, label_order, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, A, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -15948,7 +15947,7 @@ class Leiden(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Leiden')
 
     def __init__(self, resolution=1.0, *, objective_function='modularity', n_iterations=-1, random_state=0, label_order='first', directed=None, use_weights=True, numeric_mode=None, device=None):
-        self._construct((resolution, objective_function, n_iterations, random_state, label_order, directed, use_weights, numeric_mode, device))
+        self._construct((resolution, objective_function, n_iterations, random_state, label_order, directed, use_weights, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, A, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -16033,7 +16032,7 @@ class PAGA(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for PAGA')
 
     def __init__(self, model='v1.2', *, numeric_mode=None, device=None):
-        self._construct((model, numeric_mode, device))
+        self._construct((model, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, A, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -16142,7 +16141,7 @@ class PhenoGraph(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for PhenoGraph')
 
     def __init__(self, clustering_algo='louvain', k=30, directed=False, prune=False, min_cluster_size=10, jaccard=True, primary_metric='euclidean', n_jobs=-1, q_tol=0.001, louvain_time_limit=2000, nn_method='kdtree', partition_type=None, resolution_parameter=1, n_iterations=-1, use_weights=True, seed=None, *, numeric_mode=None, device=None):
-        self._construct((clustering_algo, k, directed, prune, min_cluster_size, jaccard, primary_metric, n_jobs, q_tol, louvain_time_limit, nn_method, partition_type, resolution_parameter, n_iterations, use_weights, seed, numeric_mode, device))
+        self._construct((clustering_algo, k, directed, prune, min_cluster_size, jaccard, primary_metric, n_jobs, q_tol, louvain_time_limit, nn_method, partition_type, resolution_parameter, n_iterations, use_weights, seed, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -16259,7 +16258,7 @@ class HDBSCAN(_Estimator):
     _MODEL_FORMAT = 'mojolearn-hdbscan-2'
 
     def __init__(self, min_cluster_size=5, min_samples=None, cluster_selection_epsilon=0.0, max_cluster_size=0, metric='euclidean', alpha=1.0, cluster_selection_method='eom', allow_single_cluster=False, prediction_data=False, *, numeric_mode=None, device=None):
-        self._construct((min_cluster_size, min_samples, cluster_selection_epsilon, max_cluster_size, metric, alpha, cluster_selection_method, allow_single_cluster, prediction_data, numeric_mode, device))
+        self._construct((min_cluster_size, min_samples, cluster_selection_epsilon, max_cluster_size, metric, alpha, cluster_selection_method, allow_single_cluster, prediction_data, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -16483,7 +16482,7 @@ class AgglomerativeClustering(_Estimator):
     _MODEL_FORMAT = 'mojolearn-agglomerative-1'
 
     def __init__(self, n_clusters=2, *, metric='euclidean', connectivity=None, linkage='ward', c=15, memory=None, compute_full_tree='auto', distance_threshold=None, compute_distances=False, prediction_data=False):
-        self._construct((n_clusters, metric, connectivity, linkage, c, memory, compute_full_tree, distance_threshold, compute_distances, prediction_data))
+        self._construct((n_clusters, metric, connectivity, linkage, c, memory, compute_full_tree, distance_threshold, compute_distances, prediction_data), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None, *, connectivity=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -16611,7 +16610,7 @@ class IsolationForest(_Estimator):
     _MODEL_FORMAT = 'mojolearn-iforest-2'
 
     def __init__(self, *, n_estimators=100, max_samples='auto', max_depth=None, max_features=1.0, bootstrap=False, contamination='auto', random_state=None, warm_start=False, n_jobs=None, verbose=False, output_type=None, numeric_mode=None, device=None):
-        self._construct((n_estimators, max_samples, max_depth, max_features, bootstrap, contamination, random_state, warm_start, n_jobs, verbose, output_type, numeric_mode, device))
+        self._construct((n_estimators, max_samples, max_depth, max_features, bootstrap, contamination, random_state, warm_start, n_jobs, verbose, output_type, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -16756,7 +16755,7 @@ class Nystroem(_Estimator):
     _MODEL_FORMAT = 'mojolearn-nystroem-1'
 
     def __init__(self, kernel='rbf', gamma=None, degree=3, coef0=1.0, n_components=100, random_state=0, *, n_jobs=None, numeric_mode=None):
-        self._construct((kernel, gamma, degree, coef0, n_components, random_state, n_jobs, numeric_mode))
+        self._construct((kernel, gamma, degree, coef0, n_components, random_state, n_jobs, numeric_mode), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -16878,7 +16877,7 @@ class RBFSampler(_Estimator):
     _MODEL_FORMAT = 'mojolearn-rbf-sampler-1'
 
     def __init__(self, gamma=1.0, n_components=100, random_state=0, *, numeric_mode=None):
-        self._construct((gamma, n_components, random_state, numeric_mode))
+        self._construct((gamma, n_components, random_state, numeric_mode), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -17002,7 +17001,7 @@ class KernelRidge(_Estimator):
     _MODEL_FORMAT = 'mojolearn-kernel-ridge-1'
 
     def __init__(self, alpha=1.0, kernel='linear', gamma=None, degree=3, coef0=1.0, *, numeric_mode=None):
-        self._construct((alpha, kernel, gamma, degree, coef0, numeric_mode))
+        self._construct((alpha, kernel, gamma, degree, coef0, numeric_mode), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -17158,7 +17157,7 @@ class SVC(_Estimator):
     _MODEL_FORMAT = 'mojolearn-svc-1'
 
     def __init__(self, *, C=1.0, kernel='rbf', degree=3, gamma='auto', coef0=0.0, tol=0.001, cache_size=1024.0, max_iter=-1, nochange_steps=1000, verbose=False, output_type=None, random_state=None, class_weight=None, decision_function_shape='ovr', probability=False, break_ties=False, numeric_mode=None):
-        self._construct((C, kernel, degree, gamma, coef0, tol, cache_size, max_iter, nochange_steps, verbose, output_type, random_state, class_weight, decision_function_shape, probability, break_ties, numeric_mode))
+        self._construct((C, kernel, degree, gamma, coef0, tol, cache_size, max_iter, nochange_steps, verbose, output_type, random_state, class_weight, decision_function_shape, probability, break_ties, numeric_mode), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -17341,7 +17340,7 @@ class SVR(_Estimator):
     _MODEL_FORMAT = 'mojolearn-svr-1'
 
     def __init__(self, *, kernel='rbf', degree=3, gamma='auto', coef0=0.0, tol=0.001, C=1.0, epsilon=0.1, cache_size=1024.0, verbose=False, max_iter=-1, nochange_steps=1000, output_type=None, numeric_mode=None):
-        self._construct((kernel, degree, gamma, coef0, tol, C, epsilon, cache_size, verbose, max_iter, nochange_steps, output_type, numeric_mode))
+        self._construct((kernel, degree, gamma, coef0, tol, C, epsilon, cache_size, verbose, max_iter, nochange_steps, output_type, numeric_mode), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -17486,7 +17485,7 @@ class KMeans(_Estimator):
     _MODEL_FORMAT = 'mojolearn-kmeans-1'
 
     def __init__(self, n_clusters=8, init='k-means++', n_init=1, max_iter=300, tol=0.0001, random_state=0, init_centroids=None, metric='euclidean', oversampling_factor=2.0, *, verbose=0, copy_x=True, numeric_mode=None, device=None):
-        self._construct((n_clusters, init, n_init, max_iter, tol, random_state, init_centroids, metric, oversampling_factor, verbose, copy_x, numeric_mode, device))
+        self._construct((n_clusters, init, n_init, max_iter, tol, random_state, init_centroids, metric, oversampling_factor, verbose, copy_x, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -17661,7 +17660,7 @@ class LinearRegression(_Estimator):
     _MODEL_FORMAT = 'mojolearn-linear-2'
 
     def __init__(self, *, fit_intercept=True, numeric_mode=None, device=None):
-        self._construct((fit_intercept, numeric_mode, device))
+        self._construct((fit_intercept, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -17773,7 +17772,7 @@ class Ridge(_Estimator):
     _MODEL_FORMAT = 'mojolearn-linear-2'
 
     def __init__(self, alpha=1.0, *, solver='auto', fit_intercept=True, normalize=False, numeric_mode=None, device=None):
-        self._construct((alpha, solver, fit_intercept, normalize, numeric_mode, device))
+        self._construct((alpha, solver, fit_intercept, normalize, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -17910,7 +17909,7 @@ class LinearSVC(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LinearSVC')
 
     def __init__(self, penalty='l2', loss='squared_hinge', *, C=1.0, fit_intercept=True, penalized_intercept=False, class_weight=None, tol=0.0001, max_iter=1000, linesearch_max_iter=100, lbfgs_memory=5, multi_class='ovr', verbose=0, numeric_mode=None):
-        self._construct((penalty, loss, C, fit_intercept, penalized_intercept, class_weight, tol, max_iter, linesearch_max_iter, lbfgs_memory, multi_class, verbose, numeric_mode))
+        self._construct((penalty, loss, C, fit_intercept, penalized_intercept, class_weight, tol, max_iter, linesearch_max_iter, lbfgs_memory, multi_class, verbose, numeric_mode), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -18057,7 +18056,7 @@ class LinearSVR(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LinearSVR')
 
     def __init__(self, *, epsilon=0.0, penalty='l1', loss='epsilon_insensitive', C=1.0, fit_intercept=True, penalized_intercept=False, tol=0.0001, max_iter=1000, linesearch_max_iter=100, lbfgs_memory=5, verbose=0, numeric_mode=None):
-        self._construct((epsilon, penalty, loss, C, fit_intercept, penalized_intercept, tol, max_iter, linesearch_max_iter, lbfgs_memory, verbose, numeric_mode))
+        self._construct((epsilon, penalty, loss, C, fit_intercept, penalized_intercept, tol, max_iter, linesearch_max_iter, lbfgs_memory, verbose, numeric_mode), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -18180,7 +18179,7 @@ class ByteLanguageModelConfig(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ByteLanguageModelConfig')
 
     def __init__(self, batch=2, length=32, d_model=32, n_heads=4, n_kv=2, head_dim=8, intermediate=64, n_layers=2, vocab_size=256, chunked_lm_head_v2=False):
-        self._construct((batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers, vocab_size, chunked_lm_head_v2))
+        self._construct((batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers, vocab_size, chunked_lm_head_v2), None, arrays=None, x=None, trees=None)
 
     def to_dict(self):
         """The fitted estimator's `to_dict`: the core runs it and returns its output.
@@ -18317,12 +18316,8 @@ class SmallByteLanguageModelTrainer(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for SmallByteLanguageModelTrainer')
 
     def __init__(self, parameters, *, data_schedule, lr=0.001, betas=[0.9, 0.999], eps=1e-08, weight_decay=0.01, shape=None, resident=None, step_result=None, device=None):
-        _dict_parameters = parameters if isinstance(parameters, dict) else None
-        if _dict_parameters is not None:
-            parameters = None
-        self._construct((parameters, data_schedule, lr, betas, eps, weight_decay, shape, resident, step_result, device))
-        if _dict_parameters is not None:
-            self._construct_with(_M_SmallByteLanguageModelTrainer_load_parameters, _dict_parameters)
+        parameters, _block_parameters = _delivered_block(parameters, 'parameters')
+        self._construct((parameters, data_schedule, lr, betas, eps, weight_decay, shape, resident, step_result, device), None, arrays=(_block_parameters or []), x=None, trees=None)
 
     @classmethod
     def from_checkpoint(cls, path, *, resident=_C_SmallByteLanguageModelTrainer_from_checkpointD[1], device=_C_SmallByteLanguageModelTrainer_from_checkpointD[2]):
@@ -18603,12 +18598,8 @@ class LanguageModelInference(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LanguageModelInference')
 
     def __init__(self, parameters, *, shape=None, threaded=True, threads=None):
-        _dict_parameters = parameters if isinstance(parameters, dict) else None
-        if _dict_parameters is not None:
-            parameters = None
-        self._construct((parameters, shape, threaded, threads))
-        if _dict_parameters is not None:
-            self._construct_with(_M_LanguageModelInference_load_parameters, _dict_parameters)
+        parameters, _block_parameters = _delivered_block(parameters, 'parameters')
+        self._construct((parameters, shape, threaded, threads), None, arrays=(_block_parameters or []), x=None, trees=None)
 
     @classmethod
     def from_checkpoint(cls, path, *, threaded=_C_LanguageModelInference_from_checkpointD[1], threads=_C_LanguageModelInference_from_checkpointD[2]):
@@ -18847,8 +18838,7 @@ class CausalLM(_Estimator):
     _DELIVERED = frozenset(('weights',))
 
     def __init__(self, plan, weights, *, weight_format='float32', max_positions=None, device=None, numeric_profile=None):
-        self._construct((plan, weights, weight_format, max_positions, device, numeric_profile))
-        self._construct_with(_M_CausalLM_load_state_dict, weights)
+        self._construct((plan, weights, weight_format, max_positions, device, numeric_profile), None, arrays=list((weights or {}).items()), x=None, trees=None)
 
     @classmethod
     def load(cls, path, *, weight_format=_C_CausalLM_loadD[1], max_positions=_C_CausalLM_loadD[2], device=_C_CausalLM_loadD[3], numeric_profile=_C_CausalLM_loadD[4]):
@@ -19057,7 +19047,7 @@ class CausalLM(_Estimator):
     @property
     def blocks(self):
         """Python's tuple of the items (one per index below n_layers)."""
-        return tuple(self._blocks_at(i) for i in range(int(self.n_layers)))
+        return tuple(self._read_result(b'blocks'))
 
     def __reduce__(self):
         return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
@@ -19197,8 +19187,7 @@ class ParallelCausalLM(_Estimator):
     _DELIVERED = frozenset(('weights',))
 
     def __init__(self, plan, weights, *, layer_devices):
-        self._construct((plan, weights, layer_devices))
-        self._construct_with(_M_ParallelCausalLM_load_state_dict, weights)
+        self._construct((plan, weights, layer_devices), None, arrays=list((weights or {}).items()), x=None, trees=None)
 
     @classmethod
     def load(cls, path, *, layer_devices, weight_format=_C_ParallelCausalLM_loadD[2], max_positions=_C_ParallelCausalLM_loadD[3], numeric_profile=_C_ParallelCausalLM_loadD[4]):
@@ -19406,7 +19395,7 @@ class ParallelCausalLM(_Estimator):
     @property
     def blocks(self):
         """Python's tuple of the items (one per index below n_layers)."""
-        return tuple(self._blocks_at(i) for i in range(int(self.n_layers)))
+        return tuple(self._read_result(b'blocks'))
 
     def __reduce__(self):
         return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))
@@ -19478,8 +19467,7 @@ class CausalLMState(_Estimator):
     _DELIVERED = frozenset(('layers',))
 
     def __init__(self, batch_size, max_tokens, layers, *, owner=None):
-        self._construct((batch_size, max_tokens, layers, owner))
-        self._construct_with(_M_CausalLMState_load_layers, layers)
+        self._construct((batch_size, max_tokens, layers, owner), None, arrays=list((layers or {}).items()), x=None, trees=None)
 
     def load_layers(self, state_dict):
         """The fitted estimator's `load_layers`: the core runs it and returns its output.
@@ -19528,7 +19516,7 @@ class GenerationStream(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for GenerationStream')
 
     def __init__(self):
-        self._construct(())
+        self._construct((), None, arrays=None, x=None, trees=None)
 
     def read(self, max_tokens=_D_M_GenerationStream_read[0]):
         """The fitted estimator's `read`: the core runs it and returns its output.
@@ -19603,7 +19591,7 @@ class Checkpoint(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Checkpoint')
 
     def __init__(self, files, weight_map, root):
-        self._construct((files, weight_map, root))
+        self._construct((files, weight_map, root), None, arrays=None, x=None, trees=None)
 
     @classmethod
     def open(cls, path):
@@ -19699,7 +19687,7 @@ class SafetensorsFile(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for SafetensorsFile')
 
     def __init__(self, path):
-        self._construct((path,))
+        self._construct((path,), None, arrays=None, x=None, trees=None)
 
     def names(self):
         """The fitted estimator's `names`: the core runs it and returns its output.
@@ -19835,7 +19823,7 @@ class Tokenizer(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Tokenizer')
 
     def __init__(self, tokens, merges, *, pattern, added=None, normalizer=None, bos_ids=(), eos_ids=(), ignore_merges=False, source='<tokens>', device=None):
-        self._construct((tokens, merges, pattern, added, normalizer, bos_ids, eos_ids, ignore_merges, source, device))
+        self._construct((tokens, merges, pattern, added, normalizer, bos_ids, eos_ids, ignore_merges, source, device), None, arrays=None, x=None, trees=None)
 
     @classmethod
     def from_pretrained(cls, path, *, device=_C_Tokenizer_from_pretrainedD[1]):
@@ -19975,7 +19963,7 @@ class HFConfig(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for HFConfig')
 
     def __init__(self, data, path=None):
-        self._construct((data, path))
+        self._construct((data, path), None, arrays=None, x=None, trees=None)
 
     @classmethod
     def from_json(cls, path):
@@ -20138,7 +20126,7 @@ class ModelPlan(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ModelPlan')
 
     def __init__(self, kind=None, n_layers=None, d_model=None, n_heads=None, n_kv_heads=None, head_dim=None, intermediate=None, vocab_size=None, tie_embeddings=None, norm_eps=None, max_position_embeddings=None, embed_name=None, norm_name=None, head_name=None, model_type=None, block_options=None, block_kwargs=None, layer_map=None, config=None, family=None):
-        self._construct((kind, n_layers, d_model, n_heads, n_kv_heads, head_dim, intermediate, vocab_size, tie_embeddings, norm_eps, max_position_embeddings, embed_name, norm_name, head_name, model_type, block_options, block_kwargs, layer_map, config, family))
+        self._construct((kind, n_layers, d_model, n_heads, n_kv_heads, head_dim, intermediate, vocab_size, tie_embeddings, norm_eps, max_position_embeddings, embed_name, norm_name, head_name, model_type, block_options, block_kwargs, layer_map, config, family), None, arrays=None, x=None, trees=None)
 
     def layer_weights(self, i):
         """The fitted estimator's `layer_weights`: the core runs it and returns its output.
@@ -20231,7 +20219,7 @@ class TensorInfo(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for TensorInfo')
 
     def __init__(self, name, dtype, shape, begin, end, file):
-        self._construct((name, dtype, shape, begin, end, file))
+        self._construct((name, dtype, shape, begin, end, file), None, arrays=None, x=None, trees=None)
 
     name = _LiveAttribute('name', _Attribute('name', 0, -1, "The tensor's name."))
     dtype = _LiveAttribute('dtype', _Attribute('dtype', 0, -1, 'The safetensors dtype spelling.'))
@@ -20307,7 +20295,7 @@ class BpeTokenizer(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for BpeTokenizer')
 
     def __init__(self, ranks_file=None, *, device=None):
-        self._construct((ranks_file, device))
+        self._construct((ranks_file, device), None, arrays=None, x=None, trees=None)
 
     @classmethod
     def from_ranks_file(cls, path, *, device=_C_BpeTokenizer_from_ranks_fileD[1]):
@@ -20488,7 +20476,7 @@ class BpeVocabularyTrainer(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for BpeVocabularyTrainer')
 
     def __init__(self, vocab_size=32000, min_frequency=2, backend='auto', *, device=None):
-        self._construct((vocab_size, min_frequency, backend, device))
+        self._construct((vocab_size, min_frequency, backend, device), None, arrays=None, x=None, trees=None)
 
     def train(self, documents):
         """The fitted estimator's `train`: the core runs it and returns its output.
@@ -20564,7 +20552,7 @@ class TrainedBpeVocabulary(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for TrainedBpeVocabulary')
 
     def __init__(self, tokens, merges, stats):
-        self._construct((tokens, merges, stats))
+        self._construct((tokens, merges, stats), None, arrays=None, x=None, trees=None)
 
     def render_ranks(self):
         """The fitted estimator's `render_ranks`: the core runs it and returns its output.
@@ -20683,7 +20671,7 @@ class TokenizedCorpus(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for TokenizedCorpus')
 
     def __init__(self, tokens_dir, vocabulary_path):
-        self._construct((tokens_dir, vocabulary_path))
+        self._construct((tokens_dir, vocabulary_path), None, arrays=None, x=None, trees=None)
 
     def tokenizer(self):
         """The fitted estimator's `tokenizer`: the core runs it and returns its output.
@@ -20783,7 +20771,7 @@ class TokenBatches(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for TokenBatches')
 
     def __init__(self, tokens_dir, batch, length):
-        self._construct((tokens_dir, batch, length))
+        self._construct((tokens_dir, batch, length), None, arrays=None, x=None, trees=None)
 
     def ids(self, step_index):
         """The fitted estimator's `ids`: the core runs it and returns its output.
@@ -20933,7 +20921,7 @@ class LogisticRegression(_Estimator):
     _MODEL_FORMAT = 'mojolearn-logistic-1'
 
     def __init__(self, penalty='l2', *, tol=0.0001, C=1.0, fit_intercept=True, class_weight=None, max_iter=1000, linesearch_max_iter=50, l1_ratio=None, solver='qn', numeric_mode=None, device=None):
-        self._construct((penalty, tol, C, fit_intercept, class_weight, max_iter, linesearch_max_iter, l1_ratio, solver, numeric_mode, device))
+        self._construct((penalty, tol, C, fit_intercept, class_weight, max_iter, linesearch_max_iter, l1_ratio, solver, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -21112,7 +21100,7 @@ class QNRegressor(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for QNRegressor')
 
     def __init__(self, *, loss='squared_error', fit_intercept=True, l1_strength=0.0, l2_strength=0.0, max_iter=1000, tol=0.0001, delta=None, linesearch_max_iter=50, lbfgs_memory=5, warm_start=False, penalty_normalized=True, numeric_mode=None, device=None):
-        self._construct((loss, fit_intercept, l1_strength, l2_strength, max_iter, tol, delta, linesearch_max_iter, lbfgs_memory, warm_start, penalty_normalized, numeric_mode, device))
+        self._construct((loss, fit_intercept, l1_strength, l2_strength, max_iter, tol, delta, linesearch_max_iter, lbfgs_memory, warm_start, penalty_normalized, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -21275,7 +21263,7 @@ class UMAP(_Estimator):
     _MODEL_FORMAT = 'mojolearn-umap-1'
 
     def __init__(self, n_neighbors=15, n_components=2, *, min_dist=0.1, spread=1.0, n_epochs=None, random_state=0, set_op_mix_ratio=1.0, local_connectivity=1.0, metric='euclidean', init='spectral', learning_rate=1.0, repulsion_strength=1.0, negative_sample_rate=5, a=None, b=None, metric_kwds=None, target_n_neighbors=-1, target_metric='categorical', target_weight=0.5, densmap=False, output_metric='euclidean', neighbors='exact', numeric_mode=None, device=None):
-        self._construct((n_neighbors, n_components, min_dist, spread, n_epochs, random_state, set_op_mix_ratio, local_connectivity, metric, init, learning_rate, repulsion_strength, negative_sample_rate, a, b, metric_kwds, target_n_neighbors, target_metric, target_weight, densmap, output_metric, neighbors, numeric_mode, device))
+        self._construct((n_neighbors, n_components, min_dist, spread, n_epochs, random_state, set_op_mix_ratio, local_connectivity, metric, init, learning_rate, repulsion_strength, negative_sample_rate, a, b, metric_kwds, target_n_neighbors, target_metric, target_weight, densmap, output_metric, neighbors, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None, *, graph=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -21461,7 +21449,7 @@ class GEE(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for GEE')
 
     def __init__(self, endog, exog, groups, time=None, family=None, cov_struct=None, missing='none', offset=None, exposure=None, dep_data=None, constraint=None, update_dep=True, weights=None, *, device=None):
-        self._construct((endog, exog, groups, time, family, cov_struct, missing, offset, exposure, dep_data, constraint, update_dep, weights, device))
+        self._construct((endog, exog, groups, time, family, cov_struct, missing, offset, exposure, dep_data, constraint, update_dep, weights, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, maxiter=_D_M_GEE_fit[0], ctol=_D_M_GEE_fit[1], start_params=_D_M_GEE_fit[2], params_niter=_D_M_GEE_fit[3], first_dep_update=_D_M_GEE_fit[4], cov_type=_D_M_GEE_fit[5], ddof_scale=_D_M_GEE_fit[6], scaling_factor=_D_M_GEE_fit[7], scale=_D_M_GEE_fit[8]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -21676,7 +21664,7 @@ class MixedLM(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for MixedLM')
 
     def __init__(self, endog, exog, groups, exog_re=None, exog_vc=None, use_sqrt=True, missing='none', *, device=None):
-        self._construct((endog, exog, groups, exog_re, exog_vc, use_sqrt, missing, device))
+        self._construct((endog, exog, groups, exog_re, exog_vc, use_sqrt, missing, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, start_params=_D_M_MixedLM_fit[0], reml=_D_M_MixedLM_fit[1], niter_sa=_D_M_MixedLM_fit[2], do_cg=_D_M_MixedLM_fit[3], fe_pen=_D_M_MixedLM_fit[4], cov_pen=_D_M_MixedLM_fit[5], free=_D_M_MixedLM_fit[6], full_output=_D_M_MixedLM_fit[7], method=_D_M_MixedLM_fit[8], *, maxiter=_D_M_MixedLM_fit[9], xatol=_D_M_MixedLM_fit[10], fatol=_D_M_MixedLM_fit[11]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -21899,7 +21887,7 @@ class MixedGLM(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for MixedGLM')
 
     def __init__(self, endog, exog, groups, exog_re=None, family=None, missing='none', *, device=None):
-        self._construct((endog, exog, groups, exog_re, family, missing, device))
+        self._construct((endog, exog, groups, exog_re, family, missing, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, method=_D_M_MixedGLM_fit[0], *, maxiter=_D_M_MixedGLM_fit[1], xatol=_D_M_MixedGLM_fit[2], fatol=_D_M_MixedGLM_fit[3]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -22023,7 +22011,7 @@ class Gaussian(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Gaussian')
 
     def __init__(self, link=None):
-        self._construct((link,))
+        self._construct((link,), None, arrays=None, x=None, trees=None)
 
 
 # ---- Binomial
@@ -22050,7 +22038,7 @@ class Binomial(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Binomial')
 
     def __init__(self, link=None):
-        self._construct((link,))
+        self._construct((link,), None, arrays=None, x=None, trees=None)
 
 
 # ---- Poisson
@@ -22077,7 +22065,7 @@ class Poisson(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Poisson')
 
     def __init__(self, link=None):
-        self._construct((link,))
+        self._construct((link,), None, arrays=None, x=None, trees=None)
 
 
 # ---- Independence
@@ -22099,7 +22087,7 @@ class Independence(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Independence')
 
     def __init__(self):
-        self._construct(())
+        self._construct((), None, arrays=None, x=None, trees=None)
 
 
 # ---- Exchangeable
@@ -22121,7 +22109,7 @@ class Exchangeable(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Exchangeable')
 
     def __init__(self):
-        self._construct(())
+        self._construct((), None, arrays=None, x=None, trees=None)
 
 
 # ---- Autoregressive
@@ -22147,7 +22135,7 @@ class Autoregressive(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Autoregressive')
 
     def __init__(self, grid=True):
-        self._construct((grid,))
+        self._construct((grid,), None, arrays=None, x=None, trees=None)
 
 
 # ---- GaussianMixture
@@ -22233,7 +22221,7 @@ class GaussianMixture(_Estimator):
     _MODEL_FORMAT = 'mojolearn-gmm-1'
 
     def __init__(self, n_components=1, covariance_type='full', tol=0.001, reg_covar=1e-06, max_iter=100, init_params='kmeans', random_state=0, n_init=1, warm_start=False, means_init=None, weights_init=None, precisions_init=None, *, numeric_mode=None, device=None):
-        self._construct((n_components, covariance_type, tol, reg_covar, max_iter, init_params, random_state, n_init, warm_start, means_init, weights_init, precisions_init, numeric_mode, device))
+        self._construct((n_components, covariance_type, tol, reg_covar, max_iter, init_params, random_state, n_init, warm_start, means_init, weights_init, precisions_init, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -22492,7 +22480,7 @@ class MLPRegressor(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for MLPRegressor')
 
     def __init__(self, hidden_layer_sizes=[100], activation='relu', *, solver='adam', alpha=0.0001, batch_size='auto', learning_rate='constant', learning_rate_init=0.001, power_t=0.5, max_iter=200, shuffle=True, random_state=None, tol=0.0001, verbose=False, warm_start=False, momentum=0.9, nesterovs_momentum=True, early_stopping=False, validation_fraction=0.1, beta_1=0.9, beta_2=0.999, epsilon=1e-08, n_iter_no_change=10, max_fun=15000, numeric_mode=None, device=None):
-        self._construct((hidden_layer_sizes, activation, solver, alpha, batch_size, learning_rate, learning_rate_init, power_t, max_iter, shuffle, random_state, tol, verbose, warm_start, momentum, nesterovs_momentum, early_stopping, validation_fraction, beta_1, beta_2, epsilon, n_iter_no_change, max_fun, numeric_mode, device))
+        self._construct((hidden_layer_sizes, activation, solver, alpha, batch_size, learning_rate, learning_rate_init, power_t, max_iter, shuffle, random_state, tol, verbose, warm_start, momentum, nesterovs_momentum, early_stopping, validation_fraction, beta_1, beta_2, epsilon, n_iter_no_change, max_fun, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -22689,7 +22677,7 @@ class MLPClassifier(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for MLPClassifier')
 
     def __init__(self, hidden_layer_sizes=[100], activation='relu', *, solver='adam', alpha=0.0001, batch_size='auto', learning_rate='constant', learning_rate_init=0.001, power_t=0.5, max_iter=200, shuffle=True, random_state=None, tol=0.0001, verbose=False, warm_start=False, momentum=0.9, nesterovs_momentum=True, early_stopping=False, validation_fraction=0.1, beta_1=0.9, beta_2=0.999, epsilon=1e-08, n_iter_no_change=10, max_fun=15000, numeric_mode=None, device=None):
-        self._construct((hidden_layer_sizes, activation, solver, alpha, batch_size, learning_rate, learning_rate_init, power_t, max_iter, shuffle, random_state, tol, verbose, warm_start, momentum, nesterovs_momentum, early_stopping, validation_fraction, beta_1, beta_2, epsilon, n_iter_no_change, max_fun, numeric_mode, device))
+        self._construct((hidden_layer_sizes, activation, solver, alpha, batch_size, learning_rate, learning_rate_init, power_t, max_iter, shuffle, random_state, tol, verbose, warm_start, momentum, nesterovs_momentum, early_stopping, validation_fraction, beta_1, beta_2, epsilon, n_iter_no_change, max_fun, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -22853,7 +22841,7 @@ class GaussianNB(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for GaussianNB')
 
     def __init__(self, *, priors=None, var_smoothing=1e-09, numeric_mode=None, device=None):
-        self._construct((priors, var_smoothing, numeric_mode, device))
+        self._construct((priors, var_smoothing, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -23040,7 +23028,7 @@ class MultinomialNB(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for MultinomialNB')
 
     def __init__(self, *, alpha=1.0, force_alpha=True, fit_prior=True, class_prior=None, device=None):
-        self._construct((alpha, force_alpha, fit_prior, class_prior, device))
+        self._construct((alpha, force_alpha, fit_prior, class_prior, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -23228,7 +23216,7 @@ class BernoulliNB(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for BernoulliNB')
 
     def __init__(self, *, alpha=1.0, force_alpha=True, binarize=0.0, fit_prior=True, class_prior=None, device=None):
-        self._construct((alpha, force_alpha, binarize, fit_prior, class_prior, device))
+        self._construct((alpha, force_alpha, binarize, fit_prior, class_prior, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -23416,7 +23404,7 @@ class ComplementNB(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ComplementNB')
 
     def __init__(self, *, alpha=1.0, force_alpha=True, fit_prior=True, class_prior=None, norm=False, device=None):
-        self._construct((alpha, force_alpha, fit_prior, class_prior, norm, device))
+        self._construct((alpha, force_alpha, fit_prior, class_prior, norm, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -23607,7 +23595,7 @@ class CategoricalNB(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for CategoricalNB')
 
     def __init__(self, *, alpha=1.0, force_alpha=True, fit_prior=True, class_prior=None, min_categories=None, device=None):
-        self._construct((alpha, force_alpha, fit_prior, class_prior, min_categories, device))
+        self._construct((alpha, force_alpha, fit_prior, class_prior, min_categories, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -23797,7 +23785,7 @@ class NearestNeighbors(_Estimator):
     _MODEL_FORMAT = 'mojolearn-knn-1'
 
     def __init__(self, n_neighbors=5, query_tile=0, *, radius=1.0, metric='euclidean', algorithm='brute', p=2, leaf_size=30, n_jobs=None, device=None):
-        self._construct((n_neighbors, query_tile, radius, metric, algorithm, p, leaf_size, n_jobs, device))
+        self._construct((n_neighbors, query_tile, radius, metric, algorithm, p, leaf_size, n_jobs, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -23955,7 +23943,7 @@ class KNeighborsClassifier(_Estimator):
     _MODEL_FORMAT = 'mojolearn-knn-1'
 
     def __init__(self, n_neighbors=5, query_tile=0, *, weights='uniform', metric='euclidean', algorithm='brute', p=2, leaf_size=30, n_jobs=None, device=None):
-        self._construct((n_neighbors, query_tile, weights, metric, algorithm, p, leaf_size, n_jobs, device))
+        self._construct((n_neighbors, query_tile, weights, metric, algorithm, p, leaf_size, n_jobs, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -24160,7 +24148,7 @@ class KNeighborsRegressor(_Estimator):
     _MODEL_FORMAT = 'mojolearn-knn-1'
 
     def __init__(self, n_neighbors=5, query_tile=0, *, weights='uniform', metric='euclidean', algorithm='brute', p=2, leaf_size=30, n_jobs=None, device=None):
-        self._construct((n_neighbors, query_tile, weights, metric, algorithm, p, leaf_size, n_jobs, device))
+        self._construct((n_neighbors, query_tile, weights, metric, algorithm, p, leaf_size, n_jobs, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -24325,7 +24313,7 @@ class RadiusNeighbors(_Estimator):
     _MODEL_FORMAT = 'mojolearn-radius-1'
 
     def __init__(self, radius=1.0, *, metric='euclidean', algorithm='auto', p=2, device=None):
-        self._construct((radius, metric, algorithm, p, device))
+        self._construct((radius, metric, algorithm, p, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -24445,7 +24433,7 @@ class RadiusNeighborsClassifier(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for RadiusNeighborsClassifier')
 
     def __init__(self, radius=1.0, *, weights='uniform', algorithm='auto', leaf_size=30, p=2, metric='minkowski', outlier_label=None, metric_params=None, n_jobs=None, device=None):
-        self._construct((radius, weights, algorithm, leaf_size, p, metric, outlier_label, metric_params, n_jobs, device))
+        self._construct((radius, weights, algorithm, leaf_size, p, metric, outlier_label, metric_params, n_jobs, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -24559,7 +24547,7 @@ class RadiusNeighborsClassifier(_Estimator):
     n_samples_fit_ = _Attribute('n_samples_fit_', 0, -1, 'Number of training samples.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
     effective_metric_ = _Attribute('effective_metric_', 0, -1, 'The metric the search uses.')
-    effective_metric_params_ = _DictAttribute('effective_metric_params_', ('p',), "The metric's extra parameters.")
+    effective_metric_params_ = _DictAttribute('effective_metric_params_', ('p',), "The metric's extra parameters.", {})
     outputs_2d_ = _Attribute('outputs_2d_', 0, -1, 'Whether `y` was 2-D at `fit`.')
     outlier_label_ = _Attribute('outlier_label_', 1, -1, 'The label given to a query with no neighbor, per output (None when no outlier rule is set).')
 
@@ -24632,7 +24620,7 @@ class RadiusNeighborsRegressor(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for RadiusNeighborsRegressor')
 
     def __init__(self, radius=1.0, *, weights='uniform', algorithm='auto', leaf_size=30, p=2, metric='minkowski', metric_params=None, n_jobs=None, device=None):
-        self._construct((radius, weights, algorithm, leaf_size, p, metric, metric_params, n_jobs, device))
+        self._construct((radius, weights, algorithm, leaf_size, p, metric, metric_params, n_jobs, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -24731,7 +24719,7 @@ class RadiusNeighborsRegressor(_Estimator):
     n_samples_fit_ = _Attribute('n_samples_fit_', 0, -1, 'Number of training samples.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
     effective_metric_ = _Attribute('effective_metric_', 0, -1, 'The metric the search uses.')
-    effective_metric_params_ = _DictAttribute('effective_metric_params_', ('p',), "The metric's extra parameters.")
+    effective_metric_params_ = _DictAttribute('effective_metric_params_', ('p',), "The metric's extra parameters.", {})
     outputs_2d_ = _Attribute('outputs_2d_', 0, -1, 'Whether `y` was 2-D at `fit`.')
 
 
@@ -24800,7 +24788,7 @@ class IVFIndex(_Estimator):
     _MODEL_FORMAT = 'mojolearn-ivf-flat-1'
 
     def __init__(self, n_lists, n_probes, n_neighbors=8, kmeans_n_iters=20, metric='sqeuclidean', random_state=0, *, device=None):
-        self._construct((n_lists, n_probes, n_neighbors, kmeans_n_iters, metric, random_state, device))
+        self._construct((n_lists, n_probes, n_neighbors, kmeans_n_iters, metric, random_state, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -25104,7 +25092,7 @@ class NonlinearMixedEffects(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for NonlinearMixedEffects')
 
     def __init__(self, model='one_compartment', *, method='focei', theta=None, omega=None, sigma=None, eta=None, eta_model='exponential', error='proportional', covariates=None, max_iter=200, tol=1e-06, max_inner_iter=50, covariance=True, covariance_matrix='sandwich', device=None, n_burn=5, n_exploratory=300, n_smoothing=100, exploratory_alpha=0.0, smoothing_alpha=1.0, simulated_annealing=True, n_annealing=None, annealing_factor=0.97, n_chains=1, n_kernel_iter=[2, 2, 2], target_acceptance=0.4, rw_step=0.4, rw_init=0.5, optimization_iter=20, optimization_tol=0.0001, n_fim_iter=200, n_is_samples=5000, is_df=4, seed=23456, theta_bounds=None, theta_fixed=None, covariate_bounds=None, covariate_fixed=None, omega_fixed=None, sigma_fixed=None, parameterization='clearance', dose_parameters=None):
-        self._construct((model, method, theta, omega, sigma, eta, eta_model, error, covariates, max_iter, tol, max_inner_iter, covariance, covariance_matrix, device, n_burn, n_exploratory, n_smoothing, exploratory_alpha, smoothing_alpha, simulated_annealing, n_annealing, annealing_factor, n_chains, n_kernel_iter, target_acceptance, rw_step, rw_init, optimization_iter, optimization_tol, n_fim_iter, n_is_samples, is_df, seed, theta_bounds, theta_fixed, covariate_bounds, covariate_fixed, omega_fixed, sigma_fixed, parameterization, dose_parameters))
+        self._construct((model, method, theta, omega, sigma, eta, eta_model, error, covariates, max_iter, tol, max_inner_iter, covariance, covariance_matrix, device, n_burn, n_exploratory, n_smoothing, exploratory_alpha, smoothing_alpha, simulated_annealing, n_annealing, annealing_factor, n_chains, n_kernel_iter, target_acceptance, rw_step, rw_init, optimization_iter, optimization_tol, n_fim_iter, n_is_samples, is_df, seed, theta_bounds, theta_fixed, covariate_bounds, covariate_fixed, omega_fixed, sigma_fixed, parameterization, dose_parameters), None, arrays=None, x=None, trees=None)
 
     @classmethod
     def from_nmtran(cls, control_stream, *, device=_C_NonlinearMixedEffects_from_nmtranD[1], method=_C_NonlinearMixedEffects_from_nmtranD[2], max_iter=_C_NonlinearMixedEffects_from_nmtranD[3], tol=_C_NonlinearMixedEffects_from_nmtranD[4], max_inner_iter=_C_NonlinearMixedEffects_from_nmtranD[5], covariance=_C_NonlinearMixedEffects_from_nmtranD[6], covariance_matrix=_C_NonlinearMixedEffects_from_nmtranD[7], n_burn=_C_NonlinearMixedEffects_from_nmtranD[8], n_exploratory=_C_NonlinearMixedEffects_from_nmtranD[9], n_smoothing=_C_NonlinearMixedEffects_from_nmtranD[10], exploratory_alpha=_C_NonlinearMixedEffects_from_nmtranD[11], smoothing_alpha=_C_NonlinearMixedEffects_from_nmtranD[12], simulated_annealing=_C_NonlinearMixedEffects_from_nmtranD[13], n_annealing=_C_NonlinearMixedEffects_from_nmtranD[14], annealing_factor=_C_NonlinearMixedEffects_from_nmtranD[15], n_chains=_C_NonlinearMixedEffects_from_nmtranD[16], n_kernel_iter=_C_NonlinearMixedEffects_from_nmtranD[17], target_acceptance=_C_NonlinearMixedEffects_from_nmtranD[18], rw_step=_C_NonlinearMixedEffects_from_nmtranD[19], rw_init=_C_NonlinearMixedEffects_from_nmtranD[20], optimization_iter=_C_NonlinearMixedEffects_from_nmtranD[21], optimization_tol=_C_NonlinearMixedEffects_from_nmtranD[22], n_fim_iter=_C_NonlinearMixedEffects_from_nmtranD[23], n_is_samples=_C_NonlinearMixedEffects_from_nmtranD[24], is_df=_C_NonlinearMixedEffects_from_nmtranD[25], seed=_C_NonlinearMixedEffects_from_nmtranD[26], model=_C_NonlinearMixedEffects_from_nmtranD[27], theta=_C_NonlinearMixedEffects_from_nmtranD[28], omega=_C_NonlinearMixedEffects_from_nmtranD[29], sigma=_C_NonlinearMixedEffects_from_nmtranD[30], eta=_C_NonlinearMixedEffects_from_nmtranD[31], eta_model=_C_NonlinearMixedEffects_from_nmtranD[32], error=_C_NonlinearMixedEffects_from_nmtranD[33], covariates=_C_NonlinearMixedEffects_from_nmtranD[34], theta_bounds=_C_NonlinearMixedEffects_from_nmtranD[35], theta_fixed=_C_NonlinearMixedEffects_from_nmtranD[36], covariate_bounds=_C_NonlinearMixedEffects_from_nmtranD[37], covariate_fixed=_C_NonlinearMixedEffects_from_nmtranD[38], omega_fixed=_C_NonlinearMixedEffects_from_nmtranD[39], sigma_fixed=_C_NonlinearMixedEffects_from_nmtranD[40], parameterization=_C_NonlinearMixedEffects_from_nmtranD[41], dose_parameters=_C_NonlinearMixedEffects_from_nmtranD[42]):
@@ -25364,8 +25352,7 @@ class Mamba1Block(_Estimator):
     _DELIVERED = frozenset(('weights',))
 
     def __init__(self, weights, *, numeric_mode=None, device=None):
-        self._construct((weights, numeric_mode, device))
-        self._construct_with(_M_Mamba1Block_load_state_dict, weights)
+        self._construct((weights, numeric_mode, device), None, arrays=list((weights or {}).items()), x=None, trees=None)
 
     def forward(self, x, state=_D_M_Mamba1Block_forward[0], *, lengths=_D_M_Mamba1Block_forward[1]):
         """The fitted estimator's `forward`: the core runs it and returns its output.
@@ -25585,8 +25572,7 @@ class Mamba2Block(_Estimator):
     _DELIVERED = frozenset(('weights',))
 
     def __init__(self, weights, *, dt_limit=((0.0, float('inf'))), numeric_mode=None, device=None):
-        self._construct((weights, dt_limit, numeric_mode, device))
-        self._construct_with(_M_Mamba2Block_load_state_dict, weights)
+        self._construct((weights, dt_limit, numeric_mode, device), None, arrays=list((weights or {}).items()), x=None, trees=None)
 
     def forward(self, x, state=_D_M_Mamba2Block_forward[0], *, lengths=_D_M_Mamba2Block_forward[1]):
         """The fitted estimator's `forward`: the core runs it and returns its output.
@@ -25808,8 +25794,7 @@ class Mamba3Block(_Estimator):
     _DELIVERED = frozenset(('weights',))
 
     def __init__(self, weights, *, numeric_mode=None, device=None):
-        self._construct((weights, numeric_mode, device))
-        self._construct_with(_M_Mamba3Block_load_state_dict, weights)
+        self._construct((weights, numeric_mode, device), None, arrays=list((weights or {}).items()), x=None, trees=None)
 
     def forward(self, x, state=_D_M_Mamba3Block_forward[0], *, lengths=_D_M_Mamba3Block_forward[1]):
         """The fitted estimator's `forward`: the core runs it and returns its output.
@@ -26083,8 +26068,7 @@ class TransformerBlock(_Estimator):
     _DELIVERED = frozenset(('weights',))
 
     def __init__(self, weights, *, n_heads, n_kv_heads=None, head_dim=None, window=0, rope_theta=10000.0, rope_scaling=None, rope_dim=None, max_positions=8192, qkv_bias=False, o_bias=False, norm='rmsnorm', norm_eps=1e-06, norm_bias=False, mlp='swiglu', mlp_bias=False, qk_norm=False, attn_softcap=None, numeric_profile=None, numeric_mode=None, device=None):
-        self._construct((weights, n_heads, n_kv_heads, head_dim, window, rope_theta, rope_scaling, rope_dim, max_positions, qkv_bias, o_bias, norm, norm_eps, norm_bias, mlp, mlp_bias, qk_norm, attn_softcap, numeric_profile, numeric_mode, device))
-        self._construct_with(_M_TransformerBlock_load_state_dict, weights)
+        self._construct((weights, n_heads, n_kv_heads, head_dim, window, rope_theta, rope_scaling, rope_dim, max_positions, qkv_bias, o_bias, norm, norm_eps, norm_bias, mlp, mlp_bias, qk_norm, attn_softcap, numeric_profile, numeric_mode, device), None, arrays=list((weights or {}).items()), x=None, trees=None)
 
     def forward(self, x, state=_D_M_TransformerBlock_forward[0], *, lengths=_D_M_TransformerBlock_forward[1]):
         """The fitted estimator's `forward`: the core runs it and returns its output.
@@ -26275,7 +26259,7 @@ class Mamba1DecodeSession(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Mamba1DecodeSession')
 
     def __init__(self, block, state):
-        self._construct((block, state))
+        self._construct((block, state), None, arrays=None, x=None, trees=None)
 
     def step(self, x):
         """The fitted estimator's `step`: the core runs it and returns its output.
@@ -26371,7 +26355,7 @@ class Mamba2DecodeSession(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Mamba2DecodeSession')
 
     def __init__(self, block, state):
-        self._construct((block, state))
+        self._construct((block, state), None, arrays=None, x=None, trees=None)
 
     def step(self, x):
         """The fitted estimator's `step`: the core runs it and returns its output.
@@ -26467,7 +26451,7 @@ class Mamba3DecodeSession(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Mamba3DecodeSession')
 
     def __init__(self, block, state):
-        self._construct((block, state))
+        self._construct((block, state), None, arrays=None, x=None, trees=None)
 
     def step(self, x):
         """The fitted estimator's `step`: the core runs it and returns its output.
@@ -26565,7 +26549,7 @@ class TransformerDecodeSession(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for TransformerDecodeSession')
 
     def __init__(self, block, state):
-        self._construct((block, state))
+        self._construct((block, state), None, arrays=None, x=None, trees=None)
 
     def step(self, x):
         """The fitted estimator's `step`: the core runs it and returns its output.
@@ -26699,7 +26683,7 @@ class Mamba1State(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Mamba1State')
 
     def __init__(self, conv_window, h, *, profile_id=1, absolute_position=0, affine_boundary=None, affine_a=None, affine_b=None):
-        self._construct((conv_window, h, profile_id, absolute_position, affine_boundary, affine_a, affine_b))
+        self._construct((conv_window, h, profile_id, absolute_position, affine_boundary, affine_a, affine_b), None, arrays=None, x=None, trees=None)
 
     conv_window = _LiveAttribute('conv_window', _Attribute('conv_window', 1, -1, 'The last four convolution inputs, oldest first.'))
     h = _LiveAttribute('h', _Attribute('h', 1, -1, 'SSM state.'))
@@ -26752,7 +26736,7 @@ class Mamba2State(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Mamba2State')
 
     def __init__(self, conv_window, h, buffer_xbc, buffer_dtraw, buffered_tokens=0):
-        self._construct((conv_window, h, buffer_xbc, buffer_dtraw, buffered_tokens))
+        self._construct((conv_window, h, buffer_xbc, buffer_dtraw, buffered_tokens), None, arrays=None, x=None, trees=None)
 
     conv_window = _LiveAttribute('conv_window', _Attribute('conv_window', 1, -1, '(B, CD, 4).'))
     h = _LiveAttribute('h', _Attribute('h', 1, -1, '(B, H, 64, 128).'))
@@ -26835,7 +26819,7 @@ class Mamba3State(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Mamba3State')
 
     def __init__(self, theta, h, buffer_qrot, buffer_krot, buffer_v, buffer_dt, buffer_sig, buffer_adt, pending_k, pending_v, buffered_tokens=0, pending=False):
-        self._construct((theta, h, buffer_qrot, buffer_krot, buffer_v, buffer_dt, buffer_sig, buffer_adt, pending_k, pending_v, buffered_tokens, pending))
+        self._construct((theta, h, buffer_qrot, buffer_krot, buffer_v, buffer_dt, buffer_sig, buffer_adt, pending_k, pending_v, buffered_tokens, pending), None, arrays=None, x=None, trees=None)
 
     def set_input_states(self, theta, h, k, v):
         """The fitted estimator's `set_input_states`: the core runs it and returns its output.
@@ -26924,7 +26908,7 @@ class TransformerState(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for TransformerState')
 
     def __init__(self, batch_size, n_kv_heads, head_dim, max_tokens, k_cache, v_cache, cached_tokens=0, window=0):
-        self._construct((batch_size, n_kv_heads, head_dim, max_tokens, k_cache, v_cache, cached_tokens, window))
+        self._construct((batch_size, n_kv_heads, head_dim, max_tokens, k_cache, v_cache, cached_tokens, window), None, arrays=None, x=None, trees=None)
 
     def keys(self):
         """The fitted estimator's `keys`: the core runs it and returns its output.
@@ -27075,7 +27059,7 @@ class Conv2d(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Conv2d')
 
     def __init__(self, in_channels, out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros', random_state=0, input_shape=None, numeric_mode=None, device=None):
-        self._construct((in_channels, out_channels, kernel_size, stride, padding, dilation, groups, bias, padding_mode, random_state, input_shape, numeric_mode, device))
+        self._construct((in_channels, out_channels, kernel_size, stride, padding, dilation, groups, bias, padding_mode, random_state, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def forward(self, x):
         """The fitted estimator's `forward`: the core runs it and returns its output.
@@ -27285,7 +27269,7 @@ class Conv1d(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Conv1d')
 
     def __init__(self, in_channels, out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros', random_state=0, input_shape=None, numeric_mode=None, device=None):
-        self._construct((in_channels, out_channels, kernel_size, stride, padding, dilation, groups, bias, padding_mode, random_state, input_shape, numeric_mode, device))
+        self._construct((in_channels, out_channels, kernel_size, stride, padding, dilation, groups, bias, padding_mode, random_state, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def forward(self, x):
         """The fitted estimator's `forward`: the core runs it and returns its output.
@@ -27444,7 +27428,7 @@ class MaxPool2d(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for MaxPool2d')
 
     def __init__(self, kernel_size, stride=None, padding=0, dilation=1, ceil_mode=False, count_include_pad=True, input_shape=None, numeric_mode=None, device=None):
-        self._construct((kernel_size, stride, padding, dilation, ceil_mode, count_include_pad, input_shape, numeric_mode, device))
+        self._construct((kernel_size, stride, padding, dilation, ceil_mode, count_include_pad, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def forward(self, x):
         """The fitted estimator's `forward`: the core runs it and returns its output.
@@ -27546,7 +27530,7 @@ class AvgPool2d(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for AvgPool2d')
 
     def __init__(self, kernel_size, stride=None, padding=0, ceil_mode=False, count_include_pad=True, divisor_override=None, input_shape=None, numeric_mode=None, device=None):
-        self._construct((kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override, input_shape, numeric_mode, device))
+        self._construct((kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def forward(self, x):
         """The fitted estimator's `forward`: the core runs it and returns its output.
@@ -27649,7 +27633,7 @@ class MaxPool1d(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for MaxPool1d')
 
     def __init__(self, kernel_size, stride=None, padding=0, dilation=1, ceil_mode=False, input_shape=None, numeric_mode=None, device=None):
-        self._construct((kernel_size, stride, padding, dilation, ceil_mode, input_shape, numeric_mode, device))
+        self._construct((kernel_size, stride, padding, dilation, ceil_mode, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def forward(self, x):
         """The fitted estimator's `forward`: the core runs it and returns its output.
@@ -27749,7 +27733,7 @@ class AvgPool1d(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for AvgPool1d')
 
     def __init__(self, kernel_size, stride=None, padding=0, ceil_mode=False, count_include_pad=True, input_shape=None, numeric_mode=None, device=None):
-        self._construct((kernel_size, stride, padding, ceil_mode, count_include_pad, input_shape, numeric_mode, device))
+        self._construct((kernel_size, stride, padding, ceil_mode, count_include_pad, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def forward(self, x):
         """The fitted estimator's `forward`: the core runs it and returns its output.
@@ -27892,7 +27876,7 @@ class BatchNorm2d(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for BatchNorm2d')
 
     def __init__(self, num_features, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True, input_shape=None, numeric_mode=None, device=None):
-        self._construct((num_features, eps, momentum, affine, track_running_stats, input_shape, numeric_mode, device))
+        self._construct((num_features, eps, momentum, affine, track_running_stats, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def train(self, mode=_D_M_BatchNorm2d_train[0]):
         """The fitted estimator's `train`: the core runs it and returns its output.
@@ -28083,7 +28067,7 @@ class BatchNorm1d(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for BatchNorm1d')
 
     def __init__(self, num_features, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True, input_shape=None, numeric_mode=None, device=None):
-        self._construct((num_features, eps, momentum, affine, track_running_stats, input_shape, numeric_mode, device))
+        self._construct((num_features, eps, momentum, affine, track_running_stats, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def train(self, mode=_D_M_BatchNorm1d_train[0]):
         """The fitted estimator's `train`: the core runs it and returns its output.
@@ -28242,7 +28226,7 @@ class Dropout2d(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Dropout2d')
 
     def __init__(self, p=0.5, random_state=0, input_shape=None, numeric_mode=None, device=None):
-        self._construct((p, random_state, input_shape, numeric_mode, device))
+        self._construct((p, random_state, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def train(self, mode=_D_M_Dropout2d_train[0]):
         """The fitted estimator's `train`: the core runs it and returns its output.
@@ -28358,7 +28342,7 @@ class AdaptiveAvgPool2d(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for AdaptiveAvgPool2d')
 
     def __init__(self, output_size=1, input_shape=None, numeric_mode=None, device=None):
-        self._construct((output_size, input_shape, numeric_mode, device))
+        self._construct((output_size, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def forward(self, x):
         """The fitted estimator's `forward`: the core runs it and returns its output.
@@ -28455,7 +28439,7 @@ class AdaptiveMaxPool2d(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for AdaptiveMaxPool2d')
 
     def __init__(self, output_size=1, input_shape=None, numeric_mode=None, device=None):
-        self._construct((output_size, input_shape, numeric_mode, device))
+        self._construct((output_size, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def forward(self, x):
         """The fitted estimator's `forward`: the core runs it and returns its output.
@@ -28588,7 +28572,7 @@ class BasicBlock(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for BasicBlock')
 
     def __init__(self, inplanes, planes, stride=1, downsample=None, random_state=0, input_shape=None, numeric_mode=None, device=None):
-        self._construct((inplanes, planes, stride, downsample, random_state, input_shape, numeric_mode, device))
+        self._construct((inplanes, planes, stride, downsample, random_state, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def train(self, mode=_D_M_BasicBlock_train[0]):
         """The fitted estimator's `train`: the core runs it and returns its output.
@@ -28731,7 +28715,7 @@ class Generator(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Generator')
 
     def __init__(self, seed, numeric_mode=None, *, device=None):
-        self._construct((seed, numeric_mode, device))
+        self._construct((seed, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def uniform(self, shape, low=_D_M_Generator_uniform[1], high=_D_M_Generator_uniform[2]):
         """The fitted estimator's `uniform`: the core runs it and returns its output.
@@ -29019,7 +29003,7 @@ class GCNConv(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for GCNConv')
 
     def __init__(self, in_channels, out_channels, improved=False, add_self_loops=True, normalize=True, bias=True, random_state=0, numeric_mode=None, cached=False, device=None):
-        self._construct((in_channels, out_channels, improved, add_self_loops, normalize, bias, random_state, numeric_mode, cached, device))
+        self._construct((in_channels, out_channels, improved, add_self_loops, normalize, bias, random_state, numeric_mode, cached, device), None, arrays=None, x=None, trees=None)
 
     def forward(self, x, edge_index, edge_weight=None):
         """The fitted estimator's `forward`: the core runs it and returns its output.
@@ -29170,7 +29154,7 @@ class SAGEConv(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for SAGEConv')
 
     def __init__(self, in_channels, out_channels, aggr='mean', normalize=False, root_weight=True, bias=True, project=False, random_state=0, numeric_mode=None, cached=False, device=None):
-        self._construct((in_channels, out_channels, aggr, normalize, root_weight, bias, project, random_state, numeric_mode, cached, device))
+        self._construct((in_channels, out_channels, aggr, normalize, root_weight, bias, project, random_state, numeric_mode, cached, device), None, arrays=None, x=None, trees=None)
 
     def forward(self, x, edge_index):
         """The fitted estimator's `forward`: the core runs it and returns its output.
@@ -29319,7 +29303,7 @@ class MoEBlock(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for MoEBlock')
 
     def __init__(self, hidden_size, intermediate_size, num_experts=8, top_k=2, norm_topk_prob=True, hidden_act='silu', random_state=0, numeric_mode=None, *, device=None):
-        self._construct((hidden_size, intermediate_size, num_experts, top_k, norm_topk_prob, hidden_act, random_state, numeric_mode, device))
+        self._construct((hidden_size, intermediate_size, num_experts, top_k, norm_topk_prob, hidden_act, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def forward(self, x):
         """The fitted estimator's `forward`: the core runs it and returns its output.
@@ -29467,7 +29451,7 @@ class Embedding(_Estimator):
     _MODEL_FORMAT = 'mojolearn-embedding-1'
 
     def __init__(self, num_embeddings, embedding_dim, padding_idx=None, max_norm=None, norm_type=2.0, scale_grad_by_freq=False, sparse=False, weight=None, plan='auto', *, numeric_mode=None, device=None):
-        self._construct((num_embeddings, embedding_dim, padding_idx, max_norm, norm_type, scale_grad_by_freq, sparse, weight, plan, numeric_mode, device))
+        self._construct((num_embeddings, embedding_dim, padding_idx, max_norm, norm_type, scale_grad_by_freq, sparse, weight, plan, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     @classmethod
     def from_pretrained(cls, embeddings, padding_idx=_C_Embedding_from_pretrainedD[1], max_norm=_C_Embedding_from_pretrainedD[2], norm_type=_C_Embedding_from_pretrainedD[3], scale_grad_by_freq=_C_Embedding_from_pretrainedD[4], sparse=_C_Embedding_from_pretrainedD[5], numeric_mode=_C_Embedding_from_pretrainedD[6], plan=_C_Embedding_from_pretrainedD[7], device=_C_Embedding_from_pretrainedD[8]):
@@ -29584,7 +29568,7 @@ class Conv3d(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Conv3d')
 
     def __init__(self, in_channels, out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros'):
-        self._construct((in_channels, out_channels, kernel_size, stride, padding, dilation, groups, bias, padding_mode))
+        self._construct((in_channels, out_channels, kernel_size, stride, padding, dilation, groups, bias, padding_mode), None, arrays=None, x=None, trees=None)
 
 
 # ---- ConvTranspose2d
@@ -29629,7 +29613,7 @@ class ConvTranspose2d(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ConvTranspose2d')
 
     def __init__(self, in_channels, out_channels, kernel_size, stride=1, padding=0, output_padding=0, groups=1, bias=True, dilation=1, padding_mode='zeros'):
-        self._construct((in_channels, out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation, padding_mode))
+        self._construct((in_channels, out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation, padding_mode), None, arrays=None, x=None, trees=None)
 
 
 # ---- ConvTranspose3d
@@ -29674,7 +29658,7 @@ class ConvTranspose3d(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ConvTranspose3d')
 
     def __init__(self, in_channels, out_channels, kernel_size, stride=1, padding=0, output_padding=0, groups=1, bias=True, dilation=1, padding_mode='zeros'):
-        self._construct((in_channels, out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation, padding_mode))
+        self._construct((in_channels, out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation, padding_mode), None, arrays=None, x=None, trees=None)
 
 
 # ---- Upsample
@@ -29709,7 +29693,7 @@ class Upsample(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Upsample')
 
     def __init__(self, size=None, scale_factor=None, mode='nearest', align_corners=None, recompute_scale_factor=None):
-        self._construct((size, scale_factor, mode, align_corners, recompute_scale_factor))
+        self._construct((size, scale_factor, mode, align_corners, recompute_scale_factor), None, arrays=None, x=None, trees=None)
 
 
 # ---- AFNO2D
@@ -29744,7 +29728,7 @@ class AFNO2D(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for AFNO2D')
 
     def __init__(self, hidden_size, num_blocks=8, sparsity_threshold=0.01, hard_thresholding_fraction=1, hidden_size_factor=1):
-        self._construct((hidden_size, num_blocks, sparsity_threshold, hard_thresholding_fraction, hidden_size_factor))
+        self._construct((hidden_size, num_blocks, sparsity_threshold, hard_thresholding_fraction, hidden_size_factor), None, arrays=None, x=None, trees=None)
 
 
 # ---- LayerNorm
@@ -29802,7 +29786,7 @@ class LayerNorm(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LayerNorm')
 
     def __init__(self, normalized_shape, eps=1e-05, elementwise_affine=True, bias=True, numeric_mode=None, *, device=None):
-        self._construct((normalized_shape, eps, elementwise_affine, bias, numeric_mode, device))
+        self._construct((normalized_shape, eps, elementwise_affine, bias, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def forward(self, x):
         """The fitted estimator's `forward`: the core runs it and returns its output.
@@ -29999,10 +29983,9 @@ class SGD(_Estimator):
     _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.001, momentum=0.0, dampening=0.0, weight_decay=0.0, nesterov=False, lr_schedule=None, accumulation_steps=1, maximize=False, resident=None, *, numeric_mode=None, device=None):
-        self._construct((params, lr, momentum, dampening, weight_decay, nesterov, lr_schedule, accumulation_steps, maximize, resident, numeric_mode, device))
-        _held, _groups = _held_groups(params, None)
+        _held, _held_arrays, _trees = _held_block(params, 'params', None)
+        self._construct((params, lr, momentum, dampening, weight_decay, nesterov, lr_schedule, accumulation_steps, maximize, resident, numeric_mode, device), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
-        self._bind_params(None, *_held)
 
     def _bind_params(self, groups=_D_M_SGD_bind_params[0], *params):
         """The fitted estimator's `_bind_params`: the core runs it and returns its output.
@@ -30347,10 +30330,9 @@ class Adam(_Estimator):
     _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.001, betas=[0.9, 0.999], eps=1e-08, weight_decay=0.0, lr_schedule=None, accumulation_steps=1, maximize=False, resident=None, *, numeric_mode=None, device=None):
-        self._construct((params, lr, betas, eps, weight_decay, lr_schedule, accumulation_steps, maximize, resident, numeric_mode, device))
-        _held, _groups = _held_groups(params, None)
+        _held, _held_arrays, _trees = _held_block(params, 'params', None)
+        self._construct((params, lr, betas, eps, weight_decay, lr_schedule, accumulation_steps, maximize, resident, numeric_mode, device), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
-        self._bind_params(None, *_held)
 
     def _bind_params(self, groups=_D_M_Adam_bind_params[0], *params):
         """The fitted estimator's `_bind_params`: the core runs it and returns its output.
@@ -30694,10 +30676,9 @@ class AdamW(_Estimator):
     _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.001, betas=[0.9, 0.999], eps=1e-08, weight_decay=0.01, lr_schedule=None, accumulation_steps=1, maximize=False, resident=None, *, numeric_mode=None, device=None):
-        self._construct((params, lr, betas, eps, weight_decay, lr_schedule, accumulation_steps, maximize, resident, numeric_mode, device))
-        _held, _groups = _held_groups(params, None)
+        _held, _held_arrays, _trees = _held_block(params, 'params', None)
+        self._construct((params, lr, betas, eps, weight_decay, lr_schedule, accumulation_steps, maximize, resident, numeric_mode, device), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
-        self._bind_params(None, *_held)
 
     def _bind_params(self, groups=_D_M_AdamW_bind_params[0], *params):
         """The fitted estimator's `_bind_params`: the core runs it and returns its output.
@@ -30987,10 +30968,9 @@ class RMSprop(_Estimator):
     _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.01, alpha=0.99, eps=1e-08, weight_decay=0.0, momentum=0.0, centered=False, numeric_mode=None, *, device=None):
-        self._construct((params, lr, alpha, eps, weight_decay, momentum, centered, numeric_mode, device))
-        _held, _groups = _held_groups(params, None)
+        _held, _held_arrays, _trees = _held_block(params, 'params', None)
+        self._construct((params, lr, alpha, eps, weight_decay, momentum, centered, numeric_mode, device), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
-        self._bind_params(*_held)
 
     def _bind_params(self, *params):
         """The fitted estimator's `_bind_params`: the core runs it and returns its output.
@@ -31174,10 +31154,9 @@ class Adagrad(_Estimator):
     _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.01, lr_decay=0.0, weight_decay=0.0, initial_accumulator_value=0.0, eps=1e-10, numeric_mode=None, *, device=None):
-        self._construct((params, lr, lr_decay, weight_decay, initial_accumulator_value, eps, numeric_mode, device))
-        _held, _groups = _held_groups(params, None)
+        _held, _held_arrays, _trees = _held_block(params, 'params', None)
+        self._construct((params, lr, lr_decay, weight_decay, initial_accumulator_value, eps, numeric_mode, device), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
-        self._bind_params(*_held)
 
     def _bind_params(self, *params):
         """The fitted estimator's `_bind_params`: the core runs it and returns its output.
@@ -31356,10 +31335,9 @@ class Lion(_Estimator):
     _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.0001, betas=[0.9, 0.99], weight_decay=0.0, numeric_mode=None, *, device=None):
-        self._construct((params, lr, betas, weight_decay, numeric_mode, device))
-        _held, _groups = _held_groups(params, None)
+        _held, _held_arrays, _trees = _held_block(params, 'params', None)
+        self._construct((params, lr, betas, weight_decay, numeric_mode, device), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
-        self._bind_params(*_held)
 
     def _bind_params(self, *params):
         """The fitted estimator's `_bind_params`: the core runs it and returns its output.
@@ -31539,10 +31517,9 @@ class Adafactor(_Estimator):
     _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.01, beta2_decay=-0.8, eps=(None, 0.001), d=1.0, weight_decay=0.0, maximize=False, numeric_mode=None, *, device=None):
-        self._construct((params, lr, beta2_decay, eps, d, weight_decay, maximize, numeric_mode, device))
-        _held, _groups = _held_groups(params, None)
+        _held, _held_arrays, _trees = _held_block(params, 'params', None)
+        self._construct((params, lr, beta2_decay, eps, d, weight_decay, maximize, numeric_mode, device), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
-        self._bind_params(*_held)
 
     def _bind_params(self, *params):
         """The fitted estimator's `_bind_params`: the core runs it and returns its output.
@@ -31609,7 +31586,7 @@ class Adafactor(_Estimator):
     t = _Attribute('t', 0, -1, 'Number of steps taken.')
     lr = _LiveAttribute('lr', _Attribute('lr', 0, -1, 'The learning rate.'))
     resident_ = _Attribute('resident_', 0, -1, 'Whether the state is resident on the device.')
-    state = property(lambda self: _list_of_items(self._state_items(), len(self.__dict__.get('_held') or ())), doc="Per parameter: {'row_var', 'col_var'} for a matrix, {'variance'} for a vector.")
+    state = property(lambda self: _list_of_items(self._state_items()), doc="Per parameter: {'row_var', 'col_var'} for a matrix, {'variance'} for a vector.")
     lr_schedule = _Attribute('lr_schedule', 0, -1, 'The schedule set, or None.')
 
 
@@ -31714,10 +31691,9 @@ class LAMB(_Estimator):
     _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.001, bias_correction=True, betas=[0.9, 0.999], eps=1e-06, weight_decay=0.01, grad_averaging=True, max_grad_norm=1.0, trust_clip=False, always_adapt=False, numeric_mode=None, *, device=None):
-        self._construct((params, lr, bias_correction, betas, eps, weight_decay, grad_averaging, max_grad_norm, trust_clip, always_adapt, numeric_mode, device))
-        _held, _groups = _held_groups(params, None)
+        _held, _held_arrays, _trees = _held_block(params, 'params', None)
+        self._construct((params, lr, bias_correction, betas, eps, weight_decay, grad_averaging, max_grad_norm, trust_clip, always_adapt, numeric_mode, device), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
-        self._bind_params(*_held)
 
     def _bind_params(self, *params):
         """The fitted estimator's `_bind_params`: the core runs it and returns its output.
@@ -31907,10 +31883,9 @@ class Adamax(_Estimator):
     _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.002, betas=[0.9, 0.999], eps=1e-08, weight_decay=0.0, numeric_mode=None, *, device=None):
-        self._construct((params, lr, betas, eps, weight_decay, numeric_mode, device))
-        _held, _groups = _held_groups(params, None)
+        _held, _held_arrays, _trees = _held_block(params, 'params', None)
+        self._construct((params, lr, betas, eps, weight_decay, numeric_mode, device), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
-        self._bind_params(*_held)
 
     def _bind_params(self, *params):
         """The fitted estimator's `_bind_params`: the core runs it and returns its output.
@@ -32092,10 +32067,9 @@ class NAdam(_Estimator):
     _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.002, betas=[0.9, 0.999], eps=1e-08, weight_decay=0.0, momentum_decay=0.004, decoupled_weight_decay=False, numeric_mode=None, *, device=None):
-        self._construct((params, lr, betas, eps, weight_decay, momentum_decay, decoupled_weight_decay, numeric_mode, device))
-        _held, _groups = _held_groups(params, None)
+        _held, _held_arrays, _trees = _held_block(params, 'params', None)
+        self._construct((params, lr, betas, eps, weight_decay, momentum_decay, decoupled_weight_decay, numeric_mode, device), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
-        self._bind_params(*_held)
 
     def _bind_params(self, *params):
         """The fitted estimator's `_bind_params`: the core runs it and returns its output.
@@ -32243,7 +32217,7 @@ class ParamGroup(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ParamGroup')
 
     def __init__(self, *, params=None, layers=None, lr=None, weight_decay=None, momentum=None, dampening=None, nesterov=None, betas=None, beta1=None, beta2=None, eps=None, alpha=None, centered=None, lr_decay=None, initial_accumulator_value=None):
-        self._construct((params, layers, lr, weight_decay, momentum, dampening, nesterov, betas, beta1, beta2, eps, alpha, centered, lr_decay, initial_accumulator_value))
+        self._construct((params, layers, lr, weight_decay, momentum, dampening, nesterov, betas, beta1, beta2, eps, alpha, centered, lr_decay, initial_accumulator_value), None, arrays=None, x=None, trees=None)
 
 
 # ---- StepLR
@@ -32298,7 +32272,7 @@ class StepLR(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for StepLR')
 
     def __init__(self, base_lr, step_size, gamma=0.1, *, device=None):
-        self._construct((base_lr, step_size, gamma, device))
+        self._construct((base_lr, step_size, gamma, device), None, arrays=None, x=None, trees=None)
 
     def lr_at(self, t):
         """The fitted estimator's `lr_at`: the core runs it and returns its output.
@@ -32409,7 +32383,7 @@ class ExponentialLR(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ExponentialLR')
 
     def __init__(self, base_lr, gamma, *, device=None):
-        self._construct((base_lr, gamma, device))
+        self._construct((base_lr, gamma, device), None, arrays=None, x=None, trees=None)
 
     def lr_at(self, t):
         """The fitted estimator's `lr_at`: the core runs it and returns its output.
@@ -32539,7 +32513,7 @@ class OneCycleLR(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for OneCycleLR')
 
     def __init__(self, max_lr, total_steps, pct_start=0.3, anneal_strategy='cos', div_factor=25.0, final_div_factor=10000.0, three_phase=False, *, device=None):
-        self._construct((max_lr, total_steps, pct_start, anneal_strategy, div_factor, final_div_factor, three_phase, device))
+        self._construct((max_lr, total_steps, pct_start, anneal_strategy, div_factor, final_div_factor, three_phase, device), None, arrays=None, x=None, trees=None)
 
     def lr_at(self, t):
         """The fitted estimator's `lr_at`: the core runs it and returns its output.
@@ -32664,7 +32638,7 @@ class ConstantLR(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ConstantLR')
 
     def __init__(self, peak_lr, warmup_steps=0, total_steps=None, min_lr=0.0, *, device=None):
-        self._construct((peak_lr, warmup_steps, total_steps, min_lr, device))
+        self._construct((peak_lr, warmup_steps, total_steps, min_lr, device), None, arrays=None, x=None, trees=None)
 
     @classmethod
     def from_config(cls, cfg):
@@ -32795,7 +32769,7 @@ class WarmupLinearLR(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for WarmupLinearLR')
 
     def __init__(self, peak_lr, warmup_steps=0, total_steps=None, min_lr=0.0, *, device=None):
-        self._construct((peak_lr, warmup_steps, total_steps, min_lr, device))
+        self._construct((peak_lr, warmup_steps, total_steps, min_lr, device), None, arrays=None, x=None, trees=None)
 
     @classmethod
     def from_config(cls, cfg):
@@ -32925,7 +32899,7 @@ class WarmupCosineLR(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for WarmupCosineLR')
 
     def __init__(self, peak_lr, warmup_steps=0, total_steps=None, min_lr=0.0, *, device=None):
-        self._construct((peak_lr, warmup_steps, total_steps, min_lr, device))
+        self._construct((peak_lr, warmup_steps, total_steps, min_lr, device), None, arrays=None, x=None, trees=None)
 
     @classmethod
     def from_config(cls, cfg):
@@ -33143,7 +33117,7 @@ class SCVI(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for SCVI')
 
     def __init__(self, n_hidden=128, n_latent=10, n_layers=1, dropout_rate=0.1, dispersion='gene', gene_likelihood='zinb', latent_distribution='normal', use_observed_lib_size=True, encode_covariates=False, deeply_inject_covariates=True, use_batch_norm='both', use_layer_norm='none', max_epochs=None, batch_size=128, train_size=None, validation_size=None, shuffle_set_split=True, early_stopping=False, early_stopping_patience=45, early_stopping_min_delta=0.0, check_val_every_n_epoch=None, lr=0.001, weight_decay=1e-06, eps=0.01, n_epochs_kl_warmup=400, n_steps_kl_warmup=None, max_kl_weight=1.0, min_kl_weight=0.0, warm_start=False, random_state=0, device=None):
-        self._construct((n_hidden, n_latent, n_layers, dropout_rate, dispersion, gene_likelihood, latent_distribution, use_observed_lib_size, encode_covariates, deeply_inject_covariates, use_batch_norm, use_layer_norm, max_epochs, batch_size, train_size, validation_size, shuffle_set_split, early_stopping, early_stopping_patience, early_stopping_min_delta, check_val_every_n_epoch, lr, weight_decay, eps, n_epochs_kl_warmup, n_steps_kl_warmup, max_kl_weight, min_kl_weight, warm_start, random_state, device))
+        self._construct((n_hidden, n_latent, n_layers, dropout_rate, dispersion, gene_likelihood, latent_distribution, use_observed_lib_size, encode_covariates, deeply_inject_covariates, use_batch_norm, use_layer_norm, max_epochs, batch_size, train_size, validation_size, shuffle_set_split, early_stopping, early_stopping_patience, early_stopping_min_delta, check_val_every_n_epoch, lr, weight_decay, eps, n_epochs_kl_warmup, n_steps_kl_warmup, max_kl_weight, min_kl_weight, warm_start, random_state, device), None, arrays=None, x=None, trees=None)
 
     @classmethod
     def load(cls, dir_path, adata=_C_SCVI_loadD[1], *, prefix=_C_SCVI_loadD[2], device=_C_SCVI_loadD[3]):
@@ -33346,7 +33320,6 @@ class SCVI(_Estimator):
         n_epochs : int or float or bool or str or None or tuple or list or array or dict
             Epochs the fit ran.
         """
-        self._restore_settings(_dict_entry(state, 'init_params', None))
         return self._admit(_M_SCVI_set_state, (_dict_entry(state, 'n_genes', _D_M_SCVI_set_state[0]), _dict_entry(state, 'n_batch', _D_M_SCVI_set_state[1]), _dict_entry(state, 'n_labels', _D_M_SCVI_set_state[2]), _dict_entry(state, 'n_epochs', _D_M_SCVI_set_state[3])), _D_M_SCVI_set_state, _S_M_SCVI_set_state, (_dict_entry(state, 'params', None), _dict_entry(state, 'loss_curve', None), _dict_entry(state, 'validation_curve', None)))
 
     def save(self, dir_path, prefix=_D_M_SCVI_save[1], overwrite=_D_M_SCVI_save[2], save_anndata=_D_M_SCVI_save[3]):
@@ -33804,7 +33777,7 @@ class Sequential(_Estimator):
     _MODEL_FORMAT = 'MLCKPT01'
 
     def __init__(self, numeric_mode=None, *, input_shape=None, device=None):
-        self._construct((numeric_mode, input_shape, device))
+        self._construct((numeric_mode, input_shape, device), None, arrays=None, x=None, trees=None)
 
     @classmethod
     def from_checkpoint(cls, path, numeric_mode=_C_Sequential_from_checkpointD[1], device=_C_Sequential_from_checkpointD[2]):
@@ -37343,7 +37316,7 @@ class Session(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Session')
 
     def __init__(self, record=False, numeric_mode=None, device=None):
-        self._construct((record, numeric_mode, device))
+        self._construct((record, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def reset(self):
         """The fitted estimator's `reset`: the core runs it and returns its output.
@@ -39435,7 +39408,6 @@ class Session(_Estimator):
         clip_grad_value : float or None, default=None
             Create an optimizer with parameter groups for :meth:`step`; returns its integer handle.
         """
-        param_groups = _lift_dicts(param_groups, 'ParamGroup')
         return self._admit(_M_Session_param_group_optimizer, (param_groups, kind, lr, momentum, nesterov, beta1, beta2, eps, weight_decay, schedule, step_size, gamma, alpha, centered, lr_decay, initial_accumulator_value, clip_grad_norm, clip_grad_value), _D_M_Session_param_group_optimizer, _S_M_Session_param_group_optimizer, ())
 
     def learning_rates(self, optimizer):
@@ -41510,7 +41482,7 @@ class Program(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Program')
 
     def __init__(self):
-        self._construct(())
+        self._construct((), None, arrays=None, x=None, trees=None)
 
     def run(self, *arrays, dynamic_shapes=_D_M_Program_run[0], optimize=_D_M_Program_run[1]):
         """The fitted estimator's `run`: the core runs it and returns its output.
@@ -41878,7 +41850,7 @@ class ImportedProgram(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ImportedProgram')
 
     def __init__(self):
-        self._construct(())
+        self._construct((), None, arrays=None, x=None, trees=None)
 
     def run(self, state_dict):
         """The fitted estimator's `run`: the core runs it and returns its output.
@@ -41953,7 +41925,7 @@ class GraphIR(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for GraphIR')
 
     def __init__(self):
-        self._construct(())
+        self._construct((), None, arrays=None, x=None, trees=None)
 
     def data_bytes(self, buffer, start, stop):
         """The fitted estimator's `data_bytes`: the core runs it and returns its output.
@@ -42015,7 +41987,7 @@ class DistributedProgram(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for DistributedProgram')
 
     def __init__(self):
-        self._construct(())
+        self._construct((), None, arrays=None, x=None, trees=None)
 
     def fit(self, targets=None, *arrays, loss=_D_M_DistributedProgram_fit[0], epochs=_D_M_DistributedProgram_fit[1], batch_size=_D_M_DistributedProgram_fit[2], shuffle=_D_M_DistributedProgram_fit[3], huber_delta=_D_M_DistributedProgram_fit[4]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -42112,7 +42084,7 @@ class PartitionedProgram(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for PartitionedProgram')
 
     def __init__(self):
-        self._construct(())
+        self._construct((), None, arrays=None, x=None, trees=None)
 
     def fit(self, targets=None, *arrays, loss=_D_M_PartitionedProgram_fit[0], epochs=_D_M_PartitionedProgram_fit[1], batch_size=_D_M_PartitionedProgram_fit[2], shuffle=_D_M_PartitionedProgram_fit[3], huber_delta=_D_M_PartitionedProgram_fit[4]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -42234,7 +42206,7 @@ class BatchSource(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for BatchSource')
 
     def __init__(self, path, batch_size, *, inputs=('steps', 'lengths'), target=None, shuffle=True, seed=0, bucket_batches=1):
-        self._construct((path, batch_size, inputs, target, shuffle, seed, bucket_batches))
+        self._construct((path, batch_size, inputs, target, shuffle, seed, bucket_batches), None, arrays=None, x=None, trees=None)
 
     def state_dict(self):
         """The fitted estimator's `state_dict`: the core runs it and returns its output.
@@ -42292,7 +42264,7 @@ class UserObjective(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for UserObjective')
 
     def __init__(self, program):
-        self._construct((program,))
+        self._construct((program,), None, arrays=None, x=None, trees=None)
 
 
 # ---- ParallelForestPredictor
@@ -42334,7 +42306,7 @@ class ParallelForestPredictor(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ParallelForestPredictor')
 
     def __init__(self, estimator, *, devices=[0, 1]):
-        self._construct((estimator, devices))
+        self._construct((estimator, devices), None, arrays=None, x=None, trees=None)
 
     def predict(self, X):
         """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
@@ -42408,7 +42380,7 @@ class ParallelQueries(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ParallelQueries')
 
     def __init__(self, estimator, *, devices=[0], rows_per_shard=128):
-        self._construct((estimator, devices, rows_per_shard))
+        self._construct((estimator, devices, rows_per_shard), None, arrays=None, x=None, trees=None)
 
     def query(self, X, *, method=_D_M_ParallelQueries_query[0], n_neighbors=_D_M_ParallelQueries_query[1], return_distance=_D_M_ParallelQueries_query[2], radius=_D_M_ParallelQueries_query[3], sort_results=_D_M_ParallelQueries_query[4]):
         """The fitted estimator's `query`: the core runs it and returns its output.
@@ -42484,7 +42456,7 @@ class ReferenceShardedNeighbors(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ReferenceShardedNeighbors')
 
     def __init__(self, estimator, *, devices=[0], reference_rows_per_shard=None, query_rows_per_shard=128):
-        self._construct((estimator, devices, reference_rows_per_shard, query_rows_per_shard))
+        self._construct((estimator, devices, reference_rows_per_shard, query_rows_per_shard), None, arrays=None, x=None, trees=None)
 
     def kneighbors(self, X, n_neighbors=_D_M_ReferenceShardedNeighbors_kneighbors[0], return_distance=_D_M_ReferenceShardedNeighbors_kneighbors[1]):
         """The fitted estimator's `kneighbors`: the core runs it and returns its output.
@@ -42565,7 +42537,7 @@ class DistributedIVFIndex(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for DistributedIVFIndex')
 
     def __init__(self):
-        self._construct(())
+        self._construct((), None, arrays=None, x=None, trees=None)
 
     @classmethod
     def from_index(cls, index, *, devices=_C_DistributedIVFIndex_from_indexD[1]):
@@ -42673,7 +42645,7 @@ class PLSRegression(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for PLSRegression')
 
     def __init__(self, n_components=2, *, scale=True, max_iter=500, tol=1e-06, copy=True, numeric_mode=None, device=None):
-        self._construct((n_components, scale, max_iter, tol, copy, numeric_mode, device))
+        self._construct((n_components, scale, max_iter, tol, copy, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None, Y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -42692,9 +42664,7 @@ class PLSRegression(_Estimator):
         self
             The fitted estimator.
         """
-        if y is None:
-            y = Y
-        return self._fit(_M_PLSRegression_fit, X, y, None, None)
+        return self._fit(_M_PLSRegression_fit, X, y, None, _with_arrays(None, (('Y', Y),)))
 
     def predict(self, X, copy=_D_M_PLSRegression_predict[0]):
         """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
@@ -42731,9 +42701,7 @@ class PLSRegression(_Estimator):
         tuple (x_scores, y_scores)
             Also readable by name (`result.x_scores`).
         """
-        if y is None:
-            y = Y
-        return self._named(_M_PLSRegression_transform, X, y, None, _given(_D_M_PLSRegression_transform, (copy,), _K_M_PLSRegression_transform))
+        return self._named(_M_PLSRegression_transform, X, y, None, _with_arrays(_given(_D_M_PLSRegression_transform, (copy,), _K_M_PLSRegression_transform), (('Y', Y),)))
 
     def inverse_transform(self, X, y=None, Y=None):
         """Map transformed rows back to the original space.
@@ -42751,9 +42719,7 @@ class PLSRegression(_Estimator):
         tuple (x_reconstructed, y_reconstructed)
             Also readable by name (`result.x_reconstructed`).
         """
-        if y is None:
-            y = Y
-        return self._named(_M_PLSRegression_inverse_transform, X, y, None, None)
+        return self._named(_M_PLSRegression_inverse_transform, X, y, None, _with_arrays(None, (('Y', Y),)))
 
     def score(self, X, y, sample_weight=None):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
@@ -42898,7 +42864,7 @@ class PLSCanonical(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for PLSCanonical')
 
     def __init__(self, n_components=2, *, scale=True, algorithm='nipals', max_iter=500, tol=1e-06, copy=True, numeric_mode=None, device=None):
-        self._construct((n_components, scale, algorithm, max_iter, tol, copy, numeric_mode, device))
+        self._construct((n_components, scale, algorithm, max_iter, tol, copy, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, Y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -42952,9 +42918,7 @@ class PLSCanonical(_Estimator):
         tuple (x_scores, y_scores)
             Also readable by name (`result.x_scores`).
         """
-        if y is None:
-            y = Y
-        return self._named(_M_PLSCanonical_transform, X, y, None, _given(_D_M_PLSCanonical_transform, (copy,), _K_M_PLSCanonical_transform))
+        return self._named(_M_PLSCanonical_transform, X, y, None, _with_arrays(_given(_D_M_PLSCanonical_transform, (copy,), _K_M_PLSCanonical_transform), (('Y', Y),)))
 
     def inverse_transform(self, X, y=None, Y=None):
         """Map transformed rows back to the original space.
@@ -42972,9 +42936,7 @@ class PLSCanonical(_Estimator):
         tuple (x_reconstructed, y_reconstructed)
             Also readable by name (`result.x_reconstructed`).
         """
-        if y is None:
-            y = Y
-        return self._named(_M_PLSCanonical_inverse_transform, X, y, None, None)
+        return self._named(_M_PLSCanonical_inverse_transform, X, y, None, _with_arrays(None, (('Y', Y),)))
 
     def score(self, X, y, sample_weight=None):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
@@ -43115,7 +43077,7 @@ class CCA(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for CCA')
 
     def __init__(self, n_components=2, *, scale=True, max_iter=500, tol=1e-06, copy=True, numeric_mode=None, device=None):
-        self._construct((n_components, scale, max_iter, tol, copy, numeric_mode, device))
+        self._construct((n_components, scale, max_iter, tol, copy, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, Y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -43169,9 +43131,7 @@ class CCA(_Estimator):
         tuple (x_scores, y_scores)
             Also readable by name (`result.x_scores`).
         """
-        if y is None:
-            y = Y
-        return self._named(_M_CCA_transform, X, y, None, _given(_D_M_CCA_transform, (copy,), _K_M_CCA_transform))
+        return self._named(_M_CCA_transform, X, y, None, _with_arrays(_given(_D_M_CCA_transform, (copy,), _K_M_CCA_transform), (('Y', Y),)))
 
     def inverse_transform(self, X, y=None, Y=None):
         """Map transformed rows back to the original space.
@@ -43189,9 +43149,7 @@ class CCA(_Estimator):
         tuple (x_reconstructed, y_reconstructed)
             Also readable by name (`result.x_reconstructed`).
         """
-        if y is None:
-            y = Y
-        return self._named(_M_CCA_inverse_transform, X, y, None, None)
+        return self._named(_M_CCA_inverse_transform, X, y, None, _with_arrays(None, (('Y', Y),)))
 
     def score(self, X, y, sample_weight=None):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
@@ -43314,7 +43272,7 @@ class RobustScaler(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for RobustScaler')
 
     def __init__(self, *, with_centering=True, with_scaling=True, quantile_range=[25.0, 75.0], copy=True, unit_variance=False, numeric_mode=None, device=None):
-        self._construct((with_centering, with_scaling, quantile_range, copy, unit_variance, numeric_mode, device))
+        self._construct((with_centering, with_scaling, quantile_range, copy, unit_variance, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -43435,7 +43393,7 @@ class MaxAbsScaler(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for MaxAbsScaler')
 
     def __init__(self, *, copy=True, numeric_mode=None, device=None):
-        self._construct((copy, numeric_mode, device))
+        self._construct((copy, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -43552,7 +43510,7 @@ class Binarizer(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Binarizer')
 
     def __init__(self, *, threshold=0.0, copy=True, device=None):
-        self._construct((threshold, copy, device))
+        self._construct((threshold, copy, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -43668,7 +43626,7 @@ class Normalizer(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Normalizer')
 
     def __init__(self, norm='l2', *, copy=True, device=None):
-        self._construct((norm, copy, device))
+        self._construct((norm, copy, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -43791,7 +43749,7 @@ class PolynomialFeatures(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for PolynomialFeatures')
 
     def __init__(self, degree=2, *, interaction_only=False, include_bias=True, order='C', device=None):
-        self._construct((degree, interaction_only, include_bias, order, device))
+        self._construct((degree, interaction_only, include_bias, order, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -43920,7 +43878,7 @@ class QuantileTransformer(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for QuantileTransformer')
 
     def __init__(self, *, n_quantiles=1000, output_distribution='uniform', ignore_implicit_zeros=False, subsample=10000, random_state=None, copy=True, device=None):
-        self._construct((n_quantiles, output_distribution, ignore_implicit_zeros, subsample, random_state, copy, device))
+        self._construct((n_quantiles, output_distribution, ignore_implicit_zeros, subsample, random_state, copy, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -44054,7 +44012,7 @@ class PowerTransformer(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for PowerTransformer')
 
     def __init__(self, method='yeo-johnson', *, standardize=True, copy=True, device=None):
-        self._construct((method, standardize, copy, device))
+        self._construct((method, standardize, copy, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -44193,7 +44151,7 @@ class SimpleImputer(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for SimpleImputer')
 
     def __init__(self, *, missing_values=(float('nan')), strategy='mean', fill_value=None, copy=True, add_indicator=False, keep_empty_features=False, device=None):
-        self._construct((missing_values, strategy, fill_value, copy, add_indicator, keep_empty_features, device))
+        self._construct((missing_values, strategy, fill_value, copy, add_indicator, keep_empty_features, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -44324,7 +44282,7 @@ class KBinsDiscretizer(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for KBinsDiscretizer')
 
     def __init__(self, n_bins=5, *, encode='onehot', strategy='quantile', quantile_method='averaged_inverted_cdf', dtype=None, subsample=200000, random_state=None, device=None):
-        self._construct((n_bins, encode, strategy, quantile_method, dtype, subsample, random_state, device))
+        self._construct((n_bins, encode, strategy, quantile_method, dtype, subsample, random_state, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -44475,7 +44433,7 @@ class SplineTransformer(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for SplineTransformer')
 
     def __init__(self, n_knots=5, degree=3, *, knots='uniform', extrapolation='constant', include_bias=True, order='C', handle_missing='error', sparse_output=False, device=None):
-        self._construct((n_knots, degree, knots, extrapolation, include_bias, order, handle_missing, sparse_output, device))
+        self._construct((n_knots, degree, knots, extrapolation, include_bias, order, handle_missing, sparse_output, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -44610,7 +44568,7 @@ class OrdinalEncoder(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for OrdinalEncoder')
 
     def __init__(self, *, categories='auto', dtype=None, handle_unknown='error', unknown_value=None, encoded_missing_value=(float('nan')), min_frequency=None, max_categories=None, device=None):
-        self._construct((categories, dtype, handle_unknown, unknown_value, encoded_missing_value, min_frequency, max_categories, device))
+        self._construct((categories, dtype, handle_unknown, unknown_value, encoded_missing_value, min_frequency, max_categories, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -44758,7 +44716,7 @@ class OneHotEncoder(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for OneHotEncoder')
 
     def __init__(self, *, categories='auto', drop=None, sparse_output=True, dtype=None, handle_unknown='error', min_frequency=None, max_categories=None, feature_name_combiner='concat', device=None):
-        self._construct((categories, drop, sparse_output, dtype, handle_unknown, min_frequency, max_categories, feature_name_combiner, device))
+        self._construct((categories, drop, sparse_output, dtype, handle_unknown, min_frequency, max_categories, feature_name_combiner, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -44840,7 +44798,7 @@ class OneHotEncoder(_Estimator):
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of columns seen in fit.')
     categories_ = _Attribute('categories_', -1, -1, 'Sorted categories of each column, float32, NaN last when present.')
-    drop_idx_ = _SentinelAttribute('drop_idx_', 1, -1, -1, 'Index into ``categories_[j]`` of the dropped category of each column (None for no drop).')
+    drop_idx_ = _Attribute('drop_idx_', 1, -1, 'Index into ``categories_[j]`` of the dropped category of each column (None for no drop).')
 
 
 # ---- TargetEncoder
@@ -44907,7 +44865,7 @@ class TargetEncoder(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for TargetEncoder')
 
     def __init__(self, categories='auto', target_type='auto', smooth='auto', cv=5, shuffle=True, random_state=None, device=None):
-        self._construct((categories, target_type, smooth, cv, shuffle, random_state, device))
+        self._construct((categories, target_type, smooth, cv, shuffle, random_state, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -45021,7 +44979,7 @@ class Log1pTransformer(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Log1pTransformer')
 
     def __init__(self, *, base=None, device=None):
-        self._construct((base, device))
+        self._construct((base, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -45131,7 +45089,7 @@ class ArcsinhTransformer(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ArcsinhTransformer')
 
     def __init__(self, cofactor=5.0, *, device=None):
-        self._construct((cofactor, device))
+        self._construct((cofactor, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -45267,7 +45225,7 @@ class TotalCountNormalizer(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for TotalCountNormalizer')
 
     def __init__(self, target_sum=None, *, columns=None, exclude_highly_expressed=False, max_fraction=0.05, device=None):
-        self._construct((target_sum, columns, exclude_highly_expressed, max_fraction, device))
+        self._construct((target_sum, columns, exclude_highly_expressed, max_fraction, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -45390,7 +45348,7 @@ class ClippedStandardScaler(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ClippedStandardScaler')
 
     def __init__(self, *, zero_center=True, max_value=None, device=None):
-        self._construct((zero_center, max_value, device))
+        self._construct((zero_center, max_value, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -45512,7 +45470,7 @@ class RegressOut(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for RegressOut')
 
     def __init__(self, *, device=None):
-        self._construct((device,))
+        self._construct((device,), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -45663,7 +45621,7 @@ class HighlyVariableGenes(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for HighlyVariableGenes')
 
     def __init__(self, *, flavor='seurat', n_top_genes=None, min_mean=0.0125, max_mean=3.0, min_disp=0.5, max_disp=(float('inf')), span=0.3, n_bins=20, device=None):
-        self._construct((flavor, n_top_genes, min_mean, max_mean, min_disp, max_disp, span, n_bins, device))
+        self._construct((flavor, n_top_genes, min_mean, max_mean, min_disp, max_disp, span, n_bins, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -45778,7 +45736,7 @@ class LabelEncoder(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LabelEncoder')
 
     def __init__(self, *, device=None):
-        self._construct((device,))
+        self._construct((device,), None, arrays=None, x=None, trees=None)
 
     def fit(self, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -45889,7 +45847,7 @@ class LabelBinarizer(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LabelBinarizer')
 
     def __init__(self, *, neg_label=0, pos_label=1, sparse_output=False, device=None):
-        self._construct((neg_label, pos_label, sparse_output, device))
+        self._construct((neg_label, pos_label, sparse_output, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -45997,7 +45955,7 @@ class MultiLabelBinarizer(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for MultiLabelBinarizer')
 
     def __init__(self, *, classes=None, sparse_output=False, device=None):
-        self._construct((classes, sparse_output, device))
+        self._construct((classes, sparse_output, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -46144,7 +46102,7 @@ class Scrublet(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Scrublet')
 
     def __init__(self, *, sim_doublet_ratio=2.0, n_neighbors=None, expected_doublet_rate=0.1, stdev_doublet_rate=0.02, n_prin_comps=30, gene_mask=None, log_transform=False, threshold=None, random_state=0, device=None):
-        self._construct((sim_doublet_ratio, n_neighbors, expected_doublet_rate, stdev_doublet_rate, n_prin_comps, gene_mask, log_transform, threshold, random_state, device))
+        self._construct((sim_doublet_ratio, n_neighbors, expected_doublet_rate, stdev_doublet_rate, n_prin_comps, gene_mask, log_transform, threshold, random_state, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -46259,7 +46217,7 @@ class RandomStream(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for RandomStream')
 
     def __init__(self, seed=0, stream=0, *, device=None):
-        self._construct((seed, stream, device))
+        self._construct((seed, stream, device), None, arrays=None, x=None, trees=None)
 
     def random(self, size=_D_M_RandomStream_random[0]):
         """The fitted estimator's `random`: the core runs it and returns its output.
@@ -46516,7 +46474,7 @@ class Sobol(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Sobol')
 
     def __init__(self, d, *, scramble=True, bits=None, optimization=None, seed=None, device=None):
-        self._construct((d, scramble, bits, optimization, seed, device))
+        self._construct((d, scramble, bits, optimization, seed, device), None, arrays=None, x=None, trees=None)
 
     def random(self, n=_D_M_Sobol_random[0]):
         """The fitted estimator's `random`: the core runs it and returns its output.
@@ -46619,7 +46577,7 @@ class Halton(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Halton')
 
     def __init__(self, d, *, scramble=True, optimization=None, seed=None, device=None):
-        self._construct((d, scramble, optimization, seed, device))
+        self._construct((d, scramble, optimization, seed, device), None, arrays=None, x=None, trees=None)
 
     def random(self, n=_D_M_Halton_random[0]):
         """The fitted estimator's `random`: the core runs it and returns its output.
@@ -46723,7 +46681,7 @@ class StandardScaler(_Estimator):
     _MODEL_FORMAT = 'mojolearn-scaler-1'
 
     def __init__(self, *, copy=True, with_mean=True, with_std=True, numeric_mode=None, device=None):
-        self._construct((copy, with_mean, with_std, numeric_mode, device))
+        self._construct((copy, with_mean, with_std, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -46903,7 +46861,7 @@ class MinMaxScaler(_Estimator):
     _MODEL_FORMAT = 'mojolearn-scaler-1'
 
     def __init__(self, feature_range=[0, 1], *, copy=True, clip=False, numeric_mode=None, device=None):
-        self._construct((feature_range, copy, clip, numeric_mode, device))
+        self._construct((feature_range, copy, clip, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -47094,7 +47052,7 @@ class make_scorer(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for make_scorer')
 
     def __init__(self, score_func, *, response_method='predict', greater_is_better=True, average=None, multi_class=None, normalize=None, k=None, zero_division=None, beta=None, pos_label=None, numeric_mode=None, sample_weight=None, labels=None, multioutput=None, alpha=None, power=None, force_finite=None, scale_by_half=None, adjusted=None, weights=None, replace_undefined_by=None):
-        self._construct((score_func, response_method, greater_is_better, average, multi_class, normalize, k, zero_division, beta, pos_label, numeric_mode, sample_weight, labels, multioutput, alpha, power, force_finite, scale_by_half, adjusted, weights, replace_undefined_by))
+        self._construct((score_func, response_method, greater_is_better, average, multi_class, normalize, k, zero_division, beta, pos_label, numeric_mode, sample_weight, labels, multioutput, alpha, power, force_finite, scale_by_half, adjusted, weights, replace_undefined_by), None, arrays=None, x=None, trees=None)
 
 
 # ---- VarianceThreshold
@@ -47143,7 +47101,7 @@ class VarianceThreshold(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for VarianceThreshold')
 
     def __init__(self, threshold=0.0, device=None):
-        self._construct((threshold, device))
+        self._construct((threshold, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -47278,7 +47236,7 @@ class SelectKBest(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for SelectKBest')
 
     def __init__(self, score_func=(f_classif), *, k=10, device=None):
-        self._construct((score_func, k, device))
+        self._construct((score_func, k, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -47450,7 +47408,7 @@ class CategoricalHMM(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for CategoricalHMM')
 
     def __init__(self, n_components=1, startprob_prior=1.0, transmat_prior=1.0, *, emissionprob_prior=1.0, n_features=None, algorithm='viterbi', random_state=None, n_iter=10, tol=0.01, verbose=False, params='ste', init_params='ste', implementation='log', device=None):
-        self._construct((n_components, startprob_prior, transmat_prior, emissionprob_prior, n_features, algorithm, random_state, n_iter, tol, verbose, params, init_params, implementation, device))
+        self._construct((n_components, startprob_prior, transmat_prior, emissionprob_prior, n_features, algorithm, random_state, n_iter, tol, verbose, params, init_params, implementation, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, lengths=_D_M_CategoricalHMM_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -47664,7 +47622,7 @@ class GaussianHMM(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for GaussianHMM')
 
     def __init__(self, n_components=1, covariance_type='diag', min_covar=0.001, startprob_prior=1.0, transmat_prior=1.0, means_prior=0, means_weight=0, covars_prior=0.01, covars_weight=1, algorithm='viterbi', random_state=None, n_iter=10, tol=0.01, verbose=False, params='stmc', init_params='stmc', implementation='log', device=None):
-        self._construct((n_components, covariance_type, min_covar, startprob_prior, transmat_prior, means_prior, means_weight, covars_prior, covars_weight, algorithm, random_state, n_iter, tol, verbose, params, init_params, implementation, device))
+        self._construct((n_components, covariance_type, min_covar, startprob_prior, transmat_prior, means_prior, means_weight, covars_prior, covars_weight, algorithm, random_state, n_iter, tol, verbose, params, init_params, implementation, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, lengths=_D_M_GaussianHMM_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -47844,7 +47802,7 @@ class ParticleFilter(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ParticleFilter')
 
     def __init__(self, model=None, *, N=100, resampling='systematic', ESSrmin=0.5, auxiliary=False, store_history=False, verbose=False, qmc=False, collect=None, random_state=None, device=None):
-        self._construct((model, N, resampling, ESSrmin, auxiliary, store_history, verbose, qmc, collect, random_state, device))
+        self._construct((model, N, resampling, ESSrmin, auxiliary, store_history, verbose, qmc, collect, random_state, device), None, arrays=None, x=None, trees=None)
 
     def filter(self, data, y=None):
         """The fitted estimator's `filter`: the core runs it and returns its output.
@@ -47901,7 +47859,7 @@ class LinearGauss(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LinearGauss')
 
     def __init__(self, sigmaX=1.0, sigmaY=0.2, rho=0.9, sigma0=None):
-        self._construct((sigmaX, sigmaY, rho, sigma0))
+        self._construct((sigmaX, sigmaY, rho, sigma0), None, arrays=None, x=None, trees=None)
 
 
 # ---- MVLinearGauss
@@ -47938,7 +47896,7 @@ class MVLinearGauss(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for MVLinearGauss')
 
     def __init__(self, F=None, G=None, covX=None, covY=None, mu0=None, cov0=None):
-        self._construct((F, G, covX, covY, mu0, cov0))
+        self._construct((F, G, covX, covY, mu0, cov0), None, arrays=None, x=None, trees=None)
 
 
 # ---- StochVol
@@ -47968,7 +47926,7 @@ class StochVol(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for StochVol')
 
     def __init__(self, mu=-1.02, rho=0.9702, sigma=0.178):
-        self._construct((mu, rho, sigma))
+        self._construct((mu, rho, sigma), None, arrays=None, x=None, trees=None)
 
 
 # ---- BearingsOnly
@@ -48005,7 +47963,7 @@ class BearingsOnly(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for BearingsOnly')
 
     def __init__(self, sigmaX=0.001, sigmaY=0.005, dt=1.0, x0=[0.0, 0.4, 0.0, -0.05], sigma0=[0.5, 0.3, 0.005, 0.01], sensor=[0.0, 0.0]):
-        self._construct((sigmaX, sigmaY, dt, x0, sigma0, sensor))
+        self._construct((sigmaX, sigmaY, dt, x0, sigma0, sensor), None, arrays=None, x=None, trees=None)
 
 
 # ---- UserStateSpace
@@ -48040,7 +47998,7 @@ class UserStateSpace(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for UserStateSpace')
 
     def __init__(self, transition=None, observation=None, mu0=None, cov0=None):
-        self._construct((transition, observation, mu0, cov0))
+        self._construct((transition, observation, mu0, cov0), None, arrays=None, x=None, trees=None)
 
 
 # ---- LSTMRegressor
@@ -48169,7 +48127,7 @@ class LSTMRegressor(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LSTMRegressor')
 
     def __init__(self, hidden_size=16, num_layers=1, optimizer='adam', learning_rate=0.001, batch_size=32, max_epochs=10, shuffle=True, random_state=0, optimizer_options=None, nonlinearity='tanh', numeric_mode=None, predict_chunk=4096, lr_schedule=None, output='final', bidirectional=False, dropout=0.0, bias=True, clip_grad_norm=None, class_weight=None, early_stopping=False, validation_fraction=0.1, n_iter_no_change=10, tol=0.0001, warm_start=False, device=None):
-        self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device))
+        self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X=None, y=None, lengths=None, sample_weight=None, h_0=None, c_0=None, validation_data=None, restore_best=_D_M_LSTMRegressor_fit[0], *, source=_D_M_LSTMRegressor_fit[1]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -48484,7 +48442,7 @@ class LSTMClassifier(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LSTMClassifier')
 
     def __init__(self, hidden_size=16, num_layers=1, optimizer='adam', learning_rate=0.001, batch_size=32, max_epochs=10, shuffle=True, random_state=0, optimizer_options=None, nonlinearity='tanh', numeric_mode=None, predict_chunk=4096, lr_schedule=None, output='final', bidirectional=False, dropout=0.0, bias=True, clip_grad_norm=None, class_weight=None, early_stopping=False, validation_fraction=0.1, n_iter_no_change=10, tol=0.0001, warm_start=False, device=None):
-        self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device))
+        self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X=None, y=None, lengths=None, sample_weight=None, h_0=None, c_0=None, validation_data=None, restore_best=_D_M_LSTMClassifier_fit[0], *, source=_D_M_LSTMClassifier_fit[1]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -48815,7 +48773,7 @@ class GRURegressor(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for GRURegressor')
 
     def __init__(self, hidden_size=16, num_layers=1, optimizer='adam', learning_rate=0.001, batch_size=32, max_epochs=10, shuffle=True, random_state=0, optimizer_options=None, nonlinearity='tanh', numeric_mode=None, predict_chunk=4096, lr_schedule=None, output='final', bidirectional=False, dropout=0.0, bias=True, clip_grad_norm=None, class_weight=None, early_stopping=False, validation_fraction=0.1, n_iter_no_change=10, tol=0.0001, warm_start=False, device=None):
-        self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device))
+        self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X=None, y=None, lengths=None, sample_weight=None, h_0=None, c_0=None, validation_data=None, restore_best=_D_M_GRURegressor_fit[0], *, source=_D_M_GRURegressor_fit[1]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -49130,7 +49088,7 @@ class GRUClassifier(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for GRUClassifier')
 
     def __init__(self, hidden_size=16, num_layers=1, optimizer='adam', learning_rate=0.001, batch_size=32, max_epochs=10, shuffle=True, random_state=0, optimizer_options=None, nonlinearity='tanh', numeric_mode=None, predict_chunk=4096, lr_schedule=None, output='final', bidirectional=False, dropout=0.0, bias=True, clip_grad_norm=None, class_weight=None, early_stopping=False, validation_fraction=0.1, n_iter_no_change=10, tol=0.0001, warm_start=False, device=None):
-        self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device))
+        self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X=None, y=None, lengths=None, sample_weight=None, h_0=None, c_0=None, validation_data=None, restore_best=_D_M_GRUClassifier_fit[0], *, source=_D_M_GRUClassifier_fit[1]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -49461,7 +49419,7 @@ class RNNRegressor(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for RNNRegressor')
 
     def __init__(self, hidden_size=16, num_layers=1, optimizer='adam', learning_rate=0.001, batch_size=32, max_epochs=10, shuffle=True, random_state=0, optimizer_options=None, nonlinearity='tanh', numeric_mode=None, predict_chunk=4096, lr_schedule=None, output='final', bidirectional=False, dropout=0.0, bias=True, clip_grad_norm=None, class_weight=None, early_stopping=False, validation_fraction=0.1, n_iter_no_change=10, tol=0.0001, warm_start=False, device=None):
-        self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device))
+        self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X=None, y=None, lengths=None, sample_weight=None, h_0=None, c_0=None, validation_data=None, restore_best=_D_M_RNNRegressor_fit[0], *, source=_D_M_RNNRegressor_fit[1]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -49776,7 +49734,7 @@ class RNNClassifier(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for RNNClassifier')
 
     def __init__(self, hidden_size=16, num_layers=1, optimizer='adam', learning_rate=0.001, batch_size=32, max_epochs=10, shuffle=True, random_state=0, optimizer_options=None, nonlinearity='tanh', numeric_mode=None, predict_chunk=4096, lr_schedule=None, output='final', bidirectional=False, dropout=0.0, bias=True, clip_grad_norm=None, class_weight=None, early_stopping=False, validation_fraction=0.1, n_iter_no_change=10, tol=0.0001, warm_start=False, device=None):
-        self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device))
+        self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X=None, y=None, lengths=None, sample_weight=None, h_0=None, c_0=None, validation_data=None, restore_best=_D_M_RNNClassifier_fit[0], *, source=_D_M_RNNClassifier_fit[1]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -50079,7 +50037,7 @@ class SGDClassifier(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for SGDClassifier')
 
     def __init__(self, loss='hinge', *, penalty='l2', alpha=0.0001, l1_ratio=0.15, fit_intercept=True, max_iter=1000, tol=0.001, shuffle=True, epsilon=0.1, random_state=None, learning_rate='optimal', eta0=0.01, power_t=0.5, early_stopping=False, n_iter_no_change=5, class_weight=None, average=False, warm_start=False, batch_size='auto', verbose=0, n_jobs=None, numeric_mode=None, device=None):
-        self._construct((loss, penalty, alpha, l1_ratio, fit_intercept, max_iter, tol, shuffle, epsilon, random_state, learning_rate, eta0, power_t, early_stopping, n_iter_no_change, class_weight, average, warm_start, batch_size, verbose, n_jobs, numeric_mode, device))
+        self._construct((loss, penalty, alpha, l1_ratio, fit_intercept, max_iter, tol, shuffle, epsilon, random_state, learning_rate, eta0, power_t, early_stopping, n_iter_no_change, class_weight, average, warm_start, batch_size, verbose, n_jobs, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -50258,7 +50216,7 @@ class SGDRegressor(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for SGDRegressor')
 
     def __init__(self, loss='squared_error', *, penalty='l2', alpha=0.0001, l1_ratio=0.15, fit_intercept=True, max_iter=1000, tol=0.001, shuffle=True, epsilon=0.1, random_state=None, learning_rate='invscaling', eta0=0.01, power_t=0.25, early_stopping=False, n_iter_no_change=5, average=False, warm_start=False, batch_size='auto', verbose=0, numeric_mode=None, device=None):
-        self._construct((loss, penalty, alpha, l1_ratio, fit_intercept, max_iter, tol, shuffle, epsilon, random_state, learning_rate, eta0, power_t, early_stopping, n_iter_no_change, average, warm_start, batch_size, verbose, numeric_mode, device))
+        self._construct((loss, penalty, alpha, l1_ratio, fit_intercept, max_iter, tol, shuffle, epsilon, random_state, learning_rate, eta0, power_t, early_stopping, n_iter_no_change, average, warm_start, batch_size, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -50408,7 +50366,7 @@ class Perceptron(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Perceptron')
 
     def __init__(self, *, penalty=None, alpha=0.0001, l1_ratio=0.15, fit_intercept=True, max_iter=1000, tol=0.001, shuffle=True, verbose=0, eta0=1.0, n_jobs=None, random_state=0, early_stopping=False, validation_fraction=0.1, n_iter_no_change=5, class_weight=None, warm_start=False, batch_size='auto', numeric_mode=None, device=None):
-        self._construct((penalty, alpha, l1_ratio, fit_intercept, max_iter, tol, shuffle, verbose, eta0, n_jobs, random_state, early_stopping, validation_fraction, n_iter_no_change, class_weight, warm_start, batch_size, numeric_mode, device))
+        self._construct((penalty, alpha, l1_ratio, fit_intercept, max_iter, tol, shuffle, verbose, eta0, n_jobs, random_state, early_stopping, validation_fraction, n_iter_no_change, class_weight, warm_start, batch_size, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -50571,7 +50529,7 @@ class PassiveAggressiveClassifier(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for PassiveAggressiveClassifier')
 
     def __init__(self, *, C=1.0, fit_intercept=True, max_iter=1000, tol=0.001, early_stopping=False, validation_fraction=0.1, n_iter_no_change=5, shuffle=True, verbose=0, loss='hinge', n_jobs=None, random_state=None, warm_start=False, class_weight=None, average=False, batch_size='auto', numeric_mode=None, device=None):
-        self._construct((C, fit_intercept, max_iter, tol, early_stopping, validation_fraction, n_iter_no_change, shuffle, verbose, loss, n_jobs, random_state, warm_start, class_weight, average, batch_size, numeric_mode, device))
+        self._construct((C, fit_intercept, max_iter, tol, early_stopping, validation_fraction, n_iter_no_change, shuffle, verbose, loss, n_jobs, random_state, warm_start, class_weight, average, batch_size, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -50727,7 +50685,7 @@ class PassiveAggressiveRegressor(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for PassiveAggressiveRegressor')
 
     def __init__(self, *, C=1.0, fit_intercept=True, max_iter=1000, tol=0.001, early_stopping=False, validation_fraction=0.1, n_iter_no_change=5, shuffle=True, verbose=0, loss='epsilon_insensitive', epsilon=0.1, random_state=None, warm_start=False, average=False, batch_size='auto', numeric_mode=None, device=None):
-        self._construct((C, fit_intercept, max_iter, tol, early_stopping, validation_fraction, n_iter_no_change, shuffle, verbose, loss, epsilon, random_state, warm_start, average, batch_size, numeric_mode, device))
+        self._construct((C, fit_intercept, max_iter, tol, early_stopping, validation_fraction, n_iter_no_change, shuffle, verbose, loss, epsilon, random_state, warm_start, average, batch_size, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -50861,7 +50819,7 @@ class SGDOneClassSVM(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for SGDOneClassSVM')
 
     def __init__(self, nu=0.5, fit_intercept=True, max_iter=1000, tol=0.001, shuffle=True, verbose=0, random_state=None, learning_rate='optimal', eta0=0.01, power_t=0.5, warm_start=False, average=False, batch_size=None, *, numeric_mode=None):
-        self._construct((nu, fit_intercept, max_iter, tol, shuffle, verbose, random_state, learning_rate, eta0, power_t, warm_start, average, batch_size, numeric_mode))
+        self._construct((nu, fit_intercept, max_iter, tol, shuffle, verbose, random_state, learning_rate, eta0, power_t, warm_start, average, batch_size, numeric_mode), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -50982,7 +50940,7 @@ class Pelt(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Pelt')
 
     def __init__(self, model='l2', custom_cost=None, min_size=2, jump=5, params=None, *, device=None):
-        self._construct((model, custom_cost, min_size, jump, params, device))
+        self._construct((model, custom_cost, min_size, jump, params, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, signal):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -51084,8 +51042,7 @@ class WaveletPacket(_Estimator):
     _CONSTRUCT_INPUT = 'data'
 
     def __init__(self, data, wavelet, mode='symmetric', maxlevel=None, axis=-1, *, device=None):
-        self._construct((wavelet, mode, maxlevel, axis, device))
-        self._fit(_M_WaveletPacket_fit, data, None, None, None)
+        self._construct((wavelet, mode, maxlevel, axis, device), None, arrays=None, x=data, trees=None)
 
     def get_level(self, level, order=_D_M_WaveletPacket_get_level[1], decompose=_D_M_WaveletPacket_get_level[2]):
         """The fitted estimator's `get_level`: the core runs it and returns its output.
@@ -51201,7 +51158,7 @@ class SpectralClustering(_Estimator):
     _MODEL_FORMAT = 'mojolearn-spectral-1'
 
     def __init__(self, n_clusters=8, *, n_components=None, random_state=None, n_neighbors=10, n_init=10, eigen_tol=1e-05, affinity='nearest_neighbors', assign_labels='kmeans', eigen_solver=None, gamma=None, degree=None, coef0=None, kernel_params=None, n_jobs=None, verbose=False, prediction_data=False):
-        self._construct((n_clusters, n_components, random_state, n_neighbors, n_init, eigen_tol, affinity, assign_labels, eigen_solver, gamma, degree, coef0, kernel_params, n_jobs, verbose, prediction_data))
+        self._construct((n_clusters, n_components, random_state, n_neighbors, n_init, eigen_tol, affinity, assign_labels, eigen_solver, gamma, degree, coef0, kernel_params, n_jobs, verbose, prediction_data), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -51315,7 +51272,7 @@ class SpectralEmbedding(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for SpectralEmbedding')
 
     def __init__(self, n_components=2, *, affinity='nearest_neighbors', random_state=None, n_neighbors=None, gamma=None, eigen_solver=None, eigen_tol=None, n_jobs=None, verbose=False):
-        self._construct((n_components, affinity, random_state, n_neighbors, gamma, eigen_solver, eigen_tol, n_jobs, verbose))
+        self._construct((n_components, affinity, random_state, n_neighbors, gamma, eigen_solver, eigen_tol, n_jobs, verbose), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -51398,7 +51355,7 @@ class DiffusionMap(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for DiffusionMap')
 
     def __init__(self, n_comps=15, *, random_state=0):
-        self._construct((n_comps, random_state))
+        self._construct((n_comps, random_state), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -51494,7 +51451,7 @@ class KFold(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for KFold')
 
     def __init__(self, n_splits=5, *, shuffle=False, random_state=None, device=None):
-        self._construct((n_splits, shuffle, random_state, device))
+        self._construct((n_splits, shuffle, random_state, device), None, arrays=None, x=None, trees=None)
 
     def split(self, X=None, y=None, groups=_D_M_KFold_split[0]):
         """The fitted estimator's `split`: the core runs it and returns its output.
@@ -51571,7 +51528,7 @@ class StratifiedKFold(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for StratifiedKFold')
 
     def __init__(self, n_splits=5, *, shuffle=False, random_state=None, device=None):
-        self._construct((n_splits, shuffle, random_state, device))
+        self._construct((n_splits, shuffle, random_state, device), None, arrays=None, x=None, trees=None)
 
     def split(self, X=None, y=None, groups=_D_M_StratifiedKFold_split[0]):
         """The fitted estimator's `split`: the core runs it and returns its output.
@@ -51648,7 +51605,7 @@ class GroupKFold(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for GroupKFold')
 
     def __init__(self, n_splits=5, *, shuffle=False, random_state=None, device=None):
-        self._construct((n_splits, shuffle, random_state, device))
+        self._construct((n_splits, shuffle, random_state, device), None, arrays=None, x=None, trees=None)
 
     def split(self, X=None, y=None, groups=_D_M_GroupKFold_split[0]):
         """The fitted estimator's `split`: the core runs it and returns its output.
@@ -51725,7 +51682,7 @@ class StratifiedGroupKFold(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for StratifiedGroupKFold')
 
     def __init__(self, n_splits=5, *, shuffle=False, random_state=None, device=None):
-        self._construct((n_splits, shuffle, random_state, device))
+        self._construct((n_splits, shuffle, random_state, device), None, arrays=None, x=None, trees=None)
 
     def split(self, X=None, y=None, groups=_D_M_StratifiedGroupKFold_split[0]):
         """The fitted estimator's `split`: the core runs it and returns its output.
@@ -51804,7 +51761,7 @@ class TimeSeriesSplit(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for TimeSeriesSplit')
 
     def __init__(self, n_splits=5, *, max_train_size=None, test_size=None, gap=0, device=None):
-        self._construct((n_splits, max_train_size, test_size, gap, device))
+        self._construct((n_splits, max_train_size, test_size, gap, device), None, arrays=None, x=None, trees=None)
 
     def split(self, X=None, y=None, groups=_D_M_TimeSeriesSplit_split[0]):
         """The fitted estimator's `split`: the core runs it and returns its output.
@@ -51875,7 +51832,7 @@ class LeaveOneOut(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LeaveOneOut')
 
     def __init__(self, *, device=None):
-        self._construct((device,))
+        self._construct((device,), None, arrays=None, x=None, trees=None)
 
     def split(self, X=None, y=None, groups=_D_M_LeaveOneOut_split[0]):
         """The fitted estimator's `split`: the core runs it and returns its output.
@@ -51948,7 +51905,7 @@ class LeavePOut(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LeavePOut')
 
     def __init__(self, p, *, device=None):
-        self._construct((p, device))
+        self._construct((p, device), None, arrays=None, x=None, trees=None)
 
     def split(self, X=None, y=None, groups=_D_M_LeavePOut_split[0]):
         """The fitted estimator's `split`: the core runs it and returns its output.
@@ -52019,7 +51976,7 @@ class LeaveOneGroupOut(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LeaveOneGroupOut')
 
     def __init__(self, *, device=None):
-        self._construct((device,))
+        self._construct((device,), None, arrays=None, x=None, trees=None)
 
     def split(self, X=None, y=None, groups=_D_M_LeaveOneGroupOut_split[0]):
         """The fitted estimator's `split`: the core runs it and returns its output.
@@ -52092,7 +52049,7 @@ class LeavePGroupsOut(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LeavePGroupsOut')
 
     def __init__(self, n_groups, *, device=None):
-        self._construct((n_groups, device))
+        self._construct((n_groups, device), None, arrays=None, x=None, trees=None)
 
     def split(self, X=None, y=None, groups=_D_M_LeavePGroupsOut_split[0]):
         """The fitted estimator's `split`: the core runs it and returns its output.
@@ -52166,7 +52123,7 @@ class PredefinedSplit(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for PredefinedSplit')
 
     def __init__(self, test_fold, *, device=None):
-        self._construct((test_fold, device))
+        self._construct((test_fold, device), None, arrays=None, x=None, trees=None)
 
     def split(self, X=None, y=None, groups=_D_M_PredefinedSplit_split[0]):
         """The fitted estimator's `split`: the core runs it and returns its output.
@@ -52247,7 +52204,7 @@ class ShuffleSplit(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ShuffleSplit')
 
     def __init__(self, n_splits=10, *, test_size=None, train_size=None, random_state=None, device=None):
-        self._construct((n_splits, test_size, train_size, random_state, device))
+        self._construct((n_splits, test_size, train_size, random_state, device), None, arrays=None, x=None, trees=None)
 
     def split(self, X=None, y=None, groups=_D_M_ShuffleSplit_split[0]):
         """The fitted estimator's `split`: the core runs it and returns its output.
@@ -52327,7 +52284,7 @@ class GroupShuffleSplit(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for GroupShuffleSplit')
 
     def __init__(self, n_splits=10, *, test_size=None, train_size=None, random_state=None, device=None):
-        self._construct((n_splits, test_size, train_size, random_state, device))
+        self._construct((n_splits, test_size, train_size, random_state, device), None, arrays=None, x=None, trees=None)
 
     def split(self, X=None, y=None, groups=_D_M_GroupShuffleSplit_split[0]):
         """The fitted estimator's `split`: the core runs it and returns its output.
@@ -52407,7 +52364,7 @@ class StratifiedShuffleSplit(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for StratifiedShuffleSplit')
 
     def __init__(self, n_splits=10, *, test_size=None, train_size=None, random_state=None, device=None):
-        self._construct((n_splits, test_size, train_size, random_state, device))
+        self._construct((n_splits, test_size, train_size, random_state, device), None, arrays=None, x=None, trees=None)
 
     def split(self, X, y, groups=_D_M_StratifiedShuffleSplit_split[0]):
         """The fitted estimator's `split`: the core runs it and returns its output.
@@ -52484,7 +52441,7 @@ class RepeatedKFold(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for RepeatedKFold')
 
     def __init__(self, *, n_splits=5, n_repeats=10, random_state=None, device=None):
-        self._construct((n_splits, n_repeats, random_state, device))
+        self._construct((n_splits, n_repeats, random_state, device), None, arrays=None, x=None, trees=None)
 
     def split(self, X=None, y=None, groups=_D_M_RepeatedKFold_split[0]):
         """The fitted estimator's `split`: the core runs it and returns its output.
@@ -52561,7 +52518,7 @@ class RepeatedStratifiedKFold(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for RepeatedStratifiedKFold')
 
     def __init__(self, *, n_splits=5, n_repeats=10, random_state=None, device=None):
-        self._construct((n_splits, n_repeats, random_state, device))
+        self._construct((n_splits, n_repeats, random_state, device), None, arrays=None, x=None, trees=None)
 
     def split(self, X=None, y=None, groups=_D_M_RepeatedStratifiedKFold_split[0]):
         """The fitted estimator's `split`: the core runs it and returns its output.
@@ -52632,7 +52589,7 @@ class ParameterGrid(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ParameterGrid')
 
     def __init__(self, param_grid):
-        self._construct((param_grid,))
+        self._construct((param_grid,), None, arrays=None, x=None, trees=None)
 
     def __len__(self):
         """The number of candidates (the core counts them)."""
@@ -52678,7 +52635,7 @@ class ParameterSampler(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ParameterSampler')
 
     def __init__(self, param_distributions, n_iter, *, random_state=None):
-        self._construct((param_distributions, n_iter, random_state))
+        self._construct((param_distributions, n_iter, random_state), None, arrays=None, x=None, trees=None)
 
     def __len__(self):
         """The number of candidates (the core counts them)."""
@@ -52718,7 +52675,7 @@ class PermutationMethod(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for PermutationMethod')
 
     def __init__(self, n_resamples=9999, batch=None, random_state=None, *, rng=None):
-        self._construct((n_resamples, batch, random_state, rng))
+        self._construct((n_resamples, batch, random_state, rng), None, arrays=None, x=None, trees=None)
 
 
 # ---- MonteCarloMethod
@@ -52750,7 +52707,7 @@ class MonteCarloMethod(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for MonteCarloMethod')
 
     def __init__(self, n_resamples=9999, batch=None, rvs=None, rng=None):
-        self._construct((n_resamples, batch, rvs, rng))
+        self._construct((n_resamples, batch, rvs, rng), None, arrays=None, x=None, trees=None)
 
 
 # ---- KalmanFilter
@@ -52809,7 +52766,7 @@ class KalmanFilter(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for KalmanFilter')
 
     def __init__(self, transition_matrices=None, observation_matrices=None, transition_covariance=None, observation_covariance=None, transition_offsets=None, observation_offsets=None, initial_state_mean=None, initial_state_covariance=None, random_state=None, em_vars=(_PYKALMAN_EM_VARS), n_dim_state=None, n_dim_obs=None, *, device=None):
-        self._construct((transition_matrices, observation_matrices, transition_covariance, observation_covariance, transition_offsets, observation_offsets, initial_state_mean, initial_state_covariance, random_state, em_vars, n_dim_state, n_dim_obs, device))
+        self._construct((transition_matrices, observation_matrices, transition_covariance, observation_covariance, transition_offsets, observation_offsets, initial_state_mean, initial_state_covariance, random_state, em_vars, n_dim_state, n_dim_obs, device), None, arrays=None, x=None, trees=None)
 
     def filter(self, X):
         """The fitted estimator's `filter`: the core runs it and returns its output.
@@ -52923,7 +52880,7 @@ class ExtendedKalmanFilter(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ExtendedKalmanFilter')
 
     def __init__(self, transition_model='constant_velocity', observation_model='position', dt=1.0, sensor_position=[0.0, 0.0], transition_covariance=None, observation_covariance=None, initial_state_mean=None, initial_state_covariance=None, square_root=False, *, device=None):
-        self._construct((transition_model, observation_model, dt, sensor_position, transition_covariance, observation_covariance, initial_state_mean, initial_state_covariance, square_root, device))
+        self._construct((transition_model, observation_model, dt, sensor_position, transition_covariance, observation_covariance, initial_state_mean, initial_state_covariance, square_root, device), None, arrays=None, x=None, trees=None)
 
     def filter(self, X):
         """The fitted estimator's `filter`: the core runs it and returns its output.
@@ -53013,7 +52970,7 @@ class UnscentedKalmanFilter(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for UnscentedKalmanFilter')
 
     def __init__(self, transition_model='constant_velocity', observation_model='position', dt=1.0, sensor_position=[0.0, 0.0], transition_covariance=None, observation_covariance=None, initial_state_mean=None, initial_state_covariance=None, square_root=False, alpha=1.0, beta=2.0, kappa=0.0, transition_functions=None, observation_functions=None, *, device=None):
-        self._construct((transition_model, observation_model, dt, sensor_position, transition_covariance, observation_covariance, initial_state_mean, initial_state_covariance, square_root, alpha, beta, kappa, transition_functions, observation_functions, device))
+        self._construct((transition_model, observation_model, dt, sensor_position, transition_covariance, observation_covariance, initial_state_mean, initial_state_covariance, square_root, alpha, beta, kappa, transition_functions, observation_functions, device), None, arrays=None, x=None, trees=None)
 
     def filter(self, X):
         """The fitted estimator's `filter`: the core runs it and returns its output.
@@ -53145,7 +53102,7 @@ class UnobservedComponents(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for UnobservedComponents')
 
     def __init__(self, endog, level=False, trend=False, seasonal=None, freq_seasonal=None, cycle=False, autoregressive=None, exog=None, irregular=False, stochastic_level=False, stochastic_trend=False, stochastic_seasonal=True, stochastic_freq_seasonal=None, stochastic_cycle=False, damped_cycle=False, cycle_period_bounds=None, mle_regression=True, use_exact_diffuse=False, *, device=None):
-        self._construct((endog, level, trend, seasonal, freq_seasonal, cycle, autoregressive, exog, irregular, stochastic_level, stochastic_trend, stochastic_seasonal, stochastic_freq_seasonal, stochastic_cycle, damped_cycle, cycle_period_bounds, mle_regression, use_exact_diffuse, device))
+        self._construct((endog, level, trend, seasonal, freq_seasonal, cycle, autoregressive, exog, irregular, stochastic_level, stochastic_trend, stochastic_seasonal, stochastic_freq_seasonal, stochastic_cycle, damped_cycle, cycle_period_bounds, mle_regression, use_exact_diffuse, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, start_params=_D_M_UnobservedComponents_fit[0], method=_D_M_UnobservedComponents_fit[1], maxiter=_D_M_UnobservedComponents_fit[2], disp=_D_M_UnobservedComponents_fit[3], callback=_D_M_UnobservedComponents_fit[4]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -53273,7 +53230,7 @@ class KaplanMeierFitter(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for KaplanMeierFitter')
 
     def __init__(self, alpha=0.05, label=None, *, ci_transform='log-log', device=None):
-        self._construct((alpha, label, ci_transform, device))
+        self._construct((alpha, label, ci_transform, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, durations, event_observed=_D_M_KaplanMeierFitter_fit[0], timeline=_D_M_KaplanMeierFitter_fit[1], entry=_D_M_KaplanMeierFitter_fit[2], label=_D_M_KaplanMeierFitter_fit[3], alpha=_D_M_KaplanMeierFitter_fit[4], ci_labels=_D_M_KaplanMeierFitter_fit[5], weights=_D_M_KaplanMeierFitter_fit[6]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -53559,7 +53516,7 @@ class CoxPHFitter(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for CoxPHFitter')
 
     def __init__(self, baseline_estimation_method='breslow', penalizer=0.0, strata=None, l1_ratio=0.0, n_baseline_knots=None, knots=None, breakpoints=None, *, alpha=0.05, ties='efron', device=None):
-        self._construct((baseline_estimation_method, penalizer, strata, l1_ratio, n_baseline_knots, knots, breakpoints, alpha, ties, device))
+        self._construct((baseline_estimation_method, penalizer, strata, l1_ratio, n_baseline_knots, knots, breakpoints, alpha, ties, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, durations, event_observed=_D_M_CoxPHFitter_fit[0], *, strata=_D_M_CoxPHFitter_fit[1], weights=_D_M_CoxPHFitter_fit[2], cluster=_D_M_CoxPHFitter_fit[3], robust=_D_M_CoxPHFitter_fit[4], initial_point=_D_M_CoxPHFitter_fit[5], timeline=_D_M_CoxPHFitter_fit[6], entry=_D_M_CoxPHFitter_fit[7], fit_options=_D_M_CoxPHFitter_fit[8], show_progress=_D_M_CoxPHFitter_fit[9], batch_mode=_D_M_CoxPHFitter_fit[10]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -53830,7 +53787,7 @@ class AalenJohansenFitter(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for AalenJohansenFitter')
 
     def __init__(self, alpha=0.05, jitter_level=0.0001, seed=None, calculate_variance=True, *, device=None):
-        self._construct((alpha, jitter_level, seed, calculate_variance, device))
+        self._construct((alpha, jitter_level, seed, calculate_variance, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, durations, event_observed, event_of_interest, timeline=_D_M_AalenJohansenFitter_fit[2], entry=_D_M_AalenJohansenFitter_fit[3], label=_D_M_AalenJohansenFitter_fit[4], alpha=_D_M_AalenJohansenFitter_fit[5], ci_labels=_D_M_AalenJohansenFitter_fit[6], weights=_D_M_AalenJohansenFitter_fit[7]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -53996,7 +53953,7 @@ class FineGrayFitter(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for FineGrayFitter')
 
     def __init__(self, penalizer=0.0, l1_ratio=0.0, *, alpha=0.05, ties='breslow', device=None):
-        self._construct((penalizer, l1_ratio, alpha, ties, device))
+        self._construct((penalizer, l1_ratio, alpha, ties, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, durations, event_observed, event_of_interest, *, weights=_D_M_FineGrayFitter_fit[2], robust=_D_M_FineGrayFitter_fit[3], fit_options=_D_M_FineGrayFitter_fit[4]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -54129,7 +54086,7 @@ class CauseSpecificCoxFitter(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for CauseSpecificCoxFitter')
 
     def __init__(self, penalizer=0.0, l1_ratio=0.0, *, alpha=0.05, ties='efron', device=None):
-        self._construct((penalizer, l1_ratio, alpha, ties, device))
+        self._construct((penalizer, l1_ratio, alpha, ties, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, durations, event_observed, *, weights=_D_M_CauseSpecificCoxFitter_fit[1], entry=_D_M_CauseSpecificCoxFitter_fit[2], robust=_D_M_CauseSpecificCoxFitter_fit[3], fit_options=_D_M_CauseSpecificCoxFitter_fit[4]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -54274,7 +54231,7 @@ class WeibullAFTFitter(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for WeibullAFTFitter')
 
     def __init__(self, alpha=0.05, penalizer=0.0, l1_ratio=0.0, fit_intercept=True, model_ancillary=False, *, device=None):
-        self._construct((alpha, penalizer, l1_ratio, fit_intercept, model_ancillary, device))
+        self._construct((alpha, penalizer, l1_ratio, fit_intercept, model_ancillary, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, durations, event_observed=_D_M_WeibullAFTFitter_fit[0], *, weights=_D_M_WeibullAFTFitter_fit[1], ancillary=_D_M_WeibullAFTFitter_fit[2], fit_options=_D_M_WeibullAFTFitter_fit[3], initial_point=_D_M_WeibullAFTFitter_fit[4]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -54489,7 +54446,7 @@ class ExponentialAFTFitter(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ExponentialAFTFitter')
 
     def __init__(self, alpha=0.05, penalizer=0.0, l1_ratio=0.0, fit_intercept=True, model_ancillary=False, *, device=None):
-        self._construct((alpha, penalizer, l1_ratio, fit_intercept, model_ancillary, device))
+        self._construct((alpha, penalizer, l1_ratio, fit_intercept, model_ancillary, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, durations, event_observed=_D_M_ExponentialAFTFitter_fit[0], *, weights=_D_M_ExponentialAFTFitter_fit[1], ancillary=_D_M_ExponentialAFTFitter_fit[2], fit_options=_D_M_ExponentialAFTFitter_fit[3], initial_point=_D_M_ExponentialAFTFitter_fit[4]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -54704,7 +54661,7 @@ class LogNormalAFTFitter(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LogNormalAFTFitter')
 
     def __init__(self, alpha=0.05, penalizer=0.0, l1_ratio=0.0, fit_intercept=True, model_ancillary=False, *, device=None):
-        self._construct((alpha, penalizer, l1_ratio, fit_intercept, model_ancillary, device))
+        self._construct((alpha, penalizer, l1_ratio, fit_intercept, model_ancillary, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, durations, event_observed=_D_M_LogNormalAFTFitter_fit[0], *, weights=_D_M_LogNormalAFTFitter_fit[1], ancillary=_D_M_LogNormalAFTFitter_fit[2], fit_options=_D_M_LogNormalAFTFitter_fit[3], initial_point=_D_M_LogNormalAFTFitter_fit[4]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -54919,7 +54876,7 @@ class LogLogisticAFTFitter(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LogLogisticAFTFitter')
 
     def __init__(self, alpha=0.05, penalizer=0.0, l1_ratio=0.0, fit_intercept=True, model_ancillary=False, *, device=None):
-        self._construct((alpha, penalizer, l1_ratio, fit_intercept, model_ancillary, device))
+        self._construct((alpha, penalizer, l1_ratio, fit_intercept, model_ancillary, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, durations, event_observed=_D_M_LogLogisticAFTFitter_fit[0], *, weights=_D_M_LogLogisticAFTFitter_fit[1], ancillary=_D_M_LogLogisticAFTFitter_fit[2], fit_options=_D_M_LogLogisticAFTFitter_fit[3], initial_point=_D_M_LogLogisticAFTFitter_fit[4]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -55113,7 +55070,7 @@ class RandomSurvivalForest(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for RandomSurvivalForest')
 
     def __init__(self, n_estimators=100, *, max_depth=None, min_samples_split=6, min_samples_leaf=3, max_features='sqrt', bootstrap=True, max_samples=None, random_state=None, n_bins=128, max_leaf_nodes=None, min_impurity_decrease=0.0, device=None):
-        self._construct((n_estimators, max_depth, min_samples_split, min_samples_leaf, max_features, bootstrap, max_samples, random_state, n_bins, max_leaf_nodes, min_impurity_decrease, device))
+        self._construct((n_estimators, max_depth, min_samples_split, min_samples_leaf, max_features, bootstrap, max_samples, random_state, n_bins, max_leaf_nodes, min_impurity_decrease, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, *, numeric_mode=_D_M_RandomSurvivalForest_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -55280,7 +55237,7 @@ class DecisionTreeClassifier(_Estimator):
     _MODEL_FORMAT = 'mojolearn-randomforest-1'
 
     def __init__(self, *, criterion='gini', splitter='best', max_depth=None, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_features=None, random_state=None, max_leaf_nodes=None, min_impurity_decrease=0.0, class_weight=None, ccp_alpha=0.0, monotonic_cst=None, n_bins=128, device=None, inference_engine='auto', numeric_mode=None):
-        self._construct((criterion, splitter, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_features, random_state, max_leaf_nodes, min_impurity_decrease, class_weight, ccp_alpha, monotonic_cst, n_bins, device, inference_engine, numeric_mode))
+        self._construct((criterion, splitter, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_features, random_state, max_leaf_nodes, min_impurity_decrease, class_weight, ccp_alpha, monotonic_cst, n_bins, device, inference_engine, numeric_mode), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -55508,7 +55465,7 @@ class DecisionTreeRegressor(_Estimator):
     _MODEL_FORMAT = 'mojolearn-randomforest-1'
 
     def __init__(self, *, criterion='squared_error', splitter='best', max_depth=None, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_features=None, random_state=None, max_leaf_nodes=None, min_impurity_decrease=0.0, ccp_alpha=0.0, monotonic_cst=None, n_bins=None, device=None, inference_engine='auto', numeric_mode=None):
-        self._construct((criterion, splitter, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_features, random_state, max_leaf_nodes, min_impurity_decrease, ccp_alpha, monotonic_cst, n_bins, device, inference_engine, numeric_mode))
+        self._construct((criterion, splitter, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_features, random_state, max_leaf_nodes, min_impurity_decrease, ccp_alpha, monotonic_cst, n_bins, device, inference_engine, numeric_mode), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -55709,7 +55666,7 @@ class RandomTreesEmbedding(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for RandomTreesEmbedding')
 
     def __init__(self, n_estimators=100, *, max_depth=5, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_leaf_nodes=None, min_impurity_decrease=0.0, sparse_output=False, n_jobs=None, random_state=None, verbose=0, warm_start=False, numeric_mode=None, device=None):
-        self._construct((n_estimators, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_leaf_nodes, min_impurity_decrease, sparse_output, n_jobs, random_state, verbose, warm_start, numeric_mode, device))
+        self._construct((n_estimators, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_leaf_nodes, min_impurity_decrease, sparse_output, n_jobs, random_state, verbose, warm_start, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -55860,7 +55817,7 @@ class HostForest(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for HostForest')
 
     def __init__(self, *, estimator, offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, classes=None, device=None, inference_engine='sequential'):
-        self._construct((estimator, offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, classes, device, inference_engine))
+        self._construct((estimator, offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, classes, device, inference_engine), None, arrays=None, x=None, trees=None)
 
     @classmethod
     def from_file(cls, path):
@@ -55978,7 +55935,7 @@ class TSNE(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for TSNE')
 
     def __init__(self, n_components=2, perplexity=30.0, early_exaggeration=12.0, learning_rate='auto', max_iter=1000, init='pca', random_state=0, post_exaggeration_learning_rate_factor=1.0, *, verbose=0, n_jobs=None, device=None, numeric_mode=None):
-        self._construct((n_components, perplexity, early_exaggeration, learning_rate, max_iter, init, random_state, post_exaggeration_learning_rate_factor, verbose, n_jobs, device, numeric_mode))
+        self._construct((n_components, perplexity, early_exaggeration, learning_rate, max_iter, init, random_state, post_exaggeration_learning_rate_factor, verbose, n_jobs, device, numeric_mode), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -56106,7 +56063,7 @@ class MiniBatchKMeans(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for MiniBatchKMeans')
 
     def __init__(self, n_clusters=8, *, init='k-means++', max_iter=100, batch_size=1024, verbose=0, compute_labels=True, random_state=None, tol=0.0, max_no_improvement=10, init_size=None, n_init='auto', reassignment_ratio=0.01, numeric_mode=None, device=None):
-        self._construct((n_clusters, init, max_iter, batch_size, verbose, compute_labels, random_state, tol, max_no_improvement, init_size, n_init, reassignment_ratio, numeric_mode, device))
+        self._construct((n_clusters, init, max_iter, batch_size, verbose, compute_labels, random_state, tol, max_no_improvement, init_size, n_init, reassignment_ratio, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -56329,7 +56286,7 @@ class BisectingKMeans(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for BisectingKMeans')
 
     def __init__(self, n_clusters=8, *, init='random', n_init=1, random_state=None, max_iter=300, verbose=0, tol=0.0001, copy_x=True, algorithm='lloyd', bisecting_strategy='biggest_inertia', numeric_mode=None, device=None):
-        self._construct((n_clusters, init, n_init, random_state, max_iter, verbose, tol, copy_x, algorithm, bisecting_strategy, numeric_mode, device))
+        self._construct((n_clusters, init, n_init, random_state, max_iter, verbose, tol, copy_x, algorithm, bisecting_strategy, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -56517,7 +56474,7 @@ class MeanShift(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for MeanShift')
 
     def __init__(self, *, bandwidth=None, seeds=None, bin_seeding=False, min_bin_freq=1, cluster_all=True, n_jobs=None, max_iter=300, numeric_mode=None, device=None):
-        self._construct((bandwidth, seeds, bin_seeding, min_bin_freq, cluster_all, n_jobs, max_iter, numeric_mode, device))
+        self._construct((bandwidth, seeds, bin_seeding, min_bin_freq, cluster_all, n_jobs, max_iter, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -56652,7 +56609,7 @@ class OPTICS(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for OPTICS')
 
     def __init__(self, *, min_samples=5, max_eps=_INF, metric='minkowski', p=2, metric_params=None, cluster_method='xi', eps=None, xi=0.05, predecessor_correction=True, min_cluster_size=None, algorithm='auto', leaf_size=30, memory=None, n_jobs=None, numeric_mode=None, device=None):
-        self._construct((min_samples, max_eps, metric, p, metric_params, cluster_method, eps, xi, predecessor_correction, min_cluster_size, algorithm, leaf_size, memory, n_jobs, numeric_mode, device))
+        self._construct((min_samples, max_eps, metric, p, metric_params, cluster_method, eps, xi, predecessor_correction, min_cluster_size, algorithm, leaf_size, memory, n_jobs, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -56764,7 +56721,7 @@ class AffinityPropagation(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for AffinityPropagation')
 
     def __init__(self, *, damping=0.5, max_iter=200, convergence_iter=15, copy=True, preference=None, affinity='euclidean', verbose=False, random_state=None, numeric_mode=None, device=None):
-        self._construct((damping, max_iter, convergence_iter, copy, preference, affinity, verbose, random_state, numeric_mode, device))
+        self._construct((damping, max_iter, convergence_iter, copy, preference, affinity, verbose, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -56933,7 +56890,7 @@ class BayesianGaussianMixture(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for BayesianGaussianMixture')
 
     def __init__(self, *, n_components=1, covariance_type='full', tol=0.001, reg_covar=1e-06, max_iter=100, n_init=1, init_params='kmeans', weight_concentration_prior_type='dirichlet_process', weight_concentration_prior=None, mean_precision_prior=None, mean_prior=None, degrees_of_freedom_prior=None, covariance_prior=None, random_state=None, warm_start=False, verbose=0, verbose_interval=10, numeric_mode=None, device=None):
-        self._construct((n_components, covariance_type, tol, reg_covar, max_iter, n_init, init_params, weight_concentration_prior_type, weight_concentration_prior, mean_precision_prior, mean_prior, degrees_of_freedom_prior, covariance_prior, random_state, warm_start, verbose, verbose_interval, numeric_mode, device))
+        self._construct((n_components, covariance_type, tol, reg_covar, max_iter, n_init, init_params, weight_concentration_prior_type, weight_concentration_prior, mean_precision_prior, mean_prior, degrees_of_freedom_prior, covariance_prior, random_state, warm_start, verbose, verbose_interval, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -57124,7 +57081,7 @@ class Harmony(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Harmony')
 
     def __init__(self, n_clusters=None, *, theta=2.0, sigma=0.1, lamb=None, alpha=0.2, tau=0.0, block_size=0.05, max_iter_harmony=10, max_iter_kmeans=4, epsilon_cluster=0.001, epsilon_harmony=0.01, reference_values=None, random_state=0, numeric_mode=None, device=None):
-        self._construct((n_clusters, theta, sigma, lamb, alpha, tau, block_size, max_iter_harmony, max_iter_kmeans, epsilon_cluster, epsilon_harmony, reference_values, random_state, numeric_mode, device))
+        self._construct((n_clusters, theta, sigma, lamb, alpha, tau, block_size, max_iter_harmony, max_iter_kmeans, epsilon_cluster, epsilon_harmony, reference_values, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, batch):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -57252,7 +57209,7 @@ class SelfOrganizingMap(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for SelfOrganizingMap')
 
     def __init__(self, xdim=10, ydim=10, rlen=10, mst=1, alpha=[0.05, 0.01], *, radius=None, distf=2, neighborhood='bubble', training='batch', init=False, initf=None, map=True, codes=None, importance=None, seed=None, random_state=None, numeric_mode=None, device=None):
-        self._construct((xdim, ydim, rlen, mst, alpha, radius, distf, neighborhood, training, init, initf, map, codes, importance, seed, random_state, numeric_mode, device))
+        self._construct((xdim, ydim, rlen, mst, alpha, radius, distf, neighborhood, training, init, initf, map, codes, importance, seed, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -57416,7 +57373,7 @@ class FlowSOM(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for FlowSOM')
 
     def __init__(self, n_clusters=10, *, xdim=10, ydim=10, rlen=10, mst=1, alpha=[0.05, 0.01], radius=None, distf=2, neighborhood='bubble', training='batch', init=False, initf=None, codes=None, importance=None, K=None, H=100, resample_proportion=0.9, linkage='average', seed=None, random_state=None, numeric_mode=None, device=None):
-        self._construct((n_clusters, xdim, ydim, rlen, mst, alpha, radius, distf, neighborhood, training, init, initf, codes, importance, K, H, resample_proportion, linkage, seed, random_state, numeric_mode, device))
+        self._construct((n_clusters, xdim, ydim, rlen, mst, alpha, radius, distf, neighborhood, training, init, initf, codes, importance, K, H, resample_proportion, linkage, seed, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -57551,7 +57508,7 @@ class IncrementalPCA(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for IncrementalPCA')
 
     def __init__(self, n_components=None, *, whiten=False, copy=True, batch_size=None, numeric_mode=None, device=None):
-        self._construct((n_components, whiten, copy, batch_size, numeric_mode, device))
+        self._construct((n_components, whiten, copy, batch_size, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -57741,7 +57698,7 @@ class NMF(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for NMF')
 
     def __init__(self, n_components='auto', *, init=None, solver='cd', beta_loss='frobenius', tol=0.0001, max_iter=200, random_state=None, alpha_W=0.0, alpha_H='same', l1_ratio=0.0, verbose=0, shuffle=False, numeric_mode=None, device=None):
-        self._construct((n_components, init, solver, beta_loss, tol, max_iter, random_state, alpha_W, alpha_H, l1_ratio, verbose, shuffle, numeric_mode, device))
+        self._construct((n_components, init, solver, beta_loss, tol, max_iter, random_state, alpha_W, alpha_H, l1_ratio, verbose, shuffle, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None, *, W=_D_M_NMF_fit[0], H=_D_M_NMF_fit[1]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -57892,7 +57849,7 @@ class GaussianRandomProjection(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for GaussianRandomProjection')
 
     def __init__(self, n_components='auto', *, eps=0.1, compute_inverse_components=False, random_state=None, numeric_mode=None, device=None):
-        self._construct((n_components, eps, compute_inverse_components, random_state, numeric_mode, device))
+        self._construct((n_components, eps, compute_inverse_components, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -58039,7 +57996,7 @@ class SparseRandomProjection(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for SparseRandomProjection')
 
     def __init__(self, n_components='auto', *, density='auto', eps=0.1, dense_output=False, compute_inverse_components=False, random_state=None, numeric_mode=None, device=None):
-        self._construct((n_components, density, eps, dense_output, compute_inverse_components, random_state, numeric_mode, device))
+        self._construct((n_components, density, eps, dense_output, compute_inverse_components, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -58204,7 +58161,7 @@ class FastICA(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for FastICA')
 
     def __init__(self, n_components=None, *, algorithm='parallel', whiten='unit-variance', fun='logcosh', fun_args=None, max_iter=200, tol=0.0001, w_init=None, whiten_solver='svd', random_state=None, numeric_mode=None, device=None):
-        self._construct((n_components, algorithm, whiten, fun, fun_args, max_iter, tol, w_init, whiten_solver, random_state, numeric_mode, device))
+        self._construct((n_components, algorithm, whiten, fun, fun_args, max_iter, tol, w_init, whiten_solver, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -58372,7 +58329,7 @@ class FactorAnalysis(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for FactorAnalysis')
 
     def __init__(self, n_components=None, *, tol=0.01, copy=True, max_iter=1000, noise_variance_init=None, svd_method='randomized', iterated_power=3, rotation=None, random_state=0, numeric_mode=None, device=None):
-        self._construct((n_components, tol, copy, max_iter, noise_variance_init, svd_method, iterated_power, rotation, random_state, numeric_mode, device))
+        self._construct((n_components, tol, copy, max_iter, noise_variance_init, svd_method, iterated_power, rotation, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -58585,7 +58542,7 @@ class DictionaryLearning(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for DictionaryLearning')
 
     def __init__(self, n_components=None, *, alpha=1, max_iter=1000, tol=1e-08, fit_algorithm='lars', transform_algorithm='omp', transform_n_nonzero_coefs=None, transform_alpha=None, n_jobs=None, code_init=None, dict_init=None, callback=None, verbose=False, split_sign=False, random_state=None, positive_code=False, positive_dict=False, transform_max_iter=1000, numeric_mode=None, device=None):
-        self._construct((n_components, alpha, max_iter, tol, fit_algorithm, transform_algorithm, transform_n_nonzero_coefs, transform_alpha, n_jobs, code_init, dict_init, callback, verbose, split_sign, random_state, positive_code, positive_dict, transform_max_iter, numeric_mode, device))
+        self._construct((n_components, alpha, max_iter, tol, fit_algorithm, transform_algorithm, transform_n_nonzero_coefs, transform_alpha, n_jobs, code_init, dict_init, callback, verbose, split_sign, random_state, positive_code, positive_dict, transform_max_iter, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -58758,7 +58715,7 @@ class MiniBatchDictionaryLearning(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for MiniBatchDictionaryLearning')
 
     def __init__(self, n_components=None, *, alpha=1, max_iter=1000, fit_algorithm='lars', n_jobs=None, batch_size=256, shuffle=True, dict_init=None, transform_algorithm='omp', transform_n_nonzero_coefs=None, transform_alpha=None, verbose=False, split_sign=False, random_state=None, positive_code=False, positive_dict=False, transform_max_iter=1000, callback=None, tol=0.001, max_no_improvement=10, numeric_mode=None, device=None):
-        self._construct((n_components, alpha, max_iter, fit_algorithm, n_jobs, batch_size, shuffle, dict_init, transform_algorithm, transform_n_nonzero_coefs, transform_alpha, verbose, split_sign, random_state, positive_code, positive_dict, transform_max_iter, callback, tol, max_no_improvement, numeric_mode, device))
+        self._construct((n_components, alpha, max_iter, fit_algorithm, n_jobs, batch_size, shuffle, dict_init, transform_algorithm, transform_n_nonzero_coefs, transform_alpha, verbose, split_sign, random_state, positive_code, positive_dict, transform_max_iter, callback, tol, max_no_improvement, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -58905,7 +58862,7 @@ class SparseCoder(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for SparseCoder')
 
     def __init__(self, dictionary, *, transform_algorithm='omp', transform_n_nonzero_coefs=None, transform_alpha=None, split_sign=False, n_jobs=None, positive_code=False, transform_max_iter=1000, numeric_mode=None, device=None):
-        self._construct((dictionary, transform_algorithm, transform_n_nonzero_coefs, transform_alpha, split_sign, n_jobs, positive_code, transform_max_iter, numeric_mode, device))
+        self._construct((dictionary, transform_algorithm, transform_n_nonzero_coefs, transform_alpha, split_sign, n_jobs, positive_code, transform_max_iter, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -59063,7 +59020,7 @@ class SparsePCA(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for SparsePCA')
 
     def __init__(self, n_components=None, *, alpha=1, ridge_alpha=0.01, max_iter=1000, tol=1e-08, method='lars', n_jobs=None, U_init=None, V_init=None, verbose=False, random_state=None, numeric_mode=None, device=None):
-        self._construct((n_components, alpha, ridge_alpha, max_iter, tol, method, n_jobs, U_init, V_init, verbose, random_state, numeric_mode, device))
+        self._construct((n_components, alpha, ridge_alpha, max_iter, tol, method, n_jobs, U_init, V_init, verbose, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -59225,7 +59182,7 @@ class MiniBatchSparsePCA(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for MiniBatchSparsePCA')
 
     def __init__(self, n_components=None, *, alpha=1, ridge_alpha=0.01, max_iter=1000, callback=None, batch_size=3, verbose=False, shuffle=True, n_jobs=None, method='lars', random_state=None, tol=0.001, max_no_improvement=10, numeric_mode=None, device=None):
-        self._construct((n_components, alpha, ridge_alpha, max_iter, callback, batch_size, verbose, shuffle, n_jobs, method, random_state, tol, max_no_improvement, numeric_mode, device))
+        self._construct((n_components, alpha, ridge_alpha, max_iter, callback, batch_size, verbose, shuffle, n_jobs, method, random_state, tol, max_no_improvement, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -59373,7 +59330,7 @@ class MinCovDet(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for MinCovDet')
 
     def __init__(self, *, store_precision=True, assume_centered=False, support_fraction=None, random_state=None, numeric_mode=None, device=None):
-        self._construct((store_precision, assume_centered, support_fraction, random_state, numeric_mode, device))
+        self._construct((store_precision, assume_centered, support_fraction, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -59518,7 +59475,7 @@ class EllipticEnvelope(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for EllipticEnvelope')
 
     def __init__(self, *, store_precision=True, assume_centered=False, support_fraction=None, contamination=0.1, random_state=None, numeric_mode=None, device=None):
-        self._construct((store_precision, assume_centered, support_fraction, contamination, random_state, numeric_mode, device))
+        self._construct((store_precision, assume_centered, support_fraction, contamination, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -59749,7 +59706,7 @@ class LatentDirichletAllocation(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LatentDirichletAllocation')
 
     def __init__(self, n_components=10, *, doc_topic_prior=None, topic_word_prior=None, learning_method='batch', learning_decay=0.7, learning_offset=10.0, max_iter=10, batch_size=128, evaluate_every=-1, total_samples=1000000.0, perp_tol=0.1, mean_change_tol=0.001, max_doc_update_iter=100, n_jobs=None, verbose=0, random_state=None, numeric_mode=None, device=None):
-        self._construct((n_components, doc_topic_prior, topic_word_prior, learning_method, learning_decay, learning_offset, max_iter, batch_size, evaluate_every, total_samples, perp_tol, mean_change_tol, max_doc_update_iter, n_jobs, verbose, random_state, numeric_mode, device))
+        self._construct((n_components, doc_topic_prior, topic_word_prior, learning_method, learning_decay, learning_offset, max_iter, batch_size, evaluate_every, total_samples, perp_tol, mean_change_tol, max_doc_update_iter, n_jobs, verbose, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -59950,7 +59907,7 @@ class Isomap(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Isomap')
 
     def __init__(self, *, n_neighbors=5, radius=None, n_components=2, eigen_solver='auto', tol=0, max_iter=None, path_method='auto', neighbors_algorithm='auto', n_jobs=None, metric='minkowski', p=2, metric_params=None, numeric_mode=None, device=None):
-        self._construct((n_neighbors, radius, n_components, eigen_solver, tol, max_iter, path_method, neighbors_algorithm, n_jobs, metric, p, metric_params, numeric_mode, device))
+        self._construct((n_neighbors, radius, n_components, eigen_solver, tol, max_iter, path_method, neighbors_algorithm, n_jobs, metric, p, metric_params, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -60101,7 +60058,7 @@ class LocallyLinearEmbedding(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LocallyLinearEmbedding')
 
     def __init__(self, *, n_neighbors=5, n_components=2, reg=0.001, eigen_solver='auto', tol=1e-06, max_iter=100, method='standard', hessian_tol=0.0001, modified_tol=1e-12, neighbors_algorithm='auto', random_state=None, n_jobs=None, numeric_mode=None, device=None):
-        self._construct((n_neighbors, n_components, reg, eigen_solver, tol, max_iter, method, hessian_tol, modified_tol, neighbors_algorithm, random_state, n_jobs, numeric_mode, device))
+        self._construct((n_neighbors, n_components, reg, eigen_solver, tol, max_iter, method, hessian_tol, modified_tol, neighbors_algorithm, random_state, n_jobs, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -60244,7 +60201,7 @@ class MDS(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for MDS')
 
     def __init__(self, n_components=2, *, metric_mds=True, n_init=1, init='random', max_iter=300, verbose=0, eps=1e-06, n_jobs=None, random_state=None, metric='euclidean', metric_params=None, normalized_stress='auto', numeric_mode=None, device=None):
-        self._construct((n_components, metric_mds, n_init, init, max_iter, verbose, eps, n_jobs, random_state, metric, metric_params, normalized_stress, numeric_mode, device))
+        self._construct((n_components, metric_mds, n_init, init, max_iter, verbose, eps, n_jobs, random_state, metric, metric_params, normalized_stress, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None, init=_D_M_MDS_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -60340,7 +60297,7 @@ class ClassicalMDS(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ClassicalMDS')
 
     def __init__(self, n_components=2, *, metric='euclidean', metric_params=None, numeric_mode=None, device=None):
-        self._construct((n_components, metric, metric_params, numeric_mode, device))
+        self._construct((n_components, metric, metric_params, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -60451,7 +60408,7 @@ class AlternatingLeastSquares(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for AlternatingLeastSquares')
 
     def __init__(self, factors=100, regularization=0.01, alpha=1.0, iterations=15, use_cg=False, calculate_training_loss=False, random_state=None, numeric_mode=None, cg_steps=3, device=None):
-        self._construct((factors, regularization, alpha, iterations, use_cg, calculate_training_loss, random_state, numeric_mode, cg_steps, device))
+        self._construct((factors, regularization, alpha, iterations, use_cg, calculate_training_loss, random_state, numeric_mode, cg_steps, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, user_items, show_progress=_D_M_AlternatingLeastSquares_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -60576,7 +60533,7 @@ class PoissonRegressor(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for PoissonRegressor')
 
     def __init__(self, *, alpha=1.0, fit_intercept=True, solver='lbfgs', max_iter=100, tol=0.0001, warm_start=False, verbose=0, numeric_mode=None, device=None):
-        self._construct((alpha, fit_intercept, solver, max_iter, tol, warm_start, verbose, numeric_mode, device))
+        self._construct((alpha, fit_intercept, solver, max_iter, tol, warm_start, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -60695,7 +60652,7 @@ class GammaRegressor(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for GammaRegressor')
 
     def __init__(self, *, alpha=1.0, fit_intercept=True, solver='lbfgs', max_iter=100, tol=0.0001, warm_start=False, verbose=0, numeric_mode=None, device=None):
-        self._construct((alpha, fit_intercept, solver, max_iter, tol, warm_start, verbose, numeric_mode, device))
+        self._construct((alpha, fit_intercept, solver, max_iter, tol, warm_start, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -60818,7 +60775,7 @@ class TweedieRegressor(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for TweedieRegressor')
 
     def __init__(self, *, power=0.0, alpha=1.0, fit_intercept=True, link='auto', solver='lbfgs', max_iter=100, tol=0.0001, warm_start=False, verbose=0, numeric_mode=None, device=None):
-        self._construct((power, alpha, fit_intercept, link, solver, max_iter, tol, warm_start, verbose, numeric_mode, device))
+        self._construct((power, alpha, fit_intercept, link, solver, max_iter, tol, warm_start, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -60939,7 +60896,7 @@ class HuberRegressor(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for HuberRegressor')
 
     def __init__(self, *, epsilon=1.35, max_iter=100, alpha=0.0001, warm_start=False, fit_intercept=True, tol=1e-05, numeric_mode=None, device=None):
-        self._construct((epsilon, max_iter, alpha, warm_start, fit_intercept, tol, numeric_mode, device))
+        self._construct((epsilon, max_iter, alpha, warm_start, fit_intercept, tol, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -61083,7 +61040,7 @@ class BayesianRidge(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for BayesianRidge')
 
     def __init__(self, *, max_iter=300, tol=0.001, alpha_1=1e-06, alpha_2=1e-06, lambda_1=1e-06, lambda_2=1e-06, alpha_init=None, lambda_init=None, compute_score=False, fit_intercept=True, copy_X=True, verbose=False, numeric_mode=None, device=None):
-        self._construct((max_iter, tol, alpha_1, alpha_2, lambda_1, lambda_2, alpha_init, lambda_init, compute_score, fit_intercept, copy_X, verbose, numeric_mode, device))
+        self._construct((max_iter, tol, alpha_1, alpha_2, lambda_1, lambda_2, alpha_init, lambda_init, compute_score, fit_intercept, copy_X, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -61242,7 +61199,7 @@ class ARDRegression(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ARDRegression')
 
     def __init__(self, *, max_iter=300, tol=0.001, alpha_1=1e-06, alpha_2=1e-06, lambda_1=1e-06, lambda_2=1e-06, compute_score=False, threshold_lambda=10000.0, fit_intercept=True, copy_X=True, verbose=False, numeric_mode=None, device=None):
-        self._construct((max_iter, tol, alpha_1, alpha_2, lambda_1, lambda_2, compute_score, threshold_lambda, fit_intercept, copy_X, verbose, numeric_mode, device))
+        self._construct((max_iter, tol, alpha_1, alpha_2, lambda_1, lambda_2, compute_score, threshold_lambda, fit_intercept, copy_X, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -61372,7 +61329,7 @@ class Lars(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for Lars')
 
     def __init__(self, *, fit_intercept=True, verbose=False, precompute='auto', n_nonzero_coefs=500, eps=2.220446049250313e-16, copy_X=True, fit_path=True, jitter=None, random_state=None, numeric_mode=None, device=None):
-        self._construct((fit_intercept, verbose, precompute, n_nonzero_coefs, eps, copy_X, fit_path, jitter, random_state, numeric_mode, device))
+        self._construct((fit_intercept, verbose, precompute, n_nonzero_coefs, eps, copy_X, fit_path, jitter, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -61503,7 +61460,7 @@ class LassoLars(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LassoLars')
 
     def __init__(self, alpha=1.0, *, fit_intercept=True, verbose=False, precompute='auto', max_iter=500, eps=2.220446049250313e-16, copy_X=True, fit_path=True, positive=False, jitter=None, random_state=None, numeric_mode=None, device=None):
-        self._construct((alpha, fit_intercept, verbose, precompute, max_iter, eps, copy_X, fit_path, positive, jitter, random_state, numeric_mode, device))
+        self._construct((alpha, fit_intercept, verbose, precompute, max_iter, eps, copy_X, fit_path, positive, jitter, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -61623,7 +61580,7 @@ class QuantileRegressor(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for QuantileRegressor')
 
     def __init__(self, *, quantile=0.5, alpha=1.0, fit_intercept=True, solver='highs', solver_options=None, max_iter=5000, tol=0.0001, numeric_mode=None, device=None):
-        self._construct((quantile, alpha, fit_intercept, solver, solver_options, max_iter, tol, numeric_mode, device))
+        self._construct((quantile, alpha, fit_intercept, solver, solver_options, max_iter, tol, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -61749,7 +61706,7 @@ class RidgeClassifier(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for RidgeClassifier')
 
     def __init__(self, alpha=1.0, *, fit_intercept=True, copy_X=True, max_iter=None, tol=0.0001, class_weight=None, solver='auto', positive=False, random_state=None, numeric_mode=None, device=None):
-        self._construct((alpha, fit_intercept, copy_X, max_iter, tol, class_weight, solver, positive, random_state, numeric_mode, device))
+        self._construct((alpha, fit_intercept, copy_X, max_iter, tol, class_weight, solver, positive, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -61888,7 +61845,7 @@ class RidgeCV(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for RidgeCV')
 
     def __init__(self, alphas=[0.1, 1.0, 10.0], *, fit_intercept=True, scoring=None, cv=None, gcv_mode=None, store_cv_results=False, alpha_per_target=False, numeric_mode=None, device=None):
-        self._construct((alphas, fit_intercept, scoring, cv, gcv_mode, store_cv_results, alpha_per_target, numeric_mode, device))
+        self._construct((alphas, fit_intercept, scoring, cv, gcv_mode, store_cv_results, alpha_per_target, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -62031,7 +61988,7 @@ class LassoCV(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LassoCV')
 
     def __init__(self, *, eps=0.001, n_alphas='deprecated', alphas=100, fit_intercept=True, precompute='auto', max_iter=1000, tol=0.0001, copy_X=True, cv=None, verbose=False, n_jobs=None, positive=False, random_state=None, selection='cyclic', numeric_mode=None, device=None):
-        self._construct((eps, n_alphas, alphas, fit_intercept, precompute, max_iter, tol, copy_X, cv, verbose, n_jobs, positive, random_state, selection, numeric_mode, device))
+        self._construct((eps, n_alphas, alphas, fit_intercept, precompute, max_iter, tol, copy_X, cv, verbose, n_jobs, positive, random_state, selection, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -62179,7 +62136,7 @@ class ElasticNetCV(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for ElasticNetCV')
 
     def __init__(self, *, l1_ratio=0.5, eps=0.001, n_alphas='deprecated', alphas=100, fit_intercept=True, precompute='auto', max_iter=1000, tol=0.0001, cv=None, copy_X=True, verbose=0, n_jobs=None, positive=False, random_state=None, selection='cyclic', numeric_mode=None, device=None):
-        self._construct((l1_ratio, eps, n_alphas, alphas, fit_intercept, precompute, max_iter, tol, cv, copy_X, verbose, n_jobs, positive, random_state, selection, numeric_mode, device))
+        self._construct((l1_ratio, eps, n_alphas, alphas, fit_intercept, precompute, max_iter, tol, cv, copy_X, verbose, n_jobs, positive, random_state, selection, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -62332,7 +62289,7 @@ class LogisticRegressionCV(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LogisticRegressionCV')
 
     def __init__(self, *, Cs=10, fit_intercept=True, cv=None, dual=False, penalty='l2', scoring=None, solver='lbfgs', tol=0.0001, max_iter=100, class_weight=None, n_jobs=None, verbose=0, refit=True, intercept_scaling=1.0, random_state=None, l1_ratios=None, numeric_mode=None, device=None):
-        self._construct((Cs, fit_intercept, cv, dual, penalty, scoring, solver, tol, max_iter, class_weight, n_jobs, verbose, refit, intercept_scaling, random_state, l1_ratios, numeric_mode, device))
+        self._construct((Cs, fit_intercept, cv, dual, penalty, scoring, solver, tol, max_iter, class_weight, n_jobs, verbose, refit, intercept_scaling, random_state, l1_ratios, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -62484,7 +62441,7 @@ class IsotonicRegression(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for IsotonicRegression')
 
     def __init__(self, *, y_min=None, y_max=None, increasing=True, out_of_bounds='nan', numeric_mode=None):
-        self._construct((y_min, y_max, increasing, out_of_bounds, numeric_mode))
+        self._construct((y_min, y_max, increasing, out_of_bounds, numeric_mode), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -62647,7 +62604,7 @@ class NearestCentroid(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for NearestCentroid')
 
     def __init__(self, metric='euclidean', *, shrink_threshold=None, priors='uniform', device=None):
-        self._construct((metric, shrink_threshold, priors, device))
+        self._construct((metric, shrink_threshold, priors, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -62814,7 +62771,7 @@ class LocalOutlierFactor(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LocalOutlierFactor')
 
     def __init__(self, n_neighbors=20, *, algorithm='auto', leaf_size=30, metric='minkowski', p=2, metric_params=None, contamination='auto', novelty=False, n_jobs=None, device=None):
-        self._construct((n_neighbors, algorithm, leaf_size, metric, p, metric_params, contamination, novelty, n_jobs, device))
+        self._construct((n_neighbors, algorithm, leaf_size, metric, p, metric_params, contamination, novelty, n_jobs, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -62971,7 +62928,7 @@ class OneClassSVM(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for OneClassSVM')
 
     def __init__(self, *, kernel='rbf', degree=3, gamma='scale', coef0=0.0, tol=0.001, nu=0.5, shrinking=True, cache_size=200, verbose=False, max_iter=-1, numeric_mode=None):
-        self._construct((kernel, degree, gamma, coef0, tol, nu, shrinking, cache_size, verbose, max_iter, numeric_mode))
+        self._construct((kernel, degree, gamma, coef0, tol, nu, shrinking, cache_size, verbose, max_iter, numeric_mode), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -63138,7 +63095,7 @@ class KernelPCA(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for KernelPCA')
 
     def __init__(self, n_components=None, *, kernel='linear', gamma=None, degree=3, coef0=1, kernel_params=None, alpha=1.0, fit_inverse_transform=False, eigen_solver='auto', tol=0, max_iter=None, iterated_power='auto', remove_zero_eig=False, random_state=None, copy_X=True, n_jobs=None, numeric_mode=None):
-        self._construct((n_components, kernel, gamma, degree, coef0, kernel_params, alpha, fit_inverse_transform, eigen_solver, tol, max_iter, iterated_power, remove_zero_eig, random_state, copy_X, n_jobs, numeric_mode))
+        self._construct((n_components, kernel, gamma, degree, coef0, kernel_params, alpha, fit_inverse_transform, eigen_solver, tol, max_iter, iterated_power, remove_zero_eig, random_state, copy_X, n_jobs, numeric_mode), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -63256,7 +63213,7 @@ class PolynomialCountSketch(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for PolynomialCountSketch')
 
     def __init__(self, *, gamma=1.0, degree=2, coef0=0, n_components=100, random_state=None):
-        self._construct((gamma, degree, coef0, n_components, random_state))
+        self._construct((gamma, degree, coef0, n_components, random_state), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -63369,7 +63326,7 @@ class AdditiveChi2Sampler(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for AdditiveChi2Sampler')
 
     def __init__(self, *, sample_steps=2, sample_interval=None, numeric_mode=None, device=None):
-        self._construct((sample_steps, sample_interval, numeric_mode, device))
+        self._construct((sample_steps, sample_interval, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -63487,7 +63444,7 @@ class SkewedChi2Sampler(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for SkewedChi2Sampler')
 
     def __init__(self, *, skewedness=1.0, n_components=100, random_state=None, numeric_mode=None, device=None):
-        self._construct((skewedness, n_components, random_state, numeric_mode, device))
+        self._construct((skewedness, n_components, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -63619,7 +63576,7 @@ class LabelPropagation(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LabelPropagation')
 
     def __init__(self, kernel='rbf', *, gamma=20, n_neighbors=7, max_iter=1000, tol=0.001, n_jobs=None, numeric_mode=None, device=None):
-        self._construct((kernel, gamma, n_neighbors, max_iter, tol, n_jobs, numeric_mode, device))
+        self._construct((kernel, gamma, n_neighbors, max_iter, tol, n_jobs, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -63760,7 +63717,7 @@ class LabelSpreading(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for LabelSpreading')
 
     def __init__(self, kernel='rbf', *, gamma=20, n_neighbors=7, alpha=0.2, max_iter=30, tol=0.001, n_jobs=None, numeric_mode=None, device=None):
-        self._construct((kernel, gamma, n_neighbors, alpha, max_iter, tol, n_jobs, numeric_mode, device))
+        self._construct((kernel, gamma, n_neighbors, alpha, max_iter, tol, n_jobs, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -63887,7 +63844,7 @@ class KNNImputer(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for KNNImputer')
 
     def __init__(self, *, missing_values=_NAN, n_neighbors=5, weights='uniform', metric='nan_euclidean', copy=True, add_indicator=False, keep_empty_features=False, device=None):
-        self._construct((missing_values, n_neighbors, weights, metric, copy, add_indicator, keep_empty_features, device))
+        self._construct((missing_values, n_neighbors, weights, metric, copy, add_indicator, keep_empty_features, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -64017,7 +63974,7 @@ class SVGP(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for SVGP')
 
     def __init__(self, n_inducing=32, *, inducing_points=None, kernel_variance=1.0, lengthscale=1.0, noise_variance=1.0, jitter=1e-06, numeric_mode=None, device=None):
-        self._construct((n_inducing, inducing_points, kernel_variance, lengthscale, noise_variance, jitter, numeric_mode, device))
+        self._construct((n_inducing, inducing_points, kernel_variance, lengthscale, noise_variance, jitter, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class

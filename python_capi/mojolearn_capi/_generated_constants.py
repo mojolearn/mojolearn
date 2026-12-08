@@ -23,6 +23,9 @@ ROLES = {'values': 0, 'class_codes': 1, 'cluster_labels': 2}
 LIST_WORDS = {'drop': -1, 'passthrough': -2}
 CLASSES_LABELS = -1
 DEVICE_CODES = {'gpu': 0, 'cpu': 1, 'default': 2}
+#: ABI 14 (lane wire5-gen, docs/plans/WIRE_MOVE_CONTRACT.md): the header words the runtime lays values out
+#: with after the move lanes (strided arrays, y as given, presented forms, the TREE value, ...)
+CORE_WORDS = {}
 
 #: the public constants: {module ('' the package itself): {name: value}}
 CONSTANTS = {
