@@ -507,8 +507,12 @@ def _import_member(operation: Int, address: Int) raises -> Int:
         _outputs(call)
         return 0
     if operation == MEMBER_OP_FREE:
-        var slot = _Slot(unsafe_from_address=_lookup(call[].state, True))
+        # lane concurrency: the slot is read and cleared BEFORE its index goes on the free list (was: `_lookup(state,
+        # True)` first, so a construction on another thread could mint the index in between and this free wiped the
+        # new state and released its model handle); the kmeans order: look up, clear, release, then free the index
+        var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
         var handle = slot[].handle
+        var glue = slot[].glue
         slot[].handle = 0
         slot[].meta = List[Int32]()
         slot[].objective = List[UInt8]()
@@ -516,9 +520,12 @@ def _import_member(operation: Int, address: Int) raises -> Int:
         slot[].names = List[UInt8]()
         slot[].names_count = -1
         slot[].classes = List[Int64]()
+        try:
+            if handle > 0:
+                xt_handle_release(glue, XT_IMPORT_RELEASE, handle)
+        finally:
+            _ = _lookup(call[].state, True)
         call[].state = 0
-        if handle > 0:
-            xt_handle_release(slot[].glue, XT_IMPORT_RELEASE, handle)
         return 0
     var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
     if operation == MEMBER_OP_PREDICT:
