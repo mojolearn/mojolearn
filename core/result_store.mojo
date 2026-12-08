@@ -106,6 +106,74 @@ def result_notices_append(mut fields: List[ResultArray], texts: List[String], ca
     fields.append(ResultArray(String(RESULT_NOTICE_CATEGORIES), MEMBER_I64, 1, n, 0, words^))
 
 
+#: THE NESTING OF A DOTTED RESULT (lane core-state, 2026-12-07; docs/plans/NOT_IN_CORE_2026-12-07.md rows 13 and 30): a
+#: RESULT whose fields are one nested value flattened by DOTTED NAMES (an optimizer's state_dict: "state.0.exp_avg",
+#: "param_groups.0.betas"; Adafactor's state: "0.row_var") carries its form here, so no adapter decides it:
+#:   THE GRAMMAR  a field's name is its path, segments joined by "."; every path prefix is a container; a container is
+#:                a mapping unless listed below; a segment of decimal digits in a mapping is an INTEGER key (torch's
+#:                state[0]); a field of rank 0 is a scalar (a number), of rank >= 1 an array.
+#:   "nesting"         TEXT: the paths of every container or leaf whose form is not that default ("" the root)
+#:   "nesting_forms"   int64, one per path: RESULT_FORM_LIST (a list: its items the segments 0 .. count-1, in order),
+#:                     RESULT_FORM_TUPLE (a tuple, the same items); for a LEAF (a rank-1 field) the field's elements as a
+#:                     list / tuple of numbers (torch's param_groups[g]['params'] list, its 'betas' pair)
+#:   "nesting_counts"  int64, one per path: a container's item count (explicit: an item with no field is still
+#:                     counted, empty); a leaf's element count
+#: A RESULT without these fields is all mappings and arrays (every other dotted RESULT, unchanged). The fields are
+#: written once per call that answers a nested value (a handful of paths), never inside a loop over data.
+comptime RESULT_NESTING = "nesting"
+comptime RESULT_NESTING_FORMS = "nesting_forms"
+comptime RESULT_NESTING_COUNTS = "nesting_counts"
+comptime RESULT_FORM_LIST = 1
+comptime RESULT_FORM_TUPLE = 2
+
+
+struct ResultNesting(Movable):
+    """The non-default forms of one dotted RESULT, gathered while its fields are written (`as_list` / `as_tuple`),
+    then appended as the three reserved fields (`fields`). Once per call that answers a nested value."""
+    var paths: List[String]
+    var forms: List[Int]
+    var counts: List[Int]
+
+    def __init__(out self):
+        self.paths = List[String]()
+        self.forms = List[Int]()
+        self.counts = List[Int]()
+
+    def as_list(mut self, path: String, count: Int):
+        self.paths.append(path.copy())
+        self.forms.append(RESULT_FORM_LIST)
+        self.counts.append(count)
+
+    def as_tuple(mut self, path: String, count: Int):
+        self.paths.append(path.copy())
+        self.forms.append(RESULT_FORM_TUPLE)
+        self.counts.append(count)
+
+    def fields(self) -> List[ResultArray]:
+        """The three reserved fields (none when every form is the default)."""
+        var out = List[ResultArray]()
+        var n = len(self.paths)
+        if n == 0:
+            return out^
+        var text = List[UInt8]()
+        for i in range(n):  # small-loop(the nested value's listed paths: a handful)
+            var bytes = self.paths[i].as_bytes()
+            for k in range(len(bytes)):  # small-loop(one path's bytes)
+                text.append(bytes[k])
+            text.append(UInt8(0))
+        out.append(ResultArray(String(RESULT_NESTING), RESULT_DTYPE_TEXT, 1, n, 0, text^))
+        var forms = List[UInt8](length=n * 8, fill=UInt8(0))
+        var counts = List[UInt8](length=n * 8, fill=UInt8(0))
+        var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(forms.unsafe_ptr()))
+        var c = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr()))
+        for i in range(n):  # small-loop(the listed paths)
+            f[i] = Int64(self.forms[i])
+            c[i] = Int64(self.counts[i])
+        out.append(ResultArray(String(RESULT_NESTING_FORMS), MEMBER_I64, 1, n, 0, forms^))
+        out.append(ResultArray(String(RESULT_NESTING_COUNTS), MEMBER_I64, 1, n, 0, counts^))
+        return out^
+
+
 def result_notice_at(handle: Int, index: Int, mut category: Int, mut text: String) raises -> Bool:
     """Notice `index` (0, 1, ...) of RESULT `handle` (capi mojolearn_result_notice): its category and text; False past
     the end (index >= count, or no notices field: the adapter's loop end); a negative index refused. One scan of the
