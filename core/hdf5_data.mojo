@@ -85,7 +85,9 @@ struct H5Data(Movable):
 
 
 def h5_attr_data(f: H5File, a: H5Attr) raises -> H5Data:
-    """An attribute's value, in place in the file's bytes."""
+    """An attribute's value, in place in the file's bytes (its datatype's refusal when that was refused)."""
+    if a.type_index < 0:
+        raise Error(a.refusal.copy())
     var count = a.space.count()
     var item = f.types[a.type_index].size
     var d = H5Data(a.type_index, a.space.dims.copy(), count, item)

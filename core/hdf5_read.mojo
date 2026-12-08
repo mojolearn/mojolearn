@@ -743,17 +743,21 @@ def h5_path(mut f: H5File, path: String) raises -> Int:
 
 
 struct H5Attr(Copyable, Movable):
-    """An attribute: its name, datatype (arena index), dataspace and the absolute offset of its value's bytes."""
+    """An attribute: its name, datatype (arena index; -1 when its datatype is refused, `refusal` then holding the
+    refusal its value's read raises: an object's other attributes stay readable), dataspace and the absolute offset
+    of its value's bytes."""
     var name: String
     var type_index: Int
     var space: H5Space
     var data_at: Int
+    var refusal: String
 
     def __init__(out self, var name: String, type_index: Int, var space: H5Space, data_at: Int):
         self.name = name^
         self.type_index = type_index
         self.space = space^
         self.data_at = data_at
+        self.refusal = String("")
 
 
 def _attribute(mut f: H5File, at: Int) raises -> H5Attr:
@@ -773,11 +777,18 @@ def _attribute(mut f: H5File, at: Int) raises -> H5Attr:
         raise f.refuse("an attribute with a shared datatype or dataspace", "an attribute message", at + 1)
     var name = f.cstring(p, "an attribute name")
     p += h5_pad8(name_len) if version == 1 else name_len
-    var t = h5_parse_type(f, p, "attribute '" + name + "'")[0]
+    var t = -1
+    var refusal = String("")
+    try:
+        t = h5_parse_type(f, p, "attribute '" + name + "'")[0]
+    except error:
+        refusal = String(error)
     p += h5_pad8(type_len) if version == 1 else type_len
     var space = h5_parse_space(f, p, "attribute '" + name + "'")
     p += h5_pad8(space_len) if version == 1 else space_len
-    return H5Attr(name^, t, space^, p)
+    var a = H5Attr(name^, t, space^, p)
+    a.refusal = refusal^
+    return a^
 
 
 def h5_attributes(mut f: H5File, o: H5Object) raises -> List[H5Attr]:
