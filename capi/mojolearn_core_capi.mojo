@@ -193,6 +193,10 @@ from core.admission_feature_names import (
     FEATURE_NAMES_BY_NAME,
 )
 from core.member_notice_text import MEMBER_NOTICE_CATEGORY_USER
+# lane wire6 (core-verify-commands W-VC1): the verify subcommands' entry, published for its late-bound route row
+from core.member_late_entry import member_late_publish
+from core.function_rows_verify_commands import VERIFY_COMMANDS_LATE_KEY
+from core.verify_commands_entry import verify_commands_fn_entry_v1
 from capi.capi_abi import CAPI_CALL_NOTICES, CAPI_NOTICED
 from core.member_schema_run import schema_feature_names_read, SCHEMA_FEATURE_NAMES_ATTRIBUTE
 # lane core-labels-out (rows 4-9, 24): the presented forms
@@ -3625,11 +3629,19 @@ def mojolearn_function_name(index: Int, buf: Int, cap: Int, length: Int) abi("C"
         return _arguments_as_raised(String(error))
 
 
+def _publish_verify_commands() raises:
+    """Lane wire6 (core-verify-commands W-VC1): the verify subcommands' entry published for its LATE-BOUND route row
+    (core/function_rows_verify_commands.mojo: importing it there would close a module cycle through the core verify).
+    One lock and a scan of a list of a few, once per function lookup / describe / verify run; a repeat is a no-op."""
+    member_late_publish(VERIFY_COMMANDS_LATE_KEY, verify_commands_fn_entry_v1)
+
+
 @export
 def mojolearn_function_find(name: Int, function: Int) abi("C") -> Int:
     if name == 0 or function == 0:
         return _arguments("mojolearn_function_find: name and function must not be NULL")
     try:
+        _publish_verify_commands()
         _put(function, function_find(_c_text(name)))
         return CAPI_OK
     except error:
@@ -3649,6 +3661,7 @@ def mojolearn_function_describe(function: Int, n_params: Int, n_arrays: Int, n_o
     if flags != 0:
         _put(flags, 0)
     try:
+        _publish_verify_commands()  # lane wire6: a caller that knows an id without a find (one lock, a short scan)
         var plan = function_plan_at(function)
         if flags != 0 and plan[].layout.process_state:
             _put(flags, FUNCTION_PROCESS_STATE)
@@ -3957,6 +3970,7 @@ def mojolearn_verify_run(lane: Int, flags: Int, result: Int) abi("C") -> Int:
     if result == 0:
         return _arguments("mojolearn_verify_run: result must not be NULL")
     try:
+        _publish_verify_commands()  # lane wire6: its function lanes plan the late-bound verify table too
         _put(result, verify_run_report(lane, flags))
         return CAPI_OK
     except error:

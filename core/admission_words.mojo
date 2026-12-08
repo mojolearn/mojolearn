@@ -11,7 +11,7 @@ its MOJOLEARN_DEVICE_* word. The core now takes the language's value as text and
 value's UTF-8 text; is_text 0: device is the language's repr of a value that is not a text (Python's repr(3) "3"),
 always refused. An adapter whose language has a device enum (julia, go, rust) passes the word as before.
 
-ROW 14, ONE PUBLIC METHOD, TWO C FORMS (`admission_tensor_form`). A layer's forward / backward exist as two schema
+ROW 14, ONE PUBLIC METHOD, TWO C FORMS (`admission_tensor_sibling`, then `admission_tensor_choice`). A layer's forward / backward exist as two schema
 methods: the array form (`forward`) and the session-tensor form (`forward_tensor`, its "python_name" `forward`). The
 Python adapter chose between them by the argument's Python type (`_is_tensor_id`). The core now chooses: an adapter
 calls the public name's method (`forward`) and passes a session tensor as the keyword the tensor form names (a
@@ -80,23 +80,16 @@ def admission_tensor_sibling(e: SchemaEstimator, method: Int) -> Int:
     return -1
 
 
-def admission_tensor_form(e: SchemaEstimator, method: Int, x_given: Bool, keys: List[String]) -> Int:
-    """The method that runs for a call of `method` (module note, row 14): its `<name>_tensor` sibling when X is not
-    given and one of the given keywords `keys` is a parameter of the sibling that `method` lacks (a session tensor
-    given where the array form takes X); else `method` itself. A method that is a tensor form, or has none, is
-    itself."""
-    if x_given:
-        return method
-    var sibling = admission_tensor_sibling(e, method)
-    if sibling < 0:
-        return method
-    return admission_tensor_choice(e, method, sibling, keys)
+# TOMBSTONE (lane wire6, 2026-12-07): `admission_tensor_form(e, method, x_given, keys)` (sibling lookup + choice in one)
+# had no caller left once the C entry asks `admission_tensor_sibling` first (audit-move-a W2); recoverable at 15eb2c4b73.
 
 
 def admission_tensor_choice(e: SchemaEstimator, method: Int, sibling: Int, keys: List[String]) -> Int:
-    """`admission_tensor_form` once the caller has found the sibling (`admission_tensor_sibling`, >= 0) and X is not
-    given (lane wire6, audit-move-a W2: the C entry asks for the sibling first, so a method without one builds no
-    keyword names, and the sibling is not looked up twice)."""
+    """The method that runs for a call of `method` given no X (module note, row 14), once the caller has found its
+    `<name>_tensor` sibling (`admission_tensor_sibling`, >= 0): the sibling when one of the given keywords `keys` is a
+    parameter of it that `method` lacks (a session tensor given where the array form takes X); else `method` itself.
+    Lane wire6 (audit-move-a W2): the C entry asks for the sibling first, so a method without one builds no keyword
+    names, and the sibling is not looked up twice."""
     for k in range(len(keys)):  # small-loop(the call's keywords)
         if _has_param(e, sibling, keys[k]) and not _has_param(e, method, keys[k]):
             return sibling
