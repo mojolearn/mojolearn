@@ -207,6 +207,18 @@ def public_fitted_state(model):
     directory deleted once read: no export bytes are kept (AGENTS.md "What a run keeps", 2026-12-04).
     """
     key = (type(model).__module__, type(model).__name__)
+    # (2026-12-08, lane old-python-tools) the shipped adapter over the C library: the core's own digest of the fit
+    # (est.fitted_digest(), the same on every column) is the fitted-state receipt; nothing private is read.
+    digest = getattr(model, 'fitted_digest', None)
+    if key[0].split('.')[0] == 'mojolearn_capi' and callable(digest):
+        try:
+            value = str(digest())
+        except Exception as exc:
+            return None, dict(status='UNAVAILABLE', missing_state=['core fitted_digest'],
+                              reason=type(exc).__name__ + ': ' + str(exc), model_class='.'.join(key))
+        return dict(estimator=key[1], fitted_digest=value), dict(
+            contract='mojolearn.core-fitted-digest/1', capture_source='est.fitted_digest()',
+            model_class='.'.join(key))
     if key[0] == _PUBLIC_ATTRIBUTE_SOURCE['module'] and key[1] in PUBLIC_ATTRIBUTE_FITTED_STATE_CONTRACTS:
         return _public_attribute_fitted_state(model, key[1])
     estimator = _PUBLIC_FITTED_TYPES.get(key)

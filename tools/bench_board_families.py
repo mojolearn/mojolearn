@@ -75,6 +75,25 @@ def _rng(np, *salt):
     return np.random.default_rng([SEED] + list(salt))
 
 
+_ML = []
+
+
+def _ml():
+    """OUR product: the shipped adapter over the C library (`mojolearn_capi`), resolved once per worker process
+    before any clock, on the core library of this worker's mode (tools/classical_two_datasets.py _ours_module;
+    2026-12-08, lane old-python-tools: the old package is never imported)."""
+    if not _ML:
+        import importlib.util
+        import os
+        spec = importlib.util.spec_from_file_location(
+            "bbf_classical_two_datasets", os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                       "classical_two_datasets.py"))
+        ctd = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ctd)
+        _ML.append(ctd._ours_module())
+    return _ML[0]
+
+
 def _small(D):
     return D.get("_cap") is not None
 
@@ -1272,7 +1291,7 @@ _lane("fingerprint-radius-graph", "neighbors", "fingerprint_radius_neighbors_gra
 
 
 def _gp_call(fn, X, P, p):
-    import mojolearn as ml
+    ml = _ml()
     kern = getattr(ml, p["kernel"])(variance=1.0) + ml.WhiteKernel(p["noise_level"])
     gp = fn(kernel=kern, alpha=p["alpha"], optimizer=None, normalize_y=True, device="gpu")
     gp.fit(P["Xtr"], P["ytr"])
@@ -1823,7 +1842,7 @@ LAYER_CLASS = {"conv3d": "Conv3d", "convtranspose2d": "ConvTranspose2d", "convtr
 
 def _layer_call(which):
     def call(fn, X, P, p):
-        import mojolearn as ml
+        ml = _ml()
         shape = tuple(X["X"].shape[1:])
         m = ml.Sequential(input_shape=shape, device="gpu").add(LAYER_BUILD[which](ml, shape))
         m = m.add("relu").add("flatten").add("linear", 1).compile(loss="mse", optimizer="adam", lr=1e-3)
@@ -3990,7 +4009,7 @@ def build(lane, arm, D, A, ours, fn, info, rec, Runner, S, np):
     rec["input_arrays"] = _memo(("fam-record", lane, _small(D), id(X)), lambda: input_arrays(lane, D, A, _arrays(X)))
     P = {}
     if s["prep"] is not None:
-        import mojolearn as ml
+        ml = _ml()
         if s["stage_prep"]:
             # lane measure-lists (2026-12-08): our own preparation once per process (the first build, the excluded
             # warmup), reused by every later build, so the fit clock (which holds the build) never repeats it

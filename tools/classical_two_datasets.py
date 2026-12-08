@@ -1054,10 +1054,39 @@ def loop_params(plan, params, ours):
     return _loop().loop_params(plan, params, ours)
 
 
+#: the GPU library target of each board vendor (python_capi/README.md: MOJOLEARN_LIB_NAME
+#: `mojolearn_core_<target>_<identical|fast>`); MOJOLEARN_BOARD_TARGET overrides it (an sm_80 box names sm_80)
+BOARD_LIBRARY_TARGET = {"nvidia": "sm_89", "amd": "gfx942", "apple": "metal"}
+
+
+def ours_library_name(mode, environ=None):
+    """The core library an `ours` worker of `mode` loads (2026-12-08, lane old-python-tools: the product is the
+    shipped adapter over the C library; the library, not an environment mode switch, decides the column). The
+    vendor is the board's (MOJOLEARN_BOARD_VENDOR, set by tools/bench_board.py child_env); no vendor = the CPU
+    library, identical only."""
+    env = os.environ if environ is None else environ
+    mode = (mode or "identical").strip().lower()
+    target = env.get("MOJOLEARN_BOARD_TARGET") or BOARD_LIBRARY_TARGET.get(env.get("MOJOLEARN_BOARD_VENDOR") or "")
+    if target:
+        return "mojolearn_core_%s_%s" % (target, mode)
+    if mode != "identical":
+        raise RuntimeError("REFUSED: no GPU board vendor named, and the CPU library is identical only (mode %r)" % mode)
+    return "mojolearn_core"
+
+
+_OURS = None
+
+
 def _ours_module():
-    os.environ.setdefault("MOJOLEARN_NUMERIC_MODE", "identical")
-    import mojolearn
-    return mojolearn
+    """The shipped adapter over the C library (`mojolearn_capi`), imported ONCE per worker process, before any
+    clock; the library it loads is named for this worker's mode (ours_library_name) unless the caller named one."""
+    global _OURS
+    if _OURS is None:
+        os.environ.setdefault("MOJOLEARN_NUMERIC_MODE", "identical")
+        os.environ.setdefault("MOJOLEARN_LIB_NAME", ours_library_name(_expected_ours_mode()))
+        import mojolearn_capi
+        _OURS = mojolearn_capi
+    return _OURS
 
 
 def _expected_ours_mode():
@@ -1113,33 +1142,10 @@ def _ours_upload_probe(runner):
         x = getattr(runner, "q", None)
     if x is None:
         return {"unavailable": "the arm holds no host input array"}
-    ml = getattr(runner, "ml", None)
-    if ml is None:
-        return {"unavailable": "the arm has no mojolearn module"}
-    try:
-        b = ml._backend.binding("_mojolearn_x_cnn", ml._backend.default_mode())
-    except Exception as exc:  # noqa: BLE001
-        return {"unavailable": "no resident-array binding: %r" % (exc,)}
-    a = np.ascontiguousarray(x, dtype=np.float32)  # glue: the words the fit uploads (already f32 C)
-    words = int(a.size)
-    if words <= 0:
-        return {"unavailable": "empty input"}
-    try:
-        h = int(b.x_cnn_res_alloc(words))
-    except Exception as exc:  # noqa: BLE001
-        return {"unavailable": "res_alloc failed: %r" % (exc,)}
-    try:
-        t0 = time.perf_counter()
-        b.x_cnn_res_upload(h, a.ctypes.data, words)
-        ms = (time.perf_counter() - t0) * 1000.0
-    finally:
-        try:
-            b.x_cnn_res_free(h)
-        except Exception:  # noqa: BLE001
-            pass
-    return {"ms": ms, "bytes": words * 4, "scope": "host_to_device_upload_separate",
-            "input": "X" if x is getattr(runner, "X", None) else ("index" if x is getattr(runner, "index", None) else "q"),
-            "outside_scored_clock": True}
+    # GAP (2026-12-08, lane old-python-tools): the separate upload went through the old package's resident-array
+    # door (_backend.binding("_mojolearn_x_cnn").x_cnn_res_upload); the C library serves no resident-array upload, so
+    # the field says so until the core offers one. Nothing is routed to the old package.
+    return {"unavailable": "the C library serves no resident-array upload (x_cnn_res_upload is an old-package door)"}
 
 
 class OursKMeans:
@@ -2463,8 +2469,8 @@ BUILDERS = {
     ("kde", "ours"): OursKDE, ("kde", "sklearn-cpu"): SkKDE, ("kde", "cuml-gpu"): CumlKDE,
     ("svc", "ours"): OursSVC, ("svc", "sklearn-cpu"): SkSVC, ("svc", "cuml-gpu"): CumlSVC,
 }
-# `ours-base`: OUR SAME estimator from a second Python tree
-# (MOJOLEARN_CTD_BASE_PY, a copy of `bindings/` holding the BEFORE bindings), so
+# `ours-base`: OUR SAME estimator on a second core library
+# (MOJOLEARN_CTD_BASE_LIB_DIR, the directory of the BEFORE core library, same adapter), so
 # a before/after A/B interleaves round by round in one race instead of two
 # races minutes apart (lane linear-cluster-speed f3de0b36, 2026-09-11; taken
 # here for the SVC before/after as well). It is never an opponent: ratios
@@ -3056,16 +3062,20 @@ def _worker_env(arm, root):
         env.pop(k, None)
     apply_cpu_quota(env)
     if arm in ("ours", "ours-base", "ours-fast"):
-        env["MOJOLEARN_NUMERIC_MODE"] = ours_arm_mode(arm)
-        tree = os.path.join(root, "bindings")
+        mode = ours_arm_mode(arm)
+        env["MOJOLEARN_NUMERIC_MODE"] = mode
+        # the adapter loads the core library this name gives (python_capi/README.md); the mode is the library's
+        env["MOJOLEARN_LIB_NAME"] = ours_library_name(mode, env)
         if arm == "ours-base":
-            tree = os.environ.get("MOJOLEARN_CTD_BASE_PY", "")
-            if not tree or not os.path.isdir(tree):
-                raise SystemExit("arm ours-base needs MOJOLEARN_CTD_BASE_PY, a python/ tree holding the before bindings")
-        elif os.environ.get("MOJOLEARN_BENCH_INSTALLED", "0").strip() not in ("", "0"):
-            # tools/bench_board.py measures the INSTALLED wheel: the in-repo
-            # python/ (no compiled bindings in a shipped tree) must not shadow it.
+            # the "before" arm is a before core library (its MOJOLEARN_LIB_DIR), driven by the same adapter
+            base = os.environ.get("MOJOLEARN_CTD_BASE_LIB_DIR", "")
+            if not base or not os.path.isdir(base):
+                raise SystemExit("arm ours-base needs MOJOLEARN_CTD_BASE_LIB_DIR, the directory of the before core library")
+            env["MOJOLEARN_LIB_DIR"] = base
+        if os.environ.get("MOJOLEARN_BENCH_INSTALLED", "0").strip() not in ("", "0"):
+            # tools/bench_board.py measures the INSTALLED adapter: the in-repo one must not shadow it.
             return env
+        tree = os.path.join(root, "python_capi")
         env["PYTHONPATH"] = tree + (
             os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     return env

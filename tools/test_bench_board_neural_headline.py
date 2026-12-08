@@ -1,6 +1,7 @@
-"""The neural headline column choice, stored-hash quality, and the race's host-twin naming (lane/board-quality-bf16).
+"""The neural headline column choice, stored-hash quality, and the own-host reference's CPU library
+(lane/board-quality-bf16; host-twin naming deleted 2026-12-08 with the old package's doors).
 
-Metadata only: no bindings, no box, no arrays beyond tiny log files.
+Metadata only: no library loads, no box, no arrays beyond tiny log files.
 """
 import importlib.util
 import os
@@ -108,32 +109,17 @@ def test_stored_hash_rule_leaves_numeric_quality_and_unequal_hashes():
     assert a["quality"] == q and b["quality"] == {}
 
 
-def test_missing_host_bindings_reads_both_refusals(tmp_path):
+def test_failure_line_names_the_last_error(tmp_path):
     log = tmp_path / "host.log"
-    log.write_text("Traceback ...\nImportError: mojolearn: /root/t/bindings/mojolearn/host/_mojolearn_x_cnn_host.so "
-                   "is not built. Build it with bindings/build_x_cnn_host.sh\n"
-                   "ImportError: mojolearn: no CPU implementation of _mojolearn_linalg.matmul yet; see "
-                   "SUPPORT_MATRIX.md (no host binding covers _mojolearn_linalg; host bindings built here: none)\n")
-    assert hq.missing_host_bindings(log) == ["_mojolearn_x_cnn_host", "_mojolearn_linalg_host"]
-    assert hq.failure_line(log).startswith("ImportError: mojolearn: no CPU implementation")
-    assert hq.missing_host_bindings(tmp_path / "absent.log") == []
+    log.write_text("Traceback ...\nValueError: first\nRuntimeError: the reference refused\n")
+    assert hq.failure_line(log) == "RuntimeError: the reference refused"
+    assert hq.failure_line(tmp_path / "absent.log") == "host.log unreadable"
 
 
-def test_missing_host_bindings_names_the_core_twin_for_the_base_binding(tmp_path):
-    # resnet-block's init draw (InitStream -> _mojolearn.uniform_init_f32), nv2 v0140 / amd a1721
-    log = tmp_path / "host.log"
-    log.write_text("ImportError: mojolearn: no CPU implementation of _mojolearn.uniform_init_f32 yet; see "
-                   "SUPPORT_MATRIX.md (no host binding covers _mojolearn; host bindings built here: x_cnn). "
-                   "Why no GPU set loaded:\nmojolearn: MOJOLEARN_VENDOR=cpu; no GPU set is loaded, on request "
-                   "(flat layout)\n")
-    assert hq.missing_host_bindings(log) == ["_mojolearn_core_host"]
-
-
-def test_race_builds_add_the_host_twin_only_for_host_reference_lanes():
-    algos = bb.ALGOS
-    assert algos.race_builds("nadam") == ["build_x_sequence", "build_x_sequence_host", "build_core_host"]
-    assert algos.race_builds("conv2d") == ["build_x_cnn", "build_x_cnn_host", "build_core_host"]
-    assert algos.race_builds("resnet-block") == ["build_x_cnn", "build_x_cnn_host", "build_core_host"]
-    assert algos.race_builds("embedding") == ["build_embedding", "build_embedding_host", "build_core_host"]
-    # torch-eager-fp32 in the race: quality compares against it, no host twin
-    assert algos.race_builds("conv2d", ("ours", "torch-eager-fp32")) == ["build_x_cnn"]
+def test_host_reference_runs_the_adapter_on_the_cpu_library(monkeypatch):
+    # (2026-12-08, lane old-python-tools: the host-twin tests -- missing_host_bindings and race_builds -- are
+    # deleted with those mechanisms; the own-host reference is the same adapter on the CPU core library)
+    monkeypatch.setenv("MOJOLEARN_LIB_NAME", "mojolearn_core_sm_89_identical")
+    env = hq._child_env()
+    assert env["MOJOLEARN_LIB_NAME"] == "mojolearn_core" and env["MOJOLEARN_NUMERIC_MODE"] == "identical"
+    assert not hasattr(bb.ALGOS, "race_builds") and not hasattr(hq, "missing_host_bindings")

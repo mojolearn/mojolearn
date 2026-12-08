@@ -858,7 +858,7 @@ def modes_for(vendor, requested=None):
     """Apple: fast AND identical by default. NVIDIA and AMD: identical by default.
     `requested` narrows that set, or names `fast` on NVIDIA and AMD: `fast` is
     reopened there (AGENTS.md part 2, Andrew 2026-11-22) and their wheels carry
-    a fast set (bindings/linux/build_sets.sh builds the tiers `fast identical`),
+    a fast core library (mojolearn_core_<target>_fast beside _identical),
     so a fast measurement (tools/ops/paper_compare_job.sh PC_NUMERIC_MODE=fast,
     lane fast-measure-prep 2026-12-03) asks for it by name."""
     default = ("fast", "identical") if vendor == "apple" else ("identical",)
@@ -1173,6 +1173,10 @@ def probe_fast_bf16_capability(ctx):
     directory = Path(tempfile.mkdtemp(prefix="fast-bf16-", dir=root))
     command = [ctx["python"], "-u", ctx["neural_driver"], "capability-fast-bf16"]
     env = dict(os.environ, MOJOLEARN_NUMERIC_MODE="fast")
+    if ctx.get("vendor"):
+        # the probe asks the fast core library of this board's vendor (python_capi/README.md MOJOLEARN_LIB_NAME)
+        env["MOJOLEARN_BOARD_VENDOR"] = ctx["vendor"]
+        env["MOJOLEARN_LIB_NAME"] = ours_library_name("fast", env)
     receipt = dict(command=command, numeric_mode="fast", started=now_utc(),
                    log=str(directory / "probe.log"), gpu_work_submitted=False)
     try:
@@ -1534,6 +1538,17 @@ def amd_libomp_dir(python):
     return shim
 
 
+_CTD_LIB = []
+
+
+def ours_library_name(mode, environ):
+    """The core library our arm of `mode` loads: tools/classical_two_datasets.py ours_library_name, the one
+    mapping every driver's worker uses (loaded once per process, outside every clock)."""
+    if not _CTD_LIB:
+        _CTD_LIB.append(_load_tool("classical_two_datasets").ours_library_name)
+    return _CTD_LIB[0](mode, environ)
+
+
 def child_env(ctx, extra=None):
     env = dict(os.environ)
     for k in THREAD_ENV:              # a cap inherited from a shell throttles CPU arms silently
@@ -1582,6 +1597,9 @@ def child_env(ctx, extra=None):
             env["MOJOLEARN_BOARD_RECEIPTS"] = ctx["receipt_dir"]
     if extra:
         env.update(extra)
+        if extra.get("MOJOLEARN_NUMERIC_MODE") and not extra.get("MOJOLEARN_LIB_NAME"):
+            # the adapter's column is the library it loads (python_capi/README.md): name it for this driver's mode
+            env["MOJOLEARN_LIB_NAME"] = ours_library_name(extra["MOJOLEARN_NUMERIC_MODE"], env)
     # Resource policy wins over shell and per-run diagnostic overrides.
     _load_tool("cpu_quota").apply_cpu_quota(env)
     return env
@@ -2136,18 +2154,20 @@ def setup_python(args, vendor, out, log):
 #: refused our arm one by one.)
 _GPU_SET_PROBE = r"""
 import importlib.util, sys
-if importlib.util.find_spec("mojolearn") is None:
+if importlib.util.find_spec("mojolearn_capi") is None:
     print("NO-MOJOLEARN"); sys.exit(0)
 try:
-    import mojolearn._backend as b
+    import mojolearn_capi as ml
+    col = ml.column()
 except Exception as e:
     print("%s: %s" % (type(e).__name__, e)); sys.exit(3)
-try:
-    b.tier_dir("identical")
-except Exception as e:
-    print("%s: %s" % (type(e).__name__, e)); sys.exit(3)
+if col.get("device") in (None, "", "cpu"):
+    print("the loaded library %s is the CPU column, not a GPU library (set MOJOLEARN_LIB_NAME)" % col.get("library"))
+    sys.exit(3)
 print("OK")
 """
+# (2026-12-08, lane old-python-tools: the adapter over the C library is the product; the old package's
+# _backend.tier_dir probe is gone with it, ml.column() names the loaded library's device)
 
 
 def gpu_set_refusal(python, vendor):
@@ -2744,9 +2764,10 @@ def measurement_completion(rec):
 def _from_wheel(path, ctx):
     if not path:
         return "UNKNOWN(no binding path)"
-    repo_py = os.path.join(REPO, "bindings") + os.sep
-    if os.path.abspath(path).startswith(repo_py):
-        return "NOT-FROM-WHEEL(%s)" % path
+    # an in-repo adapter or library tree is not the installed wheel (bindings/ is the retired old package's tree)
+    for tree in ("python_capi", "bindings"):
+        if os.path.abspath(path).startswith(os.path.join(REPO, tree) + os.sep):
+            return "NOT-FROM-WHEEL(%s)" % path
     return "wheel" if "site-packages" in path or "dist-packages" in path else "UNKNOWN(%s)" % path
 
 

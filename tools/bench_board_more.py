@@ -235,22 +235,14 @@ LANES = {
 }
 LANE_ORDER = tuple(LANES)
 
-#: The bindings the 0.8.22 wheel ships a FAST tier for
-#: (mojolearn._backend._CLASSICAL_FAST, read from the wheel). Every lane above
-#: answers from one of them, so every lane races FAST beside IDENTICAL on
-#: Apple; an `ours-fast` worker whose readback is not `fast` refuses by name.
-FAST_BINDINGS = frozenset({
-    "_mojolearn", "_mojolearn_estimators", "_mojolearn_svm", "_mojolearn_solver",
-    "_mojolearn_metrics", "_mojolearn_preprocessing", "_mojolearn_tsa",
-    "_mojolearn_linalg", "_mojolearn_arima", "_mojolearn_gp",
-    "_mojolearn_kernel_methods", "_mojolearn_mixture", "_mojolearn_hdbscan",
-    "_mojolearn_resample", "_mojolearn_ivf",
-    # lane binding-split-3: the spectral and UMAP entries left the metrics binding.
-    "_mojolearn_spectral", "_mojolearn_umap"})
+# (2026-12-08, lane old-python-tools: the table of old-package bindings that shipped a FAST tier is deleted with
+# those doors. A column's fast core library (mojolearn_core_<target>_fast) serves every lane, so every lane races
+# FAST beside IDENTICAL where fast is measured; an `ours-fast` worker whose readback is not `fast` refuses by name.
+# The binding names in LANES above are labels of where each lane's code lived, not loaded.)
 
 
 def has_fast(lane):
-    return LANES[lane][1] in FAST_BINDINGS
+    return lane in LANES
 
 
 def block_of(lane):
@@ -1097,41 +1089,39 @@ def _expected_mode():
     return os.environ.get("MOJOLEARN_NUMERIC_MODE", "identical").strip().lower()
 
 
-def _mode_readback(ml, est, binding):
-    """The tier `est` runs on, read back from the binary: the mixin's
-    `numeric_mode_used()`, else the lane binding's own constant through a
-    probe of the same mixin (the classes without it resolve the process tier
-    from the same `_backend.binding` call)."""
+_ML = []
+
+
+def _ml():
+    """OUR product: the shipped adapter over the C library (`mojolearn_capi`), imported once per worker process
+    before any clock, on the core library named for this worker's mode (classical_two_datasets._ours_module)."""
+    if not _ML:
+        _ML.append(_load("classical_two_datasets")._ours_module())
+    return _ML[0]
+
+
+def _mode_readback(ml, est, binding=None):
+    """The tier `est` runs on, read back from the library it runs on: the estimator's `numeric_mode_used()`, else
+    the loaded core library's column (`ml.column()`; 2026-12-08, lane old-python-tools: the old package's binding
+    constant and tier-directory probes are gone with its doors). `binding` is accepted and unused (old callers)."""
     fn = getattr(est, "numeric_mode_used", None)
     if callable(fn):
         return fn(), "numeric_mode_used()"
-    from mojolearn import _backend
-    name = getattr(est, "_BINDING", None) or binding
-    mod = _backend.binding(name, None)
-    short = mod.__name__.rsplit(".", 1)[-1]
-    getter = getattr(mod, _backend._vendor_fn(short).removesuffix("_vendor") + "_numeric_mode", None)
-    if getter is not None:
-        return _backend._CODE_MODE[getter()], "%s numeric_mode constant" % name
-    # 0.8.22's _mojolearn_solver and _mojolearn_tsa carry no numeric-mode
-    # constant: the tier is read from the directory the loaded binary sits in.
-    here = os.path.dirname(os.path.abspath(getattr(mod, "__file__", "") or ""))
-    for m in ("fast", "identical"):
-        if here == os.path.abspath(_backend.tier_dir(m)):
-            return m, "%s has no numeric-mode constant; tier from its directory %s" % (name, here)
-    return "unknown (%s)" % here, "%s tier directory not recognized" % name
+    col = ml.column()
+    return col["numeric_mode"], "column() of %s" % col.get("library")
 
 
 def _ours(lane, est):
-    import mojolearn as ml
+    ml = _ml()
     want = _expected_mode()
-    mode, how = _mode_readback(ml, est, LANES[lane][1])
+    mode, how = _mode_readback(ml, est)
     info = {"library": "mojolearn", "version": getattr(ml, "__version__", "unknown"),
             "numeric_mode_env": os.environ.get("MOJOLEARN_NUMERIC_MODE"),
             "numeric_mode_used": mode, "numeric_mode_how": how, "device": "gpu",
             "module_path": getattr(ml, "__file__", None), "pre_clock_fit": False,
             "input_home": "host"}
     try:
-        info["vendor_used"] = ml.vendor()
+        info["vendor_used"] = ml.column()["vendor"]
     except Exception as exc:  # noqa: BLE001
         info["vendor_used"] = "unavailable (%r)" % (exc,)
     if mode != want:
@@ -1317,7 +1307,7 @@ def ets_initialization(rec):
 
 def _build_ours(lane, D, rec, S, *, separate_inference=False, classical_variant=None):
     np = _np()
-    import mojolearn as ml
+    ml = _ml()
     d = D["X"].shape[1] if "X" in D else (D["index"].shape[1] if "index" in D else None)
     X = D.get("X")
     if lane == "umap":
@@ -2259,8 +2249,10 @@ def _worker_env(arm):
     ctd.apply_cpu_quota(env)
     if arm in ("ours", "ours-fast"):
         env["MOJOLEARN_NUMERIC_MODE"] = ctd.ours_arm_mode(arm)   # ours: the board's mode (fast-only board)
+        # the core library of that mode, through the shipped adapter (python_capi/README.md)
+        env["MOJOLEARN_LIB_NAME"] = ctd.ours_library_name(env["MOJOLEARN_NUMERIC_MODE"], env)
         if os.environ.get("MOJOLEARN_BENCH_INSTALLED", "0").strip() in ("", "0"):
-            tree = os.path.join(REPO, "bindings")
+            tree = os.path.join(REPO, "python_capi")
             env["PYTHONPATH"] = tree + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     return env
 
