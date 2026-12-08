@@ -146,8 +146,9 @@ def init_text(e):
                 args.append("*")
                 star = True
             args.append("%s: List[MemberMatrix]" % arg)
-            after.append("        self.member.bind_held(%s, %d, %s.copy())" % (
-                op_word(hm), hm["query"] if hm.get("query") is not None else -1, arg))
+            # adapters3 (NOT_IN_CORE row 28): the core's construction steps deliver them (Member.construct_block,
+            # core/member_construct_steps.mojo), not a method this template names
+            after.append("        self.member.construct_block(%s.copy(), List[String](), True)" % arg)
             continue
         if p["name"] in delivered:
             # lane adapt2 (lm2b GEN 3): the value as an array, or its dict form as named arrays (None at the
@@ -161,17 +162,21 @@ def init_text(e):
             args += ["%s: Optional[List[Float64]] = None" % arg, "%s_cols: Int = 0" % arg,
                      "%s_keys: Optional[List[String]] = None" % arg,
                      "%s_arrays: Optional[List[MemberMatrix]] = None" % arg]
+            # adapters3 (row 28; leftovers3 W-LO13): the dict form is the DICT naming each array's element count at the
+            # construction, its arrays the construction's block, delivered by the core's steps (Member.construct_block)
             body += ["        keys.append(String(%s))" % key,
                      "        if %s:" % arg,
                      "            values.append(named_array(%s.value(), %s_cols))" % (arg, arg),
+                     "        elif %s_keys and %s_arrays:" % (arg, arg),
+                     "            var counts_ = List[Float64]()",
+                     "            for a_ in %s_arrays.value():  # driver-loop: over the named arrays (once)" % arg,
+                     "                counts_.append(Float64(a_.rows * (a_.cols if a_.cols > 0 else 1)))",
+                     "            values.append(named_dict(%s_keys.value(), counts_))" % arg,
                      "        else:",
                      "            values.append(named_none())"]
             after += ["        if %s_keys and %s_arrays:" % (arg, arg),
-                      "            var words_ = List[Int64]()",
-                      "            var flags_ = List[Bool]()",
-                      "            _ = self.member.call_admit_named(%s, %d, List[String](), List[SchemaValue](), "
-                      "%s_arrays.value(), %s_keys.value(), flags_, words_)" % (
-                          op_word(dm), dm["query"] if dm.get("query") is not None else -1, arg, arg)]
+                      "            self.member.construct_block(%s_arrays.value().copy(), %s_keys.value(), False)" % (
+                          arg, arg)]
             continue
         mojo_type, helper = param_type(p)
         if mojo_type is None:
@@ -326,20 +331,23 @@ def data_args(m, weighted, labels=False):
     tail = []
     if "y" in names:
         y = names["y"]
+        # adapters3 (NOT_IN_CORE row 4): y goes AS HELD with MEMBER_CLASSES_GIVEN, routed by the core
+        # (Member._route_y: labels encoded, targets cast); only the class-codes overload keeps its count
         if y["class_codes"] and labels == TEXT:
             args.append("y: List[String]")
             y_view = "y"
-            classes = "MEMBER_CLASSES_LABELS"
+            classes = "MEMBER_CLASSES_GIVEN"
         elif y["class_codes"] and labels:
             args.append("y: List[Float64]")
             y_view = 'labels_matrix(y, rows, "y")'
-            classes = "MEMBER_CLASSES_LABELS"
+            classes = "MEMBER_CLASSES_GIVEN"
         elif y["class_codes"]:
             args.append("y: List[Int32]")
             y_view = 'i32_matrix(y, rows, "y")'
         else:
             args.append("y: List[Float32]")
             y_view = 'f32_matrix(y, rows, targets, "y")' if y["shape"].endswith(",t]") else 'f32_matrix(y, rows, 1, "y")'
+            classes = "MEMBER_CLASSES_GIVEN"
             if y["shape"].endswith(",t]"):
                 tail.append("targets: Int = 1")
     args += ["rows: Int", "cols: Int"]
@@ -845,7 +853,7 @@ def admit_method_text(m):
     with word outputs (tensor ids, ints), those words beside it."""
     name = MOJO_PROTOCOL.get(m.get("protocol"), mojo_field(offer.public_name(m)))
     if offer.hidden(m):
-        name = "_" + name  # lane adapt2 (nn2b2 W2): the adapter's own call (Member.bind_held), private by name
+        name = "_" + name  # lane adapt2 (nn2b2 W2): the core's construction step (Member.construct_block), private by name
     taken = {"keys", "values", "arrays_", "words_", "flags_", "result_", "states_"}
     args, body = [], ["        var keys = List[String]()", "        var values = List[SchemaValue]()",
                       "        var arrays_ = List[MemberMatrix]()"]
@@ -1632,12 +1640,12 @@ def render(manifest, conformance, function_conformance=None):
                 '        """scikit-learn\'s clone: a new unfitted %s of the same parameters."""' % e["name"],
                 "        return Self(wrapped=self.member.clone())"]
         if any(i["name"] == "y" and i.get("labels") for m in e["offered_methods"] for i in m["inputs"]):
-            # TEXT labels (lane A2-R): the classes_ of a fit on text labels, read once after that fit, in the core's
-            # order (Python's sort of str: by code point)
-            out += ["", "    def classes_text(self) -> List[String]:",
-                    '        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by '
-                    'code point, as Python sorts str."""',
-                    "        return self.member.classes_text.copy()"]
+            # TEXT labels (lane A2-R): the classes_ of a fit on text labels, in the core's order (Python's sort of str:
+            # by code point). adapters3 (rows 5, 7): read from the core's classes_ when asked (its TEXT bytes split at
+            # the NULs), no copy kept in the Member
+            out += ["", "    def classes_text(self) raises -> List[String]:",
+                    '        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""',
+                    '        return text_values(self.member.attribute("classes_"))']
         # ABI 7 (lane CAPI-DEVICES): the identity digest, and the columns and modes the family has kernels for
         out += ["", "    def digest(self) raises -> String:",
                 '        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the '
@@ -1690,9 +1698,10 @@ def render(manifest, conformance, function_conformance=None):
              ")",
              "from core.member_schema_types import SchemaValue, SCHEMA_OP_NAMES",
              "from core.member_used import member_used_mode_name, member_used_vendor_name",
-             "from core.member_labels import MEMBER_CLASSES_LABELS",
+             "from core.member_labels import MEMBER_CLASSES_LABELS, MEMBER_CLASSES_GIVEN",
              "from mojo_api.member import (",
              "    Member, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,",
+             "    text_values,",
              "    apply_int32, apply_float64, query_float32, query_float64, query_int32,",
              "    named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text,",
              "    named_numbers, named_array, named_dict, named_integers, named_texts, NamedOutputs,",

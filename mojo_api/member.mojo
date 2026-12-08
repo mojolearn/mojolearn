@@ -26,10 +26,10 @@ admission, refusal texts and fixes every other adapter gets:
   shape       core/member_host_surface.mojo `member_host_shape`
   sizing      core/member_host_door.mojo `member_host_outputs_sized` (`Member.outputs`: THE TWO-CALL PROTOCOL of ABI 9
               amended: a query method by its schema rule, a fit output asked of the unfitted state; no width guessed here)
-  labels      THE LABELS RULE (ABI 9 amended): no adapter encodes labels. Numeric labels go as float64 with
-              MEMBER_CLASSES_LABELS; TEXT labels (`fit_text`, `score_text`) packed once into one buffer of NUL-ended
-              UTF-8 values (`text_labels`), classes_ read once after the fit (`classes_text`), predict's class index
-              mapped through it (`predict_text`).
+  labels      THE LABELS RULE (ABI 9 amended; adapters3, NOT_IN_CORE rows 4, 5, 7): no adapter encodes or maps labels.
+              y goes as held with MEMBER_CLASSES_GIVEN, routed by the core (`_route_y`, member_present_y_role); TEXT
+              labels (`fit_text`, `score_text`) packed once into one buffer of NUL-ended UTF-8 values (`text_labels`);
+              `predict_text` answers the labels the core writes into a RESULT field (member_present_output's call form).
   ABI 10      (lane A3-R) the C API's new entries on the same core functions: `Member.load` / `format` (model files,
               core/archive_member_entry.mojo), `clone` (`member_host_clone`), `fit_outputs` (a fit output sized from
               THIS input, the C API's MOJOLEARN_SIZE_FIT_OUTPUT), `attribute_shape` / `attribute_items` /
@@ -101,7 +101,7 @@ from core.member_digest import member_digest_hex, member_training_digest_hex
 from core.member_used import member_used
 from core.archive_member_entry import archive_model_save, archive_model_load, archive_model_format
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
-from core.member_labels import MEMBER_CLASSES_LABELS, MEMBER_LABELS_TEXT
+from core.member_labels import MEMBER_CLASSES_LABELS, MEMBER_LABELS_TEXT, MEMBER_CLASSES_GIVEN
 from core.member_host_surface import member_host_shape
 from core.member_schema import schema_find
 from core.member_schema_table import schema_estimator
@@ -121,6 +121,12 @@ from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.device_route import DEVICE_INSTALL
 # ABI 14 (lane adapters2): the presented form of an attribute (NOT_IN_CORE rows 8, 9)
 from core.member_present import member_present_attribute, PRESENT_NONE
+# adapters3 (item 4, NOT_IN_CORE rows 4, 5, 7 in the in-process API): y's role routed by the core (MEMBER_CLASSES_GIVEN),
+# the presented form of an output (its call form: TEXT labels answered in a RESULT field), the one-call construction
+from core.member_present import member_present_y_role
+from core.member_present_entry import member_present_output, PRESENT_CALL_RESULT
+from core.member_schema_types import SchemaEstimator
+from core.member_construct_steps import member_construct_steps
 
 comptime _ARGS = "ValueError: mojolearn Mojo API: "
 
@@ -532,12 +538,11 @@ struct Member(Movable):
     var plan: MemberPlan
     var state: Int
     var record: MemberSchemaRecord
-    # the classes_ of the last fit on TEXT labels, read ONCE after that fit (`fit_text`), in the core's order; empty
-    # after any other fit. `predict_text` maps each predicted class index through it (an index lookup).
-    var classes_text: List[String]
+    # (adapters3, NOT_IN_CORE rows 5, 7: `classes_text`, the classes_ read after a fit on TEXT labels and the index map
+    # of predict_text, is deleted: the core answers the labels themselves in a RESULT field)
     # lane adapt2 (nn2b2 W1, offer.held_arrays): the arrays the construction keeps (an optimizer's params: the caller's
     # float32 buffers, viewed; the core writes them in place at every step), passed as every "held" array of a later
-    # call (`bind_held`, `held`)
+    # call (`construct_block`, `held`)
     var held: List[MemberMatrix]
 
     def __init__(out self, estimator: String, var keys: List[String], var values: List[SchemaValue]) raises:
@@ -569,7 +574,6 @@ struct Member(Movable):
         self.state = made.state
         self.record = MemberSchemaRecord()
         swap(self.record, made.record)  # AGENTS.md part 6: never a nested field moved out with ^
-        self.classes_text = List[String]()
         self.held = List[MemberMatrix]()
 
     def __init__(out self, family: Int, params: List[Float64]) raises:
@@ -598,7 +602,6 @@ struct Member(Movable):
         self.plan = plan^
         self.state = state
         self.record = record^
-        self.classes_text = List[String]()
         self.held = List[MemberMatrix]()
 
     def __init__(out self, var made: MemberNamed):
@@ -608,7 +611,6 @@ struct Member(Movable):
         self.state = made.state
         self.record = MemberSchemaRecord()
         swap(self.record, made.record)  # AGENTS.md part 6: never a nested field moved out with ^
-        self.classes_text = List[String]()
         self.held = List[MemberMatrix]()
 
     @staticmethod
@@ -618,21 +620,9 @@ struct Member(Movable):
         `archive_model_load`: the reader's refusals in its words). Its class is `estimator()`."""
         var made = archive_model_load(Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0, len(bytes), DEVICE_INSTALL)
         _ = len(bytes)  # read by the load above: alive past it (AGENTS.md part 6)
-        var member = Member(made^)
-        # text labels: classes_ read once, as after a fit on them (only an estimator that has classes_, and only when
-        # the file's classes are TEXT: numeric labels are predicted by the core itself)
-        if member.record.named():
-            ref e = schema_estimator_ref(member.record.index)[]
-            var which = schema_attribute_find(e, "classes_")
-            if which >= 0:
-                var text = False
-                try:
-                    text = schema_attribute_read(member.plan, member.record, member.state, e, which).text
-                except:
-                    pass  # no classes_ in this file (AttributeError, as Python's loaded model): nothing to map
-                if text:
-                    member.classes_text = text_values(member.attribute("classes_"))
-        return member^
+        # (adapters3, rows 5, 7: a loaded fit on TEXT labels predicts its labels themselves through `predict_text`; no
+        # classes_ read here)
+        return Member(made^)
 
     @staticmethod
     def format(bytes: List[UInt8]) raises -> String:
@@ -709,11 +699,11 @@ struct Member(Movable):
         fit changed (its labels, fitted shape, call-stage refusal) is kept in this value's record."""
         if not self.record.named() and len(fit_keys) > 0:
             raise mojo_api_error("fit keywords need a state made by name")
-        self.classes_text = List[String]()  # a new fit: the text classes of an earlier one are gone (`fit_text`)
         # ABI 14 (lane wire5-gen; core-params W5, row 16): a set_params waiting for the next fit takes the state's place
         # first (one compare when none waits); the call then runs on the state it leaves
         member_host_apply_pending(self.plan, self.state, self.record, False)
         call.state = self.state
+        self._route_y(call, MEMBER_OP_FIT)  # (adapters3, row 4: y as given, routed by the core)
         # kept on both paths: a fit that raises after the member's own FIT has refitted it (lane AUDIT-STATE)
         var kept = MemberFitKept()
         try:
@@ -725,36 +715,51 @@ struct Member(Movable):
 
     def fit_text(mut self, x: MemberMatrix, y: List[String], weights: MemberMatrix, fit_keys: List[String],
                  fit_values: List[SchemaValue]) raises:
-        """`fit` of a classifier on TEXT labels (ABI 9 amended, THE LABELS RULE): `y` packed once (`text_labels`),
-        classes MEMBER_CLASSES_LABELS: the core encodes them (Python's str encoder: sorted by code point), keeps
-        classes_ and predicts the class index; classes_ is read ONCE here into `classes_text`."""
+        """`fit` on TEXT labels (ABI 9 amended, THE LABELS RULE): `y` packed once (`text_labels`) and handed AS GIVEN
+        (adapters3, row 4: MEMBER_CLASSES_GIVEN, the core routes it by the fit method's schema: a classifier's labels
+        encoded, Python's str encoder, sorted by code point). (Deleted: the classes_ read into `classes_text`.)"""
         var packed = text_labels(y)
         var call = MemberCall(self.plan.route, self.state)
         call.x = x
         call.y = text_matrix(packed, len(y))
         call.weights = weights
-        call.classes = MEMBER_CLASSES_LABELS
+        call.classes = MEMBER_CLASSES_GIVEN
         self._fit(call, fit_keys, fit_values)
         _ = len(packed)  # read through call.y above: alive past the fit (AGENTS.md part 6)
-        # only an estimator that HAS classes_ (a classifier): HighlyVariableGenes' text batches are labels too but it
-        # keeps no classes_, and asking for one would refuse its fit after it ran (lane AUDIT-A2-R)
-        if self.record.named():
-            ref e = schema_estimator_ref(self.record.index)[]
-            if schema_attribute_find(e, "classes_") >= 0:
-                self.classes_text = text_values(self.attribute("classes_"))
 
     def predict_text(mut self, operation: Int, x: MemberMatrix) raises -> List[String]:
-        """PREDICT of a fit on TEXT labels: the core writes each row's class INDEX (int32), mapped here through
-        `classes_text` (read once after the fit): the one per-row loop of this adapter, an index lookup."""
-        if len(self.classes_text) == 0:
-            raise mojo_api_error("predict_text needs a fit on text labels (fit with a List[String] y)")
-        var rows = x.rows
-        var index = List[Int32](length=rows, fill=-1)
-        _ = self.apply(operation, x, out_matrix(index, rows, 1, MEMBER_I32))
-        var out = List[String](capacity=rows)
-        for i in range(rows):  # the label map: one index lookup a row (no search, no encoding)
-            out.append(self.classes_text[Int(index[i])].copy())
-        return out^
+        """PREDICT (or a label transformer's inverse_transform) of a fit on TEXT labels: the labels themselves, as the
+        core presents the output (adapters3, rows 5, 7: `member_present_output`'s call form RESULT; the core writes
+        them into a TEXT field of the call's RESULT, `member_host_call`). No index map here."""
+        var form = member_present_output(self.plan, self.record, self.state, operation, -1, False, x.steps, x.rows,
+                                         x.cols, 0, -1)
+        if form[7] != PRESENT_CALL_RESULT:
+            raise mojo_api_error("predict_text answers the labels of a fit on text labels (fit with a List[String] y); "
+                + "this output is numeric: read it with apply")
+        var answer = self.call_named(operation, -1, x, MemberMatrix(), MemberMatrix(), List[String](),
+                                     List[SchemaValue](), MemberMatrix(), MemberMatrix())
+        for k in range(len(answer.fields)):  # small-loop(the result's fields: one)
+            if answer.fields[k].dtype == RESULT_DTYPE_TEXT:
+                return text_values(answer.fields[k].data)
+        raise mojo_api_error("the core answered no labels field for this call")
+
+    def _route_y(self, mut call: MemberCall, operation: Int) raises:
+        """adapters3 (NOT_IN_CORE row 4, the in-process form of the C library's rule): a y handed AS GIVEN
+        (MEMBER_CLASSES_GIVEN) becomes the classes word the fit path reads, by the fit method's schema inputs
+        (core/member_present.mojo `member_present_y_role`: labels encoded by the core, targets cast, a y taken as given
+        kept, the codes-only refusal in its words). Any other word is left as given. Once per fit; one compare when
+        not given."""
+        if call.classes != MEMBER_CLASSES_GIVEN:
+            return
+        var classes = call.classes
+        if self.record.named():
+            member_present_y_role(schema_estimator_ref(self.record.index)[], True, operation, call.fit_output,
+                                  self.record.y_raw, call.y.supplied(), classes)
+        else:
+            var blank = SchemaEstimator(String(""), self.plan.family, 0, 0)
+            member_present_y_role(blank, False, operation, call.fit_output, self.record.y_raw, call.y.supplied(),
+                                  classes)
+        call.classes = classes
 
     def score_text(mut self, operation: Int, x: MemberMatrix, y: List[String], weights: MemberMatrix) raises -> Float64:
         """SCORE of a fit on TEXT labels with its y as TEXT (packed once; a label the fit did not see is a miss)."""
@@ -814,6 +819,7 @@ struct Member(Movable):
             # ABI 14 (core-params W5): a waiting set_params is refused before a partial_fit, in the core's words
             member_host_apply_pending(self.plan, self.state, self.record, True)
             call.state = self.state
+            self._route_y(call, MEMBER_OP_PARTIAL_FIT)  # (adapters3, row 4)
             var kept = MemberFitKept()  # kept on both paths, as `_fit` (lane AUDIT-STATE)
             try:
                 member_host_partial_fit(self.plan, self.record, call, List[String](), List[SchemaValue](), kept)
@@ -822,6 +828,8 @@ struct Member(Movable):
                 raise error^
             self.record.keep_fit(kept)
         else:
+            if call.classes == MEMBER_CLASSES_GIVEN:
+                call.classes = 0  # (adapters3: a non-fit call reads y as the core's door reads it; no role word)
             member_host_apply(self.plan, self.record, operation, call)
 
     def score(mut self, operation: Int, x: MemberMatrix, y: MemberMatrix) raises -> Float64:
@@ -1061,7 +1069,7 @@ struct Member(Movable):
         by name, the core's one body (core/member_host_params.mojo `member_host_set_params`): the values replace or join
         the state's own, the state is made again from them, a fitted state keeps its fit (carried) or is refused in
         words and left as it was; this Member keeps owning the (new) state."""
-        member_host_set_params(self.plan, self.state, self.record, keys, values)  # classes_text stays: the fit carried
+        member_host_set_params(self.plan, self.state, self.record, keys, values)  # (the fit carried, labels included)
 
     @staticmethod
     def model_format(estimator: String) raises -> String:
@@ -1211,16 +1219,36 @@ struct Member(Movable):
 
     # ---- lane adapt2 (2026-12-07): the second wave's forms (tools/ops/adapter_templates/offer.py names each) ----------
 
-    def bind_held(mut self, operation: Int, query: Int, var arrays: List[MemberMatrix]) raises:
-        """nn2b2 W1 (offer.held_arrays): keeps `arrays` (the caller's float32 buffers, viewed: they outlive this
-        value) and hands them once to the hidden delivering method (`operation`, `query`), its other values None."""
-        self.held = arrays^
-        var words = List[Int64]()
-        var made = List[Int]()
-        var flags = List[Bool]()
-        var views = self.held.copy()  # (the views, not the data: `self` is mutated by the call)
-        _ = self._admit(operation, query, List[String](), List[SchemaValue](), views, List[String](), flags, words,
-                        made)
+    def construct_block(mut self, var arrays: List[MemberMatrix], array_keys: List[String], keep: Bool) raises:
+        """adapters3 (NOT_IN_CORE row 28, the in-process one-call construction): the construction's ARRAY BLOCK handed
+        to every method the schema delivers it to, by the C library's rule and order (core/member_construct_steps.mojo
+        `member_construct_steps`, as mojolearn_estimator_new_with_block: an optimizer's params -> its bind method, a
+        dict param's delivering method, construct_with's weights), each through the admit call with the block
+        (`array_keys` the caller's names; empty: the declared order). `keep`: the arrays are the model's held arrays
+        (passed as every later "held" array). (Replaces the generated code's own choice of the delivering method.)
+        Once per construction."""
+        if not self.record.named():
+            raise mojo_api_error("a construction's arrays are delivered by the schema: this state was not made by name")
+        if keep:
+            self.held = arrays.copy()
+        var steps = member_construct_steps(self.record.index, self.record.index, len(arrays) > 0)
+        var ops = List[Int]()
+        var queries = List[Int]()
+        ref e = schema_estimator_ref(self.record.index)[]
+        for k in range(len(steps)):  # driver-loop: over the methods the block goes to (one or two)
+            ref m = e.methods[steps[k]]
+            ops.append(m.op)
+            queries.append(m.query)
+        for k in range(len(ops)):  # driver-loop: over the methods the block goes to (one or two)
+            var words = List[Int64]()
+            var made = List[Int]()
+            var flags = List[Bool]()
+            _ = self._admit(ops[k], queries[k], List[String](), List[SchemaValue](), arrays, array_keys, flags, words,
+                            made)
+        _ = len(arrays)  # (the caller's views, read by the calls above)
+
+    # (adapters3, row 28: `bind_held`, the generated code's own bind call, deleted: `construct_block` delivers the kept
+    # arrays by the core's construction steps)
 
     def call_admit_states(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
                           arrays: List[MemberMatrix], word_outputs: List[Bool], mut words: List[Int64],
@@ -1313,12 +1341,18 @@ struct Member(Movable):
         if not self.record.returns_result(MEMBER_OP_FIT, fit_output):
             raise mojo_api_error(self.record.name + " has no fit method with fit_output " + String(fit_output)
                 + " whose outputs are a RESULT (any other fit is fit / fit_output)")
-        self.classes_text = List[String]()
         var call = MemberCall(self.plan.route, self.state)
         call.x = x
         call.y = y
         call.weights = weights
         call.fit_output = fit_output
+        if y.supplied():
+            call.classes = MEMBER_CLASSES_GIVEN  # (adapters3, row 4: y as given, routed by the core)
+        # (adapters3, the pending set_params hook, as `_fit`: a replacement waiting for the next fit takes the state's
+        # place first; one compare when none waits)
+        member_host_apply_pending(self.plan, self.state, self.record, False)
+        call.state = self.state
+        self._route_y(call, MEMBER_OP_FIT)
         var kept = MemberFitKept()
         var fields = List[ResultArray]()
         try:
@@ -1332,14 +1366,20 @@ struct Member(Movable):
     def partial_fit(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int,
                     keys: List[String], values: List[SchemaValue]) raises:
         """PARTIAL_FIT with the partial_fit method's KEYWORDS (ABI 10: a classifier's labels travel as the keyword
-        `classes`, `named_array` / `named_integers` / `named_texts`, on the first call; `classes` MEMBER_CLASSES_LABELS
-        with labels in y), one more batch over this state (core/member_host_door.mojo `member_host_partial_fit`). A
-        text-labelled partial fit reads classes_ once after the call, as `fit_text`."""
+        `classes`, `named_array` / `named_integers` / `named_texts`, on the first call; `classes`
+        MEMBER_CLASSES_GIVEN with y as held, routed by the core: adapters3, row 4), one more batch over this state
+        (core/member_host_door.mojo `member_host_partial_fit`). (Deleted: the classes_ read after a text-labelled step:
+        `predict_text` answers the core's labels.)"""
         var call = MemberCall(self.plan.route, self.state)
         call.x = x
         call.y = y
         call.weights = weights
         call.classes = classes
+        # (adapters3, the pending set_params hook, as `update`: a waiting set_params is refused before a partial_fit,
+        # in the core's words; one compare when none waits)
+        member_host_apply_pending(self.plan, self.state, self.record, True)
+        call.state = self.state
+        self._route_y(call, MEMBER_OP_PARTIAL_FIT)
         var kept = MemberFitKept()
         try:
             member_host_partial_fit(self.plan, self.record, call, keys, values, kept)
@@ -1347,10 +1387,6 @@ struct Member(Movable):
             self.record.keep_fit(kept)
             raise error^
         self.record.keep_fit(kept)
-        if y.dtype == MEMBER_LABELS_TEXT and self.record.named():
-            ref e = schema_estimator_ref(self.record.index)[]
-            if schema_attribute_find(e, "classes_") >= 0:
-                self.classes_text = text_values(self.attribute("classes_"))
 
     def _schema(self, name: String) raises -> SchemaEstimatorPtr:
         """The schema estimator of this state made by name, refused in words otherwise; `name` an attribute it has
