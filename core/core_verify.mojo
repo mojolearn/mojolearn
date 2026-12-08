@@ -141,23 +141,28 @@ comptime _WORDS = "mojolearn core verify: "
 
 struct VerifyOutcome(Copyable, Movable, Defaultable):
     """One lane's outcome: VERIFY_OUTCOME_*, the digest it got ("" none), the digest expected ("" none) and the
-    refusal's or the note's text ("" none)."""
+    refusal's or the note's text ("" none). `ns` (lane fixtures-fast round 2): the lane's wall time in nanoseconds,
+    one clock read before and one after `_outcome_of` (the run, its digest and its comparison; a pool lane's state
+    construction before it is not counted); 0 when it did not run. Never digested, never compared."""
     var outcome: Int
     var digest: String
     var expected: String
     var text: String
+    var ns: Int
 
     def __init__(out self):
         self.outcome = VERIFY_OUTCOME_REFUSED
         self.digest = String("")
         self.expected = String("")
         self.text = String("RuntimeError: " + _WORDS + "the lane did not run")
+        self.ns = 0
 
     def __init__(out self, outcome: Int, var digest: String, var expected: String, var text: String):
         self.outcome = outcome
         self.digest = digest^
         self.expected = expected^
         self.text = text^
+        self.ns = 0
 
 
 # ---- the lane list (the generated table's names; no lane is built to answer them)
@@ -1925,6 +1930,15 @@ def _lane_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> String:
 
 
 def _outcome_of(lane: VerifyLane, tamper: Bool, made: Int) -> VerifyOutcome:
+    """`_outcome_run` with its wall time (lane fixtures-fast round 2: VerifyOutcome.ns, two clock reads a lane, the
+    form of the peer wait's `perf_counter_ns` below). Never raises."""
+    var start = perf_counter_ns()
+    var got = _outcome_run(lane, tamper, made)
+    got.ns = Int(perf_counter_ns() - start)
+    return got^
+
+
+def _outcome_run(lane: VerifyLane, tamper: Bool, made: Int) -> VerifyOutcome:
     """Lane `lane` run on this column and compared (module note); never raises: a refusal is the REFUSED outcome with
     its words. `made`: an estimator lane's unfitted state the pool made (its first digest takes it over), 0 none; it
     is freed on every path."""
@@ -2159,12 +2173,15 @@ def _same_as_pass(selected: List[Int], sames: List[String], mut out: List[Verify
                 theirs = ran.digest.copy()
             except:
                 pass
+        var ns = out[i].ns  # lane fixtures-fast round 2: the lane's own time stays with its row
         if theirs.byte_length() == 0:
             out[i] = VerifyOutcome(VERIFY_OUTCOME_REFUSED, out[i].digest.copy(), out[i].expected.copy(),
                 String("RuntimeError: " + _WORDS + "lane '" + other + "', whose digest this lane must equal, gave none"))
+            out[i].ns = ns
         elif theirs != out[i].digest:
             out[i] = VerifyOutcome(VERIFY_OUTCOME_DIFFERS, out[i].digest.copy(), out[i].expected.copy(),
                 String("its digest differs from lane '" + other + "''s in this run (" + theirs + "); they must be equal"))
+            out[i].ns = ns
 
 
 def verify_outcomes_selected(selected: List[Int], flags: Int, repeats: Int, bump: Int = 1) raises -> List[VerifyOutcome]:
@@ -2197,7 +2214,9 @@ def verify_outcomes_selected(selected: List[Int], flags: Int, repeats: Int, bump
                     said += again[i].digest
                 else:
                     said += String("no digest (") + again[i].text + ")"
+                var ns = out[i].ns  # lane fixtures-fast round 2: the first run's time stays with its row
                 out[i] = VerifyOutcome(VERIFY_OUTCOME_UNSTABLE, out[i].digest.copy(), out[i].expected.copy(), said^)
+                out[i].ns = ns
     return out^
 
 
@@ -2287,7 +2306,8 @@ def verify_run_report(which: Int, flags: Int) raises -> Int:
       outcome   int64  VERIFY_OUTCOME_*
       digest    TEXT   the digest the lane got ("" none)
       expected  TEXT   the recorded reference ("" OWED; under a tamper with no reference, this run's untampered one)
-      text      TEXT   the refusal's or the note's words ("" none)"""
+      text      TEXT   the refusal's or the note's words ("" none)
+      ns        int64  the lane's wall time in nanoseconds (lane fixtures-fast round 2; 0: it did not run)"""
     var outcomes = verify_outcomes(which, flags)
     var ran = List[Int]()
     if which != VERIFY_ALL:
@@ -2312,6 +2332,7 @@ def verify_report_of(ran: List[Int], outcomes: List[VerifyOutcome]) raises -> In
     var digests = List[String]()
     var expected = List[String]()
     var texts = List[String]()
+    var times = List[Int]()
     var names = _NAMES_SLOT.get_or_create_ptr()[].names.copy()
     for k in range(len(outcomes)):  # small-loop(the report's rows: one a lane)
         var lane = ran[k] if k < len(ran) else -1
@@ -2321,6 +2342,7 @@ def verify_report_of(ran: List[Int], outcomes: List[VerifyOutcome]) raises -> In
         digests.append(outcomes[k].digest.copy())
         expected.append(outcomes[k].expected.copy())
         texts.append(outcomes[k].text.copy())
+        times.append(outcomes[k].ns)
     var fields = List[ResultArray]()
     fields.append(_text_field(String("lane"), lanes))
     fields.append(_int_field(String("kind"), kinds))
@@ -2328,6 +2350,9 @@ def verify_report_of(ran: List[Int], outcomes: List[VerifyOutcome]) raises -> In
     fields.append(_text_field(String("digest"), digests))
     fields.append(_text_field(String("expected"), expected))
     fields.append(_text_field(String("text"), texts))
+    # lane fixtures-fast round 2: each lane's wall time (VerifyOutcome.ns); a reader by name sees the six fields above
+    # unchanged, and the report's digest is never a reference (core/verify_references.json holds lane digests only)
+    fields.append(_int_field(String("ns"), times))
     return result_mint(-1, fields^)
 
 

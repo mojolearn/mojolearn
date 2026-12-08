@@ -2129,7 +2129,7 @@
               {
                 "param": "num_steps",
                 "kind": "int",
-                "value": 5
+                "value": 2
               }
             ],
             "refs": [
@@ -22462,7 +22462,13 @@
     {
       "name": "MeanShift",
       "fixture": "shared",
-      "construct": [],
+      "construct": [
+        {
+          "param": "max_iter",
+          "kind": "int",
+          "value": 64
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -23418,7 +23424,13 @@
     {
       "name": "MDS",
       "fixture": "shared",
-      "construct": [],
+      "construct": [
+        {
+          "param": "max_iter",
+          "kind": "int",
+          "value": 64
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -23808,7 +23820,13 @@
     {
       "name": "LassoLars",
       "fixture": "shared",
-      "construct": [],
+      "construct": [
+        {
+          "param": "max_iter",
+          "kind": "int",
+          "value": 16
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",

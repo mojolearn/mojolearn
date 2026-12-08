@@ -1263,7 +1263,7 @@ inline std::vector<Case> cases() {
                        true, ColumnCase{"device", "construct", "gpu", "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"}, ColumnCase{"device", "construct", "cpu", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"},
                        true, ColumnCase{"numeric_mode", "fit", "identical", "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"}, FitForm::xy, false, false,
                        mojolearn::Keywords{}});
-    out.push_back(Case{"MeanShift", &fixtures[0], mojolearn::Keywords{},
+    out.push_back(Case{"MeanShift", &fixtures[0], mojolearn::Keywords{{"max_iter", mojolearn::Value(std::int64_t(64LL))}},
                        true, "numeric_mode", mojolearn::Value(true), "fit", "ValueError: numeric_mode must be fast, identical or None",
                        "TypeError: MeanShift.fit() got an unexpected keyword argument 'bogus'", false, 0LL, true, FitY::none,
                        Served::absent, Served::absent,
@@ -1424,7 +1424,7 @@ inline std::vector<Case> cases() {
                        true, ColumnCase{"device", "fit_xy", "gpu", "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"}, ColumnCase{"device", "fit_xy", "cpu", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"},
                        true, ColumnCase{"numeric_mode", "fit_xy", "identical", "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"}, FitForm::xy, false, false,
                        mojolearn::Keywords{}});
-    out.push_back(Case{"MDS", &fixtures[0], mojolearn::Keywords{},
+    out.push_back(Case{"MDS", &fixtures[0], mojolearn::Keywords{{"max_iter", mojolearn::Value(std::int64_t(64LL))}},
                        true, "numeric_mode", mojolearn::Value(true), "fit_xy", "ValueError: numeric_mode must be fast, identical or None",
                        "TypeError: MDS.fit() got an unexpected keyword argument 'bogus'", false, 0LL, true, FitY::none,
                        Served::absent, Served::absent,
@@ -1494,7 +1494,7 @@ inline std::vector<Case> cases() {
                        true, ColumnCase{"device", "construct", "gpu", "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"}, ColumnCase{"device", "construct", "cpu", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"},
                        true, ColumnCase{"numeric_mode", "fit", "identical", "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"}, FitForm::xy, false, false,
                        mojolearn::Keywords{}});
-    out.push_back(Case{"LassoLars", &fixtures[0], mojolearn::Keywords{},
+    out.push_back(Case{"LassoLars", &fixtures[0], mojolearn::Keywords{{"max_iter", mojolearn::Value(std::int64_t(16LL))}},
                        true, "numeric_mode", mojolearn::Value(true), "fit", "ValueError: numeric_mode must be fast, identical or None",
                        "TypeError: LassoLars.fit() got an unexpected keyword argument 'bogus'", false, 0LL, true, FitY::targets,
                        Served::served, Served::served,

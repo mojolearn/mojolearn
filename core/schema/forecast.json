@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "ARIMA",
+      "cost_allow": "maxiter 1000 is the ceiling of the L-BFGS likelihood fit, which stops on its own gradient tolerance (no tol parameter is exposed, so the cost tool cannot see the stop rule); the per-lane time of the verify report confirms it",
       "fixture": "series",
       "kind": 0,
       "role": "forecaster",

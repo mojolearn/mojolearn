@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "DARTRegressor",
+      "cost_allow": "100 default rounds kept: xtrees/checks/sabotage/coverage_xtrees_dart_drop_count.patch needs tree 0 dropped in some round (5% a round at skip_drop 0.5): ~99% over 100 rounds, ~80% over 32; fewer rounds need a seed checked on a run",
       "kind": 1,
       "role": "regressor",
       "python": "bindings/mojolearn/_trees_dart.py",
@@ -53,6 +54,7 @@
     },
     {
       "name": "DARTClassifier",
+      "cost_allow": "100 default rounds kept, as DARTRegressor: the drop-count arm needs tree 0 dropped in some round",
       "kind": 0,
       "role": "classifier",
       "python": "bindings/mojolearn/_trees_dart.py",

@@ -356,6 +356,7 @@
     },
     {
       "name": "ProphetForecaster",
+      "cost_allow": "max_iter 2000 is the ceiling of the L-BFGS MAP fit, which stops on its own tolerance (none exposed); the per-lane time of the verify report confirms it",
       "kind": 8,
       "role": "forecaster",
       "fixture": "series_times",

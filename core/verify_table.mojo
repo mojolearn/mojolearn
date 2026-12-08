@@ -368,7 +368,7 @@ def _lane_10() raises -> VerifyLane:
     lane.makes.append(make_0^)
     var make_1 = VerifyMake(String("HMC"))
     make_1.keys.append(String("num_steps"))
-    make_1.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    make_1.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
     make_1.refs.append(VerifyRef(String("model"), False, _ints([0]), List[String]()))
     lane.makes.append(make_1^)
     lane.estimator = String("MCMC")
@@ -5005,6 +5005,8 @@ def _lane_338() raises -> VerifyLane:
     var lane = VerifyLane(String("MeanShift"), VERIFY_KIND_ESTIMATOR, String("ce57e87c08b1bb55ba2a8b901837ef15786582ee186517954b38ae92dc0e1900"), False)
     lane.fixture = 0
     lane.fit_form = 0
+    lane.keys.append(String("max_iter"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
     return lane^
 
 
@@ -5182,6 +5184,8 @@ def _lane_361() raises -> VerifyLane:
     var lane = VerifyLane(String("MDS"), VERIFY_KIND_ESTIMATOR, String("8b9295a1e2f7d5bda9df8ea3063e8cd1400352bf6511a96dd7e4741fdb12960b"), False)
     lane.fixture = 0
     lane.fit_form = 0
+    lane.keys.append(String("max_iter"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
     return lane^
 
 
@@ -5252,6 +5256,8 @@ def _lane_371() raises -> VerifyLane:
     var lane = VerifyLane(String("LassoLars"), VERIFY_KIND_ESTIMATOR, String("30e3c46f2f60532a7fd1829e8185f5771aac3a5e47da7936065d605d8a2bad6f"), False)
     lane.fixture = 0
     lane.fit_form = 0
+    lane.keys.append(String("max_iter"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
     return lane^
 
 
