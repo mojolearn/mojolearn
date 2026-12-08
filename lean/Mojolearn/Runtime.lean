@@ -432,10 +432,12 @@ opaque function (slot : UInt32) (path : @& String) (arrays : @& Array (String ×
     (values : @& Kwargs) : IO Value
 
 /-- A function whose output `byKey` is ONE RESULT FIELD PER KEY (adapters4, genfix4 G4-1: read_h5ad's `elements`):
-that output is a `Value.fields` of every RESULT field no other output names, each by its key in its own dtype. -/
-@[extern "ml_lean_function_by_key"]
-opaque functionByKey (slot : UInt32) (path : @& String) (arrays : @& Array (String × Option NDArray))
-    (values : @& Kwargs) (byKey : @& String) : IO Value
+that output is a `Value.fields` of every RESULT field no other output names, each by its key in its own dtype ("": none);
+`follows` the (output, input) pairs of an output allocated in its input's dtype when that is float64 (wire6 W6-6:
+linalg.matmul's product). -/
+@[extern "ml_lean_function_shaped"]
+opaque functionShaped (slot : UInt32) (path : @& String) (arrays : @& Array (String × Option NDArray))
+    (values : @& Kwargs) (byKey : @& String) (follows : @& Array (String × String)) : IO Value
 
 /-- A function whose arrays and structure text the adapter fills from ONE value (the digest of any value): a numeric
 array goes whole as `source`; any other value as its structure text (`paramKey`) and the arrays inside it (the list

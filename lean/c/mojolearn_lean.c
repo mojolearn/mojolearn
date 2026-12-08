@@ -2966,23 +2966,27 @@ static void ml_fslot_drop(ml_fslot *f) {
  * items under its key repeated), values by name. The outputs the core sizes before the call are allocated as Lean
  * arrays and written by the core in place; the rest come from the RESULT. One output: itself; several: Value.fields. */
 static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_obj_arg arrays, b_lean_obj_arg values,
-                                     const char *by_key);
+                                     const char *by_key, b_lean_obj_arg follows);
 
 LEAN_EXPORT lean_obj_res ml_lean_function(uint32_t slot, b_lean_obj_arg path, b_lean_obj_arg arrays,
                                           b_lean_obj_arg values, lean_obj_arg world) {
     (void)world;
-    return ml_function_body(slot, path, arrays, values, NULL);
+    return ml_function_body(slot, path, arrays, values, NULL, NULL);
 }
 
-/* adapters4 (genfix4 G4-1): a function whose output `by_key` is one RESULT field per key (Runtime.functionByKey). */
-LEAN_EXPORT lean_obj_res ml_lean_function_by_key(uint32_t slot, b_lean_obj_arg path, b_lean_obj_arg arrays,
-                                                 b_lean_obj_arg values, b_lean_obj_arg by_key, lean_obj_arg world) {
+/* adapters4 (Runtime.functionShaped): a function whose output `by_key` is one RESULT field per key (genfix4 G4-1; ""
+ * none) and whose `follows` outputs (an Array (String x String) of (output, input)) are allocated in their input's dtype
+ * when that is float64 (wire6 W6-6: matmul's product). */
+LEAN_EXPORT lean_obj_res ml_lean_function_shaped(uint32_t slot, b_lean_obj_arg path, b_lean_obj_arg arrays,
+                                                 b_lean_obj_arg values, b_lean_obj_arg by_key, b_lean_obj_arg follows,
+                                                 lean_obj_arg world) {
     (void)world;
-    return ml_function_body(slot, path, arrays, values, lean_string_cstr(by_key));
+    const char *key = lean_string_cstr(by_key);
+    return ml_function_body(slot, path, arrays, values, key[0] ? key : NULL, follows);
 }
 
 static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_obj_arg arrays, b_lean_obj_arg values,
-                                     const char *by_key) {
+                                     const char *by_key, b_lean_obj_arg follows) {
     ML_ENSURE();
     ml_scratch sc = {0};
     ml_pack pk;
@@ -3078,6 +3082,18 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
             continue;
         }
         if (by_key != NULL && f->names[k] != NULL && !strcmp(f->names[k], by_key)) continue; /* read after the call */
+        for (size_t j = 0; follows != NULL && f->names[k] != NULL && j < lean_array_size(follows); j++) {
+            /* adapters4 (wire6 W6-6): the product in a's dtype when a is float64 (a scan of the call's few arrays) */
+            lean_object *pr = lean_array_get_core(follows, j);
+            if (strcmp(lean_string_cstr(lean_ctor_get(pr, 0)), f->names[k]) != 0) continue;
+            const char *input = lean_string_cstr(lean_ctor_get(pr, 1));
+            for (size_t i = 0; i < na; i++) {
+                if (aptrs[i] != NULL && !strcmp(akeys[i], input) && (adtypes[i] & 255) == MOJOLEARN_DTYPE_F64 &&
+                    ddtypes[k] >= 0) {
+                    ddtypes[k] = MOJOLEARN_DTYPE_F64;
+                }
+            }
+        }
         int known = f->kinds[k] == MOJOLEARN_OUTPUT_KIND_ARRAY && dranks[k] >= 0 && dranks[k] <= 8 &&
                     ddtypes[k] >= 0 && ml_tag_of_code(ddtypes[k]) >= 0 && ddtypes[k] != MOJOLEARN_DTYPE_TEXT;
         for (int64_t j = 0; known && j < dranks[k]; j++) known = dshapes_w[8 * k + j] >= 0;
