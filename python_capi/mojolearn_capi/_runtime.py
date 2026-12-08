@@ -2053,6 +2053,16 @@ def _arg_form(v, form, text=None):
     raise ValueError("mojolearn_capi: no argument form %r" % (form,))
 
 
+def _structured_y(y):
+    """Lane wiring-core (parity-main G14 W9): a structured y of two fields (event, time) as n x 2 float64 rows, event
+    first (the fields' layout, as origin/main read them); any other y as given."""
+    names = getattr(getattr(y, "dtype", None), "names", None)
+    if names and len(names) == 2 and _np is not None:
+        return _np.column_stack([_np.asarray(y[names[0]], dtype=_np.float64),
+                                 _np.asarray(y[names[1]], dtype=_np.float64)])
+    return y
+
+
 def _is_vector(X):
     """Lane wiring-core (parity-main G10 W3): whether X is given as one vector (rank 1). Shape only."""
     shape = getattr(X, "shape", None)

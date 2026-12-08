@@ -737,7 +737,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # Cholesky.solve, KaplanMeierFitter)
                "x_vector_row", "x_vector_column",
                # lane wiring-core (G16 W4; manifest only): X of any rank as one column, the answer in X's shape
-               "x_any_rank"}
+               "x_any_rank",
+               # lane wiring-core (G14 W9; manifest only): a structured y (event, time) as n x 2 rows, event first
+               "y_structured"}
 #: lane parity-wiring round 2: the forms of a method's "python_answer"
 PYTHON_ANSWERS = ("self", "none", "scalar_dict", "shaped",
                   # lane wiring-core: the RESULT's fields as a dict / SimpleNamespace (G08 W4 config, get_state,
@@ -5781,7 +5783,8 @@ def manifest_method(m):
                 # lane parity-wiring round 2: Python's answer form of the call
                 "python_answer",
                 # lane wiring-core: a rows answer presented as (rows, t, o); a fit's forwarded keywords (**fit_params)
-                "python_rank3", "fit_keywords_of", "exog_rows", "x_vector_row", "x_vector_column", "x_any_rank"):
+                "python_rank3", "fit_keywords_of", "exog_rows", "x_vector_row", "x_vector_column", "x_any_rank",
+                "y_structured"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):

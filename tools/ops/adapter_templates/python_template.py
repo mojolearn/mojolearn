@@ -1334,6 +1334,10 @@ def method_lines(e, m):
             takes_y = True
         else:
             x_arg = "_x_items(%s, %r)" % (x_arg, m["x_dtype"])
+    if m.get("y_structured"):
+        # lane wiring-core (parity-main G14 W9, "y_structured"): a structured y of two fields (event, time: scikit-
+        # survival's Surv) laid out as the n x 2 float rows the schema's "y_pairs" form reads, event first
+        y_arg = "_structured_y(%s)" % y_arg
     vector_row = bool(m.get("x_vector_row")) and x_arg != "None"
     vector_column = bool(m.get("x_vector_column")) and x_arg != "None"
     if vector_row:
@@ -2263,7 +2267,7 @@ def estimators_py(plans):
             # lane wiring-core: a rows answer as (rows, t, o); a method's Python answer forms
             "                       _rank3, _answer_form, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,",
             "                       _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,",
-            "                       _SpellingOf)", "",
+            "                       _SpellingOf, _structured_y)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
