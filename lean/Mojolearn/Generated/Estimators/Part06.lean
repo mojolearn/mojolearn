@@ -343,15 +343,15 @@ def layers (m : Sequential) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1049 "layers" Option.none Option.none Option.none kwargs
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
-def fit (m : Sequential) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (lengths : Option NDArray := Option.none) (targetLengths : Option NDArray := Option.none) (graph : Option NDArray := Option.none) (graphWeight : Option NDArray := Option.none) (validationData : Array NDArray := #[]) (epochs : Arg := .unset) (batchSize : Arg := .unset) (shuffle : Arg := .unset) (seed : Arg := .unset) (resume : Arg := .unset) (restoreBestWeights : Arg := .unset) (source : Arg := .unset) (steps : Arg := .unset) (yNdim : Arg := .unset) (devices : Arg := .unset) (logicalShards : Arg := .unset) (checkpointEvery : Arg := .unset) (checkpointPath : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+def fit (m : Sequential) (validationData : Array NDArray := #[]) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (lengths : Option NDArray := Option.none) (targetLengths : Option NDArray := Option.none) (graph : Option NDArray := Option.none) (graphWeight : Option NDArray := Option.none) (epochs : Arg := .unset) (batchSize : Arg := .unset) (shuffle : Arg := .unset) (seed : Arg := .unset) (resume : Arg := .unset) (restoreBestWeights : Arg := .unset) (source : Arg := .unset) (steps : Arg := .unset) (yNdim : Arg := .unset) (devices : Arg := .unset) (logicalShards : Arg := .unset) (checkpointEvery : Arg := .unset) (checkpointPath : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1050 "fit" X y Option.none 0 #[] (Runtime.given #[("epochs", epochs), ("batch_size", batchSize), ("shuffle", shuffle), ("seed", seed), ("resume", resume), ("restore_best_weights", restoreBestWeights), ("source", source), ("steps", steps), ("y_ndim", yNdim), ("devices", devices), ("logical_shards", logicalShards), ("checkpoint_every", checkpointEvery), ("checkpoint_path", checkpointPath)] kwargs) (Runtime.blockOpt "lengths" lengths ++ Runtime.blockOpt "target_lengths" targetLengths ++ Runtime.blockOpt "graph" graph ++ Runtime.blockOpt "graph_weight" graphWeight ++ Runtime.blockMany "validation_data" validationData) #[("fit", 6)]
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
-def predict (m : Sequential) (X : NDArray) (lengths : Option NDArray := Option.none) (graph : Option NDArray := Option.none) (graphWeight : Option NDArray := Option.none) (dtype : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+def predict (m : Sequential) (X : NDArray) (lengths : Option NDArray := Option.none) (dtype : Arg := .unset) (graph : Option NDArray := Option.none) (graphWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1051 "predict" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("dtype", dtype)] kwargs) (Runtime.blockOpt "lengths" lengths ++ Runtime.blockOpt "graph" graph ++ Runtime.blockOpt "graph_weight" graphWeight) #[("predict", 0)]
 
 /-- The probability of each class (columns in the order of `classes_`) for each row of `X`. -/
-def predictProba (m : Sequential) (X : NDArray) (lengths : Option NDArray := Option.none) (graph : Option NDArray := Option.none) (graphWeight : Option NDArray := Option.none) (dtype : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+def predictProba (m : Sequential) (X : NDArray) (lengths : Option NDArray := Option.none) (dtype : Arg := .unset) (graph : Option NDArray := Option.none) (graphWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1052 "predict_proba" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("dtype", dtype)] kwargs) (Runtime.blockOpt "lengths" lengths ++ Runtime.blockOpt "graph" graph ++ Runtime.blockOpt "graph_weight" graphWeight) #[("predict_proba", 0)]
 
 /-- Python's `Sequential.train_step`: the core runs it and returns its output. -/
@@ -1812,7 +1812,7 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO DistributedProgram := d
   return ⟨← Runtime.construct "DistributedProgram" (Runtime.given p.toArgs kwargs) Option.none⟩
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
-def fit (m : DistributedProgram) (targets : Option NDArray := Option.none) (arrays : Array NDArray := #[]) (loss : Arg := .unset) (epochs : Arg := .unset) (batchSize : Arg := .unset) (shuffle : Arg := .unset) (huberDelta : Arg := .unset) (checkpointEvery : Arg := .unset) (checkpointPath : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+def fit (m : DistributedProgram) (arrays : Array NDArray := #[]) (targets : Option NDArray := Option.none) (loss : Arg := .unset) (epochs : Arg := .unset) (batchSize : Arg := .unset) (shuffle : Arg := .unset) (huberDelta : Arg := .unset) (checkpointEvery : Arg := .unset) (checkpointPath : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1329 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("loss", loss), ("epochs", epochs), ("batch_size", batchSize), ("shuffle", shuffle), ("huber_delta", huberDelta), ("checkpoint_every", checkpointEvery), ("checkpoint_path", checkpointPath)] kwargs) (Runtime.blockOpt "targets" targets ++ Runtime.blockMany "arrays" arrays) #[("loss_curve", 0)]
 
 /-- Python's `DistributedProgram.run`: the core runs it and returns its output. -/
@@ -1899,7 +1899,7 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO PartitionedProgram := d
   return ⟨← Runtime.construct "PartitionedProgram" (Runtime.given p.toArgs kwargs) Option.none⟩
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
-def fit (m : PartitionedProgram) (targets : Option NDArray := Option.none) (arrays : Array NDArray := #[]) (loss : Arg := .unset) (epochs : Arg := .unset) (batchSize : Arg := .unset) (shuffle : Arg := .unset) (huberDelta : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+def fit (m : PartitionedProgram) (arrays : Array NDArray := #[]) (targets : Option NDArray := Option.none) (loss : Arg := .unset) (epochs : Arg := .unset) (batchSize : Arg := .unset) (shuffle : Arg := .unset) (huberDelta : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1337 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("loss", loss), ("epochs", epochs), ("batch_size", batchSize), ("shuffle", shuffle), ("huber_delta", huberDelta)] kwargs) (Runtime.blockOpt "targets" targets ++ Runtime.blockMany "arrays" arrays) #[("loss_curve", 0)]
 
 /-- Python's `PartitionedProgram.run`: the core runs it and returns its output. -/

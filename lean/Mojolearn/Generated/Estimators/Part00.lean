@@ -2572,11 +2572,11 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO SplitConformalRegressor
   return ⟨← Runtime.construct "SplitConformalRegressor" (Runtime.given p.toArgs kwargs) Option.none⟩
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
-def fit (m : SplitConformalRegressor) (XTrain : Array (String × NDArray) := #[]) (yTrain : Array (String × NDArray) := #[]) (fitParamsArrays : Array (String × NDArray) := #[]) (fitParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+def fit (m : SplitConformalRegressor) (fitParamsArrays : Array (String × NDArray) := #[]) (XTrain : Array (String × NDArray) := #[]) (yTrain : Array (String × NDArray) := #[]) (fitParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 54 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("fit_params", fitParams)] kwargs) (Runtime.blockNamed XTrain ++ Runtime.blockNamed yTrain ++ Runtime.blockNamed fitParamsArrays) #[("self", 6)]
 
 /-- Python's `SplitConformalRegressor.conformalize`: the core runs it and returns its output. -/
-def conformalize (m : SplitConformalRegressor) (XConformalize : Array (String × NDArray) := #[]) (yConformalize : Array (String × NDArray) := #[]) (predictParamsArrays : Array (String × NDArray) := #[]) (predictParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+def conformalize (m : SplitConformalRegressor) (predictParamsArrays : Array (String × NDArray) := #[]) (XConformalize : Array (String × NDArray) := #[]) (yConformalize : Array (String × NDArray) := #[]) (predictParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 55 "conformalize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("predict_params", predictParams)] kwargs) (Runtime.blockNamed XConformalize ++ Runtime.blockNamed yConformalize ++ Runtime.blockNamed predictParamsArrays) #[("self", 6)]
 
 /-- Python's `SplitConformalRegressor.predict_interval`: the core runs it and returns its output. -/
@@ -2675,11 +2675,11 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO SplitConformalClassifie
   return ⟨← Runtime.construct "SplitConformalClassifier" (Runtime.given p.toArgs kwargs) Option.none⟩
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
-def fit (m : SplitConformalClassifier) (XTrain : Array (String × NDArray) := #[]) (yTrain : Array (String × NDArray) := #[]) (fitParamsArrays : Array (String × NDArray) := #[]) (fitParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+def fit (m : SplitConformalClassifier) (fitParamsArrays : Array (String × NDArray) := #[]) (XTrain : Array (String × NDArray) := #[]) (yTrain : Array (String × NDArray) := #[]) (fitParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 58 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("fit_params", fitParams)] kwargs) (Runtime.blockNamed XTrain ++ Runtime.blockNamed yTrain ++ Runtime.blockNamed fitParamsArrays) #[("self", 6)]
 
 /-- Python's `SplitConformalClassifier.conformalize`: the core runs it and returns its output. -/
-def conformalize (m : SplitConformalClassifier) (XConformalize : Array (String × NDArray) := #[]) (yConformalize : Array (String × NDArray) := #[]) (predictParamsArrays : Array (String × NDArray) := #[]) (predictParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+def conformalize (m : SplitConformalClassifier) (predictParamsArrays : Array (String × NDArray) := #[]) (XConformalize : Array (String × NDArray) := #[]) (yConformalize : Array (String × NDArray) := #[]) (predictParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 59 "conformalize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("predict_params", predictParams)] kwargs) (Runtime.blockNamed XConformalize ++ Runtime.blockNamed yConformalize ++ Runtime.blockNamed predictParamsArrays) #[("self", 6)]
 
 /-- Python's `SplitConformalClassifier.predict_set`: the core runs it and returns its output. -/
@@ -2776,7 +2776,7 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO CrossConformalRegressor
   return ⟨← Runtime.construct "CrossConformalRegressor" (Runtime.given p.toArgs kwargs) Option.none⟩
 
 /-- Python's `CrossConformalRegressor.fit_conformalize`: the core runs it and returns its output. -/
-def fitConformalize (m : CrossConformalRegressor) (X : Array (String × NDArray) := #[]) (y : Array (String × NDArray) := #[]) (paramsArrays : Array (String × NDArray) := #[]) (groups : Arg := .unset) (fitParams : Arg := .unset) (predictParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+def fitConformalize (m : CrossConformalRegressor) (paramsArrays : Array (String × NDArray) := #[]) (X : Array (String × NDArray) := #[]) (y : Array (String × NDArray) := #[]) (groups : Arg := .unset) (fitParams : Arg := .unset) (predictParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 62 "fit_conformalize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("groups", groups), ("fit_params", fitParams), ("predict_params", predictParams)] kwargs) (Runtime.blockNamed X ++ Runtime.blockNamed y ++ Runtime.blockNamed paramsArrays) #[("self", 6)]
 
 /-- Python's `CrossConformalRegressor.predict_interval`: the core runs it and returns its output. -/
@@ -2869,11 +2869,11 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ConformalizedQuantileRe
   return ⟨← Runtime.construct "ConformalizedQuantileRegressor" (Runtime.given p.toArgs kwargs) Option.none⟩
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
-def fit (m : ConformalizedQuantileRegressor) (XTrain : Array (String × NDArray) := #[]) (yTrain : Array (String × NDArray) := #[]) (fitParamsArrays : Array (String × NDArray) := #[]) (fitParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+def fit (m : ConformalizedQuantileRegressor) (fitParamsArrays : Array (String × NDArray) := #[]) (XTrain : Array (String × NDArray) := #[]) (yTrain : Array (String × NDArray) := #[]) (fitParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 65 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("fit_params", fitParams)] kwargs) (Runtime.blockNamed XTrain ++ Runtime.blockNamed yTrain ++ Runtime.blockNamed fitParamsArrays) #[("self", 6)]
 
 /-- Python's `ConformalizedQuantileRegressor.conformalize`: the core runs it and returns its output. -/
-def conformalize (m : ConformalizedQuantileRegressor) (XConformalize : Array (String × NDArray) := #[]) (yConformalize : Array (String × NDArray) := #[]) (predictParamsArrays : Array (String × NDArray) := #[]) (predictParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+def conformalize (m : ConformalizedQuantileRegressor) (predictParamsArrays : Array (String × NDArray) := #[]) (XConformalize : Array (String × NDArray) := #[]) (yConformalize : Array (String × NDArray) := #[]) (predictParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 66 "conformalize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("predict_params", predictParams)] kwargs) (Runtime.blockNamed XConformalize ++ Runtime.blockNamed yConformalize ++ Runtime.blockNamed predictParamsArrays) #[("self", 6)]
 
 /-- Python's `ConformalizedQuantileRegressor.predict_interval`: the core runs it and returns its output. -/

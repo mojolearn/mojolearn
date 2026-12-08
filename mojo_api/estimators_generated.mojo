@@ -32662,18 +32662,20 @@ struct GradScaler(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 41, keys, values, arrays_, flags_, words_)
 
-    def step(mut self, params: List[MemberMatrix], grads: List[MemberMatrix], *, max_norm: Optional[Float64] = None) raises -> NamedOutputs:
+    def step(mut self, mut optimizer: Member, grads: List[MemberMatrix], *, max_norm: Optional[Float64] = None) raises -> NamedOutputs:
         """`step` (the Python method step): a typed core admission. Outputs: total_norm (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
-            arrays_.append(params[k_])
+        for k_ in range(len(optimizer.held)):  # driver-loop: over the owner's held arrays
+            arrays_.append(optimizer.held[k_])
         for k_ in range(len(grads)):  # driver-loop: over the caller's arrays
             arrays_.append(grads[k_])
         if max_norm:
             keys.append(String("max_norm"))
             values.append(named_float(max_norm.value()))
+        keys.append(String("optimizer"))
+        values.append(optimizer.estimator_value())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
