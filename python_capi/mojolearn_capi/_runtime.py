@@ -2008,6 +2008,14 @@ def _number_or(v, dflt):
     return dflt
 
 
+def _numbers_items(v, text):
+    """Lane wiring-core (parity-main G10 W6): a tuple / list value whose item is a bool or no int / float is refused in
+    `text` (origin/main's words); any other value as given. A check of types only."""
+    if isinstance(v, (tuple, list)) and any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in v):
+        raise _exception(text)
+    return v
+
+
 def _undefined_as(result, given):
     """Lane wiring-core (parity-main G01 W4): the caller's own `given` object (a str, None, a bool, any object that is
     no number) when the core answered the undefined NaN (origin/main returned the argument itself); else the result.

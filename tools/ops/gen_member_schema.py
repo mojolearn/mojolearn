@@ -494,6 +494,9 @@ ALIAS_KEYS = {"name", "alias_of", "python", "doc", "fixed_params", "note",
               # DeprecationWarning a deprecated one gives (GPT2Tokenizer)
               "public_alias", "modules", "deprecated_text"}
 PARAM_KEYS = {
+    # lane wiring-core (parity-main G10 W6; manifest only): the words refusing a tuple / list value one of whose items is
+    # a bool or no int / float (ripley's window bounds: a bool is packed as a number, so the core cannot tell it)
+    "item_text",
     # kept (spec 0.4 "Existing and kept")
     "name", "stage", "type", "default", "kind_texts", "pack", "truncate", "none", "min", "max", "nan_refused",
     "spellings", "refused", "enum_text", "refuse_if", "refuse_text", "requires", "c_refused", "range_after",
@@ -5577,6 +5580,8 @@ def manifest_param(p, keyword_only):
     for key in ("callable_by_name", "type_as_name", "tree_value", "named_value"):
         if p.get(key) is True:
             entry[key] = True  # lane parity-wiring: a function / a class given, sent as the text of its name
+    if isinstance(p.get("item_text"), str):
+        entry["item_text"] = p["item_text"]  # lane wiring-core (G10 W6): a tuple item that is no number, refused
     if "c_added" in p:
         entry["c_added"] = p["c_added"]  # genfix round 4: C-only keyword, derived by the adapter from that argument
     if p.get("c_only"):

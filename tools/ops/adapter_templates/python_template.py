@@ -2628,6 +2628,12 @@ def function_lines(f, def_name=None):
         pre.append("    _filled_text, _filled_items, %s = _digest_parts(%s)" % (source, source))
         arrays = list(arrays) + [(n, "_filled_items") for n in filled_arrays]
         values = list(values) + [(n, "_filled_text", "None") for n in filled_params]
+    item_texts = {p["name"]: p["item_text"] for p in f["params"] if p.get("item_text")}
+    if item_texts:
+        # lane wiring-core (parity-main G10 W6): a tuple / list value whose item is a bool or no number is refused in
+        # the param's words before the call (a bool would travel as a number); a check of types, no arithmetic
+        values = [(n, "_numbers_items(%s, %r)" % (expr, item_texts[n]), dflt) if n in item_texts else (n, expr, dflt)
+                  for n, expr, dflt in values]
     ur = f.get("undefined_returns")
     if ur:
         # lane wiring-core (parity-main G01 W4): a value of that param that is no number is not sent (the core's NaN
@@ -2670,7 +2676,7 @@ def functions_py(plans):
             "from ._runtime import _part_of, _whole_of  # noqa: F401",
             "from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401",
             # lane wiring-core: a number param's undefined answer; an argument laid out by the manifest's forms
-            "from ._runtime import _number_or, _undefined_as, _arg_form  # noqa: F401", "",
+            "from ._runtime import _number_or, _undefined_as, _arg_form, _numbers_items  # noqa: F401", "",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
