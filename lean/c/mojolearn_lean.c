@@ -1856,6 +1856,20 @@ static const char *ml_inputs_sparse(ml_input *x, ml_input *y, ml_input *w, int64
         x->a.sp.flags |= MOJOLEARN_SPARSE_DENSIFY;
         x->a.sp.reserved = 0;
     }
+    if (x->given && !x->a.sparse && x->a.rank == 4) {
+        /* ABI 15 (lane forms-b round 2, MOJOLEARN_INPUT_X4: a CNN's n x c x h x w images): a Lean NDArray is dense
+         * row-major, so the same buffer IS the n x (c * h * w) C-order matrix the core reads: described as that (no
+         * copy). Any other method's X is a matrix or rows x steps x features: refused before the call. */
+        if (!(inputs & MOJOLEARN_INPUT_X4)) {
+            return ml_fail("X of rank 4 (n x c x h x w) is taken only by a method of images; this method takes a "
+                           "matrix or a rows x steps x features array");
+        }
+        int64_t chw = x->a.ext[1] * x->a.ext[2] * x->a.ext[3];
+        x->a.rank = 2;
+        x->a.ext[1] = chw;
+        x->a.ext[2] = x->a.ext[3] = 0;
+        ml_input_set(x);
+    }
     return NULL;
 }
 
@@ -2906,6 +2920,22 @@ LEAN_EXPORT lean_obj_res ml_lean_clone(b_lean_obj_arg est, lean_obj_arg world) {
     if (why) return ml_io_error_text(why);
     return lean_io_result_mk_ok(c);
 }
+
+/* lane forms-b round 2 (wiring-core's "state_family" / "handle_family"): a NEW state handle a function answered, of
+ * member family `family`, as an Estimator object that owns it (freed once by its finalizer); 0 (a failed fit, no state)
+ * is Value.none. Once per answered state. */
+LEAN_EXPORT lean_obj_res ml_lean_adopt(int64_t family, int64_t handle, lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    if (handle == 0) return lean_io_result_mk_ok(ml_v_none());
+    lean_object *est = ml_est_wrap(family, handle, NULL, 0);
+    if (est == NULL) return ml_io_error_text(t_err);
+    return lean_io_result_mk_ok(ml_v_obj(V_ESTIMATOR, est));
+}
+
+/* lane forms-b round 2: the state handle an Estimator object holds (a function's answered handle compared with the
+ * one the caller gave: the caller's own object is answered, never adopted twice) */
+LEAN_EXPORT uint64_t ml_lean_state_handle(b_lean_obj_arg est) { return (uint64_t)ml_est_of(est)->state; }
 
 LEAN_EXPORT lean_obj_res ml_lean_class(b_lean_obj_arg est, lean_obj_arg world) {
     (void)world;

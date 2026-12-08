@@ -635,7 +635,20 @@ def attribute_container(cf, expr):
 
 def method_doc(e, m):
     pname = m["public"]
-    return doc(METHOD_DOCS.get(pname, GENERIC_DOC % (e["name"], pname)))
+    return doc(METHOD_DOCS.get(pname, GENERIC_DOC % (e["name"], pname)) + method_forms_doc(m))
+
+
+def method_forms_doc(m):
+    """Lane forms-b round 2 (wiring-core's method keys): what the method also takes, in Lean's words."""
+    extra = ""
+    if m.get("x_rank4"):
+        # "x_rank4" (MOJOLEARN_INPUT_X4): a rank-4 NDArray is the core's n x (c * h * w) C-order matrix as it is
+        extra += " `X` may be images: an NDArray of shape #[n, c, h, w]."
+    if m.get("fit_keywords_of"):
+        extra += " Other `kwargs` are the fit keywords of the estimator given as `%s`." % m["fit_keywords_of"]
+    if isinstance(m.get("exog_rows"), dict):
+        extra += " `exog` as Python takes it: #[n_obs], #[n_obs, n_exog], #[series, n_obs] or #[series, n_obs, n_exog]."
+    return extra
 
 
 def method_text(e, m, slot):
@@ -696,23 +709,40 @@ def method_text(e, m, slot):
             slot, lean_string(m["name"]), x_arg, y_arg, w_arg, kw, rich_outputs_literal(m))
         call = "(let blk_ := %s; if blk_.isEmpty then %s else %s)" % (blk, call, rich)
     form = m["output_form"]
+    pre = exog_lines(m, y_arg) if "exog" in names else []
     if m["protocol"] == "len":
         return [doc("Python's `len(%s)`: the number of items." % e["name"]),
-                "def size %s : IO Nat := do" % " ".join(args),
+                "def size %s : IO Nat := do" % " ".join(args)] + pre + [
                 "  return (← (← %s).toFloat).toUInt64.toNat" % call]
     if fit and form == "self" and not m["fit_output"] and len(m["outputs"]) <= 1:
         return [method_doc(e, m),
-                "def %s %s : IO Unit := do" % (m["lean_name"], " ".join(args)),
+                "def %s %s : IO Unit := do" % (m["lean_name"], " ".join(args))] + pre + [
                 "  let _ ← %s" % call]
     cf = method_container(m)
     if cf:
         # lane forms-b (plan.container_of): the one output in its container (Runtime.contain)
         return [method_doc(e, m),
-                "def %s %s : IO Value := do" % (m["lean_name"], " ".join(args)),
+                "def %s %s : IO Value := do" % (m["lean_name"], " ".join(args))] + pre + [
                 "  return %s" % contained(cf, "← %s" % call)]
+    if pre:
+        return [method_doc(e, m),
+                "def %s %s : IO Value := do" % (m["lean_name"], " ".join(args))] + pre + ["  %s" % call]
     return [method_doc(e, m),
             "def %s %s : IO Value :=" % (m["lean_name"], " ".join(args)),
             "  %s" % call]
+
+
+def exog_lines(m, y_arg):
+    """Lane forms-b round 2 (wiring-core's "exog_rows"): the line that lays a given exog out as the C form's rows
+    (Runtime.exogFrom: Python's _exog_array rules, a change of shape only), the series count from y or from the named
+    fitted attribute (read only when exog is given); [] for a method without the key."""
+    er = m.get("exog_rows") if isinstance(m.get("exog_rows"), dict) else None
+    if not er:
+        return []
+    src = er.get("series_from") or "y"
+    series = ("(pure (Runtime.seriesOfNd %s))" % y_arg) if src == "y" else (
+        "(Runtime.seriesOf <$> Runtime.attr m.model %s 0)" % lean_string(src))
+    return ["  let exog ← Runtime.exogFrom exog %s" % series]
 
 
 def rich_outputs_literal(m):
@@ -829,6 +859,8 @@ def rich_method_text(e, m, slot):
         slot, lean_string(m["name"]), x_arg, y_arg, w_arg, x_form, x_items, kw, block, rich_outputs_literal(m))
     body = ["  let held_ ← Runtime.held m.model"] if held else []
     body += ["  let %s ← Runtime.heldOf %s" % (local, arg) for local, arg in held_by]
+    if "exog" in names:
+        body += exog_lines(m, y_arg)  # (lane forms-b round 2: "exog_rows")
     if m["protocol"] == "len":
         return [doc("Python's `len(%s)`: the number of items." % e["name"]),
                 "def size %s : IO Nat := do" % " ".join(args)] + body + [
@@ -1141,7 +1173,11 @@ def lean_functions(plans, namespaces, estimators):
 
 def text_forms_literal(f):
     """The function's text outputs as (name, form word) (Runtime.textForms: 32 utf8 / json, 64 bool), or None."""
-    forms = [(o["name"], TEXT_FORMS[o["text"]]) for o in f.get("outputs") or [] if o.get("text") in TEXT_FORMS]
+    # (lane forms-b round 2: the plan's `text_outputs`, which leave out a scalar I64 flag's "bool" (`bool_outputs`,
+    # Runtime.boolsOf) and read json_tuple as json; a test's raw function without the key reads its outputs)
+    pairs = f["text_outputs"] if "text_outputs" in f else [
+        (o["name"], o["text"]) for o in f.get("outputs") or [] if o.get("text")]
+    forms = [(n, TEXT_FORMS[t]) for n, t in pairs if t in TEXT_FORMS]
     if not forms:
         return None
     return "#[%s]" % ", ".join("(%s, %d)" % (lean_string(n), w) for n, w in forms)
@@ -1213,6 +1249,13 @@ def function_text(f, slot):
             ", ".join("(%s, %s)" % (lean_string(o), lean_string(i)) for o, i in f["follows"]))
     else:
         call = "Runtime.function %d %s (%s) %s" % (slot, lean_string(f["path"]), arr, kw)
+    states = outputs_states(f, kw)
+    if states:
+        # lane forms-b round 2 ("state_family" / "handle_family"): answered states as models that own them
+        call = "(%s =<< %s)" % (states, call)
+    if f["bool_outputs"]:
+        # lane forms-b round 2 (plan "bool_outputs"): scalar I64 flags as Lean's Bool
+        call = "(Runtime.boolsOf %s <$> %s)" % (lean_strings(f["bool_outputs"]), call)
     shaped = outputs_shaping(f)
     if shaped:
         # lane forms-b (plan.container_of): outputs in their containers, or cut by their lengths outputs
@@ -1237,15 +1280,31 @@ def outputs_shaping(f):
         if not cf:
             continue
         if cf["split_by"]:
-            splits.append("(%s, %s, %d)" % (lean_string(o["name"]), lean_string(cf["split_by"]),
-                                            int(o.get("split_minus") or 0)))
+            # (round 2, "split_ends": the marks are lengths 0, each item's end 1, CSR offsets 2: Runtime.lengthsOf)
+            marks = {True: 1, "offsets": 2}.get(o.get("split_ends"), 0)
+            splits.append("(%s, %s, %d, %d)" % (lean_string(o["name"]), lean_string(cf["split_by"]),
+                                                int(o.get("split_minus") or 0), marks))
         else:
             conts.append("(%s, %s, %s, %s)" % (lean_string(o["name"]), lean_string(cf["container"]),
                                                lean_strings(cf["item_types"]), "true" if cf["rows"] else "false"))
     if not splits and not conts:
         return None
-    return "Runtime.shapeOutputs (#[%s] : Array (String × String × Int)) (#[%s] : Array (String × String × Array " \
-           "String × Bool))" % (", ".join(splits), ", ".join(conts))
+    return "Runtime.shapeOutputs (#[%s] : Array (String × String × Int × Nat)) (#[%s] : Array (String × String × " \
+           "Array String × Bool))" % (", ".join(splits), ", ".join(conts))
+
+
+def outputs_states(f, kw):
+    """Lane forms-b round 2 (wiring-core's "state_family" and "handle_family" + "given_param"): `Runtime.functionStates
+    states handles <kw>` (an IO function of the call's answer; `kw` the call's named values, where a given param is
+    found), or None when no output answers a state."""
+    states = ["(%s, %s)" % (lean_string(o["name"]), lean_string(o["state_family"]))
+              for o in f.get("outputs") or [] if o.get("state_family")]
+    handles = ["(%s, %d, %s)" % (lean_string(o["name"]), int(o["handle_family"]), lean_string(o.get("given_param") or ""))
+               for o in f.get("outputs") or [] if "handle_family" in o]
+    if not states and not handles:
+        return None
+    return "Runtime.functionStates (#[%s] : Array (String × String)) (#[%s] : Array (String × Int64 × String)) %s" % (
+        ", ".join(states), ", ".join(handles), kw)
 
 
 def function_parts(functions):
