@@ -65,6 +65,7 @@ function writes another's record. Serial by nature (one state per call).
 from std.memory import ArcPointer
 from core.member_labels import MemberLabels
 from core.member_schema_types import SchemaValue
+from core.msel_split_spec_run import MselSplitSpec
 
 #: decision (p), where a refit of the class forgets its previous fit in the old package (lane AUDIT-W2-CORE; evidence
 #: in audit-w2-core-RESULT.md): never (scikit-learn: attributes set at the end of fit), at the fit's start (before its
@@ -137,6 +138,10 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     var fold_train_ends: List[Int]
     var fold_test: List[Int64]
     var fold_test_ends: List[Int]
+    # lane parity-large-a round 2: a `cv` given as a SPLITTER handle (TargetEncoder), its spec copied at construction
+    # (core/prep_target_splits.mojo `prep_target_cv_capture`), as origin/main's door kept the splitter object: a handle
+    # freed after construction never refuses the fit. Empty (no allocation) for every other state
+    var cv_spec: List[MselSplitSpec]
     # lane RECONCILE (E0 SHARED NEED 2 to R1): a META's nested estimators, kept at the META's construction so its
     # fit runs each nested estimator's fit-stage checks (`member_host_nested_fit`, `_fit_steps`): the schema index,
     # the stages its params are checked at (bits 1 << SCHEMA_STAGE_*), its named values. Empty for every other state
@@ -315,6 +320,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.fold_train_ends = List[Int]()
         self.fold_test = List[Int64]()
         self.fold_test_ends = List[Int]()
+        self.cv_spec = List[MselSplitSpec]()
         self.nested_index = List[Int]()
         self.nested_stages = List[Int]()
         self.nested_keys = List[List[String]]()

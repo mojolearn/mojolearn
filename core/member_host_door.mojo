@@ -158,10 +158,10 @@ from core.member_host_sparse import (
 from core.member_partial_classes import (
     member_partial_takes_classes, member_partial_classes_named, member_partial_classes_split,
     member_partial_classes_refused, member_partial_classes_codes, member_partial_labels, member_labels_given_order,
-    member_labels_given_value,
+    member_labels_given_value, member_labels_in_order,
 )
 from core.split_grid import split_grid_words
-from core.prep_target_splits import PrepSplitsHeld, prep_target_splits
+from core.prep_target_splits import PrepSplitsHeld, prep_target_splits, prep_target_cv_capture
 from core.gbdt_schema import gbdt_schema_names
 from core.member_names import member_feature_names
 from core.member_schema_state import (
@@ -2984,6 +2984,14 @@ def member_host_labels_restore(plan: MemberPlan, record: MemberSchemaRecord, sta
     otherwise, nothing kept. Once per restore; nothing here runs on a fit or a call."""
     var mask = record.mask
     var est = member_host_estimator(plan.family, mask)
+    if (mask & MEMBER_LABEL_TRANSFORMER) != 0:
+        # lane parity-large-a round 2: a LABEL TRANSFORMER's classes_ as it answered them, IN THAT ORDER (a
+        # MultiLabelBinarizer fitted with classes= keeps the caller's order, duplicates included: the saved classes_
+        # carries it), taken back as given (`member_labels_in_order`); its member keeps the class count in its walk
+        if (dtype != MEMBER_F64 and dtype != MEMBER_I64 and dtype != MEMBER_LABELS_TEXT) or words == 0 or count < 1:
+            raise Error("TypeError: mojolearn core: the classes of a label transformer are float64 or int64 words or "
+                + "TEXT values, at least one")
+        return member_labels_in_order(MemberMatrix(words, count, 1, dtype), est)
     if (mask & MEMBER_CAN_CLASSIFIER) == 0:
         raise Error("ValueError: mojolearn core: " + est + " is not a classifier: it keeps no class labels")
     # an unfitted state is refused here, in the member's words
@@ -3332,6 +3340,10 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
     record.call_words = packed.call_words.copy()
     record.y_labels = _fit_takes_labels(e, keys, values)
     record.precomputed = _precomputed(e, keys, values)
+    if plan.family == MEMBER_FAMILY_PREP:
+        # TargetEncoder's cv splitter, its spec copied now (lane parity-large-a round 2; once per construction or
+        # set_params, a scan of the few named values; one family compare for every other state)
+        prep_target_cv_capture(record)
     record.role = e.role
     record.aux_eval_x = e.aux_eval_x  # UMAP's init array lent in eval_x (M-MANI SN3)
     record.forget_at = member_forget_point(e.name)  # decision (p): where a refit of this class forgets (once)
