@@ -222,48 +222,33 @@ It installs the wheel into a fresh venv and runs
 sha256) blocks publication: the bundled reference table does not reproduce
 the wheel's own bits. Regenerate it (below) and rebuild.
 
-## Regenerate the reference table whenever a release changes bits
+## The release's one verification: the core verify on every device (2026-12-08)
 
-A release that changes any digest (a new fold order, a parallel kernel that
-replaces a serial chain, a changed default) must ship a reference table
-(`python/mojolearn/verify_reference/table.json`) and portable models
-regenerated at its source commit. 0.8.35 did not: `verify --quick` on the PyPI
-wheel stopped at the comparator self-test (ols/base `23eecb87d9e84cc7` against
-the table's `3d1d7c30b12d9872`). In order, from one pushed commit:
+Andrew, 2026-12-08: "MOVE EVERYTHING TO CORE AND RUN INSIDE CORE ... DO NOT USE OLD PYTHON ONLY CODE" (AGENTS.md
+"The old Python-only code is not used"). The release's one verification is the core verify (`core/core_verify.mojo`,
+reached through the C library) on each device, and nothing else: no old-package verifier, no admitted table, no
+repack. `tools/release.py` runs it with these steps (CoreVerifyColumns in the tool):
 
-1. On each box (NVIDIA, AMD, the Apple M2, and once with `cpu` for the host
-   column), in a checkout with every binding built:
-   `tools/record_identity_column.sh <vendor-label> <absolute outdir>`
-   (it records only the lanes whose closure changed and reuses the rest;
-   `FULL=1` records every lane; shard a full column with `SHARD=i/N` when a
-   job has a time limit).
-2. On this Mac: `tools/admit_identity_columns.sh --build-host <outdir>...`
-   places the records under `bench/results/identity_break/<date>-<REF_TAG>/` (REF_TAG, e.g. 0836),
-   regenerates the table, and runs `verify --tamper-test` and `verify --coverage`
-   against it. Commit and push.
-3. On one GPU box, at that pushed commit:
-   `tools/record_identity_column.sh <gpu-label> <outdir> --models`; then here
-   `tools/admit_identity_columns.sh --models <outdir>/models`. Commit and push.
+- `identity-at-freeze`: `python3 tools/ops/gen_verify_table.py --check` in the frozen source (the table compiled into
+  every library is what the recorded references give).
+- `identity-cpu`: THE CPU COLUMN FIRST, on this machine, from the host library of the frozen source
+  (`--core-lib-dir`, default `<source>/build/capi`; build it with `bash tools/ops/capi_build.sh --target host --mode
+  identical` where the build fits): `tools/record_identity_column.sh cpu <out>`. The record must leave
+  `core/verify_references.json` as the frozen source has it; a lane recorded anew or a moved digest HOLDS the release
+  with the recorded files under `<commit12>/core-verify/proposed/`: commit them, `--refreeze` (every library compiles
+  the references in, so they must be the frozen source's own CPU digests). Nothing is rented before it passes.
+- `gate-apple`: the Apple column (`apple-<chip>`, the metal library of the frozen source) under the Metal lock.
+- `gate-nvidia`, `gate-amd`: after each vendor's gate job, on the same held box, the GPU columns (NVIDIA `nvidia-<gpu>`
+  sm_89 and `ptx-<gpu>` sm_80; AMD `amd-<gpu>` gfx942): each library built in the box tree from the frozen source,
+  each column's `tools/record_identity_column.sh` started as soon as its library is built; both vendors at once.
+- `identity-admit`: every column `admissible=yes`, then the core's own compare of each column with the CPU column
+  (`python -m mojolearn_capi verify --compare cpu/core-verify.json <column>/core-verify.json`). A difference is a bug to
+  fix in code, never a reference to regenerate. Its record binds every publish.
 
-Before step 1, the coverage gate (static, on the Mac): `python3 tools/verify_coverage_audit.py --base <last
-release source> --json <file> --markdown docs/plans/VERIFY_COVERAGE_<date>.md` for the endpoints changed
-since the release, and again with `--all` (`VERIFY_COVERAGE_ALL_<date>.md`) for the whole public surface.
-Both must show native GAP 0 and Python GAP 0; every new lane they name goes into the column records, and every
-`coverage-*` arm in `tools/identity_lanes/coverage_sabotage.tsv` not yet in `coverage_sabotage_proven.tsv` is
-proven with `tools/coverage_sabotage.py plan --arm <arm>` / `check` (`apply-check` first).
-
-macos-smoke's self-test job fails a wheel whose table is stale; it cannot
-regenerate one. Reuse is the default (Andrew 2026-10-31: reuse good old runs,
-automatically). `tools/record_identity_column.sh <label> <outdir>` records just
-the lanes whose closure moved since the newest good evidence of that device
-class. That evidence is the admitted table, the committed and retained records,
-the output dir and `MOJOLEARN_IDENTITY_REUSE_RECORDS=dir1:dir2`. Every other
-lane is reused. The script prints `REUSED n / RECORD m`, or `NOTHING-CHANGED`.
-`FULL=1` is the only way to re-record unchanged lanes. When it prints
-`ADMIT-WITH`, pass those record directories to `admit_identity_columns.sh` as
-well. `ONLY_CHANGED=table|<sha>` keeps its older table-wide meaning. The admit
-is THE identity check of the release (Andrew 2026-10-10: identity runs ONCE; a
-mismatch is a bug to fix, never a reason to rerun).
+A version whose bits changed on purpose records the CPU column's new references before the freeze
+(`NEW_VERSION=1 tools/record_identity_column.sh cpu <out>`, commit `core/verify_references.json` and
+`core/verify_table.mojo`); every GPU column of the release then has to match them. Every column runs every lane, once
+per frozen source (its receipt `<commit12>/core-verify/<column>.json`).
 
 ## The one command
 
@@ -475,27 +460,14 @@ orchestrator steps complete. Preserve the original receipts and their SHA256s,
 run the existing exact-artifact admission checks, publish both Linux plugins
 before the Linux core, and complete the post-index installation checks.
 
-## Columns recorded in advance (Andrew, 2026-12-01: every check runs once per content)
+## Every check runs once per content (Andrew, 2026-12-01)
 
-A device's column is recorded as soon as its binaries exist and the device is at hand, from a finished
-measurement build (`tools/release.py candidate`), with the release's own steps, and kept in
-`~/mojolearn-evidence/release/advance-records/<kind>/` under its CONTENT KEY (`tools/release_content_key.py`):
-every wheel member the lanes load except what the freeze writes (`_version.py`, `identity_columns/COMMIT`, the
-reference table, `*.dist-info/*`; `PTX_BASELINE.json` without its `source_commit`), the lane harness
-(`tools/identity_break.py`, `tools/identity_lanes/`, `tools/record_identity_column.sh` at the source commit) and the
-device class. The release recomputes the key on its own wheels and takes every lane a stored record covers; a
-changed unit re-records only its family's lanes. The freeze cannot move a compiled unit's key: no file it writes is
-in any binding's closure (`tools/test_release_content_key.py::test_the_freeze_moves_no_compiled_unit_key`).
-
-    python3 tools/release.py candidate --commit <sha40> --record apple --apple-wheel <macOS wheel>
-    python3 tools/release.py candidate --commit <sha40> --record cpu --cpu-on laptop --apple-wheel <macOS wheel>   # or --cpu-on github
-    MOJOLEARN_ORCHESTRATOR=1 python3 tools/release.py candidate --commit <sha40> --record nvidia
-    MOJOLEARN_ORCHESTRATOR=1 python3 tools/release.py candidate --commit <sha40> --record amd
-    python3 tools/release_content_key.py list
-
-`box-stock` then asks only for the vendors still owed, and a vendor with no stock stops only its own gate:
-the run freezes, builds, packs and rehearses, and `identity-admit` stops with `owed: <vendor>`. A rerun (without
-`--refreeze`) records only that vendor, admits and publishes.
+A core verify column runs once per frozen source: its receipt (`<commit12>/core-verify/<column>.json`, rc 0 and
+`admissible=yes`, its evidence present) is reused by every rerun of the same freeze. The advance store of the old
+wheel records (`tools/release_content_key.py`, `--record` of a measurement build) went with the old harness at
+d644b934fd. `box-stock` asks only for the vendors whose gate job or columns are still owed, and a vendor with no
+stock stops only its own gate: the run freezes, builds, packs and rehearses, and `identity-admit` stops with
+`owed: <vendor>`. A rerun (without `--refreeze`) runs only that vendor, admits and publishes.
 
 ## 0. Release rehearsal
 
