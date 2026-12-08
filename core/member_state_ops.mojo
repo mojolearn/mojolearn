@@ -26,7 +26,7 @@ import this file. It holds no state of its own: the state table it writes is one
 (core/member_state_table.mojo), shared by name and layout, so two copies of these functions act on one table.
 Serial by nature: one state per call; the member's own RUN is parallel inside as its family is.
 """
-from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE, MEMBER_OP_PARTIAL_FIT
+from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_FIT
 from core.member_host_door import member_host_fit, member_host_partial_fit, MemberNamed
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_schema_types import (
@@ -77,13 +77,14 @@ from core.member_host_params import member_host_nested_clones
 from core.member_host_params import (
     member_host_apply_pending, member_host_pending_drop, member_host_lift_groups, member_host_free_minted,
 )
-from core.member_param_tree import tree_nested_of
+from core.member_param_tree import tree_nested_of, SCHEMA_VALUE_TREE
 from core.member_state_table import member_state_keep_owned
 from core.member_schema_types import SchemaEstimator
 from core.member_families import MEMBER_FAMILY_CAUSAL
 from core.member_schema_cache import schema_estimator_ref
 from core.member_present import member_present_take_y_matrix, member_present_y_role
-from core.member_labels import MEMBER_CLASSES_GIVEN
+from core.member_labels import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
+from core.member_schema_types import SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_Y_LABELS
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.meta_admit import meta_admit_release, MetaAdmitFit
 from core.meta_admit_named import meta_admit_renews, meta_admit_renew
@@ -194,6 +195,14 @@ def _named_lifted(e: SchemaEstimator, index: Int, keys: List[String], values: Li
     on a refusal). An estimator without such a param (`tree_params` False) is made from the values as given. Once per
     construction."""
     if not e.tree_params:
+        return member_host_named_state(index, keys, values)
+    # lane audit-move-c (CARE): `member_host_lift_groups` rewrites TREE values only, so the copy of every given value
+    # (arrays included) is made only when one is a TREE; one kind compare per value otherwise
+    var has_tree = False
+    for k in range(len(values)):  # small-loop(the given values, once per construction)
+        if values[k].kind == SCHEMA_VALUE_TREE:
+            has_tree = True
+    if not has_tree:
         return member_host_named_state(index, keys, values)
     var lifted = values.copy()
     member_host_lift_groups(e.params, keys, lifted, minted)
@@ -333,6 +342,24 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
             pass
         raise error^
     return handle
+
+
+def _y_role_known(fit_inputs: Int, y_raw: Bool, y_given: Bool) -> Int:
+    """core/member_present.mojo `member_present_y_role` for a fit (any fit_output) or a partial step from the method's
+    schema inputs read once at construction (MemberSchemaRecord.fit_inputs / partial_inputs; lane audit-move-c, CARE:
+    a fit given y as held paid a
+    schema lookup and a method scan per fit, where the old call path read one Bool, `record.y_labels`). Bit tests only.
+    The routed `classes` word, or MEMBER_CLASSES_GIVEN when this cannot decide (inputs unknown, or the codes-only
+    refusal, whose words `member_present_y_role` writes)."""
+    if not y_given or y_raw:
+        return 0
+    if fit_inputs < 0:
+        return MEMBER_CLASSES_GIVEN
+    if (fit_inputs & SCHEMA_INPUT_Y_CODES) == 0:
+        return 0  # targets: cast by the core, an integer y included
+    if (fit_inputs & SCHEMA_INPUT_Y_LABELS) == 0:
+        return MEMBER_CLASSES_GIVEN  # the codes-only refusal: the full routing raises it in its words
+    return MEMBER_CLASSES_LABELS
 
 
 def _dict_entry(v: SchemaValue, key: String) -> Int:
@@ -610,7 +637,17 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
         # place (`classes`), so the copy below is written back once
         var classes = call.classes
         var index = entry[].record.index
-        if index >= 0:
+        # lane audit-move-c (CARE): a fit or a partial step is routed by bit tests on the inputs its record read at
+        # construction; the schema lookup and the method scan below only when those cannot decide
+        var known = -1
+        if operation == MEMBER_OP_PARTIAL_FIT:
+            known = entry[].record.partial_inputs
+        elif operation == MEMBER_OP_FIT and call.fit_output >= 0 and call.fit_output < len(entry[].record.fit_inputs):
+            known = entry[].record.fit_inputs[call.fit_output]
+        classes = _y_role_known(known, entry[].record.y_raw, call.y.supplied())
+        if classes != MEMBER_CLASSES_GIVEN:
+            pass
+        elif index >= 0:
             member_present_y_role(schema_estimator_ref(index)[], True, operation, call.fit_output,
                                   entry[].record.y_raw, call.y.supplied(), classes)
         else:

@@ -189,6 +189,13 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     # audit-p3-m-xcl X3: the fit hands y to the member AS GIVEN (its fit method's input "y:batch[n,c]",
     # SCHEMA_INPUT_Y_RAW): no float32 cast, no label encoding
     var y_raw: Bool
+    # lane audit-move-c (CARE for MOJOLEARN_CLASSES_GIVEN): the schema inputs of the FIT method of each fit_output
+    # (`fit_inputs[fit_output]`, -1 none) and of the PARTIAL_FIT method (`partial_inputs`), read once at construction
+    # (core/member_host_door.mojo `_made_record`), so a fit or a partial step given y as held is routed by bit tests
+    # (core/member_state_ops.mojo `_y_role_known`) instead of a schema lookup and a method scan per call; empty / -1
+    # when unknown (a raw construction, a twin): the full routing then decides
+    var fit_inputs: List[Int]
+    var partial_inputs: Int
     # lane SFIX-CORE: the fitted shape came in by the C import of block MEMBER_BLOCK_FITTED_SHAPE (index 0 of the SAVE
     # walk): the member blocks' imports that follow keep it (`forget_fit`) until the block that ends the RESTORE
     # (MEMBER_IMPORT_DONE) or a fit
@@ -287,6 +294,8 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.lent_to = String("")
         self.cleared = False
         self.fit_no_x = False
+        self.fit_inputs = List[Int]()
+        self.partial_inputs = -1
         self.forget_at = MEMBER_FORGET_NEVER
         self.y_raw = False
         self.shape_imported = False
