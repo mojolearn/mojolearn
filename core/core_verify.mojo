@@ -70,6 +70,7 @@ Cost: nothing on any other path (no existing call reads this file). A verify run
 on a few rows, one digest, one free (or one function call and one digest): the whole verify runs in seconds on a CPU.
 """
 from std.memory import bitcast
+from std.collections import Dict
 from core.verify_types import (
     VerifyLane, VerifyArray, VerifyFixture, verify_hex_bytes, VERIFY_ALL, VERIFY_FLAG_TAMPER, VERIFY_KIND_ESTIMATOR,
     VERIFY_KIND_FUNCTION, VERIFY_OUTCOME_MATCHED, VERIFY_OUTCOME_DIFFERS, VERIFY_OUTCOME_OWED, VERIFY_OUTCOME_REFUSED,
@@ -2233,6 +2234,8 @@ def verify_coverage_report() raises -> Int:
       digest     int64  1: a digest of its fit or its outputs is defined (a served estimator; a function with outputs)
       reference  int64  1: a reference is recorded for its lane
       why        TEXT   why it has no lane ("" when it has one)
+      lanes      int64  how many verify lanes are this row's (its name, or a dotted name under it)
+      unlisted   int64  one value: the verify lanes named after no row; sum(lanes) + unlisted = mojolearn_verify_count
     Read from the generated table (tools/ops/gen_verify_table.py writes each row and its reason)."""
     var names = _lines(VERIFY_COVERAGE_NAMES)
     var whys = _lines(VERIFY_COVERAGE_WHY)
@@ -2255,10 +2258,42 @@ def verify_coverage_report() raises -> Int:
     for k in range(n):  # small-loop(the listing's rows): "-" marks a row with a lane (no reason)
         if whys[k] == "-":
             whys[k] = String("")
+    # (rt-classical) THE LANES OF EACH ROW, counted from the verify's own lane table, so the listing and
+    # mojolearn_verify_count agree BY CONSTRUCTION: every lane is given to exactly one row of its kind (its name, else
+    # its longest dotted prefix: "GridSearchCV.meta_base_nested" to GridSearchCV), or counted "unlisted" (a lane named
+    # after no estimator or function: the verify-graph lanes); sum(lanes) + unlisted == the lane count. The old check
+    # summed the 0 / 1 "lane" flags (806) against the lanes (856), which an estimator with two lanes always broke.
+    # Once per listing: one dict of the rows, one lookup per lane and per dotted prefix
+    var row_of = Dict[String, Int]()
+    for k in range(n):  # small-loop(the listing's rows, once per listing)
+        row_of[String(kinds[k]) + ":" + names[k]] = k
+    var lanes = List[Int](length=n, fill=0)
+    var unlisted = 0
+    var lane_names = verify_lane_names()
+    for lane in range(VERIFY_LANE_COUNT):  # small-loop(the verify's lanes, once per listing)
+        var kind_word = String(VERIFY_KIND_ESTIMATOR if lane < VERIFY_ESTIMATOR_LANES else VERIFY_KIND_FUNCTION) + ":"
+        var name = lane_names[lane].copy()
+        var found = -1
+        while True:  # small-loop(the dotted prefixes of one lane name)
+            found = row_of.get(kind_word + name, -1)
+            if found >= 0:
+                break
+            var dot = name.rfind(".")
+            if dot <= 0:
+                break
+            var shorter = String(name[byte=:dot])
+            name = shorter^
+        if found >= 0:
+            lanes[found] += 1
+        else:
+            unlisted += 1
+    var unlisted_field = List[Int](length=1, fill=unlisted)
     var fields = List[ResultArray]()
     fields.append(_text_field(String("name"), names))
     fields.append(_int_field(String("kind"), kinds))
     fields.append(_int_field(String("lane"), has_lane))
+    fields.append(_int_field(String("lanes"), lanes))
+    fields.append(_int_field(String("unlisted"), unlisted_field))
     fields.append(_int_field(String("fixture"), has_fixture))
     fields.append(_int_field(String("digest"), has_digest))
     fields.append(_int_field(String("reference"), has_reference))

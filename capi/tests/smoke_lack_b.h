@@ -65,8 +65,11 @@ static const char *lackb_name_at(const char *text, int64_t k) {
 
 static void lackb_fit_x(int64_t family, int64_t state, const float *x, int64_t n, int64_t d, const void *y,
                         int64_t y_dtype) {
+    /* y as the caller holds it (MOJOLEARN_CLASSES_GIVEN, ABI 14: routed by the fit's schema, Python's fit(X, y)):
+       classes 0 means targets, which a classifier's int32 / float32 labels are not (rt-classical) */
     OK(mojolearn_member_fit(family, state, x, n, d, MOJOLEARN_DTYPE_F32, y, y ? n : 0, y ? 1 : 0, y_dtype, NULL, 0,
-                            MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+                            MOJOLEARN_DTYPE_F32, y ? MOJOLEARN_CLASSES_GIVEN : 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL,
+                            NULL, NULL, NULL, NULL));
 }
 
 static const float LACKB_X43[12] = {1, 2, 3, 4, 0, 6, 7, 8, 1, 2, 5, 9};

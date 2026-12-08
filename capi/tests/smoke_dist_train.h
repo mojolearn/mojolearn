@@ -256,11 +256,13 @@ static int dtrain_program(int64_t *family, int64_t *session, int64_t program[2],
     program[0] = 0;
     program[1] = 0;
     *opt = 0;
-    OK(nn1_session(1, family, session));
+    /* capture takes an inference session (autograd/ops_api.mojo capture): record 0, plain tensors (rt-classical, the
+       cause of smoke_p1c2.h:324) */
+    OK(nn1_session(0, family, session));
     if (*session == 0) return 1;
     int64_t xid = nn1_tensor(*family, *session, x0, 4, 1, 0);
-    int64_t wid = nn1_tensor(*family, *session, w, 1, 1, 1);
-    int64_t bid = nn1_tensor(*family, *session, b, 1, 1, 1);
+    int64_t wid = nn1_tensor(*family, *session, w, 1, 1, 0);
+    int64_t bid = nn1_tensor(*family, *session, b, 1, 1, 0);
     int64_t oid = nn1_linear(*family, *session, xid, wid, bid, NULL);
     int64_t ckinds[2] = {MOJOLEARN_VALUE_TENSORS, MOJOLEARN_VALUE_TENSORS};
     double cnumbers[2] = {1.0, 1.0};

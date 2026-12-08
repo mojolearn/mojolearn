@@ -93,14 +93,18 @@ static void w1_call_named_case(void) {
     CHECK(memcmp(plain, named, sizeof plain) == 0, "transform through mojolearn_member_call_named differs from "
           "mojolearn_member_call");
     CHECK(result == 0, "a transform kept a RESULT (%lld)", (long long)result);
-    /* a member method writes rank 0-2: a rank-3 dst and an array block are refused in words */
+    /* a member method writes rank 0-2, output 0 also rank 3 since interface version 13 (contract A3.2: [n, t, f]; rt-classical:
+       this refused a rank-3 output 0, now served): a rank-4 dst and an array block are refused in words */
     int64_t rank3[1] = {3};
     int64_t shape3[3] = {W1N, 1, W1D};
     const int64_t *shapes3[1] = {shape3};
+    int64_t rank4[1] = {4};
+    int64_t shape4[4] = {W1N, 1, 1, W1D};
+    const int64_t *shapes4[1] = {shape4};
     REFUSED(mojolearn_member_call_named(family, state, MOJOLEARN_OP_TRANSFORM, W1_X, W1N, W1D, MOJOLEARN_DTYPE_F32,
                                         NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL, NULL,
-                                        NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 1, dsts, rank3, shapes3, dtypes, 0,
-                                        NULL, &result), "a rank-3 dst of a member method");
+                                        NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 1, dsts, rank4, shapes4, dtypes, 0,
+                                        NULL, &result), "a rank-4 dst of a member method");
     const char *akeys[1] = {"X"};
     const void *arrays[1] = {W1_X};
     REFUSED(mojolearn_member_call_named(family, state, MOJOLEARN_OP_TRANSFORM, W1_X, W1N, W1D, MOJOLEARN_DTYPE_F32,

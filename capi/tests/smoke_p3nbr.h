@@ -309,20 +309,19 @@ static void nbr_radius_estimators_case(void) {
                              0, 0, one_label, 1, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
     CHECK(one_label[0] == 1, "outlier_label='most_frequent' predicts %d (expected 1)", one_label[0]);
     OK(mojolearn_member_free(family, state));
-    /* a label as the outlier: refused in words on the C path (core/schema/neighbors.json outlier_label) */
+    /* a label as the outlier: served since lane lack-b3 (outlier_label_, NEIGHBORS_BLOCK_OUTLIER_LABEL; rt-classical:
+       this asserted the stale "not served yet" refusal): a row with no neighbor predicts that label, as Python */
     int64_t lkind[2] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_INT};
     double lnum[2] = {1.5, 0.0};
     int64_t lint[2] = {0, 0};
-    if (mojolearn_estimator_new_named(MOJOLEARN_EST_RADIUSNEIGHBORSCLASSIFIER, 2, ok, lkind, lnum, lint, NULL, NULL,
-                                      &family, &state) == 0) {
-        REFUSED(nbr_fit(family, state, y, MOJOLEARN_DTYPE_I32, MOJOLEARN_CLASSES_LABELS), "outlier_label=0 on C");
-        CHECK(strstr(last_error(), "NotImplementedError: mojolearn core C API: outlier_label=0 is not served yet")
-              != NULL, "outlier label refusal words: %s", last_error());
-        OK(mojolearn_member_free(family, state));
-    } else {
-        CHECK(strstr(last_error(), "NotImplementedError: mojolearn core C API: outlier_label=0 is not served yet")
-              != NULL, "outlier label refusal words: %s", last_error());
-    }
+    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RADIUSNEIGHBORSCLASSIFIER, 2, ok, lkind, lnum, lint, NULL, NULL,
+                                     &family, &state));
+    OK(nbr_fit(family, state, y, MOJOLEARN_DTYPE_I32, MOJOLEARN_CLASSES_LABELS));
+    one_label[0] = -1;
+    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, far, 1, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL,
+                             0, 0, one_label, 1, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
+    CHECK(one_label[0] == 0, "outlier_label=0 predicts %d (expected 0)", one_label[0]);
+    OK(mojolearn_member_free(family, state));
 
     /* RadiusNeighborsRegressor: the mean target of the rows within the radius (0.5: rows 0, 1, targets 0 and 1) */
     float yr[NBR_N] = {0.0f, 1.0f, 3.0f, 7.0f, 8.0f, 20.0f};

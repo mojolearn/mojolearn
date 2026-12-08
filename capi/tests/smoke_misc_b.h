@@ -24,6 +24,25 @@ static int64_t misc_b_fn(const char *name) {
     return id;
 }
 
+/* the RESULT's JSON text field "value" into out (NUL-ended; at most cap - 1 bytes), the RESULT freed; 0 on success */
+static int64_t misc_b_result_text(int64_t result, char *out, int64_t cap) {
+    int64_t rows = -1, cols = -1, dtype = -1;
+    int64_t rc = mojolearn_result_get(result, "value", NULL, 0, -1, &rows, &cols, &dtype);
+    if (rc == 0) {
+        int64_t n = dtype == MOJOLEARN_DTYPE_TEXT ? cols : rows * (cols > 0 ? cols : 1);
+        if (n < 0 || n >= cap) {
+            fprintf(stderr, "capi_smoke: a JSON text of %lld bytes, more than this test's %lld\n", (long long)n,
+                    (long long)cap);
+            rc = 1;
+        } else {
+            rc = n > 0 ? mojolearn_result_get(result, "value", out, n, -1, &rows, &cols, &dtype) : 0;
+            out[n] = '\0';
+        }
+    }
+    if (result != 0) mojolearn_result_free(result);
+    return rc;
+}
+
 /* one JSON-text function call: n values, one optional X (rows x cols float32), the text into out */
 static int64_t misc_b_text_call(int64_t id, int64_t n, const char *const *keys, const int64_t *kinds,
                                 const double *numbers, const int64_t *integers, const char *const *texts,
@@ -35,17 +54,13 @@ static int64_t misc_b_text_call(int64_t id, int64_t n, const char *const *keys, 
     int64_t shape[2] = {rows, cols};
     const int64_t *shapes[1] = {shape};
     int64_t dtypes[1] = {MOJOLEARN_DTYPE_F32};
-    void *dsts[1] = {out};
-    int64_t dranks[1] = {1};
-    int64_t dshape[1] = {cap - 1};
-    const int64_t *dshapes[1] = {dshape};
-    int64_t ddtypes[1] = {MOJOLEARN_DTYPE_U8};
-    int64_t length = 0;
+    int64_t result = 0;
     memset(out, 0, (size_t)cap);
+    /* the JSON text is a data-sized output: it is kept in the RESULT (field "value"), never written into a dst
+       (capi/mojolearn_core.h, mojolearn_function_outputs / _call; rt-classical: the dst was refused) */
     int64_t rc = mojolearn_function_call(id, n, keys, kinds, numbers, integers, texts, NULL, NULL, x ? 1 : 0, akeys,
-                                         arrays, ranks, shapes, dtypes, 1, dsts, dranks, dshapes, ddtypes, NULL, 0,
-                                         &length);
-    if (rc == 0 && length >= 0 && length < cap) out[length] = '\0';
+                                         arrays, ranks, shapes, dtypes, 0, NULL, NULL, NULL, NULL, NULL, 0, &result);
+    if (rc == 0) rc = misc_b_result_text(result, out, cap);
     return rc;
 }
 

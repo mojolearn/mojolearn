@@ -30,7 +30,7 @@
  *     unread under init='custom', FastICA fun_args array named 'numpy.ndarray' (lane AUDIT-P3-M-XDEC)
  *   get_feature_names_out (FactorAnalysis, GaussianRandomProjection, PCA; decision (a), W1C-CORE: the names RESULT
  *     through mojolearn_member_call_named, smoke_fam2d.h smoke_names_call), PCA input_copied_ (one byte, as stored)
- *   refused in words ("is not served yet"): PLSRegression fit_transform
+ *   PLSRegression fit_transform: (x_scores, y_scores) through mojolearn_member_call_named n_dst 2; one dst refused
  * Included by capi/tests/capi_smoke.c after its OK / REFUSED / CHECK / EXPECT_TEXT / last_error (the wiring lane's
  * include line); run as part "p3xdec". */
 #ifndef MOJOLEARN_SMOKE_P3XDEC_H
@@ -580,12 +580,30 @@ static void smoke_p3xdec(void) {
         double one[1] = {1};
         OK(p3xdec_new("PLSRegression", 1, k, kk, one, NULL, NULL, NULL, &family, &state));
         float scores[P3XDEC_ROWS];
+        /* fit_transform is served since lane lack-b2 W4 (rt-classical: this asserted "is not served yet"): Python's
+           (x_scores, y_scores) tuple, so ONE dst (mojolearn_member_fit's fit_output) is refused in the C API's words */
         REFUSED(mojolearn_member_fit(family, state, fx, P3XDEC_ROWS, P3XDEC_COLS, MOJOLEARN_DTYPE_F32,
                                      MOJOLEARN_CONFORMANCE_Y, P3XDEC_ROWS, 1, MOJOLEARN_DTYPE_F32, NULL, 0,
                                      MOJOLEARN_DTYPE_F32, 0, 0, MOJOLEARN_OP_TRANSFORM, scores, P3XDEC_ROWS, 1,
                                      MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL, NULL, NULL),
-                "PLSRegression.fit_transform");
-        CHECK(p3xdec_has(last_error(), "is not served yet"), "PLSRegression.fit_transform: %s", last_error());
+                "PLSRegression.fit_transform with one dst");
+        CHECK(p3xdec_has(last_error(), "n_dst 2"), "PLSRegression.fit_transform with one dst: %s", last_error());
+        /* both outputs through mojolearn_member_call_named op FIT (flags = the fit_output, n_dst 2) */
+        float yscores[P3XDEC_ROWS];
+        for (int i = 0; i < P3XDEC_ROWS; i++) scores[i] = yscores[i] = NAN;
+        void *pls_dsts[2] = {scores, yscores};
+        int64_t pls_ranks[2] = {2, 2};
+        int64_t pls_shape[2] = {P3XDEC_ROWS, 1};
+        const int64_t *pls_shapes[2] = {pls_shape, pls_shape};
+        int64_t pls_dtypes[2] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F32};
+        double unused = NAN;
+        OK(mojolearn_member_call_named(family, state, MOJOLEARN_OP_FIT, fx, P3XDEC_ROWS, P3XDEC_COLS, MOJOLEARN_DTYPE_F32,
+                                       MOJOLEARN_CONFORMANCE_Y, P3XDEC_ROWS, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL,
+                                       NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 2, pls_dsts,
+                                       pls_ranks, pls_shapes, pls_dtypes, MOJOLEARN_OP_TRANSFORM, &unused, NULL));
+        int finite = 1;
+        for (int i = 0; i < P3XDEC_ROWS; i++) finite = finite && isfinite(scores[i]) && isfinite(yscores[i]);
+        CHECK(finite, "PLSRegression.fit_transform: x_scores and y_scores all finite");
         OK(mojolearn_member_free(family, state));
     }
 }

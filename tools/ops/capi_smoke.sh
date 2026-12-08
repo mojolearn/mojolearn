@@ -45,6 +45,11 @@ fi
 # source (2026-12-06: function_smoke.c of 057ac40fde against an ABI 10 header and 23 generated cases, while the tree
 # held ABI 11 and 633 cases). Both programs run; the script's status is the first failure's.
 estimator_rc=0
+# (rt-classical) CAPI_SMOKE_VERIFY_EACH=1 in the caller's environment is passed in: the verify part runs each lane
+# alone first and names it before it runs (a crash of the parallel whole run then names its lane)
+if [ -n "${CAPI_SMOKE_VERIFY_EACH:-}" ]; then
+    keep="$keep CAPI_SMOKE_VERIFY_EACH=$CAPI_SMOKE_VERIFY_EACH"
+fi
 env -i PATH=/usr/bin:/bin $keep "build/capi/capi_smoke_$name" || estimator_rc=$?
 # ABI 9 (lane P3-W1): the function surface's C runner against the same library (capi/tests/function_smoke.c: the
 # r2_score / roc_curve fixture, RESULT handles, the generated function_conformance.h cases); prints
@@ -53,7 +58,9 @@ rm -f "build/capi/function_smoke_$name"
 cc -std=c11 -O1 -Wall -Wextra -I capi -I capi/tests -o "build/capi/function_smoke_$name" capi/tests/function_smoke.c \
     -L build/capi -l"$name" -Wl,-rpath,"$PWD/build/capi" -lm
 function_rc=0
-env -i PATH=/usr/bin:/bin $keep "build/capi/function_smoke_$name" || function_rc=$?
+# (rt-classical) FUNCTION_SMOKE_TRACE=1: each generated case's index and function printed (line-buffered) before it
+# runs, so a crash names its case (cfcc7709c5's segfault left only the last FAIL line, case 511 of 810, to go on)
+env -i PATH=/usr/bin:/bin FUNCTION_SMOKE_TRACE=1 $keep "build/capi/function_smoke_$name" || function_rc=$?
 if [ "$estimator_rc" -ne 0 ]; then
     echo "capi_smoke: the estimator smoke exited $estimator_rc (function_smoke exited $function_rc)" >&2
     exit "$estimator_rc"

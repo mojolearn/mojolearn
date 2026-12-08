@@ -189,11 +189,16 @@ static void p3f_arima_case(void) {
     REFUSED(mojolearn_estimator_attribute("ARIMA", state, "beta_", NULL, 0, -1, &r, &c, &t), "ARIMA.beta_ without exog");
     EXPECT_TEXT("AttributeError: mojolearn ARIMA: there is no beta_ because this model was fit without exogenous "
                 "regressors; pass exog to fit");
-    REFUSED(mojolearn_estimator_attribute("ARIMA", state, "input_copied_", NULL, 0, -1, &r, &c, &t),
-            "ARIMA.input_copied_");
-    EXPECT_TEXT("AttributeError: mojolearn core C API: ARIMA.input_copied_ is not served yet (owed: the core's door "
-                "records at the fit whether member_host_cast copied y to float32 row-major, core/member_host_door.mojo "
-                "_fit_steps, kept in the state's record and read as an attribute)");
+    /* input_copied_ is served since lane lack-a (SCHEMA_ATTR_FIT_COPIED: whether the core's cast copied the series), one
+       byte read as stored (rt-classical: this asserted the stale "not served yet" refusal) */
+    {
+        uint8_t copied = 2;
+        OK(mojolearn_estimator_attribute("ARIMA", state, "input_copied_", &copied, (int64_t)sizeof copied, -1, &r, &c,
+                                         &t));
+        CHECK(r * c == 1 && t == MOJOLEARN_DTYPE_U8 && (copied == 0 || copied == 1),
+              "ARIMA.input_copied_ %lld x %lld dtype %lld = %d, want one byte 0 / 1", (long long)r, (long long)c,
+              (long long)t, (int)copied);
+    }
     if (column_mode == MOJOLEARN_MODE_IDENTICAL) {
         int64_t family2 = -1;
         int64_t again = p3f_arima(&family2, y);

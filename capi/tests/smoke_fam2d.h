@@ -79,6 +79,11 @@ static int64_t smoke_names_call(const char *est, int64_t family, int64_t state, 
     for (size_t i = 0; i < n; i++) prefix[i] = (char)tolower((unsigned char)est[i]);
     prefix[n] = '0';
     prefix[n + 1] = '\0';
+    /* the classes whose first name is not the class prefix (rt-classical; origin/main's Python classes):
+       AdditiveChi2Sampler names `<class>_<input>_sqrt` first (python/mojolearn/_neighbors_chi2_samplers.py:118-122,
+       scikit-learn's own); KNNImputer keeps the input names, x0 first (_neighbors_knn_imputer.py:146-150) */
+    if (strcmp(est, "AdditiveChi2Sampler") == 0) snprintf(prefix, sizeof prefix, "additivechi2sampler_x0_sqrt");
+    if (strcmp(est, "KNNImputer") == 0) snprintf(prefix, sizeof prefix, "x0");
     CHECK(bytes > 0 && strcmp(text, prefix) == 0, "%s.get_feature_names_out: first name '%s', want '%s'", est, text,
           prefix);
     int64_t ends = 0;
@@ -389,9 +394,10 @@ static void smoke_fam2d_xneighbors(const float *fx, const float *fpos) {
     int64_t family = -1, state = 0;
     int32_t got[FAM2D_ROWS];
     /* NearestCentroid(metric='manhattan'): the codes back (decision_function and predict_proba exist for
-     * metric='euclidean' only, scikit-learn's available_if: refused for these settings, any refusal printed) */
+     * metric='euclidean' only, scikit-learn's available_if: refused for these settings, any refusal printed;
+     * predict_log_proba, served since lane lack-b, is predict_proba's log and refused with it: rt-classical) */
     fam2d_params nc = {1, {"metric"}, {FAM2D_T}, {0}, {"manhattan"}};
-    fam2d_run("NearestCentroid", &nc, fx, "decision_function,predict_proba", &family, &state);
+    fam2d_run("NearestCentroid", &nc, fx, "decision_function,predict_proba,predict_log_proba", &family, &state);
     if (state) {
         fam2d_predict(family, state, fx, got);
         fam2d_codes_back("NearestCentroid", got);

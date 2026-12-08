@@ -54,9 +54,11 @@ static int64_t p1b_new(const char *name, int64_t n, const char **keys, const int
 }
 
 static void p1b_fit(int64_t family, int64_t state, const float *y) {
+    /* y as the caller holds it (MOJOLEARN_CLASSES_GIVEN, ABI 14: Python's fit(X, y)); classes 0 means targets, which
+       a classifier's labels are not (rt-classical) */
     OK(mojolearn_member_fit(family, state, P1B_X, P1BN, P1BD, MOJOLEARN_DTYPE_F32, y, y ? P1BN : 0, y ? 1 : 0,
-                            MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL,
-                            NULL, NULL, NULL, NULL));
+                            MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, y ? MOJOLEARN_CLASSES_GIVEN : 0, 0, 0,
+                            NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
 }
 
 /* a parallel function over (estimator, X[, y]) with devices=(0,) and one more INT keyword (NULL: none): rc */

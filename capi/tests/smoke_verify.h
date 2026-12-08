@@ -144,6 +144,21 @@ static void verify_every_lane(void) {
     CHECK(count > 0, "mojolearn_verify_count answered %lld lanes", (long long)count);
     printf("capi_smoke: verify column device %lld vendor %lld mode %lld schema %lld\n", (long long)column_device,
            (long long)column_vendor, (long long)column_mode, (long long)mojolearn_core_schema_hash());
+    /* (rt-classical) CAPI_SMOKE_VERIFY_EACH=1: every lane run alone first, its name printed and flushed before it
+       runs, so a crash of the whole run (cfcc7709c5: a segfault right after this line, the lanes run in parallel)
+       names its lane */
+    const char *each = getenv("CAPI_SMOKE_VERIFY_EACH");
+    if (each && each[0] == '1') {
+        for (int64_t i = 0; i < count; i++) {
+            char name[512];
+            int64_t length = 0, kind = -1, outcome = -1;
+            char digest[65], text[512];
+            if (mojolearn_verify_name(i, name, (int64_t)sizeof name, &length, &kind) != 0) snprintf(name, sizeof name, "?");
+            printf("capi_smoke: verify alone %lld %s\n", (long long)i, name);
+            fflush(stdout);
+            verify_one(i, 0, &outcome, digest, text, sizeof text);
+        }
+    }
     int64_t result = 0;
     OK(mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, 0, &result));
     if (result == 0) return;
@@ -288,8 +303,26 @@ static void verify_coverage(void) {
                 printf("capi_smoke: verify coverage no lane %s %s: %s\n", kind[i] ? "function" : "estimator",
                        verify_text_at(names, name_bytes, i), why);
         }
-        CHECK(lanes == mojolearn_verify_count(), "the coverage listing marks %lld lanes, the verify has %lld",
-              (long long)lanes, (long long)mojolearn_verify_count());
+        /* (rt-classical) the lanes BY CONSTRUCTION: each row's lane count ("lanes": its name or a dotted name under
+           it) plus the lanes named after no row ("unlisted") is the verify's lane count; the 0 / 1 "lane" flags count
+           rows, which an estimator with several lanes made 806 against 856 */
+        int64_t n_lanes = 0, n_unlisted = 0, row_lanes = 0;
+        int64_t *per_row = verify_ints(result, "lanes", &n_lanes);
+        int64_t *unlisted = verify_ints(result, "unlisted", &n_unlisted);
+        CHECK(per_row && unlisted && n_lanes == n_name && n_unlisted == 1, "the coverage listing's lanes / unlisted: %s",
+              last_error());
+        if (per_row && unlisted && n_lanes == n_name && n_unlisted == 1) {
+            for (int64_t i = 0; i < n_name; i++) {
+                row_lanes += per_row[i];
+                CHECK((per_row[i] > 0) == (has_lane[i] != 0), "coverage row %s: %lld lanes, lane flag %lld",
+                      verify_text_at(names, name_bytes, i), (long long)per_row[i], (long long)has_lane[i]);
+            }
+            CHECK(row_lanes + unlisted[0] == mojolearn_verify_count(), "the coverage listing gives %lld lanes to rows "
+                  "and %lld to none, the verify has %lld", (long long)row_lanes, (long long)unlisted[0],
+                  (long long)mojolearn_verify_count());
+        }
+        free(per_row);
+        free(unlisted);
         printf("capi_smoke: verify coverage %lld rows: %lld with a lane (%lld estimators, %lld functions), %lld with a "
                "fixture, %lld with a digest, %lld with a reference\n", (long long)n_name, (long long)lanes,
                (long long)lanes_kind[0], (long long)lanes_kind[1], (long long)fixtures, (long long)digests,

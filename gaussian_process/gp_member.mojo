@@ -1294,14 +1294,19 @@ def _kernel_spec(slot: _Slot) raises -> MemberMatrix:
         kind = 7
     elif root != 0:
         raise Error("member ABI: the Gp kernel's root node code " + String(root) + " names no kernel class")
-    var words = List[Float64](capacity=1 + len(p) - 8)
+    # word 0 the new state's member KIND, then its WHOLE NEW words, whose own word 0 is the kind again (the spec's
+    # canonical layout: kind, N, S, F, B, table; core/member_host_door.mojo member_host_attribute_state drops word 0
+    # only, as `_gpc_estimator_export` lays out its items). rt-classical: the kind went once, so the new state's words
+    # began at N and `_parse_spec` refused them ("words do not match their counts", smoke_lacka.h:264)
+    var words = List[Float64](capacity=2 + len(p) - 8)
+    words.append(Float64(kind))
     words.append(Float64(kind))
     for k in range(8, len(p)):  # small-loop(the kernel table's words, once per kernel_ read)
         words.append(p[k])
     for i in range(n):  # small-loop(the kernel's nodes: the fitted parameters)
-        words[1 + 4 + n + i] = Float64(slot[].kernel.parameters[i])
+        words[2 + 4 + n + i] = Float64(slot[].kernel.parameters[i])
     for j in range(s):  # small-loop(the kernel's length scales: the fitted values)
-        words[1 + 4 + 3 * n + j] = Float64(slot[].kernel.scales[j])
+        words[2 + 4 + 3 * n + j] = Float64(slot[].kernel.scales[j])
     slot[].spec = words^
     return MemberMatrix(Int(slot[].spec.unsafe_ptr()), 1, len(slot[].spec), MEMBER_F64)
 

@@ -392,14 +392,17 @@ static void p3trees_pending_case(void) {
     int64_t family = -1, state = 0;
     p3trees_host_forest_one("RandomForestClassifier", 1);
     p3trees_host_forest_one("ExtraTreesRegressor", 0);
-    /* the HostForest CLASS by name (its arrays constructor) stays refused: audit-p3-m-trees SHARED NEED 5 */
+    /* HostForest and ImportedTreeModel are served by name now (rt-classical: this asserted their stale "not served"
+       refusals); made with no values they are refused in Python's words: HostForest's required estimator, and an
+       ImportedTreeModel with no model text */
     REFUSED(mojolearn_estimator_new_named("HostForest", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state),
-            "HostForest by name");
-    CHECK(strstr(last_error(), "HostForest is not served by name yet") != NULL, "HostForest refusal: %s", last_error());
+            "HostForest by name without its estimator");
+    CHECK(strstr(last_error(), "missing 1 required positional argument: 'estimator'") != NULL,
+          "HostForest refusal: %s", last_error());
     REFUSED(mojolearn_estimator_new_named("ImportedTreeModel", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state),
-            "ImportedTreeModel by name");
-    CHECK(strstr(last_error(), "ImportedTreeModel is not served yet") != NULL, "ImportedTreeModel refusal: %s",
-          last_error());
+            "ImportedTreeModel by name without a model");
+    CHECK(strstr(last_error(), "neither an XGBoost JSON model nor a LightGBM text model") != NULL,
+          "ImportedTreeModel refusal: %s", last_error());
 }
 
 static void smoke_p3trees(void) {

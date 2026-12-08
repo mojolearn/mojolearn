@@ -1467,6 +1467,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         # into `call.weights` under MEMBER_PAIRED (`second_in_weights`, as PLS transform's), float32 row-major dense
         # (the caller's own words: refused otherwise, no conversion buffer). One compare for every other fit
         _fit_second_pair(e, call)
+    elif call.fit_output != 0 and named >= 0 and (call.flags & MEMBER_PAIRED) == 0:
+        # (rt-classical) a two-output fit_transform given ONE dst (mojolearn_member_fit's fit_output, or call_named with
+        # n_dst 1): refused in the C API's words before the member, which answered "a PLSRegression member has no
+        # transform". One pass over the estimator's methods per fit with a fit output; none for a plain fit
+        _fit_second_missing(e, call)
     # TargetEncoder's cv as a splitter or explicit folds (lane parity-large-a, G06; core/prep_target_splits.mojo): the
     # splits of this fit_transform's rows as MEMBER_SPLITS_GIVEN rows, held in this frame through the fit. One family
     # compare for every other fit
@@ -1920,6 +1925,18 @@ def _fit_second_pair(e: SchemaEstimator, mut call: MemberCall) raises:
     var cols = Int(shape[1]) if rank == 2 else 1
     call.weights = MemberMatrix(data, rows, cols, MEMBER_F32)
     call.flags |= MEMBER_PAIRED
+
+
+def _fit_second_missing(e: SchemaEstimator, call: MemberCall) raises:
+    """A fit method of `call.fit_output` that writes TWO outputs (`second_in_weights`: PLS fit_transform's x_scores and
+    y_scores, Python's tuple) given one dst: refused in words (rt-classical). Once per fit with a fit output."""
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per fit with a fit output)
+        ref m = e.methods[i]
+        if m.op == MEMBER_OP_FIT and m.fit_output == call.fit_output:
+            if m.second_in_weights:
+                raise Error("TypeError: mojolearn core C API: " + e.name + "." + m.name + " answers two arrays (its "
+                    + "outputs in order, Python's tuple): call it with mojolearn_member_call_named op FIT and n_dst 2")
+            return
 
 
 def _second_open(second: MemberMatrix, dtype: Int, mut held: List[UInt32]) raises -> MemberMatrix:
