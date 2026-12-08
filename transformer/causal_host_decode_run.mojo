@@ -49,6 +49,80 @@ trait CausalHostDecodeCalls:
                      words: List[Int]) raises -> Int: ...
 
 
+struct CausalHeadCall(Movable):
+    """THE FINAL NORM AND THE HEAD OF ONE FORWARD, ONE BODY (lane causal-door, 2026-12-07): the RMSNorm (when the
+    model has one), then the float32 linear head, or the int15 quantize of the activations and the int15 GEMM over
+    the head's planes. The typed decode loop (per token), the door's head (`_causal_model_head_prepared`, per
+    forward) and the C library's forward (transformer/causal_lm_core.mojo `causal_core_forward`) all run this, each
+    through its own call functions (`C`: the door's GIL windows, or none). The words are built ONCE at construction
+    (per read for the loop, per forward for the other two, as each built them before); a run rewrites the row count
+    and the input addresses only. No zero fill here: each caller fills its outputs where it did before."""
+    var prim: EntryRef
+    var lin: EntryRef
+    var normalize: Bool
+    var packed: Bool
+    var norm_addresses: List[Int]
+    var norm_words: List[Int]
+    var norm_floats: List[Float64]
+    var head_words: List[Int]
+    var linear_addresses: List[Int]
+    var quant_addresses: List[Int]
+    var quant_words: List[Int]
+    var gemm_addresses: List[Int]
+    var no_floats: List[Float64]
+
+    def __init__(out self, prim: EntryRef, lin: EntryRef, normalize: Bool, packed: Bool, norm_eps: Float64, d: Int,
+                 v: Int, norm_weight: Int, head_weight: Int, logits: Int, hi: Int, lo: Int, ex: Int, plane_hi: Int,
+                 plane_lo: Int, plane_ex: Int):
+        # Only the lists of the branches this head runs are allocated (an empty List holds no heap): as many as
+        # each caller's own calls built before.
+        self.prim = prim
+        self.lin = lin
+        self.normalize = normalize
+        self.packed = packed
+        self.norm_addresses = List[Int]()
+        self.norm_words = List[Int]()
+        self.norm_floats = List[Float64]()
+        self.head_words = [0, v, d]
+        self.linear_addresses = List[Int]()
+        self.quant_addresses = List[Int]()
+        self.quant_words = List[Int]()
+        self.gemm_addresses = List[Int]()
+        self.no_floats = List[Float64]()
+        if normalize:
+            self.norm_addresses = [0, 0, norm_weight]
+            self.norm_words = [0, d]
+            self.norm_floats = [norm_eps]
+        if packed:
+            self.quant_addresses = [hi, lo, ex, 0]
+            self.quant_words = [0, d]
+            self.gemm_addresses = [logits, hi, lo, ex, plane_hi, plane_lo, plane_ex]
+        else:
+            self.linear_addresses = [logits, 0, head_weight]
+
+    def run[C: CausalHostDecodeCalls](mut self, n: Int, x: Int, hn: Int) raises:
+        """The head over `n` rows of the activations at `x`; the norm writes `hn` (unused without a norm)."""
+        var source = x
+        if self.normalize:
+            self.norm_addresses[0] = hn
+            self.norm_addresses[1] = x
+            self.norm_words[0] = n
+            _ = C.table_call(self.prim, CAUSAL_PRIM_NORM_FORWARD, self.norm_addresses, self.norm_words,
+                             self.norm_floats)
+            source = hn
+        self.head_words[0] = n
+        if not self.packed:
+            self.linear_addresses[1] = source
+            _ = C.table_call(self.prim, CAUSAL_PRIM_LINEAR_FORWARD, self.linear_addresses, self.head_words,
+                             self.no_floats)
+        else:
+            self.quant_addresses[3] = source
+            self.quant_words[0] = n
+            _ = C.table_call(self.lin, CAUSAL_LIN_QUANTIZE_INT15, self.quant_addresses, self.quant_words,
+                             self.no_floats)
+            _ = C.table_call(self.lin, CAUSAL_LIN_GEMM_INT15, self.gemm_addresses, self.head_words, self.no_floats)
+
+
 def causal_lm_decode_done(produced: Int, max_new: Int, finished: List[Bool]) -> Bool:
     """The stream's stop test (`GenerationHandle.done`): the token budget is
     spent or every row finished."""
@@ -242,23 +316,16 @@ def _causal_host_decode_steps[C: CausalHostDecodeCalls](
     var no_floats = List[Float64]()
     var emb_addresses: List[Int] = [0, plan.embed_weight, plan.ids_address]
     var emb_words: List[Int] = [0, v, d]
-    var norm_addresses: List[Int] = [0, 0, plan.head_weights[0]]
-    var norm_words: List[Int] = [0, d]
-    var norm_floats: List[Float64] = [plan.norm_eps]
     var hi_address = Int(plan.hi.unsafe_ptr())
     var lo_address = Int(plan.lo.unsafe_ptr())
     var ex_address = Int(plan.ex.unsafe_ptr())
     var logits_address = Int(plan.logits.unsafe_ptr())
-    var head_words: List[Int] = [0, v, d]
-    var linear_addresses: List[Int] = [logits_address, 0, plan.head_weights[1]]
-    var quant_addresses: List[Int] = [hi_address, lo_address, ex_address, 0]
-    var quant_words: List[Int] = [0, d]
-    # The packed head's plane triple follows the norm and float32 head slots
-    # (GenerationHeadSnapshot: [norm, head or None, planes x3]).
-    var gemm_addresses = List[Int]()
-    if plan.packed:
-        gemm_addresses = [logits_address, hi_address, lo_address, ex_address,
-                          plan.head_weights[2], plan.head_weights[3], plan.head_weights[4]]
+    # The norm and head: ONE BODY (`CausalHeadCall`), its words built once per read. The packed head's plane
+    # triple follows the norm and float32 head slots (GenerationHeadSnapshot: [norm, head or None, planes x3]).
+    var head = CausalHeadCall(plan.prim, plan.lin, plan.normalize, plan.packed, plan.norm_eps, d, v,
+                              plan.head_weights[0], plan.head_weights[1], logits_address, hi_address, lo_address,
+                              ex_address, plan.head_weights[2] if plan.packed else 0,
+                              plan.head_weights[3] if plan.packed else 0, plan.head_weights[4] if plan.packed else 0)
     var mamba1 = plan.kind == CAUSAL_LAYER_MAMBA1
     while plan.wrote < capacity and not causal_lm_decode_done(produced, max_new, finished):  # driver-loop: over decode steps, one model forward each
         var l = plan.l
@@ -320,27 +387,15 @@ def _causal_host_decode_steps[C: CausalHostDecodeCalls](
         if hold.slot >= 0:
             device_plan_retarget(hold, 0)  # the norm, the head and the next embedding on the process device
         # Head (`_causal_model_head_prepared`, not flat; zero-filled norm output and logits).
-        var hn = x
+        var hn = Int(plan.hn.unsafe_ptr())
         if plan.normalize:
-            hn = Int(plan.hn.unsafe_ptr())
             unsafe_memset_zero(f32_ptr(hn), n * d)
-            norm_addresses[0] = hn
-            norm_addresses[1] = x
-            norm_words[0] = n
-            _ = C.table_call(plan.prim, CAUSAL_PRIM_NORM_FORWARD, norm_addresses, norm_words, norm_floats)
         unsafe_memset_zero(f32_ptr(logits_address), n * v)
-        head_words[0] = n
-        if not plan.packed:
-            linear_addresses[1] = hn
-            _ = C.table_call(plan.prim, CAUSAL_PRIM_LINEAR_FORWARD, linear_addresses, head_words, no_floats)
-        else:
+        if plan.packed:
             unsafe_memset_zero(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=hi_address), n * d)
             unsafe_memset_zero(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=lo_address), n * d)
             unsafe_memset_zero(i32_ptr(ex_address), n)
-            quant_addresses[3] = hn
-            quant_words[0] = n
-            _ = C.table_call(plan.lin, CAUSAL_LIN_QUANTIZE_INT15, quant_addresses, quant_words, no_floats)
-            _ = C.table_call(plan.lin, CAUSAL_LIN_GEMM_INT15, gemm_addresses, head_words, no_floats)
+        head.run[C](n, x, hn)
         # The read plan's position advance (the forward's PACK).
         plan.positions = plan.positions + l
         plan.forward_failed = False

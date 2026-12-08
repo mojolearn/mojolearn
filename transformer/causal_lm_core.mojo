@@ -116,7 +116,7 @@ from core.import_formats_table import (
 )
 from transformer.causal_host_decode_run import (
     CausalHostDecodeCalls, CausalHostDecodeLayer, CausalHostDecodePlan, causal_host_decode_run,
-    causal_lm_decode_done,
+    causal_lm_decode_done, CausalHeadCall,
 )
 from transformer.causal_lm_public_impl import (
     causal_lm_pick_step, causal_lm_tokens_row_major, causal_lm_join_continuation, causal_lm_drop_eos,
@@ -1261,33 +1261,27 @@ def causal_core_forward(mut m: CausalCoreModel, mut st: CausalCoreState, ids: Li
                 y = t
         finally:
             device_plan_release(hold)
-        var hn = x
-        if m.has_norm:
-            hn = Int(scratch.hn.unsafe_ptr())
-            var na: List[Int] = [hn, x, Int(m.norm.unsafe_ptr())]
-            var nw: List[Int] = [n, d]
-            var nf: List[Float64] = [m.norm_eps]
-            _ = entry_ref_call(prim, CAUSAL_PRIM_NORM_FORWARD, na, nw, nf)
+        # the norm and the head: ONE BODY with the door's head and the typed decode loop
+        # (transformer/causal_host_decode_run.mojo `CausalHeadCall`; the fixed15 head quantizes the activations and
+        # runs the int15 GEMM over the planes made at the build)
+        var hn = Int(scratch.hn.unsafe_ptr()) if m.has_norm else x
         unsafe_memset_zero(f32_ptr(logits), n * v)
-        var lw: List[Int] = [n, v, d]
-        if not m.head_packed:
-            var la: List[Int] = [logits, hn, m.head_address()]
-            _ = entry_ref_call(prim, CAUSAL_PRIM_LINEAR_FORWARD, la, lw, no_floats)
-        else:
-            # the fixed15 head (`_causal_model_head_prepared` :1680-1697): the activations quantized, the int15 GEMM
-            var hi = List[Int8](length=max(n * d, 1), fill=Int8(0))
-            var lo = List[Int8](length=max(n * d, 1), fill=Int8(0))
-            var ex = List[Int32](length=max(n, 1), fill=Int32(0))
-            var lin = _lin_entry()
-            var qa: List[Int] = [Int(hi.unsafe_ptr()), Int(lo.unsafe_ptr()), Int(ex.unsafe_ptr()), hn]
-            var qw: List[Int] = [n, d]
-            _ = entry_ref_call(lin, CAUSAL_LIN_QUANTIZE_INT15, qa, qw, no_floats)
-            var ga: List[Int] = [logits, Int(hi.unsafe_ptr()), Int(lo.unsafe_ptr()), Int(ex.unsafe_ptr()),
-                                 Int(m.head_hi.unsafe_ptr()), Int(m.head_lo.unsafe_ptr()), Int(m.head_ex.unsafe_ptr())]
-            _ = entry_ref_call(lin, CAUSAL_LIN_GEMM_INT15, ga, lw, no_floats)
-            _ = len(hi)
-            _ = len(lo)
-            _ = len(ex)
+        var hi = List[Int8]()
+        var lo = List[Int8]()
+        var ex = List[Int32]()
+        if m.head_packed:
+            hi = List[Int8](length=max(n * d, 1), fill=Int8(0))
+            lo = List[Int8](length=max(n * d, 1), fill=Int8(0))
+            ex = List[Int32](length=max(n, 1), fill=Int32(0))
+        var head = CausalHeadCall(prim, _lin_entry() if m.head_packed else entry_ref_unresolved(), m.has_norm,
+                                  m.head_packed, m.norm_eps, d, v, Int(m.norm.unsafe_ptr()) if m.has_norm else 0,
+                                  m.head_address(), logits, Int(hi.unsafe_ptr()), Int(lo.unsafe_ptr()),
+                                  Int(ex.unsafe_ptr()), Int(m.head_hi.unsafe_ptr()), Int(m.head_lo.unsafe_ptr()),
+                                  Int(m.head_ex.unsafe_ptr()))
+        head.run[_CoreDecodeCalls](n, x, hn)
+        _ = len(hi)
+        _ = len(lo)
+        _ = len(ex)
         st.positions += l
         _ = len(scratch.x_a)
         _ = len(ids)

@@ -649,6 +649,11 @@ checks/native_tests/safetensors_core_check.mojo	transformer/sabotage/lm3_safeten
 # a read (both columns); GenerationStream.read, stream_text, generate_text. Caught by causal_lm_core_check cases 1 and 4
 # (a stream read in pieces, a resumed stream). C smoke: smoke_p3lm3.h's two reads of 2 against generate (caught).
 checks/native_tests/causal_lm_core_check.mojo	transformer/sabotage/lm3b_read_counter.patch
+# faults-causal-door-head-rows: transformer/causal_host_decode_run.mojo:113 `CausalHeadCall.run` (the norm and head, ONE
+# BODY for the door's head, the C library's forward and the typed decode loop) computes the first row only (both
+# columns; CausalLM.forward, step, every decode). Caught by causal_lm_core_check case 2 (forward of 4 tokens: its last
+# row stays zero, the step's does not).
+checks/native_tests/causal_lm_core_check.mojo	transformer/sabotage/causal_door_head_rows.patch
 # faults-lm3b-nfc-blocked: tokenizer/impl/unicode_nfc.mojo:275 a mark blocked by one of its own class composes (both
 # columns); models.Tokenizer.encode with an NFC normalizer. Caught by unicode_nfc_check case 7 ('a' U+0301 U+0301).
 checks/native_tests/unicode_nfc_check.mojo	tokenizer/sabotage/lm3b_nfc_blocked.patch

@@ -87,6 +87,7 @@ from std.sys.compile import is_defined
 
 from transformer.causal_host_decode_run import (
     CausalHostDecodeCalls, CausalHostDecodeLayer, CausalHostDecodePlan, causal_host_decode_run, causal_lm_decode_done,
+    CausalHeadCall,
 )
 from transformer.causal_lm_public_impl import (
     causal_lm_join_resident, causal_lm_join_continuation,
@@ -1674,35 +1675,32 @@ def _causal_model_head_prepared(head: GenerationHeadSnapshot, x: PythonObject, b
     var key = causal_entry_key(e)
     # Resolved once for the head (lane entry-table-zero-alloc).
     var prim = causal_ref[CAUSAL_TABLE_PRIMITIVES](key)
+    # UNPACK: the outputs as fresh zero-filled Arrays (held by `keep`), as
+    # before. RUN: ONE BODY with the C library's forward and the typed decode
+    # loop (transformer/causal_host_decode_run.mojo `CausalHeadCall`, lane
+    # causal-door), through this door's table call (its GIL window).
     if head.normalize:
         hn = generation_array([b, l, d])
-        var a: List[Int] = [_addr(hn, keep), _addr(x, keep), weights_at[0]]
-        _ = _causal_table_call(prim, CAUSAL_PRIM_NORM_FORWARD, a, [b * l, d], [head.norm_eps])
-        _ = hn  # keep the Python object alive through the native call above
     var out = _causal_logits_output(b, l, v, output)
-    if not head.packed:
-        var a: List[Int] = [_addr(out, keep), _addr(hn, keep), weights_at[1]]
-        _ = _causal_table_call(prim, CAUSAL_PRIM_LINEAR_FORWARD, a, [b * l, v, d], [])
-        _ = out  # keep the Python object alive through the native call above
-        _ = hn  # keep the Python object alive through the native call above
-    else:
-        var hi = generation_array([b * l, d], "b")
-        var lo = generation_array([b * l, d], "b")
-        var ex = generation_array([b * l], "i")
-        var lin = causal_ref[CAUSAL_TABLE_LINALG](key)
-        _ = _causal_table_call(lin, CAUSAL_LIN_QUANTIZE_INT15,
-            [_addr(hi, keep), _addr(lo, keep), _addr(ex, keep), _addr(hn, keep)], [b * l, d], [])
-        _ = ex  # keep the Python object alive through the native call above
-        _ = lo  # keep the Python object alive through the native call above
-        _ = hi  # keep the Python object alive through the native call above
-        _ = hn  # keep the Python object alive through the native call above
-        _ = _causal_table_call(lin, CAUSAL_LIN_GEMM_INT15,
-            [_addr(out, keep), _addr(hi, keep), _addr(lo, keep), _addr(ex, keep),
-             weights_at[2], weights_at[3], weights_at[4]], [b * l, v, d], [])
-        _ = ex  # keep the Python object alive through the native call above
-        _ = lo  # keep the Python object alive through the native call above
-        _ = hi  # keep the Python object alive through the native call above
-        _ = out  # keep the Python object alive through the native call above
+    var hi_address = 0
+    var lo_address = 0
+    var ex_address = 0
+    var lin = entry_ref_unresolved()
+    if head.packed:
+        hi_address = _addr(generation_array([b * l, d], "b"), keep)
+        lo_address = _addr(generation_array([b * l, d], "b"), keep)
+        ex_address = _addr(generation_array([b * l], "i"), keep)
+        lin = causal_ref[CAUSAL_TABLE_LINALG](key)
+    var x_address = _addr(x, keep)
+    var hn_address = _addr(hn, keep)
+    var call = CausalHeadCall(prim, lin, head.normalize, head.packed, head.norm_eps, d, v,
+                              weights_at[0] if head.normalize else 0, 0 if head.packed else weights_at[1],
+                              _addr(out, keep), hi_address, lo_address, ex_address,
+                              weights_at[2] if head.packed else 0, weights_at[3] if head.packed else 0,
+                              weights_at[4] if head.packed else 0)
+    call.run[_CausalDoorDecodeCalls](b * l, x_address, hn_address)
+    _ = hn  # keep the Python object alive through the native call above
+    _ = out  # keep the Python object alive through the native call above
     if flat:
         _causal_array_guard()
         var bi = GENERATION_BOUNDARY.get_or_create_ptr()[].bi
@@ -2108,16 +2106,14 @@ def _run_engine(mut mods: NativeModules, words: CausalModelWords, held: PythonOb
             try:
                 if not head.linalg:
                     raise Error("CausalLM: the fixed15_v1 head has no linalg entry")
-                var lin = head.linalg.value()
-                var d = owner.native.width
-                var hi = Int(owner.native.q_hi.unsafe_ptr())
-                var lo = Int(owner.native.q_lo.unsafe_ptr())
-                var ex = Int(owner.native.q_e.unsafe_ptr())
-                _ = _causal_table_call(lin, CAUSAL_LIN_QUANTIZE_INT15,
-                    [hi, lo, ex, owner.native.head15_hidden], [rows, d], [])
-                _ = _causal_table_call(lin, CAUSAL_LIN_GEMM_INT15,
-                    [out_address, hi, lo, ex, owner.native.head15[0], owner.native.head15[1], owner.native.head15[2]],
-                    [rows, owner.native.vocab, d], [])
+                # ONE BODY (lane causal-door): the head's int15 part is
+                # `CausalHeadCall` (no norm: the engine normed the rows).
+                var call = CausalHeadCall(entry_ref_unresolved(), head.linalg.value(), False, True, 0.0,
+                    owner.native.width, owner.native.vocab, 0, 0, out_address,
+                    Int(owner.native.q_hi.unsafe_ptr()), Int(owner.native.q_lo.unsafe_ptr()),
+                    Int(owner.native.q_e.unsafe_ptr()), owner.native.head15[0], owner.native.head15[1],
+                    owner.native.head15[2])
+                call.run[_CausalDoorDecodeCalls](rows, owner.native.head15_hidden, 0)
             except problem:
                 owner.native.failed = True
                 raise problem
