@@ -56,12 +56,12 @@ def feature_names_positional(method: String) -> Bool:
 
 def _quoted(names: List[String]) -> String:
     """R's paste(sprintf("'%s'", names), collapse = ", ")."""
-    var out = String("")
+    var text = String("")
     for i in range(len(names)):  # small-loop(the names of one refusal)
         if i > 0:
-            out += ", "
-        out += "'" + names[i] + "'"
-    return out^
+            text += ", "
+        text += "'" + names[i] + "'"
+    return text^
 
 
 def feature_names_order(fitted: List[String], given: List[String], estimator: String, method: String) raises -> List[Int]:

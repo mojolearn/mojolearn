@@ -491,10 +491,11 @@ def _convert(desc: Int, data: Int, rank: Int, source: Int, target: Int, swap: Bo
         var w = _WordsP(unsafe_from_address=desc)
         for r in range(lo, hi):  # native input marshaling: this task's rows of the first axis
             var base = data + r * s0
-            var out = dst + r * inner * width
+            var row_dst = dst + r * inner * width
             if rank <= 2:
                 for c in range(inner):  # native input marshaling: one row's elements
-                    _convert_one(base + c * s1, kind, item, source, swap, target, width, out + c * width, unit, count)
+                    _convert_one(base + c * s1, kind, item, source, swap, target, width, row_dst + c * width, unit,
+                                 count)
                 continue
             for j in range(inner):  # native input marshaling: one row's elements of a rank-3+ array
                 var rest = j
@@ -505,7 +506,7 @@ def _convert(desc: Int, data: Int, rank: Int, source: Int, target: Int, swap: Bo
                     at += (rest % extent) * Int(w[14 + axis])
                     rest //= extent
                     axis -= 1
-                _convert_one(at, kind, item, source, swap, target, width, out + j * width, unit, count)
+                _convert_one(at, kind, item, source, swap, target, width, row_dst + j * width, unit, count)
 
     host_parallelize(_rows, tasks)
 
