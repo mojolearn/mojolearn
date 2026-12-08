@@ -1243,3 +1243,50 @@ checks/native_tests/hdf5_check.mojo	core/sabotage/hdf5_gheap_offset.patch
 # read_image, read_mask, read_pairs of an integer MINC1 / MINC2 file. Caught by hdf5_check test_minc2_volume and
 # test_minc1_volume. C smoke: none
 checks/native_tests/hdf5_check.mojo	medimg/sabotage/minc_slope.patch
+
+# ---- coverage-c (lane coverage, 2026-12-08): the C functions' faults caught by their OWN core verify lanes. The driver
+# checks/native_tests/verify_lane_faults.mojo runs the named lanes and requires MATCHED against
+# core/verify_references.json (release-only: it carries no native-check marker). Each comment names the public path;
+# the lane fixture it moves is the function's first succeeding case in capi/tests/function_conformance_metrics.json.
+# coverage-c-rand-self: metrics/host/cluster_entry_host.mojo:57 labels_true against itself (CPU column); metrics.rand_score
+# (lane [0, 0, 1, 2] / [0, 0, 1, 1]: 0.833 -> 1.0)
+checks/native_tests/verify_lane_faults.mojo	metrics/sabotage/c_rand_self.patch	# column: cpu
+# coverage-c-adjusted-rand-self: metrics/host/cluster_entry_host.mojo:63 (CPU column); metrics.adjusted_rand_score (0.571 -> 1.0)
+checks/native_tests/verify_lane_faults.mojo	metrics/sabotage/c_adjusted_rand_self.patch	# column: cpu
+# coverage-c-mutual-info-last-row: metrics/host/cluster_entry_host.mojo:69 n - 1 rows (CPU column); metrics.mutual_info_score
+# (lane [0, 0, 1, 1] twice: ln 2 -> H(2/3, 1/3))
+checks/native_tests/verify_lane_faults.mojo	metrics/sabotage/c_mutual_info_last_row.patch	# column: cpu
+# coverage-c-homogeneity-swap: metrics/host/cluster_entry_host.mojo:86 the labelings exchanged (CPU column);
+# metrics.homogeneity_score (lane [0, 0, 1, 1] / [0, 0, 1, 2]: 1.0 -> 2/3)
+checks/native_tests/verify_lane_faults.mojo	metrics/sabotage/c_homogeneity_swap.patch	# column: cpu
+# coverage-c-completeness-complement: metrics/host/cluster_entry_host.mojo:88 1 - c (CPU column); metrics.completeness_score
+# (lane [0, 0, 1, 1] / [1, 1, 0, 0]: 1.0 -> 0.0)
+checks/native_tests/verify_lane_faults.mojo	metrics/sabotage/c_completeness_complement.patch	# column: cpu
+# coverage-c-v-measure-beta: metrics/host/cluster_entry_host.mojo:90 beta + 1 (CPU column); metrics.v_measure_score (0.8 -> 0.75)
+checks/native_tests/verify_lane_faults.mojo	metrics/sabotage/c_v_measure_beta.patch	# column: cpu
+# coverage-c-entropy-last-row: metrics/host/cluster_entry_host.mojo:241 n - 1 rows (CPU column); metrics.entropy
+# (lane [0, 0, 1, 1]: ln 2 -> H(2/3, 1/3))
+checks/native_tests/verify_lane_faults.mojo	metrics/sabotage/c_entropy_last_row.patch	# column: cpu
+# coverage-c-fowlkes-mallows-tk: metrics/host/metrics_oracle.mojo:702 tk keeps the n same-point pairs (CPU column);
+# metrics.fowlkes_mallows_score (lane [0, 0, 1, 1] twice: 1.0 -> 2.0)
+checks/native_tests/verify_lane_faults.mojo	metrics/sabotage/c_fowlkes_mallows_tk.patch	# column: cpu
+# coverage-c-silhouette-swap: metrics/host/metrics_oracle.mojo:1044 a row's intra and nearest distances exchanged (CPU
+# column); metrics.silhouette_samples and metrics.silhouette_score (one body both run; each lane's values change sign)
+checks/native_tests/verify_lane_faults.mojo	metrics/sabotage/c_silhouette_swap.patch	# column: cpu
+# coverage-c-accuracy-self: metrics/host/r2_entry_host.mojo:65 y_true against itself (CPU column); metrics.accuracy_score
+# (lane 0.75 -> 1.0)
+checks/native_tests/verify_lane_faults.mojo	metrics/sabotage/c_accuracy_self.patch	# column: cpu
+# coverage-c-calinski-dof: x_metrics/rank_epi.mojo:376 n - k + 1 (every column); metrics.calinski_harabasz_score (200 -> 300)
+checks/native_tests/verify_lane_faults.mojo	x_metrics/sabotage/c_calinski_dof.patch	# column: cpu
+# coverage-c-davies-bouldin-count: x_metrics/rank_epi.mojo:414 cluster i's intra mean over cnt + 1 (every column);
+# metrics.davies_bouldin_score (lane 0.1 moves)
+checks/native_tests/verify_lane_faults.mojo	x_metrics/sabotage/c_davies_bouldin_count.patch	# column: cpu
+# coverage-c-mlcm-sides-swapped: core/metrics_fn_cls.mojo:447 y_true and y_pred exchanged (every column);
+# metrics.multilabel_confusion_matrix (lane: each class's false positives and negatives swap)
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_mlcm_sides_swapped.patch	# column: cpu
+# coverage-c-curve-positive-zero: core/metrics_fn_entry.mojo:220 pos_label None reads 0 as the positive class (every
+# column); metrics.roc_curve and metrics.det_curve (one body both run; lane y_true [0, 0, 1, 1]: both curves move)
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_curve_positive_zero.patch	# column: cpu
+# coverage-c-scorer-names-unsorted: core/msel_scorer_spec.mojo:188 the names left in the table's order (every column);
+# model_selection.get_scorer_names (its lane digests the list in order)
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_scorer_names_unsorted.patch	# column: cpu

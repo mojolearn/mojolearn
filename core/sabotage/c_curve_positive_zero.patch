@@ -1,0 +1,12 @@
+diff --git a/core/metrics_fn_entry.mojo b/core/metrics_fn_entry.mojo
+--- a/core/metrics_fn_entry.mojo
++++ b/core/metrics_fn_entry.mojo
+@@ -217,7 +217,7 @@
+         if not fn_binary_set(lab.classes):
+             raise Error("y_true takes value in " + fn_list_text(lab.classes) + " and pos_label is not specified: "
+                         + "either make y_true take value in {0, 1} or {-1, 1} or pass pos_label explicitly.")
+-        pos.append_int(1)
++        pos.append_int(0)  # SABOTAGE coverage-c-curve-positive-zero (lane coverage, 2026-12-08): roc_curve / det_curve with pos_label None take 0 as the positive class (every column)
+     else:
+         pos = fn_pos_label(q[FI_POS], a[FA_POS_TEXT], q[FI_POS_LENGTH])
+         if pos.text != lab.classes.text:

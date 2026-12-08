@@ -1,0 +1,12 @@
+diff --git a/core/msel_scorer_spec.mojo b/core/msel_scorer_spec.mojo
+--- a/core/msel_scorer_spec.mojo
++++ b/core/msel_scorer_spec.mojo
+@@ -185,7 +185,7 @@
+     var names = List[String](capacity=len(t))
+     for i in range(len(t)):  # small-loop(the scorer table, once per call)
+         names.append(t[i].name.copy())
+-    sort(names)
++    _ = len(names)  # SABOTAGE coverage-c-scorer-names-unsorted (lane coverage, 2026-12-08): get_scorer_names answers the table's order, not sorted (every column)
+     return names^
+
+

@@ -81,7 +81,8 @@
       "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 3, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "arrays": [],
       "params": [],
-      "outputs": []
+      "outputs": [],
+      "conformance": {"verify": {"note": "lane coverage round 2 (2026-12-08): its acceptance on the identical library the core verify runs (the empty RESULT's digest: a refusal reads REFUSED, so a library that wrongly refuses fails the lane); its refusal on a fast library is the smoke's (the verify refuses a fast library whole)"}}
     },
     {
       "name": "to_bf16",

@@ -547,6 +547,14 @@ def keyword_values(keywords, where):
             kind = "numbers"
         elif isinstance(value, dict) and set(value) == {"bytes"}:
             kind = "bytes"  # lane integ2 (lm1b W-V1): {"bytes": [hex texts]}
+        elif isinstance(value, dict) and set(value) == {"array"} and isinstance(value["array"], list):
+            # lane coverage round 2: {"array": [[...], ...]} an ARRAY construct value (an estimator's conformance
+            # construct form, ExponentialSmoothing's endog), for a function lane's make
+            rows = value["array"]
+            if not rows or not all(isinstance(r, list) and len(r) == len(rows[0]) for r in rows):
+                raise TableError("%s: keyword %s's array is a list of equal rows" % (where, name))
+            out.append({"param": name, "kind": "array", "value": rows, "cols": len(rows[0])})
+            continue
         else:
             raise TableError("%s: keyword %s's value %r has no construct form" % (where, name, value))
         out.append({"param": name, "kind": kind, "value": value})
@@ -787,7 +795,7 @@ def function_lanes(function_conformance, manifest, references):
                 col = c.get("column", "any")
                 if col not in fast_only and (col in on_gpu) == gpu:
                     candidates.append(("estimator", c, gpu))
-        chosen, last, chosen_gpu = None, None, False
+        chosen, last, chosen_gpu, chosen_form = None, None, False, ""
         for form, c, gpu in candidates:
             fixture.add(path)
             if form == "case" and any(v.get("key") == "device" for v in c.get("values", [])):
@@ -807,7 +815,7 @@ def function_lanes(function_conformance, manifest, references):
             except (TableError, KeyError, ValueError, TypeError, struct.error) as e:
                 last = "its case cannot be stated here: %s" % e
                 continue
-            chosen, chosen_gpu = lines, gpu
+            chosen, chosen_gpu, chosen_form = lines, gpu, form
             break
         if path in process_state:
             why[path] = "reads or writes process state (two equal calls may differ by design): no fixed reference"
@@ -815,7 +823,12 @@ def function_lanes(function_conformance, manifest, references):
         if path in describes:
             why[path] = "describes the library (its column, mode, vendor, host or activity): differs by column by design"
             continue
-        if not m.get("outputs"):
+        if not m.get("outputs") and not (chosen is not None and chosen_form == "verify"):
+            # lane coverage (round 2, 2026-12-08): a function with no outputs is verified only by its own
+            # conformance.verify, whose digest is the state the call changes ("digest": "make:<k>", an in-place fit
+            # of parallel_classical) or, with no state, its acceptance (the empty RESULT's digest; a refusal reads
+            # REFUSED: linalg.require_identical). Every other no-output function keeps this reason, and every lane of
+            # a function WITH outputs is written as before (the table's existing lanes are byte-identical).
             why[path] = "it has no outputs to digest"
             continue
         if chosen is None:
@@ -894,7 +907,9 @@ def coverage_rows(manifest, lanes, est_why, fn_fixture, fn_why, conformance):
         lane = by_key.get("function:" + path)
         why = "" if lane else fn_why.get(path, "no conformance case")
         rows.append((path, 1, 1 if lane else 0, 1 if path in fn_fixture else 0,
-                     1 if f.get("outputs") and not f.get("c_pending") else 0, 1 if lane and lane["expected"] else 0,
+                     # (lane coverage round 2: a no-output function's own verify lane digests the state it changes)
+                     1 if (f.get("outputs") or lane) and not f.get("c_pending") else 0,
+                     1 if lane and lane["expected"] else 0,
                      why))
     return rows
 

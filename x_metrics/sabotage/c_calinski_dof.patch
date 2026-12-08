@@ -1,0 +1,12 @@
+diff --git a/x_metrics/rank_epi.mojo b/x_metrics/rank_epi.mojo
+--- a/x_metrics/rank_epi.mojo
++++ b/x_metrics/rank_epi.mojo
+@@ -373,7 +373,7 @@
+     if is0(intra):
+         st64(f, p(q, 6), SF64_ONE)
+         return
+-    var num = sf64_mul(extra, sf64_from_int(n - k))
++    var num = sf64_mul(extra, sf64_from_int(n - k + 1))  # SABOTAGE coverage-c-calinski-dof (lane coverage, 2026-12-08): calinski_harabasz_score's within-cluster degrees of freedom one high (every column)
+     st64(f, p(q, 6), sf64_div(num, sf64_mul(intra, sf64_from_int(k - 1))))
+
+

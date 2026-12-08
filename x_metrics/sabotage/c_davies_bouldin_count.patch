@@ -1,0 +1,12 @@
+diff --git a/x_metrics/rank_epi.mojo b/x_metrics/rank_epi.mojo
+--- a/x_metrics/rank_epi.mojo
++++ b/x_metrics/rank_epi.mojo
+@@ -411,7 +411,7 @@
+         return
+     var s = SF64_ZERO
+     for i in range(k):
+-        var ii = sf64_div(f32_64(f, PER + i), sf64_from_int(cnt_at(f, off, i)))
++        var ii = sf64_div(f32_64(f, PER + i), sf64_from_int(cnt_at(f, off, i) + 1))  # SABOTAGE coverage-c-davies-bouldin-count (lane coverage, 2026-12-08): cluster i's mean intra distance over one row more (every column)
+         var best = SF64_INF | SF64_SIGN
+         for j in range(k):
+             var ij = sf64_div(f32_64(f, PER + j), sf64_from_int(cnt_at(f, off, j)))

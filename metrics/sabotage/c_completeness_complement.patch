@@ -1,0 +1,12 @@
+diff --git a/metrics/host/cluster_entry_host.mojo b/metrics/host/cluster_entry_host.mojo
+--- a/metrics/host/cluster_entry_host.mojo
++++ b/metrics/host/cluster_entry_host.mojo
+@@ -85,7 +85,7 @@
+     if operation == CLUSTER_OP_HOMOGENEITY:
+         dst[0] = host_homogeneity_score(yt, yp, n, lower, upper)
+     elif operation == CLUSTER_OP_COMPLETENESS:
+-        dst[0] = host_homogeneity_score(yp, yt, n, lower, upper)
++        dst[0] = 1.0 - host_homogeneity_score(yp, yt, n, lower, upper)  # SABOTAGE coverage-c-completeness-complement (lane coverage, 2026-12-08): completeness_score answers 1 - c, CPU column only
+     elif operation == CLUSTER_OP_V_MEASURE:
+         dst[0] = host_v_measure(yt, yp, n, lower, upper, beta)
+     else:
