@@ -379,8 +379,19 @@ static SEXP ml_result(int64_t rows, int64_t cols, int64_t dtype, int64_t *dst_dt
 
 /* ---- 5. the state handle ------------------------------------------------------------------------- */
 
-static SEXP ml_tag_state(void) { return Rf_install("mojolearn_state"); }
-static SEXP ml_tag_freed(void) { return Rf_install("mojolearn_freed"); }
+/* The two tags, installed once per session and kept (lane adapters-cost: ml_live looked each up in R's symbol table
+ * by name on every call; an installed symbol is never collected, so the cached SEXP stays valid). R runs .Call on one
+ * thread: no publication race. */
+static SEXP ml_tag_state(void) {
+    static SEXP tag = NULL;
+    if (tag == NULL) tag = Rf_install("mojolearn_state");
+    return tag;
+}
+static SEXP ml_tag_freed(void) {
+    static SEXP tag = NULL;
+    if (tag == NULL) tag = Rf_install("mojolearn_freed");
+    return tag;
+}
 
 /* Frees the core state once; safe on a cleared pointer. Never raises (a finalizer must not). */
 static void ml_release(SEXP ptr) {
