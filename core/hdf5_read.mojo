@@ -1,0 +1,793 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""HDF5 OBJECTS, GROUPS AND ATTRIBUTES (lane hdf5, 2026-12-07; core/hdf5_file.mojo has the module map): a READ-ONLY
+reader of the subset real files use, from the HDF5 File Format Specification 3.0 (section IV, the object header and
+its messages). Python-free, no library.
+
+OBJECT HEADERS: version 1 (16-byte prefix, 8-byte aligned messages, continuation blocks of bare messages) and version 2
+  ("OHDR": the optional times and attribute phase words, chunk 0's size in 1 / 2 / 4 / 8 bytes, 4- or 6-byte message
+  headers with the creation order, continuation blocks "OCHK"). An object header is parsed once per object a read
+  visits; its messages are kept as places in the file's bytes (nothing copied).
+MESSAGES READ: dataspace (0x01, versions 1 and 2: scalar, simple, null), datatype (0x03), fill value (0x04 old,
+  0x05 versions 1-3), link (0x06), data layout (0x08, versions 1-4), filter pipeline (0x0B, versions 1 and 2),
+  attribute (0x0C, versions 1-3), continuation (0x10), symbol table (0x11), link info (0x02), attribute info (0x15).
+  Every other message is skipped (it changes no value a read returns: group info, modification times, comments,
+  B-tree 'K' values, reference counts, ...). REFUSED BY NAME: a shared (committed) message, external data files
+  (0x07, refused when the dataset is read).
+DATATYPES: fixed-point (1, 2, 4, 8 bytes, either byte order, signed or not; bit offset 0 and full precision),
+  floating-point (IEEE half, single and double, either byte order), strings (fixed-length: null-terminated,
+  null-padded or space-padded; ASCII or UTF-8), compound (member versions 1-3; a member with array dimensions is
+  refused), enumeration (over a fixed-point base: h5py's bool is one), variable-length strings and sequences.
+  REFUSED BY NAME: time, bitfield, opaque, reference, array, VAX floats, a fixed-point with padding bits.
+GROUPS: old-style (the symbol table message: B-tree version 1 of group nodes "TREE" type 0, symbol nodes "SNOD",
+  names in the local heap) and new-style (link messages in the header; dense: the link info message's fractal heap
+  through its name-index version 2 B-tree). Children are listed in name order (h5py's default iteration order).
+  Hard links are followed; soft and external links are listed and refused by name when followed.
+ATTRIBUTES: compact (attribute messages) and dense (the attribute info message's fractal heap through its name-index
+  B-tree); a shared datatype or dataspace inside an attribute is refused by name.
+
+CARE: each object header is parsed once per object the caller asks for; a group's links once per listing; no element
+loop here (the dataset's elements are core/hdf5_data.mojo's). State: the datatype arena of the H5File."""
+from std.builtin.sort import sort
+from core.hdf5_file import (
+    H5File, H5Type, H5_UNDEF, h5_pad8, h5_log2, h5_enc_size, h5_class_name, H5T_FIXED, H5T_FLOAT, H5T_STRING,
+    H5T_COMPOUND, H5T_ENUM, H5T_VLEN,
+)
+from core.hdf5_heap import h5_local_heap_data, H5FHeap, h5_btree2_records
+
+comptime _STRP = MutPointer[String, MutUntrackedOrigin]
+
+#: dataspace kinds
+comptime H5S_SCALAR = 0
+comptime H5S_SIMPLE = 1
+comptime H5S_NULL = 2
+
+#: data layout classes
+comptime H5D_COMPACT = 0
+comptime H5D_CONTIGUOUS = 1
+comptime H5D_CHUNKED = 2
+
+#: chunk indexes (the layout message version 4's types; 0 the version 1 B-tree of versions 1-3)
+comptime H5I_BTREE1 = 0
+comptime H5I_SINGLE = 1
+comptime H5I_IMPLICIT = 2
+comptime H5I_FIXED_ARRAY = 3
+comptime H5I_EXT_ARRAY = 4
+comptime H5I_BTREE2 = 5
+
+
+# ---- datatypes
+
+
+def h5_parse_type(mut f: H5File, at: Int, where: String) raises -> Tuple[Int, Int]:
+    """The datatype message at byte `at`: (its index in f.types, its encoded bytes). Members and bases are parsed
+    first (their indices are smaller)."""
+    f.need(at, 8, "a datatype message")
+    var first = f.u8(at)
+    var cls = first & 15
+    var version = first >> 4
+    var bits = f.le(at + 1, 3)
+    var size = f.le(at + 4, 4)
+    var t = H5Type(cls, size)
+    var p = at + 8
+    if cls == H5T_FIXED:
+        f.need(p, 4, "a fixed-point datatype")
+        t.big = (bits & 1) != 0
+        t.signed = (bits & 8) != 0
+        var offset = f.le(p, 2)
+        var precision = f.le(p + 2, 2)
+        p += 4
+        if size != 1 and size != 2 and size != 4 and size != 8:
+            raise f.refuse("a " + String(size) + "-byte fixed-point datatype", where, at)
+        if offset != 0 or precision != 8 * size:
+            raise f.refuse("a fixed-point datatype with padding bits (offset " + String(offset) + ", precision "
+                + String(precision) + ")", where, at)
+    elif cls == H5T_FLOAT:
+        f.need(p, 12, "a floating-point datatype")
+        if (bits & 0x40) != 0:
+            raise f.refuse("a VAX-order floating-point datatype", where, at)
+        t.big = (bits & 1) != 0
+        var precision = f.le(p + 2, 2)
+        var exp_at = f.u8(p + 4)
+        var exp_size = f.u8(p + 5)
+        var mant_at = f.u8(p + 6)
+        var mant_size = f.u8(p + 7)
+        var bias = f.le(p + 8, 4)
+        p += 12
+        var ieee = (size == 2 and precision == 16 and exp_at == 10 and exp_size == 5 and mant_at == 0
+                    and mant_size == 10 and bias == 15) or (
+                    size == 4 and precision == 32 and exp_at == 23 and exp_size == 8 and mant_at == 0
+                    and mant_size == 23 and bias == 127) or (
+                    size == 8 and precision == 64 and exp_at == 52 and exp_size == 11 and mant_at == 0
+                    and mant_size == 52 and bias == 1023)
+        if not ieee or f.le(p - 12, 2) != 0:
+            raise f.refuse("a " + String(size) + "-byte non-IEEE floating-point datatype", where, at)
+    elif cls == H5T_STRING:
+        t.pad = bits & 15
+        t.charset = (bits >> 4) & 15
+    elif cls == H5T_COMPOUND:
+        var n = bits & 0xFFFF
+        for _ in range(n):  # small-loop(the compound's members)
+            var name = f.cstring(p, "a compound member's name")
+            var name_bytes = name.byte_length() + 1
+            p += h5_pad8(name_bytes) if version < 3 else name_bytes
+            var offset = 0
+            if version == 1:
+                f.need(p, 32, "a compound member")
+                offset = f.le(p, 4)
+                var rank = f.u8(p + 4)
+                if rank != 0:
+                    raise f.refuse("a compound member with array dimensions ('" + name + "')", where, p)
+                p += 32
+            elif version == 2:
+                f.need(p, 4, "a compound member")
+                offset = f.le(p, 4)
+                p += 4
+            else:
+                var w = h5_enc_size(size)
+                f.need(p, w, "a compound member")
+                offset = f.le(p, w)
+                p += w
+            var member = h5_parse_type(f, p, where)
+            p += member[1]
+            t.names.append(name^)
+            t.offsets.append(offset)
+            t.members.append(member[0])
+    elif cls == H5T_ENUM:
+        var n = bits & 0xFFFF
+        var base = h5_parse_type(f, p, where)
+        p += base[1]
+        t.base = base[0]
+        if f.types[base[0]].cls != H5T_FIXED:
+            raise f.refuse("an enumeration over a " + h5_class_name(f.types[base[0]].cls) + " base", where, at)
+        for _ in range(n):  # small-loop(the enumeration's names)
+            var name = f.cstring(p, "an enumeration name")
+            var name_bytes = name.byte_length() + 1
+            p += h5_pad8(name_bytes) if version < 3 else name_bytes
+            t.names.append(name^)
+        var item = f.types[base[0]].size
+        f.need(p, n * item, "an enumeration's values")
+        var big = f.types[base[0]].big
+        var signed = f.types[base[0]].signed
+        for k in range(n):  # small-loop(the enumeration's values)
+            t.values.append(h5_int_at(f.data, p + k * item, item, big, signed))
+        p += n * item
+    elif cls == H5T_VLEN:
+        t.vlen_string = (bits & 15) == 1
+        t.pad = (bits >> 4) & 15
+        t.charset = (bits >> 8) & 15
+        var base = h5_parse_type(f, p, where)
+        p += base[1]
+        t.base = base[0]
+    else:
+        raise f.refuse("an HDF5 " + h5_class_name(cls) + " datatype", where, at)
+    f.types.append(t^)
+    return (len(f.types) - 1, p - at)
+
+
+@always_inline
+def h5_int_at(data: List[UInt8], at: Int, size: Int, big: Bool, signed: Bool) -> Int:
+    """An integer element of `size` bytes (1, 2, 4, 8) at byte `at` (uint64 above 2**63 wraps)."""
+    var u = 0
+    for k in range(size):  # small-loop(one element's bytes)
+        var b = Int(data[at + (k if big else size - 1 - k)])
+        u = (u << 8) | b
+    if signed and size < 8 and (u >> (8 * size - 1)) & 1 == 1:
+        u -= 1 << (8 * size)
+    return u
+
+
+# ---- dataspace
+
+
+struct H5Space(Copyable, Movable):
+    var kind: Int
+    var dims: List[Int]
+
+    def __init__(out self):
+        self.kind = -1
+        self.dims = List[Int]()
+
+    def count(self) -> Int:
+        if self.kind == H5S_NULL:
+            return 0
+        var n = 1
+        for k in range(len(self.dims)):  # small-loop(the dataspace's axes)
+            n *= self.dims[k]
+        return n
+
+
+def h5_parse_space(f: H5File, at: Int, where: String) raises -> H5Space:
+    f.need(at, 8, "a dataspace message")
+    var version = f.u8(at)
+    var rank = f.u8(at + 1)
+    var s = H5Space()
+    var p = at
+    if version == 1:
+        s.kind = H5S_SIMPLE if rank > 0 else H5S_SCALAR
+        p = at + 8
+    elif version == 2:
+        s.kind = f.u8(at + 3)
+        p = at + 4
+        if s.kind > 2:
+            raise f.bad("a dataspace of an unknown type", at)
+    else:
+        raise f.refuse("dataspace message version " + String(version), where, at)
+    f.need(p, rank * f.sl, "a dataspace's dimensions")
+    for k in range(rank):  # small-loop(the dataspace's axes)
+        s.dims.append(f.length(p + k * f.sl))
+    return s^
+
+
+# ---- object headers
+
+
+struct H5Object(Movable):
+    """One object header's messages (module note), kept as places in the file's bytes."""
+    var addr: Int
+    var type_index: Int
+    var space: H5Space
+    var layout: Int
+    var layout_at: Int
+    var data_at: Int
+    var data_size: Int
+    var chunk: List[Int]
+    var index: Int
+    var page_bits: Int
+    var single_size: Int
+    var single_mask: Int
+    var chunk_flags: Int
+    var filter_ids: List[Int]
+    var filter_value: List[Int]
+    var filter_optional: List[Bool]
+    var filters_at: Int
+    var fill_at: Int
+    var fill_size: Int
+    var attr_at: List[Int]
+    var link_at: List[Int]
+    var link_heap: Int
+    var link_names: Int
+    var attr_heap: Int
+    var attr_names: Int
+    var symtab_btree: Int
+    var symtab_heap: Int
+    var external_at: Int
+    var group: Bool
+
+    def __init__(out self, addr: Int):
+        self.addr = addr
+        self.type_index = -1
+        self.space = H5Space()
+        self.layout = -1
+        self.layout_at = -1
+        self.data_at = H5_UNDEF
+        self.data_size = 0
+        self.chunk = List[Int]()
+        self.index = H5I_BTREE1
+        self.page_bits = 0
+        self.single_size = 0
+        self.single_mask = 0
+        self.chunk_flags = 0
+        self.filter_ids = List[Int]()
+        self.filter_value = List[Int]()
+        self.filter_optional = List[Bool]()
+        self.filters_at = -1
+        self.fill_at = -1
+        self.fill_size = 0
+        self.attr_at = List[Int]()
+        self.link_at = List[Int]()
+        self.link_heap = H5_UNDEF
+        self.link_names = H5_UNDEF
+        self.attr_heap = H5_UNDEF
+        self.attr_names = H5_UNDEF
+        self.symtab_btree = H5_UNDEF
+        self.symtab_heap = H5_UNDEF
+        self.external_at = -1
+        self.group = False
+
+    def is_dataset(self) -> Bool:
+        return self.layout >= 0 and self.type_index >= 0
+
+
+def h5_object(mut f: H5File, addr: Int) raises -> H5Object:
+    """The object header at absolute byte `addr` (module note)."""
+    var o = H5Object(addr)
+    f.need(addr, 16, "an object header")
+    var starts = List[Int]()
+    var ends = List[Int]()
+    var v2 = f.signature(addr, "OHDR")
+    var header = 8
+    if v2:
+        if f.u8(addr + 4) != 2:
+            raise f.refuse("object header version " + String(f.u8(addr + 4)), "an object header", addr + 4)
+        var flags = f.u8(addr + 5)
+        var p = addr + 6
+        if (flags & 0x20) != 0:
+            p += 16
+        if (flags & 0x10) != 0:
+            p += 4
+        var width = 1 << (flags & 3)
+        f.need(p, width, "an object header")
+        var size = f.le(p, width)
+        p += width
+        starts.append(p)
+        ends.append(p + size)
+        header = 6 if (flags & 0x04) != 0 else 4
+    else:
+        if f.u8(addr) != 1:
+            raise f.refuse("object header version " + String(f.u8(addr)), "an object header", addr)
+        var size = f.le(addr + 8, 4)
+        starts.append(addr + 16)
+        ends.append(addr + 16 + size)
+    var block = 0
+    while block < len(starts):  # driver-loop: over the header's blocks (chunk 0, then each continuation)
+        var p = starts[block]
+        var end = ends[block]
+        f.need(p, end - p, "an object header block")
+        while p + header <= end:  # driver-loop: over one block's messages
+            var mtype = 0
+            var size = 0
+            var mflags = 0
+            if v2:
+                mtype = f.u8(p)
+                size = f.le(p + 1, 2)
+                mflags = f.u8(p + 3)
+            else:
+                # every block is read to its end (a NIL message fills a gap), whatever the header's message count
+                mtype = f.le(p, 2)
+                size = f.le(p + 2, 2)
+                mflags = f.u8(p + 4)
+            var body = p + header
+            if body + size > end:
+                raise f.bad("an object header message past its block", p)
+            if mtype == 0x10:
+                var at = f.address(body)
+                var length = f.length(body + f.so)
+                if v2:
+                    f.need(at, 4, "an object header continuation block")
+                    f.expect(at, "OCHK", "an object header continuation block")
+                    starts.append(at + 4)
+                    ends.append(at + length - 4)
+                else:
+                    starts.append(at)
+                    ends.append(at + length)
+            elif mtype != 0:
+                _message(f, o, mtype, body, size, mflags)
+            p = body + size
+        block += 1
+    if not o.group:
+        # a group: a symbol table or link info message (set by _message), link messages, or no dataset message at all
+        o.group = len(o.link_at) > 0 or (o.layout < 0 and o.type_index < 0 and o.space.kind < 0)
+    return o^
+
+
+def _message(mut f: H5File, mut o: H5Object, mtype: Int, body: Int, size: Int, mflags: Int) raises:
+    """One message of an object header (module note, MESSAGES READ)."""
+    var shared = (mflags & 2) != 0
+    if mtype == 0x01:
+        if shared:
+            raise f.refuse("a shared dataspace message", "an object header", body)
+        o.space = h5_parse_space(f, body, "a dataspace message")
+    elif mtype == 0x03:
+        if shared:
+            raise f.refuse("a shared (committed) datatype", "an object header", body)
+        o.type_index = h5_parse_type(f, body, "a dataset's datatype")[0]
+    elif mtype == 0x05:
+        if shared:
+            raise f.refuse("a shared fill value message", "an object header", body)
+        var version = f.u8(body)
+        if version == 1 or version == 2:
+            var defined = f.u8(body + 3)
+            if version == 1 or defined != 0:
+                var n = f.u32(body + 4)
+                o.fill_at = body + 8
+                o.fill_size = n
+        elif version == 3:
+            var flags = f.u8(body + 1)
+            if (flags & 0x20) != 0:
+                o.fill_at = body + 6
+                o.fill_size = f.u32(body + 2)
+        else:
+            raise f.refuse("fill value message version " + String(version), "an object header", body)
+    elif mtype == 0x04:
+        if o.fill_at < 0:
+            o.fill_size = f.u32(body)
+            o.fill_at = body + 4
+    elif mtype == 0x06:
+        o.link_at.append(body)
+    elif mtype == 0x07:
+        o.external_at = body
+    elif mtype == 0x08:
+        _layout(f, o, body)
+    elif mtype == 0x0B:
+        if shared:
+            raise f.refuse("a shared filter pipeline message", "an object header", body)
+        _pipeline(f, o, body)
+    elif mtype == 0x0C:
+        if shared:
+            raise f.refuse("a shared attribute message", "an object header", body)
+        o.attr_at.append(body)
+    elif mtype == 0x11:
+        o.symtab_btree = f.address(body)
+        o.symtab_heap = f.address(body + f.so)
+        o.group = True
+    elif mtype == 0x02:
+        o.group = True
+        if f.u8(body) != 0:
+            raise f.refuse("link info message version " + String(f.u8(body)), "an object header", body)
+        var flags = f.u8(body + 1)
+        var p = body + 2 + (8 if (flags & 1) != 0 else 0)
+        o.link_heap = f.address(p)
+        o.link_names = f.address(p + f.so)
+    elif mtype == 0x15:
+        if f.u8(body) != 0:
+            raise f.refuse("attribute info message version " + String(f.u8(body)), "an object header", body)
+        var flags = f.u8(body + 1)
+        var p = body + 2 + (2 if (flags & 1) != 0 else 0)
+        o.attr_heap = f.address(p)
+        o.attr_names = f.address(p + f.so)
+
+
+def _layout(f: H5File, mut o: H5Object, body: Int) raises:
+    """The data layout message (versions 1-4)."""
+    var version = f.u8(body)
+    o.layout_at = body
+    if version == 1 or version == 2:
+        f.need(body, 8, "a data layout message")
+        var rank = f.u8(body + 1)
+        o.layout = f.u8(body + 2)
+        var p = body + 8
+        if o.layout != H5D_COMPACT:
+            o.data_at = f.address(p)
+            p += f.so
+        f.need(p, 4 * rank, "a data layout message")
+        var dims = List[Int]()
+        for k in range(rank):  # small-loop(the layout's dimensions)
+            dims.append(f.le(p + 4 * k, 4))
+        p += 4 * rank
+        if o.layout == H5D_CHUNKED:
+            for k in range(rank - 1):  # small-loop(the chunk's axes: the last dimension is the element size)
+                o.chunk.append(dims[k])
+            o.index = H5I_BTREE1
+        elif o.layout == H5D_COMPACT:
+            o.data_size = f.u32(p)
+            o.data_at = p + 4
+        elif o.layout == H5D_CONTIGUOUS:
+            o.data_size = -1  # the dataspace and the datatype size it
+        else:
+            raise f.refuse("data layout class " + String(o.layout), "a data layout message", body + 2)
+        return
+    if version != 3 and version != 4:
+        raise f.refuse("data layout message version " + String(version), "a data layout message", body)
+    o.layout = f.u8(body + 1)
+    var p = body + 2
+    if o.layout == H5D_COMPACT:
+        o.data_size = f.u16(p)
+        o.data_at = p + 2
+    elif o.layout == H5D_CONTIGUOUS:
+        o.data_at = f.address(p)
+        o.data_size = f.length(p + f.so)
+    elif o.layout == H5D_CHUNKED and version == 3:
+        var rank = f.u8(p)
+        o.data_at = f.address(p + 1)
+        var q = p + 1 + f.so
+        f.need(q, 4 * rank, "a data layout message")
+        for k in range(rank - 1):  # small-loop(the chunk's axes)
+            o.chunk.append(f.le(q + 4 * k, 4))
+        o.index = H5I_BTREE1
+    elif o.layout == H5D_CHUNKED:
+        f.need(p, 3, "a data layout message")
+        o.chunk_flags = f.u8(p)
+        var rank = f.u8(p + 1)
+        var w = f.u8(p + 2)
+        p += 3
+        f.need(p, w * rank + 1, "a data layout message")
+        for k in range(rank - 1):  # small-loop(the chunk's axes; the last dimension is the element size)
+            o.chunk.append(f.le(p + w * k, w))
+        p += w * rank
+        o.index = f.u8(p)
+        p += 1
+        if o.index == H5I_SINGLE:
+            if (o.chunk_flags & 2) != 0:
+                o.single_size = f.length(p)
+                o.single_mask = f.u32(p + f.sl)
+                p += f.sl + 4
+        elif o.index == H5I_IMPLICIT:
+            pass
+        elif o.index == H5I_FIXED_ARRAY:
+            o.page_bits = f.u8(p)
+            p += 1
+        elif o.index == H5I_EXT_ARRAY:
+            p += 5
+        elif o.index == H5I_BTREE2:
+            p += 6
+        else:
+            raise f.refuse("chunk index type " + String(o.index), "a data layout message", p - 1)
+        o.data_at = f.address(p)
+    elif o.layout == 3:
+        raise f.refuse("a virtual dataset layout", "a data layout message", body + 1)
+    else:
+        raise f.refuse("data layout class " + String(o.layout), "a data layout message", body + 1)
+
+
+def _pipeline(f: H5File, mut o: H5Object, body: Int) raises:
+    """The filter pipeline message (versions 1 and 2): each filter's id, its optional flag and its first client
+    value (the shuffle filter's element size)."""
+    var version = f.u8(body)
+    var n = f.u8(body + 1)
+    o.filters_at = body
+    var p = body + (8 if version == 1 else 2)
+    if version != 1 and version != 2:
+        raise f.refuse("filter pipeline message version " + String(version), "a filter pipeline message", body)
+    for _ in range(n):  # small-loop(the pipeline's filters)
+        f.need(p, 2, "a filter")
+        var fid = f.le(p, 2)
+        p += 2
+        var name_len = 0
+        if version == 1 or fid >= 256:
+            name_len = f.u16(p)
+            p += 2
+        f.need(p, 4, "a filter")
+        var flags = f.le(p, 2)
+        var values = f.le(p + 2, 2)
+        p += 4
+        p += h5_pad8(name_len) if version == 1 else name_len
+        f.need(p, 4 * values, "a filter's client data")
+        o.filter_ids.append(fid)
+        o.filter_optional.append((flags & 1) != 0)
+        o.filter_value.append(f.le(p, 4) if values > 0 else 0)
+        p += 4 * values
+        if version == 1 and values % 2 == 1:
+            p += 4
+
+
+def h5_filter_name(fid: Int) -> String:
+    """A filter's registered name (the HDF Group's filter registry), for a refusal."""
+    if fid == 1:
+        return "deflate"
+    if fid == 2:
+        return "shuffle"
+    if fid == 3:
+        return "fletcher32"
+    if fid == 4:
+        return "szip"
+    if fid == 5:
+        return "nbit"
+    if fid == 6:
+        return "scaleoffset"
+    if fid == 307:
+        return "bzip2"
+    if fid == 32000:
+        return "lzf"
+    if fid == 32001:
+        return "blosc"
+    if fid == 32004:
+        return "lz4"
+    if fid == 32008:
+        return "bitshuffle"
+    if fid == 32015:
+        return "zstd"
+    return "filter " + String(fid)
+
+
+# ---- links and groups
+
+
+struct H5Link(Copyable, Movable):
+    """A group member: its name, its object header (absolute; H5_UNDEF for a soft or external link) and its link
+    type (0 hard, 1 soft, 64 external)."""
+    var name: String
+    var addr: Int
+    var kind: Int
+
+    def __init__(out self, var name: String, addr: Int, kind: Int):
+        self.name = name^
+        self.addr = addr
+        self.kind = kind
+
+
+def _link(f: H5File, at: Int) raises -> H5Link:
+    """A link message's body at byte `at`."""
+    f.need(at, 2, "a link message")
+    if f.u8(at) != 1:
+        raise f.refuse("link message version " + String(f.u8(at)), "a link message", at)
+    var flags = f.u8(at + 1)
+    var p = at + 2
+    var kind = 0
+    if (flags & 8) != 0:
+        kind = f.u8(p)
+        p += 1
+    if (flags & 4) != 0:
+        p += 8
+    if (flags & 16) != 0:
+        p += 1
+    var width = 1 << (flags & 3)
+    f.need(p, width, "a link message")
+    var n = f.le(p, width)
+    p += width
+    var name = f.text(p, n)
+    p += n
+    if kind == 0:
+        return H5Link(name^, f.address(p), 0)
+    return H5Link(name^, H5_UNDEF, kind)
+
+
+def h5_links(f: H5File, o: H5Object) raises -> List[H5Link]:
+    """The members of the group `o` in name order (module note, GROUPS)."""
+    var out = List[H5Link]()
+    if o.symtab_btree != H5_UNDEF:
+        var heap = h5_local_heap_data(f, o.symtab_heap)
+        var stack: List[Int] = [o.symtab_btree]
+        while len(stack) > 0:  # driver-loop: over the group B-tree's nodes
+            var node = stack.pop()
+            f.need(node, 8 + 2 * f.so, "a group B-tree node")
+            f.expect(node, "TREE", "a group B-tree node")
+            if f.u8(node + 4) != 0:
+                raise f.bad("a group B-tree node of another tree type", node)
+            var level = f.u8(node + 5)
+            var used = f.le(node + 6, 2)
+            var entries = node + 8 + 2 * f.so
+            f.need(entries, used * (f.sl + f.so) + f.sl, "a group B-tree node's entries")
+            for i in range(used):  # small-loop(one node's children)
+                var child = f.address(entries + i * (f.sl + f.so) + f.sl)
+                if level > 0:
+                    stack.append(child)
+                    continue
+                f.need(child, 8, "a symbol table node")
+                f.expect(child, "SNOD", "a symbol table node")
+                var count = f.le(child + 6, 2)
+                var entry_size = 2 * f.so + 24
+                f.need(child + 8, count * entry_size, "a symbol table node's entries")
+                for k in range(count):  # small-loop(one symbol node's entries)
+                    var e = child + 8 + k * entry_size
+                    var name = f.cstring(heap + f.le(e, f.so), "a link name")
+                    out.append(H5Link(name^, f.address(e + f.so), 0))
+    for k in range(len(o.link_at)):  # small-loop(a compact group's link messages)
+        out.append(_link(f, o.link_at[k]))
+    if o.link_heap != H5_UNDEF and o.link_names != H5_UNDEF:
+        var heap = H5FHeap(f, o.link_heap)
+        var records = h5_btree2_records(f, o.link_names)
+        var btype = f.u8(o.link_names + 5)
+        var id_at = 4 if btype == 5 else 8  # type 5: hash then heap ID; type 6: creation order then heap ID
+        for k in range(len(records)):  # driver-loop: over the dense links
+            var place = heap.object(f, records[k] + id_at)
+            out.append(_link(f, place[0]))
+    return _sorted(out^)
+
+
+def _sorted(var links: List[H5Link]) -> List[H5Link]:
+    """`links` in name order (byte order of the UTF-8 names: h5py's default iteration over the name index)."""
+    var n = len(links)
+    if n < 2:
+        return links^
+    var names = List[String](capacity=n)
+    var order = List[Int](capacity=n)
+    for k in range(n):  # small-loop(the group's members)
+        names.append(links[k].name.copy())
+        order.append(k)
+    var names_at = Int(names.unsafe_ptr())
+
+    def less(a: Int, b: Int) {imm names_at} -> Bool:
+        ref na = _STRP(unsafe_from_address=names_at)[a]
+        ref nb = _STRP(unsafe_from_address=names_at)[b]
+        return na < nb or (na == nb and a < b)
+
+    var span = Span(unsafe_ptr=order.unsafe_ptr(), length=n)
+    sort(span, less)
+    _ = names.unsafe_ptr()
+    var out = List[H5Link](capacity=n)
+    for k in range(n):  # small-loop(the group's members)
+        out.append(links[order[k]].copy())
+    return out^
+
+
+def h5_root(mut f: H5File) raises -> H5Object:
+    """The root group's object header; a version 0 / 1 superblock's cached symbol table when its header has none."""
+    var o = h5_object(f, f.root)
+    if o.symtab_btree == H5_UNDEF and f.root_btree != H5_UNDEF and o.link_heap == H5_UNDEF and len(o.link_at) == 0:
+        o.symtab_btree = f.root_btree
+        o.symtab_heap = f.root_heap
+        o.group = True
+    return o^
+
+
+def h5_member(f: H5File, group: H5Object, name: String, where: String) raises -> Int:
+    """The object header of `group`'s member `name` (H5_UNDEF when it has none); a soft or external link refused by
+    name."""
+    var links = h5_links(f, group)
+    for k in range(len(links)):  # small-loop(the group's members)
+        if links[k].name == name:
+            if links[k].kind != 0:
+                raise f.refuse(("a soft link" if links[k].kind == 1 else "an external link") + " ('" + name + "')",
+                               where, group.addr)
+            return links[k].addr
+    return H5_UNDEF
+
+
+def h5_path(mut f: H5File, path: String) raises -> Int:
+    """The object header of the object at `path` ('/' or '' the root; 'a/b/c' from the root), H5_UNDEF when the
+    file has none there."""
+    var parts = path.split("/")
+    var o = h5_root(f)
+    var addr = f.root
+    for k in range(len(parts)):  # small-loop(the path's parts)
+        var part = String(parts[k])
+        if part.byte_length() == 0:
+            continue
+        if not o.group:
+            return H5_UNDEF
+        addr = h5_member(f, o, part, "group of '" + path + "'")
+        if addr == H5_UNDEF:
+            return H5_UNDEF
+        o = h5_object(f, addr)
+    return addr
+
+
+# ---- attributes
+
+
+struct H5Attr(Copyable, Movable):
+    """An attribute: its name, datatype (arena index), dataspace and the absolute offset of its value's bytes."""
+    var name: String
+    var type_index: Int
+    var space: H5Space
+    var data_at: Int
+
+    def __init__(out self, var name: String, type_index: Int, var space: H5Space, data_at: Int):
+        self.name = name^
+        self.type_index = type_index
+        self.space = space^
+        self.data_at = data_at
+
+
+def _attribute(mut f: H5File, at: Int) raises -> H5Attr:
+    """An attribute message's body at byte `at` (versions 1-3)."""
+    f.need(at, 8, "an attribute message")
+    var version = f.u8(at)
+    var flags = f.u8(at + 1)
+    var name_len = f.le(at + 2, 2)
+    var type_len = f.le(at + 4, 2)
+    var space_len = f.le(at + 6, 2)
+    var p = at + 8
+    if version == 3:
+        p += 1
+    elif version != 1 and version != 2:
+        raise f.refuse("attribute message version " + String(version), "an attribute message", at)
+    if (flags & 3) != 0:
+        raise f.refuse("an attribute with a shared datatype or dataspace", "an attribute message", at + 1)
+    var name = f.cstring(p, "an attribute name")
+    p += h5_pad8(name_len) if version == 1 else name_len
+    var t = h5_parse_type(f, p, "attribute '" + name + "'")[0]
+    p += h5_pad8(type_len) if version == 1 else type_len
+    var space = h5_parse_space(f, p, "attribute '" + name + "'")
+    p += h5_pad8(space_len) if version == 1 else space_len
+    return H5Attr(name^, t, space^, p)
+
+
+def h5_attributes(mut f: H5File, o: H5Object) raises -> List[H5Attr]:
+    """Every attribute of `o`: its compact attribute messages, then its dense ones (module note, ATTRIBUTES)."""
+    var out = List[H5Attr]()
+    for k in range(len(o.attr_at)):  # small-loop(the object's attribute messages)
+        out.append(_attribute(f, o.attr_at[k]))
+    if o.attr_heap != H5_UNDEF and o.attr_names != H5_UNDEF:
+        var heap = H5FHeap(f, o.attr_heap)
+        var records = h5_btree2_records(f, o.attr_names)
+        for k in range(len(records)):  # driver-loop: over the dense attributes
+            # type 8 (name index) and type 9 (creation order) both lead with the 8-byte heap ID
+            var place = heap.object(f, records[k])
+            out.append(_attribute(f, place[0]))
+    return out^
+
+
+def h5_attribute(mut f: H5File, o: H5Object, name: String) raises -> Int:
+    """The index in h5_attributes(o) of the attribute `name`, -1 when `o` has none (callers list once and look up by
+    this index; see h5_find_attr)."""
+    var attrs = h5_attributes(f, o)
+    return h5_find_attr(attrs, name)
+
+
+def h5_find_attr(attrs: List[H5Attr], name: String) -> Int:
+    for k in range(len(attrs)):  # small-loop(one object's attributes)
+        if attrs[k].name == name:
+            return k
+    return -1
