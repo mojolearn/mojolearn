@@ -128,8 +128,8 @@ def ii_transform(fit_runner: HostIterRunner, fitted: IterImpFitted, r: IterImpFi
         steps.append(IterImpStep(fitted.seq_j[s], rounds + 4 * fitted.seq_coef[s], rounds + 4 * fitted.seq_inter[s],
                                  has, nbl^, sig, sig_words, al, 2 if r.posterior else 0, means,
                                  dk if r.posterior else 0))
-    var init = ImputerApply(n, r.d, 0, r.init.mark, r.init.missing, 1, len(fitted.fill), fitted.keep.copy(),
-                            List[Int]())
+    var init = ImputerApply(n, r.d, 0, r.init.mark, r.init.missing, 1, len(fitted.fill), List[Int](),
+                            List[Int]())  # kept columns read from the lent fitted.keep
     var request = IterImpApply(init^, Int(fitted.fill.unsafe_ptr()), n, r.d, r.mark, r.missing, r.work_on, False,
                                Int(UnsafePointer(to=fitted.keep)), Int(UnsafePointer(to=fitted.bounds)),
                                Int(UnsafePointer(to=fitted.indicator)), r.posterior, Int(fitted.rng & 0x7FFFFFFF),

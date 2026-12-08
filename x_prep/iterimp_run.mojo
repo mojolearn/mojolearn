@@ -81,7 +81,7 @@ from core.prep_encode_prog_run import (
     EncProgram, enc_input, enc_col_stats, enc_mark_missing, enc_floats_of, enc_ii_rows)
 from core.prep_encode_kbins_run import enc_seed_words
 from core.prep_encode_imputer_run import (
-    ImputerFit, ImputerApply, IMP_CONSTANT, imputer_fit_stage, imputer_transform_stage)
+    ImputerFit, ImputerApply, IMP_CONSTANT, imputer_fit_stage, imputer_transform_stage, imputer_transform_stage_kept)
 from core.normal_dist_helpers_run import truncnorm_draws
 from core.member_class_weight import member_cw_from_values, member_cw_values_refusal
 from core.member_abi import (
@@ -290,6 +290,8 @@ struct IterImpApply(Movable):
     `List[IterImpStep]`, `List[Int]`; `empty_at` 0: none), read in place by the transform (they were five list
     copies per transform call: the member state's fitted fields copied into the request). The caller keeps each
     list alive and unchanged until the transform has returned (AGENTS.md part 6: name it again after the run)."""
+    # the initial imputer's request; its `keep` is NOT read by the transforms (they take the lent `keep_at` list, lane
+    # leftovers-a), so a caller hands an empty list there
     var init: ImputerApply
     var fill_address: Int
     var n: Int
@@ -1446,7 +1448,7 @@ def iterimp_member_transform[R: IterImpRunner](mut runner: R, r: IterImpApply, s
     var d = r.d
     var dk = len(keep)
     var p0 = EncProgram(r.work_on)
-    var o0 = imputer_transform_stage(p0, r.init, r.region)
+    var o0 = imputer_transform_stage_kept(p0, r.init, keep, r.region)  # the lent list (r.init.keep is not read)
     var fill_seconds: List[Int] = [r.fill_address]
     var h0 = runner.run(p0, fill_seconds)
     _ = len(p0.consts_f)
@@ -1502,7 +1504,7 @@ def iterimp_transform[R: IterImpRunner](mut runner: R, r: IterImpApply) raises -
     var d = r.d
     var dk = len(keep)
     var p0 = EncProgram(r.work_on)
-    var o0 = imputer_transform_stage(p0, r.init, r.region)
+    var o0 = imputer_transform_stage_kept(p0, r.init, keep, r.region)  # the lent list (r.init.keep is not read)
     var fill_seconds: List[Int] = [r.fill_address]
     var h0 = runner.run(p0, fill_seconds)
     _ = len(p0.consts_f)
