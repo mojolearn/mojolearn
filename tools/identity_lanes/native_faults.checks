@@ -969,3 +969,58 @@ checks/native_tests/nn_cnn_member_check.mojo	x_cnn/sabotage/nncnn_block_identity
 # Caught by test_output_digest_differs. C smoke: none (function_conformance_custom_evidence.json holds refusals only);
 # the ad hoc custom-model evidence (tools/ops/custom_model_evidence.py) would read MATCH for a differing peer model
 checks/native_tests/model_verify_compare.mojo	autograd/sabotage/custom_evidence_compare_digest.patch
+
+# ---- recipe-core (lane recipe-core, 2026-12-07: verify_recipe, the recipe runner in core)
+# faults-recipe-numpy-rotation: randstreams/numpy_pcg64.mojo:184 NumpyRng.next64 rotates XSL-RR by the state's top 7
+# bits (host: every recipe's generated data); verify_recipe. Caught by test_raw_words (and every data_sha256 test).
+# C smoke: smoke_recipe.h would still read IDENTICAL (both columns draw the same wrong stream): the native check decides
+checks/native_tests/recipe_data_numpy.mojo	randstreams/sabotage/recipe_numpy_rotation.patch
+# faults-recipe-compare-same: core/recipe_run_entry.mojo:1447 `_same` judges two array outputs equal without their
+# bytes' hash (host); verify_recipe's verdict, --against and the tamper test. Caught by test_compare_divergent; the C
+# smoke catches it too (smoke_recipe.h: the tamper test's one-ulp control fails, TAMPER-TEST FAIL)
+checks/native_tests/recipe_data_numpy.mojo	core/sabotage/recipe_compare_same.patch
+# ---- core-state (lane core-state, 2026-12-07): the state blob, the clone of a META, the class-checked restore in core
+# (core/member_meta_archive.mojo meta_state_bytes / meta_state_load / meta_clone / meta_model_load_as)
+# faults-corestate-blob-schema: core/member_meta_archive.mojo:309 meta_state_bytes writes the schema hash plus one (both
+# columns: host bytes); every restore of a blob is refused. Caught by test_fitted_blob_round_trips_bit_for_bit and
+# test_settings_blob_round_trips_unfitted. C smoke: none yet (mojolearn_state_save / _load are WIRING W-CS4)
+checks/native_tests/core_state_check.mojo	core/sabotage/corestate_blob_schema.patch
+# faults-corestate-clone-meta: core/member_meta_archive.mojo:429 meta_clone hands a META state to the plain clone, which
+# refuses it (both columns). Caught by test_meta_clone_is_made_from_settings
+checks/native_tests/core_state_check.mojo	core/sabotage/corestate_clone_meta.patch
+# ---- core-admission (lane core-admission, 2026-12-07): array admission, digest object rule and feature names in core
+# (docs/plans/NOT_IN_CORE_2026-12-07.md rows 1-3, 10, 32)
+# faults-core-admission-datetime-seconds: core/admission_array.mojo:360 admission_datetime_ns scales seconds as
+# milliseconds (both columns: host admission); every datetime64[s] X / DATETIMES value. Caught by test_datetime_units
+checks/native_tests/admission_check.mojo	core/sabotage/core_admission_datetime_seconds.patch
+# faults-core-admission-bool-cast: core/admission_array.mojo:419 _f64_bits converts a true element to 2.0 (both columns:
+# host admission); every bool array converted to float64. Caught by test_bool_to_float
+checks/native_tests/admission_check.mojo	core/sabotage/core_admission_bool_cast.patch
+# faults-core-admission-digest-private: core/runtime_digest_value.mojo:219 _parse_record keeps the "_" fields of a record
+# (both columns: host text); digest(value) of an object. Caught by test_digest_record
+checks/native_tests/admission_check.mojo	core/sabotage/core_admission_digest_private.patch
+# faults-core-admission-names-reorder: core/admission_feature_names.mojo:149 feature_names_reorder ignores the permutation
+# of a column-major X (both columns: host admission); a named R table in another column order. Caught by
+# test_names_reorder
+checks/native_tests/admission_check.mojo	core/sabotage/core_admission_names_reorder.patch
+# ---- core-labels-out (lane core-labels-out, 2026-12-07: the presented form decided in core, NOT_IN_CORE rows 4-9, 24, 25)
+# faults-labels-text-shift: core/member_labels.mojo:659 `member_labels_text_values` writes each row with the next row's
+# label (both columns: host RESULT build); names: every classifier's predict / fit_predict on TEXT labels through a
+# RESULT, a label transformer's inverse_transform, MultiLabelBinarizer.inverse_transform's labels. Caught by
+# core/tests/labels_out_suite.mojo _text_case and _field_case. C smoke: none yet (the WIRE lane's smoke part names it)
+core/tests/core_member_smoke.mojo	core/sabotage/labels_text_values_shift.patch
+# faults-result-sparse-same-order: core/member_result.mojo:194 `member_result_sparse_same` leaves a transposed CSC's
+# values in the admitted CSR order (both columns: host RESULT build); names: a SAME sparse output asked as a RESULT
+# (ClippedStandardScaler / HighlyVariableGenes.transform of a CSC X). Caught by labels_out_suite _sparse_case. C smoke:
+# none yet
+core/tests/core_member_smoke.mojo	core/sabotage/result_sparse_same_order.patch
+# ---- core-params (lane core-params, 2026-12-07): the parameter surface moved into core (core/member_parsnip.mojo,
+# core/member_call_forms.mojo, core/member_param_tree.mojo); the computing steps each get an arm
+# faults-core-params-parsnip-inverse: core/member_parsnip.mojo:245 parsnip_translate makes logistic_reg's C = 2 / penalty
+# (both columns: host words); parsnip's logistic_reg through C (mojolearn_estimator_new_framework, WIRING) and R's engine
+# C smoke: none yet (the framework entry is WIRE's); caught by test_parsnip_logistic_c
+checks/native_tests/core_params_check.mojo	core/sabotage/core_params_parsnip_inverse.patch
+# faults-core-params-block-count: core/member_call_forms.mojo:125 member_call_block_keywords counts a block keyword's
+# arrays twice (both columns: host words); Session.vjp_if / vjp_while (seeds), Session.fit (targets)
+# C smoke: none yet (the call site is WIRE's); caught by test_block_keywords
+checks/native_tests/core_params_check.mojo	core/sabotage/core_params_block_count.patch

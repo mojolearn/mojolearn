@@ -130,7 +130,7 @@ static const int64_t lm2b_dims[LM2_T][2] = {{8, 4}, {4, 0}, {4, 4}, {2, 4}, {2, 
                                             {4, 4}, {8, 4}};
 static const int64_t lm2b_offset[LM2_T] = {0, 32, 36, 52, 60, 68, 84, 88, 104, 120, 136};
 
-/* load_parameters(named arrays) of a state made with parameters=None */
+/* load_parameters(named arrays) of a state made with parameters = a DICT of the tensors' names */
 static int64_t lm2b_load(int64_t family, int64_t state, const char *est, int64_t n, const char *const *keys,
                          const void *const *arrays, const int64_t *ranks, const int64_t *const *shapes,
                          const int64_t *dtypes) {
@@ -141,16 +141,41 @@ static int64_t lm2b_load(int64_t family, int64_t state, const char *est, int64_t
                                        lm2_query(est, "load_parameters") + 1, NULL, &result);
 }
 
-/* a state of `est` made with parameters=None (the trainer with the smoke's schedule) */
+/* a state of `est` made with parameters = a DICT of the tensors' names, each its element count (leftovers3: the C form
+   of Python's dict of named tensors; the tensors follow by load_parameters). The trainer with the smoke's schedule */
 static int64_t lm2b_awaiting(const char *est, int64_t shape, int64_t *family, int64_t *state) {
+    int trainer = strcmp(est, "SmallByteLanguageModelTrainer") == 0;
+    static char joined[512];
+    static double sizes[LM2_T];
+    joined[0] = '\0';
+    for (int k = 0; k < LM2_T; k++) {
+        if (k) strcat(joined, "\x1f");
+        strcat(joined, lm2b_names[k]);
+        sizes[k] = (double)(lm2b_dims[k][0] * (lm2b_dims[k][1] > 0 ? lm2b_dims[k][1] : 1));
+    }
+    const char *keys[3] = {"parameters", "shape", "data_schedule"};
+    int64_t kinds[3] = {MOJOLEARN_VALUE_DICT, MOJOLEARN_VALUE_ESTIMATOR, MOJOLEARN_VALUE_TEXT};
+    double numbers[3] = {0, 0, 0};
+    int64_t integers[3] = {LM2_T, shape, 0};
+    const char *texts[3] = {joined, NULL, "{\"corpus\": \"mojolearn-smoke\"}"};
+    const double *tuples[3] = {sizes, NULL, NULL};
+    return mojolearn_estimator_new_with_handles(est, trainer ? 3 : 2, keys, kinds, numbers, integers, texts, tuples,
+                                                NULL, family, state);
+}
+
+/* leftovers3: parameters=None is refused at construction in the door's words, as Python refuses it */
+static void lm2b_none_refused(const char *est, int64_t shape) {
     int trainer = strcmp(est, "SmallByteLanguageModelTrainer") == 0;
     const char *keys[3] = {"parameters", "shape", "data_schedule"};
     int64_t kinds[3] = {MOJOLEARN_VALUE_NONE, MOJOLEARN_VALUE_ESTIMATOR, MOJOLEARN_VALUE_TEXT};
     double numbers[3] = {0, 0, 0};
     int64_t integers[3] = {0, shape, 0};
     const char *texts[3] = {NULL, NULL, "{\"corpus\": \"mojolearn-smoke\"}"};
-    return mojolearn_estimator_new_with_handles(est, trainer ? 3 : 2, keys, kinds, numbers, integers, texts, NULL, NULL,
-                                                family, state);
+    int64_t family = -1, state = 0;
+    REFUSED(mojolearn_estimator_new_with_handles(est, trainer ? 3 : 2, keys, kinds, numbers, integers, texts, NULL,
+                                                 NULL, &family, &state), "parameters=None");
+    EXPECT_TEXT(trainer ? "TypeError: Byte-LM parameters must be a float32 buffer"
+                        : "TypeError: parameters must be a float array");
 }
 
 /* the text RESULT field `name` into buf (NUL-ended); its byte count, -1 when refused */
@@ -195,7 +220,7 @@ static void smoke_p3lm2b(int64_t cf, int64_t cs) {
         }
     }
 
-    /* b. the trainer from a dict of named tensors: parameters=None, then load_parameters; block0.w_q given column-major
+    /* b. the trainer from a dict of named tensors: parameters = a DICT of their names, then load_parameters; block0.w_q given column-major
        (an R / Julia matrix as it is). The same model as the flat construction: the same digests */
     static float colmaj[16];
     for (int i = 0; i < 4; i++)
@@ -211,6 +236,8 @@ static void smoke_p3lm2b(int64_t cf, int64_t cs) {
     arrays[2] = colmaj;
     dtypes[2] = MOJOLEARN_DTYPE_F32 | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
     int64_t nf = -1, ns = 0, res = 0;
+    lm2b_none_refused(est, cs);
+    lm2b_none_refused("LanguageModelInference", cs);
     OK(lm2b_awaiting(est, cs, &nf, &ns));
     if (ns != 0) {
         int32_t ids[LM2_B * (LM2_L + 1)];

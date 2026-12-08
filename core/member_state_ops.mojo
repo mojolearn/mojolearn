@@ -40,6 +40,17 @@ from core.member_state_table import (
     member_state_find, MEMBER_STATE_LIBRARY, member_state_keep,
 )
 from core.member_host_door import member_host_nested, member_host_adopt, member_host_record_settings
+# leftovers3: a schedule's from_config record (`_schedule_from_config`)
+from std.memory import bitcast
+from core.member_families import MEMBER_FAMILY_NN_SCHEDULE
+from core.member_schema import schema_find
+from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
+from training.optim_schema import SCHEMA_NONE_NAN_BITS
+from training.optimizer_schedule_plan import optimizer_schedule_config_kind
+from core.member_families import MEMBER_FAMILY_NLME
+from nlme.nmtran import nmtran_parse
+from nlme.nmtran_entry import nmtran_text
+from nlme.nmtran_values import nmtran_settings
 from core.member_abi import MemberPlan
 from core.member_families import MEMBER_FAMILY_LM_TOKENIZER, MEMBER_FAMILY_PARALLEL
 from core.parallel_member import parallel_member_attach, parallel_member_v1
@@ -49,7 +60,7 @@ from core.parallel_drive import par_twin_release_handle
 # lane wire-core2: the late-bound member entries (core/member_late_entry.mojo) are published from here
 from core.member_late_entry import member_late_publish
 from core.member_families import MEMBER_FAMILY_NN_SCVI
-from autograd.scvi_member import scvi_member_v2, scvi_member_settings
+from autograd.scvi_member import scvi_member_v2, scvi_member_settings, scvi_member_device_set
 # lane integ2 (misc-a2 W-LATE-1): Conformal (55) and the explainers of Explain (56) are late-bound too (their members
 # fit and query nested states through the host door)
 from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN
@@ -66,6 +77,8 @@ from core.member_state_table import member_state_keep_owned
 from core.member_schema_types import SchemaEstimator
 from core.member_families import MEMBER_FAMILY_CAUSAL
 from core.member_schema_cache import schema_estimator_ref
+from core.member_present import member_present_take_y_matrix, member_present_y_role
+from core.member_labels import MEMBER_CLASSES_GIVEN
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.meta_admit import meta_admit_release, MetaAdmitFit
 from core.meta_admit_named import meta_admit_renews, meta_admit_renew
@@ -206,6 +219,33 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
             except:
                 pass
             raise error^
+    if e.constructs < 0 and e.family == MEMBER_FAMILY_NN_SCVI:
+        # leftovers3 (nn-scvi D3): the device the construction was given, written into its model file as Python's
+        for k in range(len(keys)):  # small-loop(the construction's given values: a few)
+            if keys[k] == "device" and values[k].kind == SCHEMA_VALUE_TEXT:
+                scvi_member_device_set(member_state_at(e.family, handle)[].state, values[k].text)
+    if e.constructs >= 0 and e.family == MEMBER_FAMILY_NLME:
+        # leftovers3 (lack-b3 doubt): from_nmtran's state answers get_params / set_params / clone as Python's
+        # NonlinearMixedEffects instance: the record is that class's, its named values the merged constructor values
+        try:
+            _nmtran_record(handle, e, keys, values)
+        except error:
+            try:
+                member_state_free(e.family, handle)
+            except:
+                pass
+            raise error^
+    if e.constructs >= 0 and e.family == MEMBER_FAMILY_NN_SCHEDULE:
+        # leftovers3 (nn2b2 doubt): a schedule's from_config state is the class its cfg's kind names, its get_params
+        # cfg's values (Python's staticmethod returns that class's instance); one compare for every other construction
+        try:
+            _schedule_from_config(handle, keys, values)
+        except error:
+            try:
+                member_state_free(e.family, handle)
+            except:
+                pass
+            raise error^
     if e.family == MEMBER_FAMILY_PARALLEL:
         # lane P1b (W4; applied by lane wire-core): a PARALLEL holder reads its wrapped estimator's handle from the named
         # values once (core/parallel_member.mojo `parallel_member_attach`); a refusal frees the new state. One compare
@@ -249,6 +289,101 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
             pass
         raise error^
     return handle
+
+
+def _dict_entry(v: SchemaValue, key: String) -> Int:
+    for j in range(len(v.keys)):  # small-loop(a schedule config's keys: six)
+        if v.keys[j] == key:
+            return j
+    return -1
+
+
+def _schedule_from_config(handle: Int, keys: List[String], values: List[SchemaValue]) raises:
+    """ConstantLR / WarmupLinearLR / WarmupCosineLR.from_config(cfg) (leftovers3, nn2b2 doubt): the door makes the
+    class cfg['kind'] names whichever class's from_config was called, with cfg's peak_lr, warmup_steps, total_steps,
+    min_lr and device (training/schedule_schema.mojo read them, the NEW words); the state's record takes THAT class
+    (its index, name and kind: the three share their params and methods) and those values as its named values, so
+    get_params, clone and the digest's settings are the instance's, never the defaults. Once per from_config."""
+    var at = -1
+    for k in range(len(keys)):  # small-loop(one value: cfg)
+        if keys[k] == "cfg":
+            at = k
+    if at < 0:
+        return
+    ref v = values[at]
+    var kind_at = _dict_entry(v, "kind")
+    if kind_at < 0 or kind_at >= len(v.texts):
+        return  # refused by the hook before NEW (never reached)
+    var kind = optimizer_schedule_config_kind(v.texts[kind_at].copy())
+    var classes: List[String] = ["ConstantLR", "WarmupLinearLR", "WarmupCosineLR"]
+    var index = schema_find(classes[kind])
+    if index < 0:
+        raise Error("RuntimeError: mojolearn core: no estimator named '" + classes[kind] + "' in the core schema")
+    ref target = schema_estimator_ref(index)[]
+    var names: List[String] = ["peak_lr", "warmup_steps", "total_steps", "min_lr"]
+    var settings = List[SchemaValue]()
+    for i in range(4):  # small-loop(the four settings the hook read)
+        var j = _dict_entry(v, names[i])
+        var x = v.numbers[j] if j >= 0 and j < len(v.numbers) else 0.0
+        if i == 2 and bitcast[DType.uint64](x) == SCHEMA_NONE_NAN_BITS:
+            settings.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+        elif i == 1 or i == 2:
+            settings.append(SchemaValue(SCHEMA_VALUE_INT, x, Int64(x), String("")))
+        else:
+            settings.append(SchemaValue(SCHEMA_VALUE_FLOAT, x, String("")))
+    var device = _dict_entry(v, "device")
+    names.append(String("device"))
+    if device >= 0 and device < len(v.texts) and v.texts[device].byte_length() > 0:
+        settings.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, v.texts[device].copy()))
+    else:
+        settings.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+    var minted = member_state_find(handle)
+    minted[].record.index = index
+    minted[].record.kind = target.kind
+    minted[].record.name = target.name.copy()
+    minted[].plan.kind = target.kind
+    member_host_record_settings(minted[].record, names, settings)
+
+
+def _nmtran_record(handle: Int, e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises:
+    """NonlinearMixedEffects.from_nmtran (leftovers3, lack-b3 doubt): Python returns a NonlinearMixedEffects whose
+    get_params are the control stream's values merged with the caller's (nlme/nmtran_values.mojo `nmtran_settings`,
+    the same merge the hook packed into NEW). The record takes that class (index, name, kind) and those values, so
+    get_params, set_params, clone and the save archive (which makes NonlinearMixedEffects from them; the stream and
+    its outputs travel in the member's walk) are the instance's. Once per from_nmtran construction: one more parse of
+    the stream (the hook's parse is not kept across the reader; nothing per call or per record)."""
+    var stream_at = -1
+    for k in range(len(keys)):  # small-loop(the construction's given values: a few)
+        if keys[k] == "control_stream":
+            stream_at = k
+    if stream_at < 0 or values[stream_at].kind != SCHEMA_VALUE_TEXT:
+        return
+    # a construction by name validated the stream at its hook (Python's from_nmtran raises at once), so it parses
+    var base = String("")
+    var text = nmtran_text(values[stream_at].text, base)
+    var m = nmtran_parse(text, base)
+    var entry_names = List[String](capacity=len(e.params))
+    var finals = List[SchemaValue](capacity=len(e.params))
+    var at = -1
+    for i in range(len(e.params)):  # small-loop(the named constructor's parameters, once per construction)
+        entry_names.append(e.params[i].name.copy())
+        if e.params[i].name == "control_stream":
+            at = i
+        var given = -1
+        for k in range(len(keys)):  # small-loop(the given values)
+            if keys[k] == e.params[i].name:
+                given = k
+        finals.append(values[given].copy() if given >= 0 else SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+    var names = List[String]()
+    var settings = List[SchemaValue]()
+    nmtran_settings(entry_names, finals, at, m, names, settings)
+    var index = e.constructs  # the schema index of the class the named constructor makes
+    ref target = schema_estimator_ref(index)[]
+    var minted = member_state_find(handle)
+    minted[].record.index = index
+    minted[].record.kind = target.kind
+    minted[].record.name = target.name.copy()
+    member_host_record_settings(minted[].record, names, settings)
 
 
 def member_state_schema_of(family: Int, kind: Int) raises -> Int:
@@ -413,6 +548,25 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     # (ABI 6): its record (the entry's, read in place; lane CAPI-STATE: was a locked scan of the named store and
     # a copy of its values per fit) says whether it was made by name and holds the named values.
     ref plan = entry[].plan
+    # lane core-labels-out (NOT_IN_CORE rows 4, 7): y's RANK (MEMBER_Y_MATRIX taken off its dtype word before anything
+    # reads it) and y's ROLE (MOJOLEARN_CLASSES_GIVEN routed by the fit method's schema inputs: labels, targets, as
+    # given, or the codes-only refusal), decided here once per fit, before the META admission reads `call.classes`.
+    # One AND and one compare for every fit that uses neither
+    var y_matrix = member_present_take_y_matrix(call.y)
+    var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
+    if call.classes == MEMBER_CLASSES_GIVEN:
+        # a y passed at all (decision (o): an empty y is Python's y=[], given) is routed; the role words are mutated in
+        # place (`classes`), so the copy below is written back once
+        var classes = call.classes
+        var index = entry[].record.index
+        if index >= 0:
+            member_present_y_role(schema_estimator_ref(index)[], True, operation, call.fit_output,
+                                  entry[].record.y_raw, call.y.supplied(), classes)
+        else:
+            var blank = SchemaEstimator(String(""), plan.family, 0, 0)
+            member_present_y_role(blank, False, operation, call.fit_output, entry[].record.y_raw, call.y.supplied(),
+                                  classes)
+        call.classes = classes
     # THE FIT-TIME ADMISSION (core/meta_admit_named.mojo `meta_admit_renew`, lane p3-e0b; audit-p3-e0b SHARED NEED
     # A, replacing audit-p3-e1c W-3): a search is admitted whole again (the entry's plan and state swapped: `plan`
     # reads the entry's field), a Stacking / Calibrated reads its folds / SPLIT cv / LP marker, a
@@ -445,6 +599,12 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     if meta_fit.encoded():
         kept.labels_set = True
         swap(kept.labels, meta_fit.labels)  # one label list per output (a MultiOutputClassifier's several)
+    if operation != MEMBER_OP_PARTIAL_FIT or y_word >= 0:
+        # lane core-labels-out: the fit's y rank and dtype, kept by a successful fit (a partial step given y), as the
+        # old adapters kept `_y_matrix` / `_labels` after the fit returned
+        kept.y_matrix_set = True
+        kept.y_matrix = y_matrix
+        kept.y_dtype = y_word
     entry[].record.keep_fit(kept)
     _ = len(meta_fit.codes)  # read through call's views: alive past the fit
     _ = len(meta_fit.groups)

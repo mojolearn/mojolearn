@@ -283,7 +283,8 @@ def archive_load_holtwinters(members: List[NativeArchiveDecoded], saved: String)
     """ExponentialSmoothing.load through C: the reader's checks in their order (its refusals' marks filled for a C
     caller), then the state made by name with the saved settings (seasonal and initialization_method as saved, a file
     without initialization_method loads as 'heuristic', as Python's loader; endog an EMPTY array: the file holds none,
-    Python's loaded model has endog None and C has no None for a required array, so a refit of the loaded state is
+    Python's loaded model has endog None: the construction takes the empty array and the loaded record then names
+    endog None (ArchiveLoad.none_after, leftovers3: get_params reads None as Python's), so a refit of the loaded state is
     refused in the fit's words "endog is empty"), then its blocks: the components, the six statistics and, last, the
     scalars (the member's completing import rebuilds the fitted state from them, no refit)."""
     var tables = List[List[String]]()
@@ -301,6 +302,7 @@ def archive_load_holtwinters(members: List[NativeArchiveDecoded], saved: String)
     var period = w[2]
     var cl = w[5]
     load.put(String("endog"), SchemaValue(SCHEMA_VALUE_ARRAY, List[Float64](), 0, List[String]()))
+    load.none_after.append(String("endog"))  # leftovers3: get_params' endog is None, as Python's loaded model
     load.put(String("seasonal"), archive_value_text(archive_saved_text(members, String("seasonal"))))
     load.put(String("seasonal_periods"), archive_value_int(period))
     load.put(String("start_periods"), archive_value_int(w[3]))

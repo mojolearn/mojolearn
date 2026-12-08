@@ -575,8 +575,14 @@ struct ArchiveLoad(Movable):
     # meta word, the Python loader's `plan.ints[11]`, bindings/host_archive_native_door.mojo:725): -1 not in the
     # file (the record's own, False after the load), else 0 / 1 set on the loaded record (SCHEMA_ATTR_FIT_COPIED)
     var copied: Int
+    # (leftovers3, lack-a3 doubt) parameters the Python package's loaded model holds as None where the C construction
+    # needed a placeholder (ExponentialSmoothing's required endog, which the file does not hold: made with an empty
+    # array, so a refit is refused in the fit's words): the loaded record names them None after the construction, so
+    # get_params, clone and the digest's settings read None as Python's; empty for every other format
+    var none_after: List[String]
 
     def __init__(out self, var estimator: String):
+        self.none_after = List[String]()
         self.estimator = estimator^
         self.keys = List[String]()
         self.values = List[SchemaValue]()
@@ -867,6 +873,15 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
         # `schema_attribute_read`: SHARED NEEDS 1 and 2 of audit-p3-s1-RESULT.md); set last, after every record
         # change of this load (keep_fit and forget_fit clear it: a later fit or import makes them the state's own)
         made.record.absent_attributes = load.absent.copy()
+        for k in range(len(load.none_after)):  # small-loop(leftovers3: none or one name)
+            var found = False
+            for j in range(len(made.record.keys)):  # small-loop(the record's named values)
+                if made.record.keys[j] == load.none_after[k]:
+                    made.record.values[j] = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+                    found = True
+            if not found:
+                made.record.keys.append(load.none_after[k].copy())
+                made.record.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
     except error:
         _free_made(made)
         raise error^

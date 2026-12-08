@@ -1,0 +1,275 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
+"""Native checks of lane core-admission's bodies (docs/plans/NOT_IN_CORE_2026-12-07.md rows 1, 2, 3, 10, 14, 22, 23,
+32, 34): the one array admission (core/admission_array.mojo), the digest grammar's object rule
+(core/runtime_digest_value.mojo node r), the device word (core/admission_words.mojo), the check of a result object
+(core/check_entry.mojo `check_result_object_text`), the feature-name match (core/admission_feature_names.mojo) and the
+densify limit's words (core/member_host_sparse.mojo).
+
+Every expectation is the old adapters' own behaviour, stated by rule: python_capi `_shape_refusal`'s words; numpy's
+astype for a bool, a negative-stride and a Fortran-order array; numpy's astype('datetime64[ns]') of seconds and
+months (NaT kept); `_digest_parts`' object rule (a record hashes as the dict "__class__" + its public fields);
+`_device_word`'s words; `_Record.check`'s report; R `.ml_by_name`'s order and words.
+
+Light fixtures (tens of values); the tests run in order, each a few single calls: nothing to split.
+The fault arms (tools/identity_lanes/native_faults.checks, faults-core-admission-*):
+  core/sabotage/core_admission_datetime_seconds.patch  (seconds scaled as milliseconds: test_datetime_units fails)
+  core/sabotage/core_admission_bool_cast.patch         (a bool converts to 2.0: test_bool_to_float fails)
+  core/sabotage/core_admission_digest_private.patch    (a record keeps its "_" fields: test_digest_record fails)
+  core/sabotage/core_admission_names_reorder.patch     (the reorder ignores the permutation: test_names_reorder fails)
+"""
+from std.testing import TestSuite
+from core.admission_array import (
+    admission_array, admission_rank_text, admission_target_dtype, admission_days_from_civil,
+    ADMIT_ACCEPT_CORE_REALS, ADMIT_ACCEPT_GIVEN, ADMIT_RANK_1, ADMIT_RANK_2, ADMIT_RANK_1_OR_2, ADMIT_DTYPE_BOOL,
+    ADMIT_DTYPE_DATETIME, ADMIT_UNIT_S, ADMIT_UNIT_M, ADMIT_LAYOUT_COLUMN_MAJOR, ADMIT_STRIDED_WORDS,
+)
+from core.admission_words import admission_device_word, ADMIT_DEVICE_GPU, ADMIT_DEVICE_CPU, ADMIT_DEVICE_DEFAULT
+from core.admission_feature_names import feature_names_kept, feature_names_order, feature_names_reorder
+from core.runtime_digest_value import runtime_digest_value
+from core.check_entry import check_result_object_text
+from core.member_host_sparse import member_densify_limit_text
+from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_C64, MEMBER_DATETIME_NS
+from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
+from checks.native_tests.testsuite_cases import require as _require
+
+comptime _NAT = Int64(-9223372036854775807) - Int64(1)
+
+
+def _desc(data: Int, dtype: Int, extents: List[Int], strides: List[Int], unit: Int = 0) -> List[Int64]:
+    """A `mojolearn_strided` descriptor (core/admission_array.mojo module note)."""
+    var w = List[Int64](length=ADMIT_STRIDED_WORDS, fill=Int64(0))
+    w[0] = Int64(data)
+    w[1] = Int64(dtype)
+    w[2] = Int64(len(extents))
+    w[3] = Int64(unit)
+    for a in range(len(extents)):
+        w[6 + a] = Int64(extents[a])
+        w[14 + a] = Int64(strides[a])
+    return w^
+
+
+def _refusal(desc: List[Int64], accept: Int, ndims: Int, arg: String) -> String:
+    var held = List[UInt64]()
+    try:
+        _ = admission_array(Int(desc.unsafe_ptr()), accept, ndims, arg, False, False, held)
+    except problem:
+        return String(problem)
+    return String("(admitted)")
+
+
+def test_rank_words() raises:
+    _require(admission_rank_text(String("X"), 1, ADMIT_RANK_2) == "ValueError: Expected a 2D array for X, got a 1D "
+             + "array instead: reshape it with array.reshape(-1, 1) for one feature, or array.reshape(1, -1) for one "
+             + "sample", "the 1-D hint")
+    _require(admission_rank_text(String("y"), 3, ADMIT_RANK_1_OR_2) == "ValueError: y must have 1 or 2 dimensions, "
+             + "got 3", "the plural form")
+    _require(admission_rank_text(String("w"), 2, ADMIT_RANK_1) == "ValueError: w must have 1 dimension, got 2",
+             "the singular form")
+    var values: List[Float32] = [1.0, 2.0, 3.0]
+    var shape: List[Int] = [3]
+    var strides: List[Int] = [4]
+    var d = _desc(Int(values.unsafe_ptr()), MEMBER_F32, shape, strides)
+    var got = _refusal(d, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2, String("X"))
+    _require(got.startswith("ValueError: Expected a 2D array for X"), "a vector X is refused first: " + got)
+    _ = values
+
+
+def test_target_dtype() raises:
+    _require(admission_target_dtype(CAST_KIND_SIGNED, ADMIT_ACCEPT_CORE_REALS, True) == MEMBER_I64,
+             "integer data to int64 where taken")
+    _require(admission_target_dtype(CAST_KIND_SIGNED, ADMIT_ACCEPT_CORE_REALS, False) == MEMBER_F64,
+             "integer data to float64 otherwise")
+    _require(admission_target_dtype(CAST_KIND_SIGNED, 1 << MEMBER_I32, False) == MEMBER_I32,
+             "the only integer dtype of an argument that takes no float")
+    _require(admission_target_dtype(CAST_KIND_FLOAT, 1 << MEMBER_F32, False) == MEMBER_F32, "float32 when only it")
+
+
+def test_pointer_paths() raises:
+    var m: List[Float32] = [1.0, 3.0, 2.0, 4.0]  # [[1, 2], [3, 4]] in Fortran order
+    var shape: List[Int] = [2, 2]
+    var f_strides: List[Int] = [4, 8]
+    var held = List[UInt64]()
+    var d = _desc(Int(m.unsafe_ptr()), MEMBER_F32, shape, f_strides)
+    var got = admission_array(Int(d.unsafe_ptr()), ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2, String("X"), False, False,
+                              held)
+    _require(got.address == Int(m.unsafe_ptr()) and not got.copied, "a Fortran-order float32 matrix by pointer")
+    _require(got.dtype == (MEMBER_F32 | ADMIT_LAYOUT_COLUMN_MAJOR), "with the column-major bit")
+    var c_strides: List[Int] = [8, 4]
+    var dc = _desc(Int(m.unsafe_ptr()), MEMBER_F32, shape, c_strides)
+    var gc = admission_array(Int(dc.unsafe_ptr()), ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2, String("X"), False, False,
+                             held)
+    _require(gc.address == Int(m.unsafe_ptr()) and gc.dtype == MEMBER_F32 and gc.rows == 2 and gc.cols == 2,
+             "a C-order float32 matrix by pointer, as it is")
+    _ = m
+
+
+def test_negative_stride() raises:
+    var v: List[Int32] = [10, 20, 30, 40]
+    var shape: List[Int] = [4]
+    var strides: List[Int] = [-4]
+    var held = List[UInt64]()
+    var d = _desc(Int(v.unsafe_ptr()) + 12, MEMBER_I32, shape, strides)  # v[::-1]
+    var got = admission_array(Int(d.unsafe_ptr()), ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1, String("y"), False, False,
+                              held)
+    _require(got.copied and got.dtype == MEMBER_I32 and got.rows == 4 and got.cols == 1, "copied in its own dtype")
+    var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=got.address)
+    _require(p[0] == 40 and p[1] == 30 and p[2] == 20 and p[3] == 10, "in C order")
+    _ = held
+    _ = v
+
+
+def test_bool_to_float() raises:
+    var b: List[UInt8] = [1, 0, 1, 0, 0, 1]
+    var shape: List[Int] = [2, 3]
+    var strides: List[Int] = [3, 1]
+    var held = List[UInt64]()
+    var d = _desc(Int(b.unsafe_ptr()), ADMIT_DTYPE_BOOL, shape, strides)
+    var got = admission_array(Int(d.unsafe_ptr()), ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2, String("X"), False, False,
+                              held)
+    _require(got.dtype == MEMBER_F64 and got.copied, "a bool matrix becomes float64 (numpy's astype)")
+    var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=got.address)
+    _require(p[0] == 1.0 and p[1] == 0.0 and p[2] == 1.0 and p[5] == 1.0 and p[4] == 0.0, "1.0 / 0.0")
+    var f32 = admission_array(Int(d.unsafe_ptr()), ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2, String("X"), False, True,
+                              held)
+    _require(f32.dtype == MEMBER_F32, "straight to float32 for a member X")
+    var q = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=f32.address)
+    _require(q[0] == 1.0 and q[3] == 0.0 and q[5] == 1.0, "the same values")
+    _ = held
+    _ = b
+
+
+def test_datetime_units() raises:
+    var t: List[Int64] = [1, -1, _NAT]
+    var shape: List[Int] = [3]
+    var strides: List[Int] = [8]
+    var held = List[UInt64]()
+    var d = _desc(Int(t.unsafe_ptr()), ADMIT_DTYPE_DATETIME, shape, strides, ADMIT_UNIT_S)
+    var got = admission_array(Int(d.unsafe_ptr()), ADMIT_ACCEPT_GIVEN, ADMIT_RANK_1_OR_2, String("X"), False, False,
+                              held)
+    _require(got.dtype == MEMBER_DATETIME_NS, "a datetime64[s] becomes nanoseconds")
+    var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=got.address)
+    _require(p[0] == 1000000000 and p[1] == -1000000000 and p[2] == _NAT, "seconds to ns, NaT kept")
+    var months: List[Int64] = [13]
+    var one: List[Int] = [1]
+    var dm = _desc(Int(months.unsafe_ptr()), ADMIT_DTYPE_DATETIME, one, strides, ADMIT_UNIT_M)
+    var gm = admission_array(Int(dm.unsafe_ptr()), ADMIT_ACCEPT_GIVEN, ADMIT_RANK_1_OR_2, String("X"), False, False,
+                             held)
+    var pm = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=gm.address)
+    _require(admission_days_from_civil(1971, 2, 1) == 396, "1971-02-01 is day 396")
+    _require(pm[0] == Int64(396) * Int64(86400000000000), "month 13 is 1971-02-01")
+    var refused = _refusal(d, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1_OR_2, String("X"))
+    _require(refused == "TypeError: X holds datetime64[s] values: the core takes real numbers",
+             "a datetime where none is taken: " + refused)
+    _ = held
+    _ = t
+    _ = months
+
+
+def test_kind_refusals() raises:
+    var c: List[Float32] = [1.0, 0.0, 2.0, 0.0]
+    var shape: List[Int] = [2]
+    var strides: List[Int] = [8]
+    var d = _desc(Int(c.unsafe_ptr()), MEMBER_C64, shape, strides)
+    var got = _refusal(d, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1, String("y"))
+    _require(got == "TypeError: y holds complex64 values: the core takes real numbers", got)
+    var f: List[Float32] = [1.0, 2.0]
+    var fs: List[Int] = [4]
+    var df = _desc(Int(f.unsafe_ptr()), MEMBER_F32, shape, fs)
+    var gf = _refusal(df, 1 << MEMBER_I64, ADMIT_RANK_1, String("indices"))
+    _require(gf == "TypeError: indices holds float32 values: the core takes <i8 here", gf)
+    _ = c
+    _ = f
+
+
+def _digest(text: String) raises -> String:
+    var copy = text.copy()
+    var hex = runtime_digest_value(Int(copy.unsafe_ptr()), copy.byte_length(), 0)
+    _ = copy
+    return hex^
+
+
+def test_digest_record() raises:
+    # Foo(a=1, _b=2) as the language holds it, and the dict Python's old encoder wrote for it
+    var record = _digest(String("r466f6f;2;s61;i1;s5f62;i2;"))
+    var as_dict = _digest(String("d2;s5f5f636c6173735f5f;s466f6f;s61;i1;"))
+    _require(record == as_dict, "a record hashes as {'__class__': 'Foo', 'a': 1}: " + record + " vs " + as_dict)
+    var other = _digest(String("d2;s5f5f636c6173735f5f;s466f6f;s61;i2;"))
+    _require(record != other, "and a different field value moves it")
+
+
+def test_device_word() raises:
+    _require(admission_device_word(False, False, String("")) == ADMIT_DEVICE_DEFAULT, "None: the library's column")
+    _require(admission_device_word(True, True, String("gpu")) == ADMIT_DEVICE_GPU, "'gpu'")
+    _require(admission_device_word(True, True, String("cpu")) == ADMIT_DEVICE_CPU, "'cpu'")
+    var got = String("")
+    try:
+        _ = admission_device_word(True, True, String("tpu"))
+    except problem:
+        got = String(problem)
+    _require(got == "ValueError: device must be None, 'gpu' or 'cpu', got 'tpu'", got)
+    try:
+        _ = admission_device_word(True, False, String("3"))
+    except problem:
+        got = String(problem)
+    _require(got == "ValueError: device must be None, 'gpu' or 'cpu', got 3", got)
+
+
+def test_result_object_check() raises:
+    var none = check_result_object_text(String("OptimizeResult"), False, String(""))
+    _require(none == "{\"format\": \"mojolearn.check-both.v1\", \"ran\": false, \"estimator\": \"OptimizeResult\", "
+             + "\"method\": null, \"form\": \"fitted-model\", \"reason\": \"OptimizeResult has none of predict, "
+             + "transform, forward; name the method to check\"}", none)
+    var named = check_result_object_text(String("QPInfo"), True, String("predict"))
+    _require(named.find("\"method\": \"predict\"") >= 0 and named.find("QPInfo has no method 'predict'") >= 0, named)
+
+
+def test_names_order() raises:
+    var fitted: List[String] = [String("a"), String("b"), String("c")]
+    var same = feature_names_order(fitted, fitted, String("PCA"), String("transform"))
+    _require(len(same) == 0, "the fitted order: X as it is")
+    var given: List[String] = [String("c"), String("a"), String("b")]
+    var order = feature_names_order(fitted, given, String("PCA"), String("transform"))
+    _require(len(order) == 3 and order[0] == 1 and order[1] == 2 and order[2] == 0, "fitted name -> X's column")
+    _require(len(feature_names_order(fitted, given, String("PCA"), String("inverse_transform"))) == 0,
+             "a positional method is never matched")
+    var bad: List[String] = [String("a"), String("d"), String("b")]
+    var got = String("")
+    try:
+        _ = feature_names_order(fitted, bad, String("PCA"), String("transform"))
+    except problem:
+        got = String(problem)
+    _require(got == "ValueError: newdata's columns do not match the names this PCA was fitted with (missing: 'c'; "
+             + "not seen at fit: 'd')", got)
+    var twice: List[String] = [String("a"), String("a"), String("b")]
+    try:
+        _ = feature_names_order(fitted, twice, String("PCA"), String("transform"))
+    except problem:
+        got = String(problem)
+    _require(got == "ValueError: newdata names the column 'a' more than once", got)
+    var dup_fit: List[String] = [String("x"), String("x")]
+    _require(len(feature_names_kept(dup_fit)) == 0, "duplicated names are not kept")
+
+
+def test_names_reorder() raises:
+    var x: List[Float32] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]  # 2 x 3 row-major, columns (c, a, b)
+    var order: List[Int] = [1, 2, 0]
+    var held = List[UInt64]()
+    var at = feature_names_reorder(Int(x.unsafe_ptr()), 2, 3, 4, False, order, held)
+    var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)
+    _require(p[0] == 2.0 and p[1] == 3.0 and p[2] == 1.0 and p[3] == 5.0 and p[5] == 4.0, "row-major (a, b, c)")
+    var at_f = feature_names_reorder(Int(x.unsafe_ptr()), 2, 3, 4, True, order, held)
+    var q = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at_f)
+    _require(q[0] == 3.0 and q[1] == 4.0 and q[2] == 5.0 and q[4] == 1.0, "column-major: whole columns moved")
+    _ = held
+    _ = x
+
+
+def test_densify_limit_words() raises:
+    var text = member_densify_limit_text(String("PCA"), 20000, 5000, 50000000)
+    _require(text.startswith("ValueError: PCA: a sparse X of 20000 x 5000 (100000000 values) is made dense"), text)
+    _require(text.find("about 0.4 GB, above the limit of 50000000 values") >= 0, text)
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

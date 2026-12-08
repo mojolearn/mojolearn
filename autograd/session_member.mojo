@@ -62,6 +62,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.cluster_member_words import member_words_take_text
 from core.result_store import ResultArray
+from core.result_store import ResultNesting  # lane core-state (row 13): the dotted RESULT's nesting, from core
 from core.cast_in import CastIn
 from core.native_json_value import (
     JsonDoc, json_add_null, json_add_bool, json_add_int, json_add_float, json_add_string, json_add_array,
@@ -701,6 +702,10 @@ def _pg_session[E: Exec & Movable & Deinitable, KIND: Int](
     if query == _SOP_PG_STATE_DICT:
         # torch's layout: state.<index>.<name>, param_groups.<g>.params (int64 [n]) and options, epoch
         var index = 0
+        # lane core-state (row 13): torch's forms from the core (param_groups a list, each group's params a list, its
+        # betas a tuple; state a mapping keyed by the parameter's integer index, the default)
+        var nesting = ResultNesting()
+        nesting.as_list(String("param_groups"), s[].pg_groups(o))
         for gi in range(s[].pg_groups(o)):  # driver-loop: over parameter groups
             var hs = s[].pg_group_params(o, gi)
             var indices = List[Int](capacity=len(hs))
@@ -730,6 +735,7 @@ def _pg_session[E: Exec & Movable & Deinitable, KIND: Int](
                 index += 1
             var cfg = s[].pg_group_config(o, gi)
             var g = "param_groups." + String(gi) + "."
+            nesting.as_list(g + "params", len(indices))
             sink.put_ids(g + "params", indices)
             sink.put_f64(g + "lr", Float64(cfg.lr))
             sink.put_f64(g + "weight_decay", Float64(cfg.weight_decay))
@@ -748,10 +754,14 @@ def _pg_session[E: Exec & Movable & Deinitable, KIND: Int](
                 sink.put_f64(g + "initial_accumulator_value", Float64(cfg.init_acc))
             else:
                 var betas: List[Float64] = [Float64(cfg.beta1), Float64(cfg.beta2)]
+                nesting.as_tuple(g + "betas", 2)
                 _pg_put_f64s(sink, g + "betas", betas)
                 if cfg.kind != OPT_LION:
                     sink.put_f64(g + "eps", Float64(cfg.eps))
         _pg_put_i64(sink,"epoch", s[].pg_epoch(o))
+        var nested = nesting.fields()
+        for i in range(len(nested)):  # small-loop(the three reserved fields)
+            sink.put_field(nested[i].copy())
         return
     # _SOP_PG_LOAD_STATE_DICT: finals [0] optimizer, [1] the state dict's numeric leaves (a DICT, dotted keys)
     if a.kind(1) != SCHEMA_VALUE_DICT:

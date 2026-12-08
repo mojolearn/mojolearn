@@ -38,7 +38,10 @@ bytes). A label containing a NUL byte cannot be passed in this form. The classes
 (`MemberLabels.text`, the same packed form; `words[c]` the byte offset of class c); `classes_` reads them as TEXT; a
 PREDICT of such a state writes the CLASS INDEX (its code: an index into `classes_`), which every adapter maps through
 `classes_` (an index lookup, not an encoding); SCORE takes its y as TEXT labels (a label the fit did not see is a
-miss, as for numbers).
+miss, as for numbers). Lane core-labels-out (2026-12-07, docs/plans/NOT_IN_CORE_2026-12-07.md rows 5-6): the core now
+WRITES the TEXT labels themselves (`member_labels_text_values`) into a RESULT field for every class-coded output asked
+as a RESULT (core/member_present_entry.mojo answers the call form), so no adapter maps indices; the dst path's class
+index stays for a C caller that asks it.
 Numeric labels keep their path. The numeric classes are kept WIDE, as the encoder writes them: float64 for float32 /
 float64 labels, int64 for int32 / int64 labels (`MemberLabels.dtype`), so `classes_` has the dtype numpy gives
 `np.unique` of the same y.
@@ -47,6 +50,7 @@ Cost: the encode is one pass of the encoder per FIT (the Python door's own cost 
 of a classifier reads the classes through its record (no lock, no scan, no copy). Serial by nature except the
 decode, which is split over row tasks.
 """
+from std.memory import unsafe_memcpy
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.labels_native_api import LabelsPrepareRequest
 from core.labels_native_host import LabelsHostKernels
@@ -63,6 +67,14 @@ from core.str_labels_native_run import StrTable, StrClasses, str_classes, _str_u
 #: `call.classes` of a FIT (and of a SCORE) through core/member_host_door.mojo: y holds the caller's labels
 #: (float32, float64, int32 or int64 numbers, or TEXT), which the core encodes (capi MOJOLEARN_CLASSES_LABELS mirrors it).
 comptime MEMBER_CLASSES_LABELS = -1
+
+#: `call.classes` of a FIT given y AS THE CALLER HOLDS IT (lane core-labels-out, docs/plans/NOT_IN_CORE_2026-12-07.md
+#: row 4; capi MOJOLEARN_CLASSES_GIVEN): the core decides y's role from the fit method's schema inputs, as every
+#: adapter decided it (python_capi `_fit`'s y routing): a y "as given" (SCHEMA_INPUT_Y_RAW) reaches the member as it
+#: is; a method of class codes that takes labels encodes them (MEMBER_CLASSES_LABELS); a method of class codes that
+#: takes no labels refuses them in the old adapter's NotImplementedError words; any other y is TARGETS, an integer
+#: y cast once with the float ones (core/member_present.mojo `member_present_y_role`). No adapter routes y.
+comptime MEMBER_CLASSES_GIVEN = -2
 
 #: The dtype word of TEXT labels (lane P3-W1B): UTF-8 values each followed by a NUL byte, packed in one buffer. The
 #: same number as core/member_schema_types.mojo SCHEMA_DTYPE_TEXT and capi MOJOLEARN_DTYPE_TEXT (5); kept here so this
@@ -550,6 +562,123 @@ def member_labels_codes(labels: MemberLabels, y: MemberMatrix, est: String, mut 
         host_parallelize(_rows, tasks)
     _ = len(labels.words)  # read through `table` above
     _ = len(codes)
+
+
+def _code_word(codes: Int, wide: Bool, i: Int) -> Int:
+    """Class code i of an int32 (or, `wide`, int64) code buffer."""
+    if wide:
+        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=codes)[i])
+    return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)[i])
+
+
+def member_labels_text_values(labels: List[MemberLabels], codes: Int, codes_dtype: Int, rows: Int,
+                              cols: Int) raises -> List[UInt8]:
+    """THE TEXT LABELS THEMSELVES of `rows` x `cols` class codes (int32, or int64 when `codes_dtype` says so; row-major
+    at `codes`), as ONE buffer of NUL-ended UTF-8 values in row-major order: the TEXT form a RESULT field holds (lane
+    core-labels-out, NOT_IN_CORE rows 5-6: every adapter mapped the class index through its own copy of classes_; the
+    core now writes the labels). Column j is read with `labels[j]` when there is one label table per column (a
+    MultiOutputClassifier), else every column with `labels[0]`. A code that names no class is refused in words (never
+    read past the table). Once per call: the classes' offsets joined once (one table, a class base per column), then
+    TWO passes over the codes across the host's cores (each task's byte count; each task's bytes at its offset)."""
+    var n = rows * cols
+    if n <= 0:
+        return List[UInt8]()
+    var per_column = len(labels) == cols and cols > 1
+    var tables = cols if per_column else 1
+    # the joined class table: class c of table j is entry base[j] + c (start byte in `text`, byte count with its NUL)
+    var base = List[Int](capacity=tables)
+    var starts = List[Int]()
+    var sizes = List[Int]()
+    var text = List[UInt8]()
+    for j in range(tables):  # driver-loop: over the label tables (one, or one per output)
+        if not labels[j].is_text():
+            raise Error("RuntimeError: mojolearn core: TEXT labels are written for a fit on TEXT labels only")
+        base.append(len(starts))
+        var count = labels[j].count()
+        var total = len(labels[j].text)
+        for c in range(count):  # small-loop(the fit's classes, once per call)
+            var start = Int(labels[j].words[c])
+            var stop = Int(labels[j].words[c + 1]) if c + 1 < count else total
+            starts.append(len(text) + start)
+            sizes.append(stop - start)
+        for b in range(total):  # small-loop(the classes' bytes, once per call)
+            text.append(labels[j].text[b])
+    var counts_of = List[Int](capacity=tables)
+    for j in range(tables):  # driver-loop: over the label tables
+        counts_of.append(labels[j].count())
+    var wide = codes_dtype == MEMBER_I64
+    var tasks = max(host_predict_task_count_work(n, n * 8), 1)
+    var chunk = host_predict_chunk(n, tasks)
+    var task_bytes = List[Int](length=tasks, fill=0)
+    var base_at = Int(base.unsafe_ptr())
+    var counts_at = Int(counts_of.unsafe_ptr())
+    var starts_at = Int(starts.unsafe_ptr())
+    var sizes_at = Int(sizes.unsafe_ptr())
+    var bytes_at = Int(task_bytes.unsafe_ptr())
+    var text_at = Int(text.unsafe_ptr())
+
+    def _measure(t: Int) {imm codes, imm wide, imm n, imm cols, imm per_column, imm chunk, imm base_at, imm counts_at,
+                          imm sizes_at, imm bytes_at}:
+        var size = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=sizes_at)
+        var bases = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=base_at)
+        var counts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=counts_at)
+        var lo = t * chunk
+        var hi = min(lo + chunk, n)
+        var total = 0
+        for i in range(lo, hi):  # native output marshaling: this task's codes
+            var j = i % cols if per_column else 0
+            var c = _code_word(codes, wide, i)
+            if c < 0 or c >= counts[j]:
+                total = -1
+                break
+            total += size[bases[j] + c]
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bytes_at)[t] = total
+
+    if tasks <= 1:
+        _measure(0)
+    else:
+        host_parallelize(_measure, tasks)
+    var offsets = List[Int](capacity=tasks)
+    var all_bytes = 0
+    for t in range(tasks):  # driver-loop: over the host tasks' byte counts (a prefix sum)
+        if task_bytes[t] < 0:
+            raise Error("RuntimeError: mojolearn core: a class code names none of the fit's classes")
+        offsets.append(all_bytes)
+        all_bytes += task_bytes[t]
+    var out = List[UInt8](unsafe_uninit_length=all_bytes)  # every byte is written below
+    var out_at = Int(out.unsafe_ptr())
+    var offsets_at = Int(offsets.unsafe_ptr())
+
+    def _write(t: Int) {imm codes, imm wide, imm n, imm cols, imm per_column, imm chunk, imm base_at, imm starts_at,
+                        imm sizes_at, imm text_at, imm out_at, imm offsets_at}:
+        var size = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=sizes_at)
+        var start = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=starts_at)
+        var bases = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=base_at)
+        var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=offsets_at)[t]
+        var lo = t * chunk
+        var hi = min(lo + chunk, n)
+        for i in range(lo, hi):  # native output marshaling: this task's labels
+            var j = i % cols if per_column else 0
+            var entry = bases[j] + _code_word(codes, wide, i)
+            var m = size[entry]
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=out_at + at),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=text_at + start[entry]),
+                          count=m)
+            at += m
+
+    if tasks <= 1:
+        _write(0)
+    else:
+        host_parallelize(_write, tasks)
+    _ = len(base)  # read through the tasks' pointers above: alive past them
+    _ = len(counts_of)
+    _ = len(starts)
+    _ = len(sizes)
+    _ = len(text)
+    _ = len(task_bytes)
+    _ = len(offsets)
+    _ = len(out)
+    return out^
 
 
 def member_labels_decode_columns(labels: List[MemberLabels], codes: Int, dst: Int, dst_dtype: Int, rows: Int,

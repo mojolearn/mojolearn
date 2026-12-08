@@ -55,15 +55,17 @@
     },
     {
       "id": "sequential_trained", "kind": "sequential",
-      "about": "(c) a Sequential written as a recipe by the core (recipe(), its text digested), trained three epochs from it, predicted, saved as a checkpoint (the core writes the sidecar) and verified against its sidecar",
+      "about": "(c) a Sequential written as a recipe by the core (recipe(), its text digested), then trained three epochs, answered and saved FROM THE RECIPE by the core's runner (verify_recipe: built by its layer table, fitted on the recipe's data file, its fitted digest, every parameter's SHA-256 and predict_proba's SHA-256 as the core reports them, its own verdict, the checkpoint saved with its sidecar) and verified against its sidecar",
       "inputs": {"X": "X_train", "y": "y_cls", "X_test": "X_test"},
       "layers": [["linear", 16], ["relu"], ["linear", 3]],
       "compile": {"loss": "cross_entropy", "optimizer": "adam", "lr": 0.01},
       "fit": {"epochs": 3, "batch_size": 32, "seed": 0},
       "outputs": [
         {"name": "recipe", "kind": "digest"},
+        {"name": "digest", "kind": "digest"},
         {"name": "params", "kind": "digest"},
         {"name": "predict_proba", "kind": "digest"},
+        {"name": "recipe_verdict", "kind": "own_verdict"},
         {"name": "sidecar_output", "kind": "report"},
         {"name": "verify", "kind": "own_verdict"}
       ]

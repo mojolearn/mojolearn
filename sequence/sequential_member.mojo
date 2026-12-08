@@ -44,7 +44,8 @@ METHODS (op TRANSFORM with the query in `call.block` and MEMBER_FAMILY_QUERY):
       (values: seed; arrays: X, y, lengths, target_lengths).
   FIT (MEMBER_FIT_OPTIONS words, core/schema/nn_sequential.json fit): [0] epochs; [1] batch_size given; [2]
     batch_size; [3] shuffle given; [4] shuffle; [5] [6] seed (split32); [7] resume; [8] restore_best_weights; [9 ..
-    13] source (pack state_words: given, member word, C handle); [14] steps given; [15] steps. The fit's array block
+    13] source (pack state_words: given, member word, C handle); [14] steps given; [15] steps; [16] y's rank, the
+    adapter's (leftovers3; 0 none). The fit's array block
     (C54): [0] lengths, [1] target_lengths, [2] graph (the edge index), [3] graph_weight, [4 ..] validation_data
     (its items: X, y and, with lengths, the validation lengths).
   PREDICT / PREDICT_PROBA (MEMBER_FIT_OPTIONS words: [0] 1: dtype='float16'); arrays [0] lengths, [1] graph, [2]
@@ -79,6 +80,7 @@ loops; the training and the forward are the entry's own parallel kernels.
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy, bitcast
+from autograd.block_step_ops import OPS_ATTN_STEP, block_weight_sizes, block_offsets, block_guard  # leftovers3
 from std.math import isfinite
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED, CAST_KIND_BOOL
 from core.member_abi import (
@@ -109,6 +111,11 @@ from core.native_json_value import (
     JsonDoc, json_add_null, json_add_int, json_add_float, json_add_string, json_add_array, json_add_object, json_push,
     json_put,
 )
+# lane recipe-core: the recipe's Sequential form read back (`sequential_recipe_load`)
+from core.native_json_value import (
+    JSON_ARRAY, JSON_OBJECT, JSON_NUMBER, json_member, json_kind, json_count, json_item, json_string, json_number_int,
+)
+from core.member_schema_text import schema_parse_float
 from autograd.model import (
     FIT_STATE_WORDS, FS_VALID, FS_STEP, FS_OPT, FS_NPARAMS, FS_SEED_LO, FS_SEED_HI, OUT_AUTOCAST_F16, OUT_NEXT_TOKEN,
     STEP_PART_STEP, STEP_PART_GRADS, STEP_PART_APPLY, STEP_PART_EVAL, STEP_PART_SETTLE, STEP_PART_DROP, parse_model,
@@ -193,6 +200,7 @@ comptime _FW_RESTORE_BEST = 8
 comptime _FW_SOURCE = 9
 comptime _FW_STEPS_GIVEN = 14
 comptime _FW_STEPS = 15
+comptime _FW_Y_NDIM = 16  # leftovers3: y's rank as the adapter filled it (0: none given); read when packed
 comptime _FIT_WORDS = 16
 # ---- the fit's array block (module note)
 comptime _FA_LENGTHS = 0
@@ -234,6 +242,7 @@ comptime _Q_SLIDING_WINDOW = 121
 comptime _Q_TRAIN_STEP = 122
 comptime _Q_TRAIN_STEPS = 123
 comptime _Q_LOSS_AND_GRADS = 124
+comptime _Q_LOAD_REGISTRY = 125  # leftovers3: LanguageModel(parameters=) through C (`_load_registry`)
 # the NumPy dtype numbers of the checkpoint's classes_ descriptor (core/cast_in.mojo cast_in_kind's table)
 comptime _NPY_INT8 = 1
 comptime _NPY_UINT8 = 2
@@ -265,6 +274,9 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
     # the model: its description and its compile words (empty: not compiled)
     var desc: SeqDesc
     var compiled: List[Float64]
+    # leftovers3 (nn2a2): a LanguageModel form's nine config dimensions (batch, length, d_model, n_heads, n_kv,
+    # head_dim, intermediate, n_layers, vocab_size), read by load_registry's map; empty for every other model
+    var lm_dims: List[Int]
     # the parameter groups' per-tensor words (the fit's tail): a loaded checkpoint's, or a C compile's resolved against
     # the kept program once per program rebuild (empty: none)
     var groups: List[Float64]
@@ -339,6 +351,7 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
         self.fitted = False
         self.desc = SeqDesc()
         self.compiled = List[Float64]()
+        self.lm_dims = List[Int]()
         self.groups = List[Float64]()
         self.pg_layers = List[List[Int]]()
         self.pg_names = List[List[String]]()
@@ -411,7 +424,7 @@ struct SeqMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[SeqMemberStore, "MojolearnSequentialMemberStoreV1", 1]
+comptime _STORE = SharedSlot[SeqMemberStore, "MojolearnSequentialMemberStoreV2", 2]  # V2 (leftovers3): lm_dims
 comptime _SlotP = MutPointer[SeqMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -887,7 +900,10 @@ def _fit(slot: _SlotP, call: _CallP) raises:
             target = 2 if loss == SEQ_LOSS_BCE_WITH_LOGITS else 1
             classes = List[UInt8](length=n * yd.itemsize, fill=0)
         else:
-            y_1d = y.cols == 1  # DOUBT (RESULT): a C y does not say (n,) from (n, 1); a one-column target is (n,)
+            # leftovers3 (nn2a2 doubt): option word 16 is y's rank as the adapter filled it (fit's y_ndim); 0 (none
+            # given: a C caller) keeps the one-column rule
+            var y_ndim = Int(w[_FW_Y_NDIM]) if o[1] > _FW_Y_NDIM else 0
+            y_1d = (y_ndim == 1) if y_ndim > 0 else (y.cols == 1)
             if y.cols != n_out:
                 raise Error("ValueError: y has " + String(y.cols) + " outputs but the model has " + String(n_out))
     # the fit's buffers (the door's `_sequential_fit_buffers`, :373-399)
@@ -2017,8 +2033,18 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises:
         if seq_value_kind(call, 2) != SCHEMA_VALUE_DICT:
             raise Error("TypeError: names must be a dict of layer index to name")
         var v = seq_value_at(call, 2)
-        for j in range(len(v[].keys)):  # small-loop(the renamed layers)
-            renamed[Int(v[].numbers[j])] = v[].keys[j].copy()
+        if len(v[].texts) == len(v[].keys) and len(v[].keys) > 0 and v[].texts[0].byte_length() > 0:
+            # leftovers3 (nn2a2 doubt): Python's form {layer index: name}: the C DICT's keys are the indices' decimal
+            # texts and its values the names (ABI 13 text values)
+            for j in range(len(v[].keys)):  # small-loop(the renamed layers)
+                try:
+                    renamed[Int(atol(v[].keys[j]))] = v[].texts[j].copy()
+                except:
+                    raise Error("TypeError: names must be a dict of layer index to name")
+        else:
+            # the inverted form {name: layer index} (a C dict of numbers)
+            for j in range(len(v[].keys)):  # small-loop(the renamed layers)
+                renamed[Int(v[].numbers[j])] = v[].keys[j].copy()
     var strict = seq_value_truthy(call, 4) if not seq_value_none(call, 4) else True
     # the tensors the model reads, in layer order
     var requests = List[_Request]()
@@ -2123,6 +2149,129 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises:
     slot[].n_outputs = counts[1]
     slot[].sample = sample^
     slot[].ranked = ranked
+    slot[].n_iter = 0
+    slot[].curve = List[Float32]()
+    slot[].fit_state = List[Int64]()
+    slot[].imported = True
+    slot[].fitted = True
+    slot[].token = seq_resident_token()
+    slot[].scalars = [0.0, Float64(slot[].n_features), Float64(slot[].n_outputs), Float64(slot[].class_count), 0.0,
+                      -1.0]
+
+
+def _lm_piece(local: Int) -> Int:
+    """The transformer_block piece of registry tensor `local` of a block (norm1_w 0, w_q 1, w_k 2, w_v 3, w_o 4,
+    norm2_w 5, w_gate 6, w_up 7, w_down 8 -> pieces 0, 2, 3, 4, 5, 1, 6, 7, 8)."""
+    if local == 0:
+        return 0
+    if local == 5:
+        return 1
+    if local >= 1 and local <= 4:
+        return local + 1
+    return local
+
+
+def _load_registry(slot: _SlotP, call: _CallP) raises:
+    """LanguageModel(parameters=) through C (leftovers3, nn2a2 doubt; the door's `sequential_language_model_parameters`,
+    bindings/sequential_language_model_unpack.mojo :379-439, in its order and words): the registry's tensors
+    (LanguageModelTrainer.parameter_registry: embed, block{i}.norm1_w .. w_down, lm_head, each in (out, in) layout)
+    copied once into params_ through the registry map (the block's packed layout: autograd/block_step_ops.mojo), the
+    fields load_state_dict sets set. The C form is the call's array block: ONE array keyed "parameters" (the flat
+    registry vector) or one array per registry name (the dict). Once per model, before any fit."""
+    ref dims = slot[].lm_dims
+    if len(dims) != SEQ_LM_DIMS:
+        raise Error("TypeError: load_registry sets the parameters of a model LanguageModel made")
+    var length = dims[1]
+    var dm = dims[2]
+    var kd = dims[4] * dims[5]
+    var ff = dims[6]
+    var n = dims[7]
+    var v = dims[8]
+    var ints: List[Int] = [1, dm, dims[3], dims[4], dims[5], ff, length, 0]
+    var sizes = block_weight_sizes(OPS_ATTN_STEP, ints)
+    var at = block_offsets(sizes, block_guard(OPS_ATTN_STEP))
+    var region = at[len(at) - 1]
+    var block_shapes: List[List[Int]] = [[dm], [dm, dm], [kd, dm], [kd, dm], [dm, dm], [dm], [ff, dm], [ff, dm],
+                                         [dm, ff]]
+    var block_names: List[String] = ["norm1_w", "w_q", "w_k", "w_v", "w_o", "norm2_w", "w_gate", "w_up", "w_down"]
+    var offsets: List[Int] = [0]
+    var counts: List[Int] = [v * dm]
+    var shapes: List[List[Int]] = [[v, dm]]
+    var names: List[String] = ["embed"]
+    var total = v * dm
+    for layer in range(n):  # driver-loop: over the decoder layers (model structure)
+        var base = v * dm + layer * region
+        for local in range(9):  # small-loop(the nine tensors of one block)
+            var piece = _lm_piece(local)
+            var count = block_shapes[local][0] * (block_shapes[local][1] if len(block_shapes[local]) > 1 else 1)
+            if sizes[piece] != count:
+                raise Error("LanguageModel: block piece " + String(piece) + " holds " + String(sizes[piece])
+                            + " values, the registry's " + block_names[local] + " " + String(count))
+            offsets.append(base + at[piece])
+            counts.append(count)
+            shapes.append(block_shapes[local].copy())
+            names.append(String("block") + String(layer) + "." + block_names[local])
+            total += count
+    offsets.append(v * dm + n * region)
+    counts.append(v * dm)
+    shapes.append([v, dm])
+    names.append(String("lm_head"))
+    total += v * dm
+    var sample: List[Int] = [length]
+    _program(slot, 0, sample, True)
+    var n_params = slot[].prog_params
+    if n_params != 2 * v * dm + n * region:
+        raise Error("LanguageModel: the model holds " + String(n_params) + " parameters where the registry map lays "
+                    + String(2 * v * dm + n * region) + "; the transformer_block layout changed")
+    var params = List[Float32](length=n_params, fill=0.0)
+    var dst = Int(params.unsafe_ptr())
+    var tensors = len(names)
+    var flat = call[].array_count == 1 and seq_array_key(call, 0) == "parameters"
+    if flat:
+        var a = seq_array(call, 0)
+        var got = List[Int]()
+        seq_array_dims_into(a, got)
+        if len(got) != 1 or got[0] != total:
+            raise Error("parameters must be one flat vector of " + String(total)
+                        + " values (the registry's order) or a dict of the registry's tensors")
+        var values = List[Float32]()
+        seq_array_f32_into(a, values, "parameters")
+        var src = Int(values.unsafe_ptr())
+        var pos = 0
+        for j in range(tensors):  # driver-loop: over the registry tensors (model structure)
+            unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst + 4 * offsets[j]),
+                          src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src + 4 * pos),
+                          count=counts[j])
+            pos += counts[j]
+        _ = len(values)  # read through src above
+    else:
+        if call[].array_count != tensors:
+            raise Error("parameters must name exactly the " + String(tensors) + " registry tensors (embed, "
+                        + "block{i}.norm1_w .. block{i}.w_down, lm_head)")
+        for j in range(tensors):  # driver-loop: over the registry tensors (model structure)
+            var k = -1
+            for i in range(call[].array_count):  # small-loop(the given tensors' names, once per tensor)
+                if seq_array_key(call, i) == names[j]:
+                    k = i
+            if k < 0:
+                raise Error("parameters is missing " + names[j])
+            var a = seq_array(call, k)
+            var got = List[Int]()
+            seq_array_dims_into(a, got)
+            if got != shapes[j]:
+                raise Error("parameters[" + names[j] + "] has the wrong shape")
+            var values = List[Float32]()
+            seq_array_f32_into(a, values, names[j])
+            unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst + 4 * offsets[j]),
+                          src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr())),
+                          count=counts[j])
+            _ = len(values)  # read through the pointer above
+    slot[].params = params^
+    slot[].has_params = True
+    slot[].n_features = length
+    slot[].n_outputs = slot[].prog_outputs
+    slot[].sample = sample^
+    slot[].ranked = True
     slot[].n_iter = 0
     slot[].curve = List[Float32]()
     slot[].fit_state = List[Int64]()
@@ -2886,6 +3035,8 @@ def _admit(slot: _SlotP, call: _CallP) raises:
         _state_dict(slot, call)
     elif query == _Q_LOAD_STATE_DICT:
         _load_state_dict(slot, call)
+    elif query == _Q_LOAD_REGISTRY:
+        _load_registry(slot, call)  # leftovers3: LanguageModel(parameters=)
     elif query == _Q_TO:
         _to(call)
     elif query == _Q_SAVE_CHECKPOINT:
@@ -3027,6 +3178,7 @@ def _new(call: _CallP) raises:
         call[].state = _mint(seq_language_model(dims))
         var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
         slot[].compiled = compiled^
+        slot[].lm_dims = dims^  # leftovers3: load_registry's map (LanguageModel(parameters=))
         return
     if kind == SEQ_CHECKPOINT_FORM:
         # Sequential.from_checkpoint(path) / Sequential.load(path): the file read by the core's one reader
@@ -3189,3 +3341,96 @@ def sequential_recipe_into(state: Int, mut doc: JsonDoc, node: Int) raises:
     else:
         json_put(doc, node, "input_shape", json_add_null(doc))
     json_put(doc, node, "options", o)
+
+
+def _recipe_number(doc: JsonDoc, node: Int, what: String) raises -> Float64:
+    """A number of a recipe's Sequential form (its own token, read exactly)."""
+    if json_kind(doc, node) != JSON_NUMBER:
+        raise Error("ValueError: Refused: the recipe's Sequential " + what + " is not a number")
+    var parsed = schema_parse_float(doc.text[node])
+    if not parsed.ok:
+        raise Error("ValueError: Refused: the recipe's Sequential " + what + " is not a number")
+    return parsed.number
+
+
+def _recipe_option(doc: JsonDoc, o: Int, name: String) raises -> Float64:
+    var node = json_member(doc, o, name)
+    if node < 0:
+        raise Error("ValueError: Refused: the recipe's Sequential options have no '" + name + "'")
+    return _recipe_number(doc, node, "option '" + name + "'")
+
+
+def sequential_recipe_load(state: Int, doc: JsonDoc, spec: Int) raises:
+    """THE INVERSE OF `sequential_recipe_into` (lane recipe-core, 2026-12-07): a recipe's {"sequential":
+    {"description", "options"}} set on a Sequential made by name (its numeric_mode and input_shape given at its
+    construction), as the old runner set the model's layer table and compile options (bindings/mojolearn/
+    _verify_recipe.py `build_model`: fields `_layers` / `_options`, Sequential._mojolearn_device_twin's form): the layers
+    replace the model's, the 32 compile words are the options' (the train and loss words behind their marks when the
+    recipe carries them), the parameter groups none, the kept program rebuilt at its next use. Once per verify call; the
+    layers loop is over the model's structure."""
+    var slot = _SlotP(unsafe_from_address=_lookup(state, False))
+    var rows = json_member(doc, spec, "description")
+    var o = json_member(doc, spec, "options")
+    if json_kind(doc, rows) != JSON_ARRAY or json_kind(doc, o) != JSON_OBJECT:
+        raise Error("ValueError: Refused: a sequential model gives exactly one of 'layers' (the method calls) or "
+            + "'description' (the model's layer table)")
+    var layers = List[SeqLayer]()
+    for k in range(json_count(doc, rows)):  # driver-loop: over the layers (model structure, once per recipe)
+        var row = json_item(doc, rows, k)
+        if json_kind(doc, row) != JSON_ARRAY or json_count(doc, row) < 4:
+            raise Error("ValueError: Refused: the recipe's Sequential description row " + String(k)
+                + " is [code, a0, a1, f, [args]]")
+        var args = List[Int]()
+        if json_count(doc, row) > 4:
+            var given = json_item(doc, row, 4)
+            for j in range(json_count(doc, given)):  # small-loop(the six argument words)
+                args.append(json_number_int(doc, json_item(doc, given, j)))
+        layers.append(SeqLayer(json_number_int(doc, json_item(doc, row, 0)), json_number_int(doc, json_item(doc, row, 1)),
+                               json_number_int(doc, json_item(doc, row, 2)),
+                               _recipe_number(doc, json_item(doc, row, 3), "description"), args^))
+    var c = List[Float64](length=SEQ_COMPILE_WORDS, fill=0.0)
+    var loss = json_string(doc, json_member(doc, o, "loss"))
+    var code = -1
+    for k in range(64):  # small-loop(the loss names)
+        if _loss_name(k) == loss:
+            code = k
+            break
+    if code < 0:
+        raise Error("ValueError: Refused: the recipe's Sequential loss '" + loss + "' is not a loss of Sequential")
+    c[SEQ_C_LOSS] = Float64(code)
+    c[SEQ_C_EPS] = _recipe_option(doc, o, "eps")
+    c[SEQ_C_F1] = _recipe_option(doc, o, "f1")
+    c[SEQ_C_F2] = _recipe_option(doc, o, "f2")
+    c[SEQ_C_F7] = _recipe_option(doc, o, "f7")
+    c[SEQ_C_FLAGS] = _recipe_option(doc, o, "flags")
+    c[SEQ_C_GAMMA] = _recipe_option(doc, o, "gamma")
+    c[SEQ_C_SCALAR] = _recipe_option(doc, o, "huber_delta")
+    c[SEQ_C_LR] = _recipe_option(doc, o, "lr")
+    c[SEQ_C_NO_CHANGE] = _recipe_option(doc, o, "n_iter_no_change")
+    c[SEQ_C_OPT] = _recipe_option(doc, o, "opt")
+    c[SEQ_C_REDUCTION] = _recipe_option(doc, o, "reduction")
+    c[SEQ_C_SCHED] = _recipe_option(doc, o, "sched")
+    c[SEQ_C_STEP_SIZE] = _recipe_option(doc, o, "step_size")
+    c[SEQ_C_TOL] = _recipe_option(doc, o, "tol")
+    c[SEQ_C_WD] = _recipe_option(doc, o, "weight_decay")
+    var sa = json_member(doc, o, "sched_args")
+    for k in range(min(json_count(doc, sa), NN_SCHED_ARGS)):  # small-loop(8: the schedule's argument words)
+        c[SEQ_C_SCHED_ARGS + k] = _recipe_number(doc, json_item(doc, sa, k), "sched_args")
+    var tw = json_member(doc, o, "train_words")
+    if tw >= 0:
+        c[SEQ_C_TRAIN] = 1.0
+        for k in range(min(json_count(doc, tw), 3)):  # small-loop(3: the training words)
+            c[SEQ_C_TRAIN + 1 + k] = _recipe_number(doc, json_item(doc, tw, k), "train_words")
+    var lw = json_member(doc, o, "loss_words")
+    if lw >= 0:
+        c[SEQ_C_LOSS_WORDS] = 1.0
+        for k in range(min(json_count(doc, lw), NN_LOSS_WORDS - 1)):  # small-loop(3: the loss words)
+            c[SEQ_C_LOSS_WORDS + 1 + k] = _recipe_number(doc, json_item(doc, lw, k), "loss_words")
+    slot[].desc.layers = layers^
+    slot[].compiled = c^
+    slot[].groups = List[Float64]()
+    slot[].pg_layers = List[List[Int]]()
+    slot[].pg_names = List[List[String]]()
+    slot[].pg_no_decay = List[String]()
+    slot[].pg_words = List[Float64]()
+    _changed(slot)

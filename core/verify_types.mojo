@@ -139,6 +139,8 @@ comptime VERIFY_FILL_NN3_RAMP = 1
 #: VerifyCall.on: the lane's own state; k >= 0 make k (contract B7, the generator's spelling; lane wire-core2: was
 #: -2 - k, with k >= 0 a state an earlier call made, which B7 writes as a make's `on_make` instead).
 comptime VERIFY_ON_LANE = -1
+#: lane leftovers3: in a loopback peer's TEXT values (VerifyLane.peer), the port the lane's listening call bound
+comptime VERIFY_PORT_MARK = "{verify_port}"
 
 
 struct VerifyCall(Copyable, Movable):
@@ -161,13 +163,10 @@ struct VerifyCall(Copyable, Movable):
     # lane nn1b (W9 follow-up): >= 0: the call runs on the STATE call `on_call` made (a captured Program's run, a
     # loaded Program's save); -1: `on` says the target. A state product passed by `ref_calls` is an ESTIMATOR value.
     var on_call: Int
-    # genfix2 (leftovers2 W-LO6): k >= 1: the call runs on its make `on` right BEFORE make k is made (it writes a file
-    # make k reads: TrainedBpeVocabulary.write_ranks before lm_corpus.prepare), never digested; -1: in the lane's order
-    var before_make: Int
+    # (leftovers3: genfix2's `before_make` removed: the corpus lanes take VerifyLane.file_names; core/core_verify.mojo)
 
     def __init__(out self, var method: String):
         self.method = method^
-        self.before_make = -1
         self.on = VERIFY_ON_LANE
         self.keys = List[String]()
         self.values = List[SchemaValue]()
@@ -238,6 +237,23 @@ struct VerifyLane(Movable):
     # after its fit, saved by the core's own save body into the verify's scratch directory (core/verify_scratch.mojo)
     var saved_keys: List[String]
     var saved_makes: List[Int]
+    # lane leftovers3 (Worker's lane): THE LOOPBACK PEER. `peer` holds one make (none for every other lane): the state
+    # made in a SECOND host task once the lane's digested call (a Coordinator's run on the lane's state) listens, its
+    # TEXT values' VERIFY_PORT_MARK replaced by the port that run bound; its method `peer_method` (a Worker's run) is
+    # called and the state freed, while the digested call runs on the other task (core/core_verify.mojo
+    # `_run_with_peer`). The peer's construction may name the lane's makes (`refs`), never a state a call made.
+    var peer: List[VerifyMake]
+    var peer_method: String
+    # lane leftovers3 (lm1b W-V2's three file lanes: TokenizedCorpus, TokenBatches, lm_corpus.prepare): `file_names[i]`
+    # is written with `file_texts[i]` into the verify's scratch directory before the lane's makes (a corpus prepare
+    # reads; a "{verify_dir}/<name>" value names it) and removed after the lane; a tamper run writes the first file
+    # with its first byte + 1 (the lane's tamper). A FUNCTION lane's result-object field named in `state_fields` is a
+    # STATE handle (prepare's `corpus`): its digest is the RESULT of `after`, the multi-call form run on that state
+    # ("on" -1: the state; the call marked digest), never the handle number nor a member digest that walks paths.
+    var file_names: List[String]
+    var file_texts: List[String]
+    var state_fields: List[String]
+    var after: List[VerifyCall]
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -275,12 +291,19 @@ struct VerifyLane(Movable):
         self.skip_fields = List[String]()
         self.saved_keys = List[String]()
         self.saved_makes = List[Int]()
+        self.peer = List[VerifyMake]()
+        self.peer_method = String("")
+        self.file_names = List[String]()
+        self.file_texts = List[String]()
+        self.state_fields = List[String]()
+        self.after = List[VerifyCall]()
 
     def builds(self) -> Bool:
         """The lane makes other states first, or hands its state a grid, or runs several calls, or writes its shard
-        fixture (run serially: module note of core/core_verify.mojo, PARALLEL PLAN)."""
+        fixture, or runs a loopback peer (run serially: module note of core/core_verify.mojo, PARALLEL PLAN)."""
         return (len(self.makes) > 0 or len(self.refs) > 0 or len(self.grid) > 0 or len(self.calls) > 0
-                or self.fill_method.byte_length() > 0 or self.shards)
+                or self.fill_method.byte_length() > 0 or self.shards or len(self.peer) > 0
+                or len(self.file_names) > 0)
 
 
 struct VerifyFixture(Movable):

@@ -51,6 +51,13 @@ comptime SPARSE_CSC = 2
 comptime SPARSE_COO = 3
 comptime SPARSE_ONE_BASED = 1
 comptime SPARSE_CANONICAL = 2
+#: lane core-admission (NOT_IN_CORE row 34; the C API's MOJOLEARN_SPARSE_DENSIFY): the caller asks the core to make the
+#: matrix dense for a method that takes dense X only (R's single-cell functions densified a sparse assay themselves,
+#: r/mojolearn/R/single_cell.R `.sce_cells_by_genes`). With it the descriptor's last word (reserved, 0 otherwise) is the
+#: largest element count made dense (0: SPARSE_DENSIFY_LIMIT); core/member_host_sparse.mojo applies it.
+comptime SPARSE_DENSIFY = 4
+#: R's `mojolearn.densify_limit` default (5e7 elements)
+comptime SPARSE_DENSIFY_LIMIT = 50000000
 comptime SPARSE_DESC_WORDS = 12
 #: The member block (MEMBER_X_CSR: [indptr, indices, data, nnz] then the TruncatedSVD route's four words, which the
 #: decomposition member writes; the count-data kinds read the first four).
@@ -111,6 +118,7 @@ struct SparseDesc(Copyable, Movable):
     var pointers: Int
     var pointer_dtype: Int
     var flags: Int
+    var densify_limit: Int  # lane core-admission: SPARSE_DENSIFY's limit (word 11; SPARSE_DENSIFY_LIMIT when 0)
 
     def __init__(out self):
         self.layout = 0
@@ -124,6 +132,7 @@ struct SparseDesc(Copyable, Movable):
         self.pointers = 0
         self.pointer_dtype = MEMBER_I32
         self.flags = 0
+        self.densify_limit = SPARSE_DENSIFY_LIMIT
 
     def shift(self) -> Int:
         """1 for a one-based descriptor (Julia, Fortran), else 0."""
@@ -165,9 +174,14 @@ def sparse_desc_read(address: Int, rows: Int, cols: Int, est: String) raises -> 
     if d.layout != SPARSE_CSR and d.layout != SPARSE_CSC and d.layout != SPARSE_COO:
         raise Error("ValueError: mojolearn core C API: a sparse X's layout is MOJOLEARN_SPARSE_CSR 1, _CSC 2 or _COO 3 ("
             + String(d.layout) + " given)")
-    if (d.flags & ~(SPARSE_ONE_BASED | SPARSE_CANONICAL)) != 0 or Int(w[11]) != 0:
-        raise Error("ValueError: mojolearn core C API: a sparse X's flags are MOJOLEARN_SPARSE_ONE_BASED 1 and "
-            + "MOJOLEARN_SPARSE_CANONICAL 2, and its reserved word is 0")
+    var densify = (d.flags & SPARSE_DENSIFY) != 0
+    if (d.flags & ~(SPARSE_ONE_BASED | SPARSE_CANONICAL | SPARSE_DENSIFY)) != 0 or (Int(w[11]) != 0 and not densify) or (
+            Int(w[11]) < 0):
+        raise Error("ValueError: mojolearn core C API: a sparse X's flags are MOJOLEARN_SPARSE_ONE_BASED 1, "
+            + "MOJOLEARN_SPARSE_CANONICAL 2 and MOJOLEARN_SPARSE_DENSIFY 4, and its last word is 0 (with "
+            + "MOJOLEARN_SPARSE_DENSIFY: the densify limit, 0 the default)")
+    if densify and Int(w[11]) > 0:
+        d.densify_limit = Int(w[11])
     if d.rows != rows or d.cols != cols:
         raise Error("ValueError: mojolearn core C API: the sparse X descriptor is " + String(d.rows) + " x "
             + String(d.cols) + " but the call says " + String(rows) + " x " + String(cols))

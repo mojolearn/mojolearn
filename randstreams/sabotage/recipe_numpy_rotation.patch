@@ -1,0 +1,12 @@
+diff --git a/randstreams/numpy_pcg64.mojo b/randstreams/numpy_pcg64.mojo
+--- a/randstreams/numpy_pcg64.mojo
++++ b/randstreams/numpy_pcg64.mojo
+@@ -181,7 +181,7 @@
+         """pcg64_random_r: step, then XSL-RR of the new state."""
+         self._step()
+         var v = self.hi ^ self.lo
+-        var rot = self.hi >> 58
++        var rot = self.hi >> 57  # SABOTAGE faults-recipe-numpy-rotation (lane recipe-core, 2026-12-07): the top 7 bits rotate (host; every recipe's data)
+         return (v >> rot) | (v << ((UInt64(64) - rot) & UInt64(63)))
+
+     def next32(mut self) -> UInt32:

@@ -8,7 +8,8 @@ Its form is tools/ops/xlang_identity.py's, whose box probe, library probe and co
     python3 tools/ops/custom_model_evidence.py run --device cpu|metal|sm_80|sm_89|gfx942 --out <dir> [--peer <dir>]
         runs every case of tests/custom_models/cases.json against the column's core library (MOJOLEARN_LIB_DIR,
         default build/capi; lib<mojolearn_core | mojolearn_core_<device>_identical>) through the Python-over-C adapter
-        (python_capi/mojolearn_capi), one process per case (tests/custom_models/run_cases.py), and writes
+        (python_capi/mojolearn_capi), one process per case (tests/custom_models/run_cases.py; case (c)'s Sequential is
+        trained from its recipe by the core's runner, verify_recipe, which also saves it: lane recipe-core), and writes
         <dir>/rows.jsonl (one row per case and output: the core's digest, or the core's verdict) and <dir>/box.json
         (the commit, the library's file, SHA-256, ABI version and schema hash, the committed models' SHA-256, the host,
         OS, CPU, GPU and driver). The models the cases save, with the sidecars the core wrote beside them, stay in

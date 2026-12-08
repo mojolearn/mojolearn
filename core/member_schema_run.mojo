@@ -446,6 +446,12 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
         var row = a.index // view.cols
         return _converted(a, SchemaAttributeRead(1, count, view.dtype, first + (row * view.stride + col) * element,
                                                  count))
+    if a.has_none_sentinel and view.rows * view.cols <= 0:
+        # lane core-labels-out (NOT_IN_CORE row 9): an EMPTY sentinel attribute is Python's None (OneHotEncoder.
+        # drop_idx_ with drop=None), answered as SCHEMA_ATTR_NONE answers it; one Bool for every other read
+        var empty_read = SchemaAttributeRead(0, 0, a.dtype, 0, 0)
+        empty_read.none = True
+        return empty_read^
     return _converted(a, SchemaAttributeRead(view.rows, view.cols, view.dtype, first, view.stride))
 
 
@@ -542,6 +548,13 @@ def schema_attribute_items(plan: MemberPlan, record: MemberSchemaRecord, state: 
     # blocks) or a fixed `list_count`; a single state attribute has neither (step 1, count 0). Was: -1, so
     # mojolearn_estimator_result made ONE state from the first item's blocks (cause 0 of fitters_ only)
     var state_list = a.source == SCHEMA_ATTR_STATE and (a.list_count > 0 or a.list_step > 1)
+    if a.has_none_sentinel:
+        # lane core-labels-out (NOT_IN_CORE row 9): a sentinel attribute HOLDING its sentinel is an OPTIONAL list, one
+        # item per entry (the sentinel's items read as None); one holding none is no list (-1: read it whole)
+        var read = schema_attribute_read(plan, record, state, e, which)
+        if read.none or schema_sentinel_count(read, a.none_sentinel) == 0:
+            return -1
+        return read.rows * read.cols
     if a.source != SCHEMA_ATTR_LIST and not state_list:
         if (a.source == SCHEMA_ATTR_LABELS and record.name == e.name and len(record.labels) > 0
                 and record.labels[0].is_text()):
@@ -576,6 +589,16 @@ def schema_attribute_item(plan: MemberPlan, record: MemberSchemaRecord, state: I
     ref a = e.attributes[which]
     if a.source == SCHEMA_ATTR_LABELS:
         return _text_read(record.labels[0].text_item(item))  # one TEXT class, NUL-ended (lane P3-W1B)
+    if a.has_none_sentinel:
+        # lane core-labels-out (NOT_IN_CORE row 9): entry `item` of an OPTIONAL integer list: Python's None (rows 0,
+        # cols 0: MOJOLEARN_DTYPE_NONE) where it holds the sentinel, else the integer (one int64 word)
+        var whole = schema_attribute_read(plan, record, state, e, which)
+        var value = Int(_element_any(whole, item // whole.cols, item % whole.cols))
+        if value == a.none_sentinel:
+            var absent = SchemaAttributeRead(0, 0, a.dtype, 0, 0)
+            absent.none = True
+            return absent^
+        return SchemaAttributeRead(value)
     if a.source == SCHEMA_ATTR_STATE:
         # (lane lack-a3) a list of states is counted here, its items are NEW states (as `schema_attribute_read` says)
         raise Error("TypeError: mojolearn core C API: " + e.name + "." + a.name + " is a list of estimators: read it "
@@ -611,6 +634,29 @@ def _element(view: SchemaAttributeRead, i: Int, j: Int) -> Float64:
     if view.dtype == MEMBER_I32:
         return Float64(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[]))
     return Float64(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[]))
+
+
+def _element_any(read: SchemaAttributeRead, i: Int, j: Int) -> Float64:
+    """Element (i, j) of any read: a held value, the read's own words (row stride `cols`), or a view of the state."""
+    if read.held:
+        return Float64(Int(read.value))
+    if len(read.owned) > 0:
+        var at = Int(read.owned.unsafe_ptr()) + (i * read.cols + j) * read.element_bytes()
+        if read.dtype == MEMBER_F64:
+            return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[]
+        return Float64(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[]))
+    return _element(read, i, j)
+
+
+def schema_sentinel_count(read: SchemaAttributeRead, sentinel: Int) -> Int:
+    """How many entries of an integer attribute read equal `sentinel` (lane core-labels-out, NOT_IN_CORE row 9: the
+    entries an adapter answered as None). One pass over the attribute (a handful of columns), once per read."""
+    var found = 0
+    for i in range(read.rows):  # small-loop(the rows of one fitted attribute, once per read)
+        for j in range(read.cols):  # small-loop(the columns of one row)
+            if Int(_element_any(read, i, j)) == sentinel:
+                found += 1
+    return found
 
 
 def _converted(a: SchemaAttribute, var view: SchemaAttributeRead) -> SchemaAttributeRead:

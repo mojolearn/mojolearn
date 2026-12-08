@@ -75,13 +75,14 @@ from core.shared_slot import shared_slot_lock, shared_slot_unlock, SharedSlot
 #: any field change. V2 added the layout word and the root branch's use of
 #: the lock word. V3 (lane s2, 2026-11-09): `device_lock` holds two words,
 #: the lock and the root context's published flag (lock-free reads after the
-#: first creation); every slot name moved to V3 with it. V4 (leftovers2,
-#: 2026-12-07): `device_lock` also holds one published word per device below
-#: _FAST_DEVICES and `device_contexts` is reserved once (lock-free reads of a
-#: plan root's context). The size of the struct did not move, so the version
-#: alone changes: a process mixing a V3 and a V4 module stops with "mixed
-#: binary versions" (core/shared_slot.mojo) instead of reading two words.
-comptime _NEURAL_CONTEXT_LAYOUT = 4
+#: first creation); every slot name moved to V3 with it. Still 3
+#: (leftovers3, 2026-12-07): the per-device published words (_DEVICE_AT) are an
+#: EXTENSION a layout-3 reader never sees: no field changed, words 0 and 1 mean
+#: what they meant, and a reader takes the lock-free arm only on a slot whose
+#: creator made the words and reserved the list (`_fast_words`), so a process
+#: mixing a module built before this note with one built after shares the slot
+#: safely (the older creator: every reader takes the locked scan, as before).
+comptime _NEURAL_CONTEXT_LAYOUT = 3
 
 #: `device_lock` word 1: 0 until the root context is stored, then 1 for the
 #: process (the context is never replaced, so a reader that sees 1 with an
@@ -101,6 +102,14 @@ comptime _FAST_DEVICES = 64
 comptime _CONTEXT_CAPACITY = 64
 
 
+@always_inline
+def _fast_words(slot_lock_len: Int, contexts_capacity: Int) -> Bool:
+    """The slot's creator made the per-device published words and reserved the
+    context list (a creator built before them made two words and no
+    reservation: then no word is read past word 1 and nothing is published)."""
+    return slot_lock_len >= _DEVICE_AT + _FAST_DEVICES and contexts_capacity >= _CONTEXT_CAPACITY
+
+
 struct _NeuralContext(Defaultable, Movable):
     var ctx: Optional[DeviceContext]
     var device_ids: List[Int]
@@ -108,7 +117,9 @@ struct _NeuralContext(Defaultable, Movable):
     # word 0 guards the root context's creation and the per-device lists: two
     # threads entering GPU-released entries of any module naming the slot, or
     # running drivers with different roots, may open a context at the same
-    # time; word 1 is the root context's published flag (_ROOT_PUBLISHED)
+    # time; word 1 is the root context's published flag (_ROOT_PUBLISHED);
+    # words _DEVICE_AT.. are the per-device published words when the creator
+    # made them (_fast_words)
     var device_lock: List[Int64]
 
     def __init__(out self):
@@ -142,8 +153,10 @@ def process_ctx[name: StaticString](dplan: DevicePlan) raises -> DeviceContext:
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].device_lock.unsafe_ptr())
     var root = dplan.root
     if root > 0:
-        # a published device context: one acquire load, no lock (_DEVICE_AT note)
-        if root < _FAST_DEVICES:
+        # a published device context: one acquire load, no lock (_DEVICE_AT note); two length compares say
+        # the creator made the words (_fast_words: a slot made by an older module has none)
+        var fast = root < _FAST_DEVICES and _fast_words(len(slot[].device_lock), slot[].device_contexts.capacity)
+        if fast:
             var at = Atomic.load[ordering=Ordering.ACQUIRE](lock + _DEVICE_AT + root)
             if at > 0:
                 return (slot[].device_contexts.unsafe_ptr() + Int(at - 1))[].copy()
@@ -160,7 +173,7 @@ def process_ctx[name: StaticString](dplan: DevicePlan) raises -> DeviceContext:
                 # devices a context is opened per call (never reached on a real host)
                 slot[].device_contexts.append(ctx.copy())
                 slot[].device_ids.append(root)
-                if root < _FAST_DEVICES:
+                if fast:
                     Atomic.store[ordering=Ordering.RELEASE](lock + _DEVICE_AT + root,
                                                             Int64(len(slot[].device_contexts)))
             shared_slot_unlock(lock)

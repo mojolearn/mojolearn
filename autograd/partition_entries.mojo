@@ -53,8 +53,9 @@ def partition_open_native[E: Exec & Movable & Deinitable, KIND: Int](
     tensor_shards: Int, microbatches: Int, optimizer: Int,
     parameters: List[Int], seed_int: Int, var executors: List[E],
 ) raises -> Int:
-    if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        raise Error("partitioned programs require identical mode")
+    # fast-refusals2 (2026-12-07): the refusal outside IDENTICAL is gone. The
+    # stages run this library's own executors (`E`); a `fast` library has them,
+    # so it partitions too (its checkpoints carry `_PARTITION_NAME`'s fast name).
     var s = ops_session[E, KIND](sid)
     var p = s[].program(pid)
     var o = s[].optimizer_settings(optimizer)

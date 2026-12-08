@@ -62,8 +62,9 @@ def optimizer_extra_gpu(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             residual_dropout_addresses[False](a[0], a[1], a[2], a[2], args.n)
             if args.n != 0:
                 var yp = f32_ptr(a[2])
-                # the residual-dropout layer's context is the identical one (it is an identical-mode layer)
-                var ctx = neural_ctx["MojolearnNeuralTrainingContextIdenticalV3"]()
+                # the training binding's context of this library's mode (the identical one in an identical library,
+                # as before; fast-refusals2: the layer runs in `fast` too)
+                var ctx = neural_ctx[_EXTRA_CTX]()
                 value = residual_dropout_device[False](ctx, yp, yp, f32_ptr(a[0]), f32_ptr(a[1]), args.n, args.offset,
                                                        args.p, args.seed_lo, args.seed_hi, args.stream)
         elif operation == OPT_NATIVE_RESIDUAL_DROPOUT_BACKWARD:
@@ -71,7 +72,7 @@ def optimizer_extra_gpu(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             residual_dropout_addresses[True](a[0], a[0], a[1], a[2], args.n)
             if args.n != 0:
                 var yp = f32_ptr(a[0])
-                var ctx = neural_ctx["MojolearnNeuralTrainingContextIdenticalV3"]()
+                var ctx = neural_ctx[_EXTRA_CTX]()
                 value = residual_dropout_device[True](ctx, f32_ptr(a[1]), f32_ptr(a[2]), yp, yp, args.n, args.offset,
                                                       args.p, args.seed_lo, args.seed_hi, args.stream)
         elif operation == OPT_NATIVE_RESIDUAL_DROPOUT_DEV or operation == OPT_NATIVE_RESIDUAL_DROPOUT_BACKWARD_DEV:
