@@ -123,8 +123,12 @@ def boost_dart_cap_check(n_iters: Int, classes: Int, node_cap: Int) raises:
 
 
 def _sub_seed(seed: Int, k: Int) -> Int:
-    """`_trees_sub_seed`: the k-th member's random_state."""
-    return (seed * 1000003 + 7919 * (k + 1)) % 2147483647
+    """`_trees_sub_seed`: the k-th member's random_state, (seed * 1000003 + 7919 (k + 1)) mod (2^31 - 1) exactly as
+    Python's big integers compute it. Lane seeds: reduced first, so no product passes 2^63 (seed * 1000003 wrapped
+    Int64 for a seed above ~9.2e12 and gave other member seeds; the same words for every smaller seed)."""
+    comptime P = 2147483647
+    var s = seed % P  # Python's floor mod: in [0, P)
+    return (s * 1000003 % P + (7919 * (k + 1)) % P) % P
 
 
 def _dart_thr(v: Float64) -> Int:
