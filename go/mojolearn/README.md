@@ -109,5 +109,5 @@ thread until its text is read.
 
 ## Module path
 
-`mojolearn.org/go/mojolearn` (in `go.mod`) is a placeholder under the project's domain; it is confirmed before the
-package is published.
+`mojolearn.org/go/mojolearn` (in `go.mod`). Use it from this repository with a `replace` directive pointing at
+`go/mojolearn`.

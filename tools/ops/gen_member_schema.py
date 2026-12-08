@@ -1507,9 +1507,13 @@ def check_param(e, p, j, where, ctx):
     if "spellings" in p:
         if not isinstance(p["spellings"], dict) or not all(_is_num(v) for v in p["spellings"].values()):
             problem(where, "spellings is {text: code}")
+    # lane wire6 (fast-kernels2 W1): a fast-only spelling may also OPEN a spelling the identical library refuses
+    # (haversine: "refused" keeps the identical library's words, a fast library's fast_spellings loop runs first)
     if "fast_spellings" in p and (t != "enum" or not isinstance(p["fast_spellings"], dict)
-                                  or not set(p["fast_spellings"]) <= set(p.get("spellings", {}))):
-        problem(where, "fast_spellings re-code spellings of an enum (their meaning in a fast run)")
+                                  or not set(p["fast_spellings"]) <= (set(p.get("spellings", {}))
+                                                                      | set(p.get("refused", {})))):
+        problem(where, "fast_spellings re-code spellings of an enum, or open a refused spelling in a fast "
+                       "library (their meaning in a fast run)")
     for key in ("refused", "c_refused"):
         if key in p:
             if not isinstance(p[key], dict):
@@ -1972,6 +1976,11 @@ def check_wave1_refs(estimators):
                         problem("%s param %s" % (where, p.get("name")),
                                 "delivered_by names a method of %s or of the class it constructs (%s) taking a named "
                                 "array block" % (e.get("name"), e["constructs"]))
+                    elif isinstance(p, dict) and "delivered_by" in p and p["delivered_by"] not in own:
+                        # lane wire6 (genfix3 G3-5): the method's index among the CONSTRUCTED class's methods (the made
+                        # state's record is that class's), emitted as SchemaParam.delivered_by (`mojo_param`)
+                        p["_delivered_made_index"] = [m.get("name") for m in target.get("methods", [])
+                                                      if isinstance(m, dict)].index(p["delivered_by"])
         elif "constructor" in e:
             problem(where, "constructor goes with constructs (C56)")
         if "model_file" in e and not (isinstance(e["model_file"], str) and e["model_file"]):
@@ -4404,6 +4413,16 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
         lines.append("    %s.takes_bytes = True" % v)
     if t in ("named_arrays", "held_arrays"):
         lines.append("    %s.delivered_by = %d" % (v, [m["name"] for m in e["methods"]].index(p["delivered_by"])))
+    elif "delivered_by" in p:
+        # lane wire6 (genfix3 G3-5): a dict param delivered by a method (LanguageModel.parameters -> the constructed
+        # Sequential's load_registry; SmallByteLanguageModelTrainer.parameters -> its own load_parameters) is a step of
+        # the one-call construction too (core/member_construct_steps.mojo): its method's index, among the estimator's
+        # own methods, else the constructed class's (`_delivered_made_index`, set by the C56 check)
+        own_names = [m["name"] for m in e["methods"]]
+        if p["delivered_by"] in own_names:
+            lines.append("    %s.delivered_by = %d" % (v, own_names.index(p["delivered_by"])))
+        elif "_delivered_made_index" in p:
+            lines.append("    %s.delivered_by = %d" % (v, p["_delivered_made_index"]))
     # C6 lists
     if "length_rule" in p:
         lines.append("    %s.length_rule = 1" % v)

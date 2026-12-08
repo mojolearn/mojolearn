@@ -1,9 +1,12 @@
-# capi: the core as a plain C library
+# Mojolearn for C
 
-`capi/` is the thin layer that lets a language other than Python (R first) use the mojolearn core with
-nothing from the Python adapter (`bindings/`) and no Python in the process. It is core-side: it may
-import core modules; core never imports `capi/`; `capi/` never imports `bindings/` or Python
-(`tools/ops/check_python_only_in_adapter.py --adapter-imports` enforces all three).
+`libmojolearn_core` is Mojolearn's core library: every estimator and function, written in Mojo, behind the plain C
+interface of `mojolearn_core.h`. A C program links it (or `dlopen`s it) and makes, fits and calls any estimator by
+name; the C++, R, Rust, Go, Julia, Mojo, MATLAB and Python-over-C packages are generated over the same library. In
+`identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+
+`capi/` is core-side: it may import core modules; core never imports `capi/`; `capi/` never imports `bindings/` or
+Python (`tools/ops/check_python_only_in_adapter.py --adapter-imports` enforces all three).
 
 | file | what |
 |---|---|
@@ -126,7 +129,7 @@ mojolearn_member_call(family, rf, MOJOLEARN_OP_PREDICT, q, m, d, MOJOLEARN_DTYPE
 - **Errors per thread, not per handle.** A refusal at `mojolearn_member_new` has no handle to hang the
   text on, and C callers know the errno / dlerror pattern. The text is kept in a small process-wide table
   keyed by `pthread_self` (`capi/capi_error.mojo`); the success path never touches it.
-- **The handle is the core's state-table word (lane PASS2-WIRE).** The route of a state depends on its
+- **The handle is the core's state-table word.** The route of a state depends on its
   estimator's kind (Density, XCluster, XNeighbors, Decomposition, XDecomp), so it is resolved ONCE, when the
   state is made, and kept with the state in `core/member_state_table.mojo`; every later call reads it back
   with no lock, no scan and no route resolution. The handle stays an opaque integer: the table refuses a
@@ -164,7 +167,7 @@ mojolearn_member_call(family, rf, MOJOLEARN_OP_PREDICT, q, m, d, MOJOLEARN_DTYPE
   name; an unknown one is refused in Python's words. RandomForest's `feature_importances=True` serves
   `feature_importances_` on every adapter.
 
-## ADDING A LANGUAGE (lane ADAPTER-GEN)
+## Adding a language
 
 A language adapter is TWO things, and adding one changes nothing in the core, the header or any other adapter. THE
 LANGUAGE ADAPTERS (C_LIBRARY_PASS3_SPEC.md 7.3; each one runtime, one template, one conformance runner):
@@ -178,10 +181,9 @@ LANGUAGE ADAPTERS (C_LIBRARY_PASS3_SPEC.md 7.3; each one runtime, one template, 
 | Go | `go/mojolearn` (cgo, finalizers, `error`) | `tools/ops/adapter_templates/go_template.py` | `go test` |
 | Julia | `julia/Mojolearn.jl` (`ccall`, finalizers, column-major as it is) | `tools/ops/adapter_templates/julia_template.py` | `Pkg.test` |
 | MATLAB / Octave | `matlab/mojolearn/+mojolearn/Model.m`, `matlab/mojolearn/private/mojolearn_mex.c` (one C MEX gateway, handle objects, column-major as it is) | `tools/ops/adapter_templates/matlab_template.py` | `matlab/mojolearn/tests/run_tests.m` |
-| Python | last (spec 7.4): the generated glue calls this library through `ctypes` | (wave 4) | (wave 4) |
+| Python | `python_capi/mojolearn_capi/_runtime.py` (`ctypes`, no other dependency) | `tools/ops/adapter_templates/python_template.py` | `python_capi/tests` |
 
-(The C++, Rust, Go and Julia trees live on their adapter branches until wave 3 merges; their exact paths are those
-lanes'.) Every adapter follows the header's THREADS and NULL RULES paragraphs and the LABELS RULE
+Every adapter follows the header's THREADS and NULL RULES paragraphs and the LABELS RULE
 (`MOJOLEARN_CLASSES_LABELS`). The two pieces:
 
 1. **A small hand-written RUNTIME**, generic over estimators: it never names an estimator, a parameter, a default,
@@ -228,7 +230,7 @@ on the shared fixture (y = the fixture's class codes when the fit's inputs carry
 carry Y). The C smoke (`capi/tests/capi_smoke.c` `conformance_case`, from `capi/tests/conformance.h`) and the R
 tests (`r/mojolearn/tests/testthat/test-conformance.R`) are the two runners.
 
-## ADDING AN ESTIMATOR (lane ADAPTER-GEN)
+## Adding an estimator
 
 One schema entry, zero C symbols, zero adapter code:
 
@@ -244,8 +246,7 @@ One schema entry, zero C symbols, zero adapter code:
    the Python door from the published entries and by `core/member_route_resolve.mojo` from the compiled-in tables:
    one branch per column, the host image's entries and the GPU image's), its `"devices"` / `"modes"` in the schema
    file (and `MEMBER_ROUTE_FAMILIES`), and its admission rows (`core/member_host_surface.mojo`), and its Python doors
-   switched to the schema and the row in the same pass (the family brief:
-   `~/mojolearn-evidence/briefs-20261205/capi-family-brief-v2.md`). A GPU image whose forest / kernel entry lives in
+   switched to the schema and the row in the same pass. A GPU image whose forest / kernel entry lives in
    its binding is moved Python-free into core first (the RandomForest GPU image: ensemble/mojolearn_rf_gpu_run.mojo).
 
 A parameter whose values the schema's value kinds (int, float, bool, str, None, a tuple of numbers) cannot carry is
@@ -423,7 +424,7 @@ handle is a word of the C library's own state table (`MojolearnMemberStateTableV
 Python image never sees it; two C libraries in one process share that table and a state keeps the plan of
 the library that made it. Built from different sources with a changed slot layout,
 the first touch of that slot stops the process (`mojolearn: mixed binary versions (<name>)`). The
-library's own slot (`MojolearnCapiLastErrorV1`) is named by no image. Not verified by a run.
+library's own slot (`MojolearnCapiLastErrorV1`) is named by no image.
 
 ## Citing
 

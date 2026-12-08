@@ -529,6 +529,9 @@ struct CoxTvPlan(Movable):
         r.out_cumulative = Int(self.cumulative.unsafe_ptr())
         r.out_survival = Int(self.survival.unsafe_ptr())
         r.out_scalars = Int(self.scalars.unsafe_ptr())
+        # lane design-choices (decision 2): the device fit also writes the start-stop concordance (COX_OUT_TV_CINDEX)
+        # from the table it uploaded; the host column computes it after the fit (biomed `_tv_fit`)
+        r.tv_concordance = True
         # the request reads the table's buffers by address: the plan owns the table (moved in last, so its Lists
         # keep the addresses written above; a List's storage does not move with its owner)
         self.words = r.write()

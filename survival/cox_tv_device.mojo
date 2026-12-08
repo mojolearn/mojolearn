@@ -145,7 +145,9 @@ def _up_i32(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.
 
 
 def cox_tv_concordance_device(table: CoxTvTable, mean: List[Float64], params: List[Float64]) raises -> Float64:
-    """survival/cox_tv.mojo `cox_tv_concordance_host` on the device: the same bodies, the same integer counts."""
+    """survival/cox_tv.mojo `cox_tv_concordance_host` on the device: the same bodies, the same integer counts. The
+    function entry's form (concordance_index_time_varying: a table of its own, uploaded here); a fit computes it on
+    the buffers its device fit already holds (`cox_tv_concordance_on`, lane design-choices decision 2)."""
     var ctx = process_ctx[_TV_DEVCTX_SLOT]()
     var n = table.n
     var p = table.p
@@ -154,6 +156,21 @@ def cox_tv_concordance_device(table: CoxTvTable, mean: List[Float64], params: Li
     var stop = _up_u64(ctx, Int(table.stop.unsafe_ptr()), n)
     var event = _up_u64(ctx, Int(table.event.unsafe_ptr()), n)
     var strata = _up_i32(ctx, Int(table.strata.unsafe_ptr()), n if table.has_strata else 1)
+    var c = cox_tv_concordance_on(ctx, x, start, stop, event, strata, table.has_strata, n, p, mean, params)
+    _ = x^
+    _ = start^
+    _ = stop^
+    _ = event^
+    _ = strata^
+    return c
+
+
+def cox_tv_concordance_on(ctx: DeviceContext, mut x: DeviceBuffer[DType.uint64], mut start: DeviceBuffer[DType.uint64],
+                          mut stop: DeviceBuffer[DType.uint64], mut event: DeviceBuffer[DType.uint64],
+                          mut strata: DeviceBuffer[DType.int32], has_strata: Bool, n: Int, p: Int,
+                          mean: List[Float64], params: List[Float64]) raises -> Float64:
+    """The start-stop concordance on a table already on the device (read only), on `ctx`'s stream: only the fitted
+    mean and params (p words each) go up, two count words come down."""
     var mdev = _up_u64(ctx, Int(mean.unsafe_ptr()), p)
     var pdev = _up_u64(ctx, Int(params.unsafe_ptr()), p)
     var eta = ctx.enqueue_create_buffer[DType.uint64](max(n, 1))
@@ -162,7 +179,7 @@ def cox_tv_concordance_device(table: CoxTvTable, mean: List[Float64], params: Li
         grid_dim=(_grid(n), 1, 1), block_dim=(TV_TPB, 1, 1),
     )
     var counts = ctx.enqueue_create_buffer[DType.int64](max(2 * n, 2))
-    var has = Int32(1) if table.has_strata else Int32(0)
+    var has = Int32(1) if has_strata else Int32(0)
     ctx.enqueue_function[k_tv_concordance](
         start.unsafe_ptr(), stop.unsafe_ptr(), event.unsafe_ptr(), eta.unsafe_ptr(), strata.unsafe_ptr(), has,
         Int32(n), counts.unsafe_ptr(), grid_dim=(_grid(n), 1, 1), block_dim=(TV_TPB, 1, 1),
@@ -184,11 +201,8 @@ def cox_tv_concordance_device(table: CoxTvTable, mean: List[Float64], params: Li
                      src_buf=view)
     ctx.synchronize()
     _ = view^
-    _ = x^
-    _ = start^
-    _ = stop^
-    _ = event^
-    _ = strata^
+    _ = len(mean)  # read by the queued uploads, drained by the wait above
+    _ = len(params)
     _ = mdev^
     _ = pdev^
     _ = eta^

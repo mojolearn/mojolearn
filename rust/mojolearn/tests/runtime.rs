@@ -239,8 +239,8 @@ fn text_labels_fit_predict_score_and_save_restore() -> TestResult {
         other => panic!("predict gave {other:?}"),
     };
     assert_eq!(p.len(), 12);
+    // ABI 14 (lane adapters2): the core answers the LABELS themselves (no class indices to map)
     assert!(p.iter().all(|l| l == "dog" || l == "élan"));
-    assert!(p.indices().iter().all(|&i| i == 0 || i == 1));
     // two groups ten apart: the forest separates them, so its score on its own labels is a fraction it computes
     let s = rf.score(view, &y)?;
     assert!((0.0..=1.0).contains(&s), "{s}");

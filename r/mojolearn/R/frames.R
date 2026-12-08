@@ -1,46 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 # TABLES IN, TABLES' NAMES KEPT (hand-written runtime, R's idiom only; lane R-FRAMES). A model fitted from a table
-# with column names remembers them (scikit-learn's feature_names_in_; kept in the R model, the core's schema carries
-# no feature names); a later call with a named table is matched to them BY NAME. Glue: no arithmetic on data, no
-# loop over rows; per call one integer match over the columns, and a column copy only when the order differs.
+# with column names remembers them (scikit-learn's feature_names_in_): ABI 14 (row 32; lane adapters2) the CORE keeps
+# them (the reserved TEXTS keyword "feature_names_in") and matches a later call's named table BY NAME, in R's rule and
+# words. Glue: no arithmetic on data, no loop over rows, no match here.
 
-# The names a fit remembers: the columns' names of X when every one is present, non-empty and distinct (else the
-# model is taken by position, as an unnamed matrix always is). Called once per fit.
-.ml_feature_names <- function(X) {
-  nm <- colnames(X)
-  if (is.null(nm) || anyNA(nm) || !all(nzchar(nm)) || anyDuplicated(nm) > 0L) return(NULL)
-  nm
-}
+# The names a fit hands the core: X's column names as they are (the core decides which name sets it keeps).
+.ml_feature_names <- function(X) colnames(X)
 
 # The methods whose X is NOT in the fit's feature space (inverse_transform reads the transformed columns; Cholesky's
 # solve the right-hand sides): their columns are never matched by name.
 .ml_positional_methods <- c("inverse_transform", "solve")
 
-# X of a call on a fitted model, in the order of the names the fit remembered. By position (unchanged, no copy)
-# when the model or X has no names, or the method's X is not in feature space; unchanged (no copy) when the names
-# are already in the fitted order; reordered (one column copy) when they are the same set in another order; refused
-# naming every missing and every unseen column otherwise. Called once per predict / transform / score / ... call.
-.ml_by_name <- function(model, method, X) {
-  fitted <- model$feature_names
-  given <- colnames(X)
-  if (is.null(fitted) || is.null(given) || method %in% .ml_positional_methods) return(X)
-  if (identical(given, fitted)) return(X)
-  dup <- unique(given[duplicated(given)])
-  if (length(dup) > 0L) {
-    stop(sprintf("newdata names the column%s %s more than once", if (length(dup) == 1L) "" else "s",
-                 paste(sprintf("'%s'", dup), collapse = ", ")), call. = FALSE)
-  }
-  idx <- match(fitted, given)
-  missing <- fitted[is.na(idx)]
-  unseen <- given[!(given %in% fitted)]
-  if (length(missing) > 0L || length(unseen) > 0L) {
-    parts <- c(if (length(missing) > 0L) sprintf("missing: %s", paste(sprintf("'%s'", missing), collapse = ", ")),
-               if (length(unseen) > 0L) sprintf("not seen at fit: %s", paste(sprintf("'%s'", unseen), collapse = ", ")))
-    stop(sprintf("newdata's columns do not match the names this %s was fitted with (%s)",
-                 model$estimator, paste(parts, collapse = "; ")), call. = FALSE)
-  }
-  X[, idx, drop = FALSE]
-}
+# (lane adapters2, ABI 14 row 32: the match of a later call's columns BY NAME, its reorder and its refusal naming the
+# missing and unseen columns are the core's: X's names travel as the reserved keyword "feature_names_in",
+# R/model.R `.ml_apply`; the R copy `.ml_by_name` is gone)
 
 # Runs one core call; when the core refuses a NaN and one of the named inputs holds R's NA (NA_real_, an integer or
 # logical NA: all reach the core as NaN), the refusal says so in R's words. The core's text is kept whole and first;

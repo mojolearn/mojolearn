@@ -350,8 +350,9 @@ def aft_prepare(x: F64P, n: Int, p: Int, t: F64P, wt: F64P, who: String) raises 
 
 
 def aft_fit(kind: Int, x: F64P, n: Int, p: Int, t: F64P, d: F64P, wt: F64P, penalizer: Float64, precision: Float64,
-            r_precision: Float64, max_steps: Int, who: String) raises -> AftFit:
-    """Fit the model `kind` to n subjects on the host column (module docstring)."""
+            r_precision: Float64, max_steps: Int, who: String, init_addr: Int = 0) raises -> AftFit:
+    """Fit the model `kind` to n subjects on the host column (module docstring). `init_addr` (fast-kernels2): the
+    address of the P start words (`aft_state_init`), 0 for the pinned start."""
     var prep = aft_prepare(x, n, p, t, wt, who)
     # the prepared rows move into the steps (swapped with empty lists: AGENTS.md part 6), never copied
     var z = List[Float64]()
@@ -359,20 +360,28 @@ def aft_fit(kind: Int, x: F64P, n: Int, p: Int, t: F64P, d: F64P, wt: F64P, pena
     swap(z, prep.z)
     swap(y, prep.y)
     var steps = AftSteps(kind, n, p, z^, y^, d, wt, mul(penalizer, prep.total))
-    var fit = aft_newton_host(steps, prep, kind, n, p, precision, r_precision, max_steps, who)
+    var fit = aft_newton_host(steps, prep, kind, n, p, precision, r_precision, max_steps, who, init_addr)
     _ = steps^
     return fit^
 
 
 def aft_state_init(prep: AftPrepared, kind: Int, p: Int, penalty: Float64, precision: Float64,
-                   r_precision: Float64, width: Int) -> List[UInt64]:
+                   r_precision: Float64, width: Int, init_addr: Int = 0) -> List[UInt64]:
     """The Newton state's first words (survx/aft_newton.mojo THE STATE): the start (slopes 0, the intercept at the
-    weighted mean log duration, s at the log weighted standard deviation), the penalty and the tolerances."""
+    weighted mean log duration, s at the log weighted standard deviation), the penalty and the tolerances.
+    fast-kernels2 (2026-12-07): `init_addr` != 0 is a `fast` fit's initial_point, the P start words in the state's
+    own order (the p standardized slopes, the intercept, then s), taken in place of the pinned start; an identical
+    fit never passes one (survx/survx_member.mojo refuses initial_point there). One compare per fit."""
     var big_p = aft_param_count(kind, p)
     var state = List[UInt64](length=ns_len(big_p, width), fill=UInt64(0))
     state[NS_PEN] = bitcast[DType.uint64](penalty)
     state[NS_PREC] = bitcast[DType.uint64](precision)
     state[NS_RPREC] = bitcast[DType.uint64](r_precision)
+    if init_addr != 0:
+        var start = F64P(unsafe_from_address=init_addr)
+        for k in range(big_p):  # small-loop(P: the start's parameters, once per fit)
+            state[ns_b(big_p) + k] = bitcast[DType.uint64](start[k])
+        return state^
     state[ns_b(big_p) + p] = bitcast[DType.uint64](prep.ybar)
     if aft_has_scale(kind):
         state[ns_b(big_p) + p + 1] = bitcast[DType.uint64](prep.s0)
@@ -380,11 +389,11 @@ def aft_state_init(prep: AftPrepared, kind: Int, p: Int, penalty: Float64, preci
 
 
 def aft_newton_host(mut steps: AftSteps, prep: AftPrepared, kind: Int, n: Int, p: Int, precision: Float64,
-                    r_precision: Float64, max_steps: Int, who: String) raises -> AftFit:
+                    r_precision: Float64, max_steps: Int, who: String, init_addr: Int = 0) raises -> AftFit:
     """The pinned Newton schedule on the host column: survx/aft_newton.mojo's bodies on host memory, the rows and
     sums of `AftSteps`; the device column runs the same bodies in kernels (survx/survx_device.mojo)."""
     var big_p = aft_param_count(kind, p)
-    var state = aft_state_init(prep, kind, p, steps.penalty, precision, r_precision, steps.width)
+    var state = aft_state_init(prep, kind, p, steps.penalty, precision, r_precision, steps.width, init_addr)
     var ns = wp(Int(state.unsafe_ptr()))
     steps.sums(ns, ns_b(big_p))
     aft_start_body(ns, p, big_p)
@@ -525,7 +534,8 @@ comptime FW_MEAN = 15  # out: max(p, 1)
 comptime FW_STD = 16  # out: max(p, 1)
 comptime FW_TIMELINE = 17  # out: max(n, 1)
 comptime FW_SCALARS = 18  # out: log scale, loglik, iterations, converged, timeline count
-comptime FW_LEN = 19
+comptime FW_INIT = 19  # in: the start's P binary64 words (fast-kernels2: initial_point), or 0 for the pinned start
+comptime FW_LEN = 20
 comptime AFT_SCALARS = 5
 
 

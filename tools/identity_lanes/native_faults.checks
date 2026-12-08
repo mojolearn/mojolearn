@@ -1097,3 +1097,37 @@ checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_bias_sub.patc
 # float64 / float16 model with optimizer='sgd' or 'momentum'. Caught by seq_wide_check test_seq_wide_fit_descends.
 # C smoke: smoke_seq_dtypes.h (adam fits only) does not catch it
 checks/native_tests/seq_wide_check.mojo	sequence/sabotage/seq_wide_sgd_ascent.patch
+# ---- fast-kernels2 (lane fast-kernels2, 2026-12-07): the options a fast library opened with a new kernel; one arm each
+# faults-fk2-cd-fast-soft: solver/impl/cd.mojo:1175 cd_fast_gram_sweep_kernel's soft threshold drops l1_alpha (device);
+# parallel_classical.fit_coordinate_descent with several devices in a fast library. Caught by fast_kernels2_device
+# test_cd_covariance_form (one GPU: the plan is single, so the root's gemm_nt forms G). C smoke: none (two devices)
+checks/native_tests/fast_kernels2_device.mojo	solver/sabotage/fk2_cd_fast_soft.patch
+# faults-fk2-haversine-radius: neighbors/impl/distance/detail/distance_ops.mojo:749 the haversine cell at radius 2
+# (both columns: extra_metric_cell); NearestNeighbors / KNeighbors* metric='haversine' in a fast library. Caught by
+# fast_kernels2_check test_haversine. C smoke: the fast library's haversine case (WIRING of fast-kernels2-RESULT.md)
+checks/native_tests/fast_kernels2_check.mojo	neighbors/sabotage/fk2_haversine_radius.patch
+# faults-fk2-lp-f64-root: neighbors/impl/distance/detail/distance_ops.mojo:776 lp_f64_cell's root raised to p (both
+# columns: the body); metric='minkowski' at a float32-subnormal p in a fast NVIDIA / AMD library. Caught by
+# fast_kernels2_check test_minkowski_subnormal. C smoke: the fast library's subnormal-p case (WIRING)
+checks/native_tests/fast_kernels2_check.mojo	neighbors/sabotage/fk2_lp_f64_root.patch
+# faults-fk2-amsgrad-max: training/adam_amsgrad_fast.mojo:64 v_max takes this step's v (both columns: the body);
+# Adam / AdamW amsgrad=True in a fast GPU library. Caught by fast_kernels2_check test_amsgrad_element. C smoke: the
+# fast library's amsgrad case (WIRING)
+checks/native_tests/fast_kernels2_check.mojo	training/sabotage/fk2_amsgrad_max.patch
+# faults-fk2-ce-weight-denominator: training/ce_weighted_fast.mojo:132 'mean' divides by the kept rows, not the target
+# weights' sum (device); cross_entropy(weight=) in a fast GPU library. Caught by fast_kernels2_device test_ce_weighted.
+# C smoke: the fast library's weighted case (WIRING)
+checks/native_tests/fast_kernels2_device.mojo	training/sabotage/fk2_ce_weight_denominator.patch
+# faults-fk2-aft-init: survx/aft.mojo:383 the given initial_point moved by 0.5 (both columns: aft_state_init); the AFT
+# fitters' initial_point in a fast library. Caught by fast_kernels2_check test_aft_initial_point. C smoke: the fast
+# library's AFT case (WIRING)
+checks/native_tests/fast_kernels2_check.mojo	survx/sabotage/fk2_aft_init.patch
+# faults-fk2-f64-accumulate: gemm/gemm_f64_fast.mojo:78 the float64 GEMM subtracts each product (device); linalg.matmul
+# over float64 in a fast NVIDIA / AMD library. Caught by fast_kernels2_device test_gemm_f64. C smoke: none until the
+# product's dtype word is wired (WIRING)
+checks/native_tests/fast_kernels2_device.mojo	gemm/sabotage/fk2_f64_accumulate.patch
+# faults-fk2-bca-nan: core/resample_intervals.mojo:633 a fast 0/0 BCa acceleration answers 0 (FAST BUILDS ONLY: the
+# arm is a comptime fast branch); bootstrap(method='BCa') / pearson over a degenerate sample in a fast library. Caught by
+# fast_kernels2_check test_bootstrap_nan in a FAST build of the driver (an identical build compiles the identical arm,
+# so this row proves only with a fast native build: RUN OWED in fast-kernels2-RESULT.md). C smoke: none
+checks/native_tests/fast_kernels2_check.mojo	resample/sabotage/fk2_bca_nan.patch

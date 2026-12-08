@@ -76,54 +76,20 @@ replacement.
 
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu import block_dim, block_idx, thread_idx
-from std.math import atanh, tanh
-
-from checks.numerics import (
-    GLOBAL_NUMERIC_MODE,
-    NUMERIC_IDENTICAL,
-    ftz,
-    identical_exp,
-    identical_log,
-    identical_mul_add,
+# lane design-choices (decision 4): the arithmetic lives in ONE body module shared with the host column
+# (arima/impl/timeSeries/jones_body.mojo); the names stay importable from here
+from arima.impl.timeSeries.jones_body import (
+    JONES_MAX_PARAMS,
+    JONES_CLAMP,
+    tanh_half,
+    two_atanh,
+    jones_clamp,
+    jones_transform_body,
 )
+from checks.numerics import ftz, identical_mul_add  # the checks' host replay below (an independent oracle, kept)
 
 
-comptime JONES_MAX_PARAMS = 8
 comptime JONES_TPB = 256
-comptime JONES_CLAMP = Float32(0.9999)
-
-
-@always_inline
-def tanh_half(x: Float32) -> Float32:
-    """`raft::tanh(x * 0.5)` (DEVIATION 675)."""
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-        if x > Float32(80.0):
-            return Float32(1.0)
-        if x < Float32(-80.0):
-            return Float32(-1.0)
-        var e = ftz(identical_exp(x))
-        var num = ftz(e - Float32(1.0))
-        var den = ftz(e + Float32(1.0))
-        return ftz(num / den)
-    else:
-        return tanh(x * Float32(0.5))
-
-
-@always_inline
-def two_atanh(v: Float32) -> Float32:
-    """`2 * raft::atanh(v)` (DEVIATION 675)."""
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-        var num = ftz(Float32(1.0) + v)
-        var den = ftz(Float32(1.0) - v)
-        return ftz(identical_log(ftz(num / den)))
-    else:
-        return Float32(2.0) * atanh(v)
-
-
-@always_inline
-def jones_clamp(v: Float32) -> Float32:
-    """`max(-0.9999, min(v, 0.9999))`, value-first."""
-    return max(min(v, JONES_CLAMP), -JONES_CLAMP)
 
 
 def jones_transform_kernel(
@@ -139,48 +105,8 @@ def jones_transform_kernel(
     var model = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if model >= Int(batch_size_in):
         return
-    var parameter = Int(parameter_in)
-    var is_ar = is_in_ar(is_ar_in)
-    var tmp = Array[Float32, JONES_MAX_PARAMS](fill=Float32(0.0))
-    var mine = Array[Float32, JONES_MAX_PARAMS](fill=Float32(0.0))
-    for i in range(parameter):
-        var v = ftz(params.unsafe_load(model * parameter + i))
-        tmp[i] = v
-        mine[i] = v
-    if is_inv_in != 0:
-        # invtransform (:72-90)
-        var sign = Float32(1.0) if is_ar else Float32(-1.0)
-        var j = parameter - 1
-        while j > 0:
-            var a = mine[j]
-            var den = ftz(identical_mul_add(-a, a, Float32(1.0)))
-            for k in range(j):
-                var prod = ftz(a * mine[j - k - 1])
-                var num = ftz(identical_mul_add(sign, prod, mine[k]))
-                tmp[k] = ftz(num / den)
-            for it in range(j):
-                mine[it] = tmp[it]
-            j -= 1
-        for i in range(parameter):
-            mine[i] = two_atanh(mine[i])
-    else:
-        # transform (:36-60)
-        for i in range(parameter):
-            tmp[i] = tanh_half(tmp[i])
-            mine[i] = tmp[i]
-        var sign = Float32(-1.0) if is_ar else Float32(1.0)
-        for j in range(1, parameter):
-            var a = mine[j]
-            for k in range(j):
-                var prod = ftz(a * mine[j - k - 1])
-                tmp[k] = ftz(identical_mul_add(sign, prod, tmp[k]))
-            for it in range(j):
-                mine[it] = tmp[it]
-        if clamp_in != 0:
-            for i in range(parameter):
-                mine[i] = jones_clamp(mine[i])
-    for i in range(parameter):
-        new_params.unsafe_store(model * parameter + i, mine[i])
+    jones_transform_body(model, new_params, params, Int(parameter_in), is_in_ar(is_ar_in), is_inv_in != 0,
+                         clamp_in != 0)
 
 
 @always_inline

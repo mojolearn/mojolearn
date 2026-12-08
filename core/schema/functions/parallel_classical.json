@@ -110,7 +110,7 @@
     {
       "name": "fit_coordinate_descent",
       "python": "bindings/mojolearn/parallel_classical.py",
-      "doc": "Fit Lasso or ElasticNet with the coordinate updates' dot products spread across GPUs; the state is fitted in place, equal to a one-GPU fit.",
+      "doc": "Fit Lasso or ElasticNet across GPUs; the state is fitted in place. In identical mode the coordinate updates' dot products are spread across the GPUs and the state equals a one-GPU fit; in fast mode the GPUs share the Gram matrix X^T X and the coordinate updates run over it on the first GPU.",
       "signature": ["estimator", "X", "y", "*", "devices"],
       "devices": ["gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.parallel.classical.v1", "operation": 5, "host": "core/parallel_classical_fn_entry.mojo parallel_classical_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 16, "floats": 1},
@@ -299,7 +299,7 @@
       "texts": [{"param": "statistic", "address": 12, "length": {"int": 28}}],
       "aux_counts": [{"address": 13, "count": {"int": 29}}],
       "arrays": [
-        {"name": "data", "role": "data", "list": true, "same_rows": false, "min_items": 1, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 0}, "shape_text": "mojolearn bootstrap: data must be 1-D or 2-D, got {got}-D", "doc": "As resample.bootstrap's data (THE ARRAY LIST: one sample, (n,) or (n, 2) paired rows; two unpaired samples with paired=False)."}
+        {"name": "data", "role": "data", "list": true, "same_rows": false, "min_items": 1, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 0}, "shape_text": "mojolearn bootstrap: data must be 1-D or 2-D, got {got}-D", "doc": "As bootstrap's data: one sample, (n,) or (n, 2) paired rows, or two unpaired samples with paired=False."}
       ],
       "params": [
         {"name": "devices", "type": "int_list", "default": [0], "pack": {"address": 13}, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", ""], "stage": "construct", "value": "list|tuple", "doc": "Distinct GPU indices, the first the root."},

@@ -50,6 +50,10 @@ capabilities.
   [live cross-vendor training](docs/CROSS_VENDOR_TRAINING.md) runs one training
   job across Apple, NVIDIA and AMD GPUs. These are foundations for general
   distributed execution.
+- **One core library for every language.** Every estimator and function runs
+  in one Mojo library behind a C interface, with packages for C, C++, R, Rust,
+  Go, Julia, Mojo, MATLAB / GNU Octave and Python generated from the library's
+  description of itself, and the verifier inside the library.
 - **Tooling and distribution.** Custom-model examples, operation launch
   profiling, model-catalog verification and saved-model verification exist.
   The routine verifier batches checks within workers. Linux packaging
@@ -63,16 +67,12 @@ capabilities.
 - **Broader GPU coverage within NVIDIA, AMD and Apple.** More architectures
   per vendor in the released wheels, confirmed by installed-wheel checks
   rather than inferred from a GPU family name.
-- **Native execution throughout the public surface.** Complete the remaining
-  native boundaries in existing paths, including model orchestration and
-  distributed execution. Public Python methods hand buffers to compiled
-  bindings; training, decoding, graph traversal and stopping decisions belong
-  in Mojo. Verify the complete call, including data preparation, worker
-  scheduling, callbacks and output handling. Check that model, graph and
-  buffer ownership is released correctly when operations finish or fail.
-  Native inner loops do not complete a public method while preparation,
-  checkpoint handling or callbacks still execute in Python. Track supported
-  upstream ownership blockers separately from product defects.
+- **The language packages as installable releases.** Prebuilt core
+  libraries for each device and mode, and each language's packages published
+  through its own channel (CRAN, crates.io, the Julia registry, Go modules),
+  each checked on the installed package. Every package carries the same
+  names, defaults and errors, and the cross-language check records the same
+  output bytes from every language on every device column.
 - **Performance tuning per backend.** The numerical contract fixes results,
   not tiling, thread layout or scheduling, so each backend can be tuned on its
   own. Priorities are fixed per-fit costs in tree learners, synchronization
@@ -156,8 +156,8 @@ coverage and usability while keeping claims tied to verified execution.
   plans to more estimators with a placement check for each. Use those verified
   plans as the foundation for the broader distributed interfaces above.
 - **Algorithm breadth.** New estimators enter in the `identical` mode and
-  join the verifier when they land. The `fast` mode stays
-  Apple only.
+  join the verifier when they land. `fast` gains kernels for the options it
+  still refuses.
 - **Verifier usability.** Build on worker batching, the model catalog and
   saved-model verification with clearer coverage reports and shorter checks.
   State exactly what an installed package has and has not been checked for.

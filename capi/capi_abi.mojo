@@ -156,3 +156,11 @@ comptime CAPI_X_STEPS_MAX = 4294967295
 comptime CAPI_OK = 0
 comptime CAPI_REFUSED = 1
 comptime CAPI_ARGUMENTS = 2
+#: interface version 14 (lane wire6, the per-call notice channel): or-ed into the `flags` of mojolearn_member_call,
+#: mojolearn_member_call_named and mojolearn_member_fit (a partial step) by a caller that reads a call's warnings
+#: (the old Python package's two feature-name UserWarnings): the call then answers CAPI_NOTICED (success, with
+#: warnings: read them with mojolearn_estimator_notice) instead of CAPI_OK. Without the bit a call answers CAPI_OK as
+#: before (its warnings are still readable). Bit 61: above the step count's bits 16-47 and MOJOLEARN_SIZE_FIT_OUTPUT;
+#: the sizing entries ignore it.
+comptime CAPI_CALL_NOTICES = 2305843009213693952
+comptime CAPI_NOTICED = 3

@@ -318,6 +318,7 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
     w.word(len(record.feature_names))
     for k in range(len(record.feature_names)):  # small-loop(the kept feature names, once per save)
         w.text(record.feature_names[k])
+    w.word(record.feature_names_mode)  # lane wire6 (audit-move-a W1): the names' convention, one word after them
     w.raw(Int(inner.unsafe_ptr()), len(inner))
     _ = inner  # read by the copy above: alive past it (AGENTS.md part 6)
     var total = UInt64(len(w.bytes))
@@ -389,6 +390,7 @@ def meta_state_load(bytes: Int, length: Int, device: Int, expected: String, abi:
     var names = List[String](capacity=n_names)
     for _ in range(n_names):  # small-loop(the kept feature names, once per load)
         names.append(r.text("a feature name"))
+    var names_mode = r.word("the feature names' convention")  # lane wire6 (audit-move-a W1)
     var n = r.count("the inner bytes", 1)
     var inner = r.take(n, "the inner bytes")
     var dev = device
@@ -403,6 +405,7 @@ def meta_state_load(bytes: Int, length: Int, device: Int, expected: String, abi:
     made.record.y_matrix = y_matrix
     made.record.y_dtype = y_dtype
     made.record.feature_names = names^
+    made.record.feature_names_mode = names_mode
     return made^
 
 
@@ -824,6 +827,7 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
         for j in range(c):  # small-loop(the candidate values of one grid entry)
             _save_value(w, record.grid_values[at + j], record, used, depth, False)
         at += c
+    w.word(1 if record.grid_listed else 0)  # lane wire6 (audit-move-a W3): the grid was given as a list of dicts
     w.int64s(record.fold_train)
     w.ints(record.fold_train_ends)
     w.int64s(record.fold_test)
@@ -1198,6 +1202,7 @@ struct _Settings(Movable):
     var grid_keys: List[String]
     var grid_counts: List[Int]
     var grid_values: List[SchemaValue]
+    var grid_listed: Bool  # lane wire6 (audit-move-a W3)
     var fold_train: List[Int64]
     var fold_train_ends: List[Int]
     var fold_test: List[Int64]
@@ -1215,6 +1220,7 @@ struct _Settings(Movable):
         self.grid_keys = List[String]()
         self.grid_counts = List[Int]()
         self.grid_values = List[SchemaValue]()
+        self.grid_listed = False
         self.fold_train = List[Int64]()
         self.fold_train_ends = List[Int]()
         self.fold_test = List[Int64]()
@@ -1255,6 +1261,7 @@ def _read_settings(mut r: _Reader, depth: Int) raises -> _Settings:
             s.grid_counts.append(c)
             for _ in range(c):  # small-loop(the candidate values of one grid entry)
                 s.grid_values.append(_read_value(r, depth, s.children, False))
+        s.grid_listed = r.word("the grid's list mark") != 0  # lane wire6 (audit-move-a W3)
         s.fold_train = r.int64s("the fold train rows")
         s.fold_train_ends = r.ints("the fold train ends")
         s.fold_test = r.int64s("the fold test rows")
@@ -1355,6 +1362,7 @@ def _construct(mut s: _Settings) raises -> MemberNamed:
     swap(made.record.grid_keys, s.grid_keys)
     swap(made.record.grid_counts, s.grid_counts)
     swap(made.record.grid_values, s.grid_values)
+    made.record.grid_listed = s.grid_listed
     swap(made.record.fold_train, s.fold_train)
     swap(made.record.fold_train_ends, s.fold_train_ends)
     swap(made.record.fold_test, s.fold_test)

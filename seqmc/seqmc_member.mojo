@@ -751,12 +751,29 @@ def seqmc_hmm_infer(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     var mapsum = List[Float32](length=1, fill=Float32(0.0))
     var want_post = operation == MEMBER_OP_SCORE_SAMPLES or operation == MEMBER_OP_PREDICT_PROBA
     var want_map = want_path and not viterbi
-    var post = List[Float32](length=max(n * k, 1) if want_post else 1, fill=Float32(0.0))
-    var path = List[Int32](length=max(n, 1) if want_path else 1, fill=Int32(0))
+    # lane design-choices (care-survival design choice 3): the caller's output view is checked BEFORE the run, and a
+    # dense host view already in the run's dtype (float32 posteriors, int32 states) is handed to the run, which writes
+    # it in place; only another dtype goes through a buffer and one widening pass (was: always a buffer and a pass)
+    var post_given = operation == MEMBER_OP_PREDICT_PROBA or (operation == MEMBER_OP_SCORE_SAMPLES
+                                                               and call[].y.given())
+    var post_view = call[].y if operation == MEMBER_OP_SCORE_SAMPLES else call[].dst
+    if post_given:
+        _need_dst(post_view, n, k, who + (String(".score_samples' posteriors") if operation == MEMBER_OP_SCORE_SAMPLES
+                                          else String(".predict_proba's output")))
+    var path_given = want_path and (not decode or call[].y.given())
+    var path_view = call[].y if decode else call[].dst
+    if path_given:
+        _need_dst(path_view, n, 1, who + (String(".decode's state sequence") if decode else String(".predict's output")))
+    var post_in_place = post_given and post_view.dense_host(MEMBER_F32)
+    var path_in_place = path_given and path_view.dense_host(MEMBER_I32)
+    var post = List[Float32](length=max(n * k, 1) if (want_post and not post_in_place) else 1, fill=Float32(0.0))
+    var path = List[Int32](length=max(n, 1) if (want_path and not path_in_place) else 1, fill=Int32(0))
+    var post_at = post_view.data if post_in_place else Int(post.unsafe_ptr())
+    var path_at = path_view.data if path_in_place else Int(path.unsafe_ptr())
     var emit_kind = EMIT_CATEGORICAL if kind == SEQMC_KIND_CATEGORICAL else EMIT_GAUSSIAN
     var words = Words(RUN_HMM_VITERBI if (want_path and viterbi) else RUN_HMM_POSTERIOR)
-    _header(words, emit_kind, k, dm, o, prm, Int(loglik.unsafe_ptr()), Int(post.unsafe_ptr()) if want_post else 0,
-            Int(path.unsafe_ptr()) if want_path else 0, want_map, Int(mapsum.unsafe_ptr()) if want_map else 0,
+    _header(words, emit_kind, k, dm, o, prm, Int(loglik.unsafe_ptr()), post_at if want_post else 0,
+            path_at if want_path else 0, want_map, Int(mapsum.unsafe_ptr()) if want_map else 0,
             Int(total.unsafe_ptr()))
     _run(call, words)
     _ = len(o.sym)
@@ -774,28 +791,26 @@ def seqmc_hmm_infer(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         return
     if operation == MEMBER_OP_SCORE_SAMPLES:
         _put_scalar(call[].dst, logprob)
-        if call[].y.given():
-            _need_dst(call[].y, n, k, who + ".score_samples' posteriors")
-            _widen(call[].y.data, call[].y.dtype, Int(post.unsafe_ptr()), False, n * k)
+        if post_given and not post_in_place:
+            _widen(post_view.data, post_view.dtype, Int(post.unsafe_ptr()), False, n * k)
         _ = len(post)
         return
     if operation == MEMBER_OP_PREDICT_PROBA:
-        _need_dst(call[].dst, n, k, who + ".predict_proba's output")
-        _widen(call[].dst.data, call[].dst.dtype, Int(post.unsafe_ptr()), False, n * k)
+        if not post_in_place:
+            _widen(post_view.data, post_view.dtype, Int(post.unsafe_ptr()), False, n * k)
         _ = len(post)
         return
     if not decode:
-        _need_dst(call[].dst, n, 1, who + ".predict's output")
-        _widen(call[].dst.data, call[].dst.dtype, Int(path.unsafe_ptr()), True, n)
+        if not path_in_place:
+            _widen(path_view.data, path_view.dtype, Int(path.unsafe_ptr()), True, n)
         _ = len(path)
         return
     if want_map:
         # hmmlearn's `_decode_map`: the sum of every observation's largest posterior
         logprob = Float64(mapsum[0])
     _put_scalar(call[].dst, logprob)
-    if call[].y.given():
-        _need_dst(call[].y, n, 1, who + ".decode's state sequence")
-        _widen(call[].y.data, call[].y.dtype, Int(path.unsafe_ptr()), True, n)
+    if path_given and not path_in_place:
+        _widen(path_view.data, path_view.dtype, Int(path.unsafe_ptr()), True, n)
     _ = len(path)
 
 

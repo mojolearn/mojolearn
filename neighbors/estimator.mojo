@@ -168,6 +168,7 @@ from neighbors.impl.distance.detail.distance_ops import (
     DIST_CANBERRA,
     DIST_CORRELATION_EXPANDED,
     DIST_COSINE_EXPANDED,
+    DIST_HAVERSINE,
     DIST_INNER_PRODUCT,
     DIST_JENSEN_SHANNON,
     DIST_L1,
@@ -175,6 +176,9 @@ from neighbors.impl.distance.detail.distance_ops import (
     DIST_L2_SQRT_EXPANDED,
     DIST_LINF,
     DIST_LP_UNEXPANDED,
+    DIST_LP_SUBNORMAL_F64,
+    LP_F64_OPEN,
+    lp_p_is_subnormal,
     cosine_zero_norm_row_ptr,
     metric_uses_norms,
     metric_value_name,
@@ -595,7 +599,23 @@ def _knn_search_plan(
 
     # THE METRIC, RESOLVED AND VALIDATED BEFORE ANY ALLOCATION.
     var mtr = resolve_metric(metric, return_sqrt)
+    comptime if LP_F64_OPEN:
+        # fast-kernels2 (2026-12-07): a fast library on NVIDIA / AMD computes
+        # Minkowski at a float32-subnormal p in float64 (SciPy's formula,
+        # distance_ops.mojo `lp_f64_cell`) instead of refusing it; decided
+        # once per search, before any allocation.
+        if mtr == DIST_LP_UNEXPANDED and lp_p_is_subnormal(metric_arg):
+            mtr = DIST_LP_SUBNORMAL_F64
     validate_metric_arg(mtr, metric_arg)  # DEVIATION 552
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        # fast-kernels2 (2026-12-07): haversine reads (latitude, longitude)
+        # and nothing else (scikit-learn's rule); one compare per search.
+        if mtr == DIST_HAVERSINE and n_features != 2:
+            raise Error(
+                "mojolearn k-NN: metric='haversine' takes exactly two features"
+                " (latitude and longitude, in radians), got "
+                + String(n_features)
+            )
     if mtr == DIST_COSINE_EXPANDED and not zero_rows_checked:
         # DEVIATION 553: cosine divides by ||x||, and cuVS has no guard
         # (`cosine.cuh:86`, `knn_brute_force.cuh:221`). A zero row would

@@ -38,7 +38,7 @@ hundred words; serial by nature (one control stream).
 from std.collections.string import chr
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
-    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
+    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_NONE_UNSET,
 )
 from core.member_schema_text import schema_float_repr
 from nlme.nmtran import NmModel
@@ -300,7 +300,10 @@ def nmtran_settings(entry_names: List[String], finals: List[SchemaValue], at: In
     for i in range(len(entry_names)):  # small-loop(the named constructor's parameters, once per construction)
         if i == at or nmtran_defined(entry_names[i]):
             continue
-        if finals[i].kind == SCHEMA_VALUE_NONE:
+        # lane wire6 (leftovers3's open item): only a None LEFT OUT takes the stream's value or Python's default (the
+        # reader marks it: core/member_schema_types.mojo SCHEMA_NONE_UNSET); a None the caller GAVE is Python's
+        # `params` entry, set last, and wins (method=None stays None)
+        if finals[i].kind == SCHEMA_VALUE_NONE and finals[i].integer == Int64(SCHEMA_NONE_UNSET):
             if _index(stream_names, entry_names[i]) >= 0:
                 continue  # the stream's value stands (appended below)
             var fallback = nmtran_python_default(entry_names[i])

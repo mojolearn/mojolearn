@@ -115,7 +115,8 @@ def test_none_compose_model_file_and_public_names():
     run = fit(python_name="run", python_positional=["rng_key"])
     e = estimator(methods=[run, method("predict")], attributes=attrs, model_file=False)
     text = generated(manifest([e]))
-    assert 'nones = c("best_")' in text
+    # an always-None attribute is the core's presented form (ABI 14 attribute_form), not a table entry
+    assert "nones = " not in text
     assert 'composes = list("monitor_" = list(fields = c("n_iter" = "n_iter_"), params = c("tol" = "tol")))' in text
     assert "model_file = FALSE" in text
     assert 'public = c("run" = "fit")' in text
@@ -143,7 +144,10 @@ def test_construct_input_data_and_kwargs():
                            "keyword_only": False}])
     text = generated(manifest([e]))
     assert 'wavelet_packet <- function(data, wavelet = "db1", ...) {' in text
-    assert ".ml_construct_data(.ml_model(\"WaveletPacket\"" in text
+    # ABI 14 (row 28): the data in the one-call construction (mojolearn_estimator_new_with_block)
+    assert ".ml_construct(\"WaveletPacket\", c(list(wavelet = wavelet), .ml_extra(" in text
+    assert ", x = data)" in text
+    assert ".ml_construct_data" not in text
 
 
 def test_function_lists_positions_out_and_part_of():

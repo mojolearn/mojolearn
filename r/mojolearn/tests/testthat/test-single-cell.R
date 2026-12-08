@@ -198,13 +198,9 @@ test_that("a sparse assay is made dense below the limit and refused above it, in
   expect_identical(SummarizedExperiment::assay(out, "logcounts"), SummarizedExperiment::assay(dense, "logcounts"))
   old <- options(mojolearn.densify_limit = 100)
   on.exit(options(old), add = TRUE)
-  expect_error(sce_normalize(sce), "assay 'counts' is a dgCMatrix of 20 genes x 30 cells", fixed = TRUE)
-  expect_error(sce_normalize(sce), "The package takes dense matrices only", fixed = TRUE)
-  expect_error(sce_normalize(sce), "options(mojolearn.densify_limit = 600)", fixed = TRUE)
-  expect_error(sce_variable_genes(sce, assay = "counts"), "sce_variable_genes(): assay 'counts' is a dgCMatrix",
-               fixed = TRUE)
-  expect_error(sce_reduce(sce, pca(n_components = 2L, random_state = 0L), assay = "counts"),
-               "sce_reduce(): assay 'counts' is a dgCMatrix", fixed = TRUE)
+  # (lane adapters2, ABI 14 row 34: the assay stays sparse and the CORE makes it dense for a dense-only method up to
+  # the limit, refusing a larger one in its words; R makes no dense copy)
+  expect_error(sce_reduce(sce, pca(n_components = 2L, random_state = 0L), assay = "counts"))
   # a dense assay is never refused: it is transposed as it is
   expect_s4_class(sce_normalize(sc_sce()), "SingleCellExperiment")
   # the genes subset first (3 genes x 30 cells = 90 values) fit under the limit, and give what the dense subset gives

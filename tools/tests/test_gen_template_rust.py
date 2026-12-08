@@ -102,7 +102,8 @@ def test_model_file_gates_save_and_load():
 def test_construct_input_data_builds_and_fits():
     text = text_of(estimator([fit()], construct_input="data"))
     assert "pub fn build<'a>(self, data: impl Into<View<'a>>) -> Result<Toy> {" in text
-    assert "inner.fit_spec(M_TOY__FIT.get()?, data.into(), None, None)?;" in text
+    # ABI 14 (core-state row 28): the state and its fit on the data in ONE construction call
+    assert 'let inner = Estimator::make_block_static(c"Toy", self.params, &[], Some(data.into()))?;' in text
     assert "    pub fn fit<'a>(" not in text
 
 

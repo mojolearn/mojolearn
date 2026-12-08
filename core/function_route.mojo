@@ -165,6 +165,11 @@ from core.function_rows_recipe import fn_recipe_route_serves, fn_recipe_route, F
 # lane core-formats (W1): the medical-image formats table (core/function_rows_medimage.mojo, on lane/core-formats: this
 # line compiles once that lane is merged into the same integration branch)
 from core.function_rows_medimage import fn_medimage_route_serves, fn_medimage_route, FN_MEDIMAGE_ROUTE_TABLES
+# lane wire6 (core-verify-commands W-VC1): the verify subcommands' table, its entry LATE-BOUND (the row imports no entry:
+# core/function_rows_verify_commands.mojo module note)
+from core.function_rows_verify_commands import (
+    fn_verify_commands_route_serves, fn_verify_commands_route, FN_VERIFY_COMMANDS_ROUTE_TABLES,
+)
 
 #: The tables this file routes itself (the refusal's words name them with every rows file's).
 comptime FUNCTION_ROUTE_OWN_TABLES = "mojolearn.metrics.regression.v1, mojolearn.metrics.classification.v1, mojolearn.metrics.clustering.v1, mojolearn.metrics.curves.v1, mojolearn.metrics.ranking.v1"
@@ -284,6 +289,8 @@ def _rows_route(table: String) raises -> FunctionRoute:
         return fn_lm2b_route(table)
     if fn_custom_evidence_route_serves(table):
         return fn_custom_evidence_route(table)
+    if fn_verify_commands_route_serves(table):
+        return fn_verify_commands_route(table)  # lane wire6 (W-VC1), after custom_evidence
     if fn_misc_b_route_serves(table):
         return fn_misc_b_route(table)
     if fn_misca_route_serves(table):
@@ -310,7 +317,8 @@ def _rows_route(table: String) raises -> FunctionRoute:
         + FN_NN2B_ROUTE_TABLES + ", " + FN_LM1_ROUTE_TABLES + ", " + FN_LM3_ROUTE_TABLES + ", " + FN_LM2B_ROUTE_TABLES + ", " + FN_CUSTOM_EVIDENCE_ROUTE_TABLES
         + ", " + FN_MISC_B_ROUTE_TABLES
         + ", " + FN_MISCA_ROUTE_TABLES + ", " + FN_P1A_ROUTE_TABLES + ", " + FN_P1B_ROUTE_TABLES + ", "
-        + FN_P1C_ROUTE_TABLES + ", " + FN_RECIPE_ROUTE_TABLES + ", " + FN_MEDIMAGE_ROUTE_TABLES)
+        + FN_P1C_ROUTE_TABLES + ", " + FN_RECIPE_ROUTE_TABLES + ", " + FN_MEDIMAGE_ROUTE_TABLES + ", "
+        + FN_VERIFY_COMMANDS_ROUTE_TABLES)
 
 
 def _column_refusal(layout: FunctionLayout) -> String:

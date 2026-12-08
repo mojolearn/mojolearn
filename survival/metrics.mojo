@@ -220,6 +220,40 @@ def pair_row_body(i: Int, e: WP64, risk: WP64, weight: WP64, has_weight: Bool, p
 
 
 @always_inline
+def pair_row_seg_body(i: Int, e: WP64, risk: WP64, owner: IP32, bounds: IP32, pos: IP32, ts: WP64, es: WP64,
+                      tree: WP64, n: Int, levels: Int, tol: UInt64, part: WP64):
+    """`pair_row_body` (unweighted) with every pair inside subject i's SEGMENT only (lane design-choices, decision 8:
+    the stratified Cox concordance in one grouped pass). The rows are sorted by (segment, time, events first, index),
+    so segment g holds the sorted positions [bounds[g], bounds[g + 1]) and a partner range is [s, hi) of it: the
+    tree's suffix counts at s less those at hi. Each count is the per-segment `pair_row_body`'s exactly (integers)."""
+    var row = part + i * PC_WORDS
+    for c in range(PC_WORDS):  # the subject's words
+        row[c] = W_ZERO
+    if weq(e[i], W_ZERO):
+        return
+    var g = Int(owner[i])
+    var lo = Int(bounds[g])
+    var hi = Int(bounds[g + 1])
+    var q = Int(pos[i])
+    var ti = ts[q]
+    var s = lo + _first_partner(ts + lo, es + lo, hi - lo, ti)
+    var u = lo + _first_after(ts + lo, hi - lo, ti)
+    var ri = risk[i]
+    var conc = tree_suffix_count[True](tree, n, levels, s, ri, tol) - tree_suffix_count[True](tree, n, levels, hi, ri,
+                                                                                             tol)
+    var ge = tree_suffix_count[False](tree, n, levels, s, ri, tol) - tree_suffix_count[False](tree, n, levels, hi, ri,
+                                                                                              tol)
+    var comparable = hi - s
+    var tied = ge - conc
+    row[PC_NUMERATOR] = wadd(wint(conc), wmul(W_HALF, wint(tied)))
+    row[PC_DENOMINATOR] = wint(comparable)
+    row[PC_CONCORDANT] = wint(conc)
+    row[PC_DISCORDANT] = wint(comparable - ge)
+    row[PC_TIED_RISK] = wint(tied)
+    row[PC_TIED_TIME] = wint(u - s)
+
+
+@always_inline
 def auc_cell_body(i: Int, k: Int, e: WP64, t: WP64, risk: WP64, risk_cols: Int, w: WP64, times: WP64, nt: Int,
                   ts: WP64, tree: WP64, n: Int, levels: Int, tol: UInt64, part: WP64):
     """Subject i at evaluation time k: as a case (event, t_i <= time, non-zero weight), its weighted count of the

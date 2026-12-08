@@ -64,19 +64,16 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from survival.common import F64P, tasks_for
 from survival.cox import COX_EFRON, COX_BRESLOW, COX_PARTIAL_HAZARD, COX_LOG_PARTIAL_HAZARD
-from survival.run import run_host
+from survival.run import run_host, COX_OUT_TV_CINDEX
 from survival.native_abi import SURVIVAL_OP_DEVICE_RUN
 from survival.cox_tv import (
     CoxTvRoles, CoxTvOptions, CoxTvPlan, CoxTvFit, cox_tv_table, cox_tv_finish, cox_tv_eta_host,
     cox_tv_concordance_host, cox_tv_predict_request, COX_TV_NO_COLUMN,
 )
-from survival.cox_tv_device import cox_tv_concordance_device
+# lane design-choices (decision 2): `cox_tv_concordance_device` is no longer imported here; the device fit writes the
+# start-stop concordance (COX_OUT_TV_CINDEX)
 from combat.combat_work import CombatSpec
-from combat.combat import CombatModel, combat_fit, combat_transform, COMBAT_SCALAR_WORDS
-from std.sys.compile import is_defined
-
-#: the CPU column's own define (tools/ops/capi_build.sh --target host): device arms are compiled out there
-comptime _CPU_COLUMN = is_defined["MOJOLEARN_COLUMN_CPU"]()
+from combat.combat import CombatModel, combat_fit, combat_transform_blocks, COMBAT_SCALAR_WORDS
 
 comptime BIOMED_KIND_COX_TV = 0
 comptime BIOMED_KIND_COMBAT = 1
@@ -282,19 +279,19 @@ def _tv_fit(slot: _SlotPtr, call: _CallPtr) raises:
         var words: List[Int] = [plan.address()]
         var counts: List[Int] = [plan.count()]
         _ = entry_ref_call(call[].route.entry, SURVIVAL_OP_DEVICE_RUN, words, counts, List[Float64]())
-    var p = plan.table.p
-    var params_std = List[Float64](length=max(p, 1), fill=0.0)
-    for j in range(p):  # small-loop(p: params_ = beta / std, as the summary computes it)
-        params_std[j] = plan.beta[j] / plan.std[j]
     var concordance: Float64
     if host:
+        var p = plan.table.p
+        var params_std = List[Float64](length=max(p, 1), fill=0.0)
+        for j in range(p):  # small-loop(p: params_ = beta / std, as the summary computes it)
+            params_std[j] = plan.beta[j] / plan.std[j]
         var eta = cox_tv_eta_host(plan.table, plan.mean, params_std)
         concordance = cox_tv_concordance_host(plan.table, eta)
     else:
-        comptime if _CPU_COLUMN:  # the CPU library has no accelerator target: the device arm is not instantiated
-            raise Error("RuntimeError: mojolearn core: the CPU column holds no device path")
-        else:
-            concordance = cox_tv_concordance_device(plan.table, plan.mean, params_std)
+        # lane design-choices (decision 2; care-survival design choice 2): the device fit computed the start-stop
+        # concordance on the table it uploaded (survival/survival_device.mojo `_cox_fit_on`, `tv_concordance`); was a
+        # second upload of the whole table here (`cox_tv_concordance_device`)
+        concordance = plan.scalars[COX_OUT_TV_CINDEX]
     var fit = cox_tv_finish(plan, concordance)
     _tv_blocks(slot, fit)
 
@@ -468,26 +465,8 @@ def _combat_blocks(slot: _SlotPtr, mut model: CombatModel):
     slot[].fitted = True
 
 
-def _combat_model(slot: _SlotPtr) -> CombatModel:
-    """The fitted words TRANSFORM reads, back from the blocks (an IMPORT is a fit made elsewhere): the scalars, the
-    batches, var.pooled, the grand mean, B.hat, gamma.star, delta.star and the categorical levels. Once per transform
-    call; the blocks a transform never reads (gamma.hat, delta.hat, the priors, the feature positions and the training
-    rows' mod.mean, n x d) are not copied."""
-    var m = CombatModel()
-    m.scalars = slot[].blocks[0].copy()
-    m.d = Int(m.scalars[0])
-    m.b = Int(m.scalars[1])
-    m.q = Int(m.scalars[2])
-    m.n = Int(m.scalars[5])
-    m.batches = slot[].blocks[1].copy()
-    m.var_pooled = slot[].blocks[2].copy()
-    m.grand_mean = slot[].blocks[3].copy()
-    m.b_hat = slot[].blocks[4].copy()
-    m.gamma_star = slot[].blocks[5].copy()
-    m.delta_star = slot[].blocks[6].copy()
-    m.levels = slot[].blocks[14].copy()
-    m.level_counts = slot[].blocks[15].copy()
-    return m^
+# `_combat_model` (eight fitted blocks copied into a model at every transform call) is removed (lane design-choices,
+# decision 5): the transform reads the state's fitted blocks in place (combat/combat.mojo `combat_transform_blocks`).
 
 
 def _combat_transform_into(slot: _SlotPtr, call: _CallPtr) raises:
@@ -495,12 +474,12 @@ def _combat_transform_into(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("NotFittedError: This ComBat instance is not fitted yet. Call 'fit' first.")
     if not call[].x.dense_host(MEMBER_F32):
         raise Error("TypeError: a ComBat member reads the table as a dense host float32 view")
-    var model = _combat_model(slot)
     var spec = _combat_spec(slot)
-    if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != call[].x.rows or call[].dst.cols != model.d:
+    var d = Int(slot[].blocks[0][0])  # the scalars' feature count (COMBAT_S_FEATURES)
+    if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != call[].x.rows or call[].dst.cols != d:
         raise Error("member ABI: a ComBat transform writes rows x features float32 words")
-    combat_transform(model, spec, call[].x.data, call[].x.rows, call[].x.cols, call[].dst.data,
-                     call[].route.device == DEVICE_CPU)
+    combat_transform_blocks(slot[].blocks, spec, call[].x.data, call[].x.rows, call[].x.cols, call[].dst.data,
+                            call[].route.device == DEVICE_CPU)
 
 
 # ================================================================ export / import (both kinds)
