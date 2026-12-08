@@ -112,6 +112,7 @@
     },
     {
       "name": "DistributedIVFIndex",
+      "conformance_skip": "own_smoke",
       "kind": 4,
       "role": "spec",
       "python": "bindings/mojolearn/parallel_ivf.py",
