@@ -539,19 +539,8 @@ def _amsgrad_public_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) 
     var dm = dp.create_sub_buffer[DType.float32](0, 1) if on_dev else ctx.enqueue_create_buffer[DType.float32](n)
     var dv = dp.create_sub_buffer[DType.float32](0, 1) if on_dev else ctx.enqueue_create_buffer[DType.float32](n)
     var vmax = F32P(unsafe_from_address=req.vmax_addr)
-    ctx.enqueue_copy(dst_buf=dp, src_ptr=fp_.ptr())
-    ctx.enqueue_copy(dst_buf=dg, src_ptr=fg.ptr())
-    if on_dev:
-        # late-fix: max_exp_avg_sq lives in the device slot beside m and v. The slot's first amsgrad step sizes it
-        # and uploads the member's words (zeros, or a checkpoint loaded before the slot took it) ONCE; every later
-        # step reads and writes it in place: nothing crosses the bus for it per step (was n up + n down per step)
-        var xpool = OPT_POOL.get_or_create_ptr()
-        if len(xpool[].x[h]) < n:
-            xpool[].x[h] = ctx.enqueue_create_buffer[DType.float32](n)
-            ctx.enqueue_copy(dst_buf=xpool[].x[h], src_ptr=vmax)
-    else:
-        # a host slot / no slot: the moments go up and down per step, and max_exp_avg_sq with them
-        ctx.enqueue_copy(dst_buf=dx, src_ptr=vmax)
+    # reread (2026-12-08): a host-state refusal before anything is queued (it was raised between the queued uploads
+    # of p / g / max_exp_avg_sq and the wait)
     var mp = F32P(unsafe_from_address=req.m_addr)
     var vp = F32P(unsafe_from_address=req.v_addr)
     if not on_dev:
@@ -561,29 +550,56 @@ def _amsgrad_public_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) 
             vp = hp[].hv[h].unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
         elif req.m_addr == 0 or req.v_addr == 0:
             raise Error("RuntimeError: mojolearn optimizer: the host state arrays are missing")
-        ctx.enqueue_copy(dst_buf=dm, src_ptr=mp)
-        ctx.enqueue_copy(dst_buf=dv, src_ptr=vp)
-    var pool = OPT_POOL.get_or_create_ptr()
-    var m_view = pool[].m[h].create_sub_buffer[DType.float32](0, n) if on_dev else dm.create_sub_buffer[DType.float32](0, n)
-    var v_view = pool[].v[h].create_sub_buffer[DType.float32](0, n) if on_dev else dv.create_sub_buffer[DType.float32](0, n)
-    var x_view = pool[].x[h].create_sub_buffer[DType.float32](0, n) if on_dev else dx.create_sub_buffer[DType.float32](0, n)
-    var sc = amsgrad_scalars(lr64, hy.beta1, hy.beta2, t)
-    ctx.enqueue_function[adam_amsgrad_kernel](
-        dp.unsafe_ptr(), dg.unsafe_ptr(), m_view.unsafe_ptr(), v_view.unsafe_ptr(), x_view.unsafe_ptr(),
-        Int32(n), Int32(1 if hy.kind == 2 else 0), Int32(1 if hy.maximize else 0),
-        Float32(hy.beta1), Float32(hy.beta2), Float32(hy.eps), Float32(hy.weight_decay), Float32(lr64),
-        sc[0], sc[1],
-        grid_dim=(amsgrad_grid_for(n), 1, 1), block_dim=(AMSGRAD_TPB, 1, 1),
-    )
-    ctx.enqueue_copy(dst_ptr=fp_.ptr(), src_buf=dp)
-    if not on_dev:
-        ctx.enqueue_copy(dst_ptr=vmax, src_buf=dx)
-        ctx.enqueue_copy(dst_ptr=mp, src_buf=dm)
-        ctx.enqueue_copy(dst_ptr=vp, src_buf=dv)
-    ctx.synchronize()
-    _ = m_view^
-    _ = v_view^
-    _ = x_view^
+    # reread (2026-12-08): from the first queued copy to the one wait, a raise first lets the device finish every
+    # queued copy (they read and write fp_, fg and the caller's / pool's state words) before those buffers go
+    try:
+        ctx.enqueue_copy(dst_buf=dp, src_ptr=fp_.ptr())
+        ctx.enqueue_copy(dst_buf=dg, src_ptr=fg.ptr())
+        if on_dev:
+            # late-fix: max_exp_avg_sq lives in the device slot beside m and v. The slot's first amsgrad step sizes
+            # it and uploads the member's words (zeros, or a checkpoint loaded before the slot took it) ONCE; every
+            # later step reads and writes it in place: nothing crosses the bus for it per step (was n up + n down)
+            var xpool = OPT_POOL.get_or_create_ptr()
+            if len(xpool[].x[h]) < n:
+                xpool[].x[h] = ctx.enqueue_create_buffer[DType.float32](n)
+                ctx.enqueue_copy(dst_buf=xpool[].x[h], src_ptr=vmax)
+        else:
+            # a host slot / no slot: the moments go up and down per step, and max_exp_avg_sq with them
+            ctx.enqueue_copy(dst_buf=dx, src_ptr=vmax)
+            ctx.enqueue_copy(dst_buf=dm, src_ptr=mp)
+            ctx.enqueue_copy(dst_buf=dv, src_ptr=vp)
+        var pool = OPT_POOL.get_or_create_ptr()
+        var m_view = pool[].m[h].create_sub_buffer[DType.float32](0, n) if on_dev else dm.create_sub_buffer[
+            DType.float32](0, n)
+        var v_view = pool[].v[h].create_sub_buffer[DType.float32](0, n) if on_dev else dv.create_sub_buffer[
+            DType.float32](0, n)
+        var x_view = pool[].x[h].create_sub_buffer[DType.float32](0, n) if on_dev else dx.create_sub_buffer[
+            DType.float32](0, n)
+        var sc = amsgrad_scalars(lr64, hy.beta1, hy.beta2, t)
+        ctx.enqueue_function[adam_amsgrad_kernel](
+            dp.unsafe_ptr(), dg.unsafe_ptr(), m_view.unsafe_ptr(), v_view.unsafe_ptr(), x_view.unsafe_ptr(),
+            Int32(n), Int32(1 if hy.kind == 2 else 0), Int32(1 if hy.maximize else 0),
+            Float32(hy.beta1), Float32(hy.beta2), Float32(hy.eps), Float32(hy.weight_decay), Float32(lr64),
+            sc[0], sc[1],
+            grid_dim=(amsgrad_grid_for(n), 1, 1), block_dim=(AMSGRAD_TPB, 1, 1),
+        )
+        ctx.enqueue_copy(dst_ptr=fp_.ptr(), src_buf=dp)
+        if not on_dev:
+            ctx.enqueue_copy(dst_ptr=vmax, src_buf=dx)
+            ctx.enqueue_copy(dst_ptr=mp, src_buf=dm)
+            ctx.enqueue_copy(dst_ptr=vp, src_buf=dv)
+        ctx.synchronize()
+        _ = m_view^
+        _ = v_view^
+        _ = x_view^
+    except error:
+        try:
+            ctx.synchronize()
+        except:
+            pass
+        _ = fp_.ptr()  # the host words the queued copies read and wrote, alive past the wait
+        _ = fg.ptr()
+        raise error^
     _ = dx^  # before `dp`: on a device slot they are views of it
     _ = dm^
     _ = dv^

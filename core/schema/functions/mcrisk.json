@@ -319,7 +319,8 @@
         {"name": "price", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The price (Python's float)."},
         {"name": "stderr", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "Its standard error (Python's float)."},
         {"name": "n_paths", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The paths simulated."}
-      ]
+      ],
+      "conformance": {"verify": {"note": "lane coverage (2026-12-08): the core verify's lane, an up-and-out call (S 100, K 90, barrier 120, T 1, r 0.02, sigma 0.2) over 256 seeded paths of 16 steps", "values": [{"key": "flag", "kind": "str", "text": "c"}, {"key": "S", "kind": "float", "number": 100.0}, {"key": "K", "kind": "float", "number": 90.0}, {"key": "T", "kind": "float", "number": 1.0}, {"key": "r", "kind": "float", "number": 0.02}, {"key": "sigma", "kind": "float", "number": 0.2}, {"key": "barrier", "kind": "float", "number": 120.0}, {"key": "barrier_type", "kind": "str", "text": "up-and-out"}, {"key": "n_steps", "kind": "int", "integer": 16}, {"key": "n_paths", "kind": "int", "integer": 256}, {"key": "random_state", "kind": "int", "integer": 7}]}}
     },
     {
       "name": "mc_american", "python": "bindings/mojolearn/mcrisk.py", "doc": "The price of an American option by least-squares Monte Carlo (Longstaff-Schwartz) under geometric Brownian motion.",
@@ -347,7 +348,8 @@
         {"name": "price", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The price (Python's float)."},
         {"name": "stderr", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "Its standard error (Python's float)."},
         {"name": "n_paths", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The paths simulated."}
-      ]
+      ],
+      "conformance": {"verify": {"note": "lane coverage (2026-12-08): the core verify's lane, an American put (S 100, K 100, T 1, r 0.05, sigma 0.2) by Longstaff-Schwartz over 256 seeded paths of 8 exercise steps", "values": [{"key": "flag", "kind": "str", "text": "p"}, {"key": "S", "kind": "float", "number": 100.0}, {"key": "K", "kind": "float", "number": 100.0}, {"key": "T", "kind": "float", "number": 1.0}, {"key": "r", "kind": "float", "number": 0.05}, {"key": "sigma", "kind": "float", "number": 0.2}, {"key": "n_steps", "kind": "int", "integer": 8}, {"key": "n_paths", "kind": "int", "integer": 256}, {"key": "random_state", "kind": "int", "integer": 7}]}}
     },
     {
       "name": "var_es", "python": "bindings/mojolearn/mcrisk.py", "doc": "Historical value at risk and expected shortfall of a P&L sample (the k = max(1, floor(n (1 - confidence))) worst scenarios).",
@@ -424,7 +426,7 @@
         {"name": "k", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The tail's scenario count."},
         {"name": "pnl", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The simulated P&L, (n_scenarios,): a field of the RESULT only with return_pnl (Python's namespace has no pnl otherwise)."}
       ],
-      "conformance": {"refusal": {"param": "distribution", "kind": "float", "value": 2.0, "text": "TypeError: monte_carlo_var: distribution must be a string"}}
+      "conformance": {"refusal": {"param": "distribution", "kind": "float", "value": 2.0, "text": "TypeError: monte_carlo_var: distribution must be a string"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, two risk factors (weights [0.6, 0.4], a correlated covariance), 512 seeded normal scenarios, confidence 0.95", "values": [{"key": "confidence", "kind": "float", "number": 0.95}, {"key": "n_scenarios", "kind": "int", "integer": 512}, {"key": "random_state", "kind": "int", "integer": 7}], "arrays": [{"key": "weights", "dtype": "F64", "shape": [2], "rows": 2, "cols": 0, "data": [0.6, 0.4]}, {"key": "mean", "dtype": "F64", "shape": [2], "rows": 2, "cols": 0, "data": [0.01, 0.005]}, {"key": "cov", "dtype": "F64", "shape": [2, 2], "rows": 2, "cols": 2, "data": [0.04, 0.01, 0.01, 0.09]}]}}
     },
     {
       "name": "stress_test", "python": "bindings/mojolearn/mcrisk.py", "doc": "The P&L of each stress scenario: scenarios @ positions, summed in the order of the risk factors.",

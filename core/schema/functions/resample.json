@@ -125,7 +125,7 @@
       "outputs": [
         {"name": "indices", "kind": "array", "dtype": "I32", "shape": "[m]", "pack": {"address": 4}, "capacity": {"int": 17}, "doc": "The row indices, int32."}
       ],
-      "conformance": {"refusal": {"param": "n", "kind": "float", "value": 10.0, "text": "TypeError: mojolearn resample: n must be an int, got float"}}
+      "conformance": {"refusal": {"param": "n", "kind": "float", "value": 10.0, "text": "TypeError: mojolearn resample: n must be an int, got float"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, ten bootstrap indices of 0 .. 9 with replacement, seed 7", "values": [{"key": "n", "kind": "int", "integer": 10}, {"key": "random_state", "kind": "int", "integer": 7}]}}
     },
     {
       "name": "resample",

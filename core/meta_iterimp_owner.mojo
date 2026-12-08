@@ -561,7 +561,9 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
             swap(slot[].post_al, box.fitted.post_al)
             swap(slot[].post_means, box.fitted.post_means)
             swap(slot[].post_side, box.fitted.post_side)
-        elif len(box.fitted.keep) < 2:
+        elif len(slot[].keep) < 2:
+            # (reread 2026-12-08: the fitted keep was swapped into the state above; `box.fitted.keep` holds the
+            # state's old list now, empty on a first fit, which sent every supplied-estimator fit down this edge case)
             # scikit-learn's edge case (:1017-1025): n_iter_ = 0, no step, the initial imputation
             slot[].n_iter = 0
             slot[].rng = box.fitted.rng
