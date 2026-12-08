@@ -146,8 +146,9 @@ def _host_item[K: Int](t: Int, grouped: Bool, total: Int, f: FP, q: IP):
 #: column's quantiles twice by bisection, 2 * log2(nq) steps of about four
 #: operations, which stays under 64 for every nq up to 256 and is taken as
 #: 64. The weights are cost estimates, never a shape: with
-#: HOST_MIN_TASK_WORK = 2^16 an element op runs inline below about 16k
-#: elements and gets one task per 8k elements above it, on every shape.
+#: HOST_MIN_TASK_WORK = 2^19 (lane host-par, the measured dispatch) an
+#: element op of weight 8 runs inline below about 128k elements and gets one
+#: task per 64k elements above it, on every shape.
 #: Every op here is a stage of independent units (each unit writes only its
 #: own outputs, the device contract above), so the task count moves no bit
 #: and no fold partition depends on it.
