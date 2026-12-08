@@ -169,12 +169,17 @@ def survival_tv_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
         return 1
 
 
-def survival_tv_timeline(a: _IntP, q: _IntP, f: F64P) raises -> Int:
-    """Operation 1: the split table into the caller's buffers (capacity rows); the interval count."""
+def survival_tv_timeline_admit(q: _IntP) raises:
+    """Operation 1's overwrite word, in its words (both columns' entries)."""
     if q[10] == 0:
         raise Error("NotImplementedError: add_covariate_to_timeline: overwrite=False (lifelines adds a change to the"
             + " base column of the same NAME) has no meaning for a table given by position; give the updated values"
             + " among the change values with overwrite=True")
+
+
+def survival_tv_timeline(a: _IntP, q: _IntP, f: F64P) raises -> Int:
+    """Operation 1: the split table into the caller's buffers (capacity rows); the interval count."""
+    survival_tv_timeline_admit(q)
     var n = q[0]
     var c = q[1]
     var qv = q[3]

@@ -1,12 +1,12 @@
 diff --git a/survival/cox_tv_long.mojo b/survival/cox_tv_long.mojo
 --- a/survival/cox_tv_long.mojo
 +++ b/survival/cox_tv_long.mojo
-@@ -352,7 +352,7 @@
+@@ -396,7 +396,7 @@
              continue
          # close the previous interval at t, open (t, next]
          if row >= at:
 -            obp[row * c + stop_col] = t
-+            obp[row * c + stop_col] = t + 1.0  # SABOTAGE faults-survival-tv-timeline-stop (lane faults, 2026-12-06): every split interval closes one time unit after the next one opens, both columns (add_covariate_to_timeline)
++            obp[row * c + stop_col] = wadd(t, W_ONE)  # SABOTAGE faults-survival-tv-timeline-stop (lane faults, 2026-12-06; words since lane gpu-gaps, 2026-12-08): every split interval closes one time unit after the next one opens, both columns (add_covariate_to_timeline)
          row += 1
          for col in range(c):  # the base row in force
              obp[row * c + col] = base[in_force_base * c + col]

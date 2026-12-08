@@ -1,0 +1,12 @@
+diff --git a/survival/cox_tv_long_device.mojo b/survival/cox_tv_long_device.mojo
+--- a/survival/cox_tv_long_device.mojo
++++ b/survival/cox_tv_long_device.mojo
+@@ -154,7 +154,7 @@
+     var mk = 0
+     if m > 0:
+         ctx.enqueue_function[k_tl_clean](
+-            Int32(q), idd.unsafe_ptr(), timed.unsafe_ptr(), valsd.unsafe_ptr(), f2w(delay), keep.unsafe_ptr(),
++            Int32(q), idd.unsafe_ptr(), timed.unsafe_ptr(), valsd.unsafe_ptr(), f2w(delay + 1.0), keep.unsafe_ptr(),  # SABOTAGE faults-survival-tv-timeline-delay-gpu (lane gpu-gaps, 2026-12-08): the device delays every change one time unit more, the device column only (add_covariate_to_timeline)
+             shifted.unsafe_ptr(), Int32(m), grid_dim=(_grid(m), 1, 1), block_dim=(SURV_TPB, 1, 1),
+         )
+         mk = _segments_of_i8(ctx, keep.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), m, bsum,
