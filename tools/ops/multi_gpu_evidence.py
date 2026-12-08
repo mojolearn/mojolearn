@@ -12,7 +12,9 @@ record layout and one-copy write are tools/ops/evidence_record.py's (one impleme
             [--devices N] [--processes P] [--faults] [--write <record_dir>]
         runs the core entry's parts against the column's identical library (MOJOLEARN_LIB_DIR, default build/capi):
         DEVICES (every lane on N .. 1 devices, a checkpoint restored on another count), PROCESSES (P workers joined to a
-        Coordinator against one process), OPTIMIZER (step_all_reduce on device-resident parameters against host
+        Coordinator against one process: on every column as P + 1 separate OS processes, unit processes_os, one GPU
+        per worker when the host shows P GPUs, else all on GPU 0, recorded as the placement; on the CPU column also
+        the in-process loopback form, unit processes), OPTIMIZER (step_all_reduce on device-resident parameters against host
         parameters, once per optimizer device count 1 .. N) and PROFILES (DistributedProgram / PartitionedProgram as
         their existing lanes check them); with --faults (the CPU column only: it rebuilds once per patch) the dist
         lanes' sabotage patches through `tools/algos_lane_check.py --native-faults --rows dist_`. N: the GPUs the host
@@ -24,15 +26,21 @@ record layout and one-copy write are tools/ops/evidence_record.py's (one impleme
         every case is MATCH or SKIPPED, 1 otherwise, 2 on a missing library or a refused argument.
 
     python3 tools/ops/multi_gpu_evidence.py entry --library <lib> --rtdir <dir> --out <file> --devices N
-            --processes P --parts M
-        one unit: opens the library and calls the entry (the `run` command starts one process per unit).
+            --processes P --parts M [--mode '<role words>']
+        one unit, or one role of the OS-process form (coordinator / worker / compare: the mode words of
+        core/multi_gpu_evidence.mojo THE OS-PROCESS FORM): opens the library and calls the entry (the `run` command
+        starts one process per unit and per role).
 
 PARALLEL PLAN (AGENTS.md hard rules): the unit is one part (or the optimizer part at one device count, or the faults
 runner), each its own process: independent. Units that use more than one GPU (DEVICES with N > 1, OPTIMIZER at a
 count > 1) run alone, one after another, after the others; every other unit runs side by side, workers = min(the
 cores this process may use, the units), capped by MOJOLEARN_TEST_WORKERS. Inside a unit the core runs its lanes on the
 calling thread (core/multi_gpu_evidence.mojo PARALLEL PLAN: the core verify's rule for lanes that make other states);
-the PROCESSES unit runs P + 1 concurrent host tasks.
+the PROCESSES unit runs P + 1 concurrent host tasks. The OS-process unit (processes_os) needs every GPU and runs
+ALONE on a GPU column: per joined case P + 1 concurrent processes (the Coordinator and one worker per GPU), the cases
+one after another, then one compare process; on the CPU column it runs beside the others (P + 1 processes that mostly
+wait on sockets). The tool only starts these processes, chooses the port once per case, bounds the wait (--timeout),
+stops the rest at the first failure and reaps every child.
 """
 import argparse
 import concurrent.futures
@@ -40,6 +48,8 @@ import ctypes
 import json
 import os
 import shutil
+import socket
+import subprocess
 import sys
 import time
 import types
@@ -55,6 +65,10 @@ TOOL = "tools/ops/multi_gpu_evidence.py"
 SYMBOL = "mojolearn_verify_multi_gpu"
 PART_DEVICES, PART_PROCESSES, PART_OPTIMIZER, PART_PROFILES = 1, 2, 4, 8
 FAULT_ROWS = "dist_"
+#: the joined lanes of the OS-process form: core/multi_gpu_evidence.mojo `_joined_lanes()` (two). The core's compare
+#: reads every lane of that list, so a case this tool did not start is REFUSED there ("no readable document"), never
+#: silently missing.
+JOINED_CASES = 2
 
 
 def cmd_entry(args):
@@ -62,9 +76,9 @@ def cmd_entry(args):
     its internal symbol."""
     lib = er.open_library(args.library, args.rtdir)
     fn = getattr(lib, SYMBOL)
-    fn.argtypes = (ctypes.c_char_p, ctypes.c_int64, ctypes.c_int64, ctypes.c_int64)
+    fn.argtypes = (ctypes.c_char_p, ctypes.c_int64, ctypes.c_int64, ctypes.c_int64, ctypes.c_char_p)
     fn.restype = ctypes.c_int64
-    rc = fn(args.out.encode(), args.devices, args.processes, args.parts)
+    rc = fn(args.out.encode(), args.devices, args.processes, args.parts, args.mode.encode() if args.mode else None)
     if rc != 0:
         lib.mojolearn_core_last_error.argtypes = (ctypes.c_void_p, ctypes.c_int64)
         lib.mojolearn_core_last_error.restype = ctypes.c_int64
@@ -76,10 +90,15 @@ def cmd_entry(args):
 
 
 def units_of(device, n, processes, faults):
-    """[(name, parts, optimizer device count or None, exclusive, kind)]."""
+    """[(name, parts, optimizer device count or None, exclusive, kind)]. `processes` (the loopback form, one process)
+    runs on the CPU column only: on a GPU column the core SKIPs it (two in-process workers wait on each other under the
+    device-work lock); `processes_os` (the OS-process form) runs on every column, alone on a GPU column (it needs every
+    GPU)."""
     out = [("devices", PART_DEVICES, None, n > 1, "entry"),
-           ("processes", PART_PROCESSES, None, False, "entry"),
+           ("processes_os", PART_PROCESSES, None, device != "cpu", "joined"),
            ("profiles", PART_PROFILES, None, False, "entry")]
+    if device == "cpu":
+        out.append(("processes", PART_PROCESSES, None, False, "entry"))
     for k in range(1, n + 1):
         out.append(("optimizer_%d" % k, PART_OPTIMIZER, k, k > 1, "entry"))
     if faults:
@@ -87,11 +106,93 @@ def units_of(device, n, processes, faults):
     return out
 
 
+def entry_argv(ctx, doc, devices, parts, mode=""):
+    """The argv of one `entry` process (this file, the library, the core entry's arguments, the mode words)."""
+    argv = [sys.executable, str(Path(__file__).resolve()), "entry", "--library", str(ctx.library),
+            "--rtdir", str(ctx.rtdir), "--out", str(doc), "--devices", str(devices),
+            "--processes", str(ctx.processes), "--parts", str(parts)]
+    if mode:
+        argv += ["--mode", mode]
+    return argv
+
+
+def free_port():
+    """A loopback port free now, chosen ONCE per joined case (the Coordinator binds it with SO_REUSEADDR; the
+    workers' join retries its connect every 2 s up to its connect timeout, core/multi_gpu_evidence.mojo
+    _JOINED_TIMEOUT)."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def placement(device, gpus, processes):
+    """(the worker devices, the record's word): one GPU per worker when the host shows P GPUs of the column, else
+    every worker on GPU 0 (said in the record); device 0 on the CPU column."""
+    if device == "cpu":
+        return [0] * processes, "cpu"
+    if gpus >= processes:
+        return list(range(processes)), "one-gpu-per-worker"
+    return [0] * processes, "shared-gpu-0-of-%d" % gpus
+
+
+def joined_group(ctx, which, doc, devices, log, env):
+    """One joined case as P + 1 OS processes: the Coordinator on a free port, then the P workers. Waits for all
+    within ctx.timeout; at the first process that fails (rc != 0: the core wrote its document, then refused) or at the
+    deadline every other process is killed; every child is reaped in all cases (no orphan left listening). The rc of
+    each process, the Coordinator's first."""
+    port = free_port()
+    modes = ["coordinator case=%d port=%d workers=%d" % (which, port, ctx.processes)]
+    modes += ["worker case=%d port=%d worker=%d workers=%d device=%d" % (which, port, i, ctx.processes, devices[i])
+              for i in range(ctx.processes)]
+    procs, rcs = [], [None] * len(modes)
+    with open(log, "a") as f:
+        try:
+            for mode in modes:
+                argv = entry_argv(ctx, doc, 1, PART_PROCESSES, mode)
+                f.write("$ %s\n" % " ".join(argv))
+                f.flush()
+                procs.append(subprocess.Popen(argv, stdout=f, stderr=subprocess.STDOUT, env=env, cwd=str(ROOT)))
+            deadline = time.time() + ctx.timeout
+            while any(rc is None for rc in rcs):
+                for i, p in enumerate(procs):
+                    if rcs[i] is None:
+                        rcs[i] = p.poll()
+                if any(rc not in (None, 0) for rc in rcs):
+                    f.write("\n(a process failed: stopping the rest of case %d)\n" % which)
+                    break
+                if time.time() > deadline:
+                    f.write("\n(timed out after %s s: stopping case %d)\n" % (ctx.timeout, which))
+                    break
+                time.sleep(0.2)
+        finally:
+            for i, p in enumerate(procs):
+                if p.poll() is None:
+                    p.kill()
+                rcs[i] = p.wait()
+    return rcs
+
+
+def joined_unit(name, ctx, log, env, t0):
+    """The OS-process form (core/multi_gpu_evidence.mojo THE OS-PROCESS FORM): for each joined case one group of
+    processes (`joined_group`), the cases one after another (each needs every worker GPU); then one `compare` process,
+    where the core runs the one-process lane, reads every role's document and makes the verdicts."""
+    doc = ctx.out / "units" / ("%s.json" % name)
+    devices, where = placement(ctx.device, ctx.gpus, ctx.processes)
+    groups = [joined_group(ctx, which, doc, devices, log, env) for which in range(JOINED_CASES)]
+    rc = er.run_cmd(entry_argv(ctx, doc, 1, PART_PROCESSES, "compare workers=%d placement=%s" % (ctx.processes, where)),
+                    log, env, timeout=ctx.timeout)
+    status = json.loads(doc.read_text()).get("status") if doc.is_file() else None
+    return dict(unit=name, rc=rc, seconds=round(time.time() - t0, 1), doc=str(doc), status=status,
+                placement=where, worker_devices=devices, group_rcs=groups)
+
+
 def one_unit(unit, ctx):
     name, parts, opt_devices, _exclusive, kind = unit
     t0 = time.time()
     log = ctx.out / "logs" / ("%s.log" % name)
     env = dict(os.environ)
+    if kind == "joined":
+        return joined_unit(name, ctx, log, env, t0)
     if kind == "faults":
         argv = [sys.executable, str(ROOT / "tools/algos_lane_check.py"), "--native-faults", "--rows", FAULT_ROWS,
                 "--column", "cpu", "--out", str(ctx.out / "faults")]
@@ -102,10 +203,7 @@ def one_unit(unit, ctx):
     doc = ctx.out / "units" / ("%s.json" % name)
     if opt_devices is not None:
         env["MOJOLEARN_OPTIMIZER_DEVICE_COUNT"] = str(opt_devices)
-    argv = [sys.executable, str(Path(__file__).resolve()), "entry", "--library", str(ctx.library),
-            "--rtdir", str(ctx.rtdir), "--out", str(doc), "--devices", str(opt_devices or ctx.n),
-            "--processes", str(ctx.processes), "--parts", str(parts)]
-    rc = er.run_cmd(argv, log, env, timeout=ctx.timeout)
+    rc = er.run_cmd(entry_argv(ctx, doc, opt_devices or ctx.n, parts), log, env, timeout=ctx.timeout)
     status = None
     if doc.is_file():
         status = json.loads(doc.read_text()).get("status")
@@ -133,6 +231,10 @@ def case_lines(unit_result, device):
             digest = c["host"].get("digest")
         line = dict(part=c.get("part"), case=c.get("case"), unit=unit_result["unit"], digest=digest,
                     verdict=c.get("verdict"), why=c.get("why", ""), device=device)
+        if c.get("form"):
+            line["form"] = c["form"]
+        if unit_result.get("placement"):
+            line["placement"] = unit_result["placement"]
         if c.get("optimizer_devices") is not None:
             line["optimizer_devices"] = c["optimizer_devices"]
         out.append(line)
@@ -153,10 +255,12 @@ def cmd_run(args):
         return 2
     for d in (out / "logs", out / "units"):
         d.mkdir(parents=True, exist_ok=True)
+    for stale in (out / "units").glob("*.json"):  # an earlier run's documents never stand in for this run's
+        stale.unlink()
     gpus = max(1, er.gpu_probe(args.device)["count"])  # 1 on cpu / metal or when no probe answers
     n = args.devices or gpus
     ctx = types.SimpleNamespace(out=out, library=library, rtdir=rtdir, n=n, processes=args.processes,
-                                timeout=args.timeout)
+                                timeout=args.timeout, device=args.device, gpus=gpus)
     units = units_of(args.device, n, args.processes, args.faults)
     shared = [u for u in units if not u[3]]
     alone = [u for u in units if u[3]]
@@ -189,9 +293,8 @@ def cmd_run(args):
     # ONE copy per column: the previous record of this column is replaced whole (evidence_record.write_record)
     target = er.write_record(Path(args.write) / args.device, record, lines)
     (target / "units").mkdir(parents=True, exist_ok=True)
-    for r in results.values():
-        if r.get("doc") and Path(r["doc"]).is_file():
-            shutil.copy(r["doc"], target / "units" / Path(r["doc"]).name)
+    for f in sorted((out / "units").glob("*.json")):  # the units' documents and every role's (OS-process form)
+        shutil.copy(f, target / "units" / f.name)
     for ln in failed[:40]:
         print("multi_gpu_evidence: %s %s %s: %s" % (ln["verdict"], ln["part"], ln["case"], (ln["why"] or "")[:200]))
     print("multi_gpu_evidence: SUMMARY device=%s devices=%d cases=%d failed=%d record=%s" % (
@@ -218,6 +321,7 @@ def main(argv=None):
     q.add_argument("--devices", type=int, required=True)
     q.add_argument("--processes", type=int, required=True)
     q.add_argument("--parts", type=int, required=True)
+    q.add_argument("--mode", default="", help="one role of the OS-process form (coordinator / worker / compare words)")
     q.set_defaults(fn=cmd_entry)
     args = ap.parse_args(argv)
     return args.fn(args)
