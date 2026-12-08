@@ -318,7 +318,9 @@ static void csl_match_oracle(void) {
         csl_kw call;
         memset(&call, 0, sizeof call);
         csl_array(&call, "treatment", c.in[1], n);
-        int64_t result = csl_read(family, state, 0, c.in[0], n, 1, MOJOLEARN_DTYPE_F64, NULL, &call);
+        /* lane rt-seq: match is the schema's PREDICT query 1 (core/schema/causal.json, since 0d011cd21b; its own
+         * comment above says so); 0 asked a query the class has not ("no method of operation 4 and query 0") */
+        int64_t result = csl_read(family, state, 1, c.in[0], n, 1, MOJOLEARN_DTYPE_F64, NULL, &call);
         CHECK(result > 0, "case %s: match refused: %s", c.name, last_error());
         int64_t nt = 0, nc = 0;
         int64_t *t = csl_field_i64(result, "treated_index", &nt);

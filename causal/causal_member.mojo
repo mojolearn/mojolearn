@@ -760,6 +760,7 @@ def _ipw_fit(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].blocks.append(_f64_block(e))
     slot[].blocks.append(_f64_block(res.weights))
     slot[].blocks.append(CausalBlock(Int(mask.unsafe_ptr()), MEMBER_U8, 1, n))
+    _ = len(mask)  # lane rt-seq: alive past CausalBlock's copy (the DRLearner fold fix's rule)
     var ci: List[Float64] = [res.effect.lower, res.effect.upper]
     slot[].blocks.append(_f64_block(ci))
     var tb: List[Float64] = [bounds[1], bounds[2]]
@@ -916,6 +917,11 @@ def _dr_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var fold_words = to_i64(folds)
     slot[].blocks.append(CausalBlock(Int(fold_words.unsafe_ptr()), MEMBER_I64, 1, n))
     slot[].blocks.append(CausalBlock(Int(res.final.unsafe_ptr()), MEMBER_F32, 1, dx))
+    # lane rt-seq: the lists copied by address above named again AFTER their copies (AGENTS.md part 6: a local is freed
+    # at its last named use, here the `unsafe_ptr()` argument, before CausalBlock's copy read it: smoke cfcc7709c5
+    # causal "DRLearner: fold 1.8114e+13")
+    _ = len(fold_words)
+    _ = len(res.final)
     slot[].fitted = True
     slot[].result = List[CausalBlock]()
 
@@ -1110,6 +1116,8 @@ def _match_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     slot[].blocks = List[CausalBlock]()
     slot[].blocks.append(CausalBlock(Int(tw.unsafe_ptr()), MEMBER_I64, 1, m))
     slot[].blocks.append(CausalBlock(Int(cw.unsafe_ptr()), MEMBER_I64, 1, m))
+    _ = len(tw)  # lane rt-seq: alive past the copies on the estimate_att path too (it returns before the result's)
+    _ = len(cw)
     slot[].blocks.append(att_block^)
     slot[].fitted = True
     slot[].result = List[CausalBlock]()
@@ -1121,6 +1129,8 @@ def _match_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         return
     slot[].result.append(CausalBlock(Int(tw.unsafe_ptr()), MEMBER_I64, 1, m))
     slot[].result.append(CausalBlock(Int(cw.unsafe_ptr()), MEMBER_I64, 1, m))
+    _ = len(tw)  # lane rt-seq: alive past the result's copies
+    _ = len(cw)
 
 
 # ---------------------------------------------------------------- the meta-learners
@@ -1197,6 +1207,9 @@ def _meta_fit(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].scalars = [Float64(d)]
     slot[].blocks = List[CausalBlock]()
     slot[].blocks.append(CausalBlock(Int(coefs.unsafe_ptr()), MEMBER_F32, meta_rows(mk), width))
+    # lane rt-seq: alive past CausalBlock's copy (freed at the argument, its last use: smoke cfcc7709c5 causal "SLearner
+    # effect 4.34669e-41", "TLearner effect nan" read the coefficients from a freed block)
+    _ = len(coefs)
     slot[].fitted = True
     slot[].result = List[CausalBlock]()
 
