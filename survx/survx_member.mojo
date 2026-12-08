@@ -537,10 +537,18 @@ def _new_words(slot: _SlotPtr) -> SurvOptions:
     return SurvOptions(Int(slot[].params.unsafe_ptr()), len(slot[].params))
 
 
-def _cox_settings(mut inp: SurvCoxInputs, slot: _SlotPtr):
+def _cox_settings(mut inp: SurvCoxInputs, slot: _SlotPtr, who: String) raises:
+    """The Cox door's constructor checks at its place (origin/main bindings/survival_cox_door.mojo: alpha, then
+    l1_ratio; ties is the schema's enum), AFTER the subjects' checks, in the words of `who` ('FineGrayFitter', or
+    'CauseSpecificCoxFitter (cause k)' as origin/main bindings/survx_cr_door.mojo:337 renamed them). parity-main G14:
+    the schema checked them at fit before the data, without the cause. Once per fit."""
+    surv_alpha_check(slot[].params[1], who)
+    var l1 = slot[].params[3]
+    if not (l1 >= 0.0 and l1 <= 1.0):
+        raise Error("ValueError: " + who + ": l1_ratio must be in [0, 1]")
     inp.alpha = slot[].params[1]
     inp.ties = Int(slot[].params[2])
-    inp.l1 = slot[].params[3]
+    inp.l1 = l1
 
 
 def _fg_fit(slot: _SlotPtr, call: _CallPtr) raises:
@@ -599,7 +607,7 @@ def _fg_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var r_count = rows.count
     # the Cox fit of the rows: the Cox door's admission and RUN (its words name this estimator)
     var inp = SurvCoxInputs(who)
-    _cox_settings(inp, slot)
+    _cox_settings(inp, slot, who)
     inp.robust = robust
     var x_rows = MemberMatrix(Int(rows.x.unsafe_ptr()), r_count, p, MEMBER_F64)
     var status = SurvTail(1, Int(rows.status.unsafe_ptr()), r_count)
@@ -688,7 +696,7 @@ def _cs_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var k_count = len(causes)
     var first = who + " (cause " + String(survx_cause_code(causes[0])) + ")"
     var inp = SurvCoxInputs(first)
-    _cox_settings(inp, slot)
+    _cox_settings(inp, slot, first)
     inp.robust = robust
     var none = SurvTail(0, 0, 0)
     surv_cox_admit_data(inp, call[].x, call[].y, none, wt, none, none, none, none, en, opts, 5)
