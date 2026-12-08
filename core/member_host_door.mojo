@@ -109,7 +109,7 @@ Serial by nature: one member operation per call; the member's RUN, the admission
 from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
 from core.member_present import member_present_text_coded  # lane core-labels-out (NOT_IN_CORE rows 5-6)
-from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES
+from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME
 from core.result_store import ResultArray
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
@@ -2007,7 +2007,11 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         raise Error("ValueError: mojolearn core: " + e.name + " has no method of operation " + String(operation)
             + " and query " + String(query))
     ref method = e.methods[m]
-    if method.sparse_output == SCHEMA_SPARSE_OUTPUT_CSR and sparse_given(call.x):
+    if (method.sparse_output == SCHEMA_SPARSE_OUTPUT_CSR or method.sparse_output == SCHEMA_SPARSE_OUTPUT_SAME) and (
+            sparse_given(call.x)):
+        # lane core-labels-out (NOT_IN_CORE row 25): a SAME output of a sparse X asked as a RESULT is the RESULT fields
+        # data / indices / indptr / shape / layout with X's own structure (core/member_result.mojo
+        # `member_result_sparse_same`, written by core/member_host_sparse.mojo's close), never a dense output sized here
         # lane sparse2 (WIRE_WAVE1_CONTRACT.md A3.6): a sparse X's result of a new structure (HighlyVariableGenes.
         # transform) is the four RESULT fields the member appends, never a dense output sized here. One compare for
         # every other call of this path
