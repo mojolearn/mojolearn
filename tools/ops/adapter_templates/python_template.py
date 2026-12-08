@@ -2377,6 +2377,11 @@ def function_lines(f, def_name=None):
     states = {o["name"]: o.get("kind_name") for o in f["outputs"] if o.get("kind") == "state"}
     if states:
         extra.append("states=%s" % py_value(states))
+    follows = {o["name"]: o["dtype_follows"] for o in f["outputs"] if isinstance(o.get("dtype_follows"), str)}
+    if follows:
+        # adapters3 (wire6 W6-6, fast-kernels2 W2): an output allocated in the named input's dtype when that is float64
+        # (linalg.matmul's product)
+        extra.append("follows=%s" % py_value(follows))
     lines = ["%s = _Function(%r, {%s}%s%s%s)" % (slot, f["path"], ", ".join(
         "%r: %r" % kv for kv in special_types(f["params"]).items()),
         ", result_object=True" if f.get("result_object") else "",

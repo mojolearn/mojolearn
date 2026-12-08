@@ -3338,7 +3338,9 @@ class _Estimator:
                 held = ya.keep
                 while isinstance(held, tuple):  # (the descriptor is the first of the objects the argument keeps)
                     held = held[0]
-                code = held.dtype
+                # adapters3 (wire6 W6-7): the descriptor's element dtype in the low byte BESIDE
+                # MOJOLEARN_LAYOUT_STRIDED (the core reads `& 255`)
+                code = (held.dtype & 0xFF) | LAYOUT_STRIDED
             y_dtype = code | (LAYOUT_Y_MATRIX if ya.ndim == 2 else 0)
         rc = _output_form(self.__dict__["_family"], h, op, flags, rows, cols, ya.cols if ya.addr else 0, y_dtype,
                           form)
@@ -4453,11 +4455,13 @@ class _Function:
                  "json_outputs", "accept", "lists", "list_outputs", "sparse_outputs", "star",
                  # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G2): the result class, decoded texts, json_text
                  # params, state outputs
-                 "result_class", "texts", "json_text", "states", "ints_exact")
+                 "result_class", "texts", "json_text", "states", "ints_exact",
+                 # adapters3 (wire6 W6-6): {output: the input whose float64 dtype it is allocated in} (matmul's product)
+                 "follows")
 
     def __init__(self, path, types, result_object=False, json_outputs=(), dtypes=None, lists=None,
                  list_outputs=None, sparse_outputs=(), star=None, result_class=None, texts=None, json_text=(),
-                 states=None, ints_exact=()):
+                 states=None, ints_exact=(), follows=None):
         """ABI 11 (lane W2-GEN): `dtypes` {array: its manifest dtype names} (the dtypes passed by pointer as they are;
         an array not named takes the four core reals); `lists` {array: "list" | "named"} (an ARRAY LIST: the caller
         gives a sequence of arrays, or a dict of them for "named"; the key is repeated once per item, or
@@ -4484,6 +4488,7 @@ class _Function:
         self.texts = dict(texts or {})
         self.json_text = frozenset(json_text)
         self.ints_exact = frozenset(ints_exact)  # leftovers3 W-LO12: a list of ints only is INTEGERS
+        self.follows = dict(follows or {})
         self.states = dict(states or {})
         self.result_type = None
         self.id = -1
@@ -4704,7 +4709,16 @@ def _function_call(f, arrays, values, outs=()):
                     and f.out_names[k] not in f.json_outputs and f.out_names[k] not in f.list_outputs \
                     and f.out_names[k] not in f.sparse_outputs and f.out_names[k] not in f.states:
                 # ABI 11: a complex / U8 / U32 / I8 / BF16 output too, in its own dtype (BF16 as its raw words)
-                out, addr = _empty(s_dtypes[k], ext if rank else (1,))
+                code = s_dtypes[k]
+                follow = f.follows.get(f.out_names[k])
+                if follow is not None:
+                    # adapters3 (wire6 W6-6): matmul's product in a's dtype when a is float64 (the core refuses a
+                    # float32 product of float64 inputs, and every library but a fast NVIDIA / AMD one float64 inputs)
+                    src = next((i for key_b, i in zip(akeys, ins) if key_b == follow.encode("utf-8")), None)
+                    if src is not None and (src.dtype & 0xFF) == DTYPE_F64:
+                        code = DTYPE_F64
+                        s_dtypes[k] = code
+                out, addr = _empty(code, ext if rank else (1,))
                 dsts[k] = out
                 d_addr[k] = addr
                 d_ranks[k] = rank
