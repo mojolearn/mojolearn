@@ -897,6 +897,10 @@ def verify_function_lanes(conformance, manifest, references):
         if m is None or m.get("c_pending"):
             raise TableError("verify lane %s: function %s is not served by the C path" % (name, path))
         lines = ["    lane.function_path = String(%s)" % mojo_string(path)]
+        if entry.get("verify"):
+            # the multi-call form of a function's conformance.verify (makes fitted first, refs, calls, digest), as
+            # capi/tests/function_conformance.json writes it: a function lane that needs an estimator state
+            lines += function_verify_lines(entry["verify"], name)
         for v in entry.get("values", []):
             lines += function_value_lines(v, name)
         for a in entry.get("arrays", []):

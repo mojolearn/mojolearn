@@ -194,9 +194,13 @@ def estimator_lane_specs(conformance):
     for entry in conformance.get("verify_lanes") or []:
         if "function" in entry:
             # lane verify-in-core: a function lane of verify_lanes.json / verify_lanes.d (the function's own case form)
-            out.append(("function:" + entry["name"], "function", {
-                "name": entry["function"], "form": "case",
-                "case": {"values": entry.get("values") or [], "arrays": entry.get("arrays") or []}}))
+            if entry.get("verify"):
+                out.append(("function:" + entry["name"], "function", {
+                    "name": entry["function"], "form": "verify", "case": entry["verify"]}))
+            else:
+                out.append(("function:" + entry["name"], "function", {
+                    "name": entry["function"], "form": "case",
+                    "case": {"values": entry.get("values") or [], "arrays": entry.get("arrays") or []}}))
             continue
         out.append(("estimator:" + entry["name"], "estimator", {"name": entry["name"], "verify": entry["verify"],
                                                                "lane_file": True}))

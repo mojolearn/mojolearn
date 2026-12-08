@@ -7751,9 +7751,13 @@ VERIFY_LANE_KEYS = (VERIFY_KEYS - {"none"}) | {"lane", "same_as", "expect", "pro
 #: the file) holds FUNCTION lanes: {"lane": its own name (reference key "function:<lane>"), "function": the public
 #: function's path, "values": [case values], "arrays": [case arrays] (the forms of a function's conformance case in
 #: capi/tests/function_conformance.json), "note", "old_case", "profile", "cost_allow"}: one public function verified
-#: under as many lanes as the old verify had cases (core VerifyLane.function_path).
+#: under as many lanes as the old verify had cases (core VerifyLane.function_path). A lane that needs an estimator
+#: state gives "verify" instead of values and arrays: the multi-call form of a function's conformance.verify as
+#: capi/tests/function_conformance.json writes it ({"makes": [{"estimator", "construct", "fit", "fit_arrays"}],
+#: "calls", "values" (a {"key", "ref"} names a make or a call's output), "arrays", "digest", "skip_fields"}).
 VERIFY_LANES_DIR = "verify_lanes.d"
-VERIFY_FUNCTION_LANE_KEYS = {"lane", "function", "values", "arrays", "note", "old_case", "profile", "cost_allow"}
+VERIFY_FUNCTION_LANE_KEYS = {"lane", "function", "values", "arrays", "verify", "note", "old_case", "profile",
+                             "cost_allow"}
 
 
 def check_verify_lanes(estimators, functions=()):
@@ -7796,8 +7800,12 @@ def check_verify_lanes(estimators, functions=()):
             if not isinstance(x.get("values", []), list) or not isinstance(x.get("arrays", []), list):
                 problem("%s %s" % (path.name, name), "values and arrays are lists of case values and case arrays")
                 continue
+            if "verify" in x and (not isinstance(x["verify"], dict) or x.get("values") or x.get("arrays")):
+                problem("%s %s" % (path.name, name), "verify is one object (the function conformance.verify form: "
+                        "makes, calls, values, arrays, digest), given instead of values and arrays")
+                continue
             function_lanes.append({"name": name, "function": x["function"], "values": list(x.get("values", [])),
-                                   "arrays": list(x.get("arrays", []))})
+                                   "arrays": list(x.get("arrays", [])), "verify": dict(x.get("verify") or {})})
             continue
         if not isinstance(x, dict) or not _keys(x, VERIFY_LANE_KEYS, w):
             continue
