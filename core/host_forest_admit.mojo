@@ -17,6 +17,7 @@ The C library's construction by name reaches `host_forest_new_named` through cor
 `member_host_named_state` (one name compare: RESULT WIRING W-HOST-1). SECOND BINARY: the C library only (it
 imports the archive load tail); no state of its own. Cost: once per construction, one copy of each array into its
 block (the import copies it once more, as a loaded file's blocks are); nothing per row."""
+from std.os.path import exists
 from core.member_host_door import MemberNamed
 from core.member_families import MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_GBDT
 from core.member_schema import schema_check_on
@@ -215,6 +216,10 @@ def _path_of(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) 
 
 def _file_bytes(path: String) raises -> List[UInt8]:
     """The whole file at `path` (Python's `open(path, 'rb').read()` of the old loader's reader)."""
+    # parity-main G14: a missing file is refused in Python's open() words, as origin/main's loader opened it with
+    # Python's open (bindings/classical_archive_read_door.mojo:304); one stat per load
+    if not exists(path):
+        raise Error("FileNotFoundError: [Errno 2] No such file or directory: " + schema_repr_text(path))
     var data = List[UInt8]()
     try:
         with open(path, "r") as f:
