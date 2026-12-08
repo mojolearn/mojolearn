@@ -947,9 +947,17 @@ def _train_program_control[
         loop_owned.append(words)
         # lane mixed-precision2: the SCALED instance's cell (absent from every other instance)
         var amp_cell = dummy_ptr()
+        # audit-amp: the scaler's update words, read once a fit (they were read through the scaler's pointer a batch)
+        var amp_growth = Float32(0.0)
+        var amp_backoff = Float32(0.0)
+        var amp_interval = 0
         comptime if scaled:
             amp_cell = _fit_scaler_open(s, cfg, trainable, states, scaler_address)
             loop_owned.append(amp_cell)
+            var scr = _ScalerRef(unsafe_from_address=scaler_address)
+            amp_growth = scr[].growth_factor
+            amp_backoff = scr[].backoff_factor
+            amp_interval = scr[].growth_interval
         comptime if extras:
             # lane scvi-2: the schedule's parameter and the held-out buffers, once per fit (freed with loop_owned)
             _fit_extras_admit(s, p, ext[], trainable, widths, tcols, loss_kind, n_iter_no_change, epochs, bs,
@@ -1171,7 +1179,7 @@ def _train_program_control[
                     # GradScaler.unscale_: every trained gradient times 1 / scale, the cell's flag set by a word that
                     # is not finite (before the last-step gradient copies: they are the unscaled gradients)
                     for j in range(len(params)):  # driver-loop: over trained parameters (one launch a tensor)
-                        if selected[j]:
+                        if selected[j] and differentiable:  # audit-amp: as the step below
                             amp_unscale(s.ex, s.tape.gradient(s.tensor(phs[j])), p.param_shapes[j].count(), amp_cell)
                 if len(grads_out) != 0 and differentiable and e == epochs - 1 and bi == n_batches - 1:
                     for j in range(len(params)):  # driver-loop: over trained parameters (last-step gradient copies)
@@ -1258,20 +1266,21 @@ def _train_program_control[
                     comptime if scaled:
                         # lane mixed-precision2: GradScaler.step (the step's scalars once, from the cell's taken
                         # count; every tensor's update gated on the device) and GradScaler.update. The host count
-                        # still advances a batch (the dropout keys' step); the taken count replaces it after the loop
-                        amp_prepare_opt(s.ex, amp_cell, cfg.kind, lr, cfg.f1(), cfg.f2(), cfg.f7())
-                        for j in range(len(params)):  # driver-loop: over optimizer parameter updates
-                            if not selected[j]:
-                                continue
-                            var si = states[j]
-                            var st = s._state_view(si)
-                            amp_step_gated(s.ex, cfg.kind, cfg.flags(), lr, cfg.f1(), cfg.f2(), cfg.eps,
-                                           cfg.weight_decay, params[j], s.tape.gradient(s.tensor(phs[j])), st.s1,
-                                           st.s2, st.s3, p.param_shapes[j].count(), amp_cell)
-                            s.opt_states[si].t = s.opt_states[si].t + 1
-                        var scr = _ScalerRef(unsafe_from_address=scaler_address)
-                        amp_update_with(s.ex, amp_cell, scr[].growth_factor, scr[].backoff_factor,
-                                        scr[].growth_interval)
+                        # still advances a batch (the dropout keys' step); the taken count replaces it after the loop.
+                        # audit-amp: a batch whose loss is not differentiable steps nothing (the float32 instance's
+                        # `not differentiable` skip; it was stepped with stale gradients and advanced the taken count)
+                        if differentiable:
+                            amp_prepare_opt(s.ex, amp_cell, cfg.kind, lr, cfg.f1(), cfg.f2(), cfg.f7())
+                            for j in range(len(params)):  # driver-loop: over optimizer parameter updates
+                                if not selected[j]:
+                                    continue
+                                var si = states[j]
+                                var st = s._state_view(si)
+                                amp_step_gated(s.ex, cfg.kind, cfg.flags(), lr, cfg.f1(), cfg.f2(), cfg.eps,
+                                               cfg.weight_decay, params[j], s.tape.gradient(s.tensor(phs[j])), st.s1,
+                                               st.s2, st.s3, p.param_shapes[j].count(), amp_cell)
+                                s.opt_states[si].t = s.opt_states[si].t + 1
+                            amp_update_with(s.ex, amp_cell, amp_growth, amp_backoff, amp_interval)
                     else:
                         for j in range(len(params)):  # driver-loop: over optimizer parameter updates
                             if not selected[j] or not differentiable or optimizer_clips(cfg):
