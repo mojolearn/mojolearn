@@ -2092,6 +2092,29 @@ def _in_rank(value, rank):
     return flat[0].item() if rank == 0 and flat.size == 1 else flat
 
 
+def _shape_of(X):
+    """X's shape as given (() for a number); lane wiring-core, G16 W4. Shape only."""
+    if _np is None or X is None:
+        return None
+    return tuple(_np.shape(X))
+
+
+def _flat_column(X):
+    """X of any rank as its values in one column (size x 1, a view of C-order memory); lane wiring-core, G16 W4."""
+    if _np is None or X is None:
+        return X
+    return _np.asarray(X).reshape(-1, 1)
+
+
+def _in_shape(value, shape):
+    """The answer of a flattened X reshaped to X's shape (a Python scalar for a number); lane wiring-core, G16 W4."""
+    if value is None or shape is None or not hasattr(value, "reshape"):
+        return value
+    if shape == ():
+        return value.reshape(-1)[0].item()
+    return value.reshape(shape) if value.size == int(_np.prod(shape)) else value
+
+
 def _series_of(v):
     """Lane wiring-core (parity-main G02 W3): the series count of a forecaster's y as given (a 1-D y one series) or of
     a fitted per-series attribute (its rows). Shape only."""

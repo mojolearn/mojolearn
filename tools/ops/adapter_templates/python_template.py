@@ -1335,6 +1335,12 @@ def method_lines(e, m):
         # is n x 1 (a view), the answer back in X's rank (Cholesky.solve's B, KaplanMeierFitter's times)
         pre.append("        _xrank = _rank_of(%s)" % x_arg)
         x_arg = "_column_of(%s)" % x_arg
+    any_rank = bool(m.get("x_any_rank")) and x_arg != "None" and not vector_row and not vector_column
+    if any_rank:
+        # lane wiring-core (parity-main G16 W4, "x_any_rank"): an X of any rank is its values as one column (size x 1,
+        # a view), the answer reshaped to X's shape (VariogramModel's lags)
+        pre.append("        _xshape = _shape_of(%s)" % x_arg)
+        x_arg = "_flat_column(%s)" % x_arg
     # lack-a W2 / ABI 14 (lane wire5-gen, core-params row 26): the CORE chooses the method a call with these flags runs
     # (mojolearn_estimator_method_for: two flags, or a flag whose method is not served, refused in its words); the
     # chosen method's outputs are answered in Python's order (layout). (Deleted: the exclusive check and the refusal.)
@@ -1395,6 +1401,8 @@ def method_lines(e, m):
         call = "_scalar_if(%s, _vec)" % call  # (lane wiring-core, G10 W3: a vector in, a Python float out)
     elif vector_column:
         call = "_in_rank(%s, _xrank)" % call  # (lane wiring-core, G11 W1: 1-D in, 1-D out; a scalar in, a scalar out)
+    elif any_rank:
+        call = "_in_shape(%s, _xshape)" % call  # (lane wiring-core, G16 W4: the answer in X's shape)
     r3 = m.get("python_rank3") if isinstance(m.get("python_rank3"), dict) else None
     if r3:
         # lane wiring-core (parity-main G17 W4 / G19 W4): the rows x (t * o) answer as Python's (rows, t, o) array, t the
@@ -2233,7 +2241,7 @@ def estimators_py(plans):
             "                       _held_of, _Contained, _contain, _scalar_dict, _shaped,",
             # lane wiring-core: a rows answer as (rows, t, o); a method's Python answer forms
             "                       _rank3, _answer_form, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,",
-            "                       _scalar_if, _rank_of, _column_of, _in_rank)", "",
+            "                       _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
