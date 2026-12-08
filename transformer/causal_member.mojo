@@ -94,6 +94,7 @@ from transformer.safetensors_core import (
     StInfo, StFile, StTensor, StCheckpoint, st_file_open, st_file_read, st_read_info, st_checkpoint_open,
     st_checkpoint_direct, st_checkpoint_index, st_checkpoint_info, st_checkpoint_read, st_checkpoint_close,
 )
+from transformer.causal_route_core import CAUSAL_CORE_ROUTE_PLACED, CAUSAL_CORE_ROUTE_RESIDENT
 from transformer.causal_lm_core import (
     CausalCoreModel, CausalCoreState, CausalCoreStream, CausalOptions, CausalTensor, CausalNamed, CausalPlanView,
     CausalNamedArray, causal_core_state_from_named,
@@ -1671,9 +1672,15 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         # generate(..., resident): resident=True keeps the door's admission (:2849-2864) and returns the ids the
         # default decode returns (its docstring's promise)
         if v.given(8) and v.boolean(8, "TypeError: resident must be a bool"):
+            # lane old-python-core r2 F15: the door's order (bindings/causal_lm_public_door.mojo:2857-2864), decided
+            # from the model's route word (resolved once at its build/placement): a ParallelCausalLM (placed) first;
+            # then greedy / eos; then any route that is not the resident session program (the host column's every
+            # model, a GPU model without the resident sessions). Once per generate call.
+            if m[].route == CAUSAL_CORE_ROUTE_PLACED:
+                raise Error("generation: resident=True runs in one process; ParallelCausalLM layers decode in their workers")
             if not o.greedy or len(o.eos) > 0:
                 raise Error("generation: resident=True decodes greedily to max_new_tokens; it takes greedy=True and no eos_token_id")
-            comptime if MEMBER_ROUTE_COLUMN_HOST:
+            if m[].route != CAUSAL_CORE_ROUTE_RESIDENT:
                 raise Error("generation: resident=True needs a GPU model whose numeric profile and norm have resident decode sessions")
         v.put(lm_causal_generate_ids(m[], ids^, b, l, maximum, o))
         return
