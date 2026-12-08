@@ -197,6 +197,10 @@ from x_ann.ann_member_form import (
     ann_member_release, ivf_member_fit, ivf_member_search, ivf_member_extend, ann_member_walk, ann_member_import,
 )
 from core.member_abi import MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_BLOCK_SCALARS
+# parity-main G05: an ANN search's filter (`_ann_search_flags`), one byte per indexed row as the door took it
+from core.member_abi import MEMBER_U8
+from x_ann.neighbors_ann_query_run import ann_mask_refusal
+comptime _ANN_FILTER_DTYPE = MEMBER_U8
 
 comptime _CHUNK = 256
 # ---------------------------------------------------------------- THE DOOR ROUTE
@@ -2894,6 +2898,62 @@ def _ivf_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         member_unsupported(String("IVFIndex"), operation)
 
 
+def _ann_search_flags(call: _CallPtr, owner: String, n: Int) raises -> Int:
+    """An ANN search's `filter` (parity-main G05; core/schema/ann.json: array 0 of the search's block, optional):
+    0 when not given, else the address of its n one-byte flags. The door's refusal and its condition (origin/main
+    bindings/neighbors_ann_query_native_door.mojo `_mask`: rank 1, n_rows_ long, a one-byte bool, row-major), in
+    its words (x_ann/neighbors_ann_query_run.mojo `ann_mask_refusal`). Once per search; nothing for a search without
+    a filter."""
+    if call[].array_count < 1 or call[].arrays == 0:
+        return 0
+    var data = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[0]
+    if data == 0:
+        return 0
+    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_ranks)[0]) if (
+        call[].array_ranks != 0) else 1
+    var extents = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].array_shapes)[0] if (
+        call[].array_shapes != 0) else 0
+    var length = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)[0]) if extents != 0 else -1
+    var word = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_dtypes)[0]) if (
+        call[].array_dtypes != 0) else -1
+    # the dtype word's low byte is the MEMBER dtype (bool and uint8 alike: one byte); 256 is column-major, which a
+    # rank-1 view does not need
+    if rank != 1 or length != n or (word & 255) != _ANN_FILTER_DTYPE:
+        raise Error(ann_mask_refusal(owner, n))
+    return data
+
+
+#: capi/mojolearn_core.h MOJOLEARN_DTYPE_BOOL (one byte, 0 false): a bool filter's dtype word (parity-main G07)
+comptime _IVF_FILTER_BOOL = 16
+
+
+def _ivf_search_flags(call: _CallPtr, n: Int) raises -> Int:
+    """IVFIndex.search's `filter` (parity-main G07; array 0 of the search's block, optional, as `_ann_search_flags`):
+    0 when not given, else the address of its n one-byte flags. origin/main's refusals in their order and words
+    (bindings/neighbor_query_native_door.mojo:291-329 `_ivf_filter`): the dtype (bool: one byte), the rank (1), then
+    one flag per indexed row. Once per search; nothing for a search without a filter."""
+    if call[].array_count < 1 or call[].arrays == 0:
+        return 0
+    var data = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[0]
+    if data == 0:
+        return 0
+    var word = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_dtypes)[0]) if (
+        call[].array_dtypes != 0) else -1
+    var byte_kind = word & 255
+    if byte_kind != _IVF_FILTER_BOOL and byte_kind != _ANN_FILTER_DTYPE:
+        raise Error("ValueError: IVF filter must have boolean dtype")
+    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].array_ranks)[0]) if (
+        call[].array_ranks != 0) else 1
+    if rank != 1:
+        raise Error("mojolearn: filter must be 1-D, got " + String(rank) + "-D")
+    var extents = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].array_shapes)[0] if (
+        call[].array_shapes != 0) else 0
+    var length = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)[0]) if extents != 0 else -1
+    if length != n:
+        raise Error("ValueError: IVF filter must have one flag per indexed row")
+    return data
+
+
 def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     """THE INDEX KINDS' MEMBER FORM (lane M-NBR, pass 3): every operation on IVFIndex made through the C library
     (kind 6, member form) and on the four ANN indexes (kinds 7 to 10), over x_ann/ann_member_form.mojo's bodies and
@@ -3025,16 +3085,18 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         var minted = held == 0
         if ivf:
             var probes = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[1])
+            var ivf_flags = _ivf_search_flags(call, slot[].ann.n)
             ivf_member_search(slot[].ann, entry, held, k, probes, q.data, q.rows, q.cols, call[].dst.data,
-                              call[].y.data)
+                              call[].y.data, ivf_flags)
         else:
             # the ten words lent out of the slot by swap for the call and swapped back (the slot's `ann` is the mutable
             # one); care-classical (2026-12-08): was a `.copy()`, a heap list per search
+            var flags = _ann_search_flags(call, owner, slot[].ann.n)
             var words = List[Float64]()
             swap(words, slot[].ann_words)
             try:
                 ann_member_search(slot[].ann, entry, on_device, held, words, q.data, q.rows, q.cols, call[].dst.data,
-                                  call[].y.data)
+                                  call[].y.data, flags)
             finally:
                 swap(words, slot[].ann_words)
         slot[].handle = held

@@ -16,8 +16,9 @@ extend of core/ivf_entry_table.mojo (bindings/neighbor_query_native_door.mojo `_
 refusals are the door's typed checks (x_ann/neighbors_ann_run.mojo, x_ann/neighbors_ann_query_run.mojo) in the
 door's order. No kernel, word or order changes: the bits are the door's on the same column.
 
-What the member form does not take (refused by the schema in words, core/schema/ann.json, neighbors.json): a search
-`filter` (a boolean array keyword: the C call form has no array keyword for a member method yet).
+A search `filter` of the four ANN kinds (parity-main G05) is the search method's array block (core/schema/ann.json,
+C54), admitted by core/neighbors_member.mojo `_ann_search_flags` and read by `ann_member_search` as the door's mask
+(IVFIndex's: `_ivf_search_flags` and `ivf_member_search`, parity-main G07).
 
 THREADS: one state one thread (the C library's THREADS paragraph); the device entries hold the core's device-work
 lock around their bodies, which serializes the resident registries the Python doors serialize with the GIL.
@@ -33,7 +34,7 @@ from core.ivf_entry_table import (
     ivf_index_search_call, ivf_index_release_call, ivf_index_export_call, ivf_extend_call,
 )
 from core.neighbors_entry_table_ann import (
-    ANN_OP_IVF_PQ_SEARCH, ANN_OP_IVF_SQ_SEARCH, ANN_OP_IVF_RABITQ_SEARCH, ANN_OP_CAGRA_SEARCH,
+    ANN_OP_IVF_PQ_SEARCH, ANN_OP_IVF_SQ_SEARCH, ANN_OP_IVF_RABITQ_SEARCH, ANN_OP_CAGRA_SEARCH, ANN_OP_FILTER_TOPK,
     ann_index_prepare_call, ann_index_search_call, ann_index_release_call, ann_index_export_codes_call,
     ann_search_call,
 )
@@ -45,6 +46,7 @@ from x_ann.neighbors_ann_query_run import (
     ANN_SEARCH_PQ, ANN_SEARCH_SQ, ANN_SEARCH_RABITQ, ANN_SEARCH_CAGRA, AnnSearchRequest, ann_search_plan,
     ann_handle_addresses, ann_full_addresses, ann_search_operation, ann_check_search_dims,
     ann_check_query_features, cagra_check_search, ivf_check_search, pq_check_search, ann_mask_fill_ones,
+    ann_mask_from_bytes, ann_filter_params,
     ann_search_owner,
 )
 from x_ann.neighbors_ann_run import (
@@ -319,13 +321,18 @@ def ann_cagra_seed(value: Float64, given: Bool) raises -> Int:
 
 def ann_member_search(mut f: AnnFitted, entry: NativeDescriptorCall, on_device: Bool, mut handle: Int,
                       words: List[Float64], queries: Int, m: Int, query_features: Int, distances: Int,
-                      ids: Int) raises:
-    """`search(queries)` of a fitted ANN kind: the door's checks in its order (the dimensions and n_neighbors, the
-    queries' width, then CAGRA's search words or the IVF kinds' n_lists / n_probes and IVF-PQ's fitted words), the
-    door's search plan, then ONE table call: on a device column the state's resident index (`handle`, prepared from
-    the fitted arrays at the first search; IVF-PQ's resident fit made it already), else the per-call search with an
-    all-ones filter. `distances` float32 and `ids` int32, m x n_neighbors each; the IVF kinds' candidate counts are
-    kept for `n_candidates_`. The queries were admitted finite by the caller (no status word)."""
+                      ids: Int, flags: Int) raises:
+    """`search(queries, filter=None)` of a fitted ANN kind: the door's checks in its order (the dimensions and
+    n_neighbors, the queries' width, then CAGRA's search words or the IVF kinds' n_lists / n_probes and IVF-PQ's
+    fitted words), the door's search plan, then ONE table call: on a device column the state's resident index
+    (`handle`, prepared from the fitted arrays at the first search; IVF-PQ's resident fit made it already), else the
+    per-call search with the all-ones filter. `distances` float32 and `ids` int32, m x n_neighbors each; the IVF
+    kinds' candidate counts are kept for `n_candidates_`. The queries were admitted finite by the caller (no status
+    word). `flags`, the search's `filter` (parity-main G05; origin/main bindings/neighbors_ann_query_native_door.mojo `_mask` and
+    `neighbors_ann_search` :423-498): 0 for none, else the address of the caller's n_rows_ one-byte flags, admitted
+    by the caller (rank 1, n_rows_ long, bool); the door's int32 mask is made once per filtered search; the IVF kinds
+    scan it inside the search, CAGRA searches itopk candidates and keeps the first n_neighbors allowed ones
+    (ANN_OP_FILTER_TOPK), as the door did. A search without a filter does exactly what it did before."""
     var owner = ann_member_owner(f.kind)
     if f.kind == ANN_FITTED_NONE:
         raise Error("ValueError: mojolearn " + owner + ": call fit before search")
@@ -333,8 +340,9 @@ def ann_member_search(mut f: AnnFitted, entry: NativeDescriptorCall, on_device: 
     var k = Int(words[3])  # n_neighbors: word [3] of every ANN kind
     ann_check_search_dims(f.n, f.dim, k)
     ann_check_query_features(owner, query_features, f.dim)
-    var request = AnnSearchRequest(f.kind, f.n, f.dim, k, m, 0, False, f.device_codes, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                                   0, 0)
+    var given = flags != 0
+    var request = AnnSearchRequest(f.kind, f.n, f.dim, k, m, 0, cagra and given, f.device_codes, 0, 0, 0, 0, 0, 0,
+                                   0, 0, 0, 0, 0)
     if cagra:
         # [4] itopk_size, [5] search_width, [6] max_iterations, [7] n_seeds, [8] random_state, [9] it is given
         request.graph_degree = f.graph_degree
@@ -358,14 +366,39 @@ def ann_member_search(mut f: AnnFitted, entry: NativeDescriptorCall, on_device: 
     var plan = ann_search_plan(request)
     var candidates = _i32(m)
     var stored = _stored(f)
+    # the caller's filter as the door's int32 mask (one pass over the indexed rows, once per filtered search; an
+    # unfiltered search makes nothing here)
+    var mask = List[Int32]()
+    if given:
+        mask = _i32(f.n)
+        ann_mask_from_bytes(Int(mask.unsafe_ptr()), flags, f.n, 1)
+    # CAGRA with a filter searches plan.selected (itopk) candidates into its own buffers, then keeps the first
+    # n_neighbors allowed ones in the caller's outputs (the door's filtered_distances / filtered_indices)
+    var found_d = distances
+    var found_i = ids
+    var wide_d = List[Float32]()
+    var wide_i = List[Int32]()
+    if request.filtered:
+        wide_d = _f32(m * plan.selected)
+        wide_i = _i32(m * plan.selected)
+        found_d = Int(wide_d.unsafe_ptr())
+        found_i = Int(wide_i.unsafe_ptr())
     if on_device:
         if handle == 0:
             if f.device_codes:
                 raise Error("RuntimeError: mojolearn IVFPQIndex: the resident index was released before its codes "
                     + "were read")
             handle = ann_index_prepare_call(entry, f.kind, stored, plan.prepare_params)
-        var addresses = ann_handle_addresses(f.kind, queries, distances, ids, Int(candidates.unsafe_ptr()), 0, False)
+        var addresses = ann_handle_addresses(f.kind, queries, found_d, found_i, Int(candidates.unsafe_ptr()),
+                                             Int(mask.unsafe_ptr()) if given else 0, given)
         _ = ann_index_search_call(entry, handle, addresses, plan.search_params)
+    elif given and not cagra:
+        # the IVF kinds' per-call search reads the caller's mask in place of the all-ones one
+        var addresses = ann_full_addresses(f.kind, stored, Int(mask.unsafe_ptr()), queries, found_d, found_i,
+                                           Int(candidates.unsafe_ptr()))
+        var operation = ann_search_operation(f.kind, ANN_OP_IVF_PQ_SEARCH, ANN_OP_IVF_SQ_SEARCH,
+                                             ANN_OP_IVF_RABITQ_SEARCH, ANN_OP_CAGRA_SEARCH)
+        _ = ann_search_call(entry, operation, addresses, plan.full_params)
     else:
         var mask_address = 0
         if not cagra:
@@ -375,12 +408,19 @@ def ann_member_search(mut f: AnnFitted, entry: NativeDescriptorCall, on_device: 
                 f.ones = _i32(f.n)
                 ann_mask_fill_ones(Int(f.ones.unsafe_ptr()), f.n)
             mask_address = Int(f.ones.unsafe_ptr())
-        var addresses = ann_full_addresses(f.kind, stored, mask_address, queries, distances, ids,
+        var addresses = ann_full_addresses(f.kind, stored, mask_address, queries, found_d, found_i,
                                            Int(candidates.unsafe_ptr()))
         var operation = ann_search_operation(f.kind, ANN_OP_IVF_PQ_SEARCH, ANN_OP_IVF_SQ_SEARCH,
                                              ANN_OP_IVF_RABITQ_SEARCH, ANN_OP_CAGRA_SEARCH)
         _ = ann_search_call(entry, operation, addresses, plan.full_params)
         _ = len(f.ones)  # read by the search through its address
+    if request.filtered:
+        # the door's ANN_OP_FILTER_TOPK: [candidate distances, candidate ids, mask, distances out, ids out]
+        var filter_addresses: List[Int] = [found_d, found_i, Int(mask.unsafe_ptr()), distances, ids]
+        _ = ann_search_call(entry, ANN_OP_FILTER_TOPK, filter_addresses, ann_filter_params(m, f.n, plan.selected, k))
+    _ = len(mask)  # read by the searches through its address
+    _ = len(wide_d)
+    _ = len(wide_i)
     _ = len(stored)
     if not cagra:
         f.candidates = candidates^
@@ -443,11 +483,14 @@ def _ivf_spans(f: AnnFitted) -> IvfIndexSpans:
 
 
 def ivf_member_search(mut f: AnnFitted, entry: NativeDescriptorCall, mut handle: Int, k: Int, n_probes: Int,
-                      queries: Int, m: Int, query_features: Int, distances: Int, ids: Int) raises:
-    """`IVFIndex.search(queries)` (bindings/neighbor_query_native_door.mojo `_ivf_search`): fitted, the queries' width
-    in the door's words, n_neighbors positive, then the state's resident index (prepared from the five arrays at the
-    first search after a host build or an extend; the resident build made it already) and its search: `distances`
-    float32, `ids` int32 (m x k), the candidate counts kept for `n_candidates_`."""
+                      queries: Int, m: Int, query_features: Int, distances: Int, ids: Int, flags: Int) raises:
+    """`IVFIndex.search(queries, filter)` (bindings/neighbor_query_native_door.mojo `_ivf_search`): fitted, the
+    queries' width in the door's words, n_neighbors positive, then the state's resident index (prepared from the five
+    arrays at the first search after a host build or an extend; the resident build made it already) and its search:
+    `distances` float32, `ids` int32 (m x k), the candidate counts kept for `n_candidates_`. `flags` (parity-main
+    G07): 0 for no filter, else the caller's n one-byte flags (admitted by core/neighbors_member.mojo
+    `_ivf_search_flags`), widened once per filtered search into the door's int32 keep mask (`_ivf_filter`'s
+    `_i32_vector`), which the search reads as its sample filter."""
     if f.kind != ANN_FITTED_IVF:
         raise Error("ValueError: call fit or load before search")
     if query_features != f.dim:
@@ -459,8 +502,15 @@ def ivf_member_search(mut f: AnnFitted, entry: NativeDescriptorCall, mut handle:
     if handle == 0:
         handle = ivf_index_prepare_call(entry, _ivf_spans(f), index.copy(), False)
     var candidates = _i32(m)
-    ivf_index_search_call(entry, handle, queries, distances, ids, Int(candidates.unsafe_ptr()), 0, index, m, k,
-                          n_probes, False)
+    var keep = List[Int32]()
+    var keep_address = 0
+    if flags != 0:
+        keep = _i32(f.n)
+        ann_mask_from_bytes(Int(keep.unsafe_ptr()), flags, f.n, 1)
+        keep_address = Int(keep.unsafe_ptr())
+    ivf_index_search_call(entry, handle, queries, distances, ids, Int(candidates.unsafe_ptr()), keep_address, index,
+                          m, k, n_probes, False)
+    _ = len(keep)  # read through keep_address above: named again past the search
     f.candidates = candidates^
     f.candidates_rows = m
 
