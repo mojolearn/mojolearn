@@ -85,7 +85,8 @@ struct NcFile(Movable):
         self.vars = List[NcVar]()
 
     def need(self, at: Int, count: Int) raises:
-        if at < 0 or count < 0 or at + count > len(self.data):
+        # audit-dist: `count > len - at` (a 64-bit begin word near 2**63 wrapped `at + count`)
+        if at < 0 or count < 0 or at > len(self.data) or count > len(self.data) - at:
             raise Error("ValueError: " + schema_repr_text(self.path) + " is not a readable NetCDF file: its header "
                 + "runs past the end of the file at byte " + String(at))
 
@@ -255,12 +256,21 @@ def nc_from_bytes(path: String, var data: List[UInt8]) raises -> NcFile:
 
 def nc_values_at(f: NcFile, v: NcVar) raises -> Int:
     """The byte where a non-record variable's values begin (its bytes checked); a record variable refused by name."""
+    var size = nc_type_size(v.nc_type)
+    if size == 0:  # audit-dist: an unknown type sized its values 0 bytes and passed the test below
+        raise Error("ValueError: " + schema_repr_text(f.path) + ": NetCDF type " + String(v.nc_type) + " of variable '"
+            + v.name + "'")
     var count = 1
     for k in range(len(v.dimids)):  # small-loop(the variable's dimensions)
-        if f.dim_lens[v.dimids[k]] == 0:
+        var n = f.dim_lens[v.dimids[k]]
+        if n == 0:
             raise Error("NotImplementedError: " + schema_repr_text(f.path) + ": a NetCDF record variable ('" + v.name
                 + "', on the unlimited dimension '" + f.dim_names[v.dimids[k]] + "') is not read by Mojolearn's "
                 + "NetCDF reader")
-        count *= f.dim_lens[v.dimids[k]]
-    f.need(v.begin, count * nc_type_size(v.nc_type))
+        # audit-dist: the product checked (32-bit lengths multiplied past 2**63 wrapped to a size the test passed)
+        if count > (1 << 58) // n:  # (times at most 8 bytes a value stays under 2**62)
+            raise Error("ValueError: " + schema_repr_text(f.path) + " is not a readable NetCDF file: variable '"
+                + v.name + "' holds more values than a file can")
+        count *= n
+    f.need(v.begin, count * size)
     return v.begin

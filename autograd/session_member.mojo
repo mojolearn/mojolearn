@@ -2043,10 +2043,15 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
                 for k in range(r.branches[2]):  # driver-loop: over this period's loss words
                     words.append(part[k])
                 ran += r.branches[2]
-                taken += (r.epoch - at[0]) * nb + r.consumed - at[1]
+                var moved = (r.epoch - at[0]) * nb + r.consumed - at[1]
+                taken += moved
                 source[].spec.epoch = r.epoch
                 source[].spec.consumed = r.consumed
                 _ = program_training_save[E, KIND](sid, pid, opt, path, batch_source_part_of(source[].spec))
+                if moved <= 0:
+                    # audit-dist (2026-12-07): a period that consumed no batch (a source with no batches) would
+                    # repeat forever, rewriting the file each time; the position cannot move, so the fit ends here
+                    break
             _fit_kept(slot, words, ran, False, 0, 0)
             _fit_out(slot, sink)
             return
