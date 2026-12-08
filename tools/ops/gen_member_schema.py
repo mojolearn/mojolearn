@@ -748,7 +748,7 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   # (with "item_types": the Python type of each element, cycled: ["int", "float"] fit_loop_, ["int"]
                   # a kernel_size, ["bool"]; "rows": true one container per row) and the dict's keys ("keys_from": the
                   # attribute whose values key each item: CauseSpecificCoxFitter.fitters_ by causes_)
-                  "container", "item_types", "container_rows", "keys_from",
+                  "container", "item_types", "container_rows", "keys_from", "csr_shape",
                   # lane parity-wiring (parity-large-c W5): the export block whose float64 words are the attribute's
                   # FULL shape for this state (SchemaAttribute.shape_block; up to MOJOLEARN_SHAPE_MAX 8 extents, read
                   # with mojolearn_estimator_attribute_shape_n)
@@ -758,7 +758,10 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
 PRESENT_BITS = {"scalar_when_one": 1, "rank_by_y": 2, "none_unless_word": 4, "none_when_empty": 8}
 RANK3_KINDS = {"lead_word": 1, "middle_pow2_of": 2}
 #: lane parity-wiring: the containers an attribute / output may be presented in, and their element types
-CONTAINERS = ("tuple", "list", "dict")
+CONTAINERS = ("tuple", "list", "dict",
+              # round 2 (parity-main G03 W2): a 3-item list attribute (indptr, indices, data) presented as a CSR record
+              # of shape "csr_shape" ([an attribute or "rows", an attribute or "rows"])
+              "csr")
 ITEM_TYPES = ("int", "float", "bool", "str")
 # (spec C45's "digest" grammar, DIGEST_* and its checker / emitter, was DELETED by lane W1C-GEN, 2026-12-06: lane
 # M-DIGEST made the core's ONE digest rule, core/member_digest.mojo, which reads no schema member; recoverable at
@@ -3212,6 +3215,12 @@ def check_attribute(e, a, where):
         problem(w, "item_types is a nonempty list of %s, with container" % " / ".join(ITEM_TYPES))
     if "container_rows" in a and "container" not in a:
         problem(w, "container_rows goes with container")
+    if a.get("container") == "csr" or "csr_shape" in a:
+        names = [x.get("name") for x in e.get("attributes", []) if isinstance(x, dict)]
+        cs = a.get("csr_shape")
+        if (a.get("container") != "csr" or "list" not in a or not isinstance(cs, list) or len(cs) != 2
+                or not all(s == "rows" or s in names for s in cs)):
+            problem(w, "container csr goes with a 3-item \"list\" and csr_shape [attribute or \"rows\", twice]")
     if "keys_from" in a:
         names = [x.get("name") for x in e.get("attributes", []) if isinstance(x, dict)]
         if a.get("container") != "dict" or a["keys_from"] not in names:
@@ -6310,7 +6319,7 @@ def manifest_estimators(estimators):
                 attr["none_negative"] = True
             # lane parity-wiring (wave 3): the container a language presents the read in (plan.py `container_of`);
             # the core's presented forms (present bits, rank3) need no manifest word: the form is the core's answer
-            for key in ("container", "item_types", "container_rows", "keys_from"):
+            for key in ("container", "item_types", "container_rows", "keys_from", "csr_shape"):
                 if key in a:
                     attr[key] = a[key] if not isinstance(a[key], list) else list(a[key])
             entry["attributes"].append(attr)

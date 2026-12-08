@@ -417,7 +417,7 @@ def attribute_answer(a):
 #: Julia a Tuple / Vector / Dict, R a list; MATLAB, Go, C++, Rust, Lean and Mojo keep the array the core answers
 #: (their array IS the language's sequence of scalars; a dict keyed by another attribute is a map in each, built from
 #: the two reads). The adapter computes nothing: the core's words, element by element in the stated type.
-CONTAINERS = ("tuple", "list", "dict")
+CONTAINERS = ("tuple", "list", "dict", "csr")
 
 
 def container_of(x):
@@ -428,7 +428,9 @@ def container_of(x):
     if c not in CONTAINERS and not x.get("split_by"):
         return None
     return {"container": c if c in CONTAINERS else "list", "item_types": list(x.get("item_types") or []),
-            "rows": bool(x.get("container_rows")), "keys_from": x.get("keys_from"), "split_by": x.get("split_by")}
+            "rows": bool(x.get("container_rows")), "keys_from": x.get("keys_from"), "split_by": x.get("split_by"),
+            # (round 2) a "csr" record's shape sources ([attribute or "rows"] x 2), else []
+            "csr_shape": list(x.get("csr_shape") or [])}
 
 
 def sparse_array(a):

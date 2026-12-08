@@ -2030,8 +2030,9 @@ def class_lines(e):
                 # scalars in the stated types (fit_loop_ (int, float), loss_curve_ list, a layer's kernel_size tuple,
                 # fitters_ by causes_); one conversion per attribute read, cached with it
                 head, expr = out[-1].split(" = ", 1)
-                out[-1] = "%s = _Contained(%r, %s, %r, %r, %r, %r)" % (
-                    head, a["name"], expr, cf["container"], tuple(cf["item_types"]), cf["rows"], cf["keys_from"])
+                out[-1] = "%s = _Contained(%r, %s, %r, %r, %r, %r%s)" % (
+                    head, a["name"], expr, cf["container"], tuple(cf["item_types"]), cf["rows"], cf["keys_from"],
+                    ", csr_shape=%r" % (tuple(cf["csr_shape"]),) if cf["csr_shape"] else "")
             if a.get("live"):
                 # parity-nn W-NN9 (lane parity): named like a parameter: the core's live value, wrapped as a data
                 # descriptor so it wins over the construction value the instance dict keeps for get_params

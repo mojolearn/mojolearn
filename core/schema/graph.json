@@ -250,10 +250,10 @@
          "note": "X the neighbor graph (dense: a nonzero cell is an edge; or a sparse X, MOJOLEARN_LAYOUT_SPARSE CSR, every stored entry an edge, its values never read: data may be NULL); y the group of each node as given, never re-coded: Python's admit_typed(labels, '<i4') (bindings/xneighbors_public_door.mojo:2971): int32 as it is, int64 / float32 / float64 by Array.astype's rules (a float truncated toward zero; NaN, infinity, a value outside int32 refused in its words), its rank, emptiness and count against the nodes refused in the door's words (:2961-2972; the member). y is F32 here, not I32codes (audit-p3-n-graph): a class-codes y would be label-encoded by an adapter or refused by the Go and Julia runtimes, while PAGA's groups are numbered as given (n_groups_ = the largest + 1); the host door hands an int32 / int64 y on unchanged and a float64 one as float32."}
       ],
       "attributes": [
-        {"name": "connectivities_", "block": "FAMILY", "list": {"count": 3, "dtypes": ["I32", "I32", "F32"]}, "shape": "[k]", "dtype": "F32",
+        {"name": "connectivities_", "container": "csr", "csr_shape": ["n_groups_", "n_groups_"], "block": "FAMILY", "list": {"count": 3, "dtypes": ["I32", "I32", "F32"]}, "shape": "[k]", "dtype": "F32",
          "note": "Python's record of the CSR arrays (indptr, indices, data) with shape (n_groups_, n_groups_): the three items in that order (core/xneighbors_member.mojo PA_BLOCK_CONN_PTR .. _VAL).",
          "doc": "Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty."},
-        {"name": "connectivities_tree_", "block": "FAMILY+3", "list": {"count": 3, "dtypes": ["I32", "I32", "F32"]}, "shape": "[k]", "dtype": "F32",
+        {"name": "connectivities_tree_", "container": "csr", "csr_shape": ["n_groups_", "n_groups_"], "block": "FAMILY+3", "list": {"count": 3, "dtypes": ["I32", "I32", "F32"]}, "shape": "[k]", "dtype": "F32",
          "doc": "The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (indptr, indices, data)."},
         {"name": "group_sizes_", "block": "FAMILY+6", "shape": "[c]", "dtype": "I32", "doc": "Number of nodes in each group."},
         {"name": "n_groups_", "block": "FAMILY+6", "block_dim": "cols", "shape": "scalar", "dtype": "I64", "doc": "Number of groups: the largest label plus one."}
@@ -390,7 +390,7 @@
         {"name": "n_iterations_", "block": "FAMILY+4", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64",
          "note": "A TRAINING record (Louvain's n_levels_ note): neither an answer of the fit nor hashed by digest_.",
          "doc":"Louvain levels or Leiden iterations run."},
-        {"name": "graph_", "block": "FAMILY+1", "list": {"count": 3, "dtypes": ["I32", "I32", "F32"]}, "shape": "[k]", "dtype": "F32",
+        {"name": "graph_", "container": "csr", "csr_shape": ["rows", "rows"], "block": "FAMILY+1", "list": {"count": 3, "dtypes": ["I32", "I32", "F32"]}, "shape": "[k]", "dtype": "F32",
          "note": "Python's record of the CSR arrays (indptr, indices int32, data float32) with shape (n, n) and format 'csr': the three items in that order (core/xneighbors_member.mojo PH_BLOCK_INDPTR .. _DATA).",
          "doc": "The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row."}
       ]

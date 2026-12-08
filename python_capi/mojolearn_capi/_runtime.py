@@ -2719,9 +2719,10 @@ class _Contained:
     """A fitted attribute presented in the plan's container (`_contain`), over the attribute's own descriptor `inner`:
     the inner read (cached in the instance dict by it), then the container, cached in its place. Once per read."""
 
-    def __init__(self, name, inner, container, item_types=(), rows=False, keys_from=None):
+    def __init__(self, name, inner, container, item_types=(), rows=False, keys_from=None, csr_shape=()):
         self.name = name
         self.inner = inner
+        self.csr_shape = tuple(csr_shape)  # (round 2) a "csr" record's shape sources
         self.container = container
         self.item_types = tuple(item_types)
         self.rows = rows
@@ -2742,7 +2743,14 @@ class _Contained:
                 return params[self.name]
             raise
         keys = getattr(obj, self.keys_from) if self.keys_from else None
-        shaped = _contain(value, self.container, self.item_types, self.rows, keys)
+        if self.container == "csr" and value is not None:
+            # (round 2, parity-main G03 W2) the (indptr, indices, data) list as a CSR record, its shape read from the
+            # named attributes (or the row count indptr gives): layout only
+            indptr, indices, data = value[0], value[1], value[2]
+            dims = tuple(len(indptr) - 1 if s == "rows" else int(getattr(obj, s)) for s in self.csr_shape)
+            shaped = types.SimpleNamespace(indptr=indptr, indices=indices, data=data, shape=dims, format="csr")
+        else:
+            shaped = _contain(value, self.container, self.item_types, self.rows, keys)
         if obj.__dict__.get(self.name) is value:
             obj.__dict__[self.name] = shaped
         return shaped
