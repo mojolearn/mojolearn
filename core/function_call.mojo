@@ -1522,8 +1522,10 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut buffers: List[L
     # a C128 array is cast once to C64 for a spec taking C64 and casting C128 (audit-p3-f3b SN4)
     var complex_cast = (base == MEMBER_C128 and (spec.dtypes & FUNCTION_DTYPE_C64) != 0
                         and (spec.cast_from & FUNCTION_DTYPE_C128) != 0)
+    # (lane wiring-core, parity-main G08 W8: an int8 source is cast where the spec's cast_from lists it (astro's
+    # cast_from, as origin/main's _typed_kind took it); it was refused whatever cast_from said)
     var castable = complex_cast or (spec.cast >= 0 and (spec.cast_from & mask) != 0 and base != MEMBER_BF16
-                                    and base != MEMBER_I8 and base != MEMBER_C64 and base != MEMBER_C128
+                                    and base != MEMBER_C64 and base != MEMBER_C128
                                     and (_is_float(spec.cast) or not _is_float(base)))
     if spec.inplace and not (takes and not wrong_order):
         raise Error("TypeError: mojolearn core C API: " + lay.name + "(): " + spec.name + " is written in place;"

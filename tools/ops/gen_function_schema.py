@@ -181,7 +181,9 @@ MEMBER_DTYPES = ("F32", "F64", "I32", "I64")
 #: W2-GEN: a cast target may also be complex64 (a C128 array cast once to it: audit-p3-f3b SN4); a cast SOURCE may also
 #: be U8 (read unsigned: audit-p3-f4 MI-U8-CAST) or C128
 CAST_TARGETS = MEMBER_DTYPES + ("C64",)
-CAST_SOURCES = MEMBER_DTYPES + ("U8", "C128")
+CAST_SOURCES = MEMBER_DTYPES + ("U8", "C128",
+                                # lane wiring-core (parity-main G08 W8): int8 (signed) and uint32 (unsigned) sources
+                                "I8", "U32")
 #: an OUTPUT's dtypes: the four, U8 (MEMBER_U8 4: bytes, a text's UTF-8 or a JSON document; lane P3-F9 SN 5, the
 #: FORMATS lane's SN 1; core/result_store.mojo `result_item_bytes` answers 1 for it, P3-F9 SN 6); W2-GEN: U32 (audit-p3-f6b
 #: SN-U32), I8 / BF16 (p3-f3a N1), C64 / C128 (audit-p3-f3b SN4, audit-p3-f4 S-SIG-4), TEXT (W1C-CORE decision (a):
