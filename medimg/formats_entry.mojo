@@ -362,9 +362,13 @@ def _read_pairs(q: FnIntPtr, a: FnIntPtr) raises -> Int:
     var opened_images = List[_Opened]()
     var opened_masks = List[_Opened]()
     # The sources are independent units (2 per pair: the image, then its mask). Volume files (no DICOM series) are
-    # opened across the host cores (each a file read, a serial gunzip and a header parse, the units side by side);
-    # a DICOM series keeps the serial loop, its open splits over its own files inside (a nested split would run
-    # inline). The first refusal in source order is raised, as the serial loop raised it.
+    # opened across the host cores (each a file read, a serial gunzip and a header parse, the units side by side).
+    # The first refusal in source order is raised, as the serial loop raised it.
+    # DECISION (care-io-prep, 2026-12-08), not a leftover: when any source is a DICOM series the outer loop over the
+    # sources stays serial. A series' open (dicom_files / dicom_series / dicom_volume, medimg/formats_dicom.mojo)
+    # already splits over its own files and frames with host_parallelize and uses every core; an outer split would
+    # make each of those inner splits run inline on its one worker (core/host_parallel.mojo NESTED REGIONS), so a
+    # few large series would get a few cores instead of all of them.
     var n_units = 2 * len(images)
     var unit_files = List[List[String]](capacity=n_units)
     var all_volume_files = True
