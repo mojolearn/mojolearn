@@ -1863,6 +1863,24 @@ def test_wave1_admit_outputs_and_arrays():
     assert words[0] == ("y", 3, 0, -1) and words[2][2] == -3
 
 
+def test_genfix4_held_by_names_an_estimator_param():
+    # lane GENFIX4 (mixed-precision2 WIRING 2: GradScaler.step): the first inout variadic array may be the held arrays
+    # of the object an estimator param of the method names; it is not Python's *args (a second variadic list follows)
+    e = est([], admit="training/optim_member.mojo optim_member_v2")
+    opt = {"name": "optimizer", "type": "estimator", "family": "NN_OPTIM", "fitted": "borrow", "required": True,
+           "default": None, "kind_texts": ["t", "t", "t", "t", "t"], "stage": "call", "value": "estimator"}
+    held = {"name": "params", "role": "inout", "held_by": "optimizer", "dtypes": ["F32"], "rank": [0, 8],
+            "variadic": True}
+    grads = {"name": "grads", "role": "inout", "dtypes": ["F32"], "rank": [0, 8], "variadic": True,
+             "same_count_as": "params"}
+    m = {"name": "step", "op": "PREDICT", "query": 42, "admit": "training/optim_member.mojo optim_member_v2",
+         "arrays": [held, grads], "params": [opt], "outputs": [{"name": "none", "kind": "none"}]}
+    assert not any("held_by" in x or "variadic array list" in x for x in method_problems(e, m))
+    assert gen.manifest_array(held)["held_by"] == "optimizer"
+    found = method_problems(e, dict(m, arrays=[dict(held, held_by="nope"), grads]))
+    assert any("held_by names an \"estimator\" param" in x for x in found), found
+
+
 def test_wave1_result_class_one_form():
     del gen._PROBLEMS[:]
     gen.check_result_class({"name": "GEEResults"}, "T", True)
