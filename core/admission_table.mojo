@@ -38,6 +38,8 @@ from core.admission_array import (
     ADMIT_DTYPE_U64,
 )
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_I8, MEMBER_U8, MEMBER_U32
+from core.member_abi import MemberCall, MemberMatrix  # lane forms-c: `table_call_in`, the one body of the call's table
+from core.member_families import MEMBER_FAMILY_GBDT
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from gbdt.data.category_map import (
@@ -796,6 +798,24 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
     _ = len(keyed_of)
     _ = len(start)
     return TableAdmitted(dense, keys, info, rows, cols, keyed, first_keyed)
+
+
+def table_call_in(mut call: MemberCall, family: Int, mut held: List[UInt64]) raises:
+    """THE TABLE X of a call, ONE body for every caller (lane forms-c: the C boundary, capi/mojolearn_core_capi.mojo
+    `_strided_in`, and the Mojo API's in-process Member, mojo_api/member.mojo, called it each with its own copy): an X
+    whose dtype carries TABLE_X admitted once by `table_admit` into `held` (the dense float32 X, the keyed columns'
+    keys and info rows, kept alive by the caller past the member call), `call.x` the dense X and `call.x_text` /
+    `x_text_info` the keys, which only the Gbdt member reads (`family`): any other family is refused in words when the
+    table holds a column that is not numbers. The caller has tested the bit (one test for every other call)."""
+    var descriptor = call.x.data
+    var t = table_admit("X", descriptor, held)
+    if t.keyed > 0 and family != MEMBER_FAMILY_GBDT:
+        raise Error(table_family_refusal(t.first_keyed))
+    # an empty table keeps a non-NULL X of 0 rows and its width (`_x_view`'s rule: refused with its shape)
+    call.x = MemberMatrix(t.dense if t.rows > 0 else descriptor, t.rows, t.cols, MEMBER_F32)
+    if t.keyed > 0 and t.rows > 0:
+        call.x_text = MemberMatrix(t.keys, t.keyed, t.rows, MEMBER_I64)
+        call.x_text_info = MemberMatrix(t.info, t.keyed, TABLE_INFO_WORDS, MEMBER_I64)
 
 
 def table_reorder(keys: Int, info: Int, keyed: Int, rows: Int, order: List[Int]) raises:

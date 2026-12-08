@@ -105,7 +105,7 @@ from core.archive_member_entry import archive_class_format
 # library's), and the state's warnings read by the core's renderer (mojolearn_estimator_notice's sources)
 from core.admission_table import (
     table_admit, table_family_refusal, TABLE_X, TABLE_INFO_WORDS, TABLE_WORDS, TABLE_COLUMN_WORDS,
-    TABLE_COLUMN_NUMBERS, TABLE_COLUMN_CELLS, TABLE_COLUMN_CODES, TABLE_CELL_NONE, TABLE_CELL_TEXT,
+    TABLE_COLUMN_NUMBERS, TABLE_COLUMN_CELLS, TABLE_COLUMN_CODES, TABLE_CELL_NONE, TABLE_CELL_TEXT, table_call_in,
 )
 from core.admission_array import ADMIT_STRIDED_WORDS
 from core.member_abi import MEMBER_CAN_NOTICES
@@ -684,18 +684,10 @@ def table_x_in(mut call: MemberCall, family: Int, mut held: List[UInt64]) raises
     columns' keys and info rows, which only the Gbdt member reads; any other family refused in words when a column is
     not numbers), the same steps capi/mojolearn_core_capi.mojo `_strided_in` takes at the C boundary (WIRING: one core
     body for both). `held` keeps the admitted words alive past the member call (the caller names it again after). One
-    bit test for every other X."""
+    bit test for every other X. (The body is the core's one, core/admission_table.mojo `table_call_in`.)"""
     if (call.x.dtype & TABLE_X) == 0 or call.x.data == 0:
         return
-    var descriptor = call.x.data
-    var t = table_admit("X", descriptor, held)
-    if t.keyed > 0 and family != MEMBER_FAMILY_GBDT:
-        raise Error(table_family_refusal(t.first_keyed))
-    # an empty table keeps a non-NULL X of 0 rows and its width (the C boundary's rule)
-    call.x = MemberMatrix(t.dense if t.rows > 0 else descriptor, t.rows, t.cols, MEMBER_F32)
-    if t.keyed > 0 and t.rows > 0:
-        call.x_text = MemberMatrix(t.keys, t.keyed, t.rows, MEMBER_I64)
-        call.x_text_info = MemberMatrix(t.info, t.keyed, TABLE_INFO_WORDS, MEMBER_I64)
+    table_call_in(call, family, held)
 
 
 # ---- lane forms-c (item 2): the state's warnings, in the Mojo form (no warnings module: read, never raised)

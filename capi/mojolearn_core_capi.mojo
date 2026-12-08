@@ -192,7 +192,7 @@ from core.member_labels import MEMBER_CLASSES_GIVEN
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_BLOCK
 # lane old-python-core r2 F8: THE TABLE X (MOJOLEARN_X_TABLE), admitted once at this boundary; read by the Gbdt member
 from core.admission_table import (
-    table_admit, table_family_refusal, table_block_refusal, table_reorder, TABLE_X, TABLE_INFO_WORDS,
+    table_admit, table_family_refusal, table_block_refusal, table_reorder, TABLE_X, TABLE_INFO_WORDS, table_call_in,
 )
 from core.member_families import MEMBER_FAMILY_GBDT
 from core.member_families import MEMBER_FAMILY_NN_SESSION  # lane forms-c: `_device_method`
@@ -343,15 +343,7 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
     dense X and `call.x_text` / `x_text_info` the keys, which only the Gbdt member reads (`family`): any other family
     is refused in words when the table holds a column that is not numbers. One more bit test for every other call."""
     if (call.x.dtype & TABLE_X) != 0 and call.x.data != 0:
-        var descriptor = call.x.data
-        var t = table_admit("X", descriptor, held.x)
-        if t.keyed > 0 and family != MEMBER_FAMILY_GBDT:
-            raise Error(table_family_refusal(t.first_keyed))
-        # an empty table keeps a non-NULL X of 0 rows and its width (`_x_view`'s rule: refused with its shape)
-        call.x = MemberMatrix(t.dense if t.rows > 0 else descriptor, t.rows, t.cols, MEMBER_F32)
-        if t.keyed > 0 and t.rows > 0:
-            call.x_text = MemberMatrix(t.keys, t.keyed, t.rows, MEMBER_I64)
-            call.x_text_info = MemberMatrix(t.info, t.keyed, TABLE_INFO_WORDS, MEMBER_I64)
+        table_call_in(call, family, held.x)  # lane forms-c: the one body the Mojo API's Member calls too
     elif (call.x.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.x.data != 0:
         var given = (mask & MEMBER_X_AS_GIVEN) != 0
         var a = admission_array(call.x.data, ADMIT_ACCEPT_GIVEN if given else ADMIT_ACCEPT_CORE_REALS,
