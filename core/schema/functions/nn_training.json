@@ -80,7 +80,8 @@
       "outputs": [
         {"name": "dx", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(M, D): the gradient of x."},
         {"name": "dweight", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(D,): the gradient of weight."}
-      ]
+      ],
+      "conformance": {"verify": {"note": "lane coverage (2026-12-08): the core verify's lane, two rows of three features, eps 1e-6, weight [2, 1, 0.5]", "values": [{"key": "eps", "kind": "float", "number": 1e-06}], "arrays": [{"key": "dy", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, -1, 0.5, 0.25, 2, -1]}, {"key": "x", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, 3, 2, -1, 0.5, 2]}, {"key": "weight", "dtype": "F32", "rows": 3, "cols": 0, "data": [2, 1, 0.5]}]}}
     },
     {
       "name": "embedding_forward", "python": "bindings/mojolearn/_training_impl.py",
