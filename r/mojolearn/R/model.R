@@ -1923,50 +1923,33 @@ mojolearn_version <- function() .ml_package_version
 #' Save a fitted model's native state as plain R data
 #'
 #' saveRDS() of a model writes its external pointer without the address, so the restored model is refused. This
-#' pair is the supported way: every fitted block of the core's state is exported (mojolearn_member_export by
-#' index) into raw vectors that saveRDS() writes like any R data; the model's named values come back with it.
+#' pair is the supported way: the core's ONE state blob (mojolearn_state_save, fitted or not; the saved-state form of
+#' every language) as a raw vector saveRDS() writes like any R data; the model's R fields come back with it.
 #'
-#' @return a `mojolearn_saved_state`. The block bytes are in this machine's byte order and the core's C API version
-#'   is recorded: restore on a machine of the same byte order, with a library of the same C API version.
+#' @return a `mojolearn_saved_state`. Restore it with a library of the same build (the core refuses another, in its
+#'   words).
 mojolearn_save_state <- function(model) {
   if (!inherits(model, "mojolearn_model")) stop("model must be a mojolearn model", call. = FALSE)
-  native <- .Call(C_ml_save, .state(model))
-  # a fit on labels keeps its classes in the core, not in the exported blocks: save them beside the blocks (text
-  # labels: the classes_ read after the fit, a character vector; numbers: classes_ as doubles)
-  labels <- if (!is.null(model$classes)) model$classes else if (isTRUE(model$core_labels)) {
-    as.double(attribute(model, "classes_"))
-  } else NULL
+  blob <- .Call(C_ml_save, .state(model))
   model$state <- NULL
-  structure(list(model = model, native = native, labels = labels), class = "mojolearn_saved_state")
+  structure(list(model = model, blob = blob), class = "mojolearn_saved_state")
 }
 
 #' Bring back a model saved by mojolearn_save_state()
 #'
-#' A new core state is made BY NAME from the saved model's named values and every saved block is imported into it
-#' (mojolearn_member_import; the last block completes it).
+#' The core makes the state the blob holds (mojolearn_state_load: another class or another library build is refused
+#' in its words); its labels come with it.
 mojolearn_restore_state <- function(saved) {
   if (!inherits(saved, "mojolearn_saved_state")) {
     stop("saved must come from mojolearn_save_state()", call. = FALSE)
   }
-  n <- saved$native
-  abi <- .Call(C_ml_abi_check, .ml_schema_hash)
-  if (!identical(as.integer(n$abi), as.integer(abi))) {
-    stop(sprintf("this state was saved with C API version %d; the loaded library has version %d",
-                 as.integer(n$abi), as.integer(abi)), call. = FALSE)
-  }
   model <- saved$model
-  v <- .ml_lend(.ml_values(model$estimator, model$params))
-  # (v$handles: a nested estimator's state, as at construction; audit-a3-r)
-  model$state <- .Call(C_ml_restore, model$estimator, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts,
-                       v$tuples, v$handles, n$classes, n$blocks)
-  # the labels the saved fit took (numbers, or text as TEXT), given back to the core (else the restored model would
-  # predict codes and serve no classes_)
-  if (!is.null(saved$labels)) .Call(C_ml_labels_restore, model$state, saved$labels)
+  model$state <- .Call(C_ml_restore, model$estimator, saved$blob)
   model
 }
 
 print.mojolearn_saved_state <- function(x, ...) {
-  cat(sprintf("<mojolearn saved %s state>: %d blocks, C API version %d; mojolearn_restore_state() brings it back\n",
-              x$model$estimator, length(x$native$blocks), as.integer(x$native$abi)))
+  cat(sprintf("<mojolearn saved %s state>: %d bytes; mojolearn_restore_state() brings it back\n",
+              x$model$estimator, length(x$blob)))
   invisible(x)
 }
