@@ -86,6 +86,7 @@ kernels' own. The few host loops here are publication loops over one result (one
 from std.sys.info import size_of
 from std.math import ceil
 from std.memory import unsafe_memcpy
+from std.atomic import Atomic, Ordering
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -861,9 +862,22 @@ def _hw_steps(slot: _SlotP, call: _CallP, start: Int, end: Int, target: Int) rai
     var seasonal = Int(slot[].words[1])
     var comps = Int(slot[].b1.unsafe_ptr())
     if tsa_hw_route_resident(call[].route):
-        if slot[].resident == 0:
-            slot[].resident = tsa_hw_resident_prepare_run(call[].route, comps, n, b, period)
-        _ = tsa_hw_query_resident_run(call[].route, slot[].resident, target, start, end, seasonal)
+        # THE FIRST-QUERY RACE (lane concurrency): the kind is MEMBER_GIL_DOOR, so two door predicts of one state may
+        # run at once with the GIL released; both used to see no resident copy, both minted one and one leaked. The
+        # mint is published with one compare-exchange: the loser releases its own copy and queries the winner's.
+        # One acquire load per query once minted (as the plain read before).
+        var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].resident)))
+        var handle = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
+        if handle == 0:
+            var made = tsa_hw_resident_prepare_run(call[].route, comps, n, b, period)
+            var expected = Int64(0)
+            if Atomic.compare_exchange[success_ordering=Ordering.SEQUENTIAL, failure_ordering=Ordering.ACQUIRE](
+                    word, expected, Int64(made)):
+                handle = made
+            else:
+                tsa_hw_resident_release_run(call[].route, made)
+                handle = Int(expected)
+        _ = tsa_hw_query_resident_run(call[].route, handle, target, start, end, seasonal)
         return
     if start == n:
         # forecast(h) and predict(n, end): the forecast is exactly the asked steps
