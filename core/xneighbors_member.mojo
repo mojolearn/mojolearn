@@ -1217,22 +1217,36 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
     handle is refused (never a stale read)."""
     var store = _STORE.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    # lane concurrency: a released state's resident rows (a device slot of another image's arena store) are taken out
+    # under the lock and freed AFTER the unlock (was: `_clear` -> `_rows_dev_free` -> `arena_cache_free`, a call into
+    # another image with device work, inside this store's spin lock)
+    var held = -1
+    var held_store = entry_ref_unresolved()
+    var address = 0
     shared_slot_lock(lock)
     try:
         var index = handle % _INDEX_SPAN - 1
         if handle <= 0 or index < 0 or index >= store[].count:
             raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
+        address = _slot_address(index)
         var slot = _SlotPtr(unsafe_from_address=address)
         if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
             raise Error("NotFittedError: this member state was released or never created")
         if release:
             slot[].live = False
+            held = slot[].rows_slot
+            held_store = slot[].rows_store
+            slot[].rows_slot = -1  # so `_clear` frees nothing under the lock
             _clear(slot)
             store[].free.append(index)
-        return address
     finally:
         shared_slot_unlock(lock)
+    if held >= 0:
+        try:
+            arena_cache_free(held_store, held)
+        except:
+            pass  # the store is gone with its image (process teardown): nothing left to free (`_clear`'s rule)
+    return address
 
 
 def _name(slot: _SlotPtr) -> String:
