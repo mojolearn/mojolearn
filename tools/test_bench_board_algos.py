@@ -185,7 +185,9 @@ XLANES = {"linear", "cluster", "neighbors", "decomp", "prep", "sequence", "trees
           # function (1ae067322)
           "linalg", "metrics",
           # the 0.9.0 family lanes (tools/bench_board_families.py, lane measure-lists-1 2026-11-30)
-          "stats", "kernel", "survival", "pmx", "fft", "image"}
+          "stats", "kernel", "survival", "pmx", "fft", "image",
+          # the families that had no lane (tools/bench_board_families.py, lane measure-lists 2026-12-08)
+          "signal", "astro", "mcrisk", "portfolio", "covariance", "conformal", "pde", "causal"}
 
 
 def test_tables_are_complete_and_stdlib_only():
@@ -265,12 +267,19 @@ def test_every_opponent_has_a_pin_or_is_in_an_existing_set():
 
 @pytest.mark.parametrize("vendor", ["apple", "nvidia", "amd"])
 def test_plan_has_every_lane_with_our_arms(vendor):
-    races = bb.plan_races(vendor, bb.modes_for(vendor), ["algos"])
-    assert {r["lane"] for r in races} == set(A.LANE_ORDER)
+    modes = bb.modes_for(vendor)
+    races = bb.plan_races(vendor, modes, ["algos"])
+    # a lane limited to some modes (modes_only: seq-amp-fit, fast only) is planned only where one of them is asked
+    only = {l: A.LANES[l]["modes_only"] for l in A.LANE_ORDER if A.LANES[l].get("modes_only")}
+    assert only, "the fast-only lanes"
+    assert {r["lane"] for r in races} == {l for l in A.LANE_ORDER if l not in only or set(only[l]) & set(modes)}
     want = {"ours": "identical"}          # the board never races our CPU (Oct 2 2026)
     if vendor == "apple":
         want["ours-fast"] = "fast"
     for r in races:
+        if r["lane"] in only:
+            assert r["our_arms"] == {a: m for a, m in want.items() if m in only[r["lane"]]}, r["id"]
+            continue
         assert r["our_arms"] == want, r["id"]
         assert sorted(r["arms"][:len(want)]) == sorted(want)
         # a race with any GPU opponent races only GPU opponents

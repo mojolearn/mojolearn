@@ -3,7 +3,10 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Which public names the measurement board covers (static; no fit, no GPU, no driver run).
 
-    python3 tools/measurement_coverage.py --out coverage.tsv [--boards DIR ...] [--summary]
+    python3 tools/measurement_coverage.py --out coverage.tsv [--boards DIR ...] [--summary] [--api]
+
+--api (lane measure-lists, 2026-12-08) answers the same columns for the C library's public names (every
+estimator and function of capi/mojolearn_api.json; API_NOT_MEASURED holds their n/a reasons).
 
 For every public name of tools/public_runtime_inventory.py (the 418-name runtime inventory) it answers, from
 the repository and the stored boards only:
@@ -174,8 +177,74 @@ NOT_MEASURED = (
 )
 
 
-def not_measured(name):
-    for pattern, why in NOT_MEASURED:
+#: --api (lane measure-lists, 2026-12-08): the C library's public names (capi/mojolearn_api.json estimators and
+#: functions) the board does not time, beyond NOT_MEASURED. Kept apart from NOT_MEASURED because these patterns
+#: name C-library entries the 418-name runtime inventory does not list (that table's rows must stay live there).
+API_NOT_MEASURED = (
+    ("mojolearn.verify*", "the verify command's own entries (a testing tool, never product work to time)"),
+    ("mojolearn.conformance_*", "the cross-language conformance tooling; no compute"),
+    ("mojolearn.check_verdict", "a verdict getter of the check tooling; no compute"),
+    ("mojolearn.activity_*", "an activity marker pair; no compute"),
+    ("mojolearn.*numeric_profile*", "getter or setter of the numeric profile; no compute"),
+    ("mojolearn.set_numeric_mode", "a setter; no compute"),
+    ("mojolearn.gpu_arch*", "getter; no compute"),
+    ("mojolearn.runtime_report", "getter; no compute"),
+    ("mojolearn.*.from_checkpoint*", "a loader (disk-bound parse and weight load); the loaded model's compute is "
+                                     "its family's lane"),
+    ("mojolearn.*.from_pretrained", "a loader (disk-bound); the loaded model's compute is its family's lane"),
+    ("mojolearn.*.load", "a loader (disk-bound); the loaded model's compute is its family's lane"),
+    ("mojolearn.*.from_file", "a loader (disk-bound); the loaded model's compute is its family's lane"),
+    ("mojolearn.*.from_config", "a constructor from a config record; no compute"),
+    ("mojolearn.*.parameter_registry", "a getter of the trainer's parameter names; no compute"),
+    ("mojolearn.Distributed*", "multi-GPU, excluded from the single-GPU board (Andrew 2026-09-29, COVERAGE.md)"),
+    ("mojolearn.PartitionedProgram", "multi-GPU program partition, excluded from the single-GPU board"),
+    ("mojolearn.ReferenceShardedNeighbors", "multi-GPU (sharded reference), excluded from the single-GPU board"),
+    ("mojolearn.Coordinator", "multi-GPU worker coordination, excluded from the single-GPU board"),
+    ("mojolearn.*KFold", "a splitter: returns fold row indices, no model compute (the model_selection lanes time "
+                         "the search that uses it)"),
+    ("mojolearn.*Leave*Out", "a splitter: returns fold row indices, no model compute"),
+    ("mojolearn.*ShuffleSplit", "a splitter: returns fold row indices, no model compute"),
+    ("mojolearn.TimeSeriesSplit", "a splitter: returns fold row indices, no model compute"),
+    ("mojolearn.PredefinedSplit", "a splitter: returns fold row indices, no model compute"),
+    ("mojolearn._IterableCV", "a splitter wrapper; no compute"),
+    ("mojolearn.ParameterGrid", "enumerates parameter combinations; no compute"),
+    ("mojolearn.model_selection.ordered_fold", "returns fold row indices; no model compute"),
+    ("mojolearn.model_selection.fold_pair", "returns fold row indices; no model compute"),
+    ("mojolearn.*State", "a model state container (decode / training state); its compute is the block's lane"),
+    ("mojolearn.*DecodeSession", "the decode session of a block: timed by the neural *-decode-n rows (one decode "
+                                 "call for all tokens); a per-token loop is never a board row"),
+    ("mojolearn.GenerationStream", "a token stream over CausalLM.generate; per-token Python iteration is never a "
+                                   "board row"),
+    ("mojolearn.Checkpoint*", "a checkpoint file reader (disk-bound); no compute"),
+    ("mojolearn.SafetensorsFile", "a weight file reader (disk-bound); no compute"),
+    ("mojolearn.TensorInfo", "metadata record; no compute"),
+    ("mojolearn.ModelPlan", "an import plan record; no compute"),
+    ("mojolearn.HFConfig*", "a config record; no compute"),
+    ("mojolearn.LearningRateTable", "a precomputed learning-rate table: call overhead, not a race (Andrew "
+                                    "2026-11-17)"),
+    ("mojolearn.*LR", "learning-rate schedule: call overhead, not a race (Andrew 2026-11-17)"),
+    ("mojolearn.ParamGroup", "an optimizer parameter-group record; no compute"),
+    ("mojolearn.BatchFeed", "a batch supplier record; its compute is the training lane's"),
+    ("mojolearn.BatchSource*", "a batch supplier record; its compute is the training lane's"),
+    ("mojolearn.UserObjective", "a user-objective record; its compute is the optimizer lane's"),
+    ("mojolearn.UserModel", "a user-model record; its compute is the MCMC lane's"),
+    ("mojolearn.UserStateSpace", "a user state-space record; its compute is the filter lane's"),
+    ("mojolearn.GraphIR", "a graph description; its compute is ops.Program (neural/program-run)"),
+    ("mojolearn.BF16Weight", "a weight wrapper record; no compute"),
+    ("mojolearn.Int8Weight", "a weight wrapper record; no compute"),
+    ("mojolearn.*.has_*", "a capability getter; no compute"),
+    ("mojolearn.state_hash", "a digest of a state; no compute to time"),
+    ("mojolearn.*.write_*", "a file writer (disk-bound): the readers are timed (algos/reader-*)"),
+    ("mojolearn.*.catalog", "a catalog listing; no compute"),
+    ("mojolearn.*.supported_ops", "a listing; no compute"),
+    ("mojolearn.*.verify_catalog_entry", "the verify tooling; no compute"),
+    # (multi-GPU names match NOT_MEASURED's mojolearn.Parallel*; the several-GPU Sequential fit is a keyword,
+    # Sequential.fit(devices=...), of a name the single-GPU lanes cover: excluded by the same standing rule)
+)
+
+
+def not_measured(name, api=False):
+    for pattern, why in NOT_MEASURED + (API_NOT_MEASURED if api else ()):
         if fnmatch.fnmatchcase(name, pattern):
             return why
     return None
@@ -242,6 +311,29 @@ def inventory(root=REPO, tsv=None):
             r = rows.setdefault(rec.public, {"family": rec.family, "methods": []})
             r["methods"].append(rec.method)
     groups = [[c, *aliases] for c, _origin, aliases in P.public_names(Path(root))]
+    return rows, Names(rows, groups)
+
+
+API_JSON = "capi/mojolearn_api.json"
+
+
+def api_inventory(root=REPO):
+    """({canonical: {"family", "methods"}}, Names) over the C library's public names (lane measure-lists,
+    2026-12-08): every estimator of capi/mojolearn_api.json as mojolearn.<name>, every function as
+    mojolearn.<path> (its module path: signal.lfilter, adapters.h5ad.read_h5ad), each function's bare name an alias
+    when no other public name ends with it. Reads only the committed JSON (standard library)."""
+    with open(Path(root, API_JSON)) as fh:
+        doc = json.load(fh)
+    rows, groups = {}, []
+    for e in doc.get("estimators") or []:
+        rows["mojolearn." + e["name"]] = {"family": e.get("family") or "", "methods": []}
+    for f in doc.get("functions") or []:
+        path = f.get("path") or f["name"]
+        canon = "mojolearn." + path
+        module = f.get("module") or (path.rsplit(".", 1)[0] if "." in path else "")
+        rows[canon] = {"family": module, "methods": []}
+        if path != f["name"]:
+            groups.append([canon, "mojolearn." + f["name"]])
     return rows, Names(rows, groups)
 
 
@@ -316,8 +408,10 @@ def _has_infer(B, race):
         return False
 
 
-def coverage(root=REPO, inventory_tsv=None, boards=None):
-    rows, names = inventory(root, inventory_tsv)
+def coverage(root=REPO, inventory_tsv=None, boards=None, api=False):
+    """`api` (lane measure-lists, 2026-12-08): the C library's names (api_inventory) instead of the runtime
+    inventory, with API_NOT_MEASURED beside NOT_MEASURED."""
+    rows, names = api_inventory(root) if api else inventory(root, inventory_tsv)
     plan, smoke = plans()
     lanes = lane_map(plan)
     pairs = stored_pairs(boards, root)
@@ -342,7 +436,7 @@ def coverage(root=REPO, inventory_tsv=None, boards=None):
                             opponent="-", params_state="see " + lane, action="covered (indirect: %s)" % why))
             continue
         if not keys:
-            why = not_measured(name)
+            why = not_measured(name, api)
             out.append(dict(name=name, family=r["family"], recipe="-", smoke="-", opponent="-",
                             params_state="-", action=("n/a: " + why) if why else "add-recipe"))
             continue
@@ -398,8 +492,11 @@ def main(argv=None):
     p.add_argument("--out", type=Path)
     p.add_argument("--inventory-tsv", help="a saved public_runtime_inventory.py --out TSV (faster than the walk)")
     p.add_argument("--summary", action="store_true")
+    p.add_argument("--api", action="store_true",
+                   help="the C library's public names (capi/mojolearn_api.json estimators and functions) instead of "
+                        "the runtime inventory")
     args = p.parse_args(argv)
-    rows, unresolved = coverage(REPO, args.inventory_tsv)
+    rows, unresolved = coverage(REPO, args.inventory_tsv, api=args.api)
     if args.out:
         args.out.write_text(to_tsv(rows))
     s = summary(rows)

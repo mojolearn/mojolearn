@@ -2128,6 +2128,9 @@ def block_of(lane):
 
 def has_infer(lane):
     s = LANES[lane]
+    if s.get("infer_text"):
+        # lane measure-lists (2026-12-08): a LOOP lane of tools/bench_board_families.py (one call per scored call)
+        return True
     if s["kind"] in ("layer", "ann", "svgp", "seqmodel", "cnnclf"):
         return True
     if s["kind"] in ("est", "dart"):
@@ -2142,6 +2145,8 @@ def has_infer(lane):
 
 def infer_call(lane):
     s = LANES[lane]
+    if s.get("infer_text"):
+        return s["infer_text"]
     if s["kind"] == "layer":
         return "forward(x) (no autograd)"
     if s["kind"] == "ann":
@@ -3302,20 +3307,51 @@ def _materialize_fitted(est, out=None):
 
 
 def _ours_class(lane):
+    import importlib
     import mojolearn as ml
     s = LANES[lane]
     for name in s["ours"]:
         obj = ml
         ok = True
-        for part in name.split("."):
+        parts = name.split(".")
+        for i, part in enumerate(parts):
             if not hasattr(obj, part):
-                ok = False
-                break
+                # lane measure-lists (2026-12-08): a public subpackage not imported yet (adapters.medimage)
+                try:
+                    obj = importlib.import_module(".".join(["mojolearn"] + parts[:i + 1]))
+                    continue
+                except ImportError:
+                    ok = False
+                    break
             obj = getattr(obj, part)
         if ok:
             return name, obj
-    raise Skipped("SKIPPED: not built yet (mojolearn %s exports none of %s)" % (
-        getattr(ml, "__version__", "?"), ", ".join(s["ours"])))
+    # lane measure-lists (2026-12-08): a name only the C library's Python adapter (mojolearn_capi) offers (the
+    # functions and estimators new with the C library: covariance.ledoit_wolf, CoxTimeVaryingFitter, survival.*,
+    # logistic_conf_int, adapters.h5ad.read_h5ad) resolves there when it is installed; a name `mojolearn` has is
+    # never taken from it (the loop above returned first). Recorded in the arm's info by the caller's name.
+    try:
+        capi = importlib.import_module("mojolearn_capi")
+    except ImportError:
+        capi = None
+    if capi is not None:
+        for name in s["ours"]:
+            obj, parts = capi, name.split(".")
+            for i, part in enumerate(parts):
+                nxt = getattr(obj, part, None)
+                if nxt is None:
+                    try:
+                        nxt = importlib.import_module(".".join(["mojolearn_capi"] + parts[:i + 1]))
+                    except ImportError:
+                        nxt = None
+                obj = nxt
+                if obj is None:
+                    break
+            if obj is not None:
+                return "mojolearn_capi." + name, obj
+    raise Skipped("SKIPPED: not built yet (mojolearn %s exports none of %s%s)" % (
+        getattr(ml, "__version__", "?"), ", ".join(s["ours"]),
+        "; mojolearn_capi neither" if capi is not None else "; mojolearn_capi not installed"))
 
 
 # The binding each function/optimizer lane's mode is read back from when there is no estimator to ask:

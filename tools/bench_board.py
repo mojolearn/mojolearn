@@ -1071,6 +1071,11 @@ def plan_races(vendor, modes, families=FAMILIES, lanes=None, datasets=DATASETS, 
                 continue
             if fam == "algos":
                 ours = our_arms(fam, modes, lane, vendor)
+                only = ALGOS.LANES[lane].get("modes_only")
+                if only:
+                    # lane measure-lists (2026-12-08): a fast-only feature (mixed-precision training,
+                    # tools/bench_board_families.py seq-amp-fit) is planned only in the modes it runs in
+                    ours = {arm: m for arm, m in ours.items() if m in only}
                 if not ours:
                     continue
                 opp = gpu_opponents_first(ALGOS.opponents(vendor, lane))
