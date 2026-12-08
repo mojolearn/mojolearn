@@ -83,3 +83,14 @@ def test_g02_w2_arima_orders_carry_the_old_type_text():
         assert _param(arima, name)["element_type_text"] == "TypeError: ARIMA orders require native numeric scalars"
     reader = (ROOT / "core" / "member_schema.mojo").read_text()
     assert "def _tree_elements(" in reader and "p.element_type_text.byte_length() > 0" in reader
+
+
+# ---- G05 W5: a dtype_from_block U8 block is numbers; text is marked TEXT by its member
+
+
+def test_g05_w5_u8_block_is_text_only_when_marked():
+    run = (ROOT / "core" / "member_schema_run.mojo").read_text()
+    assert "(view.dtype == SCHEMA_DTYPE_TEXT and a.dtype_from_block)" in run
+    assert "view.dtype == MEMBER_U8 and a.source == SCHEMA_ATTR_BLOCK and (a.dtype == SCHEMA_DTYPE_TEXT or a.dtype_from_block)" not in run
+    mm = (ROOT / "mixedmodels" / "mixedmodels_member.mojo").read_text()
+    assert "return _Groups(codes^, k, block^, _MM_DTYPE_TEXT, len(text))" in mm

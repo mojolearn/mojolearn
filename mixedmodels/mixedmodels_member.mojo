@@ -422,11 +422,16 @@ def _mat(w: List[Float64], a: _Arr, who: String, name: String) raises:
         raise Error("ValueError: " + who + ": " + name + " must be finite (NaN or infinity found)")
 
 
+#: the TEXT dtype code of an export block (core/member_schema_types.mojo SCHEMA_DTYPE_TEXT; core/member_abi.mojo "5 is
+#: TEXT", one byte per element)
+comptime _MM_DTYPE_TEXT = 5
+
+
 @fieldwise_init
 struct _Groups(Movable):
     """The encoded groups: one int32 code per row, the class count, and `classes` the groups_ block's words (float64
     values, int64 bit patterns, or the TEXT classes' bytes eight per word) in `dtype` (MEMBER_F64, MEMBER_I64,
-    MEMBER_U8 with `bytes` its byte count)."""
+    _MM_DTYPE_TEXT with `bytes` its byte count)."""
     var codes: List[Int32]
     var count: Int
     var classes: List[Float64]
@@ -467,7 +472,10 @@ def _groups(w: List[Float64], a: _Arr, n: Int, who: String) raises -> _Groups:
                           src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(text.unsafe_ptr())),
                           count=len(text))
         _ = len(text)  # read through its address above
-        return _Groups(codes^, k, block^, MEMBER_U8, len(text))
+        # lane wiring-rows (parity-main G05 W5): the TEXT classes are marked TEXT (core/member_schema_types.mojo
+        # SCHEMA_DTYPE_TEXT 5, as training/schedule_member.mojo:369 and core/cross_vendor_member.mojo:874 mark theirs),
+        # so the reader tells them from a uint8 / bool block of numbers (a dtype_from_block attribute read U8 as text)
+        return _Groups(codes^, k, block^, _MM_DTYPE_TEXT, len(text))
     var count = a.rows * a.cols
     var integers = a.form == MM_GROUPS_I64
     var codes = List[Int32](length=count if count > 0 else 1, fill=Int32(0))
@@ -531,8 +539,8 @@ def _set(slot: _SlotPtr, k: Int, var values: List[Float64], rows: Int, cols: Int
 
 
 def _set_groups(slot: _SlotPtr, mut groups: _Groups):
-    """groups_ in its labels' own dtype (float64 / int64 words, or the TEXT classes: 1 x their byte count, U8)."""
-    var cols = groups.bytes if groups.dtype == MEMBER_U8 else groups.count
+    """groups_ in its labels' own dtype (float64 / int64 words, or the TEXT classes: 1 x their byte count, TEXT)."""
+    var cols = groups.bytes if groups.dtype == _MM_DTYPE_TEXT else groups.count
     var words = List[Float64]()
     swap(words, groups.classes)  # moved out, not copied
     slot[].blocks[MM_B_GROUPS] = words^
