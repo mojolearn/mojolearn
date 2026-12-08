@@ -2367,6 +2367,10 @@ def _pack_value(named, key, x, vtype, reading=None):
     TENSORS, a path-like object as its text (os.fspath, C58), a list of byte strings as BYTES; anything else `_pack`."""
     if reading == "tensor" and isinstance(x, (list, tuple)):
         return _pack_tensors(named, key, x)
+    if reading == "json_text" and isinstance(x, _Estimator) and callable(getattr(x, "to_dict", None)):
+        # lane leftovers-b (parity-main G03 W8): a state whose class answers its document as a dict (models.HFConfig)
+        # goes as that dict, the core's own answer (models.plan_for(HFConfig), as origin/main's config.py took)
+        x = x.to_dict()
     if reading in ("json_text", "tree") and isinstance(x, (dict, list, tuple)):
         # ABI 14 (core-params row 11): a structured value the core reads as JSON text goes as ONE TREE value; the core
         # writes the JSON (a path-like value of a param that takes a dict OR a file is its path, below)
@@ -2798,6 +2802,22 @@ def _class_for(name):
         cls = type(name, (_Estimator,), {"_NAME": name, "_PARAMS": (), "__module__": __name__,
                                          "__doc__": "A %s state this package offers no class for." % name})
     return cls
+
+
+def _as_class(value, name):
+    """Lane leftovers-b (parity-main G03 W8, the manifest's "python_class"): a function's JSON answer (a dict) as the
+    named estimator class, made by name from the fields that are its parameters (`_PARAMS`); a nested dict / list
+    goes as its JSON text, the form those parameters take (models.plan_for answers a ModelPlan, as origin/main's
+    config.py did). Layout only: the core computed every field."""
+    cls = _CLASSES.get(name)
+    if cls is None or not isinstance(value, dict):
+        return value
+    kwargs = {}
+    for k in cls._PARAMS:
+        if k in value:
+            v = value[k]
+            kwargs[k] = _json.dumps(v) if isinstance(v, (dict, list)) else v
+    return cls(**kwargs)
 
 
 def _note_nested(nested, values):

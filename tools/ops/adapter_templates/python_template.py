@@ -2760,6 +2760,10 @@ def function_lines(f, def_name=None):
                  if f.get("returns_param") else
                  ("    return _undefined_as(_function_call(%s, (%s%s), (%s%s)%s), " + ur + ")") if ur else
                  "    return _unchain(_function_call(%s, (%s%s), (%s%s)%s), _dshape)" if dd else
+                 # lane leftovers-b (parity-main G03 W8, "python_class"): the JSON answer as that estimator, made by
+                 # name from its fields (models.plan_for answers a ModelPlan); layout only
+                 ("    return _as_class(_function_call(%s, (%s%s), (%s%s)%s), " + repr(f["python_class"]) + ")")
+                 if f.get("python_class") else
                  "    return _function_call(%s, (%s%s), (%s%s)%s)")
     body = "\n".join(pre + [call_form]) % (
         slot, ", ".join("(%r, %s)" % a for a in arrays), "," if len(arrays) == 1 else "",
@@ -2787,6 +2791,8 @@ def functions_py(plans):
             "from ._runtime import _digest_parts  # noqa: F401",
             # lane parity-wiring (python_kwargs_to): a nested estimator made from Python's **kwds by its class name
             "from ._runtime import _class_for  # noqa: F401",
+            # lane leftovers-b (python_class): a JSON answer as the named estimator class
+            "from ._runtime import _as_class  # noqa: F401",
             # lane parity-wiring round 2 (parity-large-a W-b): a record argument's fields as its C-only parts
             "from ._runtime import _part_of, _whole_of  # noqa: F401",
             "from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401",

@@ -116,7 +116,11 @@ FUNCTION_KEYS = {"name", "python", "doc", "signature", "devices", "modes", "entr
                  "python_dict_data",
                  # lane wiring-core (parity-main G08 W3; manifest only): {"name": <class>, "tuple": [outputs]}: scipy's
                  # tuple-bunch result (ks_2samp's KstestResult)
-                 "python_bunch"}
+                 "python_bunch",
+                 # lane leftovers-b (parity-main G03 W8; manifest only): the estimator class Python answers, made by
+                 # name from the one JSON output's fields that are its parameters (a nested value as its JSON text):
+                 # models.plan_for answers a ModelPlan, as origin/main's config.py plan_for
+                 "python_class"}
 #: lane parity-wiring: a function's "python_result" forms
 FUNCTION_PYTHON_RESULTS = ("dict", "namespace")
 #: lane wire-gen: a "result_class" object's keys, and each of its "parts" (a nested object of named fields: osqp's
@@ -493,6 +497,12 @@ def check_function(gen, f):
             gen.problem(where, "returns_param names an estimator param, on a function with no visible output")
     if "python_result" in f and f["python_result"] not in FUNCTION_PYTHON_RESULTS:
         gen.problem(where, "python_result is one of %s" % " / ".join(FUNCTION_PYTHON_RESULTS))
+    if "python_class" in f:
+        visible = [o for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
+        if (not isinstance(f["python_class"], str) or not f["python_class"] or "python_result" in f
+                or len(visible) != 1 or visible[0].get("text") != "json"):
+            gen.problem(where, "python_class names an estimator class, on a function of one visible JSON output "
+                               "(no python_result with it)")
     if "undefined_returns" in f:
         ur = pnames.get(f["undefined_returns"]) or {}
         if ur.get("type") != "number" or ur.get("default_number") != "nan" or len(
@@ -1903,7 +1913,7 @@ def manifest_function(gen, f):
     if "python_pair" in f:
         out["python_pair"] = {k: list(v) for k, v in f["python_pair"].items()}  # lack-b2 W7 (lane wire-gen2)
     for key in ("python_kwargs_to", "returns_param", "python_result", "python_zip", "undefined_returns",
-                "python_kwargs_ignored", "python_dict_data", "python_bunch"):
+                "python_kwargs_ignored", "python_dict_data", "python_bunch", "python_class"):
         if key in f:
             out[key] = dict(f[key]) if isinstance(f[key], dict) else f[key]  # lane parity-wiring (manifest only)
     if "." in f["name"]:
