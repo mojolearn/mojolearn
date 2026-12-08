@@ -178,7 +178,7 @@ from x_decomp.eigh_tridiag import EIGH_TRIDIAG_ROUTE, eigh_td_enqueue, td_copy_k
 from core.step_gate import step_gate_open_word
 from x_decomp.eigh_tridiag_cells import TD_MIN_N
 from x_decomp.eigh_scale import enqueue_es_scale, enqueue_es_scale_rect, enqueue_es_unscale
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
 from core.device_plan import DevicePlan
 from core.neural_context import process_ctx
 
@@ -1691,7 +1691,7 @@ def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], p: F32Ptr, n: In
         return
     var slot = X_DECOMP_STAGE.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].lock.unsafe_ptr())
-    shared_slot_lock(lock)
+    shared_slot_wait_lock(lock)  # lane concurrency: held across DMA waits, so a waiter yields instead of spinning
     try:
         # One lease spans first publication and every chunk's DMA, wait and
         # host read. Another caller must not overwrite the shared stage while

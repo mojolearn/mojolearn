@@ -89,7 +89,7 @@ from cholesky.impl.linalg.cholesky_r1_update import (
     chol_rank1_update,
     chol_rank1_update_workspace_floats,
 )
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
 
 
 @fieldwise_init
@@ -309,7 +309,9 @@ def _chol_download(ctx: DeviceContext, da: DeviceBuffer[DType.float32], lp: MutP
     pinned stage, the stage's lock held through growth, DMA, wait and copy."""
     var slot = CHOL_STAGE.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].lock.unsafe_ptr())
-    shared_slot_lock(lock)
+    # lane concurrency: the stage is held across a DMA wait, so a second caller (another device's lock holder) yields
+    # the CPU while it waits instead of spinning through the copy (one uncontended compare-exchange either way)
+    shared_slot_wait_lock(lock)
     try:
         var stage = _chol_stage_ptr(ctx, cells)
         ctx.enqueue_copy(dst_ptr=stage, src_buf=da)

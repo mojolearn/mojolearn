@@ -74,7 +74,7 @@ from x_decomp.device import (
 from x_decomp.qr_bounded import QRB_CELLS
 from x_decomp.jacobi_par import PJ_TPB, sym_from_triangle_kernel
 from decomposition.linalg_types import _validate_shape
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
 
 comptime POOL_KEEP_BYTES = 1 << 30
 comptime POOL_CLASSES = 40
@@ -1128,7 +1128,7 @@ def grp_fit_fused_run(
     var buf = pool_take["MojolearnXDecompCls2ScanV2"](ctx, max(cnt, 1))
     var st = GRP_STAGE.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](st[].lock.unsafe_ptr())
-    shared_slot_lock(lock)
+    shared_slot_wait_lock(lock)  # lane concurrency: held across the scan's wait, so a waiter yields instead of spinning
     try:
         if not st[].part:
             # 512 partials plus the slot their device-folded minimum lands in
