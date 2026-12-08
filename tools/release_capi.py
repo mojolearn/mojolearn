@@ -1,0 +1,643 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""THE RELEASE of the core's C library and the Python adapter over it (lane old-python-release, 2026-12-08; Andrew:
+"MOVE EVERYTHING ... from old python into mojo core", "DO NOT USE OLD PYTHON ONLY CODE").
+
+    pixi run release 0.9.2 --plan                 the steps, what each runs and what is done; runs nothing
+    pixi run release 0.9.2                        every step up to publication (resumable: a rerun does what is left)
+    pixi run release 0.9.2 --publish testpypi|pypi   ... and the publication, the published check, the record
+    pixi run release candidate --commit <sha>     a measurement build: build-linux only (wheels of a commit; never a
+                                                  release candidate: no tag, no main, no PyPI)
+
+What ships: `pip install mojolearn` / `import mojolearn` is the generated Python adapter (python_capi/, installed as
+`mojolearn`) over the core's C library (tools/ops/capi_build.sh: the CPU column, sm_80 / sm_89 / gfx942 on Linux,
+Metal on macOS, each in `identical` and `fast`). The Linux projects are the old split ones, so their Trusted
+Publishers stay: mojolearn-core (the adapter and the CPU library), mojolearn-nvidia, mojolearn-amd, and the file-free
+Linux mojolearn; macOS is one mojolearn wheel. NOTHING of the old package (bindings/mojolearn, its Python doors,
+bindings/merged_build.sh, the per-binding legs, the identity tables) is built, packed, installed, audited or smoked:
+tools/ops/capi_wheel.py audit refuses a wheel that carries any of it.
+
+THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a step is done when its output checks out)
+  freeze-version    the version source (capi/VERSION once it exists, until then bindings/mojolearn/_version.py: the
+                    file tools/ops/gen_member_schema.py reads), capi/mojolearn_api.json "package_version" and the
+                    adapter's __version__ (python_capi/mojolearn_capi/_generated_constants.py) all say <version>;
+                    otherwise the source is edited and the two generators are run (gen_member_schema.py, then
+                    gen_adapters.py for every language: every adapter carries the version)
+  freeze-changelog  CHANGELOG.md has `## <version>` (the prose is the releaser's: a missing entry stops here)
+  freeze-commit     the files above committed if they changed, pushed; HEAD frozen as the source commit (clean tree)
+  build-linux       tools/cpu_central.sh build <commit> --version <version> on the CPU box (the orchestrator brings it up:
+                    tools/cpu_central.sh up): every Linux column x mode built, the Linux wheels packed, audited and
+                    smoked there (tools/ops/capi_release_build_job.sh); a rerun reads the job (summary) and, green,
+                    fetches the libraries and wheels (tools/box_persist.py fetch --extract)
+  build-macos       the Apple wheel: tools/ops/capi_wheel.py pack --platform macos from the Apple libraries
+                    (--macos-libs DIR: libmojolearn_core.dylib and libmojolearn_core_metal_<mode>.dylib of the frozen
+                    commit). THE LAPTOP CANNOT BUILD THE FULL LIBRARY (73 GB, 2026-12-06), and no Apple machine is
+                    rented without Andrew's word (AGENTS.md hard rule): without --macos-libs the step stops "owed"
+                    and says so
+  audit             tools/ops/capi_wheel.py audit over every wheel of both platforms (RECORD, metadata, tags, the
+                    closure of every library, columns.json, the PyPI limits, nothing of the old package)
+  smoke-macos       this Mac: the macOS wheel in a fresh venv; the CPU and Metal identical columns through the core
+                    verify (python -m mojolearn verify), the Metal fast column imported
+  candidate         ONE GitHub prerelease `release-candidate-<version>-<commit12>` at the frozen commit holding every
+                    wheel and SHA256SUMS: the exact bytes the gates install and the publication uploads
+  gate-nvidia       the held NVIDIA pod (tools/nvidia_central.sh up 1 by the orchestrator; lane tree release-gate synced
+                    to the frozen source): tools/ops/capi_gpu_gate_job.sh, sm_89 and sm_80 (PTX) identical verified,
+                    their fast libraries imported; submitted, then read on a rerun
+  gate-amd          the AMD droplet (tools/do_amd_steward.sh up by the orchestrator): the same for gfx942
+  admit             THE RELEASE'S ONE VERIFICATION: the core verify reports of every column (cpu from build-linux's
+                    box, metal from smoke-macos, cuda and ptx from gate-nvidia, hip from gate-amd) compared by lane
+                    verify-in-core's tool (ADMIT_TOOL below); a column whose library bytes were recorded before is
+                    taken by its content key (the library's sha256: AGENTS.md "every check runs once per content")
+  publish           --publish testpypi|pypi: .github/workflows/release-provenance.yml dispatched with the candidate tag
+                    and the SHA256SUMS digest (core first, then the vendors, then mojolearn; the Trusted Publisher
+                    environments pypi[-core|-nvidia|-amd] and testpypi[...]), then watched
+  published         --publish pypi: .github/workflows/published-check.yml (one CPU job on a free GitHub runner:
+                    every file downloaded by its platform tag, sha256 equal; pip install mojolearn==<version>; import;
+                    python -m mojolearn verify --quick)
+  record            --publish pypi: bench/results/release_evidence/manifest.json (version, commit, every wheel and its
+                    sha256, the audit, the smokes, the gates, the admit), committed, pushed, tagged v<version>
+
+PARALLEL PLAN: build-linux (the CPU box), build-macos + audit + smoke-macos (this Mac) and the two gates (their boxes)
+are independent once their inputs exist: a run launches every box job that is owed at once and never waits on one
+(a rerun reads them). Inside each job the units are spread over the box's cores (the job scripts' headers).
+"""
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PY = sys.executable
+EVIDENCE = Path(os.environ.get("MOJOLEARN_EVIDENCE_ROOT", str(Path.home() / "mojolearn-evidence")))
+VERSION_RE = re.compile(r"^\d+\.\d+\.\d+((a|b|rc)\d+)?$")
+REPO = os.environ.get("MOJOLEARN_REPO", "mojolearn/mojolearn")
+GATE_LANE = "release-gate"
+# THE ONE VERIFICATION's comparison: lane verify-in-core's tool (WIRING, old-python-release RESULT): it takes the core
+# verify reports of the columns and exits 0 when every identical lane has one digest across them
+ADMIT_TOOL = ROOT / "tools" / "ops" / "core_verify_admit.py"
+# the columns of the release's verification: column word -> (where its report comes from, its core library)
+COLUMNS = {
+    "cpu": ("build-linux", "mojolearn_core"),
+    "metal": ("smoke-macos", "mojolearn_core_metal_identical"),
+    "cuda": ("gate-nvidia", "mojolearn_core_sm_89_identical"),
+    "ptx": ("gate-nvidia", "mojolearn_core_sm_80_identical"),
+    "hip": ("gate-amd", "mojolearn_core_gfx942_identical"),
+}
+GATE_COLUMNS = {
+    "nvidia": ("mojolearn_core_sm_89_identical", "mojolearn_core_sm_80_identical",
+               "mojolearn_core_sm_89_fast", "mojolearn_core_sm_80_fast"),
+    "amd": ("mojolearn_core_gfx942_identical", "mojolearn_core_gfx942_fast"),
+}
+STEPS = ("freeze-version", "freeze-changelog", "freeze-commit", "build-linux", "build-macos", "audit", "smoke-macos",
+         "candidate", "gate-nvidia", "gate-amd", "admit", "publish", "published", "record")
+
+
+class Owed(Exception):
+    """The step cannot finish yet for a stated reason (a job running, a box or an input missing): not a failure."""
+
+
+class Failed(Exception):
+    pass
+
+
+def now():
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def git(*args, check=True):
+    return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, check=check).stdout.strip()
+
+
+def run(cmd, log, env=None, check=True, cwd=None):
+    """Run `cmd` with its whole output in `log`; raise Failed naming the log's last lines when it fails."""
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with open(log, "w") as fh:
+        p = subprocess.run([str(c) for c in cmd], stdout=fh, stderr=subprocess.STDOUT, env=env,
+                           cwd=str(cwd or ROOT))
+    if check and p.returncode != 0:
+        tail = log.read_text(errors="replace").splitlines()[-5:]
+        raise Failed("%s failed (rc %d, %s): %s" % (Path(str(cmd[1] if cmd[0] in ("bash", PY) else cmd[0])).name,
+                                                   p.returncode, log, " | ".join(tail)))
+    return p.returncode
+
+
+PERSIST_HOME = Path(os.environ.get("MOJOLEARN_PERSIST_HOME", str(EVIDENCE / "box-persist")))
+
+
+def tag_of_job(job_id, lane):
+    """The R2 tag of a persisted box job: the newest persist directory whose job.txt names `<id>\\t<lane>\\t`
+    (tools/box_persist_lib.sh bp_note_job), as tools/cpu_central.sh check finds it."""
+    hits = [p for p in PERSIST_HOME.glob("*/job.txt")
+            if ("%s\t%s\t" % (job_id, lane)) in p.read_text(errors="replace")]
+    return max(hits, key=lambda p: p.stat().st_mtime).parent.name if hits else None
+
+
+def newest_tag(prefix):
+    """The newest persist tag minted with `prefix` (tools/box_persist.py new-tag <prefix>)."""
+    hits = [p for p in PERSIST_HOME.glob(prefix + "*") if p.is_dir()]
+    return max(hits, key=lambda p: p.stat().st_mtime).name if hits else None
+
+
+def version_file():
+    """The file the version is written in: capi/VERSION once lane verify-in-core / the generator owner moves it there
+    (WIRING), until then the one tools/ops/gen_member_schema.py reads."""
+    new = ROOT / "capi" / "VERSION"
+    return new if new.is_file() else ROOT / "bindings" / "mojolearn" / "_version.py"
+
+
+def read_versions():
+    vf = version_file()
+    text = vf.read_text()
+    src = text.strip() if vf.name == "VERSION" else (re.search(r'^__version__\s*=\s*"([^"]+)"', text, re.M) or [None, None])[1]
+    manifest = json.loads((ROOT / "capi" / "mojolearn_api.json").read_text()).get("package_version")
+    consts = (ROOT / "python_capi" / "mojolearn_capi" / "_generated_constants.py").read_text()
+    found = re.search(r"^__version__\s*=\s*['\"]([^'\"]+)['\"]", consts, re.M)
+    return {"source": src, "manifest": manifest, "adapter": found.group(1) if found else None}
+
+
+class Release:
+    def __init__(self, args):
+        self.args = args
+        self.version = args.version
+        self.dir = EVIDENCE / "release" / self.version
+        self.state_path = self.dir / "capi-state.json"
+        self.state = json.loads(self.state_path.read_text()) if self.state_path.is_file() else {"steps": {}}
+        self.orch = dict(os.environ, MOJOLEARN_ORCHESTRATOR="1")
+
+    # ---- state
+    def save(self):
+        self.dir.mkdir(parents=True, exist_ok=True)
+        tmp = self.state_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.state, indent=1, sort_keys=True) + "\n")
+        tmp.replace(self.state_path)
+
+    def done(self, step):
+        return (self.state["steps"].get(step) or {}).get("status") == "done"
+
+    def mark(self, step, status, line, **extra):
+        self.state["steps"][step] = dict(extra, status=status, line=line, at=now())
+        self.save()
+
+    @property
+    def commit(self):
+        return self.state.get("commit")
+
+    @property
+    def rel(self):
+        return self.dir / (self.commit or "unfrozen")[:12]
+
+    def dist(self, platform):
+        return self.rel / "dist" / platform
+
+    def wheels(self):
+        return sorted(self.rel.glob("dist/*/*.whl"))
+
+    # ---- freeze
+    def step_freeze_version(self):
+        v = read_versions()
+        if v == {"source": self.version, "manifest": self.version, "adapter": self.version}:
+            return "every version source says %s" % self.version
+        if self.commit:
+            raise Failed("frozen at %s but the versions say %s (--refreeze after fixing)" % (self.commit[:12], v))
+        vf = version_file()
+        if vf.name == "VERSION":
+            vf.write_text(self.version + "\n")
+        else:
+            vf.write_text(re.sub(r'^__version__\s*=\s*"[^"]+"', '__version__ = "%s"' % self.version, vf.read_text(),
+                                 count=1, flags=re.M))
+        logs = self.dir / "logs"
+        run([PY, "tools/ops/gen_member_schema.py"], logs / "gen_member_schema.log")
+        run([PY, "tools/ops/gen_adapters.py", "--lang", "all"], logs / "gen_adapters.log")
+        v = read_versions()
+        if set(v.values()) != {self.version}:
+            raise Failed("after the generators the versions say %s" % v)
+        return "version %s written (%s) and every adapter regenerated" % (self.version, vf.relative_to(ROOT))
+
+    def step_freeze_changelog(self):
+        text = (ROOT / "CHANGELOG.md").read_text() if (ROOT / "CHANGELOG.md").is_file() else ""
+        if not re.search(r"^## %s\b" % re.escape(self.version), text, re.M):
+            raise Failed("CHANGELOG.md has no `## %s` entry: the prose is the releaser's" % self.version)
+        return "CHANGELOG.md has ## %s" % self.version
+
+    def step_freeze_commit(self):
+        if self.commit and not self.args.refreeze:
+            return "frozen at %s" % self.commit
+        dirty = git("status", "--porcelain", "--untracked-files=no")
+        if dirty:
+            changed = [line[3:] for line in dirty.splitlines()]
+            allowed = {str(version_file().relative_to(ROOT)), "capi/mojolearn_api.json"}
+            if any(not (c in allowed or c.startswith(("python_capi/", "r/", "julia/", "rust/", "go/", "cpp/",
+                                                       "matlab/", "lean/", "mojo_api/", "core/", "capi/")))
+                   for c in changed):
+                raise Failed("the tree has changes the freeze did not make: %s" % ", ".join(changed[:8]))
+            git("add", "-u")
+            git("commit", "-q", "-m", "Release %s: version" % self.version)
+        git("push", "-q", "origin", "HEAD")
+        head = git("rev-parse", "HEAD")
+        if not git("branch", "-r", "--contains", head):
+            raise Failed("HEAD %s is not on any pushed branch" % head[:12])
+        self.state["commit"] = head
+        self.save()
+        return "frozen at %s" % head
+
+    # ---- builds
+    def step_build_linux(self):
+        st = self.state["steps"].get("build-linux") or {}
+        logs = self.rel / "logs"
+        dest = self.rel / "linux-build"
+        if not st.get("job"):
+            cmd = ["bash", "tools/cpu_central.sh", "build", self.commit, "--version", self.version]
+            if not isinstance(self, Candidate):
+                cmd.append("--full-verify")   # the CPU column of the release's one verification
+            if self.args.modes:
+                cmd += ["--modes", self.args.modes]
+            run(cmd, logs / "build-linux-submit.log", env=self.orch)
+            out = (logs / "build-linux-submit.log").read_text(errors="replace")
+            job = re.search(r"\b(cpc\d+-\d+)\b", out)
+            if not job:
+                raise Failed("tools/cpu_central.sh build printed no job id (%s)" % (logs / "build-linux-submit.log"))
+            tag = re.search(r"fetch --tag (\S+?)\)?[;\s]", out)
+            tag = tag.group(1) if tag else tag_of_job(job.group(1), "cpuchk")
+            self.mark("build-linux", "owed", "submitted", job=job.group(1), tag=tag)
+            raise Owed("build submitted as %s on the CPU box; rerun the release to read it" % job.group(1))
+        rc = run(["bash", "tools/cpu_central.sh", "summary", st["job"]], logs / "build-linux-summary.log",
+                 env=self.orch, check=False)
+        text = (logs / "build-linux-summary.log").read_text(errors="replace")
+        if rc == 2:
+            raise Owed("%s still running (%s)" % (st["job"], (text.strip().splitlines() or ["?"])[-1]))
+        if rc != 0:
+            raise Failed("%s red: %s" % (st["job"], (text.strip().splitlines() or ["?"])[-1]))
+        st["tag"] = st.get("tag") or tag_of_job(st["job"], "cpuchk")
+        if not st["tag"]:
+            raise Failed("%s is green but its R2 tag is unknown (%s)" % (st["job"], logs / "build-linux-submit.log"))
+        run([PY, "tools/box_persist.py", "fetch", "--tag", st["tag"], "--dest", dest, "--extract"],
+            logs / "build-linux-fetch.log")
+        found = sorted(dest.rglob("SHA256SUMS"))
+        if not found:
+            raise Failed("the fetched results hold no dist/SHA256SUMS (%s)" % dest)
+        out = self.dist("linux")
+        if out.exists():
+            shutil.rmtree(out)
+        out.mkdir(parents=True)
+        for line in found[0].read_text().splitlines():
+            if line.strip():
+                h, n = line.split(None, 1)
+                src = found[0].parent / n.strip()
+                if sha256(src) != h:
+                    raise Failed("%s does not match the job's SHA256SUMS" % src)
+                shutil.copy2(src, out / src.name)
+        shutil.copy2(found[0], out / "SHA256SUMS")
+        verify = sorted(dest.rglob("verify-mojolearn_core.json"))
+        if verify and not isinstance(self, Candidate):   # a measurement build's --quick verify is no column record
+            self.keep_report("cpu", verify[0])
+        return "%s green; %d Linux wheels in %s" % (st["job"], len(list(out.glob("*.whl"))), out)
+
+    def step_build_macos(self):
+        libs = self.args.macos_libs
+        if not libs:
+            raise Owed("the Apple libraries: the laptop cannot build the full C library (73 GB, 2026-12-06) and no "
+                       "Apple machine is rented without Andrew's word; pass --macos-libs DIR with "
+                       "libmojolearn_core.dylib and libmojolearn_core_metal_<mode>.dylib of %s" % (self.commit or "?")[:12])
+        out = self.dist("macos")
+        if out.exists():
+            shutil.rmtree(out)
+        runtime = ROOT / ".pixi" / "envs" / "default" / "lib"
+        run([PY, "tools/ops/capi_wheel.py", "pack", "--platform", "macos", "--libs", libs, "--out", out,
+             "--runtime-dir", runtime, "--version", self.version] + (["--modes", self.args.modes] if self.args.modes else []),
+            self.rel / "logs" / "pack-macos.log")
+        return "%s" % ", ".join(p.name for p in out.glob("*.whl"))
+
+    def step_audit(self):
+        wheels = self.wheels()
+        platforms = {p.parent.name for p in wheels}
+        if platforms != {"linux", "macos"}:
+            raise Owed("the wheels of %s are not built yet" % ", ".join(sorted({"linux", "macos"} - platforms)))
+        run([PY, "tools/ops/capi_wheel.py", "audit", *wheels, "--version", self.version,
+             "--json", self.rel / "audit.json"], self.rel / "logs" / "audit.log")
+        return "%d wheels audited" % len(wheels)
+
+    def step_smoke_macos(self):
+        if sys.platform != "darwin":
+            raise Owed("smoke-macos runs on the Mac")
+        out = self.rel / "smoke-macos"
+        modes = (self.args.modes or "identical,fast").split(",")
+        cmd = [PY, "tools/ops/capi_wheel.py", "smoke", "--wheels", self.dist("macos"), "--out", out,
+               "--column", "mojolearn_core", "--column", "mojolearn_core_metal_identical", "--full",
+               "--verify-must-pass"]
+        if "fast" in modes:
+            cmd += ["--import-column", "mojolearn_core_metal_fast"]
+        run(cmd, self.rel / "logs" / "smoke-macos.log")
+        self.keep_report("metal", out / "verify-mojolearn_core_metal_identical.json")
+        return "macOS wheel installed; CPU and Metal verified (%s)" % out
+
+    # ---- candidate and gates
+    @property
+    def candidate_tag(self):
+        return "release-candidate-%s-%s" % (self.version, self.commit[:12])
+
+    def sums(self):
+        lines = {}
+        for platform in ("linux", "macos"):
+            for p in sorted(self.dist(platform).glob("*.whl")):
+                lines[p.name] = sha256(p)
+        path = self.rel / "SHA256SUMS"
+        path.write_text("".join("%s  %s\n" % (lines[n], n) for n in sorted(lines)))
+        return path
+
+    def step_candidate(self):
+        if not self.done("audit"):
+            raise Owed("the audit has not passed")
+        sums = self.sums()
+        logs = self.rel / "logs"
+        rc = run(["gh", "release", "view", self.candidate_tag, "--repo", REPO, "--json", "assets"],
+                 logs / "candidate-view.log", check=False)
+        if rc != 0:
+            run(["gh", "release", "create", self.candidate_tag, "--repo", REPO, "--prerelease", "--target", self.commit,
+                 "--title", "Release candidate %s (%s)" % (self.version, self.commit[:12]),
+                 "--notes", "The exact wheels the release gates install and the publication uploads (SHA256SUMS).",
+                 *self.wheels(), sums], logs / "candidate-create.log")
+        else:
+            have = {a["name"] for a in json.loads((logs / "candidate-view.log").read_text()).get("assets", [])}
+            missing = [p for p in [*self.wheels(), sums] if p.name not in have]
+            if missing:
+                run(["gh", "release", "upload", self.candidate_tag, "--repo", REPO, "--clobber", *missing],
+                    logs / "candidate-upload.log")
+        self.state["manifest_sha256"] = sha256(sums)
+        self.save()
+        return "%s holds %d wheels and SHA256SUMS %s" % (self.candidate_tag, len(self.wheels()),
+                                                          self.state["manifest_sha256"][:12])
+
+    def taken_by_content(self, vendor):
+        """Every identical column of `vendor` already recorded for these library bytes: the gate is not run again."""
+        cols = [c for c, (src, _lib) in COLUMNS.items() if src == "gate-" + vendor]
+        return all(self.advance(c) for c in cols)
+
+    def library_sha(self, library):
+        for wheel in self.wheels():
+            with zipfile.ZipFile(wheel) as z:
+                for n in z.namelist():
+                    if n == "mojolearn/lib/columns.json":
+                        for c in json.loads(z.read(n)).get("columns", []):
+                            if c["library"] == library:
+                                return c["sha256"]
+        return None
+
+    def advance(self, column):
+        lib_sha = self.library_sha(COLUMNS[column][1])
+        if not lib_sha:
+            return None
+        path = EVIDENCE / "release" / "advance-records" / ("capi-%s-%s.json" % (column, lib_sha[:16]))
+        return path if path.is_file() else None
+
+    def keep_report(self, column, report):
+        """A column's core verify report, kept under its content key (the library's sha256) for any later release of
+        the same bytes, and in this release's directory."""
+        report = Path(report)
+        if not report.is_file():
+            raise Failed("no core verify report %s" % report)
+        lib_sha = self.library_sha(COLUMNS[column][1])
+        dst = self.rel / "reports" / ("%s.json" % column)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(report, dst)
+        if lib_sha:
+            adv = EVIDENCE / "release" / "advance-records" / ("capi-%s-%s.json" % (column, lib_sha[:16]))
+            adv.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(report, adv)
+
+    def gate(self, vendor):
+        step = "gate-" + vendor
+        if not self.done("candidate"):
+            raise Owed("the candidate is not published to its GitHub release yet")
+        if self.taken_by_content(vendor):
+            for c, (src, _lib) in COLUMNS.items():
+                if src == step:
+                    self.keep_report(c, self.advance(c))
+            return "taken: every %s column was recorded for these library bytes" % vendor
+        st = self.state["steps"].get(step) or {}
+        logs = self.rel / "logs"
+        env = ["CAPI_CANDIDATE_TAG=" + self.candidate_tag, "CAPI_COLUMNS=" + ",".join(GATE_COLUMNS[vendor]),
+               "CAPI_REPO=" + REPO]
+        if not st.get("tag"):
+            if vendor == "nvidia":
+                run(["bash", "tools/nvidia_central.sh", "sync", GATE_LANE, ROOT], logs / "gate-nvidia-sync.log", env=self.orch)
+                cmd = ["bash", "tools/nvidia_central.sh", "submit", GATE_LANE, "--note", "capi gate " + self.version]
+                for e in env:
+                    cmd += ["--env", e]
+                run(cmd + ["tools/ops/capi_gpu_gate_job.sh"], logs / "gate-nvidia-submit.log", env=self.orch)
+                job = re.search(r"\b(nvc\d+-\d+)\b", (logs / "gate-nvidia-submit.log").read_text(errors="replace"))
+                tag = tag_of_job(job.group(1), GATE_LANE) if job else None
+            else:
+                # tools/do_amd_steward.sh run holds the ssh to the end of the job (the droplet runs one job at a time)
+                run(["bash", "tools/do_amd_steward.sh", "update", self.commit], logs / "gate-amd-update.log", env=self.orch)
+                prefix = "capi-gate-amd-%s" % self.commit[:12]
+                run(["bash", "tools/do_amd_steward.sh", "run", prefix, "box-out/" + prefix,
+                     " ".join(env) + " bash tools/ops/capi_gpu_gate_job.sh"], logs / "gate-amd-run.log", env=self.orch,
+                    check=False)
+                tag = newest_tag(prefix)
+            if not tag:
+                raise Failed("the %s gate's R2 tag was not found under %s (%s)" % (vendor, PERSIST_HOME, logs))
+            self.mark(step, "owed", "submitted", tag=tag)
+            raise Owed("submitted; rerun the release to read it (tools/box_persist.py fetch --tag %s)" % tag)
+        dest = self.rel / step
+        rc = run([PY, "tools/box_persist.py", "fetch", "--tag", st["tag"], "--dest", dest, "--extract"],
+                 logs / (step + "-fetch.log"), check=False)
+        summary = sorted(dest.rglob("SUMMARY.md"))
+        if rc != 0 or not summary:
+            raise Owed("no final results of %s yet" % st["tag"])
+        result = re.search(r"^result: (.*)$", summary[-1].read_text(), re.M)
+        if not result or result.group(1) != "green":
+            raise Failed("%s: %s" % (step, result.group(1) if result else "no result line"))
+        for c, (src, lib) in COLUMNS.items():
+            if src == step:
+                reports = sorted(dest.rglob("verify-%s.json" % lib))
+                if not reports:
+                    raise Failed("%s left no verify report for %s" % (step, lib))
+                self.keep_report(c, reports[-1])
+        return "green (%s)" % st["tag"]
+
+    def step_gate_nvidia(self):
+        return self.gate("nvidia")
+
+    def step_gate_amd(self):
+        return self.gate("amd")
+
+    def step_admit(self):
+        reports = {c: self.rel / "reports" / ("%s.json" % c) for c in COLUMNS}
+        missing = [c for c, p in reports.items() if not p.is_file()]
+        if missing:
+            raise Owed("the core verify reports of %s" % ", ".join(missing))
+        if not ADMIT_TOOL.is_file():
+            raise Owed("%s does not exist yet (WIRING: lane verify-in-core)" % ADMIT_TOOL.relative_to(ROOT))
+        cmd = [PY, ADMIT_TOOL, "--version", self.version, "--out", self.rel / "admit.json"]
+        for c, p in sorted(reports.items()):
+            cmd += ["--report", "%s=%s" % (c, p)]
+        run(cmd, self.rel / "logs" / "admit.log")
+        return "every identical lane agrees across %s" % ", ".join(sorted(reports))
+
+    # ---- publication
+    def gh_run(self, workflow, inputs, log):
+        cmd = ["gh", "workflow", "run", workflow, "--repo", REPO, "--ref", self.candidate_tag]
+        for k, v in inputs.items():
+            cmd += ["-f", "%s=%s" % (k, v)]
+        run(cmd, log)
+        time.sleep(10)
+        run(["gh", "run", "list", "--repo", REPO, "--workflow", workflow, "--branch", self.candidate_tag,
+             "--event", "workflow_dispatch", "--limit", "1", "--json", "databaseId"], log.with_suffix(".list.log"))
+        ids = json.loads(log.with_suffix(".list.log").read_text() or "[]")
+        if not ids:
+            raise Failed("no %s run found for %s" % (workflow, self.candidate_tag))
+        run_id = str(ids[0]["databaseId"])
+        rc = run(["gh", "run", "watch", run_id, "--repo", REPO, "--exit-status"], log.with_suffix(".watch.log"),
+                 check=False)
+        if rc != 0:
+            raise Failed("%s run %s did not pass (%s)" % (workflow, run_id, log.with_suffix(".watch.log")))
+        return run_id
+
+    def step_publish(self):
+        target = self.args.publish
+        if not target:
+            return "skipped (no --publish)"
+        for s in ("audit", "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit"):
+            if not self.done(s):
+                raise Owed("%s has not passed: nothing is published before every gate and the verification" % s)
+        run_id = self.gh_run("release-provenance.yml", {"publish": target, "candidate_tag": self.candidate_tag,
+                                                        "manifest_sha256": self.state["manifest_sha256"]},
+                             self.rel / "logs" / ("publish-%s.log" % target))
+        return "published to %s (run %s)" % (target, run_id)
+
+    def step_published(self):
+        if self.args.publish != "pypi":
+            return "skipped (not published to PyPI)"
+        run_id = self.gh_run("published-check.yml", {"version": self.version, "candidate_tag": self.candidate_tag},
+                             self.rel / "logs" / "published.log")
+        return "published check passed (run %s)" % run_id
+
+    def step_record(self):
+        if self.args.publish != "pypi":
+            return "skipped (not published to PyPI)"
+        out = ROOT / "bench" / "results" / "release_evidence"
+        if out.exists():
+            shutil.rmtree(out)
+        out.mkdir(parents=True)
+        items = {}
+        for name in ("audit.json", "admit.json", "SHA256SUMS"):
+            if (self.rel / name).is_file():
+                shutil.copy2(self.rel / name, out / name)
+                items[name] = sha256(out / name)
+        for p in sorted((self.rel / "reports").glob("*.json")):
+            shutil.copy2(p, out / ("verify-" + p.name))
+            items["verify-" + p.name] = sha256(out / ("verify-" + p.name))
+        manifest = {"schema": "mojolearn.release-evidence.v2", "version": self.version, "commit": self.commit,
+                    "candidate": self.candidate_tag, "tooling_commit": git("rev-parse", "HEAD"),
+                    "wheels": {p.name: sha256(p) for p in self.wheels()}, "items": items,
+                    "steps": {k: v.get("line") for k, v in self.state["steps"].items()}}
+        (out / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
+        git("add", "-A", str(out))
+        git("commit", "-q", "-m", "Release evidence for %s" % self.version)
+        git("push", "-q", "origin", "HEAD")
+        git("tag", "v" + self.version, self.commit)
+        git("push", "-q", "origin", "v" + self.version)
+        return "evidence committed; tagged v%s at %s" % (self.version, self.commit[:12])
+
+    # ---- driver
+    def go(self):
+        order = STEPS if not self.args.only else tuple(s for s in STEPS if s in self.args.only.split(","))
+        for s in (self.args.redo.split(",") if self.args.redo else ()):
+            self.state["steps"].pop(s, None)
+        self.save()
+        if self.args.plan:
+            for s in STEPS:
+                st = self.state["steps"].get(s) or {}
+                print("%-17s %-6s %s" % (s, st.get("status", "owed"), st.get("line", "")))
+            return 0
+        bad = 0
+        for s in order:
+            if self.done(s):
+                print("== %s: done (%s)" % (s, self.state["steps"][s]["line"]))
+                continue
+            needs_commit = s not in ("freeze-version", "freeze-changelog", "freeze-commit")
+            if needs_commit and not self.commit:
+                print("== %s: owed (not frozen)" % s)
+                continue
+            try:
+                line = getattr(self, "step_" + s.replace("-", "_"))()
+                prev = self.state["steps"].get(s) or {}
+                self.mark(s, "done", line, **{k: v for k, v in prev.items() if k in ("job", "tag")})
+                print("== %s: done (%s)" % (s, line))
+            except Owed as e:
+                prev = self.state["steps"].get(s) or {}
+                self.mark(s, "owed", str(e), **{k: v for k, v in prev.items() if k in ("job", "tag")})
+                print("== %s: owed (%s)" % (s, e))
+            except Failed as e:
+                prev = self.state["steps"].get(s) or {}
+                self.mark(s, "failed", str(e), **{k: v for k, v in prev.items() if k in ("job", "tag")})
+                print("== %s: FAILED (%s)" % (s, e))
+                bad = 1
+                if s.startswith("freeze") or s in ("publish", "published"):
+                    break
+        return bad
+
+
+class Candidate(Release):
+    """`release candidate --commit <sha>`: a measurement build (wheels of a commit), never a release candidate: it
+    runs build-linux only, in its own state directory, and touches no tag, no main and no index."""
+
+    def __init__(self, args):
+        super().__init__(args)
+        self.dir = EVIDENCE / "measurement-builds" / args.commit[:12]
+        self.state_path = self.dir / "capi-state.json"
+        self.state = json.loads(self.state_path.read_text()) if self.state_path.is_file() else {"steps": {}}
+        self.state["commit"] = args.commit
+        self.version = read_versions()["adapter"]
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["candidate"]:
+        ap = argparse.ArgumentParser(prog="release candidate")
+        ap.add_argument("--commit", required=True)
+        ap.add_argument("--modes", default="")
+        ap.add_argument("--redo", default="")
+        args = ap.parse_args(argv[1:])
+        args.commit = git("rev-parse", "--verify", args.commit + "^{commit}")
+        args.version, args.only, args.plan, args.publish, args.macos_libs, args.refreeze = "", "build-linux", False, None, "", False
+        return Candidate(args).go()
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
+                                 formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
+    ap.add_argument("version")
+    ap.add_argument("--plan", action="store_true", help="the steps and their state; runs nothing")
+    ap.add_argument("--publish", choices=("testpypi", "pypi"))
+    ap.add_argument("--only", default="", help="comma list of steps to run")
+    ap.add_argument("--redo", default="", help="comma list of steps whose record is discarded first")
+    ap.add_argument("--refreeze", action="store_true", help="move the frozen commit to HEAD")
+    ap.add_argument("--macos-libs", default="", help="the Apple core libraries of the frozen commit")
+    ap.add_argument("--modes", default="", help="identical,fast (default both)")
+    args = ap.parse_args(argv)
+    if not VERSION_RE.match(args.version):
+        ap.error("version must look like 0.9.2 (or 0.9.2a1)")
+    r = Release(args)
+    if args.refreeze:
+        r.state.pop("commit", None)
+        r.state["steps"] = {}
+    return r.go()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

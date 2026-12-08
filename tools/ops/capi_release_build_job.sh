@@ -9,6 +9,7 @@
 #       CAPI_MODES    comma list of identical, fast (default both; the host column is identical only)
 #       CAPI_VERSION  the release version the wheels must carry (default: the adapter's, checked against it)
 #       CAPI_PACK     1 (default) packs, audits and smokes the wheels once every library is built; 0 builds only
+#       CAPI_VERIFY   quick (default: a measurement build) or full (the release: every lane of the CPU column, must pass)
 #
 # 1. one worktree of the sha, `pixi install`, the two generated sources written ONCE (tools/ops/capi_build.sh then runs
 #    with --no-generate);
@@ -153,7 +154,10 @@ if [ "$PACK" = 1 ]; then
             if python3 tools/ops/capi_wheel.py audit "$RES"/dist/*.whl --json "$RES/audit.json" ${CAPI_VERSION:+--version "$CAPI_VERSION"} > "$RES/logs/audit.log" 2>&1; then
                 # the installed smoke: a fresh venv of the pixi environment's python (the box image's may lack venv),
                 # run from outside the worktree with no PYTHONPATH or library variables (capi_wheel.py clean_env)
-                if python3 "$WT/tools/ops/capi_wheel.py" smoke --python "$ENV_DIR/bin/python3" --wheels "$RES/dist" --out "$RES/smoke" > "$RES/logs/smoke.log" 2>&1; then
+                # CAPI_VERIFY=full (the release: the CPU column of its one verification) verifies every lane and must
+                # pass; otherwise (a measurement build) --quick, its exit recorded, a stale reference never red
+                vflags=(); [ "${CAPI_VERIFY:-quick}" = full ] && vflags=(--full --verify-must-pass)
+                if python3 "$WT/tools/ops/capi_wheel.py" smoke --python "$ENV_DIR/bin/python3" --wheels "$RES/dist" --out "$RES/smoke" ${vflags[@]+"${vflags[@]}"} > "$RES/logs/smoke.log" 2>&1; then
                     PACK_RESULT="green: packed, audited, smoked (CPU column)"
                 else PACK_RESULT="red: smoke: $(tail -n 3 "$RES/logs/smoke.log" | tr '\n' ' ' | cut -c1-200)"; fi
             else PACK_RESULT="red: audit: $(grep -m 3 'capi_wheel audit:' "$RES/logs/audit.log" | tr '\n' ' ' | cut -c1-200)"; fi
