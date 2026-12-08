@@ -2773,12 +2773,14 @@ mutable struct _Function
     positions::Vector{String}
     position_params::Vector{String}
     dst_of::Dict{String,String}
+    # adapters3 (wire6 W6-6): output name => the input whose float64 dtype it is allocated in (matmul's product)
+    follows::Dict{String,String}
 end
 _Function(path, types; lists = String[], named = String[], positions = String[], position_params = String[],
-          dst_of = Dict{String,String}()) =
+          dst_of = Dict{String,String}(), follows = Dict{String,String}()) =
     _Function(path, types, -1, String[], Int64[], false, "mojolearn: the package is not loaded",
               String[x for x in lists], String[x for x in named], String[x for x in positions],
-              String[x for x in position_params], Dict{String,String}(dst_of))
+              String[x for x in position_params], Dict{String,String}(dst_of), Dict{String,String}(follows))
 
 # lane wire-gen (G2): a function's outputs finished as the manifest says: its text outputs decoded (`_text_value`), its
 # "state" outputs (two int64 words: family, handle) the models of their class, and its result class's "parts"
@@ -3023,6 +3025,12 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                     # dtype -1: its items are RESULT fields)
                     if f.out_kinds[k] == _OUTPUT_KIND_ARRAY && sranks[k] >= 0 && sdtypes[k] in _IO_DTYPES &&
                        all(>=(0), s[1:sranks[k]])
+                        follow = get(f.follows, f.out_names[k], nothing)
+                        if follow !== nothing
+                            # adapters3 (wire6 W6-6): matmul's product in a's dtype when a is float64
+                            j = findfirst(==(follow), akeys)
+                            j !== nothing && (adtypes[j] & 255) == _DTYPE_F64 && (sdtypes[k] = _DTYPE_F64)
+                        end
                         given = get(given_dst, f.out_names[k], nothing)
                         dsts[k], ddtypes[k] = given === nothing ? _function_dst(sdtypes[k], sranks[k], s) :
                                               _out_dst(given, sdtypes[k], sranks[k], s, f.out_names[k])

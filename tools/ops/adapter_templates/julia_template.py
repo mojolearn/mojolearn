@@ -1302,6 +1302,11 @@ def function_slot(f):
     if dst:
         kws.append("dst_of = Dict{String,String}(%s)" % ", ".join("%s => %s" % (jl_string(k), jl_string(v))
                                                                    for k, v in dst))
+    follows = [(o["name"], o["dtype_follows"]) for o in f["outputs"] if isinstance(o.get("dtype_follows"), str)]
+    if follows:
+        # adapters3 (wire6 W6-6): an output allocated in its input's dtype when that is float64 (matmul's product)
+        kws.append("follows = Dict{String,String}(%s)" % ", ".join("%s => %s" % (jl_string(k), jl_string(v))
+                                                                    for k, v in follows))
     return "_Function(%s, %s%s)" % (jl_string(f["path"]), types_literal(special_types(f["params"])),
                                     "; " + ", ".join(kws) if kws else "")
 
