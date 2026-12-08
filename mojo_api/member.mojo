@@ -94,7 +94,7 @@ comptime MOJO_API_STATE_ABI = 14
 # lane wire-gen2 (lack-a2 W10): the fit's keyword arrays, read by the core's one reading
 from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
 # lane wire-gen2 (contract A10.3): the late-bound member entries (PARALLEL, NN_SCVI), published before a construction
-from core.member_state_ops import member_state_publish_late, member_state_schema_of
+from core.member_state_ops import member_state_publish_late, member_state_schema_of, member_state_route_y
 # lane AUDIT-W2-CAPI: the one construction dispatch, a specification's fit-stage checks and a META's plan release, as the
 # C entries (no second copy here)
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit
@@ -128,9 +128,7 @@ from core.device_route import DEVICE_INSTALL
 from core.member_present import member_present_attribute, PRESENT_NONE
 # adapters3 (item 4, NOT_IN_CORE rows 4, 5, 7 in the in-process API): y's role routed by the core (MEMBER_CLASSES_GIVEN),
 # the presented form of an output (its call form: TEXT labels answered in a RESULT field), the one-call construction
-from core.member_present import member_present_y_role
 from core.member_present_entry import member_present_output, PRESENT_CALL_RESULT
-from core.member_schema_types import SchemaEstimator
 from core.member_construct_steps import member_construct_steps
 
 comptime _ARGS = "ValueError: mojolearn Mojo API: "
@@ -688,6 +686,17 @@ struct Member(Movable):
         if self.registered != 0:
             member_host_state_refresh(self.registered, self.plan, self.state, self.record)
 
+    def _take_pending(mut self, partial: Bool) raises:
+        """A set_params waiting for the next fit takes the state's place before a fit (`partial` False), or is refused
+        in the core's words before a partial step (core/member_host_params.mojo `member_host_apply_pending`); a
+        registration re-pointed only when a replacement took the state's place (lane care-spine: every fit and every
+        partial step of a registered Member copied its plan and record into the table entry, though a partial step
+        never changes them and a fit with nothing waiting neither). One compare when none waits."""
+        if self.record.pending == 0:
+            return
+        member_host_apply_pending(self.plan, self.state, self.record, partial)
+        self._refresh_registration()
+
     def family(self) -> Int:
         return self.plan.family
 
@@ -737,8 +746,7 @@ struct Member(Movable):
             raise mojo_api_error("fit keywords need a state made by name")
         # ABI 14 (lane wire5-gen; core-params W5, row 16): a set_params waiting for the next fit takes the state's place
         # first (one compare when none waits); the call then runs on the state it leaves
-        member_host_apply_pending(self.plan, self.state, self.record, False)
-        self._refresh_registration()
+        self._take_pending(False)
         call.state = self.state
         self._route_y(call, MEMBER_OP_FIT)  # (adapters3, row 4: y as given, routed by the core)
         # kept on both paths: a fit that raises after the member's own FIT has refitted it (lane AUDIT-STATE)
@@ -788,15 +796,11 @@ struct Member(Movable):
         not given."""
         if call.classes != MEMBER_CLASSES_GIVEN:
             return
-        var classes = call.classes
-        if self.record.named():
-            member_present_y_role(schema_estimator_ref(self.record.index)[], True, operation, call.fit_output,
-                                  self.record.y_raw, call.y.supplied(), classes)
-        else:
-            var blank = SchemaEstimator(String(""), self.plan.family, 0, 0)
-            member_present_y_role(blank, False, operation, call.fit_output, self.record.y_raw, call.y.supplied(),
-                                  classes)
-        call.classes = classes
+        # lane care-spine: the C path's one body (core/member_state_ops.mojo `member_state_route_y`: bit tests on the
+        # fit inputs the record read at construction); this copy paid a schema lookup and a method scan per fit and
+        # per partial step
+        call.classes = member_state_route_y(self.record, self.plan.family, operation, call.fit_output,
+                                            call.y.supplied())
 
     def score_text(mut self, operation: Int, x: MemberMatrix, y: List[String], weights: MemberMatrix) raises -> Float64:
         """SCORE of a fit on TEXT labels with its y as TEXT (packed once; a label the fit did not see is a miss)."""
@@ -854,8 +858,7 @@ struct Member(Movable):
         call.classes = classes
         if operation == MEMBER_OP_PARTIAL_FIT:
             # ABI 14 (core-params W5): a waiting set_params is refused before a partial_fit, in the core's words
-            member_host_apply_pending(self.plan, self.state, self.record, True)
-            self._refresh_registration()
+            self._take_pending(True)
             call.state = self.state
             self._route_y(call, MEMBER_OP_PARTIAL_FIT)  # (adapters3, row 4)
             var kept = MemberFitKept()  # kept on both paths, as `_fit` (lane AUDIT-STATE)
@@ -1389,8 +1392,7 @@ struct Member(Movable):
             call.classes = MEMBER_CLASSES_GIVEN  # (adapters3, row 4: y as given, routed by the core)
         # (adapters3, the pending set_params hook, as `_fit`: a replacement waiting for the next fit takes the state's
         # place first; one compare when none waits)
-        member_host_apply_pending(self.plan, self.state, self.record, False)
-        self._refresh_registration()
+        self._take_pending(False)
         call.state = self.state
         self._route_y(call, MEMBER_OP_FIT)
         var kept = MemberFitKept()
@@ -1417,8 +1419,7 @@ struct Member(Movable):
         call.classes = classes
         # (adapters3, the pending set_params hook, as `update`: a waiting set_params is refused before a partial_fit,
         # in the core's words; one compare when none waits)
-        member_host_apply_pending(self.plan, self.state, self.record, True)
-        self._refresh_registration()
+        self._take_pending(True)
         call.state = self.state
         self._route_y(call, MEMBER_OP_PARTIAL_FIT)
         var kept = MemberFitKept()
