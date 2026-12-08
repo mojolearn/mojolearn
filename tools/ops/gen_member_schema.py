@@ -497,6 +497,8 @@ PARAM_KEYS = {
     # lane wiring-core (parity-main G10 W6; manifest only): the words refusing a tuple / list value one of whose items is
     # a bool or no int / float (ripley's window bounds: a bool is packed as a number, so the core cannot tell it)
     "item_text",
+    # lane wiring-core (parity-main G18 W6; manifest only): Python takes this method's dict param as **name
+    "python_var_kwargs",
     # kept (spec 0.4 "Existing and kept")
     "name", "stage", "type", "default", "kind_texts", "pack", "truncate", "none", "min", "max", "nan_refused",
     "spellings", "refused", "enum_text", "refuse_if", "refuse_text", "requires", "c_refused", "range_after",
@@ -5582,6 +5584,8 @@ def manifest_param(p, keyword_only):
             entry[key] = True  # lane parity-wiring: a function / a class given, sent as the text of its name
     if isinstance(p.get("item_text"), str):
         entry["item_text"] = p["item_text"]  # lane wiring-core (G10 W6): a tuple item that is no number, refused
+    if p.get("python_var_kwargs") is True:
+        entry["python_var_kwargs"] = True  # lane wiring-core (G18 W6): Python's **name for this dict param
     if "c_added" in p:
         entry["c_added"] = p["c_added"]  # genfix round 4: C-only keyword, derived by the adapter from that argument
     if p.get("c_only"):

@@ -1261,6 +1261,17 @@ def method_lines(e, m):
         for k, p in kwonly:
             args.append(p["name"] if (p.get("required") or p["name"] in forced)
                         else "%s=_D%s[%d]" % (p["name"], slot, k))
+    var_kw = next((p["name"] for p in kw if p.get("python_var_kwargs")), None)
+    if var_kw:
+        # lane wiring-core (parity-main G18 W6, the param's "python_var_kwargs"): Python takes this dict param as
+        # **name (TokenBatches.data_schedule(**extra)); the dict is sent as that param's value, as given
+        bare = [a.split("=")[0] for a in args]
+        if var_kw in bare:
+            at = bare.index(var_kw)
+            args = [a for k, a in enumerate(args) if k != at]
+            if args and args[-1] == "*":
+                args.pop()  # (no keyword-only argument left between * and **)
+        args.append("**" + var_kw)
     star_kw = m.get("python_star")
     if isinstance(star_kw, str) and star_kw:
         # lane parity-wiring (parity-main G02 W5; the manifest's "python_star"): Python takes this keyword as *args (a
