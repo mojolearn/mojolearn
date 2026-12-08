@@ -265,7 +265,7 @@ classdef Model < handle
             % of models) that owns its own state; Python's None [].
             name = mojolearn.Model.text_of(name, 'attribute');
             s = obj.schema();
-            v = obj.attribute_plain(name);
+            v = obj.attribute_plain(name, s);  % (the schema found once per read, as before)
             if isfield(s, 'container_names')
                 k = find(strcmp(s.container_names, name), 1);
                 if ~isempty(k)
@@ -1563,10 +1563,9 @@ classdef Model < handle
             end
         end
 
-        function v = attribute_plain(obj, name)
-            % One fitted attribute as the core presents it (`attribute` puts an attribute the plan gives a container
-            % into it).
-            s = obj.schema();
+        function v = attribute_plain(obj, name, s)
+            % One fitted attribute as the core presents it, `s` its class's schema (`attribute` puts an attribute the
+            % plan gives a container into it).
             % (ABI 14, lane adapters2: an always-None attribute, a list and an int read with None items are the core's
             % presented form, mojolearn_estimator_attribute_form in the gateway's 'attribute': [], a column cell, a
             % column cell with [] items)
