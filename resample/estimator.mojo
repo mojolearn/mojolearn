@@ -933,6 +933,11 @@ def point_estimate_host(
         var sxx = host_tree_sum(cxx, n)
         var syy = host_tree_sum(cyy, n)
         if sxx == Float32(0.0) or syy == Float32(0.0):
+            comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+                # fast-kernels2 (2026-12-07): SciPy's answer, pearsonr's NaN
+                # (ConstantInputWarning); every interval method carries it
+                # (core/resample_intervals.mojo, the fast arms)
+                return canonicalize_nan(Float32(0.0) / Float32(0.0))
             raise Error(
                 "bootstrap: the point estimate of 'pearson' is 0/0 -- a"
                 " column of the sample is constant, so the correlation is"
@@ -993,6 +998,9 @@ def point_estimate_device(
         var sxx = s5[3]
         var syy = s5[4]
         if sxx == Float32(0.0) or syy == Float32(0.0):
+            comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+                # fast-kernels2: SciPy's NaN, as point_estimate_host
+                return canonicalize_nan(Float32(0.0) / Float32(0.0))
             raise Error(
                 "bootstrap: the point estimate of 'pearson' is 0/0 -- a"
                 " column of the sample is constant, so the correlation is"
