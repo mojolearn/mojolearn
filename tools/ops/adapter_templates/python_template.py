@@ -188,11 +188,13 @@ def out_specs(m):
     """The method's C55 outputs ((name, kind, text form, class name, per_output, named, python form), ...) for the
     runtime's admit form. Lane wire-gen2: `named` (nn-cnn W3: the member names the RESULT fields: every field read)
     and the method's "python_result" ("dict" / "iter_values" / "iter_items", nn2a2) of such an output."""
-    # (lane adapt2: "names_dict", lm3c 5: the fields as a dict in the order of this TEXT output's names)
+    # (lane adapt2: "names_dict", lm3c 5: the fields as a dict in the order of this TEXT output's names; lane
+    # old-python-core r3 PF: "names_values" / "names_items", that dict as an iterator of its values / items)
     # (parity-par W-PAR3, lane parity: item 7, the output is written into the caller's `into=` buffer when given)
+    names_forms = ("names_dict", "names_values", "names_items")
     return tuple((o["name"], o["kind_word"], o.get("text"), o.get("kind_name"), bool(o.get("per_output")),
                   bool(o.get("named")), m.get("python_result")
-                  if o.get("named") or m.get("python_result") == "names_dict" else None, bool(o.get("dst")))
+                  if o.get("named") or m.get("python_result") in names_forms else None, bool(o.get("dst")))
                  for o in m.get("outputs") or ())
 
 

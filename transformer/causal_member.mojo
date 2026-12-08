@@ -1511,7 +1511,7 @@ def _load_state_dict(slot: _SlotPtr, v: LmCall) raises:
             at[v.array_key(j)] = j
         for k in range(len(names)):  # driver-loop: over the plan's checkpoint names (once per load)
             if names[k] not in at:
-                raise Error("CausalLM.load_state_dict: missing key " + names[k])
+                raise Error("ValueError: CausalLM.load_state_dict: missing key " + names[k])
             index.append(at[names[k]])
         if v.array_count != len(names):
             var known = Dict[String, Int]()
@@ -1520,10 +1520,10 @@ def _load_state_dict(slot: _SlotPtr, v: LmCall) raises:
             for j in range(v.array_count):  # driver-loop: over the caller's named arrays (once per refused load)
                 var key = v.array_key(j)
                 if key not in known:
-                    raise Error("CausalLM.load_state_dict: unexpected key " + key)
+                    raise Error("ValueError: CausalLM.load_state_dict: unexpected key " + key)
     else:
         if v.array_count != len(names):
-            raise Error("CausalLM.load_state_dict: expected " + String(len(names)) + " arrays (the plan's "
+            raise Error("ValueError: CausalLM.load_state_dict: expected " + String(len(names)) + " arrays (the plan's "
                         + "checkpoint_names(), in order), got " + String(v.array_count))
         for k in range(len(names)):  # driver-loop: over the plan's checkpoint names (once per load)
             index.append(k)
@@ -1531,7 +1531,7 @@ def _load_state_dict(slot: _SlotPtr, v: LmCall) raises:
     for k in range(len(names)):  # driver-loop: over the plan's checkpoint names (once per load)
         var j = index[k]
         if not v.array_given(j):
-            raise Error("CausalLM.load_state_dict: missing key " + names[k])
+            raise Error("ValueError: CausalLM.load_state_dict: missing key " + names[k])
         var m = v.array_view(j, names[k])
         if (m.dtype & MEMBER_DTYPE_MASK) != MEMBER_F32:
             raise Error("TypeError: CausalLM: tensor " + names[k] + " must be float32")
