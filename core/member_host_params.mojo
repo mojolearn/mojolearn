@@ -25,6 +25,27 @@ bodies:
   member_host_class(record)                            the Python class name of a state (decision (m):
                                                        mojolearn_estimator_class)
 
+LANE core-params (2026-12-07; docs/plans/NOT_IN_CORE_2026-12-07.md rows 11, 12, 16-18, 20, 26, 27, 33, 35): the rest of
+scikit-learn's parameter surface, which the Python adapter computed and the other adapters lacked, is here:
+
+  member_host_set_params                               also `name__key` (any depth, list members by name), a member
+                                                       replaced whole, a whole grid, a new cv dropping the folds, and a
+                                                       fit that cannot be carried kept until the next fit (the new state
+                                                       WAITS: record.pending)
+  member_host_apply_pending(plan, state, record, partial)
+                                                       before a fit: the waiting state takes the place (a partial_fit is
+                                                       refused in the carry's words)
+  member_host_pending_drop(record)                     the waiting state freed (the owner's free)
+  member_host_param_value                              also `name__key`, a named member, a whole grid, the waiting values
+  member_host_param_names(record, deep)                get_params(deep)'s keys
+  member_host_grid_value(record, key, tree)            a whole param_grid (core/member_param_tree.mojo)
+  member_host_framework_state(framework, model, mode, keys, values)
+                                                       a state from parsnip's description (core/member_parsnip.mojo)
+  member_host_lift_groups(params, keys, values, minted) / member_host_free_minted(minted)
+                                                       torch's param groups as ParamGroup states
+  member_host_named_state                              also the JSON text of a "json_text" value and a whole grid given
+                                                       at construction
+
 A C-library and Mojo-API module: it imports core/meta_admit_named.mojo, which the Python images never import (so the
 Python package's door modules do not reach the META admission through it). Cost: once per construction, set_params,
 get_param or class read; nothing here runs on a fit or a call. Serial by nature (one state per call).
@@ -60,6 +81,19 @@ from core.meta_admit import MetaNested, meta_admit_release
 from core.meta_admit_named import meta_admit_named
 from core.meta_admit_search import meta_admit_search_serves
 from core.member_state_table import member_state_find
+# lane core-params
+from core.member_schema_types import (
+    SchemaParam, SchemaNested, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT,
+    SCHEMA_VALUE_BOOL, SCHEMA_PARAM_GRID, SCHEMA_CV, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH,
+)
+from core.member_state_table import MemberStatePtr
+from core.member_host_door import member_host_grid
+from core.member_schema import schema_find
+from core.member_param_tree import (
+    SCHEMA_VALUE_TREE, member_param_json_texts, tree_grid_entries, tree_grid_value, tree_nested_of, tree_param_groups,
+    TreeGroup,
+)
+from core.member_parsnip import parsnip_translate
 
 
 def member_host_meta_new_named(index: Int, e: SchemaEstimator, keys: List[String],
@@ -94,7 +128,74 @@ def member_host_meta_new_named(index: Int, e: SchemaEstimator, keys: List[String
 
 def member_host_named_state(index: Int, keys: List[String], values: List[SchemaValue]) raises -> MemberNamed:
     """THE construction by name of any estimator: a META's (`member_host_meta_new_named`) or any other's
-    (core/member_host_door.mojo `member_host_new_named`). Once per construction."""
+    (core/member_host_door.mojo `member_host_new_named`). Once per construction.
+    Lane core-params (rows 11, 18): first the values the core reads from a structured form: a value given to a
+    "json_text" param made its JSON text (core/member_param_tree.mojo `member_param_json_texts`: the adapters'
+    json.dumps), and a whole param_grid given as a TREE value taken out of the named values and given to the made state
+    (`member_host_grid_value`: the adapters' `_grids` entry loop). A construction with neither pays one pass over the
+    estimator's params (its json_text flags) and one compare per value."""
+    ref e = schema_estimator_ref(index)[]
+    var has_json = False
+    for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per construction)
+        if e.params[j].json_text:
+            has_json = True
+            break
+    var has_tree = False
+    for k in range(len(values)):  # small-loop(the given values, once per construction)
+        if values[k].kind == SCHEMA_VALUE_TREE:
+            has_tree = True
+    if not has_json and not has_tree:
+        return _named_state(index, keys, values)
+    var given_keys = keys.copy()
+    var given_values = values.copy()
+    if has_json:
+        member_param_json_texts(e, given_keys, given_values)
+    var grid_keys = List[String]()
+    var grid_values = List[SchemaValue]()
+    _take_grids(e, given_keys, given_values, grid_keys, grid_values)
+    var made = _named_state(index, given_keys, given_values)
+    try:
+        for g in range(len(grid_keys)):  # small-loop(the grid params of one construction: one)
+            member_host_grid_value(made.record, grid_keys[g], grid_values[g])
+    except error:
+        _free_made(made)
+        raise error^
+    return made^
+
+
+def _take_grids(e: SchemaEstimator, mut keys: List[String], mut values: List[SchemaValue], mut grid_keys: List[String],
+                mut grid_values: List[SchemaValue]):
+    """The TREE values of the estimator's param_grid params (SCHEMA_PARAM_GRID) moved out of the named values (a grid is
+    the state's, given after it is made: core/member_host_door.mojo `member_host_grid`). Once per construction or
+    set_params that gives a TREE."""
+    var k = 0
+    while k < len(keys):  # small-loop(the given values)
+        var grid = False
+        if values[k].kind == SCHEMA_VALUE_TREE:
+            for j in range(len(e.params)):  # small-loop(the estimator's parameters)
+                if e.params[j].name == keys[k] and e.params[j].reads == SCHEMA_PARAM_GRID:
+                    grid = True
+        if grid:
+            grid_keys.append(keys.pop(k))
+            grid_values.append(values.pop(k))
+        else:
+            k += 1
+
+
+def _free_made(mut made: MemberNamed):
+    """A made state that is not handed out (a refusal after it was made): its member FREE and a META's plan store entry
+    released; never raises."""
+    var call = MemberCall(made.plan.route, made.state)
+    try:
+        _ = member_call(made.plan.member, MEMBER_OP_FREE, call)
+    except:
+        pass
+    meta_admit_release(made.plan)
+
+
+def _named_state(index: Int, keys: List[String], values: List[SchemaValue]) raises -> MemberNamed:
+    """The dispatch of `member_host_named_state` (unchanged: lane core-params split the structured values off before
+    it). Once per construction."""
     ref e = schema_estimator_ref(index)[]
     # lane misc-a (W-HOST-1; applied by lane wire-core): HostForest's door checks and load tail (one name compare)
     if host_forest_serves(e):
@@ -238,7 +339,23 @@ def member_host_set_params(mut plan: MemberPlan, mut state: Int, mut record: Mem
     in words: a nested `a__b` key (the meta-estimators' kind lanes), a GP kernel's set_params and a specification its
     holder copied (`member_host_set_params_refusal`). Another library's parameter names (a GBDT's CatBoost / XGBoost /
     LightGBM spellings) are mapped onto the class's first. The old member state is FREED here (its META plan store
-    entry released). Once per set_params."""
+    entry released). Once per set_params.
+    LANE core-params (row 16, and row 35: R refused a grid in its own words) moved the rest of scikit-learn's set_params
+    here from the Python adapter (_runtime.py:2809-3007, `set_params`, `_check_values`, `_send_params`,
+    `_apply_pending`, `_replace_state`), so every adapter sends the keys as given:
+      - `name__key` sets `key` on the nested estimator `name` (an ESTIMATOR parameter, or a NAMED MEMBER of a list
+        parameter: VotingClassifier's estimators=[('lr', ...)] answers `lr__C`), any depth, as scikit-learn's does: the
+        deepest state's set_params first, then each state above it made again from the same values, so its copy of the
+        nested settings is the new one (a meta-estimator clones its nested states when it is made: header ABI 9);
+      - a named member replaced whole (`lr=<a state>`, or 'drop' / 'passthrough');
+      - a param_grid given whole (a TREE value: `member_host_grid_value`) replaces the grid; a `cv` given drops the
+        explicit folds the state held;
+      - a FITTED state whose fit cannot be carried into the new values keeps its fit (scikit-learn keeps the fitted
+        attributes and predictions until the next fit): the new state is made NOW (every value checked in the core's
+        words, the old state untouched on a refusal) and WAITS (`record.pending`, WIRING) until the next fit takes it
+        (`member_host_apply_pending`); a partial_fit before it is refused in the carry's words; get_params answers the
+        waiting values.
+    Every key is checked before any state changes: an unknown name is scikit-learn's ValueError."""
     if not record.named():
         raise Error("ValueError: mojolearn core C API: set_params reads the schema: the state was made by "
             + "mojolearn_member_new, not by name")
@@ -251,18 +368,300 @@ def member_host_set_params(mut plan: MemberPlan, mut state: Int, mut record: Mem
     # the other libraries' spellings onto the class's parameters, before the parameter check (nothing for a family
     # without such names)
     member_host_names(schema, given_keys, given_values)
+    var base_keys = List[String]()
+    var base_values = List[SchemaValue]()
+    _newest_values(record, base_keys, base_values)
+    var plain_keys = List[String]()
+    var plain_values = List[SchemaValue]()
+    var path_of = List[String]()     # a nested key's path (the names before its last "__")
+    var leaf_of = List[String]()     # its leaf (the name after it)
+    var nested_values = List[SchemaValue]()
     for i in range(len(given_keys)):  # small-loop(the given parameters, once per call)
-        # scikit-learn's BaseEstimator.set_params: the name before "__" must be a parameter, else its ValueError (the
-        # Python package's words, bindings/mojolearn/tests/test_native_full_reset_params.py:97)
+        # scikit-learn's BaseEstimator.set_params: the name before "__" must be a parameter (or, _BaseComposition, a
+        # named member of a list parameter), else its ValueError (the Python package's words,
+        # bindings/mojolearn/tests/test_native_full_reset_params.py:97)
         var cut = given_keys[i].find("__")
         var head = String(given_keys[i][byte=0:cut]) if cut >= 0 else given_keys[i].copy()
-        if not _has_param(schema, head):
+        if not _has_param(schema, head) and _member_value(schema, base_keys, base_values, head) < 0:
             raise Error("ValueError: Invalid parameter '" + head + "' for estimator " + schema.name
                 + ". Valid parameters are: " + _sorted_param_names(schema) + ".")
         if cut >= 0:
-            raise Error("NotImplementedError: mojolearn core C API: set_params of a nested estimator's parameter ("
-                + given_keys[i] + ") is not served by the C path yet (c_pending: the meta-estimators' kind lanes);"
-                + " make the nested estimator with the value and the meta-estimator again")
+            var last = _last_cut(given_keys[i])
+            path_of.append(String(given_keys[i][byte=0:last]))
+            leaf_of.append(String(given_keys[i][byte=last + 2:]))
+            nested_values.append(given_values[i].copy())
+        else:
+            plain_keys.append(given_keys[i].copy())
+            plain_values.append(given_values[i].copy())
+    # the nested settings first, deepest state first (scikit-learn's order: `d[head].set_params(**sub)`, then the
+    # parameter sent again), grouped by path so a nested state takes all its keys in one set_params
+    var done = List[Bool](length=len(path_of), fill=False)
+    for i in range(len(path_of)):  # small-loop(the nested keys, once per call)
+        if done[i]:
+            continue
+        var leaf_keys = List[String]()
+        var leaf_values = List[SchemaValue]()
+        for j in range(i, len(path_of)):  # small-loop(the nested keys of the same path)
+            if not done[j] and path_of[j] == path_of[i]:
+                done[j] = True
+                leaf_keys.append(leaf_of[j].copy())
+                leaf_values.append(nested_values[j].copy())
+        var head = _set_nested(schema, base_keys, base_values, path_of[i], leaf_keys, leaf_values)
+        # the head sent again with its (unchanged) handle, so this state's copy of it is made again; a value given for
+        # the head itself wins (scikit-learn: plain.setdefault(head, ...))
+        var param = head.copy()
+        var member = _member_value(schema, base_keys, base_values, head)
+        if not _has_param(schema, head) and member >= 0:
+            param = base_keys[member].copy()
+        if _at(plain_keys, param) < 0:
+            plain_keys.append(param.copy())
+            plain_values.append(_value_of(schema, base_keys, base_values, param))
+    _set_plain(plan, state, record, plain_keys, plain_values)
+
+
+def _last_cut(key: String) -> Int:
+    """The byte offset of the LAST "__" of `key` (a path's end). Once per nested key."""
+    var at = key.find("__")
+    var last = at
+    while at >= 0:  # small-loop(the "__" of one key: its depth)
+        last = at
+        at = key.find("__", at + 2)
+    return last
+
+
+def _at(keys: List[String], key: String) -> Int:
+    for k in range(len(keys)):  # small-loop(the given parameters)
+        if keys[k] == key:
+            return k
+    return -1
+
+
+def _newest_values(record: MemberSchemaRecord, mut keys: List[String], mut values: List[SchemaValue]) raises:
+    """The state's newest named values: a waiting replacement's (set_params on a fit it could not carry), else its own.
+    Copied once per set_params (the merge below copied them before)."""
+    if record.pending != 0:
+        var waiting = member_state_find(record.pending)
+        keys = waiting[].record.keys.copy()
+        values = waiting[].record.values.copy()
+    else:
+        keys = record.keys.copy()
+        values = record.values.copy()
+
+
+def _value_of(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], name: String) -> SchemaValue:
+    """A parameter's value among named values (given), else its default."""
+    var at = _at(keys, name)
+    if at >= 0:
+        return values[at].copy()
+    for j in range(len(e.params)):  # small-loop(the estimator's parameters)
+        if e.params[j].name == name:
+            return e.params[j].default_value.copy()
+    return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+
+
+def _member_value(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], name: String) -> Int:
+    """The index (in `values`) of the list parameter whose NAMED MEMBER is `name` (scikit-learn's _BaseComposition:
+    a list of (name, estimator) pairs, the first list naming it), -1 none. A list with no estimator in it is no list of
+    members (the Python adapter's `_list_members`). One pass over the given values."""
+    for k in range(len(values)):  # small-loop(the state's named values)
+        if values[k].kind != SCHEMA_VALUE_ESTIMATOR_LIST or len(values[k].keys) == 0:
+            continue
+        var any_estimator = False
+        for p in range(len(values[k].handles)):  # small-loop(the members of one list)
+            if values[k].handles[p] > 0:
+                any_estimator = True
+        if not any_estimator:
+            continue
+        for p in range(len(values[k].keys)):  # small-loop(the members of one list)
+            if values[k].keys[p] == name:
+                return k
+    return -1
+
+
+def _member_position(value: SchemaValue, name: String) -> Int:
+    for p in range(len(value.keys)):  # small-loop(the members of one list)
+        if value.keys[p] == name:
+            return p
+    return -1
+
+
+def _nested_handle(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], head: String,
+                   key: String) raises -> Int:
+    """The state handle `head` names among a state's values: an ESTIMATOR parameter's, or a named member's. Python's
+    words when it names none: the AttributeError of `d[head].set_params` on a value that is no estimator."""
+    if _has_param(e, head):
+        var v = _value_of(e, keys, values, head)
+        if v.kind == SCHEMA_VALUE_ESTIMATOR and len(v.handles) > 0 and v.handles[0] > 0:
+            return Int(v.handles[0])
+        raise Error("AttributeError: '" + _python_type(v) + "' object has no attribute 'set_params' (" + key + ")")
+    var member = _member_value(e, keys, values, head)
+    if member >= 0:
+        var p = _member_position(values[member], head)
+        if values[member].handles[p] > 0:
+            return Int(values[member].handles[p])
+        raise Error("AttributeError: 'str' object has no attribute 'set_params' (" + key + ")")
+    raise Error("ValueError: Invalid parameter '" + head + "' for estimator " + e.name + ". Valid parameters are: "
+        + _sorted_param_names(e) + ".")
+
+
+def _python_type(v: SchemaValue) -> String:
+    if v.kind == SCHEMA_VALUE_NONE:
+        return String("NoneType")
+    if v.kind == SCHEMA_VALUE_INT:
+        return String("int")
+    if v.kind == SCHEMA_VALUE_FLOAT:
+        return String("float")
+    if v.kind == SCHEMA_VALUE_BOOL:
+        return String("bool")
+    if v.kind == SCHEMA_VALUE_TEXT:
+        return String("str")
+    return String("object")
+
+
+def _set_nested(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], path: String,
+                leaf_keys: List[String], leaf_values: List[SchemaValue]) raises -> String:
+    """set_params(**{path + "__" + leaf: value}) on the state the path names (row 16): the path walked from this state
+    through each nested state's values (no recursion: one state after the other), the leaves set on the deepest
+    (`_set_plain`), then each state between it and this one set again with its own (unchanged) nested handle, so it
+    copies the new settings (a META clones at admission). Answers the path's first name (this state's parameter or
+    member to send again). A freed nested state is refused in the state table's words. Once per nested path."""
+    var heads = List[String]()
+    var rest = path.copy()
+    while True:  # small-loop(the depth of one path)
+        var cut = rest.find("__")
+        if cut < 0:
+            heads.append(rest.copy())
+            break
+        heads.append(String(rest[byte=0:cut]))
+        rest = String(rest[byte=cut + 2:])
+    var handles = List[Int]()
+    handles.append(_nested_handle(e, keys, values, heads[0], path + "__" + leaf_keys[0]))
+    for d in range(1, len(heads)):  # small-loop(the depth of one path)
+        var entry = _newest_entry(handles[d - 1])
+        ref inner = schema_estimator_ref(entry[].record.index)[]
+        var inner_keys = entry[].record.keys.copy()
+        var inner_values = entry[].record.values.copy()
+        handles.append(_nested_handle(inner, inner_keys, inner_values, heads[d], path + "__" + leaf_keys[0]))
+    # the leaves on the deepest state, with its own set_params' checks first (made by name, a specification's
+    # refusal, the other libraries' spellings)
+    var deepest = member_state_find(handles[len(handles) - 1])
+    if not deepest[].record.named():
+        raise Error("ValueError: mojolearn core C API: set_params reads the schema: the nested state " + path
+            + " was made by mojolearn_member_new, not by name")
+    var refusal = member_host_set_params_refusal(deepest[].record)
+    if refusal.byte_length() > 0:
+        raise Error(refusal)
+    ref deepest_e = schema_estimator_ref(deepest[].record.index)[]
+    var deep_keys = leaf_keys.copy()
+    var deep_values = leaf_values.copy()
+    member_host_names(deepest_e, deep_keys, deep_values)
+    _set_plain(deepest[].plan, deepest[].state, deepest[].record, deep_keys, deep_values)
+    # each state above it, from the deepest up (this state's own is its caller's plain set): its parameter that names
+    # the state below sent again, its nested description read anew
+    var d = len(heads) - 1
+    while d >= 1:  # small-loop(the depth of one path)
+        var above = member_state_find(handles[d - 1])
+        ref above_e = schema_estimator_ref(above[].record.index)[]
+        var above_keys = List[String]()
+        var above_values = List[SchemaValue]()
+        _newest_values(above[].record, above_keys, above_values)
+        var param = heads[d].copy()
+        var member = _member_value(above_e, above_keys, above_values, heads[d])
+        if not _has_param(above_e, heads[d]) and member >= 0:
+            param = above_keys[member].copy()
+        var again_keys: List[String] = [param.copy()]
+        var again_values: List[SchemaValue] = [_value_of(above_e, above_keys, above_values, param)]
+        _set_plain(above[].plan, above[].state, above[].record, again_keys, again_values)
+        d -= 1
+    return heads[0].copy()
+
+
+def _newest_entry(handle: Int) raises -> MemberStatePtr:
+    """The table entry of `handle`, or of the replacement waiting on it (its newest values). Once per path step."""
+    var entry = member_state_find(handle)
+    if entry[].record.pending != 0:
+        return member_state_find(entry[].record.pending)
+    return entry
+
+
+def _refreshed(value: SchemaValue) -> SchemaValue:
+    """An ESTIMATOR / ESTIMATOR_LIST value with each nested description read anew (a nested state's set_params changed
+    it); any other value as it is. Once per value sent again."""
+    if value.kind != SCHEMA_VALUE_ESTIMATOR and value.kind != SCHEMA_VALUE_ESTIMATOR_LIST:
+        return value.copy()
+    var out = value.copy()
+    out.nested = List[SchemaNested]()
+    for p in range(len(value.handles)):  # small-loop(the nested states of one value)
+        var nested = tree_nested_of(value.handles[p])
+        if value.handles[p] <= 0:
+            nested.handle = value.handles[p]
+        out.nested.append(nested^)
+    return out^
+
+
+def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRecord, keys: List[String],
+               values: List[SchemaValue]) raises:
+    """set_params of one state with keys that name its own parameters or its list members (no `__`): the body of
+    `member_host_set_params` before lane core-params, with the member replacement, the structured values, the whole
+    grid, the dropped folds and the WAITING replacement added. Once per state a set_params changes."""
+    if len(keys) == 0:
+        return
+    ref schema = schema_estimator_ref(record.index)[]
+    var base_keys = List[String]()
+    var base_values = List[SchemaValue]()
+    _newest_values(record, base_keys, base_values)
+    var given_keys = List[String]()
+    var given_values = List[SchemaValue]()
+    for i in range(len(keys)):  # small-loop(the given parameters, once per call)
+        if _has_param(schema, keys[i]):
+            var at = _at(given_keys, keys[i])
+            if at >= 0:
+                given_values[at] = _refreshed(values[i])
+            else:
+                given_keys.append(keys[i].copy())
+                given_values.append(_refreshed(values[i]))
+            continue
+        # a named member replaced whole (scikit-learn's set_params(lr=LogisticRegression(C=2)), or 'drop')
+        var member = _member_value(schema, base_keys, base_values, keys[i])
+        if member < 0:
+            raise Error("ValueError: Invalid parameter '" + keys[i] + "' for estimator " + schema.name
+                + ". Valid parameters are: " + _sorted_param_names(schema) + ".")
+        var param = base_keys[member].copy()
+        var at = _at(given_keys, param)
+        if at < 0:
+            given_keys.append(param.copy())
+            given_values.append(_refreshed(base_values[member]))
+            at = len(given_keys) - 1
+        var p = _member_position(given_values[at], keys[i])
+        if p < 0:
+            raise Error("ValueError: Invalid parameter '" + keys[i] + "' for estimator " + schema.name
+                + ". Valid parameters are: " + _sorted_param_names(schema) + ".")
+        var word: Int64
+        if values[i].kind == SCHEMA_VALUE_ESTIMATOR and len(values[i].handles) > 0:
+            word = values[i].handles[0]
+        elif values[i].kind == SCHEMA_VALUE_TEXT and values[i].text == "drop":
+            word = Int64(SCHEMA_HANDLE_DROP)
+        elif values[i].kind == SCHEMA_VALUE_TEXT and values[i].text == "passthrough":
+            word = Int64(SCHEMA_HANDLE_PASSTHROUGH)
+        else:
+            raise Error("ValueError: mojolearn core C API: " + keys[i] + " replaces a member of " + param + ": an "
+                + "estimator state, 'drop' or 'passthrough'")
+        given_values[at].handles[p] = word
+        var nested = tree_nested_of(word)
+        if word <= 0:
+            nested.handle = word
+        if p < len(given_values[at].nested):
+            given_values[at].nested[p] = nested^
+    # the structured values the core reads (row 11: JSON text), and a whole grid (row 18) taken out of them
+    member_param_json_texts(schema, given_keys, given_values)
+    var grid_keys = List[String]()
+    var grid_values = List[SchemaValue]()
+    _take_grids(schema, given_keys, given_values, grid_keys, grid_values)
+    var cv_given = False
+    for i in range(len(given_keys)):  # small-loop(the given parameters)
+        for j in range(len(schema.params)):  # small-loop(the estimator's parameters)
+            if schema.params[j].name == given_keys[i] and schema.params[j].reads == SCHEMA_CV:
+                cv_given = True
     var fitted = True
     var classes = 0
     try:
@@ -270,8 +669,8 @@ def member_host_set_params(mut plan: MemberPlan, mut state: Int, mut record: Mem
         classes = shape[2]
     except:
         fitted = False
-    var merged_keys = record.keys.copy()
-    var merged_values = record.values.copy()
+    var merged_keys = base_keys^
+    var merged_values = base_values^
     for i in range(len(given_keys)):  # small-loop(the given parameters, once per call)
         var at = -1
         for k in range(len(merged_keys)):  # small-loop(the state's named values)
@@ -282,22 +681,21 @@ def member_host_set_params(mut plan: MemberPlan, mut state: Int, mut record: Mem
         else:
             merged_keys.append(given_keys[i].copy())
             merged_values.append(given_values[i].copy())
-    var made = member_host_named_state(record.index, merged_keys, merged_values)
+    var made = _made_with_grids(record.index, merged_keys, merged_values, grid_keys, grid_values)
     if fitted:
-        # the fit goes with the state: the new state imports every fitted block of the old one; a refusal frees the new
-        # state and leaves the old one as it was
+        # the fit goes with the state: the new state imports every fitted block of the old one. Where the member refuses
+        # the carry (the values change what its blocks mean), the new state WAITS for the next fit and the old one keeps
+        # its fit (lane core-params, row 16: was the Python adapter's `_check_values` + pending names + `_replace_state`)
         try:
             member_host_carry_fit(plan, state, made.plan, made.state, classes)
         except error:
-            var unmade = MemberCall(made.plan.route, made.state)
-            try:
-                _ = member_call(made.plan.member, MEMBER_OP_FREE, unmade)
-            except:
-                pass
-            meta_admit_release(made.plan)
-            raise Error("NotImplementedError: mojolearn core C API: set_params of a fitted " + record.name
-                + " cannot carry its fit into the new parameters (" + String(error) + "); set the parameters "
-                + "before fit, or fit again after making it with them")
+            var words = ("NotImplementedError: mojolearn core C API: set_params of a fitted " + record.name
+                + " cannot carry its fit into the new parameters (" + String(error) + "); the new parameters take "
+                + "effect at the next fit, which fits again")
+            _free_made(made)  # a carry refused part-way may have imported some blocks: the waiting state is made anew
+            var waiting = _made_with_grids(record.index, merged_keys, merged_values, grid_keys, grid_values)
+            _wait(record, waiting^, words^, len(grid_keys) > 0, cv_given)
+            return
         if plan.family == MEMBER_FAMILY_ENSEMBLE and plan.kind != META_ITERIMP:
             # the carried nested states are the new state's now: the old state lets go of them (META_EXPORT_RELEASE,
             # THE NESTED ADOPTION) so its FREE below does not free them (lane META-SAVE)
@@ -326,6 +724,147 @@ def member_host_set_params(mut plan: MemberPlan, mut state: Int, mut record: Mem
     swap(record, made.record)
     # what the caller gave the old record beside its values (a search's grid and folds: audit-p3-e1c A5)
     record.carry_given(made.record)
+    if len(grid_keys) > 0:
+        _swap_grid(record, made.record)  # a grid given whole replaces the kept one (carry_given swapped the old in)
+    if cv_given:
+        _drop_folds(record)  # a new cv: the explicit folds of the old one no longer apply
+    # a replacement that waited on the old record is superseded by this one (its values were the merge's base)
+    member_host_pending_drop(made.record)
+
+
+def _made_with_grids(index: Int, keys: List[String], values: List[SchemaValue], grid_keys: List[String],
+                     grid_values: List[SchemaValue]) raises -> MemberNamed:
+    """A state made by name, then given each whole grid (row 18); a refused grid frees it. Once per set_params."""
+    var made = member_host_named_state(index, keys, values)
+    try:
+        for g in range(len(grid_keys)):  # small-loop(the grid params given: one)
+            member_host_grid_value(made.record, grid_keys[g], grid_values[g])
+    except error:
+        _free_made(made)
+        raise error^
+    return made^
+
+
+def _swap_grid(mut a: MemberSchemaRecord, mut b: MemberSchemaRecord):
+    swap(a.grid_dicts, b.grid_dicts)
+    swap(a.grid_keys, b.grid_keys)
+    swap(a.grid_counts, b.grid_counts)
+    swap(a.grid_values, b.grid_values)
+
+
+def _drop_folds(mut record: MemberSchemaRecord):
+    record.fold_train = List[Int64]()
+    record.fold_train_ends = List[Int]()
+    record.fold_test = List[Int64]()
+    record.fold_test_ends = List[Int]()
+
+
+def _wait(mut record: MemberSchemaRecord, var made: MemberNamed, var words: String, grid_given: Bool,
+          cv_given: Bool) raises:
+    """The new state of a set_params whose fit could not be carried WAITS beside the live one (row 16): minted into
+    the state table (never handed out), its handle in `record.pending` (WIRING: core/member_schema_state.mojo), the
+    carry's refusal in `record.pending_text`. It takes the live record's grid and folds (copies: the live state keeps
+    its own) unless the call gave new ones, a fit epoch after the live one's and the kept arrays its values still view.
+    A replacement already waiting is freed. Once per such set_params."""
+    if not grid_given:
+        made.record.grid_dicts = record.grid_dicts.copy()
+        made.record.grid_keys = record.grid_keys.copy()
+        made.record.grid_counts = record.grid_counts.copy()
+        made.record.grid_values = record.grid_values.copy()
+    if not cv_given:
+        made.record.fold_train = record.fold_train.copy()
+        made.record.fold_train_ends = record.fold_train_ends.copy()
+        made.record.fold_test = record.fold_test.copy()
+        made.record.fold_test_ends = record.fold_test_ends.copy()
+    made.record.fit_epoch = record.fit_epoch + 1
+    if len(record.kept_arrays) > 0:
+        made.record.keep_arrays_of(record)
+    var kept = MemberSchemaRecord()
+    swap(kept, made.record)
+    var handle: Int
+    try:
+        handle = member_state_mint(made.plan.copy(), made.state, kept^)
+    except error:
+        _free_made(made)
+        raise error^
+    member_host_pending_drop(record)
+    record.pending = handle
+    record.pending_text = words^
+
+
+def member_host_pending_drop(mut record: MemberSchemaRecord):
+    """The replacement waiting on `record` (if any) freed: its member FREE, its META plan store entry, its table entry
+    (lane core-params, row 16). The owner calls it when the live state is freed (WIRING: core/member_state_ops.mojo
+    `member_state_free`) and set_params when a newer state supersedes it. One compare when none waits; never raises."""
+    if record.pending == 0:
+        return
+    var handle = record.pending
+    record.pending = 0
+    record.pending_text = String("")
+    try:
+        var entry = member_state_find(handle)
+        var call = MemberCall(entry[].plan.route, entry[].state)
+        try:
+            _ = member_call(entry[].plan.member, MEMBER_OP_FREE, call)
+        except:
+            pass
+        meta_admit_release(entry[].plan)
+        member_state_release(handle)
+    except:
+        pass
+
+
+def member_host_apply_pending(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRecord,
+                              partial: Bool) raises:
+    """Before a fit (lane core-params, row 16; was the Python adapter's `_apply_pending`): a replacement waiting on this
+    state (a set_params whose fit could not be carried) takes the state's place: the old member state freed (its META
+    plan store entry with it), the waiting plan, state and record the owner's, the owner's handle unchanged. Before a
+    partial_fit (`partial`) it is refused in the carry's words instead (scikit-learn's partial_fit continues the fit,
+    which these values cannot). WIRING: the fit entries (capi `mojolearn_member_fit` and its named form, the Mojo API's
+    `Member.fit`) call it first. One compare when none waits."""
+    if record.pending == 0:
+        return
+    if partial:
+        raise Error(record.pending_text)
+    var handle = record.pending
+    var entry = member_state_find(handle)
+    var old = MemberCall(plan.route, state)
+    try:
+        _ = member_call(plan.member, MEMBER_OP_FREE, old)
+    except:
+        pass
+    meta_admit_release(plan)
+    plan = entry[].plan.copy()
+    state = entry[].state
+    swap(record, entry[].record)  # the entry holds the old record now; its table slot goes below
+    entry[].record.pending = 0
+    member_state_release(handle)
+
+
+def member_host_grid_value(mut record: MemberSchemaRecord, key: String, value: SchemaValue) raises:
+    """A WHOLE param_grid / param_distributions (lane core-params, rows 18 and 35; was the adapters' `_grids` loops and
+    R's refusal of a grid in set_params): its shape checked and its candidates read by the core
+    (core/member_param_tree.mojo `tree_grid_entries`), each (dict, key) entry checked by the nested estimator's schema
+    (core/member_host_door.mojo `member_host_grid`, the one grid stage). The grid REPLACES the one the record held; a
+    refusal leaves the record's grid as it was. Once per grid."""
+    var entries = tree_grid_entries(value, key)
+    var saved_dicts = List[Int]()
+    var saved_keys = List[String]()
+    var saved_counts = List[Int]()
+    var saved_values = List[SchemaValue]()
+    swap(saved_dicts, record.grid_dicts)
+    swap(saved_keys, record.grid_keys)
+    swap(saved_counts, record.grid_counts)
+    swap(saved_values, record.grid_values)
+    try:
+        for i in range(len(entries)):  # small-loop(the (dict, key) entries of one grid)
+            member_host_grid(record, entries[i].grid, entries[i].key, entries[i].candidates)
+    except error:
+        swap(saved_dicts, record.grid_dicts)
+        swap(saved_keys, record.grid_keys)
+        swap(saved_counts, record.grid_counts)
+        swap(saved_values, record.grid_values)
+        raise error^
 
 
 def member_host_carry_fit(from_plan: MemberPlan, from_state: Int, to_plan: MemberPlan, to_state: Int,
@@ -366,14 +905,215 @@ def member_host_param_value(record: MemberSchemaRecord, key: String) raises -> S
     if not record.named():
         raise Error("ValueError: mojolearn core C API: get_params reads the schema: the state was made by "
             + "mojolearn_member_new, not by name")
+    # lane core-params (rows 16, 17, 20): get_params(deep=True)'s keys too: `name__key` read on the nested state (an
+    # ESTIMATOR parameter's or a named member's), a named member itself, a whole grid; and the values of a replacement
+    # waiting for the next fit (they are the estimator's parameters now, as scikit-learn's set_params made them). Every
+    # parameter of every state made by name, loaded, cloned or handed out answers (its value, else its default): the
+    # adapters' "a parameter the core keeps no value for takes the class's default" (_runtime.py:2247) is this
+    if record.pending != 0:
+        var waiting = member_state_find(record.pending)
+        return _param_deep(waiting[].record, key)
+    return _param_deep(record, key)
+
+
+def _param_deep(record: MemberSchemaRecord, key: String) raises -> SchemaValue:
+    """get_params()[key] of one record, `a__b` walked through the nested states (no recursion). Once per read."""
+    var cut = key.find("__")
+    if cut < 0:
+        return _param_of(record, key)
+    ref e = schema_estimator_ref(record.index)[]
+    var handle = _param_handle(e, record.keys, record.values, String(key[byte=0:cut]), key)
+    var rest = String(key[byte=cut + 2:])
+    while True:  # small-loop(the depth of one key)
+        var entry = _newest_entry(handle)
+        var at = rest.find("__")
+        if at < 0:
+            return _param_of(entry[].record, rest)
+        ref inner = schema_estimator_ref(entry[].record.index)[]
+        handle = _param_handle(inner, entry[].record.keys, entry[].record.values, String(rest[byte=0:at]), key)
+        rest = String(rest[byte=at + 2:])
+
+
+def _param_handle(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], head: String,
+                  key: String) raises -> Int:
+    """The nested state `head` names (an ESTIMATOR parameter, a named member), else Python's KeyError of the key."""
+    try:
+        return _nested_handle(e, keys, values, head, key)
+    except:
+        raise Error("KeyError: '" + key + "'")
+
+
+def _param_of(record: MemberSchemaRecord, key: String) raises -> SchemaValue:
+    """get_params()[key] of one record, `key` with no `__`: the value it was made (or set_params) with; a whole grid as
+    the TREE it was given (core/member_param_tree.mojo `tree_grid_value`); the parameter's default; a NAMED MEMBER of
+    a list parameter (its state, or 'drop' / 'passthrough' as text); else Python's KeyError words."""
     for k in range(len(record.keys)):  # small-loop(the state's named values, once per call)
         if record.keys[k] == key:
             return record.values[k].copy()
     ref e = schema_estimator_ref(record.index)[]
     for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per call)
         if e.params[j].name == key:
+            if e.params[j].reads == SCHEMA_PARAM_GRID and len(record.grid_dicts) > 0:
+                return tree_grid_value(record.grid_dicts, record.grid_keys, record.grid_counts, record.grid_values)
             return e.params[j].default_value.copy()
+    var member = _member_value(e, record.keys, record.values, key)
+    if member >= 0:
+        var p = _member_position(record.values[member], key)
+        var word = record.values[member].handles[p]
+        if word == Int64(SCHEMA_HANDLE_DROP):
+            return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("drop"))
+        if word == Int64(SCHEMA_HANDLE_PASSTHROUGH):
+            return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("passthrough"))
+        var handles: List[Int64] = [word]
+        return SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())
     raise Error("KeyError: '" + key + "'")
+
+
+def member_host_param_names(record: MemberSchemaRecord, deep: Bool) raises -> List[String]:
+    """scikit-learn's get_params(deep) KEYS (lane core-params, row 17; was the Python adapter's `get_params` /
+    `_list_members`, _runtime.py:2769-2807): every parameter of the estimator; with `deep`, after an ESTIMATOR
+    parameter its nested state's keys as `name__key` (any depth), then each NAMED MEMBER of a list parameter (one not
+    already a key of this level) and its keys as `member__key`. In order, depth first, with an explicit stack (no
+    recursion). A waiting replacement's values answer (set_params made them the estimator's). Read each value with
+    `member_host_param_value`. Once per get_params."""
+    if not record.named():
+        raise Error("ValueError: mojolearn core C API: get_params reads the schema: the state was made by "
+            + "mojolearn_member_new, not by name")
+    var out = List[String]()
+    var stack_text = List[String]()   # LIFO work: a NAME (handle 0) or an EXPAND of `handle` under the prefix
+    var stack_handle = List[Int]()
+    var level_text = List[String]()
+    var level_handle = List[Int]()
+    if record.pending != 0:
+        var waiting = member_state_find(record.pending)
+        _level_items(waiting[].record, String(""), deep, level_text, level_handle)
+    else:
+        _level_items(record, String(""), deep, level_text, level_handle)
+    _push_reversed(level_text, level_handle, stack_text, stack_handle)
+    while len(stack_text) > 0:  # small-loop(the keys of one estimator and its nested ones)
+        var text = stack_text.pop()
+        var handle = stack_handle.pop()
+        if handle == 0:
+            out.append(text^)
+            continue
+        level_text = List[String]()
+        level_handle = List[Int]()
+        try:
+            var entry = _newest_entry(handle)
+            _level_items(entry[].record, text, deep, level_text, level_handle)
+        except:
+            continue  # a nested state freed by its caller: its own keys are not there to answer
+        _push_reversed(level_text, level_handle, stack_text, stack_handle)
+    return out^
+
+
+def _level_items(record: MemberSchemaRecord, prefix: String, deep: Bool, mut texts: List[String],
+                 mut handles: List[Int]) raises:
+    """One state's keys in order (NAME items, handle 0), each nested state's EXPAND item (its handle, the prefix
+    `key__`) after its name. Once per state of a get_params."""
+    if not record.named():
+        return
+    ref e = schema_estimator_ref(record.index)[]
+    for j in range(len(e.params)):  # small-loop(the estimator's parameters)
+        texts.append(prefix + e.params[j].name)
+        handles.append(0)
+        if deep:
+            var v = _value_of(e, record.keys, record.values, e.params[j].name)
+            if v.kind == SCHEMA_VALUE_ESTIMATOR and len(v.handles) > 0 and v.handles[0] > 0:
+                texts.append(prefix + e.params[j].name + "__")
+                handles.append(Int(v.handles[0]))
+    if not deep:
+        return
+    for k in range(len(record.values)):  # small-loop(the state's named values)
+        if record.values[k].kind != SCHEMA_VALUE_ESTIMATOR_LIST or len(record.values[k].keys) == 0:
+            continue
+        for p in range(len(record.values[k].keys)):  # small-loop(the members of one list)
+            var name = record.values[k].keys[p].copy()
+            if _has_param(e, name) or _member_value(e, record.keys, record.values, name) != k:
+                continue  # a key of this level already, or a member another list names first
+            texts.append(prefix + name)
+            handles.append(0)
+            if record.values[k].handles[p] > 0:
+                texts.append(prefix + name + "__")
+                handles.append(Int(record.values[k].handles[p]))
+
+
+def _push_reversed(texts: List[String], handles: List[Int], mut stack_text: List[String], mut stack_handle: List[Int]):
+    var i = len(texts) - 1
+    while i >= 0:  # small-loop(one state's keys)
+        stack_text.append(texts[i].copy())
+        stack_handle.append(handles[i])
+        i -= 1
+
+
+def member_host_framework_state(framework: String, model: String, mode: String, keys: List[String],
+                                values: List[SchemaValue]) raises -> MemberNamed:
+    """A state made from ANOTHER FRAMEWORK'S model description (lane core-params, row 33): "parsnip" (tidymodels'
+    model, mode and named arguments: core/member_parsnip.mojo `parsnip_translate` chooses the estimator and converts the
+    arguments, R's `.ml_parsnip_translate` moved), then the construction by name. WIRING: the C entry
+    mojolearn_estimator_new_framework. Once per parsnip fit."""
+    if framework != "parsnip":
+        raise Error("ValueError: mojolearn core C API: no framework named '" + framework + "' (parsnip)")
+    var call = parsnip_translate(model, mode, keys, values)
+    var index = schema_find(call.name)
+    if index < 0:
+        raise Error("ValueError: mojolearn core: no estimator named '" + call.name + "'")
+    return member_host_named_state(index, call.keys, call.values)
+
+
+def member_host_lift_groups(params: List[SchemaParam], keys: List[String], mut values: List[SchemaValue],
+                            mut minted: List[Int]) raises:
+    """torch's param groups as the class's own spec values (lane core-params, row 12; was the Python adapter's
+    `_held_groups` / `_lift_dicts`, template :1775-1785): a TREE value given to a param whose schema names a
+    "dict_lift" class (WIRING: SchemaParam.dict_lift, from the manifest's "python_dict_lift"; ParamGroup) that is a
+    list of dicts becomes an ESTIMATOR_LIST of states of that class made by name, one per dict (its options, its
+    'params' the count of its arrays, which travel in the call's array block in group order:
+    core/member_param_tree.mojo `tree_param_groups`). Their handles are appended to `minted`: the owner holds them
+    while the state or the call needs them (a construction: `member_state_keep_owned`; a call: freed after it, with
+    `member_host_free_minted`). Any other value as given. Once per construction or call that gives groups."""
+    for k in range(len(values)):  # small-loop(the given values)
+        if values[k].kind != SCHEMA_VALUE_TREE:
+            continue
+        var lift = String("")
+        for j in range(len(params)):  # small-loop(the parameters)
+            if params[j].name == keys[k]:
+                lift = params[j].dict_lift.copy()
+        if lift.byte_length() == 0:
+            continue
+        var groups = List[TreeGroup]()
+        if not tree_param_groups(values[k], keys[k], groups):
+            continue
+        var index = schema_find(lift)
+        if index < 0:
+            raise Error("ValueError: mojolearn core: no estimator named '" + lift + "'")
+        var handles = List[Int64]()
+        var first = len(minted)
+        try:
+            for g in range(len(groups)):  # small-loop(the groups of one optimizer)
+                var made = _named_state(index, groups[g].keys, groups[g].values)
+                var kept = MemberSchemaRecord()
+                swap(kept, made.record)
+                var handle = member_state_mint(made.plan.copy(), made.state, kept^)
+                minted.append(handle)
+                handles.append(Int64(handle))
+        except error:
+            var undo = List[Int]()
+            for m in range(first, len(minted)):  # small-loop(the groups made so far)
+                undo.append(minted[m])
+            minted.resize(first, 0)
+            member_host_free_minted(undo)
+            raise error^
+        var lifted = SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, handles^, List[String]())
+        for h in range(len(lifted.handles)):  # small-loop(the groups of one optimizer)
+            lifted.nested.append(tree_nested_of(lifted.handles[h]))
+        values[k] = lifted^
+
+
+def member_host_free_minted(minted: List[Int]):
+    """The states `member_host_lift_groups` made, freed (after the call that read them, or on a refusal). Never
+    raises."""
+    for k in range(len(minted)):  # small-loop(the groups of one call)
+        _free_clone(minted[k])
 
 
 def member_host_spec_nested_fit(mut record: MemberSchemaRecord, values: List[SchemaValue]) raises:
