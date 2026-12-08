@@ -127,6 +127,11 @@ const _fp_member_used = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_model_save = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_model_load = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_model_format = Ref{Ptr{Cvoid}}(C_NULL)
+# ABI 14 (lane wire5-gen, docs/plans/WIRE_MOVE_CONTRACT.md A1): the state blob, the class-checked load, the device word
+const _fp_state_save = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_state_load = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_model_load_as = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_device_word = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_clone = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_attribute_shape = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_result = Ref{Ptr{Cvoid}}(C_NULL)
@@ -180,6 +185,10 @@ const _ENTRIES = (
     :mojolearn_model_save => _fp_model_save,
     :mojolearn_model_load => _fp_model_load,
     :mojolearn_model_format => _fp_model_format,
+    :mojolearn_state_save => _fp_state_save,
+    :mojolearn_state_load => _fp_state_load,
+    :mojolearn_model_load_as => _fp_model_load_as,
+    :mojolearn_device_word => _fp_device_word,
     :mojolearn_estimator_clone => _fp_estimator_clone,
     :mojolearn_estimator_attribute_shape => _fp_estimator_attribute_shape,
     :mojolearn_estimator_result => _fp_estimator_result,
@@ -2573,22 +2582,12 @@ function load_model(::Type{Estimator{N}}, bytes::AbstractVector{UInt8}) where {N
     _model_file_or_refuse(N)
     data = bytes isa Vector{UInt8} ? bytes : Vector{UInt8}(bytes)
     family, state = Ref{Int64}(-1), Ref{Int64}(0)
-    # a construction that runs the member's NEW and IMPORT; the kind is known only after it: the process-wide lock
-    held = _locked(_PROCESS_LOCK) do
-        GC.@preserve data _check("model_load", ccall(_fp_model_load[], Int64,
-                                                     (Ptr{UInt8}, Int64, Int64, Ptr{Int64}, Ptr{Int64}), data,
-                                                     length(data), _DEVICE_DEFAULT, family, state))
-        try
-            _state_class_name(state[])
-        catch
-            ccall(_fp_member_free[], Int64, (Int64, Int64), family[], state[])
-            rethrow()
-        end
-    end
-    if held !== N
-        ccall(_fp_member_free[], Int64, (Int64, Int64), family[], state[])
-        throw(MojolearnError(:TypeError, "TypeError: the model file holds a $held, not a $N: load it with its own " *
-                                         "class"))
+    # a construction that runs the member's NEW and IMPORT; the kind is known only after it: the process-wide lock.
+    # ABI 14 (core-state row 21): mojolearn_model_load_as refuses a file of another class in the core's words
+    _locked(_PROCESS_LOCK) do
+        GC.@preserve data _check("model_load", ccall(_fp_model_load_as[], Int64,
+                                                     (Ptr{UInt8}, Int64, Int64, Cstring, Ptr{Int64}, Ptr{Int64}), data,
+                                                     length(data), _DEVICE_DEFAULT, String(N), family, state))
     end
     m = _model(Estimator{N}, state[], family[], Pair{Symbol,Any}[])
     m.fitted = true
@@ -2647,24 +2646,19 @@ end
 """
     SavedState
 
-A fitted model's native state as plain Julia data (`save_state`): its estimator, the values it was made with and
-every fitted block's bytes. `Serialization.serialize` writes it like any Julia value; `restore_state` brings the
-model back. The bytes are in this machine's byte order; restore with a library of the same C API version.
+A model's native state as plain Julia data (`save_state`): its estimator, the values it was made with (Julia's own
+objects, kept for `params`) and the core's ONE state blob (fitted or not). `Serialization.serialize` writes it like any
+Julia value; `restore_state` brings the model back with a library of the same build.
 """
 struct SavedState
     estimator::String
     params::Vector{Pair{Symbol,Any}}
-    abi::Int64
-    schema_hash::Int64
-    classes::Int64
-    blocks::Vector{Tuple{Int64,Int64,Int64,Int64,Vector{UInt8}}}   # (name, rows, cols, dtype, bytes)
-    labels::Union{Nothing,Vector}
-    label_dtype::Int64
-    y_matrix::Bool
+    fitted::Bool
+    blob::Vector{UInt8}
 end
 
-# The bytes of one element of a block of `dtype` (THE ONE dtype table; a TEXT block is its bytes, cols its byte count;
-# a complex element is its two parts)
+# The bytes of one element of a value of `dtype` (THE ONE dtype table; a TEXT value is its bytes; a complex element
+# is its two parts): the size of an attribute read's buffer
 function _elem(dtype::Integer)
     (dtype == _DTYPE_F64 || dtype == _DTYPE_I64 || dtype == _DTYPE_C64 || dtype == _DTYPE_DATETIME_NS) && return 8
     dtype == _DTYPE_C128 && return 16
@@ -2676,94 +2670,46 @@ end
 """
     save_state(model) -> SavedState
 
-Every fitted block of the model's native state, exported by the core (`mojolearn_member_export`), with the values the
-model was made with: plain Julia data that outlives the process.
+The model's state as the core's blob (ABI 14, core-state row 15: mojolearn_state_save, the one saved-state form of
+every language; nothing is walked or exported here).
 """
 function save_state(m::Estimator{N}) where {N}
     h = _live(m)
-    blocks = Tuple{Int64,Int64,Int64,Int64,Vector{UInt8}}[]
-    _serially(m) do
-        count = Ref{Int64}(0)
-        i = 0
-        while i == 0 || i < count[]
-            rows, cols, dtype, name = Ref{Int64}(0), Ref{Int64}(0), Ref{Int64}(0), Ref{Int64}(0)
-            _check("export", ccall(_fp_member_export[], Int64,
-                                   (Int64, Int64, Int64, Int64, Ptr{Cvoid}, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64},
-                                    Ptr{Int64}, Ptr{Int64}),
-                                   m.family, h, i, _BLOCK_BY_INDEX, C_NULL, 0, rows, cols, dtype, name, count))
-            count[] == 0 && break
-            buf = Vector{UInt8}(undef, rows[] * cols[] * _elem(dtype[]))
-            _check("export", ccall(_fp_member_export[], Int64,
-                                   (Int64, Int64, Int64, Int64, Ptr{Cvoid}, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64},
-                                    Ptr{Int64}, Ptr{Int64}),
-                                   m.family, h, i, _BLOCK_BY_INDEX, buf, length(buf), rows, cols, dtype, name, count))
-            push!(blocks, (name[], rows[], cols[], dtype[], buf))
-            i += 1
-        end
+    len = Ref{Int64}(0)
+    blob = _serially(m) do
+        _check("state_save", ccall(_fp_state_save[], Int64, (Int64, Int64, Ptr{UInt8}, Int64, Ptr{Int64}),
+                                   m.family, h, C_NULL, 0, len))
+        b = Vector{UInt8}(undef, max(len[], 1))
+        _check("state_save", ccall(_fp_state_save[], Int64, (Int64, Int64, Ptr{UInt8}, Int64, Ptr{Int64}),
+                                   m.family, h, b, len[], len))
+        resize!(b, len[])
     end
-    # classes_ beside the blocks (the blocks hold class codes only): numbers as the core keeps them, or the text classes
-    # read once after the fit (the core's TEXT bytes, split into Strings)
-    labels = m.label_dtype == _DTYPE_TEXT ? copy(m.text_classes) : m.label_dtype >= 0 ? attribute(m, "classes_") :
-             nothing
-    # the import's class count is the classes_ count (a classifier here is always fitted on labels: the core keeps them),
-    # 0 for every other model: no shape read (mojolearn_member_shape answers a family without a reading of its own from
-    # the record of a fit by name only, so a restored or loaded model would be refused)
-    classes = labels === nothing ? 0 : length(labels)
-    return SavedState(String(N), copy(m.params), _ABI_VERSION, SCHEMA_HASH, classes, blocks, labels, m.label_dtype,
-                      m.y_matrix)
+    return SavedState(String(N), copy(m.params), m.fitted, blob)
 end
 
 """
     restore_state(saved::SavedState) -> model
 
-A new model made BY NAME from the saved values, every saved block imported into it (the last completes it): it
-predicts, scores and digests as the saved one did.
+The model the blob holds (mojolearn_state_load: the core refuses another class or another library build in its
+words): it predicts, scores and digests as the saved one did.
 """
 function restore_state(saved::SavedState)
-    saved.abi == _ABI_VERSION || throw(ArgumentError("this state was saved with C API version $(saved.abi); the " *
-                                                     "loaded library has version $_ABI_VERSION"))
     N = Symbol(saved.estimator)
-    # made by name from the saved values; a nested model closed since, or of the process that saved (a deserialized
-    # state), is made again from its own values for the construction (`_remake`)
-    made = AbstractEstimator[]
-    m = try
-        _remake(Estimator{N}, saved.params, made)
-    finally
-        foreach(close, made)
+    family, state = Ref{Int64}(-1), Ref{Int64}(0)
+    data = saved.blob
+    _locked(_PROCESS_LOCK) do
+        GC.@preserve data _check("state_load", ccall(_fp_state_load[], Int64,
+                                                     (Ptr{UInt8}, Int64, Int64, Cstring, Ptr{Int64}, Ptr{Int64}),
+                                                     data, length(data), _DEVICE_DEFAULT, saved.estimator, family,
+                                                     state))
     end
-    m.params = copy(saved.params)       # the values the model was given, not the copies made for the construction
-    h = m.handle
-    _serially(m) do
-        final = length(saved.blocks)
-        for (i, (name, rows, cols, dtype, bytes)) in enumerate(saved.blocks)
-            rc = ccall(_fp_member_import[], Int64, (Int64, Int64, Int64, Int64, Ptr{Cvoid}, Int64, Int64, Int64, Int64),
-                       m.family, h, name, i == final ? _IMPORT_DONE : 0, bytes, rows, cols, dtype, saved.classes)
-            _check("import", rc)
-        end
-        if saved.labels !== nothing
-            # classes_ handed back: F64 / I64 words, or (ABI 9) the text classes packed as the fit took them (TEXT)
-            if saved.label_dtype == _DTYPE_TEXT
-                labels = _text_labels_arg(saved.labels).data
-                code = _DTYPE_TEXT
-            else
-                labels = saved.label_dtype == _DTYPE_I32 || saved.label_dtype == _DTYPE_I64 ?
-                         Vector{Int64}(saved.labels) : Vector{Float64}(saved.labels)
-                code = eltype(labels) === Int64 ? _DTYPE_I64 : _DTYPE_F64
-            end
-            rc = ccall(_fp_member_labels_restore[], Int64, (Int64, Int64, Ptr{Cvoid}, Int64, Int64),
-                       m.family, h, labels, length(saved.labels), code)
-            _check("labels_restore", rc)
-        end
-    end
-    m.label_dtype = saved.label_dtype
-    m.y_matrix = saved.y_matrix
-    m.text_classes = saved.label_dtype == _DTYPE_TEXT ? Vector{String}(saved.labels) : nothing
-    m.fitted = true
-    return m
+    m = _model(Estimator{N}, state[], family[], copy(saved.params))
+    m.fitted = saved.fitted
+    return saved.fitted ? _adopt_labels!(m) : m
 end
 
 Base.show(io::IO, s::SavedState) =
-    print(io, "SavedState(", s.estimator, ": ", length(s.blocks), " blocks, C API version ", s.abi, ")")
+    print(io, "SavedState(", s.estimator, ": ", length(s.blob), " bytes, fitted ", s.fitted, ")")
 
 # ---- the public functions (ABI 9; generated wrappers in functions_generated.jl)
 
