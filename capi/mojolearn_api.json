@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 406947179466728587,
+  "schema_hash": 18231724235160637,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -38660,7 +38660,8 @@
           },
           "positional": [
             "X"
-          ]
+          ],
+          "conditional": true
         }
       ],
       "attributes": [
@@ -67873,7 +67874,14 @@
               "name": "x",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 4,
@@ -67917,7 +67925,14 @@
               "name": "grad_out",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 4,
@@ -67930,7 +67945,14 @@
               "name": "x",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 4,
@@ -67976,7 +67998,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 2,
@@ -68019,7 +68048,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 2,
@@ -68078,7 +68114,14 @@
               "name": "weight",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 0,
@@ -68091,7 +68134,14 @@
               "name": "bias",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 0,
@@ -68670,7 +68720,14 @@
               "name": "x",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 3,
@@ -68714,7 +68771,14 @@
               "name": "grad_out",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 3,
@@ -68727,7 +68791,14 @@
               "name": "x",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 3,
@@ -68773,7 +68844,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 2,
@@ -68816,7 +68894,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 2,
@@ -68875,7 +68960,14 @@
               "name": "weight",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 0,
@@ -68888,7 +68980,14 @@
               "name": "bias",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 0,
@@ -69440,7 +69539,14 @@
               "name": "x",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 4,
@@ -69483,7 +69589,14 @@
               "name": "grad_out",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 4,
@@ -69641,7 +69754,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 2,
@@ -69684,7 +69804,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 0,
@@ -69906,7 +70033,14 @@
               "name": "x",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 4,
@@ -69949,7 +70083,14 @@
               "name": "grad_out",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 4,
@@ -70107,7 +70248,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 2,
@@ -70150,7 +70298,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 0,
@@ -70357,7 +70512,14 @@
               "name": "x",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 3,
@@ -70400,7 +70562,14 @@
               "name": "grad_out",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 3,
@@ -70558,7 +70727,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 2,
@@ -70601,7 +70777,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 0,
@@ -70815,7 +70998,14 @@
               "name": "x",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 3,
@@ -70858,7 +71048,14 @@
               "name": "grad_out",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 3,
@@ -71016,7 +71213,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 2,
@@ -71059,7 +71263,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 0,
@@ -71327,7 +71538,14 @@
               "name": "x",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 2,
@@ -71370,7 +71588,14 @@
               "name": "grad_out",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 1,
@@ -71528,7 +71753,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 2,
@@ -71571,7 +71803,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 2,
@@ -71962,7 +72201,14 @@
               "name": "x",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 2,
@@ -72005,7 +72251,14 @@
               "name": "grad_out",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 1,
@@ -72163,7 +72416,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 2,
@@ -72206,7 +72466,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 2,
@@ -72572,7 +72839,14 @@
               "name": "x",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 3,
@@ -72615,7 +72889,14 @@
               "name": "grad_out",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 0,
@@ -72773,7 +73054,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 2,
@@ -72816,7 +73104,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 0,
@@ -72970,7 +73265,14 @@
               "name": "x",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 4,
@@ -73013,7 +73315,14 @@
               "name": "grad_out",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 4,
@@ -73171,7 +73480,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 2,
@@ -73214,7 +73530,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 0,
@@ -73348,7 +73671,14 @@
               "name": "x",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 4,
@@ -73391,7 +73721,14 @@
               "name": "grad_out",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 4,
@@ -73549,7 +73886,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 2,
@@ -73592,7 +73936,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 0,
@@ -73820,7 +74171,14 @@
               "name": "x",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 4,
@@ -73863,7 +74221,14 @@
               "name": "grad_out",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 4,
@@ -74129,7 +74494,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 2,
@@ -74172,7 +74544,14 @@
               "name": "X",
               "role": "input",
               "dtypes": [
-                "F32"
+                "F32",
+                "F64",
+                "F16",
+                "I32",
+                "I64",
+                "I8",
+                "U8",
+                "U32"
               ],
               "rank": [
                 0,
@@ -77811,6 +78190,7 @@
           "positional": [
             "X"
           ],
+          "x_lead_rows": true,
           "input_names": {
             "X": "x"
           },
@@ -77840,6 +78220,7 @@
             "X"
           ],
           "python_name": "__call__",
+          "x_lead_rows": true,
           "input_names": {
             "X": "x"
           },
@@ -77869,6 +78250,7 @@
           "positional": [
             "X"
           ],
+          "x_lead_rows": true,
           "input_names": {
             "X": "dy"
           },
@@ -116447,7 +116829,11 @@
             }
           ],
           "python_answer": {
-            "form": "dict_of"
+            "form": "dict_of",
+            "keyed": {
+              "output": "parameter_gradients",
+              "keys": "parameters"
+            }
           },
           "arrays": [
             {
@@ -116578,7 +116964,11 @@
             }
           ],
           "python_answer": {
-            "form": "dict_of"
+            "form": "dict_of",
+            "keyed": {
+              "output": "parameter_gradients",
+              "keys": "parameters"
+            }
           },
           "arrays": [
             {
@@ -118284,7 +118674,11 @@
             }
           ],
           "python_answer": {
-            "form": "dict_of"
+            "form": "dict_of",
+            "keyed": {
+              "output": "parameter_gradients",
+              "keys": "parameters"
+            }
           },
           "arrays": [
             {
@@ -118415,7 +118809,11 @@
             }
           ],
           "python_answer": {
-            "form": "dict_of"
+            "form": "dict_of",
+            "keyed": {
+              "output": "parameter_gradients",
+              "keys": "parameters"
+            }
           },
           "arrays": [
             {
@@ -177390,7 +177788,11 @@
       "takes_estimator": false,
       "result_object": false,
       "entry_result": false,
-      "fixture": null
+      "fixture": null,
+      "python_dict_data": {
+        "array": "data",
+        "names": "var_names"
+      }
     },
     {
       "name": "ess",
@@ -177531,7 +177933,11 @@
       "takes_estimator": false,
       "result_object": false,
       "entry_result": false,
-      "fixture": null
+      "fixture": null,
+      "python_dict_data": {
+        "array": "data",
+        "names": "var_names"
+      }
     },
     {
       "name": "mcse",
@@ -177637,7 +178043,11 @@
       "takes_estimator": false,
       "result_object": false,
       "entry_result": false,
-      "fixture": null
+      "fixture": null,
+      "python_dict_data": {
+        "array": "data",
+        "names": "var_names"
+      }
     },
     {
       "name": "summary",
@@ -177774,7 +178184,11 @@
       "takes_estimator": false,
       "result_object": true,
       "entry_result": false,
-      "fixture": null
+      "fixture": null,
+      "python_dict_data": {
+        "array": "data",
+        "names": "var_names"
+      }
     },
     {
       "name": "pan_tompkins_detect",
@@ -183028,7 +183442,7 @@
           "doc": "A Mojolearn estimator, fitted unless fit is given.",
           "required": true,
           "reading": "estimator",
-          "fitted": "prefit"
+          "fitted": "clone"
         },
         {
           "name": "method",
@@ -183218,7 +183632,7 @@
           "doc": "The model as you would fit it, not yet fitted: an estimator with its constructor parameters.",
           "required": true,
           "reading": "estimator",
-          "fitted": "prefit"
+          "fitted": "clone"
         },
         {
           "name": "data",
@@ -244955,7 +245369,8 @@
           "rank": 2,
           "optional": false,
           "inplace": false,
-          "order": "C"
+          "order": "C",
+          "from_result": "_binning"
         }
       ],
       "outputs": [
@@ -245077,7 +245492,8 @@
           "rank": 2,
           "optional": false,
           "inplace": false,
-          "order": "C"
+          "order": "C",
+          "from_result": "_binning"
         }
       ],
       "outputs": [
@@ -245238,7 +245654,8 @@
           "rank": 2,
           "optional": false,
           "inplace": false,
-          "order": "C"
+          "order": "C",
+          "from_result": "_binning"
         },
         {
           "name": "coef",
@@ -245431,7 +245848,8 @@
           "rank": 2,
           "optional": false,
           "inplace": false,
-          "order": "C"
+          "order": "C",
+          "from_result": "_binning"
         },
         {
           "name": "points",
@@ -245447,7 +245865,8 @@
           "rank": 2,
           "optional": false,
           "inplace": false,
-          "order": "C"
+          "order": "C",
+          "from_result": "_points"
         }
       ],
       "outputs": [
@@ -246093,7 +246512,14 @@
       "takes_estimator": false,
       "result_object": true,
       "entry_result": true,
-      "fixture": null
+      "fixture": null,
+      "python_bunch": {
+        "name": "KstestResult",
+        "tuple": [
+          "statistic",
+          "pvalue"
+        ]
+      }
     },
     {
       "name": "scorecard_ks",
@@ -246554,7 +246980,11 @@
       "fixture": null,
       "result_class": {
         "name": "LogitInferenceResults",
-        "doc": "statsmodels' Logit result names, readable as attributes and as keys."
+        "doc": "statsmodels' Logit result names, readable as attributes and as keys.",
+        "methods": {
+          "cov_params": "_cov_params",
+          "conf_int": "_conf_int"
+        }
       }
     },
     {

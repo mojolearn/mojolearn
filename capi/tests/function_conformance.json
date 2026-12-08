@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and capi/tests/function_conformance_<lane>.json; do not edit",
-  "schema_hash": 406947179466728587,
+  "schema_hash": 18231724235160637,
   "case_elements_max": 4096,
   "functions": [
     {

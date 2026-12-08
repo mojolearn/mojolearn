@@ -12,6 +12,7 @@ from ._runtime import _class_for  # noqa: F401
 from ._runtime import _part_of, _whole_of  # noqa: F401
 from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401
 from ._runtime import _number_or, _undefined_as, _arg_form, _numbers_items  # noqa: F401
+from ._runtime import _per_key, _chains, _unchain  # noqa: F401
 
 _INF = float("inf")
 _NAN = float("nan")
@@ -956,7 +957,10 @@ def rhat(data, *, var_names=_FD_F_bayes_rhat[0], method=_FD_F_bayes_rhat[1], dev
     -------
     its output
     """
-    return _function_call(_F_bayes_rhat, (('data', data),), (('var_names', var_names, _FD_F_bayes_rhat[0]), ('method', method, _FD_F_bayes_rhat[1]), ('device', device, _FD_F_bayes_rhat[2])))
+    if isinstance(data, dict):
+        return _per_key(rhat, data, var_names, 'bayes.rhat', {'method': method, 'device': device})
+    data, _dshape = _chains(data)
+    return _unchain(_function_call(_F_bayes_rhat, (('data', data),), (('var_names', var_names, _FD_F_bayes_rhat[0]), ('method', method, _FD_F_bayes_rhat[1]), ('device', device, _FD_F_bayes_rhat[2]))), _dshape)
 
 _F_bayes_ess = _Function('bayes.ess', {'var_names': 'list|tuple|str|None', 'prob': 'float|int|tuple|list|None'}, dtypes={'data': ('F64',)})
 _FD_F_bayes_ess = (None, 'bulk', False, None, None)
@@ -984,7 +988,10 @@ def ess(data, *, var_names=_FD_F_bayes_ess[0], method=_FD_F_bayes_ess[1], relati
     -------
     its output
     """
-    return _function_call(_F_bayes_ess, (('data', data),), (('var_names', var_names, _FD_F_bayes_ess[0]), ('method', method, _FD_F_bayes_ess[1]), ('relative', relative, _FD_F_bayes_ess[2]), ('prob', prob, _FD_F_bayes_ess[3]), ('device', device, _FD_F_bayes_ess[4])))
+    if isinstance(data, dict):
+        return _per_key(ess, data, var_names, 'bayes.ess', {'method': method, 'relative': relative, 'prob': prob, 'device': device})
+    data, _dshape = _chains(data)
+    return _unchain(_function_call(_F_bayes_ess, (('data', data),), (('var_names', var_names, _FD_F_bayes_ess[0]), ('method', method, _FD_F_bayes_ess[1]), ('relative', relative, _FD_F_bayes_ess[2]), ('prob', prob, _FD_F_bayes_ess[3]), ('device', device, _FD_F_bayes_ess[4]))), _dshape)
 
 _F_bayes_mcse = _Function('bayes.mcse', {'var_names': 'list|tuple|str|None'}, dtypes={'data': ('F64',)})
 _FD_F_bayes_mcse = (None, 'mean', None)
@@ -1007,7 +1014,10 @@ def mcse(data, *, var_names=_FD_F_bayes_mcse[0], method=_FD_F_bayes_mcse[1], dev
     -------
     its output
     """
-    return _function_call(_F_bayes_mcse, (('data', data),), (('var_names', var_names, _FD_F_bayes_mcse[0]), ('method', method, _FD_F_bayes_mcse[1]), ('device', device, _FD_F_bayes_mcse[2])))
+    if isinstance(data, dict):
+        return _per_key(mcse, data, var_names, 'bayes.mcse', {'method': method, 'device': device})
+    data, _dshape = _chains(data)
+    return _unchain(_function_call(_F_bayes_mcse, (('data', data),), (('var_names', var_names, _FD_F_bayes_mcse[0]), ('method', method, _FD_F_bayes_mcse[1]), ('device', device, _FD_F_bayes_mcse[2]))), _dshape)
 
 _F_bayes_summary = _Function('bayes.summary', {'var_names': 'list|tuple|str|None'}, result_object=True, dtypes={'data': ('F64',)})
 _FD_F_bayes_summary = (None, None)
@@ -1028,7 +1038,10 @@ def summary(data, *, var_names=_FD_F_bayes_summary[0], device=_FD_F_bayes_summar
     -------
     one result object with the attributes mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail, r_hat
     """
-    return _function_call(_F_bayes_summary, (('data', data),), (('var_names', var_names, _FD_F_bayes_summary[0]), ('device', device, _FD_F_bayes_summary[1])))
+    if isinstance(data, dict):
+        return _per_key(summary, data, var_names, 'bayes.summary', {'device': device})
+    data, _dshape = _chains(data)
+    return _unchain(_function_call(_F_bayes_summary, (('data', data),), (('var_names', var_names, _FD_F_bayes_summary[0]), ('device', device, _FD_F_bayes_summary[1]))), _dshape)
 
 _F_ecg_pan_tompkins_detect = _Function('ecg.pan_tompkins_detect', {}, dtypes={'sig': ('F32',)})
 _FD_F_ecg_pan_tompkins_detect = (5.0, 15.0, 3)
@@ -12513,7 +12526,7 @@ def woe_binning(X, y, *, dtype=_FD_F_woe_binning[0], prebinning_method=_FD_F_woe
     """
     return _function_call(_F_woe_binning, (('X', X), ('y', y), ('special_codes', special_codes)), (('dtype', dtype, _FD_F_woe_binning[0]), ('prebinning_method', prebinning_method, _FD_F_woe_binning[1]), ('max_n_prebins', max_n_prebins, _FD_F_woe_binning[2]), ('min_prebin_size', min_prebin_size, _FD_F_woe_binning[3]), ('min_n_bins', min_n_bins, _FD_F_woe_binning[4]), ('max_n_bins', max_n_bins, _FD_F_woe_binning[5]), ('min_bin_size', min_bin_size, _FD_F_woe_binning[6]), ('max_bin_size', max_bin_size, _FD_F_woe_binning[7]), ('min_bin_n_nonevent', min_bin_n_nonevent, _FD_F_woe_binning[8]), ('max_bin_n_nonevent', max_bin_n_nonevent, _FD_F_woe_binning[9]), ('min_bin_n_event', min_bin_n_event, _FD_F_woe_binning[10]), ('max_bin_n_event', max_bin_n_event, _FD_F_woe_binning[11]), ('monotonic_trend', monotonic_trend, _FD_F_woe_binning[12]), ('min_event_rate_diff', min_event_rate_diff, _FD_F_woe_binning[13]), ('cat_cutoff', cat_cutoff, _FD_F_woe_binning[14]), ('divergence', divergence, _FD_F_woe_binning[15]), ('solver', solver, _FD_F_woe_binning[16]), ('max_pvalue', max_pvalue, _FD_F_woe_binning[17]), ('gamma', gamma, _FD_F_woe_binning[18]), ('user_splits', user_splits, _FD_F_woe_binning[19]), ('cat_unknown', cat_unknown, _FD_F_woe_binning[20]), ('class_weight', class_weight, _FD_F_woe_binning[21]), ('outlier_detector', outlier_detector, _FD_F_woe_binning[22]), ('split_digits', split_digits, _FD_F_woe_binning[23]), ('outlier_params', outlier_params, _FD_F_woe_binning[24]), ('user_splits_fixed', user_splits_fixed, _FD_F_woe_binning[25]), ('max_pvalue_policy', max_pvalue_policy, _FD_F_woe_binning[26]), ('mip_solver', mip_solver, _FD_F_woe_binning[27]), ('time_limit', time_limit, _FD_F_woe_binning[28]), ('verbose', verbose, _FD_F_woe_binning[29]), ('device', device, _FD_F_woe_binning[30])))
 
-_F_woe_transform = _Function('woe_transform', {}, dtypes={'X': ('F32',), 'binning': ('F64',)})
+_F_woe_transform = _Function('woe_transform', {}, dtypes={'X': ('F32',), 'binning': ('F64',)}, fn_forms={'from_result': {'binning': '_binning'}})
 _FD_F_woe_transform = ('woe', 0, 0, 2, False, None)
 
 
@@ -12543,7 +12556,7 @@ def woe_transform(X, binning, *, metric=_FD_F_woe_transform[0], metric_special=_
     """
     return _function_call(_F_woe_transform, (('X', X), ('binning', binning)), (('metric', metric, _FD_F_woe_transform[0]), ('metric_special', metric_special, _FD_F_woe_transform[1]), ('metric_missing', metric_missing, _FD_F_woe_transform[2]), ('show_digits', show_digits, _FD_F_woe_transform[3]), ('check_input', check_input, _FD_F_woe_transform[4]), ('device', device, _FD_F_woe_transform[5])))
 
-_F_select_features_by_iv = _Function('select_features_by_iv', {}, dtypes={'binning': ('F64',)})
+_F_select_features_by_iv = _Function('select_features_by_iv', {}, dtypes={'binning': ('F64',)}, fn_forms={'from_result': {'binning': '_binning'}})
 _FD_F_select_features_by_iv = (0.02, None, None, None)
 
 
@@ -12569,7 +12582,7 @@ def select_features_by_iv(binning, *, min_iv=_FD_F_select_features_by_iv[0], max
     """
     return _function_call(_F_select_features_by_iv, (('binning', binning),), (('min_iv', min_iv, _FD_F_select_features_by_iv[0]), ('max_iv', max_iv, _FD_F_select_features_by_iv[1]), ('top', top, _FD_F_select_features_by_iv[2]), ('device', device, _FD_F_select_features_by_iv[3])))
 
-_F_scorecard_points = _Function('scorecard_points', {'intercept': 'int|float|list|tuple|array', 'scaling_method_params': 'dict|None'}, result_object=True, dtypes={'binning': ('F64',), 'coef': ('F32',)}, result_class=('ScorecardPointsResult', None, ()))
+_F_scorecard_points = _Function('scorecard_points', {'intercept': 'int|float|list|tuple|array', 'scaling_method_params': 'dict|None'}, result_object=True, dtypes={'binning': ('F64',), 'coef': ('F32',)}, result_class=('ScorecardPointsResult', None, ()), fn_forms={'from_result': {'binning': '_binning'}})
 _FD_F_scorecard_points = (None, None, False, False, False, None)
 
 
@@ -12601,7 +12614,7 @@ def scorecard_points(binning, coef, intercept, *, scaling_method=_FD_F_scorecard
     """
     return _function_call(_F_scorecard_points, (('binning', binning), ('coef', coef)), (('intercept', intercept, _REQUIRED), ('scaling_method', scaling_method, _FD_F_scorecard_points[0]), ('scaling_method_params', scaling_method_params, _FD_F_scorecard_points[1]), ('intercept_based', intercept_based, _FD_F_scorecard_points[2]), ('reverse_scorecard', reverse_scorecard, _FD_F_scorecard_points[3]), ('rounding', rounding, _FD_F_scorecard_points[4]), ('device', device, _FD_F_scorecard_points[5])))
 
-_F_scorecard_score = _Function('scorecard_score', {}, dtypes={'X': ('F32',), 'binning': ('F64',), 'points': ('F64',)})
+_F_scorecard_score = _Function('scorecard_score', {}, dtypes={'X': ('F32',), 'binning': ('F64',), 'points': ('F64',)}, fn_forms={'from_result': {'binning': '_binning', 'points': '_points'}})
 _FD_F_scorecard_score = (None,)
 
 
@@ -12676,7 +12689,7 @@ def characteristic_stability_index(expected, actual, *, bins=_FD_F_characteristi
     """
     return _function_call(_F_characteristic_stability_index, (('expected', expected), ('actual', actual)), (('bins', bins, _FD_F_characteristic_stability_index[0]), ('strategy', strategy, _FD_F_characteristic_stability_index[1]), ('eps', eps, _FD_F_characteristic_stability_index[2]), ('device', device, _FD_F_characteristic_stability_index[3])))
 
-_F_ks_2samp = _Function('ks_2samp', {}, result_object=True, dtypes={'data1': ('F32',), 'data2': ('F32',)})
+_F_ks_2samp = _Function('ks_2samp', {}, result_object=True, dtypes={'data1': ('F32',), 'data2': ('F32',)}, fn_forms={'python_bunch': {'name': 'KstestResult', 'tuple': ['statistic', 'pvalue']}})
 _FD_F_ks_2samp = ('two-sided', 'auto', 0, 'propagate', False, None)
 
 
@@ -12726,7 +12739,7 @@ def scorecard_ks(y_true, y_score, *, device=_FD_F_scorecard_ks[0]):
     """
     return _function_call(_F_scorecard_ks, (('y_true', y_true), ('y_score', y_score)), (('device', device, _FD_F_scorecard_ks[0]),))
 
-_F_logistic_inference = _Function('logistic_inference', {}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',)}, result_class=('LogitInferenceResults', None, ()))
+_F_logistic_inference = _Function('logistic_inference', {}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',)}, result_class=('LogitInferenceResults', None, (), (('conf_int', '_conf_int'), ('cov_params', '_cov_params'))))
 _FD_F_logistic_inference = ('nonrobust', 0.05, None)
 
 

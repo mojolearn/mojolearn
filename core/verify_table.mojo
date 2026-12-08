@@ -19,7 +19,7 @@ from core.verify_types import (
 from core.schema_bytes_value import schema_bytes_value_hex
 
 #: the schema these lanes were generated from (core/member_schema_table.mojo SCHEMA_HASH must equal it)
-comptime VERIFY_TABLE_SCHEMA_HASH = 406947179466728587
+comptime VERIFY_TABLE_SCHEMA_HASH = 18231724235160637
 comptime VERIFY_LANE_COUNT = 940
 #: lanes 0 .. VERIFY_ESTIMATOR_LANES - 1 are estimator lanes, the rest function lanes
 comptime VERIFY_ESTIMATOR_LANES = 460

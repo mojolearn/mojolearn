@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 406947179466728587,
+  "schema_hash": 18231724235160637,
   "fixture": {
     "rows": 12,
     "cols": 3,
@@ -9619,8 +9619,7 @@
       "name": "GenerationStream",
       "fixture": "shared",
       "verify_none": "Made by CausalLM.stream, whose model the core verify does not hold (see CausalLM).",
-      "skip": "spec",
-      "construct": []
+      "skip": "own_smoke"
     },
     {
       "name": "Checkpoint",
@@ -10357,8 +10356,7 @@
           "keywords": []
         }
       },
-      "skip": "spec",
-      "construct": []
+      "skip": "own_smoke"
     },
     {
       "name": "GPT2Tokenizer",
@@ -10648,8 +10646,7 @@
           "keywords": []
         }
       },
-      "skip": "spec",
-      "construct": []
+      "skip": "own_smoke"
     },
     {
       "name": "BpeTokenizer.from_ranks_file",
@@ -14921,62 +14918,7 @@
           }
         ]
       },
-      "construct": [
-        {
-          "param": "in_channels",
-          "kind": "int",
-          "value": 2
-        },
-        {
-          "param": "out_channels",
-          "kind": "int",
-          "value": 3
-        },
-        {
-          "param": "kernel_size",
-          "kind": "int",
-          "value": 3
-        },
-        {
-          "param": "padding",
-          "kind": "int",
-          "value": 1
-        }
-      ],
-      "construct_defaults": true,
-      "refusal": {
-        "param": "device",
-        "kind": "bool",
-        "value": true,
-        "stage": "construct",
-        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
-      },
-      "unknown_keyword": "TypeError: Conv2d.fit() got an unexpected keyword argument 'bogus'",
-      "labels": false,
-      "targets": 0,
-      "digest": true,
-      "device": {
-        "param": "device",
-        "stage": "construct",
-        "on_cpu": {
-          "value": "gpu",
-          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
-        },
-        "on_gpu": {
-          "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
-        }
-      },
-      "mode": {
-        "param": "numeric_mode",
-        "stage": "call",
-        "on_fast": {
-          "value": "identical",
-          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
-        }
-      },
-      "fit_form": "xy",
-      "gpu_only": false
+      "skip": "own_smoke"
     },
     {
       "name": "Conv1d",
@@ -15033,62 +14975,7 @@
           }
         ]
       },
-      "construct": [
-        {
-          "param": "in_channels",
-          "kind": "int",
-          "value": 2
-        },
-        {
-          "param": "out_channels",
-          "kind": "int",
-          "value": 3
-        },
-        {
-          "param": "kernel_size",
-          "kind": "int",
-          "value": 3
-        },
-        {
-          "param": "padding",
-          "kind": "str",
-          "value": "same"
-        }
-      ],
-      "construct_defaults": true,
-      "refusal": {
-        "param": "device",
-        "kind": "bool",
-        "value": true,
-        "stage": "construct",
-        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
-      },
-      "unknown_keyword": "TypeError: Conv1d.fit() got an unexpected keyword argument 'bogus'",
-      "labels": false,
-      "targets": 0,
-      "digest": true,
-      "device": {
-        "param": "device",
-        "stage": "construct",
-        "on_cpu": {
-          "value": "gpu",
-          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
-        },
-        "on_gpu": {
-          "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
-        }
-      },
-      "mode": {
-        "param": "numeric_mode",
-        "stage": "call",
-        "on_fast": {
-          "value": "identical",
-          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
-        }
-      },
-      "fit_form": "xy",
-      "gpu_only": false
+      "skip": "own_smoke"
     },
     {
       "name": "MaxPool2d",
@@ -15131,47 +15018,7 @@
           }
         ]
       },
-      "construct": [
-        {
-          "param": "kernel_size",
-          "kind": "int",
-          "value": 2
-        }
-      ],
-      "construct_defaults": true,
-      "refusal": {
-        "param": "device",
-        "kind": "bool",
-        "value": true,
-        "stage": "construct",
-        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
-      },
-      "unknown_keyword": "TypeError: MaxPool2d.fit() got an unexpected keyword argument 'bogus'",
-      "labels": false,
-      "targets": 0,
-      "digest": true,
-      "device": {
-        "param": "device",
-        "stage": "construct",
-        "on_cpu": {
-          "value": "gpu",
-          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
-        },
-        "on_gpu": {
-          "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
-        }
-      },
-      "mode": {
-        "param": "numeric_mode",
-        "stage": "call",
-        "on_fast": {
-          "value": "identical",
-          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
-        }
-      },
-      "fit_form": "xy",
-      "gpu_only": false
+      "skip": "own_smoke"
     },
     {
       "name": "AvgPool2d",
@@ -15214,47 +15061,7 @@
           }
         ]
       },
-      "construct": [
-        {
-          "param": "kernel_size",
-          "kind": "int",
-          "value": 2
-        }
-      ],
-      "construct_defaults": true,
-      "refusal": {
-        "param": "device",
-        "kind": "bool",
-        "value": true,
-        "stage": "construct",
-        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
-      },
-      "unknown_keyword": "TypeError: AvgPool2d.fit() got an unexpected keyword argument 'bogus'",
-      "labels": false,
-      "targets": 0,
-      "digest": true,
-      "device": {
-        "param": "device",
-        "stage": "construct",
-        "on_cpu": {
-          "value": "gpu",
-          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
-        },
-        "on_gpu": {
-          "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
-        }
-      },
-      "mode": {
-        "param": "numeric_mode",
-        "stage": "call",
-        "on_fast": {
-          "value": "identical",
-          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
-        }
-      },
-      "fit_form": "xy",
-      "gpu_only": false
+      "skip": "own_smoke"
     },
     {
       "name": "MaxPool1d",
@@ -15296,47 +15103,7 @@
           }
         ]
       },
-      "construct": [
-        {
-          "param": "kernel_size",
-          "kind": "int",
-          "value": 2
-        }
-      ],
-      "construct_defaults": true,
-      "refusal": {
-        "param": "device",
-        "kind": "bool",
-        "value": true,
-        "stage": "construct",
-        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
-      },
-      "unknown_keyword": "TypeError: MaxPool1d.fit() got an unexpected keyword argument 'bogus'",
-      "labels": false,
-      "targets": 0,
-      "digest": true,
-      "device": {
-        "param": "device",
-        "stage": "construct",
-        "on_cpu": {
-          "value": "gpu",
-          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
-        },
-        "on_gpu": {
-          "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
-        }
-      },
-      "mode": {
-        "param": "numeric_mode",
-        "stage": "call",
-        "on_fast": {
-          "value": "identical",
-          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
-        }
-      },
-      "fit_form": "xy",
-      "gpu_only": false
+      "skip": "own_smoke"
     },
     {
       "name": "AvgPool1d",
@@ -15378,47 +15145,7 @@
           }
         ]
       },
-      "construct": [
-        {
-          "param": "kernel_size",
-          "kind": "int",
-          "value": 2
-        }
-      ],
-      "construct_defaults": true,
-      "refusal": {
-        "param": "device",
-        "kind": "bool",
-        "value": true,
-        "stage": "construct",
-        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
-      },
-      "unknown_keyword": "TypeError: AvgPool1d.fit() got an unexpected keyword argument 'bogus'",
-      "labels": false,
-      "targets": 0,
-      "digest": true,
-      "device": {
-        "param": "device",
-        "stage": "construct",
-        "on_cpu": {
-          "value": "gpu",
-          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
-        },
-        "on_gpu": {
-          "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
-        }
-      },
-      "mode": {
-        "param": "numeric_mode",
-        "stage": "call",
-        "on_fast": {
-          "value": "identical",
-          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
-        }
-      },
-      "fit_form": "xy",
-      "gpu_only": false
+      "skip": "own_smoke"
     },
     {
       "name": "BatchNorm2d",
@@ -15461,47 +15188,7 @@
           }
         ]
       },
-      "construct": [
-        {
-          "param": "num_features",
-          "kind": "int",
-          "value": 3
-        }
-      ],
-      "construct_defaults": true,
-      "refusal": {
-        "param": "device",
-        "kind": "bool",
-        "value": true,
-        "stage": "construct",
-        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
-      },
-      "unknown_keyword": "TypeError: BatchNorm2d.fit() got an unexpected keyword argument 'bogus'",
-      "labels": false,
-      "targets": 0,
-      "digest": true,
-      "device": {
-        "param": "device",
-        "stage": "construct",
-        "on_cpu": {
-          "value": "gpu",
-          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
-        },
-        "on_gpu": {
-          "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
-        }
-      },
-      "mode": {
-        "param": "numeric_mode",
-        "stage": "call",
-        "on_fast": {
-          "value": "identical",
-          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
-        }
-      },
-      "fit_form": "xy",
-      "gpu_only": false
+      "skip": "own_smoke"
     },
     {
       "name": "BatchNorm1d",
@@ -15542,47 +15229,7 @@
           }
         ]
       },
-      "construct": [
-        {
-          "param": "num_features",
-          "kind": "int",
-          "value": 3
-        }
-      ],
-      "construct_defaults": true,
-      "refusal": {
-        "param": "device",
-        "kind": "bool",
-        "value": true,
-        "stage": "construct",
-        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
-      },
-      "unknown_keyword": "TypeError: BatchNorm1d.fit() got an unexpected keyword argument 'bogus'",
-      "labels": false,
-      "targets": 0,
-      "digest": true,
-      "device": {
-        "param": "device",
-        "stage": "construct",
-        "on_cpu": {
-          "value": "gpu",
-          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
-        },
-        "on_gpu": {
-          "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
-        }
-      },
-      "mode": {
-        "param": "numeric_mode",
-        "stage": "call",
-        "on_fast": {
-          "value": "identical",
-          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
-        }
-      },
-      "fit_form": "xy",
-      "gpu_only": false
+      "skip": "own_smoke"
     },
     {
       "name": "Dropout2d",
@@ -15630,52 +15277,7 @@
           }
         ]
       },
-      "construct": [
-        {
-          "param": "p",
-          "kind": "float",
-          "value": 0.25
-        },
-        {
-          "param": "random_state",
-          "kind": "int",
-          "value": 1
-        }
-      ],
-      "construct_defaults": true,
-      "refusal": {
-        "param": "device",
-        "kind": "bool",
-        "value": true,
-        "stage": "construct",
-        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
-      },
-      "unknown_keyword": "TypeError: Dropout2d.fit() got an unexpected keyword argument 'bogus'",
-      "labels": false,
-      "targets": 0,
-      "digest": true,
-      "device": {
-        "param": "device",
-        "stage": "construct",
-        "on_cpu": {
-          "value": "gpu",
-          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
-        },
-        "on_gpu": {
-          "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
-        }
-      },
-      "mode": {
-        "param": "numeric_mode",
-        "stage": "call",
-        "on_fast": {
-          "value": "identical",
-          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
-        }
-      },
-      "fit_form": "xy",
-      "gpu_only": false
+      "skip": "own_smoke"
     },
     {
       "name": "AdaptiveAvgPool2d",
@@ -15718,47 +15320,7 @@
           }
         ]
       },
-      "construct": [
-        {
-          "param": "output_size",
-          "kind": "int",
-          "value": 2
-        }
-      ],
-      "construct_defaults": true,
-      "refusal": {
-        "param": "device",
-        "kind": "bool",
-        "value": true,
-        "stage": "construct",
-        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
-      },
-      "unknown_keyword": "TypeError: AdaptiveAvgPool2d.fit() got an unexpected keyword argument 'bogus'",
-      "labels": false,
-      "targets": 0,
-      "digest": true,
-      "device": {
-        "param": "device",
-        "stage": "construct",
-        "on_cpu": {
-          "value": "gpu",
-          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
-        },
-        "on_gpu": {
-          "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
-        }
-      },
-      "mode": {
-        "param": "numeric_mode",
-        "stage": "call",
-        "on_fast": {
-          "value": "identical",
-          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
-        }
-      },
-      "fit_form": "xy",
-      "gpu_only": false
+      "skip": "own_smoke"
     },
     {
       "name": "AdaptiveMaxPool2d",
@@ -15801,47 +15363,7 @@
           }
         ]
       },
-      "construct": [
-        {
-          "param": "output_size",
-          "kind": "int",
-          "value": 2
-        }
-      ],
-      "construct_defaults": true,
-      "refusal": {
-        "param": "device",
-        "kind": "bool",
-        "value": true,
-        "stage": "construct",
-        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
-      },
-      "unknown_keyword": "TypeError: AdaptiveMaxPool2d.fit() got an unexpected keyword argument 'bogus'",
-      "labels": false,
-      "targets": 0,
-      "digest": true,
-      "device": {
-        "param": "device",
-        "stage": "construct",
-        "on_cpu": {
-          "value": "gpu",
-          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
-        },
-        "on_gpu": {
-          "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
-        }
-      },
-      "mode": {
-        "param": "numeric_mode",
-        "stage": "call",
-        "on_fast": {
-          "value": "identical",
-          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
-        }
-      },
-      "fit_form": "xy",
-      "gpu_only": false
+      "skip": "own_smoke"
     },
     {
       "name": "BasicBlock",
@@ -15889,52 +15411,7 @@
           }
         ]
       },
-      "construct": [
-        {
-          "param": "inplanes",
-          "kind": "int",
-          "value": 2
-        },
-        {
-          "param": "planes",
-          "kind": "int",
-          "value": 2
-        }
-      ],
-      "construct_defaults": true,
-      "refusal": {
-        "param": "device",
-        "kind": "bool",
-        "value": true,
-        "stage": "construct",
-        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
-      },
-      "unknown_keyword": "TypeError: BasicBlock.fit() got an unexpected keyword argument 'bogus'",
-      "labels": false,
-      "targets": 0,
-      "digest": true,
-      "device": {
-        "param": "device",
-        "stage": "construct",
-        "on_cpu": {
-          "value": "gpu",
-          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
-        },
-        "on_gpu": {
-          "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
-        }
-      },
-      "mode": {
-        "param": "numeric_mode",
-        "stage": "call",
-        "on_fast": {
-          "value": "identical",
-          "text": "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
-        }
-      },
-      "fit_form": "xy",
-      "gpu_only": false
+      "skip": "own_smoke"
     },
     {
       "name": "Generator",
@@ -18134,22 +17611,19 @@
           }
         ]
       },
-      "skip": "spec",
-      "construct": []
+      "skip": "own_smoke"
     },
     {
       "name": "ImportedProgram",
       "fixture": "shared",
       "verify_none": "An ImportedProgram is made by import_model from a model file (lane NN2b), which the core verify fixtures do not hold.",
-      "skip": "spec",
-      "construct": []
+      "skip": "own_smoke"
     },
     {
       "name": "GraphIR",
       "fixture": "shared",
       "verify_none": "importers.onnx.read makes it from an ONNX file, which the core verify's light fixtures do not hold.",
-      "skip": "spec",
-      "construct": []
+      "skip": "own_smoke"
     },
     {
       "name": "DistributedProgram",
@@ -18385,8 +17859,7 @@
           }
         ]
       },
-      "skip": "spec",
-      "construct": []
+      "skip": "own_smoke"
     },
     {
       "name": "PartitionedProgram",
@@ -18632,8 +18105,7 @@
           }
         ]
       },
-      "skip": "spec",
-      "construct": []
+      "skip": "own_smoke"
     },
     {
       "name": "BatchSource",

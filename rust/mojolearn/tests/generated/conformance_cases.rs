@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 406947179466728587;
+pub const SCHEMA_HASH: i64 = 18231724235160637;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -3910,7 +3910,7 @@ pub static SKIPPED: &[(&str, &str)] = &[
     ("ParallelCausalLM", "own_smoke"),
     ("ParallelCausalLM.load", "own_smoke"),
     ("CausalLMState", "own_smoke"),
-    ("GenerationStream", "spec"),
+    ("GenerationStream", "own_smoke"),
     ("Checkpoint", "own_smoke"),
     ("Checkpoint.open", "own_smoke"),
     ("SafetensorsFile", "own_smoke"),
@@ -3920,8 +3920,8 @@ pub static SKIPPED: &[(&str, &str)] = &[
     ("HFConfig.from_json", "own_smoke"),
     ("ModelPlan", "spec"),
     ("TensorInfo", "own_smoke"),
-    ("BpeTokenizer", "spec"),
-    ("GPT2Tokenizer", "spec"),
+    ("BpeTokenizer", "own_smoke"),
+    ("GPT2Tokenizer", "own_smoke"),
     ("BpeTokenizer.from_ranks_file", "own_smoke"),
     ("BpeTokenizer.from_files", "own_smoke"),
     ("BpeTokenizer.from_token_bytes", "own_smoke"),
@@ -3948,18 +3948,18 @@ pub static SKIPPED: &[(&str, &str)] = &[
     ("Mamba2State", "own_smoke"),
     ("Mamba3State", "own_smoke"),
     ("TransformerState", "own_smoke"),
-    ("Conv2d", "its fit is not offered by the Rust adapter"),
-    ("Conv1d", "its fit is not offered by the Rust adapter"),
-    ("MaxPool2d", "its fit is not offered by the Rust adapter"),
-    ("AvgPool2d", "its fit is not offered by the Rust adapter"),
-    ("MaxPool1d", "its fit is not offered by the Rust adapter"),
-    ("AvgPool1d", "its fit is not offered by the Rust adapter"),
-    ("BatchNorm2d", "its fit is not offered by the Rust adapter"),
-    ("BatchNorm1d", "its fit is not offered by the Rust adapter"),
-    ("Dropout2d", "its fit is not offered by the Rust adapter"),
-    ("AdaptiveAvgPool2d", "its fit is not offered by the Rust adapter"),
-    ("AdaptiveMaxPool2d", "its fit is not offered by the Rust adapter"),
-    ("BasicBlock", "its fit is not offered by the Rust adapter"),
+    ("Conv2d", "own_smoke"),
+    ("Conv1d", "own_smoke"),
+    ("MaxPool2d", "own_smoke"),
+    ("AvgPool2d", "own_smoke"),
+    ("MaxPool1d", "own_smoke"),
+    ("AvgPool1d", "own_smoke"),
+    ("BatchNorm2d", "own_smoke"),
+    ("BatchNorm1d", "own_smoke"),
+    ("Dropout2d", "own_smoke"),
+    ("AdaptiveAvgPool2d", "own_smoke"),
+    ("AdaptiveMaxPool2d", "own_smoke"),
+    ("BasicBlock", "own_smoke"),
     ("Generator", "own_smoke"),
     ("GCNConv", "own_smoke"),
     ("SAGEConv", "own_smoke"),
@@ -4000,11 +4000,11 @@ pub static SKIPPED: &[(&str, &str)] = &[
     ("UNet", "own_smoke"),
     ("LanguageModel", "own_smoke"),
     ("Session", "spec"),
-    ("Program", "spec"),
-    ("ImportedProgram", "spec"),
-    ("GraphIR", "spec"),
-    ("DistributedProgram", "spec"),
-    ("PartitionedProgram", "spec"),
+    ("Program", "own_smoke"),
+    ("ImportedProgram", "own_smoke"),
+    ("GraphIR", "own_smoke"),
+    ("DistributedProgram", "own_smoke"),
+    ("PartitionedProgram", "own_smoke"),
     ("BatchSource", "own_smoke"),
     ("UserObjective", "own_smoke"),
     ("ParallelForestPredictor", "own_smoke"),
@@ -4054,7 +4054,7 @@ pub static SKIPPED: &[(&str, &str)] = &[
 pub static REFUSED_BY_NAME: &[&str] = &[];
 
 /// The specifications (skip "spec": no fit): each constructs with its defaults.
-pub static CONSTRUCT_ONLY: &[&str] = &["NearestNeighborMatch", "GaussianCopula", "StudentTCopula", "ClaytonCopula", "GumbelCopula", "FrankCopula", "BatchFeed", "LearningRateTable", "Coordinator", "ConstantKernel", "WhiteKernel", "RBF", "Matern", "TanimotoKernel", "MinMaxKernel", "ByteLanguageModelConfig", "LanguageModelConfig", "GenerationStream", "ModelPlan", "BpeTokenizer", "GPT2Tokenizer", "BpeVocabularyTrainer", "Gaussian", "Binomial", "Poisson", "Independence", "Exchangeable", "Autoregressive", "Upsample", "GradScaler", "ParamGroup", "Session", "Program", "ImportedProgram", "GraphIR", "DistributedProgram", "PartitionedProgram", "DistributedIVFIndex", "RandomStream", "ParticleFilter", "LinearGauss", "MVLinearGauss", "StochVol", "BearingsOnly", "UserStateSpace", "KFold", "StratifiedKFold", "GroupKFold", "StratifiedGroupKFold", "TimeSeriesSplit", "LeaveOneOut", "LeavePOut", "LeaveOneGroupOut", "LeavePGroupsOut", "PredefinedSplit", "_IterableCV", "ShuffleSplit", "GroupShuffleSplit", "StratifiedShuffleSplit", "RepeatedKFold", "RepeatedStratifiedKFold", "PermutationMethod", "MonteCarloMethod", "KalmanFilter", "ExtendedKalmanFilter", "UnscentedKalmanFilter"];
+pub static CONSTRUCT_ONLY: &[&str] = &["NearestNeighborMatch", "GaussianCopula", "StudentTCopula", "ClaytonCopula", "GumbelCopula", "FrankCopula", "BatchFeed", "LearningRateTable", "Coordinator", "ConstantKernel", "WhiteKernel", "RBF", "Matern", "TanimotoKernel", "MinMaxKernel", "ByteLanguageModelConfig", "LanguageModelConfig", "ModelPlan", "BpeVocabularyTrainer", "Gaussian", "Binomial", "Poisson", "Independence", "Exchangeable", "Autoregressive", "Upsample", "GradScaler", "ParamGroup", "Session", "DistributedIVFIndex", "RandomStream", "ParticleFilter", "LinearGauss", "MVLinearGauss", "StochVol", "BearingsOnly", "UserStateSpace", "KFold", "StratifiedKFold", "GroupKFold", "StratifiedGroupKFold", "TimeSeriesSplit", "LeaveOneOut", "LeavePOut", "LeaveOneGroupOut", "LeavePGroupsOut", "PredefinedSplit", "_IterableCV", "ShuffleSplit", "GroupShuffleSplit", "StratifiedShuffleSplit", "RepeatedKFold", "RepeatedStratifiedKFold", "PermutationMethod", "MonteCarloMethod", "KalmanFilter", "ExtendedKalmanFilter", "UnscentedKalmanFilter"];
 
 pub static FUNCTION_CASES: &[FunctionCase] = &[
     FunctionCase {

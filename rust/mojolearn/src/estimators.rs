@@ -209,7 +209,7 @@ use crate::runtime::{dict_of, output_reals, output_wholes, rows_of, tuple_of, tu
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 406947179466728587;
+pub const SCHEMA_HASH: i64 = 18231724235160637;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -1428,10 +1428,8 @@ impl MCMC {
     }
 
     /// After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params) (`[c,d]`, F32).
-    ///
-    /// Python's named.
-    pub fn last_state(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"last_state")?.into_vec())
+    pub fn last_state(&self) -> Result<Vec<Matrix<f64>>> {
+        self.inner.attribute_list(c"last_state")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -15456,6 +15454,7 @@ impl RFE {
         RFEBuilder::default()
     }
 
+    /// [`Options::keyword`] passes a fit keyword of the estimator given as `estimator` (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.
     /// `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place.
     pub fn fit<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_RFE__FIT.get()?, x.into(), Some(y.into()), None)
@@ -20636,6 +20635,7 @@ impl ARIMA {
         ARIMABuilder::default()
     }
 
+    /// `exog` goes as the core's rows: (series x steps) x n_exog, the series as y holds them (one regressor: one column).
     /// `fit` of the Python class: `y`, `exog` (optional) -> the estimator, fitted in place. `exog` by name in [`Options`].
     pub fn fit<'a>(&mut self, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ARIMA__FIT.get()?, View::none(), Some(y.into()), None)
@@ -20648,6 +20648,7 @@ impl ARIMA {
         self.inner.fit_spec(M_ARIMA__FIT.get()?, View::none(), Some(y.into()), Some(options))
     }
 
+    /// `exog` goes as the core's rows: (series x steps) x n_exog, the series as `params_` holds them (one regressor: one column).
     /// `forecast` of the Python class: `exog` (optional) -> `F32[s,h]`. `exog`, `steps` by name in [`Options`].
     pub fn forecast(&self) -> Result<Outputs> {
         self.inner.call_result(M_ARIMA__FORECAST.get()?, View::none(), None, None)
@@ -20663,6 +20664,7 @@ impl ARIMA {
         self.inner.call_result(M_ARIMA__FORECAST.get()?, View::none(), None, Some(options))
     }
 
+    /// `exog` goes as the core's rows: (series x steps) x n_exog, the series as `params_` holds them (one regressor: one column).
     /// `predict` of the Python class: `exog` (optional) -> `F32[s,h]`. `exog`, `start`, `end` by name in [`Options`].
     pub fn predict(&self) -> Result<Outputs> {
         self.inner.call_result(M_ARIMA__PREDICT.get()?, View::none(), None, None)
@@ -36161,10 +36163,8 @@ impl ByteLanguageModelConfig {
     }
 
     /// The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor) (`[s]`, I64).
-    ///
-    /// Python's ragged.
-    pub fn parameter_shapes(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"parameter_shapes")?.into_vec())
+    pub fn parameter_shapes(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"parameter_shapes")
     }
 
     /// Where each tensor's dimensions end in parameter_shapes (`[p]`, I64).
@@ -36403,10 +36403,8 @@ impl LanguageModelConfig {
     }
 
     /// The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor) (`[s]`, I64).
-    ///
-    /// Python's ragged.
-    pub fn parameter_shapes(&self) -> Result<Vec<i64>> {
-        Ok(self.inner.attribute_matrix::<i64>(c"parameter_shapes")?.into_vec())
+    pub fn parameter_shapes(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"parameter_shapes")
     }
 
     /// Where each tensor's dimensions end in parameter_shapes (`[p]`, I64).
@@ -68168,10 +68166,8 @@ impl ParallelQueries {
     }
 
     /// One row per block of the last query: its first row, its end row and its device (Python: a list of dicts) (`[m,3]`, I64).
-    ///
-    /// Python's records.
-    pub fn last_shards_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"last_shards_")?.into_vec())
+    pub fn last_shards_(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"last_shards_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -68372,10 +68368,8 @@ impl ReferenceShardedNeighbors {
     }
 
     /// One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device (`[m,6]`, I64).
-    ///
-    /// Python's records.
-    pub fn last_shards_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"last_shards_")?.into_vec())
+    pub fn last_shards_(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"last_shards_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -104584,10 +104578,8 @@ impl LogisticRegressionCV {
     }
 
     /// The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes) (`[f,m]`, F32).
-    ///
-    /// Python's labels_dict.
-    pub fn scores_(&self) -> Result<Vec<f64>> {
-        Ok(self.inner.attribute_matrix::<f64>(c"scores_")?.into_vec())
+    pub fn scores_(&self) -> Result<Matrix<f32>> {
+        self.inner.attribute_matrix(c"scores_")
     }
 
     /// The grid of C values searched (`[m]`, F64).

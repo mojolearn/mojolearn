@@ -1453,8 +1453,9 @@ def method_lines(e, m):
     elif pa and pa.get("form") in ("dict_of", "list", "namespace", "scalar"):
         # lane wiring-core: the RESULT's fields as a dict / namespace, an array as a list, a one-element answer's element
         call = "_answer_form(%s, %r)" % (call, pa["form"])
-    if form == "named_self":
-        # lack-a W7: the call, then the estimator (ProphetForecaster.add_seasonality)
+    if form == "named_self" and not (pa and pa.get("form") == "attribute"):
+        # lack-a W7: the call, then the estimator (ProphetForecaster.add_seasonality); an "attribute" answer above
+        # already made the call and answers the object's attribute (G11 W6), which this must not replace with self
         pre.append("        %s" % call)
         call = "self"
     doc = wrap(METHOD_DOCS.get(public, GENERIC_DOC % public), "        ")

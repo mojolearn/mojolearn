@@ -27,12 +27,12 @@ def matmulFused (a : NDArray) (b : NDArray) (bias : Option NDArray := Option.non
   Runtime.function 163 "linalg_fast.matmul_fused" (#[("a", (Option.some a)), ("b", (Option.some b)), ("bias", bias), ("residual", residual)]) (Runtime.given #[("activation", activation), ("transpose_a", transposeA), ("transpose_b", transposeB), ("device", device)] kwargs)
 
 /-- Whether this library carries the fused-epilogue GEMM (matmul_fused). Python's `linalg_fast.has_fused`; returns its output. -/
-def hasFused (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("available", 64)] (← Runtime.function 164 "linalg_fast.has_fused" (#[]) kwargs)
+def hasFused (kwargs : Kwargs := #[]) : IO Value :=
+  (Runtime.boolsOf #["available"] <$> Runtime.function 164 "linalg_fast.has_fused" (#[]) kwargs)
 
 /-- Whether this library carries the Apple fast BF16 GEMM (linalg_fast.to_bf16, from_bf16, matmul_bf16). Python's `linalg_fast.has_bf16`; returns its output. -/
-def hasBf16 (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("available", 64)] (← Runtime.function 165 "linalg_fast.has_bf16" (#[]) kwargs)
+def hasBf16 (kwargs : Kwargs := #[]) : IO Value :=
+  (Runtime.boolsOf #["available"] <$> Runtime.function 165 "linalg_fast.has_bf16" (#[]) kwargs)
 
 /-- Float32 to bfloat16 bits (round to nearest even) on the Apple fast GPU kernel; no identity claim (fast). Arrays: `x` (F32/F64/I32/I64/BF16/I8). Python's `linalg_fast.to_bf16`; returns its output. -/
 def toBf16 (x : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -119,8 +119,8 @@ def formatOf (weights : Array (String × NDArray)) (kwargs : Kwargs := #[]) : IO
   Runtime.function 181 "lowbit.format_of" (#[] ++ Runtime.listNamed "weights" weights) kwargs
 
 /-- Whether a value is a packed weight: in C, bfloat16 bits (a BF16Weight) or int8 codes (an Int8Weight's). Arrays: `value` (F32/F64/I32/I64/BF16/I8). Python's `lowbit.is_packed`; returns its output. -/
-def isPacked (value : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  return Runtime.textForms #[("packed", 64)] (← Runtime.function 182 "lowbit.is_packed" (#[("value", (Option.some value))]) kwargs)
+def isPacked (value : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  (Runtime.boolsOf #["packed"] <$> Runtime.function 182 "lowbit.is_packed" (#[("value", (Option.some value))]) kwargs)
 
 /-- Pack one 2-D float32 tensor to fmt: 'float32' a copy, 'bfloat16' its bits (a BF16Weight), 'int8' codes and exponents (an Int8Weight). Arrays: `value` (F32/F64/I32/I64/BF16/I8). Python's `lowbit.pack_one`; returns its output (several: `Value.fields` by name: values, bits, codes, exponents). -/
 def packOne (value : NDArray) (fmt : Arg) (name : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=

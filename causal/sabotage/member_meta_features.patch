@@ -1,8 +1,8 @@
 diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
-index 56a127bdb1..b3bc5d3871 100644
+index 9d61bd26eb..4e3f4af522 100644
 --- a/causal/causal_member.mojo
 +++ b/causal/causal_member.mojo
-@@ -1173,7 +1173,7 @@ def _meta_fit(slot: _SlotPtr, call: _CallPtr) raises:
+@@ -1204,7 +1204,7 @@ def _meta_fit(slot: _SlotPtr, call: _CallPtr) raises:
      _ = len(held_x)
      _ = len(held_y)
      # PACK
@@ -10,4 +10,4 @@ index 56a127bdb1..b3bc5d3871 100644
 +    slot[].scalars = [Float64(d + 1)]  # SABOTAGE causal-member-meta-features (lane causal): n_features_in_ one too many, both columns
      slot[].blocks = List[CausalBlock]()
      slot[].blocks.append(CausalBlock(Int(coefs.unsafe_ptr()), MEMBER_F32, meta_rows(mk), width))
-     slot[].fitted = True
+     # lane rt-seq: alive past CausalBlock's copy (freed at the argument, its last use: smoke cfcc7709c5 causal "SLearner

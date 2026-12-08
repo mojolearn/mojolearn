@@ -138,7 +138,7 @@ classdef ARIMA < mojolearn.Model
         end
 
         function varargout = forecast(obj, varargin)
-            %FORECAST  The Python method forecast (keywords: steps).
+            %FORECAST  The Python method forecast (keywords: steps). exog as Python takes it: (n_obs), (n_obs, n_exog), (series, n_obs) or (series, n_obs, n_exog).
             [varargout{1:max(nargout, 1)}] = obj.apply('forecast', varargin{:});
         end
     end

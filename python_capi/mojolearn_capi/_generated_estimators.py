@@ -98,7 +98,7 @@ from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _No
                        _held_of, _Contained, _contain, _scalar_dict, _shaped,
                        _rank3, _answer_form, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,
                        _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,
-                       _SpellingOf, _structured_y, _SplitFields, _split_cols)
+                       _SpellingOf, _structured_y, _SplitFields, _split_cols, _lead_rows, _keyed)
 
 _INF = float("inf")
 _NAN = float("nan")
@@ -26340,8 +26340,7 @@ class Mamba1DecodeSession(_Estimator):
             The fitted estimator.
         """
         self._named(_M_Mamba1DecodeSession_sync_state, None, None, None, None)
-        self.state
-        return self
+        return self.state
 
     def load_state(self):
         """The fitted estimator's `load_state`: the core runs it and returns its output.
@@ -26355,8 +26354,7 @@ class Mamba1DecodeSession(_Estimator):
             The fitted estimator.
         """
         self._named(_M_Mamba1DecodeSession_load_state, None, None, None, None)
-        self.state
-        return self
+        return self.state
 
     state = _LiveAttribute('state', _Attribute('state', 0, -1, 'The Mamba1State this session decodes from (its C handle).'))
     is_open = _Attribute('is_open', 0, -1, 'Whether the session is open.')
@@ -26438,8 +26436,7 @@ class Mamba2DecodeSession(_Estimator):
             The fitted estimator.
         """
         self._named(_M_Mamba2DecodeSession_sync_state, None, None, None, None)
-        self.state
-        return self
+        return self.state
 
     def load_state(self):
         """The fitted estimator's `load_state`: the core runs it and returns its output.
@@ -26453,8 +26450,7 @@ class Mamba2DecodeSession(_Estimator):
             The fitted estimator.
         """
         self._named(_M_Mamba2DecodeSession_load_state, None, None, None, None)
-        self.state
-        return self
+        return self.state
 
     state = _LiveAttribute('state', _Attribute('state', 0, -1, 'The Mamba2State this session decodes from.'))
     is_open = _Attribute('is_open', 0, -1, 'Whether the session is open.')
@@ -26536,8 +26532,7 @@ class Mamba3DecodeSession(_Estimator):
             The fitted estimator.
         """
         self._named(_M_Mamba3DecodeSession_sync_state, None, None, None, None)
-        self.state
-        return self
+        return self.state
 
     def load_state(self):
         """The fitted estimator's `load_state`: the core runs it and returns its output.
@@ -26551,8 +26546,7 @@ class Mamba3DecodeSession(_Estimator):
             The fitted estimator.
         """
         self._named(_M_Mamba3DecodeSession_load_state, None, None, None, None)
-        self.state
-        return self
+        return self.state
 
     state = _LiveAttribute('state', _Attribute('state', 0, -1, 'The Mamba3State this session decodes from.'))
     is_open = _Attribute('is_open', 0, -1, 'Whether the session is open.')
@@ -26649,8 +26643,7 @@ class TransformerDecodeSession(_Estimator):
             The fitted estimator.
         """
         self._named(_M_TransformerDecodeSession_sync_state, None, None, None, None)
-        self.state
-        return self
+        return self.state
 
     def load_state(self):
         """The fitted estimator's `load_state`: the core runs it and returns its output.
@@ -26664,8 +26657,7 @@ class TransformerDecodeSession(_Estimator):
             The fitted estimator.
         """
         self._named(_M_TransformerDecodeSession_load_state, None, None, None, None)
-        self.state
-        return self
+        return self.state
 
     def discard(self):
         """The fitted estimator's `discard`: the core runs it and returns its output.
@@ -26996,23 +26988,23 @@ class TransformerState(_Estimator):
 
 # ---- Conv2d
 
-_M_Conv2d_forward = _Method('Conv2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
+_M_Conv2d_forward = _Method('Conv2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_Conv2d_forward = ()
 _K_M_Conv2d_forward = ()
 _S_M_Conv2d_forward = ()
-_M_Conv2d_backward = _Method('Conv2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False), ('x', 0, ('F32',), True, False)))
+_M_Conv2d_backward = _Method('Conv2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False), ('x', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), True, False)))
 _D_M_Conv2d_backward = ()
 _K_M_Conv2d_backward = ()
 _S_M_Conv2d_backward = ()
-_M_Conv2d_transform = _Method('Conv2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
+_M_Conv2d_transform = _Method('Conv2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_Conv2d_transform = ()
 _K_M_Conv2d_transform = ()
 _S_M_Conv2d_transform = ()
-_M_Conv2d_fit = _Method('Conv2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_Conv2d_fit = _Method('Conv2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_Conv2d_fit = ()
 _K_M_Conv2d_fit = ()
 _S_M_Conv2d_fit = ()
-_M_Conv2d_set_weights = _Method('Conv2d', 'set_weights', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('weight', 0, ('F32',), False, False), ('bias', 0, ('F32',), True, False)))
+_M_Conv2d_set_weights = _Method('Conv2d', 'set_weights', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('weight', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False), ('bias', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), True, False)))
 _D_M_Conv2d_set_weights = ()
 _K_M_Conv2d_set_weights = ()
 _S_M_Conv2d_set_weights = ()
@@ -27126,7 +27118,7 @@ class Conv2d(_Estimator):
 
         Parameters
         ----------
-        x : array (F32)
+        x : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_Conv2d_forward, (), _D_M_Conv2d_forward, _S_M_Conv2d_forward, (x,))
 
@@ -27135,8 +27127,8 @@ class Conv2d(_Estimator):
 
         Parameters
         ----------
-        grad_out : array (F32)
-        x : array (F32), optional
+        grad_out : array (F32/F64/F16/I32/I64/I8/U8/U32)
+        x : array (F32/F64/F16/I32/I64/I8/U8/U32), optional
         """
         return self._admit(_M_Conv2d_backward, (), _D_M_Conv2d_backward, _S_M_Conv2d_backward, (grad_out, x))
 
@@ -27145,7 +27137,7 @@ class Conv2d(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_Conv2d_transform, (), _D_M_Conv2d_transform, _S_M_Conv2d_transform, (X,))
 
@@ -27155,7 +27147,7 @@ class Conv2d(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         y : array (F32/F64/I32/I64), optional
         """
         return self._admit(_M_Conv2d_fit, (), _D_M_Conv2d_fit, _S_M_Conv2d_fit, (X, y))
@@ -27165,8 +27157,8 @@ class Conv2d(_Estimator):
 
         Parameters
         ----------
-        weight : array (F32)
-        bias : array (F32), optional
+        weight : array (F32/F64/F16/I32/I64/I8/U8/U32)
+        bias : array (F32/F64/F16/I32/I64/I8/U8/U32), optional
         """
         return self._admit(_M_Conv2d_set_weights, (), _D_M_Conv2d_set_weights, _S_M_Conv2d_set_weights, (weight, bias))
 
@@ -27220,23 +27212,23 @@ class Conv2d(_Estimator):
 
 # ---- Conv1d
 
-_M_Conv1d_forward = _Method('Conv1d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
+_M_Conv1d_forward = _Method('Conv1d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_Conv1d_forward = ()
 _K_M_Conv1d_forward = ()
 _S_M_Conv1d_forward = ()
-_M_Conv1d_backward = _Method('Conv1d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False), ('x', 0, ('F32',), True, False)))
+_M_Conv1d_backward = _Method('Conv1d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False), ('x', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), True, False)))
 _D_M_Conv1d_backward = ()
 _K_M_Conv1d_backward = ()
 _S_M_Conv1d_backward = ()
-_M_Conv1d_transform = _Method('Conv1d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
+_M_Conv1d_transform = _Method('Conv1d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_Conv1d_transform = ()
 _K_M_Conv1d_transform = ()
 _S_M_Conv1d_transform = ()
-_M_Conv1d_fit = _Method('Conv1d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_Conv1d_fit = _Method('Conv1d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_Conv1d_fit = ()
 _K_M_Conv1d_fit = ()
 _S_M_Conv1d_fit = ()
-_M_Conv1d_set_weights = _Method('Conv1d', 'set_weights', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('weight', 0, ('F32',), False, False), ('bias', 0, ('F32',), True, False)))
+_M_Conv1d_set_weights = _Method('Conv1d', 'set_weights', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('weight', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False), ('bias', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), True, False)))
 _D_M_Conv1d_set_weights = ()
 _K_M_Conv1d_set_weights = ()
 _S_M_Conv1d_set_weights = ()
@@ -27352,7 +27344,7 @@ class Conv1d(_Estimator):
 
         Parameters
         ----------
-        x : array (F32)
+        x : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_Conv1d_forward, (), _D_M_Conv1d_forward, _S_M_Conv1d_forward, (x,))
 
@@ -27361,8 +27353,8 @@ class Conv1d(_Estimator):
 
         Parameters
         ----------
-        grad_out : array (F32)
-        x : array (F32), optional
+        grad_out : array (F32/F64/F16/I32/I64/I8/U8/U32)
+        x : array (F32/F64/F16/I32/I64/I8/U8/U32), optional
         """
         return self._admit(_M_Conv1d_backward, (), _D_M_Conv1d_backward, _S_M_Conv1d_backward, (grad_out, x))
 
@@ -27371,7 +27363,7 @@ class Conv1d(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_Conv1d_transform, (), _D_M_Conv1d_transform, _S_M_Conv1d_transform, (X,))
 
@@ -27381,7 +27373,7 @@ class Conv1d(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         y : array (F32/F64/I32/I64), optional
         """
         return self._admit(_M_Conv1d_fit, (), _D_M_Conv1d_fit, _S_M_Conv1d_fit, (X, y))
@@ -27391,8 +27383,8 @@ class Conv1d(_Estimator):
 
         Parameters
         ----------
-        weight : array (F32)
-        bias : array (F32), optional
+        weight : array (F32/F64/F16/I32/I64/I8/U8/U32)
+        bias : array (F32/F64/F16/I32/I64/I8/U8/U32), optional
         """
         return self._admit(_M_Conv1d_set_weights, (), _D_M_Conv1d_set_weights, _S_M_Conv1d_set_weights, (weight, bias))
 
@@ -27447,19 +27439,19 @@ class Conv1d(_Estimator):
 
 # ---- MaxPool2d
 
-_M_MaxPool2d_forward = _Method('MaxPool2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
+_M_MaxPool2d_forward = _Method('MaxPool2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_MaxPool2d_forward = ()
 _K_M_MaxPool2d_forward = ()
 _S_M_MaxPool2d_forward = ()
-_M_MaxPool2d_backward = _Method('MaxPool2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False),))
+_M_MaxPool2d_backward = _Method('MaxPool2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_MaxPool2d_backward = ()
 _K_M_MaxPool2d_backward = ()
 _S_M_MaxPool2d_backward = ()
-_M_MaxPool2d_transform = _Method('MaxPool2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
+_M_MaxPool2d_transform = _Method('MaxPool2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_MaxPool2d_transform = ()
 _K_M_MaxPool2d_transform = ()
 _S_M_MaxPool2d_transform = ()
-_M_MaxPool2d_fit = _Method('MaxPool2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_MaxPool2d_fit = _Method('MaxPool2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_MaxPool2d_fit = ()
 _K_M_MaxPool2d_fit = ()
 _S_M_MaxPool2d_fit = ()
@@ -27524,7 +27516,7 @@ class MaxPool2d(_Estimator):
 
         Parameters
         ----------
-        x : array (F32)
+        x : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_MaxPool2d_forward, (), _D_M_MaxPool2d_forward, _S_M_MaxPool2d_forward, (x,))
 
@@ -27533,7 +27525,7 @@ class MaxPool2d(_Estimator):
 
         Parameters
         ----------
-        grad_out : array (F32)
+        grad_out : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_MaxPool2d_backward, (), _D_M_MaxPool2d_backward, _S_M_MaxPool2d_backward, (grad_out,))
 
@@ -27542,7 +27534,7 @@ class MaxPool2d(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_MaxPool2d_transform, (), _D_M_MaxPool2d_transform, _S_M_MaxPool2d_transform, (X,))
 
@@ -27552,7 +27544,7 @@ class MaxPool2d(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         y : array (F32/F64/I32/I64), optional
         """
         return self._admit(_M_MaxPool2d_fit, (), _D_M_MaxPool2d_fit, _S_M_MaxPool2d_fit, (X, y))
@@ -27566,19 +27558,19 @@ class MaxPool2d(_Estimator):
 
 # ---- AvgPool2d
 
-_M_AvgPool2d_forward = _Method('AvgPool2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
+_M_AvgPool2d_forward = _Method('AvgPool2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_AvgPool2d_forward = ()
 _K_M_AvgPool2d_forward = ()
 _S_M_AvgPool2d_forward = ()
-_M_AvgPool2d_backward = _Method('AvgPool2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False),))
+_M_AvgPool2d_backward = _Method('AvgPool2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_AvgPool2d_backward = ()
 _K_M_AvgPool2d_backward = ()
 _S_M_AvgPool2d_backward = ()
-_M_AvgPool2d_transform = _Method('AvgPool2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
+_M_AvgPool2d_transform = _Method('AvgPool2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_AvgPool2d_transform = ()
 _K_M_AvgPool2d_transform = ()
 _S_M_AvgPool2d_transform = ()
-_M_AvgPool2d_fit = _Method('AvgPool2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_AvgPool2d_fit = _Method('AvgPool2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_AvgPool2d_fit = ()
 _K_M_AvgPool2d_fit = ()
 _S_M_AvgPool2d_fit = ()
@@ -27641,7 +27633,7 @@ class AvgPool2d(_Estimator):
 
         Parameters
         ----------
-        x : array (F32)
+        x : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_AvgPool2d_forward, (), _D_M_AvgPool2d_forward, _S_M_AvgPool2d_forward, (x,))
 
@@ -27650,7 +27642,7 @@ class AvgPool2d(_Estimator):
 
         Parameters
         ----------
-        grad_out : array (F32)
+        grad_out : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_AvgPool2d_backward, (), _D_M_AvgPool2d_backward, _S_M_AvgPool2d_backward, (grad_out,))
 
@@ -27659,7 +27651,7 @@ class AvgPool2d(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_AvgPool2d_transform, (), _D_M_AvgPool2d_transform, _S_M_AvgPool2d_transform, (X,))
 
@@ -27669,7 +27661,7 @@ class AvgPool2d(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         y : array (F32/F64/I32/I64), optional
         """
         return self._admit(_M_AvgPool2d_fit, (), _D_M_AvgPool2d_fit, _S_M_AvgPool2d_fit, (X, y))
@@ -27682,19 +27674,19 @@ class AvgPool2d(_Estimator):
 
 # ---- MaxPool1d
 
-_M_MaxPool1d_forward = _Method('MaxPool1d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
+_M_MaxPool1d_forward = _Method('MaxPool1d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_MaxPool1d_forward = ()
 _K_M_MaxPool1d_forward = ()
 _S_M_MaxPool1d_forward = ()
-_M_MaxPool1d_backward = _Method('MaxPool1d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False),))
+_M_MaxPool1d_backward = _Method('MaxPool1d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_MaxPool1d_backward = ()
 _K_M_MaxPool1d_backward = ()
 _S_M_MaxPool1d_backward = ()
-_M_MaxPool1d_transform = _Method('MaxPool1d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
+_M_MaxPool1d_transform = _Method('MaxPool1d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_MaxPool1d_transform = ()
 _K_M_MaxPool1d_transform = ()
 _S_M_MaxPool1d_transform = ()
-_M_MaxPool1d_fit = _Method('MaxPool1d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_MaxPool1d_fit = _Method('MaxPool1d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_MaxPool1d_fit = ()
 _K_M_MaxPool1d_fit = ()
 _S_M_MaxPool1d_fit = ()
@@ -27757,7 +27749,7 @@ class MaxPool1d(_Estimator):
 
         Parameters
         ----------
-        x : array (F32)
+        x : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_MaxPool1d_forward, (), _D_M_MaxPool1d_forward, _S_M_MaxPool1d_forward, (x,))
 
@@ -27766,7 +27758,7 @@ class MaxPool1d(_Estimator):
 
         Parameters
         ----------
-        grad_out : array (F32)
+        grad_out : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_MaxPool1d_backward, (), _D_M_MaxPool1d_backward, _S_M_MaxPool1d_backward, (grad_out,))
 
@@ -27775,7 +27767,7 @@ class MaxPool1d(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_MaxPool1d_transform, (), _D_M_MaxPool1d_transform, _S_M_MaxPool1d_transform, (X,))
 
@@ -27785,7 +27777,7 @@ class MaxPool1d(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         y : array (F32/F64/I32/I64), optional
         """
         return self._admit(_M_MaxPool1d_fit, (), _D_M_MaxPool1d_fit, _S_M_MaxPool1d_fit, (X, y))
@@ -27799,19 +27791,19 @@ class MaxPool1d(_Estimator):
 
 # ---- AvgPool1d
 
-_M_AvgPool1d_forward = _Method('AvgPool1d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
+_M_AvgPool1d_forward = _Method('AvgPool1d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_AvgPool1d_forward = ()
 _K_M_AvgPool1d_forward = ()
 _S_M_AvgPool1d_forward = ()
-_M_AvgPool1d_backward = _Method('AvgPool1d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False),))
+_M_AvgPool1d_backward = _Method('AvgPool1d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_AvgPool1d_backward = ()
 _K_M_AvgPool1d_backward = ()
 _S_M_AvgPool1d_backward = ()
-_M_AvgPool1d_transform = _Method('AvgPool1d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
+_M_AvgPool1d_transform = _Method('AvgPool1d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_AvgPool1d_transform = ()
 _K_M_AvgPool1d_transform = ()
 _S_M_AvgPool1d_transform = ()
-_M_AvgPool1d_fit = _Method('AvgPool1d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_AvgPool1d_fit = _Method('AvgPool1d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_AvgPool1d_fit = ()
 _K_M_AvgPool1d_fit = ()
 _S_M_AvgPool1d_fit = ()
@@ -27872,7 +27864,7 @@ class AvgPool1d(_Estimator):
 
         Parameters
         ----------
-        x : array (F32)
+        x : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_AvgPool1d_forward, (), _D_M_AvgPool1d_forward, _S_M_AvgPool1d_forward, (x,))
 
@@ -27881,7 +27873,7 @@ class AvgPool1d(_Estimator):
 
         Parameters
         ----------
-        grad_out : array (F32)
+        grad_out : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_AvgPool1d_backward, (), _D_M_AvgPool1d_backward, _S_M_AvgPool1d_backward, (grad_out,))
 
@@ -27890,7 +27882,7 @@ class AvgPool1d(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_AvgPool1d_transform, (), _D_M_AvgPool1d_transform, _S_M_AvgPool1d_transform, (X,))
 
@@ -27900,7 +27892,7 @@ class AvgPool1d(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         y : array (F32/F64/I32/I64), optional
         """
         return self._admit(_M_AvgPool1d_fit, (), _D_M_AvgPool1d_fit, _S_M_AvgPool1d_fit, (X, y))
@@ -27921,19 +27913,19 @@ _M_BatchNorm2d_eval = _Method('BatchNorm2d', 'eval', 0, outputs=('self',), admit
 _D_M_BatchNorm2d_eval = ()
 _K_M_BatchNorm2d_eval = ()
 _S_M_BatchNorm2d_eval = ()
-_M_BatchNorm2d_forward = _Method('BatchNorm2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
+_M_BatchNorm2d_forward = _Method('BatchNorm2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_BatchNorm2d_forward = ()
 _K_M_BatchNorm2d_forward = ()
 _S_M_BatchNorm2d_forward = ()
-_M_BatchNorm2d_backward = _Method('BatchNorm2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False),))
+_M_BatchNorm2d_backward = _Method('BatchNorm2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_BatchNorm2d_backward = ()
 _K_M_BatchNorm2d_backward = ()
 _S_M_BatchNorm2d_backward = ()
-_M_BatchNorm2d_transform = _Method('BatchNorm2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
+_M_BatchNorm2d_transform = _Method('BatchNorm2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_BatchNorm2d_transform = ()
 _K_M_BatchNorm2d_transform = ()
 _S_M_BatchNorm2d_transform = ()
-_M_BatchNorm2d_fit = _Method('BatchNorm2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_BatchNorm2d_fit = _Method('BatchNorm2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_BatchNorm2d_fit = ()
 _K_M_BatchNorm2d_fit = ()
 _S_M_BatchNorm2d_fit = ()
@@ -28035,7 +28027,7 @@ class BatchNorm2d(_Estimator):
 
         Parameters
         ----------
-        x : array (F32)
+        x : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_BatchNorm2d_forward, (), _D_M_BatchNorm2d_forward, _S_M_BatchNorm2d_forward, (x,))
 
@@ -28044,7 +28036,7 @@ class BatchNorm2d(_Estimator):
 
         Parameters
         ----------
-        grad_out : array (F32)
+        grad_out : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_BatchNorm2d_backward, (), _D_M_BatchNorm2d_backward, _S_M_BatchNorm2d_backward, (grad_out,))
 
@@ -28053,7 +28045,7 @@ class BatchNorm2d(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_BatchNorm2d_transform, (), _D_M_BatchNorm2d_transform, _S_M_BatchNorm2d_transform, (X,))
 
@@ -28063,7 +28055,7 @@ class BatchNorm2d(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         y : array (F32/F64/I32/I64), optional
         """
         return self._admit(_M_BatchNorm2d_fit, (), _D_M_BatchNorm2d_fit, _S_M_BatchNorm2d_fit, (X, y))
@@ -28112,19 +28104,19 @@ _M_BatchNorm1d_eval = _Method('BatchNorm1d', 'eval', 0, outputs=('self',), admit
 _D_M_BatchNorm1d_eval = ()
 _K_M_BatchNorm1d_eval = ()
 _S_M_BatchNorm1d_eval = ()
-_M_BatchNorm1d_forward = _Method('BatchNorm1d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
+_M_BatchNorm1d_forward = _Method('BatchNorm1d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_BatchNorm1d_forward = ()
 _K_M_BatchNorm1d_forward = ()
 _S_M_BatchNorm1d_forward = ()
-_M_BatchNorm1d_backward = _Method('BatchNorm1d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False),))
+_M_BatchNorm1d_backward = _Method('BatchNorm1d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_BatchNorm1d_backward = ()
 _K_M_BatchNorm1d_backward = ()
 _S_M_BatchNorm1d_backward = ()
-_M_BatchNorm1d_transform = _Method('BatchNorm1d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
+_M_BatchNorm1d_transform = _Method('BatchNorm1d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_BatchNorm1d_transform = ()
 _K_M_BatchNorm1d_transform = ()
 _S_M_BatchNorm1d_transform = ()
-_M_BatchNorm1d_fit = _Method('BatchNorm1d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_BatchNorm1d_fit = _Method('BatchNorm1d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_BatchNorm1d_fit = ()
 _K_M_BatchNorm1d_fit = ()
 _S_M_BatchNorm1d_fit = ()
@@ -28226,7 +28218,7 @@ class BatchNorm1d(_Estimator):
 
         Parameters
         ----------
-        x : array (F32)
+        x : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_BatchNorm1d_forward, (), _D_M_BatchNorm1d_forward, _S_M_BatchNorm1d_forward, (x,))
 
@@ -28235,7 +28227,7 @@ class BatchNorm1d(_Estimator):
 
         Parameters
         ----------
-        grad_out : array (F32)
+        grad_out : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_BatchNorm1d_backward, (), _D_M_BatchNorm1d_backward, _S_M_BatchNorm1d_backward, (grad_out,))
 
@@ -28244,7 +28236,7 @@ class BatchNorm1d(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_BatchNorm1d_transform, (), _D_M_BatchNorm1d_transform, _S_M_BatchNorm1d_transform, (X,))
 
@@ -28254,7 +28246,7 @@ class BatchNorm1d(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         y : array (F32/F64/I32/I64), optional
         """
         return self._admit(_M_BatchNorm1d_fit, (), _D_M_BatchNorm1d_fit, _S_M_BatchNorm1d_fit, (X, y))
@@ -28303,19 +28295,19 @@ _M_Dropout2d_eval = _Method('Dropout2d', 'eval', 0, outputs=('self',), admit=Tru
 _D_M_Dropout2d_eval = ()
 _K_M_Dropout2d_eval = ()
 _S_M_Dropout2d_eval = ()
-_M_Dropout2d_forward = _Method('Dropout2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
+_M_Dropout2d_forward = _Method('Dropout2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_Dropout2d_forward = ()
 _K_M_Dropout2d_forward = ()
 _S_M_Dropout2d_forward = ()
-_M_Dropout2d_backward = _Method('Dropout2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False),))
+_M_Dropout2d_backward = _Method('Dropout2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_Dropout2d_backward = ()
 _K_M_Dropout2d_backward = ()
 _S_M_Dropout2d_backward = ()
-_M_Dropout2d_transform = _Method('Dropout2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
+_M_Dropout2d_transform = _Method('Dropout2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_Dropout2d_transform = ()
 _K_M_Dropout2d_transform = ()
 _S_M_Dropout2d_transform = ()
-_M_Dropout2d_fit = _Method('Dropout2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_Dropout2d_fit = _Method('Dropout2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_Dropout2d_fit = ()
 _K_M_Dropout2d_fit = ()
 _S_M_Dropout2d_fit = ()
@@ -28385,7 +28377,7 @@ class Dropout2d(_Estimator):
 
         Parameters
         ----------
-        x : array (F32)
+        x : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_Dropout2d_forward, (), _D_M_Dropout2d_forward, _S_M_Dropout2d_forward, (x,))
 
@@ -28394,7 +28386,7 @@ class Dropout2d(_Estimator):
 
         Parameters
         ----------
-        grad_out : array (F32)
+        grad_out : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_Dropout2d_backward, (), _D_M_Dropout2d_backward, _S_M_Dropout2d_backward, (grad_out,))
 
@@ -28403,7 +28395,7 @@ class Dropout2d(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_Dropout2d_transform, (), _D_M_Dropout2d_transform, _S_M_Dropout2d_transform, (X,))
 
@@ -28413,7 +28405,7 @@ class Dropout2d(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         y : array (F32/F64/I32/I64), optional
         """
         return self._admit(_M_Dropout2d_fit, (), _D_M_Dropout2d_fit, _S_M_Dropout2d_fit, (X, y))
@@ -28426,19 +28418,19 @@ class Dropout2d(_Estimator):
 
 # ---- AdaptiveAvgPool2d
 
-_M_AdaptiveAvgPool2d_forward = _Method('AdaptiveAvgPool2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
+_M_AdaptiveAvgPool2d_forward = _Method('AdaptiveAvgPool2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_AdaptiveAvgPool2d_forward = ()
 _K_M_AdaptiveAvgPool2d_forward = ()
 _S_M_AdaptiveAvgPool2d_forward = ()
-_M_AdaptiveAvgPool2d_backward = _Method('AdaptiveAvgPool2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False),))
+_M_AdaptiveAvgPool2d_backward = _Method('AdaptiveAvgPool2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_AdaptiveAvgPool2d_backward = ()
 _K_M_AdaptiveAvgPool2d_backward = ()
 _S_M_AdaptiveAvgPool2d_backward = ()
-_M_AdaptiveAvgPool2d_transform = _Method('AdaptiveAvgPool2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
+_M_AdaptiveAvgPool2d_transform = _Method('AdaptiveAvgPool2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_AdaptiveAvgPool2d_transform = ()
 _K_M_AdaptiveAvgPool2d_transform = ()
 _S_M_AdaptiveAvgPool2d_transform = ()
-_M_AdaptiveAvgPool2d_fit = _Method('AdaptiveAvgPool2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_AdaptiveAvgPool2d_fit = _Method('AdaptiveAvgPool2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_AdaptiveAvgPool2d_fit = ()
 _K_M_AdaptiveAvgPool2d_fit = ()
 _S_M_AdaptiveAvgPool2d_fit = ()
@@ -28485,7 +28477,7 @@ class AdaptiveAvgPool2d(_Estimator):
 
         Parameters
         ----------
-        x : array (F32)
+        x : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_AdaptiveAvgPool2d_forward, (), _D_M_AdaptiveAvgPool2d_forward, _S_M_AdaptiveAvgPool2d_forward, (x,))
 
@@ -28494,7 +28486,7 @@ class AdaptiveAvgPool2d(_Estimator):
 
         Parameters
         ----------
-        grad_out : array (F32)
+        grad_out : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_AdaptiveAvgPool2d_backward, (), _D_M_AdaptiveAvgPool2d_backward, _S_M_AdaptiveAvgPool2d_backward, (grad_out,))
 
@@ -28503,7 +28495,7 @@ class AdaptiveAvgPool2d(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_AdaptiveAvgPool2d_transform, (), _D_M_AdaptiveAvgPool2d_transform, _S_M_AdaptiveAvgPool2d_transform, (X,))
 
@@ -28513,7 +28505,7 @@ class AdaptiveAvgPool2d(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         y : array (F32/F64/I32/I64), optional
         """
         return self._admit(_M_AdaptiveAvgPool2d_fit, (), _D_M_AdaptiveAvgPool2d_fit, _S_M_AdaptiveAvgPool2d_fit, (X, y))
@@ -28523,19 +28515,19 @@ class AdaptiveAvgPool2d(_Estimator):
 
 # ---- AdaptiveMaxPool2d
 
-_M_AdaptiveMaxPool2d_forward = _Method('AdaptiveMaxPool2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
+_M_AdaptiveMaxPool2d_forward = _Method('AdaptiveMaxPool2d', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_AdaptiveMaxPool2d_forward = ()
 _K_M_AdaptiveMaxPool2d_forward = ()
 _S_M_AdaptiveMaxPool2d_forward = ()
-_M_AdaptiveMaxPool2d_backward = _Method('AdaptiveMaxPool2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False),))
+_M_AdaptiveMaxPool2d_backward = _Method('AdaptiveMaxPool2d', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_AdaptiveMaxPool2d_backward = ()
 _K_M_AdaptiveMaxPool2d_backward = ()
 _S_M_AdaptiveMaxPool2d_backward = ()
-_M_AdaptiveMaxPool2d_transform = _Method('AdaptiveMaxPool2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
+_M_AdaptiveMaxPool2d_transform = _Method('AdaptiveMaxPool2d', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_AdaptiveMaxPool2d_transform = ()
 _K_M_AdaptiveMaxPool2d_transform = ()
 _S_M_AdaptiveMaxPool2d_transform = ()
-_M_AdaptiveMaxPool2d_fit = _Method('AdaptiveMaxPool2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_AdaptiveMaxPool2d_fit = _Method('AdaptiveMaxPool2d', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_AdaptiveMaxPool2d_fit = ()
 _K_M_AdaptiveMaxPool2d_fit = ()
 _S_M_AdaptiveMaxPool2d_fit = ()
@@ -28582,7 +28574,7 @@ class AdaptiveMaxPool2d(_Estimator):
 
         Parameters
         ----------
-        x : array (F32)
+        x : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_AdaptiveMaxPool2d_forward, (), _D_M_AdaptiveMaxPool2d_forward, _S_M_AdaptiveMaxPool2d_forward, (x,))
 
@@ -28591,7 +28583,7 @@ class AdaptiveMaxPool2d(_Estimator):
 
         Parameters
         ----------
-        grad_out : array (F32)
+        grad_out : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_AdaptiveMaxPool2d_backward, (), _D_M_AdaptiveMaxPool2d_backward, _S_M_AdaptiveMaxPool2d_backward, (grad_out,))
 
@@ -28600,7 +28592,7 @@ class AdaptiveMaxPool2d(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_AdaptiveMaxPool2d_transform, (), _D_M_AdaptiveMaxPool2d_transform, _S_M_AdaptiveMaxPool2d_transform, (X,))
 
@@ -28610,7 +28602,7 @@ class AdaptiveMaxPool2d(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         y : array (F32/F64/I32/I64), optional
         """
         return self._admit(_M_AdaptiveMaxPool2d_fit, (), _D_M_AdaptiveMaxPool2d_fit, _S_M_AdaptiveMaxPool2d_fit, (X, y))
@@ -28628,11 +28620,11 @@ _M_BasicBlock_eval = _Method('BasicBlock', 'eval', 0, outputs=('self',), admit=T
 _D_M_BasicBlock_eval = ()
 _K_M_BasicBlock_eval = ()
 _S_M_BasicBlock_eval = ()
-_M_BasicBlock_forward = _Method('BasicBlock', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32',), False, False),))
+_M_BasicBlock_forward = _Method('BasicBlock', 'forward', 0, outputs=('y',), admit=True, out_specs=(('y', 'data', None, None, False, False, None, False),), arrays=(('x', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_BasicBlock_forward = ()
 _K_M_BasicBlock_forward = ()
 _S_M_BasicBlock_forward = ()
-_M_BasicBlock_backward = _Method('BasicBlock', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32',), False, False),))
+_M_BasicBlock_backward = _Method('BasicBlock', 'backward', 0, outputs=('dx',), admit=True, out_specs=(('dx', 'data', None, None, False, False, None, False),), arrays=(('grad_out', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_BasicBlock_backward = ()
 _K_M_BasicBlock_backward = ()
 _S_M_BasicBlock_backward = ()
@@ -28652,11 +28644,11 @@ _M_BasicBlock_load_state_dict = _Method('BasicBlock', 'load_state_dict', 0, outp
 _D_M_BasicBlock_load_state_dict = ()
 _K_M_BasicBlock_load_state_dict = ()
 _S_M_BasicBlock_load_state_dict = ()
-_M_BasicBlock_transform = _Method('BasicBlock', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False),))
+_M_BasicBlock_transform = _Method('BasicBlock', 'transform', 0, outputs=('result',), admit=True, out_specs=(('result', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_BasicBlock_transform = ()
 _K_M_BasicBlock_transform = ()
 _S_M_BasicBlock_transform = ()
-_M_BasicBlock_fit = _Method('BasicBlock', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32',), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
+_M_BasicBlock_fit = _Method('BasicBlock', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'F16', 'I32', 'I64', 'I8', 'U8', 'U32'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), True, False)))
 _D_M_BasicBlock_fit = ()
 _K_M_BasicBlock_fit = ()
 _S_M_BasicBlock_fit = ()
@@ -28730,7 +28722,7 @@ class BasicBlock(_Estimator):
 
         Parameters
         ----------
-        x : array (F32)
+        x : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_BasicBlock_forward, (), _D_M_BasicBlock_forward, _S_M_BasicBlock_forward, (x,))
 
@@ -28739,7 +28731,7 @@ class BasicBlock(_Estimator):
 
         Parameters
         ----------
-        grad_out : array (F32)
+        grad_out : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_BasicBlock_backward, (), _D_M_BasicBlock_backward, _S_M_BasicBlock_backward, (grad_out,))
 
@@ -28768,7 +28760,7 @@ class BasicBlock(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         """
         return self._admit(_M_BasicBlock_transform, (), _D_M_BasicBlock_transform, _S_M_BasicBlock_transform, (X,))
 
@@ -28778,7 +28770,7 @@ class BasicBlock(_Estimator):
 
         Parameters
         ----------
-        X : array (F32)
+        X : array (F32/F64/F16/I32/I64/I8/U8/U32)
         y : array (F32/F64/I32/I64), optional
         """
         return self._admit(_M_BasicBlock_fit, (), _D_M_BasicBlock_fit, _S_M_BasicBlock_fit, (X, y))
@@ -29941,7 +29933,8 @@ class LayerNorm(_Estimator):
         -------
         array of shape [n,d]
         """
-        return self._apply(_M_LayerNorm_forward, x, None, None, None)
+        _xshape = _shape_of(x)
+        return _in_shape(self._apply(_M_LayerNorm_forward, _lead_rows(x), None, None, None), _xshape)
 
     def __call__(self, x):
         """The fitted estimator's `__call__`: the core runs it and returns its output.
@@ -29954,7 +29947,8 @@ class LayerNorm(_Estimator):
         -------
         array of shape [n,d]
         """
-        return self._apply(_M_LayerNorm_call, x, None, None, None)
+        _xshape = _shape_of(x)
+        return _in_shape(self._apply(_M_LayerNorm_call, _lead_rows(x), None, None, None), _xshape)
 
     def backward(self, dy):
         """The fitted estimator's `backward`: the core runs it and returns its output.
@@ -29967,7 +29961,8 @@ class LayerNorm(_Estimator):
         -------
         array of shape [n,d]
         """
-        return self._apply(_M_LayerNorm_backward, dy, None, None, None)
+        _xshape = _shape_of(dy)
+        return _in_shape(self._apply(_M_LayerNorm_backward, _lead_rows(dy), None, None, None), _xshape)
 
     def to_device(self, a, *, session=_D_M_LayerNorm_to_device[0]):
         """The fitted estimator's `to_device`: the core runs it and returns its output.
@@ -42642,7 +42637,7 @@ class Program(_Estimator):
         parameters : list or None, default=None
             Differentiate the selected branch against output seeds in one native call.
         """
-        return _answer_form(self._admit(_M_Program_vjp_if, (condition, otherwise, parameters), _D_M_Program_vjp_if, _S_M_Program_vjp_if, ([*arrays, *(() if seeds is None else seeds)],)), 'dict_of', None)
+        return _keyed(_answer_form(self._admit(_M_Program_vjp_if, (condition, otherwise, parameters), _D_M_Program_vjp_if, _S_M_Program_vjp_if, ([*arrays, *(() if seeds is None else seeds)],)), 'dict_of', None), 'parameter_gradients', parameters)
 
     def vjp_while(self, *arrays, condition, max_iterations, parameters=_D_M_Program_vjp_while[2], seeds):
         """The fitted estimator's `vjp_while`: the core runs it and returns its output.
@@ -42657,7 +42652,7 @@ class Program(_Estimator):
         parameters : list or None, default=None
             Differentiate the executed loop iterations against final output seeds.
         """
-        return _answer_form(self._admit(_M_Program_vjp_while, (condition, max_iterations, parameters), _D_M_Program_vjp_while, _S_M_Program_vjp_while, ([*arrays, *(() if seeds is None else seeds)],)), 'dict_of', None)
+        return _keyed(_answer_form(self._admit(_M_Program_vjp_while, (condition, max_iterations, parameters), _D_M_Program_vjp_while, _S_M_Program_vjp_while, ([*arrays, *(() if seeds is None else seeds)],)), 'dict_of', None), 'parameter_gradients', parameters)
 
     def while_loop(self, *arrays, condition, max_iterations, optimize=_D_M_Program_while_loop[2], check_every=_D_M_Program_while_loop[3], iteration=_D_M_Program_while_loop[4]):
         """The fitted estimator's `while_loop`: the core runs it and returns its output.
@@ -43094,7 +43089,7 @@ class ImportedProgram(_Estimator):
         otherwise : estimator
         parameters : list or None, default=None
         """
-        return _answer_form(self._admit(_M_ImportedProgram_vjp_if, (condition, otherwise, parameters), _D_M_ImportedProgram_vjp_if, _S_M_ImportedProgram_vjp_if, ([*arrays, *(() if seeds is None else seeds)],)), 'dict_of', None)
+        return _keyed(_answer_form(self._admit(_M_ImportedProgram_vjp_if, (condition, otherwise, parameters), _D_M_ImportedProgram_vjp_if, _S_M_ImportedProgram_vjp_if, ([*arrays, *(() if seeds is None else seeds)],)), 'dict_of', None), 'parameter_gradients', parameters)
 
     def vjp_while(self, *arrays, condition, max_iterations, parameters=_D_M_ImportedProgram_vjp_while[2], seeds):
         """The fitted estimator's `vjp_while`: the core runs it and returns its output.
@@ -43106,7 +43101,7 @@ class ImportedProgram(_Estimator):
         max_iterations : int
         parameters : list or None, default=None
         """
-        return _answer_form(self._admit(_M_ImportedProgram_vjp_while, (condition, max_iterations, parameters), _D_M_ImportedProgram_vjp_while, _S_M_ImportedProgram_vjp_while, ([*arrays, *(() if seeds is None else seeds)],)), 'dict_of', None)
+        return _keyed(_answer_form(self._admit(_M_ImportedProgram_vjp_while, (condition, max_iterations, parameters), _D_M_ImportedProgram_vjp_while, _S_M_ImportedProgram_vjp_while, ([*arrays, *(() if seeds is None else seeds)],)), 'dict_of', None), 'parameter_gradients', parameters)
 
     def while_loop(self, *arrays, condition, max_iterations, optimize=_D_M_ImportedProgram_while_loop[2], check_every=_D_M_ImportedProgram_while_loop[3], iteration=_D_M_ImportedProgram_while_loop[4]):
         """The fitted estimator's `while_loop`: the core runs it and returns its output.

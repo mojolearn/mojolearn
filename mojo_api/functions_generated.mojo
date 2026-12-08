@@ -179,9 +179,10 @@ comptime FN_CHEM_MOLECULAR_DESCRIPTORS = "chem.molecular_descriptors"
 #: chem.molecular_descriptors's molecules may be given as its record's parts, each an array by its name: atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type.
 #: Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters in the order they open.
 comptime FN_CHEM_BUTINA_CLUSTERING = "chem.butina_clustering"
-#: chem.butina_clustering's members is Python's list of arrays: FunctionOutputs.split("members", FN_CHEM_BUTINA_CLUSTERING_MEMBERS_SPLIT_BY, FN_CHEM_BUTINA_CLUSTERING_MEMBERS_SPLIT_MINUS).
+#: chem.butina_clustering's members is Python's list of arrays: FunctionOutputs.split("members", FN_CHEM_BUTINA_CLUSTERING_MEMBERS_SPLIT_BY, FN_CHEM_BUTINA_CLUSTERING_MEMBERS_SPLIT_MINUS, FN_CHEM_BUTINA_CLUSTERING_MEMBERS_SPLIT_ENDS).
 comptime FN_CHEM_BUTINA_CLUSTERING_MEMBERS_SPLIT_BY = "offsets"
 comptime FN_CHEM_BUTINA_CLUSTERING_MEMBERS_SPLIT_MINUS = 0
+comptime FN_CHEM_BUTINA_CLUSTERING_MEMBERS_SPLIT_ENDS = 2
 #: MaxMin diversity picking: each pick the fingerprint farthest from those picked so far.
 comptime FN_CHEM_MAXMIN_PICK = "chem.maxmin_pick"
 #: Split conformal prediction intervals for regression (MAPIE's split method).
@@ -372,8 +373,10 @@ comptime FN_LINALG_EXPM_MULTIPLY = "linalg.expm_multiply"
 comptime FN_LINALG_FAST_MATMUL_FUSED = "linalg_fast.matmul_fused"
 #: Whether this library carries the fused-epilogue GEMM (matmul_fused).
 comptime FN_LINALG_FAST_HAS_FUSED = "linalg_fast.has_fused"
+#: linalg_fast.has_fused's available is Python's bool: FunctionOutputs.flag("available").
 #: Whether this library carries the Apple fast BF16 GEMM (linalg_fast.to_bf16, from_bf16, matmul_bf16).
 comptime FN_LINALG_FAST_HAS_BF16 = "linalg_fast.has_bf16"
+#: linalg_fast.has_bf16's available is Python's bool: FunctionOutputs.flag("available").
 #: Float32 to bfloat16 bits (round to nearest even) on the Apple fast GPU kernel; no identity claim (fast).
 comptime FN_LINALG_FAST_TO_BF16 = "linalg_fast.to_bf16"
 #: Bfloat16 bits to float32 on the Apple fast GPU kernel.
@@ -412,6 +415,7 @@ comptime FN_LOWBIT_MATERIALIZE = "lowbit.materialize"
 comptime FN_LOWBIT_FORMAT_OF = "lowbit.format_of"
 #: Whether a value is a packed weight: in C, bfloat16 bits (a BF16Weight) or int8 codes (an Int8Weight's).
 comptime FN_LOWBIT_IS_PACKED = "lowbit.is_packed"
+#: lowbit.is_packed's packed is Python's bool: FunctionOutputs.flag("packed").
 #: Pack one 2-D float32 tensor to fmt: 'float32' a copy, 'bfloat16' its bits (a BF16Weight), 'int8' codes and exponents (an Int8Weight).
 comptime FN_LOWBIT_PACK_ONE = "lowbit.pack_one"
 #: A packed tensor converted to float32 exactly (bfloat16 bits widened, int8 codes with their exponents dequantized); any other value comes back as it is.
@@ -666,28 +670,40 @@ comptime FN_MODEL_SELECTION_SPLIT_DESCRIPTOR = "model_selection.split_descriptor
 #: model_selection.split_descriptor's fold_sizes is Python's list of ints: FunctionOutputs.ints("fold_sizes").
 #: The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise.
 comptime FN_MODEL_SELECTION_DEFAULT_FOLDS = "model_selection.default_folds"
-#: model_selection.default_folds's train is Python's list of arrays: FunctionOutputs.split("train", FN_MODEL_SELECTION_DEFAULT_FOLDS_TRAIN_SPLIT_BY, FN_MODEL_SELECTION_DEFAULT_FOLDS_TRAIN_SPLIT_MINUS).
+#: model_selection.default_folds's train is Python's list of arrays: FunctionOutputs.split("train", FN_MODEL_SELECTION_DEFAULT_FOLDS_TRAIN_SPLIT_BY, FN_MODEL_SELECTION_DEFAULT_FOLDS_TRAIN_SPLIT_MINUS, FN_MODEL_SELECTION_DEFAULT_FOLDS_TRAIN_SPLIT_ENDS).
 comptime FN_MODEL_SELECTION_DEFAULT_FOLDS_TRAIN_SPLIT_BY = "train_ends"
 comptime FN_MODEL_SELECTION_DEFAULT_FOLDS_TRAIN_SPLIT_MINUS = 0
-#: model_selection.default_folds's test is Python's list of arrays: FunctionOutputs.split("test", FN_MODEL_SELECTION_DEFAULT_FOLDS_TEST_SPLIT_BY, FN_MODEL_SELECTION_DEFAULT_FOLDS_TEST_SPLIT_MINUS).
+comptime FN_MODEL_SELECTION_DEFAULT_FOLDS_TRAIN_SPLIT_ENDS = 1
+#: model_selection.default_folds's test is Python's list of arrays: FunctionOutputs.split("test", FN_MODEL_SELECTION_DEFAULT_FOLDS_TEST_SPLIT_BY, FN_MODEL_SELECTION_DEFAULT_FOLDS_TEST_SPLIT_MINUS, FN_MODEL_SELECTION_DEFAULT_FOLDS_TEST_SPLIT_ENDS).
 comptime FN_MODEL_SELECTION_DEFAULT_FOLDS_TEST_SPLIT_BY = "test_ends"
 comptime FN_MODEL_SELECTION_DEFAULT_FOLDS_TEST_SPLIT_MINUS = 0
+comptime FN_MODEL_SELECTION_DEFAULT_FOLDS_TEST_SPLIT_ENDS = 1
 #: Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is.
 comptime FN_MODEL_SELECTION_CHECK_CV = "model_selection.check_cv"
+#: model_selection.check_cv's cv is a state handle: FunctionOutputs.take_handle("cv", FN_MODEL_SELECTION_CHECK_CV_CV_HANDLE_FAMILY), unless FunctionOutputs.handle("cv") is the estimator you gave as FN_MODEL_SELECTION_CHECK_CV_CV_GIVEN_PARAM.
+comptime FN_MODEL_SELECTION_CHECK_CV_CV_HANDLE_FAMILY = 57
+comptime FN_MODEL_SELECTION_CHECK_CV_CV_GIVEN_PARAM = "cv"
 #: Split arrays into random train and test subsets: one ShuffleSplit draw, or StratifiedShuffleSplit with stratify; with shuffle=False the leading rows train.
 comptime FN_MODEL_SELECTION_TRAIN_TEST_SPLIT = "model_selection.train_test_split"
 #: The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).
 comptime FN_MODEL_SELECTION_GET_SCORER_NAMES = "model_selection.get_scorer_names"
 #: The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
 comptime FN_MODEL_SELECTION_GET_SCORER = "model_selection.get_scorer"
+#: model_selection.get_scorer's scorer is a state handle: FunctionOutputs.take_handle("scorer", FN_MODEL_SELECTION_GET_SCORER_SCORER_HANDLE_FAMILY), unless FunctionOutputs.handle("scorer") is the estimator you gave as FN_MODEL_SELECTION_GET_SCORER_SCORER_GIVEN_PARAM.
+comptime FN_MODEL_SELECTION_GET_SCORER_SCORER_HANDLE_FAMILY = 57
+comptime FN_MODEL_SELECTION_GET_SCORER_SCORER_GIVEN_PARAM = "scoring"
 #: Evaluate one or more scores by cross-validation, with fit and score times.
 comptime FN_MODEL_SELECTION_CROSS_VALIDATE = "model_selection.cross_validate"
-#: model_selection.cross_validate's indices_train is Python's list of arrays: FunctionOutputs.split("indices_train", FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TRAIN_SPLIT_BY, FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TRAIN_SPLIT_MINUS).
+#: model_selection.cross_validate's indices_train is Python's list of arrays: FunctionOutputs.split("indices_train", FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TRAIN_SPLIT_BY, FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TRAIN_SPLIT_MINUS, FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TRAIN_SPLIT_ENDS).
 comptime FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TRAIN_SPLIT_BY = "indices_train_ends"
 comptime FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TRAIN_SPLIT_MINUS = 0
-#: model_selection.cross_validate's indices_test is Python's list of arrays: FunctionOutputs.split("indices_test", FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TEST_SPLIT_BY, FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TEST_SPLIT_MINUS).
+comptime FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TRAIN_SPLIT_ENDS = 1
+#: model_selection.cross_validate's indices_test is Python's list of arrays: FunctionOutputs.split("indices_test", FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TEST_SPLIT_BY, FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TEST_SPLIT_MINUS, FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TEST_SPLIT_ENDS).
 comptime FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TEST_SPLIT_BY = "indices_test_ends"
 comptime FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TEST_SPLIT_MINUS = 0
+comptime FN_MODEL_SELECTION_CROSS_VALIDATE_INDICES_TEST_SPLIT_ENDS = 1
+#: model_selection.cross_validate's estimator holds new states (Python's fitted estimators): FunctionOutputs.take_state("estimator", FN_MODEL_SELECTION_CROSS_VALIDATE_ESTIMATOR_STATE_FAMILY, item).
+comptime FN_MODEL_SELECTION_CROSS_VALIDATE_ESTIMATOR_STATE_FAMILY = "estimator_family"
 #: Return each row's prediction from the fold that held it out.
 comptime FN_MODEL_SELECTION_CROSS_VAL_PREDICT = "model_selection.cross_val_predict"
 #: Training and test scores for each value of one parameter.
@@ -971,15 +987,18 @@ comptime FN_ACTIVITY_END = "activity_end"
 comptime FN_CHECK_VERDICT = "check_verdict"
 #: Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).
 comptime FN_WOE_BINNING = "woe_binning"
-#: woe_binning's splits is Python's list of arrays: FunctionOutputs.split("splits", FN_WOE_BINNING_SPLITS_SPLIT_BY, FN_WOE_BINNING_SPLITS_SPLIT_MINUS).
+#: woe_binning's splits is Python's list of arrays: FunctionOutputs.split("splits", FN_WOE_BINNING_SPLITS_SPLIT_BY, FN_WOE_BINNING_SPLITS_SPLIT_MINUS, FN_WOE_BINNING_SPLITS_SPLIT_ENDS).
 comptime FN_WOE_BINNING_SPLITS_SPLIT_BY = "n_splits"
 comptime FN_WOE_BINNING_SPLITS_SPLIT_MINUS = 0
-#: woe_binning's categories is Python's list of arrays: FunctionOutputs.split("categories", FN_WOE_BINNING_CATEGORIES_SPLIT_BY, FN_WOE_BINNING_CATEGORIES_SPLIT_MINUS).
+comptime FN_WOE_BINNING_SPLITS_SPLIT_ENDS = 0
+#: woe_binning's categories is Python's list of arrays: FunctionOutputs.split("categories", FN_WOE_BINNING_CATEGORIES_SPLIT_BY, FN_WOE_BINNING_CATEGORIES_SPLIT_MINUS, FN_WOE_BINNING_CATEGORIES_SPLIT_ENDS).
 comptime FN_WOE_BINNING_CATEGORIES_SPLIT_BY = "n_categories"
 comptime FN_WOE_BINNING_CATEGORIES_SPLIT_MINUS = 0
-#: woe_binning's category_bins is Python's list of arrays: FunctionOutputs.split("category_bins", FN_WOE_BINNING_CATEGORY_BINS_SPLIT_BY, FN_WOE_BINNING_CATEGORY_BINS_SPLIT_MINUS).
+comptime FN_WOE_BINNING_CATEGORIES_SPLIT_ENDS = 0
+#: woe_binning's category_bins is Python's list of arrays: FunctionOutputs.split("category_bins", FN_WOE_BINNING_CATEGORY_BINS_SPLIT_BY, FN_WOE_BINNING_CATEGORY_BINS_SPLIT_MINUS, FN_WOE_BINNING_CATEGORY_BINS_SPLIT_ENDS).
 comptime FN_WOE_BINNING_CATEGORY_BINS_SPLIT_BY = "n_categories"
 comptime FN_WOE_BINNING_CATEGORY_BINS_SPLIT_MINUS = 0
+comptime FN_WOE_BINNING_CATEGORY_BINS_SPLIT_ENDS = 0
 #: Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform).
 comptime FN_WOE_TRANSFORM = "woe_transform"
 #: The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv).
@@ -992,9 +1011,10 @@ comptime FN_SCORECARD_SCORE = "scorecard_score"
 comptime FN_POPULATION_STABILITY_INDEX = "population_stability_index"
 #: Characteristic stability index (CSI) of every column: the PSI of each feature.
 comptime FN_CHARACTERISTIC_STABILITY_INDEX = "characteristic_stability_index"
-#: characteristic_stability_index's edges is Python's list of arrays: FunctionOutputs.split("edges", FN_CHARACTERISTIC_STABILITY_INDEX_EDGES_SPLIT_BY, FN_CHARACTERISTIC_STABILITY_INDEX_EDGES_SPLIT_MINUS).
+#: characteristic_stability_index's edges is Python's list of arrays: FunctionOutputs.split("edges", FN_CHARACTERISTIC_STABILITY_INDEX_EDGES_SPLIT_BY, FN_CHARACTERISTIC_STABILITY_INDEX_EDGES_SPLIT_MINUS, FN_CHARACTERISTIC_STABILITY_INDEX_EDGES_SPLIT_ENDS).
 comptime FN_CHARACTERISTIC_STABILITY_INDEX_EDGES_SPLIT_BY = "n_bins"
 comptime FN_CHARACTERISTIC_STABILITY_INDEX_EDGES_SPLIT_MINUS = 1
+comptime FN_CHARACTERISTIC_STABILITY_INDEX_EDGES_SPLIT_ENDS = 0
 #: Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
 comptime FN_KS_2SAMP = "ks_2samp"
 #: The Kolmogorov-Smirnov statistic of a score between the events (the larger label) and the non-events.

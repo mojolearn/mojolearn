@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 406947179466728587LL;
+inline constexpr std::int64_t schema_hash = 18231724235160637LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -702,8 +702,7 @@ public:
     }
 
     /// last_state: After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params).
-    /// Python's named.
-    std::vector<double> last_state() { return items_attribute<double>("last_state"); }
+    std::vector<Matrix<double>> last_state() { return list_attribute("last_state"); }
 };
 
 /// A multivariate normal target: x ~ MultivariateNormal(loc, covariance_matrix) (a specification: pass it as a sampler's model).
@@ -6223,6 +6222,7 @@ public:
     /// A model of a state the core made for the caller (clone<RFE>(), mojolearn::load<RFE>), of this class.
     explicit RFE(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// `keywords` may hold fit keywords of the estimator given as estimator (Python's **fit_params): the core forwards them and refuses an unknown name in that estimator's words.
     /// fit(X, y, sample_weight): fits the model in place and returns it.
     /// Keywords (by name): feature_importances (bool, default False): A forest estimator's request to compute ``feature_importances_`` in the final fit..
     RFE &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
@@ -8180,18 +8180,21 @@ public:
     /// A model of a state the core made for the caller (clone<ARIMA>(), mojolearn::load<ARIMA>), of this class.
     explicit ARIMA(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
+    /// exog goes as the core's rows: (series x steps) x n_exog, the series as y holds them (one regressor: one column).
     /// fit(y, exog): fits the model in place and returns it.
     ARIMA &fit(const Input &y, const Value &exog = Value(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_EXOG | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, Input(), y, Input(), keywords, 0, {{"exog", &exog}});
         return *this;
     }
 
+    /// exog goes as the core's rows: (series x steps) x n_exog, the series as params_ holds them (one regressor: one column).
     /// forecast(steps, exog, steps, exog): answers, every output by name, in the outputs' order (Outputs: the RESULT's fields).
     /// Keywords (by name): steps (int, required): Forecast horizon, at least 1..
     Outputs forecast(const Value &exog = Value(), const Value &steps = Value(), const Value &exog_ = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_EXOG | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, Input(), Input(), Input(), keywords, {{"exog", &exog}, {"steps", &steps}, {"exog", &exog_}});
     }
 
+    /// exog goes as the core's rows: (series x steps) x n_exog, the series as params_ holds them (one regressor: one column).
     /// predict(start, end, exog, start, end, exog): answers, every output by name, in the outputs' order (Outputs: the RESULT's fields).
     /// Keywords (by name): start (int, default 0): First index to predict.; end (int or None, default None): Index to stop before; None means n_obs. Must be greater than start..
     Outputs predict(const Value &exog = Value(), const Value &start = Value(), const Value &end = Value(), const Value &exog_ = Value(), const Keywords &keywords = Keywords()) {
@@ -14321,8 +14324,8 @@ public:
     Matrix<T> offsets() { return attribute<T>("offsets"); }
 
     /// parameter_shapes: The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor).
-    /// Python's ragged.
-    std::vector<std::int64_t> parameter_shapes() { return items_attribute<std::int64_t>("parameter_shapes"); }
+    template <class T = std::int64_t>
+    Matrix<T> parameter_shapes() { return attribute<T>("parameter_shapes"); }
 
     /// _parameter_shape_ends: Where each tensor's dimensions end in parameter_shapes.
     template <class T = std::int64_t>
@@ -14422,8 +14425,8 @@ public:
     Matrix<T> offsets() { return attribute<T>("offsets"); }
 
     /// parameter_shapes: The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor).
-    /// Python's ragged.
-    std::vector<std::int64_t> parameter_shapes() { return items_attribute<std::int64_t>("parameter_shapes"); }
+    template <class T = std::int64_t>
+    Matrix<T> parameter_shapes() { return attribute<T>("parameter_shapes"); }
 
     /// _parameter_shape_ends: Where each tensor's dimensions end in parameter_shapes.
     template <class T = std::int64_t>
@@ -30017,8 +30020,8 @@ public:
     }
 
     /// last_shards_: One row per block of the last query: its first row, its end row and its device (Python: a list of dicts).
-    /// Python's records.
-    std::vector<double> last_shards_() { return items_attribute<double>("last_shards_"); }
+    template <class T = std::int64_t>
+    Matrix<T> last_shards_() { return attribute<T>("last_shards_"); }
 };
 
 /// Exact k-nearest-neighbor search, predictions and probabilities of a fitted brute-force k-NN estimator whose fitted rows are split across GPUs (each GPU holds only its blocks); every block's candidates are merged, so the answers are the estimator's own.
@@ -30090,8 +30093,8 @@ public:
     }
 
     /// last_shards_: One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device.
-    /// Python's records.
-    std::vector<double> last_shards_() { return items_attribute<double>("last_shards_"); }
+    template <class T = std::int64_t>
+    Matrix<T> last_shards_() { return attribute<T>("last_shards_"); }
 };
 
 /// Search a fitted IVF index split over the GPUs: DistributedIVFIndex.from_index(index, devices=(0, 1)) gives every GPU its contiguous part of the stored rows (so an index larger than one GPU fits) with the index's coarse quantizer and probes; every search merges the parts' candidates, so the answers are the index's own.
@@ -45121,8 +45124,8 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
     /// scores_: The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes).
-    /// Python's labels_dict.
-    std::vector<double> scores_() { return items_attribute<double>("scores_"); }
+    template <class T = float>
+    Matrix<T> scores_() { return attribute<T>("scores_"); }
 
     /// Cs_: The grid of C values searched.
     /// Python's list.

@@ -224,7 +224,7 @@ def computePropensityScore (X : NDArray) (treatment : NDArray) (pModel : Arg := 
 
 /-- Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds). Arrays: `propensity` (F64). Python's `causal.trim_propensity`; returns its output (several: `Value.fields` by name: keep, band). -/
 def trimPropensity (propensity : NDArray) (method : Arg := .unset) (bounds : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  (Runtime.shapeOutputs (#[] : Array (String × String × Int)) (#[("band", "tuple", #["float"], false)] : Array (String × String × Array String × Bool)) <$> Runtime.function 49 "causal.trim_propensity" (#[("propensity", (Option.some propensity))]) (Runtime.given #[("method", method), ("bounds", bounds), ("device", device)] kwargs))
+  (Runtime.shapeOutputs (#[] : Array (String × String × Int × Nat)) (#[("band", "tuple", #["float"], false)] : Array (String × String × Array String × Bool)) <$> Runtime.function 49 "causal.trim_propensity" (#[("propensity", (Option.some propensity))]) (Runtime.given #[("method", method), ("bounds", bounds), ("device", device)] kwargs))
 
 /-- Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult). Arrays: `X` (F32, optional), `treatment` (F64), `propensity` (F64). Python's `causal.overlap_diagnostics`; returns its output (several: `Value.fields` by name: propensity_min, propensity_max, propensity_mean, common_support, n_outside_support, effective_sample_size, smd_unweighted, smd_weighted). -/
 def overlapDiagnostics (X : Option NDArray := Option.none) (treatment : NDArray) (propensity : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -264,7 +264,7 @@ def computePropensityScore (X : NDArray) (treatment : NDArray) (pModel : Arg := 
 
 /-- Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds). Arrays: `propensity` (F64). Python's `trim_propensity`; returns its output (several: `Value.fields` by name: keep, band). -/
 def trimPropensity (propensity : NDArray) (method : Arg := .unset) (bounds : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  (Runtime.shapeOutputs (#[] : Array (String × String × Int)) (#[("band", "tuple", #["float"], false)] : Array (String × String × Array String × Bool)) <$> Runtime.function 58 "trim_propensity" (#[("propensity", (Option.some propensity))]) (Runtime.given #[("method", method), ("bounds", bounds), ("device", device)] kwargs))
+  (Runtime.shapeOutputs (#[] : Array (String × String × Int × Nat)) (#[("band", "tuple", #["float"], false)] : Array (String × String × Array String × Bool)) <$> Runtime.function 58 "trim_propensity" (#[("propensity", (Option.some propensity))]) (Runtime.given #[("method", method), ("bounds", bounds), ("device", device)] kwargs))
 
 /-- Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult). Arrays: `X` (F32, optional), `treatment` (F64), `propensity` (F64). Python's `overlap_diagnostics`; returns its output (several: `Value.fields` by name: propensity_min, propensity_max, propensity_mean, common_support, n_outside_support, effective_sample_size, smd_unweighted, smd_weighted). -/
 def overlapDiagnostics (X : Option NDArray := Option.none) (treatment : NDArray) (propensity : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -324,7 +324,7 @@ def molecularDescriptors (molecules : Option NDArray := Option.none) (names : Op
 
 /-- Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters in the order they open. Arrays: `fingerprints` (labels/U8). Python's `chem.butina_clustering`; returns its output (several: `Value.fields` by name: members, offsets). -/
 def butinaClustering (fingerprints : NDArray) (distThresh : Arg) (reordering : Arg := .unset) (metric : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  (Runtime.shapeOutputs (#[("members", "offsets", 0)] : Array (String × String × Int)) (#[] : Array (String × String × Array String × Bool)) <$> Runtime.function 72 "chem.butina_clustering" (#[("fingerprints", (Option.some fingerprints))]) (Runtime.given #[("dist_thresh", distThresh), ("reordering", reordering), ("metric", metric), ("device", device)] kwargs))
+  (Runtime.shapeOutputs (#[("members", "offsets", 0, 2)] : Array (String × String × Int × Nat)) (#[] : Array (String × String × Array String × Bool)) <$> Runtime.function 72 "chem.butina_clustering" (#[("fingerprints", (Option.some fingerprints))]) (Runtime.given #[("dist_thresh", distThresh), ("reordering", reordering), ("metric", metric), ("device", device)] kwargs))
 
 /-- MaxMin diversity picking: each pick the fingerprint farthest from those picked so far. Arrays: `fingerprints` (labels/U8). Python's `chem.maxmin_pick`; returns its output. -/
 def maxminPick (fingerprints : NDArray) (pickSize : Arg) (firstPicks : Arg := .unset) (seed : Arg := .unset) (metric : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=

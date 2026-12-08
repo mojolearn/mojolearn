@@ -50,7 +50,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 541
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 406947179466728587
+comptime FUNCTION_SCHEMA_HASH = 18231724235160637
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -25963,8 +25963,6 @@ def _params_66() -> SchemaEstimator:
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p0.est_prefit = True
-    p0.est_fitted = 1
     e.params.append(p0^)
     # method
     var p1 = SchemaParam("method", SCHEMA_IGNORED)
@@ -26095,8 +26093,6 @@ def _params_67() -> SchemaEstimator:
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p0.est_prefit = True
-    p0.est_fitted = 1
     e.params.append(p0^)
     # data
     var p1 = SchemaParam("data", SCHEMA_IGNORED)
@@ -63312,6 +63308,7 @@ def _params_403() -> SchemaEstimator:
     p3.index = 4
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p3.text_read = 2
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p3_f0.word_index.append(33)
     p3_f0.word_what.append(4)
@@ -63439,6 +63436,7 @@ def _params_404() -> SchemaEstimator:
     p0.required = True
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p0.text_read = 2
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p0_f0.word_index.append(33)
     p0_f0.word_what.append(4)
@@ -63496,6 +63494,7 @@ def _params_404() -> SchemaEstimator:
     p3.index = 5
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p3.text_read = 2
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p3_f0.word_index.append(34)
     p3_f0.word_what.append(4)
@@ -63657,6 +63656,7 @@ def _params_405() -> SchemaEstimator:
     p3.index = 4
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p3.text_read = 2
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p3_f0.word_index.append(33)
     p3_f0.word_what.append(4)
@@ -63929,6 +63929,7 @@ def _params_407() -> SchemaEstimator:
     p0.index = 4
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p0.text_read = 2
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p0_f0.word_index.append(33)
     p0_f0.word_what.append(4)
@@ -64029,6 +64030,7 @@ def _params_408() -> SchemaEstimator:
     p2.index = 4
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
+    p2.text_read = 2
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p2_f0.word_index.append(33)
     p2_f0.word_what.append(4)

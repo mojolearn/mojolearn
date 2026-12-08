@@ -74,7 +74,7 @@ typedef struct {             /* C29: one fixture (row-major float32 X, float32 y
     int64_t classes;
 } mojolearn_conformance_fixture;
 
-#define MOJOLEARN_CONFORMANCE_HASH 406947179466728587LL
+#define MOJOLEARN_CONFORMANCE_HASH 18231724235160637LL
 #define MOJOLEARN_CONFORMANCE_ROWS 12
 #define MOJOLEARN_CONFORMANCE_COLS 3
 #define MOJOLEARN_CONFORMANCE_CLASSES 2
@@ -385,78 +385,6 @@ static const double MOJOLEARN_FK201_NUMBERS[] = {0.0};
 static const int64_t MOJOLEARN_FK201_INTEGERS[] = {25LL};
 static const char *const MOJOLEARN_FK201_TEXTS[] = {0};
 static const double *const MOJOLEARN_FK201_TUPLES[] = {MOJOLEARN_FK201_T0};
-static const char *const MOJOLEARN_CC215_KEYS[] = {"in_channels", "out_channels", "kernel_size", "padding"};
-static const int64_t MOJOLEARN_CC215_KINDS[] = {0, 0, 0, 0};
-static const double MOJOLEARN_CC215_NUMBERS[] = {2.0, 3.0, 3.0, 1.0};
-static const int64_t MOJOLEARN_CC215_INTEGERS[] = {2LL, 3LL, 3LL, 1LL};
-static const char *const MOJOLEARN_CC215_TEXTS[] = {0, 0, 0, 0};
-static const double *const MOJOLEARN_CC215_TUPLES[] = {0, 0, 0, 0};
-static const char *const MOJOLEARN_CC216_KEYS[] = {"in_channels", "out_channels", "kernel_size", "padding"};
-static const int64_t MOJOLEARN_CC216_KINDS[] = {0, 0, 0, 3};
-static const double MOJOLEARN_CC216_NUMBERS[] = {2.0, 3.0, 3.0, 0.0};
-static const int64_t MOJOLEARN_CC216_INTEGERS[] = {2LL, 3LL, 3LL, 0};
-static const char *const MOJOLEARN_CC216_TEXTS[] = {0, 0, 0, "same"};
-static const double *const MOJOLEARN_CC216_TUPLES[] = {0, 0, 0, 0};
-static const char *const MOJOLEARN_CC217_KEYS[] = {"kernel_size"};
-static const int64_t MOJOLEARN_CC217_KINDS[] = {0};
-static const double MOJOLEARN_CC217_NUMBERS[] = {2.0};
-static const int64_t MOJOLEARN_CC217_INTEGERS[] = {2LL};
-static const char *const MOJOLEARN_CC217_TEXTS[] = {0};
-static const double *const MOJOLEARN_CC217_TUPLES[] = {0};
-static const char *const MOJOLEARN_CC218_KEYS[] = {"kernel_size"};
-static const int64_t MOJOLEARN_CC218_KINDS[] = {0};
-static const double MOJOLEARN_CC218_NUMBERS[] = {2.0};
-static const int64_t MOJOLEARN_CC218_INTEGERS[] = {2LL};
-static const char *const MOJOLEARN_CC218_TEXTS[] = {0};
-static const double *const MOJOLEARN_CC218_TUPLES[] = {0};
-static const char *const MOJOLEARN_CC219_KEYS[] = {"kernel_size"};
-static const int64_t MOJOLEARN_CC219_KINDS[] = {0};
-static const double MOJOLEARN_CC219_NUMBERS[] = {2.0};
-static const int64_t MOJOLEARN_CC219_INTEGERS[] = {2LL};
-static const char *const MOJOLEARN_CC219_TEXTS[] = {0};
-static const double *const MOJOLEARN_CC219_TUPLES[] = {0};
-static const char *const MOJOLEARN_CC220_KEYS[] = {"kernel_size"};
-static const int64_t MOJOLEARN_CC220_KINDS[] = {0};
-static const double MOJOLEARN_CC220_NUMBERS[] = {2.0};
-static const int64_t MOJOLEARN_CC220_INTEGERS[] = {2LL};
-static const char *const MOJOLEARN_CC220_TEXTS[] = {0};
-static const double *const MOJOLEARN_CC220_TUPLES[] = {0};
-static const char *const MOJOLEARN_CC221_KEYS[] = {"num_features"};
-static const int64_t MOJOLEARN_CC221_KINDS[] = {0};
-static const double MOJOLEARN_CC221_NUMBERS[] = {3.0};
-static const int64_t MOJOLEARN_CC221_INTEGERS[] = {3LL};
-static const char *const MOJOLEARN_CC221_TEXTS[] = {0};
-static const double *const MOJOLEARN_CC221_TUPLES[] = {0};
-static const char *const MOJOLEARN_CC222_KEYS[] = {"num_features"};
-static const int64_t MOJOLEARN_CC222_KINDS[] = {0};
-static const double MOJOLEARN_CC222_NUMBERS[] = {3.0};
-static const int64_t MOJOLEARN_CC222_INTEGERS[] = {3LL};
-static const char *const MOJOLEARN_CC222_TEXTS[] = {0};
-static const double *const MOJOLEARN_CC222_TUPLES[] = {0};
-static const char *const MOJOLEARN_CC223_KEYS[] = {"p", "random_state"};
-static const int64_t MOJOLEARN_CC223_KINDS[] = {1, 0};
-static const double MOJOLEARN_CC223_NUMBERS[] = {0.25, 1.0};
-static const int64_t MOJOLEARN_CC223_INTEGERS[] = {0, 1LL};
-static const char *const MOJOLEARN_CC223_TEXTS[] = {0, 0};
-static const double *const MOJOLEARN_CC223_TUPLES[] = {0, 0};
-static const char *const MOJOLEARN_CC224_KEYS[] = {"output_size"};
-static const int64_t MOJOLEARN_CC224_KINDS[] = {0};
-static const double MOJOLEARN_CC224_NUMBERS[] = {2.0};
-static const int64_t MOJOLEARN_CC224_INTEGERS[] = {2LL};
-static const char *const MOJOLEARN_CC224_TEXTS[] = {0};
-static const double *const MOJOLEARN_CC224_TUPLES[] = {0};
-static const char *const MOJOLEARN_CC225_KEYS[] = {"output_size"};
-static const int64_t MOJOLEARN_CC225_KINDS[] = {0};
-static const double MOJOLEARN_CC225_NUMBERS[] = {2.0};
-static const int64_t MOJOLEARN_CC225_INTEGERS[] = {2LL};
-static const char *const MOJOLEARN_CC225_TEXTS[] = {0};
-static const double *const MOJOLEARN_CC225_TUPLES[] = {0};
-static const char *const MOJOLEARN_CC226_KEYS[] = {"inplanes", "planes"};
-static const int64_t MOJOLEARN_CC226_KINDS[] = {0, 0};
-static const double MOJOLEARN_CC226_NUMBERS[] = {2.0, 2.0};
-static const int64_t MOJOLEARN_CC226_INTEGERS[] = {2LL, 2LL};
-static const char *const MOJOLEARN_CC226_TEXTS[] = {0, 0};
-static const double *const MOJOLEARN_CC226_TUPLES[] = {0, 0};
 static const char *const MOJOLEARN_CC260_KEYS[] = {"n_hidden", "n_latent", "max_epochs", "batch_size", "random_state"};
 static const int64_t MOJOLEARN_CC260_KINDS[] = {0, 0, 0, 0, 0};
 static const double MOJOLEARN_CC260_NUMBERS[] = {8.0, 2.0, 2.0, 6.0, 0.0};
@@ -753,7 +681,7 @@ static const mojolearn_conformance_case MOJOLEARN_CONFORMANCE[] = {
     {"ParallelCausalLM", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"ParallelCausalLM.load", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"CausalLMState", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"GenerationStream", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "spec", 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {"GenerationStream", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"Checkpoint", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"Checkpoint.open", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"SafetensorsFile", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
@@ -763,8 +691,8 @@ static const mojolearn_conformance_case MOJOLEARN_CONFORMANCE[] = {
     {"HFConfig.from_json", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"ModelPlan", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "spec", 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"TensorInfo", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"BpeTokenizer", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "spec", 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"GPT2Tokenizer", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "spec", 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {"BpeTokenizer", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {"GPT2Tokenizer", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"BpeTokenizer.from_ranks_file", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"BpeTokenizer.from_files", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"BpeTokenizer.from_token_bytes", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
@@ -813,18 +741,18 @@ static const mojolearn_conformance_case MOJOLEARN_CONFORMANCE[] = {
     {"Mamba2State", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"Mamba3State", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"TransformerState", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"Conv2d", "device", 2, 1.0, 1, 0, 0, "ValueError: device must be 'gpu', 'cpu' or None, got True", "TypeError: Conv2d.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, "device", 0, "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device", "numeric_mode", 5, "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None", 0, 0, 0, 4, MOJOLEARN_CC215_KEYS, MOJOLEARN_CC215_KINDS, MOJOLEARN_CC215_NUMBERS, MOJOLEARN_CC215_INTEGERS, MOJOLEARN_CC215_TEXTS, MOJOLEARN_CC215_TUPLES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"Conv1d", "device", 2, 1.0, 1, 0, 0, "ValueError: device must be 'gpu', 'cpu' or None, got True", "TypeError: Conv1d.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, "device", 0, "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device", "numeric_mode", 5, "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None", 0, 0, 0, 4, MOJOLEARN_CC216_KEYS, MOJOLEARN_CC216_KINDS, MOJOLEARN_CC216_NUMBERS, MOJOLEARN_CC216_INTEGERS, MOJOLEARN_CC216_TEXTS, MOJOLEARN_CC216_TUPLES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"MaxPool2d", "device", 2, 1.0, 1, 0, 0, "ValueError: device must be 'gpu', 'cpu' or None, got True", "TypeError: MaxPool2d.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, "device", 0, "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device", "numeric_mode", 5, "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None", 0, 0, 0, 1, MOJOLEARN_CC217_KEYS, MOJOLEARN_CC217_KINDS, MOJOLEARN_CC217_NUMBERS, MOJOLEARN_CC217_INTEGERS, MOJOLEARN_CC217_TEXTS, MOJOLEARN_CC217_TUPLES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"AvgPool2d", "device", 2, 1.0, 1, 0, 0, "ValueError: device must be 'gpu', 'cpu' or None, got True", "TypeError: AvgPool2d.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, "device", 0, "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device", "numeric_mode", 5, "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None", 0, 0, 0, 1, MOJOLEARN_CC218_KEYS, MOJOLEARN_CC218_KINDS, MOJOLEARN_CC218_NUMBERS, MOJOLEARN_CC218_INTEGERS, MOJOLEARN_CC218_TEXTS, MOJOLEARN_CC218_TUPLES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"MaxPool1d", "device", 2, 1.0, 1, 0, 0, "ValueError: device must be 'gpu', 'cpu' or None, got True", "TypeError: MaxPool1d.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, "device", 0, "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device", "numeric_mode", 5, "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None", 0, 0, 0, 1, MOJOLEARN_CC219_KEYS, MOJOLEARN_CC219_KINDS, MOJOLEARN_CC219_NUMBERS, MOJOLEARN_CC219_INTEGERS, MOJOLEARN_CC219_TEXTS, MOJOLEARN_CC219_TUPLES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"AvgPool1d", "device", 2, 1.0, 1, 0, 0, "ValueError: device must be 'gpu', 'cpu' or None, got True", "TypeError: AvgPool1d.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, "device", 0, "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device", "numeric_mode", 5, "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None", 0, 0, 0, 1, MOJOLEARN_CC220_KEYS, MOJOLEARN_CC220_KINDS, MOJOLEARN_CC220_NUMBERS, MOJOLEARN_CC220_INTEGERS, MOJOLEARN_CC220_TEXTS, MOJOLEARN_CC220_TUPLES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"BatchNorm2d", "device", 2, 1.0, 1, 0, 0, "ValueError: device must be 'gpu', 'cpu' or None, got True", "TypeError: BatchNorm2d.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, "device", 0, "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device", "numeric_mode", 5, "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None", 0, 0, 0, 1, MOJOLEARN_CC221_KEYS, MOJOLEARN_CC221_KINDS, MOJOLEARN_CC221_NUMBERS, MOJOLEARN_CC221_INTEGERS, MOJOLEARN_CC221_TEXTS, MOJOLEARN_CC221_TUPLES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"BatchNorm1d", "device", 2, 1.0, 1, 0, 0, "ValueError: device must be 'gpu', 'cpu' or None, got True", "TypeError: BatchNorm1d.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, "device", 0, "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device", "numeric_mode", 5, "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None", 0, 0, 0, 1, MOJOLEARN_CC222_KEYS, MOJOLEARN_CC222_KINDS, MOJOLEARN_CC222_NUMBERS, MOJOLEARN_CC222_INTEGERS, MOJOLEARN_CC222_TEXTS, MOJOLEARN_CC222_TUPLES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"Dropout2d", "device", 2, 1.0, 1, 0, 0, "ValueError: device must be 'gpu', 'cpu' or None, got True", "TypeError: Dropout2d.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, "device", 0, "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device", "numeric_mode", 5, "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None", 0, 0, 0, 2, MOJOLEARN_CC223_KEYS, MOJOLEARN_CC223_KINDS, MOJOLEARN_CC223_NUMBERS, MOJOLEARN_CC223_INTEGERS, MOJOLEARN_CC223_TEXTS, MOJOLEARN_CC223_TUPLES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"AdaptiveAvgPool2d", "device", 2, 1.0, 1, 0, 0, "ValueError: device must be 'gpu', 'cpu' or None, got True", "TypeError: AdaptiveAvgPool2d.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, "device", 0, "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device", "numeric_mode", 5, "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None", 0, 0, 0, 1, MOJOLEARN_CC224_KEYS, MOJOLEARN_CC224_KINDS, MOJOLEARN_CC224_NUMBERS, MOJOLEARN_CC224_INTEGERS, MOJOLEARN_CC224_TEXTS, MOJOLEARN_CC224_TUPLES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"AdaptiveMaxPool2d", "device", 2, 1.0, 1, 0, 0, "ValueError: device must be 'gpu', 'cpu' or None, got True", "TypeError: AdaptiveMaxPool2d.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, "device", 0, "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device", "numeric_mode", 5, "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None", 0, 0, 0, 1, MOJOLEARN_CC225_KEYS, MOJOLEARN_CC225_KINDS, MOJOLEARN_CC225_NUMBERS, MOJOLEARN_CC225_INTEGERS, MOJOLEARN_CC225_TEXTS, MOJOLEARN_CC225_TUPLES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"BasicBlock", "device", 2, 1.0, 1, 0, 0, "ValueError: device must be 'gpu', 'cpu' or None, got True", "TypeError: BasicBlock.fit() got an unexpected keyword argument 'bogus'", 0, 0, 1, "device", 0, "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device", "numeric_mode", 5, "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None", 0, 0, 0, 2, MOJOLEARN_CC226_KEYS, MOJOLEARN_CC226_KINDS, MOJOLEARN_CC226_NUMBERS, MOJOLEARN_CC226_INTEGERS, MOJOLEARN_CC226_TEXTS, MOJOLEARN_CC226_TUPLES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {"Conv2d", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {"Conv1d", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {"MaxPool2d", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {"AvgPool2d", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {"MaxPool1d", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {"AvgPool1d", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {"BatchNorm2d", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {"BatchNorm1d", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {"Dropout2d", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {"AdaptiveAvgPool2d", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {"AdaptiveMaxPool2d", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {"BasicBlock", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"Generator", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"GCNConv", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"SAGEConv", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
@@ -866,11 +794,11 @@ static const mojolearn_conformance_case MOJOLEARN_CONFORMANCE[] = {
     {"UNet", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"LanguageModel", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"Session", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "spec", 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"Program", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "spec", 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"ImportedProgram", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "spec", 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"GraphIR", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "spec", 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"DistributedProgram", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "spec", 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {"PartitionedProgram", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "spec", 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {"Program", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {"ImportedProgram", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {"GraphIR", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {"DistributedProgram", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {"PartitionedProgram", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"BatchSource", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"UserObjective", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"ParallelForestPredictor", 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "own_smoke", 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},

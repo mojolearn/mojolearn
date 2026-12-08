@@ -867,7 +867,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 406947179466728587;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 18231724235160637;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -6634,6 +6634,12 @@ extern "C" {
     pub fn mojolearn_estimator_attribute_shape(estimator: *const c_char, state: i64, attribute: *const c_char, rank: *mut i64, extents: *mut i64) -> i64;
     /// `mojolearn_estimator_attribute_shape_n` of the header.
     pub fn mojolearn_estimator_attribute_shape_n(estimator: *const c_char, state: i64, attribute: *const c_char, rank: *mut i64, extents: *mut i64, capacity: i64) -> i64;
+    /// ABI 15 (lane wiring-core): THE INDEX BASE of a state's position outputs, 0 (the core's, the default) or 1 (a 1-based
+    /// language: Julia, R). The library adds it where it writes an attribute, a method output, a RESULT field or a
+    /// get_param value the schema marks "positions" (the core's "none" word -1 becomes 0). Values a caller GIVES 1-based
+    /// carry MOJOLEARN_VALUE_BASE1 (the library takes 1 off once). A function call takes its base as the reserved named
+    /// INT "__index_base__". No adapter adds or subtracts 1.
+    pub fn mojolearn_estimator_index_base(state: i64, base: i64) -> i64;
     /// `mojolearn_estimator_result` of the header.
     pub fn mojolearn_estimator_result(state: i64, name: *const c_char, result: *mut i64) -> i64;
     /// ABI 14 (lane core-state, row 19): a META state, or one holding a param grid or explicit folds, is cloned too, through

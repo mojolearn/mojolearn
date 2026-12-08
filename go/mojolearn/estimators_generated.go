@@ -522,7 +522,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 406947179466728587
+const schemaHash int64 = 18231724235160637
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -1398,9 +1398,9 @@ func MCMCSummaryVarNames(v Value) CallOption {
 	return Keyword("var_names", v)
 }
 
-// LastState returns the fitted attribute last_state: After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params). Python's named of float64.
-func (e *MCMC) LastState() ([]float64, error) {
-	return attributeItems[float64](e.base(), "last_state")
+// LastState returns the fitted attribute last_state: After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params).
+func (e *MCMC) LastState() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "last_state")
 }
 
 var mCMCInfo = &estimatorInfo{name: "MCMC", fit: mCMCFitMethod, methods: []*methodInfo{mCMCFitMethod, mCMCGetSamplesMethod, mCMCGetExtraFieldsMethod, mCMCSummaryMethod}, attributes: []string{"last_state"}}
@@ -10830,7 +10830,7 @@ func RFEDeviceNone() Option {
 
 var rFEFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: RFEFitFeatureImportances.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: RFEFitFeatureImportances. Keyword(name, v) passes a fit keyword of the estimator given as estimator (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.
 func (e *RFE) Fit(x, y Array, opts ...CallOption) error {
 	_, err := e.base().fit(rFEFitMethod, x, y, opts)
 	return err
@@ -14432,7 +14432,7 @@ func ARIMADeviceNone() Option {
 
 var aRIMAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
 
-// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: ARIMAFitExog.
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: ARIMAFitExog. exog goes as the core's rows: (series x steps) x n_exog, the series as y holds them (one regressor: one column).
 func (e *ARIMA) Fit(y Array, opts ...CallOption) error {
 	_, err := e.base().fit(aRIMAFitMethod, nil, y, opts)
 	return err
@@ -14445,7 +14445,7 @@ func ARIMAFitExog(m *Matrix[float64]) CallOption {
 
 var aRIMAForecastMethod = &methodInfo{name: "forecast", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: true}
 
-// Forecast returns the Python method forecast: its outputs by name (forecast), each read once from the core's RESULT. Its keyword options: ARIMAForecastSteps, ARIMAForecastExog.
+// Forecast returns the Python method forecast: its outputs by name (forecast), each read once from the core's RESULT. Its keyword options: ARIMAForecastSteps, ARIMAForecastExog. exog goes as the core's rows: (series x steps) x n_exog, the series as params_ holds them (one regressor: one column).
 func (e *ARIMA) Forecast(opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(aRIMAForecastMethod, nil, nil, opts)
 }
@@ -14462,7 +14462,7 @@ func ARIMAForecastExog(m *Matrix[float64]) CallOption {
 
 var aRIMAPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: true, result: true}
 
-// Predict returns the Python method predict: its outputs by name (predict), each read once from the core's RESULT. Its keyword options: ARIMAPredictStart, ARIMAPredictEnd, ARIMAPredictExog.
+// Predict returns the Python method predict: its outputs by name (predict), each read once from the core's RESULT. Its keyword options: ARIMAPredictStart, ARIMAPredictEnd, ARIMAPredictExog. exog goes as the core's rows: (series x steps) x n_exog, the series as params_ holds them (one regressor: one column).
 func (e *ARIMA) Predict(opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(aRIMAPredictMethod, nil, nil, opts)
 }
@@ -25853,9 +25853,9 @@ func (e *ByteLanguageModelConfig) Offsets() ([]int64, error) {
 	return attributeVector[int64](e.base(), "offsets")
 }
 
-// ParameterShapes returns the fitted attribute parameter_shapes: The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor). Python's ragged of int64.
+// ParameterShapes returns the fitted attribute parameter_shapes: The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor).
 func (e *ByteLanguageModelConfig) ParameterShapes() ([]int64, error) {
-	return attributeItems[int64](e.base(), "parameter_shapes")
+	return attributeVector[int64](e.base(), "parameter_shapes")
 }
 
 // ParameterShapeEnds returns the fitted attribute _parameter_shape_ends: Where each tensor's dimensions end in parameter_shapes.
@@ -25990,9 +25990,9 @@ func (e *LanguageModelConfig) Offsets() ([]int64, error) {
 	return attributeVector[int64](e.base(), "offsets")
 }
 
-// ParameterShapes returns the fitted attribute parameter_shapes: The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor). Python's ragged of int64.
+// ParameterShapes returns the fitted attribute parameter_shapes: The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor).
 func (e *LanguageModelConfig) ParameterShapes() ([]int64, error) {
-	return attributeItems[int64](e.base(), "parameter_shapes")
+	return attributeVector[int64](e.base(), "parameter_shapes")
 }
 
 // ParameterShapeEnds returns the fitted attribute _parameter_shape_ends: Where each tensor's dimensions end in parameter_shapes.
@@ -58802,9 +58802,9 @@ func ParallelQueriesQuerySortResults(v bool) CallOption {
 	return Keyword("sort_results", Bool(v))
 }
 
-// LastShards returns the fitted attribute last_shards_: One row per block of the last query: its first row, its end row and its device (Python: a list of dicts). Python's records of float64.
-func (e *ParallelQueries) LastShards() ([]float64, error) {
-	return attributeItems[float64](e.base(), "last_shards_")
+// LastShards returns the fitted attribute last_shards_: One row per block of the last query: its first row, its end row and its device (Python: a list of dicts).
+func (e *ParallelQueries) LastShards() (*Matrix[int64], error) {
+	return attributeAs[int64](e.base(), "last_shards_")
 }
 
 var parallelQueriesInfo = &estimatorInfo{name: "ParallelQueries", fit: nil, methods: []*methodInfo{parallelQueriesQueryMethod}, attributes: []string{"last_shards_"}}
@@ -58929,9 +58929,9 @@ func (e *ReferenceShardedNeighbors) PredictProba(x Array, opts ...CallOption) (*
 	return out.(*Matrix[float32]), nil
 }
 
-// LastShards returns the fitted attribute last_shards_: One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device. Python's records of float64.
-func (e *ReferenceShardedNeighbors) LastShards() ([]float64, error) {
-	return attributeItems[float64](e.base(), "last_shards_")
+// LastShards returns the fitted attribute last_shards_: One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device.
+func (e *ReferenceShardedNeighbors) LastShards() (*Matrix[int64], error) {
+	return attributeAs[int64](e.base(), "last_shards_")
 }
 
 var referenceShardedNeighborsInfo = &estimatorInfo{name: "ReferenceShardedNeighbors", fit: nil, methods: []*methodInfo{referenceShardedNeighborsKneighborsMethod, referenceShardedNeighborsPredictMethod, referenceShardedNeighborsPredictProbaMethod}, attributes: []string{"last_shards_"}}
@@ -85150,9 +85150,9 @@ func (e *LogisticRegressionCV) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// Scores returns the fitted attribute scores_: The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes). Python's labels_dict of float64.
-func (e *LogisticRegressionCV) Scores() ([]float64, error) {
-	return attributeItems[float64](e.base(), "scores_")
+// Scores returns the fitted attribute scores_: The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes).
+func (e *LogisticRegressionCV) Scores() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "scores_")
 }
 
 // Cs returns the fitted attribute Cs_: The grid of C values searched. Python's list of float64.

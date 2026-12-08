@@ -645,7 +645,7 @@ def slice (a : NDArray) (start len : Nat) : NDArray :=
 2, wiring-core's "split_ends": the step from the last end); 2 CSR offsets (a leading 0, then each end). -/
 def lengthsOf (marks : Nat) (minus : Int) (lens : Value) : Array Nat :=
   let raw := (items lens).map fun n => (natOf n).getD 0
-  if marks == 0 then raw.map fun n => ((n : Int) - minus).toNat
+  if marks == 0 then raw.map fun (n : Nat) => (Int.ofNat n - minus).toNat
   else
     let ends := if marks == 2 then raw.extract 1 raw.size else raw
     (ends.foldl (init := ((#[] : Array Nat), 0)) fun (acc, last) n => (acc.push (n - last), n)).1
@@ -738,7 +738,7 @@ def functionStates (states : Array (String × String)) (handles : Array (String 
       if cut.contains k then continue
       match states.find? (·.1 == k), handles.find? (·.1 == k) with
       | some (_, famName), _ =>
-        let fams := match fs.find? (·.1 == famName) with
+        let fams : Array Value := match fs.find? (·.1 == famName) with
           | some (_, f) => items f
           | Option.none => #[]
         let hs := items x

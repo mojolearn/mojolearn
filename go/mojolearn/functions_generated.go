@@ -2676,7 +2676,7 @@ func ChemMolecularDescriptorsDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnChemButinaClustering = &function{path: "chem.butina_clustering", forms: []outputForm{{name: "members", by: "offsets", minus: 0}}}
+var fnChemButinaClustering = &function{path: "chem.butina_clustering", forms: []outputForm{{name: "members", by: "offsets", minus: 0, ends: 2}}}
 
 // ChemButinaClustering is chem.butina_clustering: Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters in the order they open.
 // Its arrays: fingerprints (labels/U8).
@@ -6374,7 +6374,7 @@ func LinalgFastMatmulFusedDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnLinalgFastHasFused = &function{path: "linalg_fast.has_fused"}
+var fnLinalgFastHasFused = &function{path: "linalg_fast.has_fused", forms: []outputForm{{name: "available", boolean: true}}}
 
 // LinalgFastHasFused is linalg_fast.has_fused: Whether this library carries the fused-epilogue GEMM (matmul_fused).
 // It returns the function's outputs by name: available (scalar).
@@ -6382,7 +6382,7 @@ func LinalgFastHasFused(opts ...Option) (Outputs, error) {
 	return fnLinalgFastHasFused.call(nil, opts)
 }
 
-var fnLinalgFastHasBf16 = &function{path: "linalg_fast.has_bf16"}
+var fnLinalgFastHasBf16 = &function{path: "linalg_fast.has_bf16", forms: []outputForm{{name: "available", boolean: true}}}
 
 // LinalgFastHasBf16 is linalg_fast.has_bf16: Whether this library carries the Apple fast BF16 GEMM (linalg_fast.to_bf16, from_bf16, matmul_bf16).
 // It returns the function's outputs by name: available (scalar).
@@ -6823,7 +6823,7 @@ func LowbitFormatOf(weights []NamedArray, opts ...Option) (Outputs, error) {
 	return fnLowbitFormatOf.call(arrays_, opts)
 }
 
-var fnLowbitIsPacked = &function{path: "lowbit.is_packed"}
+var fnLowbitIsPacked = &function{path: "lowbit.is_packed", forms: []outputForm{{name: "packed", boolean: true}}}
 
 // LowbitIsPacked is lowbit.is_packed: Whether a value is a packed weight: in C, bfloat16 bits (a BF16Weight) or int8 codes (an Int8Weight's).
 // Its arrays: value (F32/F64/I32/I64/BF16/I8).
@@ -11906,7 +11906,7 @@ func ModelSelectionSplitDescriptorDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnModelSelectionDefaultFolds = &function{path: "model_selection.default_folds", forms: []outputForm{{name: "train", by: "train_ends", minus: 0}, {name: "test", by: "test_ends", minus: 0}}}
+var fnModelSelectionDefaultFolds = &function{path: "model_selection.default_folds", forms: []outputForm{{name: "train", by: "train_ends", minus: 0, ends: 1}, {name: "test", by: "test_ends", minus: 0, ends: 1}}}
 
 // ModelSelectionDefaultFolds is model_selection.default_folds: The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise.
 // Its arrays: y (labels).
@@ -11936,7 +11936,7 @@ func ModelSelectionDefaultFoldsDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnModelSelectionCheckCv = &function{path: "model_selection.check_cv"}
+var fnModelSelectionCheckCv = &function{path: "model_selection.check_cv", forms: []outputForm{{name: "cv", handle: true, handleFamily: 57, given: "cv"}}}
 
 // ModelSelectionCheckCv is model_selection.check_cv: Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is.
 // Its arrays: y (F32/F64/I32/I64/labels, nil: not given).
@@ -12032,7 +12032,7 @@ func ModelSelectionGetScorerNames(opts ...Option) (Outputs, error) {
 	return fnModelSelectionGetScorerNames.call(nil, opts)
 }
 
-var fnModelSelectionGetScorer = &function{path: "model_selection.get_scorer"}
+var fnModelSelectionGetScorer = &function{path: "model_selection.get_scorer", forms: []outputForm{{name: "scorer", handle: true, handleFamily: 57, given: "scoring"}}}
 
 // ModelSelectionGetScorer is model_selection.get_scorer: The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
 // Its options: ModelSelectionGetScorerScoring.
@@ -12046,7 +12046,7 @@ func ModelSelectionGetScorerScoring(v Value) Option {
 	return With("scoring", v)
 }
 
-var fnModelSelectionCrossValidate = &function{path: "model_selection.cross_validate", forms: []outputForm{{name: "indices_train", by: "indices_train_ends", minus: 0}, {name: "indices_test", by: "indices_test_ends", minus: 0}}}
+var fnModelSelectionCrossValidate = &function{path: "model_selection.cross_validate", forms: []outputForm{{name: "estimator", family: "estimator_family"}, {name: "indices_train", by: "indices_train_ends", minus: 0, ends: 1}, {name: "indices_test", by: "indices_test_ends", minus: 0, ends: 1}}}
 
 // ModelSelectionCrossValidate is model_selection.cross_validate: Evaluate one or more scores by cross-validation, with fit and score times.
 // Its arrays: x (F32); y (labels, nil: not given); groups (F32/F64/I32/I64, nil: not given).

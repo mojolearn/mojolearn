@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(406947179466728587LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(18231724235160637LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -2787,7 +2787,7 @@ struct butina_clustering_params {
 /// Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters in the order they open.
 /// Python: butina_clustering(fingerprints, dist_thresh, *, reordering=False, metric='tanimoto', device=None). Returns the outputs by name: members (array), offsets (data).
 inline Outputs butina_clustering(const Input &fingerprints, const butina_clustering_params &params = butina_clustering_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("chem.butina_clustering", {}, {}, {{"members", "", false, 0, "offsets", 0}});  // found once per process
+    static const detail::FunctionTable table("chem.butina_clustering", {}, {}, {{"members", "", false, 0, "offsets", 0, 2}});  // found once per process
     static const char *const names[] = {"fingerprints"};
     const Input arrays[] = {fingerprints};
     detail::Pack values = params.pack();
@@ -5690,7 +5690,7 @@ namespace linalg_fast {
 /// Whether this library carries the fused-epilogue GEMM (matmul_fused).
 /// Python: has_fused(). Returns the number available.
 inline double has_fused(const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("linalg_fast.has_fused");  // found once per process
+    static const detail::FunctionTable table("linalg_fast.has_fused", {}, {}, {{"available", "", false, 0, "", 0, 0, true, "", false, 0, ""}});  // found once per process
     detail::Pack values;
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
@@ -5704,7 +5704,7 @@ namespace linalg_fast {
 /// Whether this library carries the Apple fast BF16 GEMM (linalg_fast.to_bf16, from_bf16, matmul_bf16).
 /// Python: has_bf16(). Returns the number available.
 inline double has_bf16(const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("linalg_fast.has_bf16");  // found once per process
+    static const detail::FunctionTable table("linalg_fast.has_bf16", {}, {}, {{"available", "", false, 0, "", 0, 0, true, "", false, 0, ""}});  // found once per process
     detail::Pack values;
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
@@ -6254,7 +6254,7 @@ namespace lowbit {
 /// Whether a value is a packed weight: in C, bfloat16 bits (a BF16Weight) or int8 codes (an Int8Weight's).
 /// Python: is_packed(value). Returns the number packed.
 inline double is_packed(const Input &value, const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("lowbit.is_packed");  // found once per process
+    static const detail::FunctionTable table("lowbit.is_packed", {}, {}, {{"packed", "", false, 0, "", 0, 0, true, "", false, 0, ""}});  // found once per process
     static const char *const names[] = {"value"};
     const Input arrays[] = {value};
     detail::Pack values;
@@ -11154,7 +11154,7 @@ struct default_folds_params {
 /// The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise.
 /// Python: default_folds(y, n_splits=5, *, classifier=False, device=None). Returns the outputs by name: train (data), train_ends (data), test (data), test_ends (data).
 inline Outputs default_folds(const Input &y, const default_folds_params &params = default_folds_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.default_folds", {}, {}, {{"train", "", false, 0, "train_ends", 0}, {"test", "", false, 0, "test_ends", 0}});  // found once per process
+    static const detail::FunctionTable table("model_selection.default_folds", {}, {}, {{"train", "", false, 0, "train_ends", 0, 1}, {"test", "", false, 0, "test_ends", 0, 1}});  // found once per process
     static const char *const names[] = {"y"};
     const Input arrays[] = {y};
     detail::Pack values = params.pack();
@@ -11196,7 +11196,7 @@ struct check_cv_params {
 /// Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is.
 /// Python: check_cv(cv=5, y=None, *, classifier=False, shuffle=False, random_state=None, device=None). Returns the number cv.
 inline double check_cv(const Input &y = Input(), const check_cv_params &params = check_cv_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.check_cv");  // found once per process
+    static const detail::FunctionTable table("model_selection.check_cv", {}, {}, {{"cv", "", false, 0, "", 0, 0, false, "", true, 57, "cv"}});  // found once per process
     static const char *const names[] = {"y"};
     const Input arrays[] = {y};
     detail::Pack values = params.pack();
@@ -11293,7 +11293,7 @@ struct get_scorer_params {
 /// The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
 /// Python: get_scorer(scoring). Returns the number scorer.
 inline double get_scorer(const get_scorer_params &params = get_scorer_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.get_scorer");  // found once per process
+    static const detail::FunctionTable table("model_selection.get_scorer", {}, {}, {{"scorer", "", false, 0, "", 0, 0, false, "", true, 57, "scoring"}});  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
@@ -11345,7 +11345,7 @@ struct cross_validate_params {
 /// Evaluate one or more scores by cross-validation, with fit and score times.
 /// Python: cross_validate(estimator, X, y=None, *, groups=None, scoring=None, cv=None, n_jobs=None, return_train_score=False, return_estimator=False, return_indices=False, error_score=None, device=None). Returns the outputs by name: fit_time (data), score_time (data), test_score (data), train_score (data), estimator (data), estimator_family (data), indices_train (data), indices_train_ends (data), indices_test (data), indices_test_ends (data).
 inline Outputs cross_validate(const Input &X, const Input &y = Input(), const Input &groups = Input(), const cross_validate_params &params = cross_validate_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.cross_validate", {}, {}, {{"indices_train", "", false, 0, "indices_train_ends", 0}, {"indices_test", "", false, 0, "indices_test_ends", 0}});  // found once per process
+    static const detail::FunctionTable table("model_selection.cross_validate", {}, {}, {{"estimator", "", false, 0, "", 0, 0, false, "estimator_family", false, 0, ""}, {"indices_train", "", false, 0, "indices_train_ends", 0, 1}, {"indices_test", "", false, 0, "indices_test_ends", 0, 1}});  // found once per process
     static const char *const names[] = {"X", "y", "groups"};
     const Input arrays[] = {X, y, groups};
     detail::Pack values = params.pack();

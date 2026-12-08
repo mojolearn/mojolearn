@@ -13,18 +13,6 @@
 //   GEE: LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit
 //   MixedLM: LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit
 //   MixedGLM: LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit
-//   Conv2d: LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit
-//   Conv1d: LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit
-//   MaxPool2d: LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit
-//   AvgPool2d: LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit
-//   MaxPool1d: LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit
-//   AvgPool1d: LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit
-//   BatchNorm2d: LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit
-//   BatchNorm1d: LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit
-//   Dropout2d: LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit
-//   AdaptiveAvgPool2d: LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit
-//   AdaptiveMaxPool2d: LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit
-//   BasicBlock: LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit
 //   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   WaveletPacket: LEFT: its constructor takes the data and fits (construct_input): conformance_test.go makes, then fits
@@ -32,7 +20,7 @@
 
 package mojolearn
 
-const conformanceSchemaHash int64 = 406947179466728587
+const conformanceSchemaHash int64 = 18231724235160637
 
 var conformanceFixtures = []conformanceFixture{
 	{name: "shared", rows: 12, cols: 3, x: []float64{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}, y: []float64{0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0}, yCodes: []int32{0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1}},
@@ -133,7 +121,7 @@ var conformanceSkipped = []conformanceSkip{
 	{"ParallelCausalLM", "own_smoke"},
 	{"ParallelCausalLM.load", "own_smoke"},
 	{"CausalLMState", "own_smoke"},
-	{"GenerationStream", "spec"},
+	{"GenerationStream", "own_smoke"},
 	{"Checkpoint", "own_smoke"},
 	{"Checkpoint.open", "own_smoke"},
 	{"SafetensorsFile", "own_smoke"},
@@ -143,8 +131,8 @@ var conformanceSkipped = []conformanceSkip{
 	{"HFConfig.from_json", "own_smoke"},
 	{"ModelPlan", "spec"},
 	{"TensorInfo", "own_smoke"},
-	{"BpeTokenizer", "spec"},
-	{"GPT2Tokenizer", "spec"},
+	{"BpeTokenizer", "own_smoke"},
+	{"GPT2Tokenizer", "own_smoke"},
 	{"BpeTokenizer.from_ranks_file", "own_smoke"},
 	{"BpeTokenizer.from_files", "own_smoke"},
 	{"BpeTokenizer.from_token_bytes", "own_smoke"},
@@ -174,18 +162,18 @@ var conformanceSkipped = []conformanceSkip{
 	{"Mamba2State", "own_smoke"},
 	{"Mamba3State", "own_smoke"},
 	{"TransformerState", "own_smoke"},
-	{"Conv2d", "LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit"},
-	{"Conv1d", "LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit"},
-	{"MaxPool2d", "LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit"},
-	{"AvgPool2d", "LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit"},
-	{"MaxPool1d", "LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit"},
-	{"AvgPool1d", "LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit"},
-	{"BatchNorm2d", "LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit"},
-	{"BatchNorm1d", "LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit"},
-	{"Dropout2d", "LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit"},
-	{"AdaptiveAvgPool2d", "LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit"},
-	{"AdaptiveMaxPool2d", "LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit"},
-	{"BasicBlock", "LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit"},
+	{"Conv2d", "own_smoke"},
+	{"Conv1d", "own_smoke"},
+	{"MaxPool2d", "own_smoke"},
+	{"AvgPool2d", "own_smoke"},
+	{"MaxPool1d", "own_smoke"},
+	{"AvgPool1d", "own_smoke"},
+	{"BatchNorm2d", "own_smoke"},
+	{"BatchNorm1d", "own_smoke"},
+	{"Dropout2d", "own_smoke"},
+	{"AdaptiveAvgPool2d", "own_smoke"},
+	{"AdaptiveMaxPool2d", "own_smoke"},
+	{"BasicBlock", "own_smoke"},
 	{"Generator", "own_smoke"},
 	{"GCNConv", "own_smoke"},
 	{"SAGEConv", "own_smoke"},
@@ -226,11 +214,11 @@ var conformanceSkipped = []conformanceSkip{
 	{"UNet", "own_smoke"},
 	{"LanguageModel", "own_smoke"},
 	{"Session", "spec"},
-	{"Program", "spec"},
-	{"ImportedProgram", "spec"},
-	{"GraphIR", "spec"},
-	{"DistributedProgram", "spec"},
-	{"PartitionedProgram", "spec"},
+	{"Program", "own_smoke"},
+	{"ImportedProgram", "own_smoke"},
+	{"GraphIR", "own_smoke"},
+	{"DistributedProgram", "own_smoke"},
+	{"PartitionedProgram", "own_smoke"},
 	{"BatchSource", "own_smoke"},
 	{"UserObjective", "own_smoke"},
 	{"ParallelForestPredictor", "own_smoke"},

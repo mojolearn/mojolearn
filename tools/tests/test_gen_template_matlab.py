@@ -294,12 +294,12 @@ def test_round2_function_output_keys():
                      {"name": "members", "kind": "array", "split_by": "offsets", "split_ends": "offsets"},
                      {"name": "offsets", "kind": "array"}]}
     text = render(manifest([estimator()], functions=[f]))[PKG + "+model_selection/cross_validate.m"]
-    assert "'bool_outputs', {'packed'}" in text
-    assert "'state_names', {'estimator'}, 'state_families', {'estimator_family'}" in text
-    assert "'handle_names', {'splitter'}, 'handle_families', [37], 'handle_given', {'cv'}" in text
+    assert "'bool_outputs', {{'packed'}}" in text
+    assert "'state_names', {{'estimator'}}, 'state_families', {{'estimator_family'}}" in text
+    assert "'handle_names', {{'splitter'}}, 'handle_families', [37], 'handle_given', {{'cv'}}" in text
     assert "'split_by', 'indices_train_ends', 'split_minus', 0, 'split_ends', 1)" in text
     assert "'split_by', 'offsets', 'split_minus', 0, 'split_ends', 2)" in text
-    assert "'output_names', {'packed', 'estimator', 'splitter', 'indices_train', 'members'}" in text
+    assert "'output_names', {{'packed', 'estimator', 'splitter', 'indices_train', 'members'}}" in text
 
 
 def test_named_value_param_documented():

@@ -412,7 +412,7 @@ impl<'a> TrimPropensity<'a> {
     }
 }
 
-static F_TRIM_PROPENSITY: FunctionCell = FunctionCell::formed(c"trim_propensity", &[], &[], &[OutputForm { name: "band", items: &["float"], rows: false, width: 0, by: "", minus: 0 }]);
+static F_TRIM_PROPENSITY: FunctionCell = FunctionCell::formed(c"trim_propensity", &[], &[], &[OutputForm { name: "band", items: &["float"], rows: false, width: 0, by: "", minus: 0, ends: 0, ..OutputForm::BASE }]);
 
 /// Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
 ///
@@ -4449,7 +4449,7 @@ impl<'a> WoeBinning<'a> {
     }
 }
 
-static F_WOE_BINNING: FunctionCell = FunctionCell::formed(c"woe_binning", &[], &[], &[OutputForm { name: "splits", items: &[], rows: false, width: 0, by: "n_splits", minus: 0 }, OutputForm { name: "categories", items: &[], rows: false, width: 0, by: "n_categories", minus: 0 }, OutputForm { name: "category_bins", items: &[], rows: false, width: 0, by: "n_categories", minus: 0 }]);
+static F_WOE_BINNING: FunctionCell = FunctionCell::formed(c"woe_binning", &[], &[], &[OutputForm { name: "splits", items: &[], rows: false, width: 0, by: "n_splits", minus: 0, ends: 0, ..OutputForm::BASE }, OutputForm { name: "categories", items: &[], rows: false, width: 0, by: "n_categories", minus: 0, ends: 0, ..OutputForm::BASE }, OutputForm { name: "category_bins", items: &[], rows: false, width: 0, by: "n_categories", minus: 0, ends: 0, ..OutputForm::BASE }]);
 
 /// Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform).
 ///
@@ -4811,7 +4811,7 @@ impl<'a> CharacteristicStabilityIndex<'a> {
     }
 }
 
-static F_CHARACTERISTIC_STABILITY_INDEX: FunctionCell = FunctionCell::formed(c"characteristic_stability_index", &[], &[], &[OutputForm { name: "edges", items: &[], rows: false, width: 0, by: "n_bins", minus: 1 }]);
+static F_CHARACTERISTIC_STABILITY_INDEX: FunctionCell = FunctionCell::formed(c"characteristic_stability_index", &[], &[], &[OutputForm { name: "edges", items: &[], rows: false, width: 0, by: "n_bins", minus: 1, ends: 0, ..OutputForm::BASE }]);
 
 /// Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
 ///
@@ -9946,7 +9946,7 @@ pub mod causal {
         }
     }
 
-    static F_TRIM_PROPENSITY: FunctionCell = FunctionCell::formed(c"causal.trim_propensity", &[], &[], &[OutputForm { name: "band", items: &["float"], rows: false, width: 0, by: "", minus: 0 }]);
+    static F_TRIM_PROPENSITY: FunctionCell = FunctionCell::formed(c"causal.trim_propensity", &[], &[], &[OutputForm { name: "band", items: &["float"], rows: false, width: 0, by: "", minus: 0, ends: 0, ..OutputForm::BASE }]);
 
     /// Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
     ///
@@ -10557,7 +10557,7 @@ pub mod chem {
         }
     }
 
-    static F_BUTINA_CLUSTERING: FunctionCell = FunctionCell::formed(c"chem.butina_clustering", &[], &[], &[OutputForm { name: "members", items: &[], rows: false, width: 0, by: "offsets", minus: 0 }]);
+    static F_BUTINA_CLUSTERING: FunctionCell = FunctionCell::formed(c"chem.butina_clustering", &[], &[], &[OutputForm { name: "members", items: &[], rows: false, width: 0, by: "offsets", minus: 0, ends: 2, ..OutputForm::BASE }]);
 
     /// MaxMin diversity picking: each pick the fingerprint farthest from those picked so far.
     ///
@@ -14762,7 +14762,7 @@ pub mod linalg_fast {
         }
     }
 
-    static F_HAS_FUSED: FunctionCell = FunctionCell::new(c"linalg_fast.has_fused");
+    static F_HAS_FUSED: FunctionCell = FunctionCell::formed(c"linalg_fast.has_fused", &[], &[], &[OutputForm { name: "available", boolean: true, ..OutputForm::BASE }]);
 
     /// Whether this library carries the Apple fast BF16 GEMM (linalg_fast.to_bf16, from_bf16, matmul_bf16).
     ///
@@ -14791,7 +14791,7 @@ pub mod linalg_fast {
         }
     }
 
-    static F_HAS_BF16: FunctionCell = FunctionCell::new(c"linalg_fast.has_bf16");
+    static F_HAS_BF16: FunctionCell = FunctionCell::formed(c"linalg_fast.has_bf16", &[], &[], &[OutputForm { name: "available", boolean: true, ..OutputForm::BASE }]);
 
     /// Float32 to bfloat16 bits (round to nearest even) on the Apple fast GPU kernel; no identity claim (fast).
     ///
@@ -15496,7 +15496,7 @@ pub mod lowbit {
         }
     }
 
-    static F_IS_PACKED: FunctionCell = FunctionCell::new(c"lowbit.is_packed");
+    static F_IS_PACKED: FunctionCell = FunctionCell::formed(c"lowbit.is_packed", &[], &[], &[OutputForm { name: "packed", boolean: true, ..OutputForm::BASE }]);
 
     /// Pack one 2-D float32 tensor to fmt: 'float32' a copy, 'bfloat16' its bits (a BF16Weight), 'int8' codes and exponents (an Int8Weight).
     ///
@@ -22790,7 +22790,7 @@ pub mod model_selection {
         }
     }
 
-    static F_SPLIT_DESCRIPTOR: FunctionCell = FunctionCell::formed(c"model_selection.split_descriptor", &[], &[], &[OutputForm { name: "fold_sizes", items: &["int"], rows: true, width: 0, by: "", minus: 0 }]);
+    static F_SPLIT_DESCRIPTOR: FunctionCell = FunctionCell::formed(c"model_selection.split_descriptor", &[], &[], &[OutputForm { name: "fold_sizes", items: &["int"], rows: true, width: 0, by: "", minus: 0, ends: 0, ..OutputForm::BASE }]);
 
     /// The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise.
     ///
@@ -22841,7 +22841,7 @@ pub mod model_selection {
         }
     }
 
-    static F_DEFAULT_FOLDS: FunctionCell = FunctionCell::formed(c"model_selection.default_folds", &[], &[], &[OutputForm { name: "train", items: &[], rows: false, width: 0, by: "train_ends", minus: 0 }, OutputForm { name: "test", items: &[], rows: false, width: 0, by: "test_ends", minus: 0 }]);
+    static F_DEFAULT_FOLDS: FunctionCell = FunctionCell::formed(c"model_selection.default_folds", &[], &[], &[OutputForm { name: "train", items: &[], rows: false, width: 0, by: "train_ends", minus: 0, ends: 1, ..OutputForm::BASE }, OutputForm { name: "test", items: &[], rows: false, width: 0, by: "test_ends", minus: 0, ends: 1, ..OutputForm::BASE }]);
 
     /// Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is.
     ///
@@ -22912,7 +22912,7 @@ pub mod model_selection {
         }
     }
 
-    static F_CHECK_CV: FunctionCell = FunctionCell::new(c"model_selection.check_cv");
+    static F_CHECK_CV: FunctionCell = FunctionCell::formed(c"model_selection.check_cv", &[], &[], &[OutputForm { name: "cv", handle: true, handle_family: 57, given: "cv", ..OutputForm::BASE }]);
 
     /// Split arrays into random train and test subsets: one ShuffleSplit draw, or StratifiedShuffleSplit with stratify; with shuffle=False the leading rows train.
     ///
@@ -23043,7 +23043,7 @@ pub mod model_selection {
         }
     }
 
-    static F_GET_SCORER: FunctionCell = FunctionCell::new(c"model_selection.get_scorer");
+    static F_GET_SCORER: FunctionCell = FunctionCell::formed(c"model_selection.get_scorer", &[], &[], &[OutputForm { name: "scorer", handle: true, handle_family: 57, given: "scoring", ..OutputForm::BASE }]);
 
     /// Evaluate one or more scores by cross-validation, with fit and score times.
     ///
@@ -23144,7 +23144,7 @@ pub mod model_selection {
         }
     }
 
-    static F_CROSS_VALIDATE: FunctionCell = FunctionCell::formed(c"model_selection.cross_validate", &[], &[], &[OutputForm { name: "indices_train", items: &[], rows: false, width: 0, by: "indices_train_ends", minus: 0 }, OutputForm { name: "indices_test", items: &[], rows: false, width: 0, by: "indices_test_ends", minus: 0 }]);
+    static F_CROSS_VALIDATE: FunctionCell = FunctionCell::formed(c"model_selection.cross_validate", &[], &[], &[OutputForm { name: "estimator", family: "estimator_family", ..OutputForm::BASE }, OutputForm { name: "indices_train", items: &[], rows: false, width: 0, by: "indices_train_ends", minus: 0, ends: 1, ..OutputForm::BASE }, OutputForm { name: "indices_test", items: &[], rows: false, width: 0, by: "indices_test_ends", minus: 0, ends: 1, ..OutputForm::BASE }]);
 
     /// Return each row's prediction from the fold that held it out.
     ///
