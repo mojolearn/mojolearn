@@ -356,7 +356,7 @@ def matlab_offered(estimators, taken):
                 mname = m["public"]
                 if mname in RUNTIME_VERBS and mname == m["name"]:
                     continue  # the runtime's verb (Model.m) serves it
-                if m["name"] == "fit" and e["construct_input"] == "data":
+                if m["constructor_fit"]:
                     continue  # the constructor takes the data and fits
             try:
                 identifier(mname, "method")
@@ -589,18 +589,8 @@ def call_form(m):
     """The call form the runtime routes the method by (Model.m apply): "names" (op NAMES), "result" (several,
     data-sized, X-less or keyword-sized outputs, every one read from a RESULT), "" (the core's method answer: a sized rows
     dst, a scalar, a fit). A FIT method keeps the fit path unless it gives several or data-sized outputs (the R
-    template's rule, r_template.r_call). A method plan whose call form is not known (an entry of too few keys) is
-    routed by its output form."""
-    form = m["call_form"] if m["call_form_known"] else m["output_form"]
-    if form == "names":
-        return "names"
-    if form != "result":
-        return ""
-    if m["op"] in ("FIT", "PARTIAL_FIT"):
-        outs = m["outputs"]
-        several = len(outs) > 1 or any(o["kind"] == "data" for o in outs)
-        return "result" if several or m["output_form"] == "result" else ""
-    return "result"
+    template's rule, r_template.r_call): the plan's route in MATLAB's words (the core's answer is "")."""
+    return {"names": "names", "result": "result"}.get(m["route"], "")
 
 
 def method_types(m):
@@ -735,11 +725,8 @@ def schema_file(e, fname=None):
             answers.append((a["name"], form, m_str(str(a["class_value"]))))
         elif form == "param":
             answers.append((a["name"], form, "''"))
-    for m in methods:
-        outs = m["outputs"]
-        if m["hidden"] and len(outs) == 1 and outs[0]["text"] == "json":
-            for attr in m["python_attributes_from"]:
-                answers.append((attr, "json_of", m_str(m["name"])))
+    for attr, method in e["json_answers"]:
+        answers.append((attr, "json_of", m_str(method)))
     lines += ["s.answer_names = %s;" % m_cellstr([n for n, _, _ in answers]),
               "s.answer_forms = %s;" % m_cellstr([f for _, f, _ in answers]),
               "s.answer_values = {%s};" % ", ".join(v for _, _, v in answers)]

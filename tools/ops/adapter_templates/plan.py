@@ -527,6 +527,9 @@ def param_plan(p):
         "positions": bool(p.get("positions")),
         "json_text": bool(p.get("json_text")),
         "python_dict_lift": p.get("python_dict_lift"),
+        # the value may be structured (an array, a tuple / list, a dict): read by its declared type
+        "structured": any(s in p.get("value", "").split("|") for s in STRUCTURED_VALUES),
+        "tree": p.get("reading") == "param_grid" or bool(p.get("json_text")),
     }
 
 
@@ -613,7 +616,7 @@ def method_plan(m):
     stated_form = output.get("form")
     form_outputs = [output_plan({"name": m.get("name", ""),
                                  "kind": {"self": "self", "scalar": "scalar"}.get(stated_form, "array")})]
-    return {
+    plan = {
         "name": m.get("name", ""),
         "public": m.get("python_name", m.get("name", "")),
         "op": m.get("op"),
@@ -662,7 +665,68 @@ def method_plan(m):
         "ragged": bool(m.get("ragged")),
         "arrays_named": bool(m.get("arrays_named")),
         "python_attributes_from": list(m.get("python_attributes_from") or []),
+        "takes_weight": any(i["name"] == "sample_weight" for i in inputs),
+        "constructor_fit": False,   # set by estimator_plan: the fit the constructor runs on its data
     }
+    plan["route"] = route_of(plan)
+    plan["head"], plan["head_refusal"] = positional_head(plan)
+    plan["output_columns"] = output_columns(plan["output_shape"])
+    return plan
+
+
+def route_of(mp):
+    """THE ROUTE of a method plan (the MATLAB runtime's apply, the Julia runtime's `_Method.call`): "names" (op NAMES),
+    "result" (every output read from a RESULT: several, data-sized, X-less or keyword-sized outputs), "core" (the core's
+    method answer: a sized rows dst, a scalar, a fit). A FIT / PARTIAL_FIT keeps the fit path unless it gives several or
+    data-sized outputs or states the result form. A method whose call form is not known is routed by its output form."""
+    form = mp["call_form"] if mp["call_form_known"] else mp["output_form"]
+    if form == "names":
+        return "names"
+    if form != "result":
+        return "core"
+    if mp["op"] in ("FIT", "PARTIAL_FIT"):
+        outs = mp["outputs"]
+        several = len(outs) > 1 or any(o["kind"] == "data" for o in outs)
+        return "result" if several or mp["output_form"] == "result" else "core"
+    return "result"
+
+
+def positional_head(mp):
+    """WHICH INPUTS ARE POSITIONAL: (head, refusal). `head` the leading "X" and "y" of the manifest's positional order
+    in Python's order (X; X then y; y alone; none); every name after them is a keyword. `refusal` None, ("none",) when
+    the manifest states no order, or ("keyword", order, name) when a name after the head is X, y or no input."""
+    order = mp["stated_positional"]
+    if order is None:
+        return [], ("none",)
+    head = []
+    for name in order:
+        if name in ("X", "y") and name not in head and (name == "y" or not head):
+            head.append(name)
+        else:
+            break
+    names = {i["name"] for i in mp["inputs"]}
+    for name in order[len(head):]:
+        if name in ("X", "y") or name not in names:
+            return head, ("keyword", order, name)
+    return head, None
+
+
+def output_columns(shape):
+    """The column rule of a rows output: "none" (no shape), "one" ("[n]"), "d" ("[n,d]": X's columns), "t" ("[n,t]":
+    y's columns), "k" (any other second axis: the core sizes it), None (more than two axes)."""
+    if not shape:
+        return "none"
+    dims = shape.strip("[]").split(",")
+    if len(dims) == 1:
+        return "one"
+    if len(dims) > 2:
+        return None
+    return {"d": "d", "t": "t"}.get(dims[1], "k")
+
+
+#: the value types that make a value structured (an array, a tuple / list of numbers, a dict): a runtime reads such a
+#: value by its declared type
+STRUCTURED_VALUES = ("array", "tuple", "list", "dict")
 
 
 def attribute_plan(a):
@@ -710,6 +774,17 @@ def estimator_plan(e):
                      "lift": next((q.get("python_dict_lift") for q in m.get("params") or []
                                    if q.get("python_dict_lift")), None)})
     rc = e.get("result_class")
+    methods = [method_plan(m) for m in e.get("methods") or []]
+    for mp in methods:
+        # the fit a class that takes its data at construction runs there (no fit method of its own)
+        mp["constructor_fit"] = mp["name"] == "fit" and e.get("construct_input") == "data"
+    json_answers = []
+    for mp in methods:
+        # an attribute Python builds from a hidden method's JSON document: (attribute, method)
+        outs = mp["outputs"]
+        if mp["hidden"] and len(outs) == 1 and outs[0]["text"] == "json":
+            json_answers += [(attr, mp["name"]) for attr in mp["python_attributes_from"]]
+    params = [param_plan(p) for p in e.get("params") or []]
     return {
         "name": name,
         "doc": e.get("doc", ""),
@@ -720,9 +795,15 @@ def estimator_plan(e):
         "model_file_stated": e.get("model_file"),
         "devices": list(e.get("devices") or []),
         "modes": list(e.get("modes") or []),
-        "params": [param_plan(p) for p in e.get("params") or []],
-        "methods": [method_plan(m) for m in e.get("methods") or []],
+        "params": params,
+        "methods": methods,
         "attributes": [attribute_plan(a) for a in e.get("attributes") or []],
+        "json_answers": json_answers,
+        # the construction's value that is a named array block (its first param read as "named_arrays"), or None
+        "named_arrays_index": next((k for k, p in enumerate(params) if p["reading"] == "named_arrays"), None),
+        "tree_params": [p["name"] for p in params if p["tree"]],
+        "readings": [(p["name"], p["reading"]) for p in params if p["reading"]],
+        "structured_params": [(p["name"], p["value"]) for p in params if p["structured"]],
         "c_pending": e.get("c_pending"),
         "alias_of": e.get("alias_of"),
         "public_alias": bool(e.get("public_alias")),
@@ -792,7 +873,54 @@ def function_plan(f):
         "python_required": list(f.get("python_required") or []),
         # the result class's parts: [(attribute, [(field, name)])] (a list of fields names each as itself)
         "result_class_parts": parts,
+        "signature_forms": signature_forms(f, signature),
+        # the values the signature names (not an array), in the values' order
+        "signature_params": [p.get("name", "") for p in f.get("params") or []
+                             if p.get("name", "") in {s["name"] for s in signature if not s["array"]}],
+        "text_outputs": [(o.get("name", ""), o["text"]) for o in f.get("outputs") or [] if o.get("text")],
+        "state_outputs": [(o.get("name", ""), o.get("kind_name") or "") for o in f.get("outputs") or []
+                          if o.get("kind") == "state"],
+        "list_arrays": [a.get("name", "") for a in f.get("arrays") or [] if a.get("list")],
+        "named_list_arrays": [a.get("name", "") for a in f.get("arrays") or [] if a.get("list") and a.get("named")],
+        "position_outputs": [o.get("name", "") for o in f.get("outputs") or [] if o.get("positions")],
+        "position_params": [p.get("name", "") for p in f.get("params") or [] if p.get("positions")],
+        "dst_pairs": [(p.get("name", ""), p["dst_of"]) for p in f.get("params") or [] if p.get("dst_of")],
+        "follows": [(o.get("name", ""), o["dtype_follows"]) for o in f.get("outputs") or []
+                    if isinstance(o.get("dtype_follows"), str)],
+        "structured_params": [(p.get("name", ""), p.get("value", "")) for p in f.get("params") or []
+                              if param_plan(p)["structured"]],
     }
+
+
+def signature_forms(f, signature):
+    """HOW EACH SIGNATURE NAME IS TAKEN: [(name, form)] in signature order, form "array" (a required array:
+    positional), "array_keyword" (an optional array, or one Python passes as None by position: a keyword defaulting to
+    absent), "dst" (an out= value: a keyword, the caller's array written in place), "required" (a required value, or one
+    Python requires though the C form has a default: "python_required"), "value" (a value not given: the core's
+    default). A signature name with no array or value of the function is not taken."""
+    params = {p.get("name", ""): p for p in f.get("params") or []}
+    arrays = {a.get("name", ""): a for a in f.get("arrays") or []}
+    required = set(f.get("python_required") or [])
+    out = []
+    for s in signature:
+        name = s["name"]
+        if s["array"]:
+            a = arrays.get(name)
+            if a is None:
+                continue
+            positional = (not a.get("optional") and not a.get("none_positional")) or name in required
+            out.append((name, "array" if positional else "array_keyword"))
+        else:
+            p = params.get(name)
+            if p is None:
+                continue
+            if p.get("dst_of"):
+                out.append((name, "dst"))
+            elif p.get("required") or name in required:
+                out.append((name, "required"))
+            else:
+                out.append((name, "value"))
+    return out
 
 
 def constant_plan(c):
@@ -900,3 +1028,84 @@ def estimator_left_reason(ep, rules=OFFER_RULES, method_reason=None):
         return "no fit method"
     why = method_reason(fit) if method_reason is not None else method_left_reason(fit, rules)
     return "fit %s" % why if why else None
+
+
+#: the operations whose call passes a y (capi/mojolearn_core.h: SCORE's y; ABI 10 TRANSFORM's y, a label transformer's
+#: or a splitter's)
+Y_CALL_OPS = ("SCORE", "TRANSFORM")
+#: the dtypes of a rows output a buffer runtime writes
+BUFFER_ROW_DTYPES = ("F32", "F64", "I32", "I64", "labels", None)
+
+
+def positional_refusal_text(refusal, language):
+    """The words of a `positional_head` refusal."""
+    if refusal[0] == "none":
+        return "the manifest gives no positional order (regenerate it: tools/ops/gen_member_schema.py)"
+    return "its positional order %s puts %s where the %s rule has a keyword" % (refusal[1], refusal[2], language)
+
+
+def buffer_method_reason(mp, rules):
+    """THE BUFFER RUNTIME'S OFFER RULE (a runtime that writes a method's one sized output into the caller's buffer, or
+    reads every output of a RESULT, and passes the inputs of `rules["inputs"]`; the Julia runtime): why it has no form
+    for the method plan, or None. `rules["language"]` names the language in the words. A rich method is offered unless
+    the core writes one of its arrays in place (row-major float32, which a column-major array is not); a method of
+    several outputs not read from a RESULT, a scalar input, an input no argument carries, a positional order the head
+    rule cannot express, class-code y, a y outside fit / SCORE / TRANSFORM, the model from a non-fit, one number from a
+    non-SCORE, a rows output of more than two axes or another dtype, another output form: not offered."""
+    language = rules["language"]
+    if mp["c_pending"]:
+        return "C path: %s" % mp["c_pending"]
+    if mp["rich"]:
+        # lane wire-gen (ABI 13): an array the core writes in place must be float32 ROW-major (MOJOLEARN_ARRAY_INOUT)
+        inout = [a["name"] for a in mp["arrays"] if a["role"] == "inout"]
+        if inout:
+            return "writes %s in place as row-major float32: a %s array is column-major" % (", ".join(inout), language)
+        return None
+    form = mp["output_form"]
+    outputs = mp["outputs"]
+    if form != "result" and len(outputs) > 1 and mp["route"] != "result":
+        return ("gives %s into the caller's buffers: the C library sizes a method's first output only "
+                "(mojolearn_member_outputs; no entry answers a second output's extents)" % ", ".join(
+                    o["name"] for o in outputs))
+    if any(i["scalar"] for i in mp["inputs"]):
+        return "takes a scalar argument (%s): its C encoding is open (spec C23, Q4)" % ", ".join(
+            i["name"] for i in mp["inputs"] if i["scalar"])
+    other = [i["name"] for i in mp["inputs"] if i["name"] not in rules["inputs"]]
+    if other:
+        return ("takes %s: no argument of the C library carries it (the header names its input bit, no entry takes "
+                "the array)" % ", ".join(other))
+    if mp["head_refusal"]:
+        return positional_refusal_text(mp["head_refusal"], language)
+    y = next((i for i in mp["inputs"] if i["name"] == "y"), None)
+    if y is not None and y["class_codes"] and not y["labels"]:
+        # the core takes a classifier's NUMERIC labels and encodes them (MOJOLEARN_CLASSES_LABELS)
+        return "its y is class codes the core does not take as labels here: encoding labels is the core's"
+    if (mp["op"] not in ("FIT", "PARTIAL_FIT") + Y_CALL_OPS and y is not None and not y["optional"]):
+        return "takes y outside fit, score and transform: the C library reads a call's y for SCORE and TRANSFORM only"
+    if form == "self" and mp["op"] not in ("FIT", "PARTIAL_FIT"):
+        return "returns the model from an operation that is not a fit: the runtime has no such call"
+    if form == "scalar" and mp["op"] != "SCORE" and mp["route"] == "core":
+        return "one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only"
+    if form == "rows" and mp["route"] == "core":
+        if mp["output_columns"] is None:
+            return "an output of shape %s: the runtime writes a vector or a matrix" % mp["output_shape"]
+        if mp["output_dtype"] not in BUFFER_ROW_DTYPES:
+            return "an output of dtype %s has no %s array form here" % (mp["output_dtype"], language)
+    if form not in ("self", "rows", "scalar", "result"):
+        return "an output of form %s has no %s form" % (form, language)
+    # a training output of any width is offered: the core sizes it before the fit or refuses in its words
+    return None
+
+
+def call_args(mp):
+    """THE DATA ARGUMENTS of a buffer call (the head rule): {"x": X positional, "x_optional": X may be omitted, "y": y
+    positional, "weight": sample_weight a keyword sent with the call (a fit's; a SCORE's), "send_y": the call passes the
+    y it is given (a fit's; SCORE's and TRANSFORM's)}."""
+    head = mp["head"]
+    names = {i["name"]: i for i in mp["inputs"]}
+    has_x = "X" in head
+    has_y = "y" in head
+    fit = mp["op"] in ("FIT", "PARTIAL_FIT")
+    return {"x": has_x, "x_optional": bool(has_x and names.get("X", {}).get("optional")), "y": has_y,
+            "weight": mp["takes_weight"] and (fit or mp["op"] == "SCORE"),
+            "send_y": has_y and (fit or mp["op"] in Y_CALL_OPS), "fit": fit}

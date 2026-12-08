@@ -139,3 +139,22 @@ def test_plans_never_raise_on_entries_of_few_keys():
                               "constants": [{}]})
     assert plans["estimators"][0]["methods"] == [] and plans["estimators"][1]["name"] == ""
     assert plans["functions"][0]["positional"] == []
+
+
+def test_routes_heads_and_call_arguments():
+    e = plan.build_plans(manifest())["estimators"][0]
+    f, p, s, _ = e["methods"]
+    assert f["route"] == "core" and p["route"] == "core" and s["route"] == "result"
+    assert f["head"] == ["X", "y"] and f["head_refusal"] is None
+    assert p["head"] == ["X"] and p["output_columns"] == "one"
+    args = plan.call_args(f)
+    assert args["x"] and args["y"] and args["send_y"] and args["fit"] and not args["weight"]
+    assert plan.call_args(p)["send_y"] is False
+    assert plan.positional_refusal_text(("none",), "Julia").startswith("the manifest gives no positional order")
+    assert e["json_answers"] == [] and e["structured_params"] == [("params", "list")]
+
+
+def test_function_signature_forms():
+    fp = plan.build_plans(manifest())["functions"][0]
+    assert fp["signature_forms"] == [("y", "array"), ("w", "array_keyword"), ("out", "dst")]
+    assert fp["dst_pairs"] == [("out", "score")] and fp["signature_params"] == ["out"]
