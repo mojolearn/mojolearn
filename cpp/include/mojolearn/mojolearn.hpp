@@ -3609,15 +3609,18 @@ inline Nested::Nested(std::string item_name, const Model &model)
 }
 
 /// Any estimator by its Python class name, with its parameters by name: the dynamic form of the generated classes
-/// (estimators.hpp). Its methods are found by name per call (mojolearn_estimator_method).
+/// (estimators.hpp). Its methods are found by name ONCE per method name per model (mojolearn_estimator_method and
+/// _method_output) and kept: the core's answer is a fact of the schema.
 class Estimator : public Model {
 public:
     explicit Estimator(std::string name, const Keywords &params = Keywords()) : name_(std::move(name)) {
         create(name_.c_str(), detail::pack(params, {}, true));  // ARRAY / INTEGERS values lent (ABI 11)
     }
 
-    // A move takes the name string too: both models point at their own one again (the moved-from one is empty).
-    Estimator(Estimator &&other) noexcept : Model(std::move(other)), name_(std::move(other.name_)) {
+    // A move takes the name string (and the methods read) too: both models point at their own one again (the moved-from
+    // one is empty).
+    Estimator(Estimator &&other) noexcept
+        : Model(std::move(other)), name_(std::move(other.name_)), methods_(std::move(other.methods_)) {
         rebind(name_.c_str());
         other.rebind(other.name_.c_str());
     }
@@ -3626,6 +3629,7 @@ public:
         if (this != &other) {
             Model::operator=(std::move(other));
             name_ = std::move(other.name_);
+            methods_ = std::move(other.methods_);
             rebind(name_.c_str());
             other.rebind(other.name_.c_str());
         }
@@ -3635,7 +3639,7 @@ public:
     /// fit(X, y, sample_weight, keywords): a y the estimator's fit does not take is not passed (scikit-learn's y=None).
     Estimator &fit(const Input &X, const Input &y = Input(), const Input &sample_weight = Input(),
                    const Keywords &keywords = Keywords()) {
-        const detail::Method m = detail::method_of(name_.c_str(), "fit");
+        const detail::Method m = method("fit");
         fit_with(m, X, (m.inputs & MOJOLEARN_INPUT_Y) != 0 ? y : Input(), sample_weight, keywords);
         return *this;
     }
@@ -3644,26 +3648,26 @@ public:
     /// size the core answers for the call (a query method such as predict_log_proba by the core's rule). A classifier
     /// fitted on text labels answers the class index (into classes_text()) from predict: see call_text.
     template <class T = double>
-    Matrix<T> call(const char *method, const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::method_of(name_.c_str(), method), X, keywords);
+    Matrix<T> call(const char *method_name, const Input &X, const Keywords &keywords = Keywords()) {
+        return call_rows<T>(method(method_name), X, keywords);
     }
 
     /// A labels method (predict) of a classifier fitted on TEXT labels, by its Python name: the texts.
-    std::vector<std::string> call_text(const char *method, const Input &X, const Keywords &keywords = Keywords()) {
-        return call_labels(detail::method_of(name_.c_str(), method), X, keywords);
+    std::vector<std::string> call_text(const char *method_name, const Input &X, const Keywords &keywords = Keywords()) {
+        return call_labels(method(method_name), X, keywords);
     }
 
     /// A method answering one number (score) by its Python name.
-    double call_number(const char *method, const Input &X, const Input &y = Input(),
+    double call_number(const char *method_name, const Input &X, const Input &y = Input(),
                        const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
-        return call_scalar(detail::method_of(name_.c_str(), method), X, y, sample_weight, keywords);
+        return call_scalar(method(method_name), X, y, sample_weight, keywords);
     }
 
     /// A method whose outputs are a RESULT (a splitter's split, radius_neighbors, get_n_splits, ...) by its Python
     /// name, X and y as the method takes them (absent: a method without X): every output by name.
-    Outputs call_outputs(const char *method, const Input &X = Input(), const Input &y = Input(),
+    Outputs call_outputs(const char *method_name, const Input &X = Input(), const Input &y = Input(),
                          const Keywords &keywords = Keywords()) {
-        return call_result(detail::method_of(name_.c_str(), method), X, y, keywords);
+        return call_result(method(method_name), X, y, keywords);
     }
 
     /// A model of a state the core minted for the caller (a clone, a model file, a handle-valued attribute's item), as
@@ -3671,7 +3675,21 @@ public:
     explicit Estimator(detail::Adopted adopted) : name_(adopted.estimator) { adopt(std::move(adopted), name_.c_str()); }
 
 private:
+    /// The core's words of `method_name` for this estimator: read ONCE per method name and kept (lane adapters-cost:
+    /// was two C lookups by name, mojolearn_estimator_method and _method_output, on every call). A refusal is not kept
+    /// (the next call asks again and is refused again, in the core's words). A model has few methods: a short list.
+    detail::Method method(const char *method_name) {
+        const std::string_view wanted(method_name);
+        for (const auto &known : methods_) {
+            if (known.first == wanted) return known.second;
+        }
+        const detail::Method m = detail::method_of(name_.c_str(), method_name);
+        methods_.emplace_back(std::string(wanted), m);
+        return m;
+    }
+
     std::string name_;
+    std::vector<std::pair<std::string, detail::Method>> methods_;
 };
 
 inline std::vector<Estimator> Model::estimators_attribute(const char *name) {

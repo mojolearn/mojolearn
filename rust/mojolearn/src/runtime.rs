@@ -41,7 +41,7 @@
 //! Every `unsafe` block of the crate is in this file, each with the header's invariant it relies on.
 
 use std::borrow::Cow;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::fmt;
 use std::marker::PhantomData;
@@ -2192,6 +2192,10 @@ pub struct Estimator {
     /// Its use lock, made when a [`StateRef`] of it is first handed out ([`StateLock`]); empty until then.
     shared: OnceLock<StateLock>,
     warnings: Vec<Warning>,
+    /// The methods called by name on this estimator ([`Estimator::method_info`]): the core's words read ONCE per
+    /// method name and kept (lane adapters-cost: was a CString and two C lookups by name per call). The estimator is
+    /// used from one thread at a time (never Sync), so a RefCell suffices; its class is set before any call.
+    methods: RefCell<Vec<(String, MethodInfo)>>,
     _one_thread_at_a_time: PhantomData<Cell<()>>,
 }
 
@@ -2438,6 +2442,7 @@ impl Estimator {
             lock: kind_lock(false),
             shared: OnceLock::new(),
             warnings: Vec::new(),
+            methods: RefCell::new(Vec::new()),
             _one_thread_at_a_time: PhantomData,
         };
         let mut mask = 0i64;
@@ -2521,9 +2526,15 @@ impl Estimator {
         &self.warnings
     }
 
-    /// What the core says of method `method` (one lookup; the generated methods keep theirs).
+    /// What the core says of method `method`: one lookup per method name, then kept (the generated methods keep
+    /// theirs). A refusal is not kept: the next call asks again and is refused again in the core's words.
     pub fn method_info(&self, method: &str) -> Result<MethodInfo> {
-        lookup_method(&self.name, &c_string(method, "a method name")?)
+        if let Some((_, info)) = self.methods.borrow().iter().find(|(name, _)| name == method) {
+            return Ok(*info);
+        }
+        let info = lookup_method(&self.name, &c_string(method, "a method name")?)?;
+        self.methods.borrow_mut().push((method.to_owned(), info));
+        Ok(info)
     }
 
     /// True when the estimator has method `method`.
@@ -5394,11 +5405,29 @@ pub fn check_result_object(class: &str) -> Result<Outputs> {
     call_function("check", &[], &[("estimator", Value::None), ("result_class", Value::Text(class.to_owned()))])
 }
 
+/// The functions [`call_function`] was called with, by path: found and described once per process.
+static FOUND_BY_PATH: Mutex<Vec<(CString, FunctionMeta)>> = Mutex::new(Vec::new());
+
 /// Calls the public function at `path` (`"metrics.r2_score"`) by name, with arrays and values by their Python names
 /// (the generated wrappers do the same with the path found once).
 pub fn call_function(path: &str, arrays: &[(&str, ArrayRef<'_>)], values: &[(&str, Value)]) -> Result<Outputs> {
     let path = c_string(path, "a function path")?;
-    let meta = find_function(&path)?;
+    // lane adapters-cost: each path is found and described ONCE per process and kept (was mojolearn_function_find,
+    // _describe and two _function_output reads per output on every call); a refusal is not kept
+    let known = FOUND_BY_PATH
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .find(|(p, _)| p.as_c_str() == path.as_c_str())
+        .map(|(_, m)| m.clone());
+    let meta = match known {
+        Some(m) => m,
+        None => {
+            let m = find_function(&path)?;
+            FOUND_BY_PATH.lock().unwrap_or_else(PoisonError::into_inner).push((path.clone(), m.clone()));
+            m
+        }
+    };
     let cell = FunctionCell { path: c"", by_key: &[], follows: &[], meta: OnceLock::new() };
     let _ = cell.meta.set(Ok(meta));
     let mut call = FunctionCall::new();

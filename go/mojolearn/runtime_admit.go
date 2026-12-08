@@ -271,7 +271,7 @@ func jsonText(b []uint8, err error) (JSON, error) {
 	if err != nil {
 		return nil, err
 	}
-	return json.RawMessage(append([]byte(nil), b...)), nil
+	return json.RawMessage(b), nil // (b is the read's own new slice: lane adapters-cost, no second copy)
 }
 
 // utf8Text is a U8 output or attribute holding UTF-8 text (manifest "text": "utf8") as a Go string.
