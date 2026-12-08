@@ -359,7 +359,7 @@ def matlab_offered(manifest, taken):
                 left.append((name, m.get("name"), why))
                 continue
             if offer.hidden(m):
-                continue  # lane adapt2 (nn2b2 W2): the adapter's own call (Model.bind_held), no public method
+                continue  # lane adapt2 (nn2b2 W2): the core's delivery at construction ('new_block'), no public method
             if m.get("protocol"):
                 mname = PROTOCOL_NAMES.get(m["protocol"])
                 if mname is None:

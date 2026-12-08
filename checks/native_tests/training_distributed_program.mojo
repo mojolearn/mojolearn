@@ -83,7 +83,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, check_cases_serial, require
 
 
-comptime DISTRIBUTED_FIXTURES = 13
+comptime DISTRIBUTED_FIXTURES = 14  # lane dist-train: fixture 13, THE DATA POSITION
 comptime _LOSS_MSE = 1
 
 
@@ -347,6 +347,9 @@ def run_distributed_fixture[E: Exec & Movable & Deinitable, KIND: Int](
             raise error
         _close[E, KIND](partitioned, id)
         return
+    if unit == 13:
+        _midepoch_fixture[E, KIND](sid, devices, executors^, single^)
+        return
     require(unit <= 12, "unknown distributed fixture")
     # zero-gradient AdamW: three dyadic decays with exact float32 oracles
     var expected = Float32(0.25)
@@ -417,6 +420,78 @@ def run_distributed_fixture[E: Exec & Movable & Deinitable, KIND: Int](
     except:
         refused = True
     require(refused, "a closed handle is refused")
+
+
+def _midepoch_fixture[E: Exec & Movable & Deinitable, KIND: Int](
+    sid: Int, devices: List[Int], var executors: List[E], var single: List[E]
+) raises:
+    """Fixture 13 (lane dist-train, THE DATA POSITION): x (6, 1) @ w from 0, SGD lr 1/8, two logical shards, batch 2
+    (three minibatches an epoch), no shuffle. Two epochs with checkpoint_every=4 write one checkpoint, after step 4
+    (epoch 1, next minibatch at row 2), and end in the same state as any two epochs (the period changes nothing).
+    Session.load_distributed of that file and fit(epochs=1) finish epoch 1 from row 2: the parameters, moments,
+    epoch and step equal the two-epoch run's, and the resumed call's one loss word equals that run's second (the
+    epoch's loss fold was carried). Fault arm: autograd/sabotage/dist_train_dp_position.patch (the restore drops the
+    position: the resumed epoch repeats its first minibatches)."""
+    var s = ops_session[E, KIND](sid)
+    var xh = tensor(s[], _fill(3, 0.0), dims2(3, 1))
+    var w = tensor(s[], _fill(1, 0.0), dims2(1, 1))
+    var ins: List[Int] = [xh]
+    var outs: List[Int] = [op2(s[], OPS_MATMUL, xh, w)]
+    var pid = s[].capture(ins, outs)
+    var opt = s[].optimizer(_optimizer(0, 0.125, 0.0))
+    var x: List[Float32] = [1.0, 2.0, 3.0, 1.0, 2.0, 3.0]
+    var y: List[Float32] = [2.0, 1.0, 0.0, 1.0, 2.0, 3.0]
+    var path = _checkpoint_path(13)
+    var id = _open[E, KIND](False, sid, pid, devices, max(2, len(devices)), opt, 0, executors^)
+    var whole = _State()
+    var whole_curve = List[Float32]()
+    try:
+        var rows = len(x)
+        var srcs: List[CastIn] = [CastIn.f32_c(Int(x.unsafe_ptr()), rows, 1)]
+        var shapes: List[ShapeN] = [ShapeN.of(dims2(rows, 1))]
+        var target = CastIn.f32_c(Int(y.unsafe_ptr()), rows, 1)
+        whole_curve = List[Float32](length=2, fill=Float32(-1))
+        var d = distributed[E, KIND](id)
+        d[].fit(srcs, shapes, target, _LOSS_MSE, Float32(1.0), 2, 2, False,
+                FP(unsafe_from_address=Int(whole_curve.unsafe_ptr())), 4, path)
+        whole = _state[E, KIND](False, id)
+        require(whole.step == 6 and whole.epoch == 2, "two epochs of three minibatches: step 6, epoch 2")
+    except error:
+        distributed_close_native[E, KIND](id)
+        try:
+            remove(path)
+        except:
+            pass
+        raise error
+    distributed_close_native[E, KIND](id)
+    var zero: List[Int] = [0]
+    var restored = 0
+    try:
+        restored = distributed_load_native[E, KIND](path, zero, single^)
+    except error:
+        try:
+            remove(path)
+        except:
+            pass
+        raise error
+    try:
+        remove(path)
+    except:
+        pass
+    try:
+        var mid = distributed_state_native[E, KIND](restored)
+        require(mid.step == 4 and mid.epoch == 1 and mid.batch == 2,
+                "the checkpoint stands at step 4, epoch 1, row 2 (step " + String(mid.step) + ", epoch "
+                + String(mid.epoch) + ", row " + String(mid.batch) + ")")
+        var rest = _fit[E, KIND](False, restored, x, y, 1, 2)
+        _same_state(_state[E, KIND](False, restored), whole, "the resumed run")
+        _same(rest, [whole_curve[1]], "the resumed epoch's loss word")
+    except error:
+        distributed_close_native[E, KIND](restored)
+        raise error
+    distributed_close_native[E, KIND](restored)
+    _ = x^
+    _ = y^
 
 
 def distributed_ready_or_partition[E: Exec & Movable & Deinitable, KIND: Int](partitioned: Bool, id: Int) raises:

@@ -2080,6 +2080,10 @@ func (m *Model) output(op int64, flags C.int64_t, xv, yv arrayView) (Array, arra
 	if !yv.absent {
 		targets = C.int64_t(yv.cols)
 		yword = C.int64_t(yv.dtype)
+		if yv.dtype&C.MOJOLEARN_LAYOUT_STRIDED != 0 && yv.ptr != nil {
+			// adapters3 (wire6 W6-7): a described y's element dtype in the low byte BESIDE MOJOLEARN_LAYOUT_STRIDED
+			yword = (C.int64_t((*C.mojolearn_strided)(yv.ptr).dtype) & 255) | C.MOJOLEARN_LAYOUT_STRIDED
+		}
 		if yv.cols > 1 {
 			yword |= C.MOJOLEARN_LAYOUT_Y_MATRIX
 		}
@@ -4196,6 +4200,20 @@ func dataSized(extents []C.int64_t, rank C.int64_t) bool {
 	return false
 }
 
+// TextValue is a TEXT output the core declares of rank 0: one string (adapters3, wire6 W6-3: Sequential.layers' layer
+// name). It is an output only; given as an input it is refused.
+type TextValue string
+
+// DType is Text.
+func (t TextValue) DType() DType { return Text }
+
+// Shape is empty (rank 0).
+func (t TextValue) Shape() []int { return nil }
+
+func (t TextValue) view() (arrayView, error) {
+	return arrayView{}, newError("TypeError", "mojolearn: a text output is not an array input")
+}
+
 // resultField copies field `name` of a RESULT once into a Go array of its dtype (a RESULT read takes no lock).
 func resultField(result C.int64_t, name string, cname *C.char) (Array, error) {
 	var rank, rows, cols, dt C.int64_t
@@ -4223,6 +4241,14 @@ func resultField(result C.int64_t, name string, cname *C.char) (Array, error) {
 			if err != nil {
 				return nil, err
 			}
+		}
+		if rank == 0 {
+			// adapters3 (wire6 W6-3): a TEXT field the core declares of rank 0 is ONE string (Sequential.layers' name)
+			n := 0
+			for n < len(text) && text[n] != 0 {
+				n++
+			}
+			return TextValue(string(text[:n])), nil
 		}
 		return splitText(text), nil
 	}

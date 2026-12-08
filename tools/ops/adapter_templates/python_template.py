@@ -238,6 +238,20 @@ def required_names(m):
     return set(m.get("python_required") or ()) | set(m.get("none_positional") or ())
 
 
+def dict_of_params(m):
+    """adapters3 (leftovers3 W-LO14; the conformal classes' fit(X_train, y_train, fit_params)): the params whose dict
+    value travels as a DICT naming every entry, each array entry in the method's named array block under its key (the
+    manifest's variadic array "dict_of"), in the params' order; [] for any other method. Such a method takes Python's
+    arguments: its declared arrays by name and position, then its params; no dict-of-arrays argument of its own."""
+    if not m.get("arrays_named"):
+        return []
+    named = set()
+    for a in m.get("arrays") or ():
+        of = a.get("dict_of")
+        named.update([of] if isinstance(of, str) else (of or ()))
+    return [p["name"] for p in m.get("params", []) if p["name"] in named]
+
+
 def dict_argument(m):
     """The Python argument that holds a method's caller-named arrays (C54 "arrays_named": a dict of arrays), named by
     the manifest's "python_dict_keyword" (lack-b2), else scikit-learn's / PyTorch's `state_dict`."""
@@ -1386,7 +1400,21 @@ def block_signature(e, m):
     shared = dict_argument(m) if m.get("arrays_named") and m.get("python_dict_keyword") in {
         p["name"] for p in kw} else None
     mapped = {shared: "(None if _is_mapping(%s) else %s)" % (shared, shared)} if shared else {}
-    if m.get("arrays_named"):
+    dict_of = dict_of_params(m)
+    if dict_of:
+        # adapters3 (leftovers3 W-LO14; parity rows conformal fit(X_train, y_train, fit_params), conformalize(...,
+        # predict_params), fit_conformalize(X, y, groups, fit_params, predict_params)): Python's arguments are the
+        # declared arrays by name and position, then the params in order. The named block is those arrays under their
+        # names plus each dict param's array entries under their keys (`_dict_of_block`); the dict param itself goes as
+        # the DICT naming every entry (`_dict_of_value`). Layout only. The branch below made the whole block ONE
+        # `state_dict` argument, so the generated def was fit(state_dict, fit_params=None).
+        declared = [a for a in arrays if not a.get("dict_of") and not a.get("held")]
+        for a in declared:
+            add(a["name"] if not a.get("optional") else "%s=None" % a["name"], not a.get("optional"))
+        array_exprs = ["_dict_of_block({%s}, (%s%s))" % (", ".join("%r: %s" % (a["name"], a["name"]) for a in declared),
+                                                          ", ".join(dict_of), "," if len(dict_of) == 1 else "")]
+        mapped.update({p: "_dict_of_value(%s)" % p for p in dict_of})
+    elif m.get("arrays_named"):
         if not any(q.get("python_dict_flatten") for q in kw) and shared is None:
             add(dict_argument(m), True)
         # (lane adapt2: python_dict_flatten, the named block is the flattened argument's arrays: a local, no argument)
@@ -1571,7 +1599,14 @@ def block_method_lines(e, m):
     doc = wrap(METHOD_DOCS.get(public, GENERIC_DOC % public), "        ")
     if m.get("arrays") or m.get("params"):
         doc += ["", "        Parameters", "        ----------"]
-        if m.get("arrays_named"):
+        if dict_of_params(m):
+            # (adapters3: each declared array is its own argument; the dict params' array entries are documented with
+            # the params)
+            for a in m.get("arrays") or ():
+                if not a.get("dict_of") and not a.get("held"):
+                    doc.append("        %s : array (%s)%s" % (a["name"], "/".join(a.get("dtypes") or ("F32",)),
+                                                              ", optional" if a.get("optional") else ""))
+        elif m.get("arrays_named"):
             doc += ["        %s : dict of arrays" % dict_argument(m),
                     "            The arrays by name (%s)." % ", ".join(a["name"] for a in m.get("arrays") or ())]
         else:
@@ -1599,6 +1634,9 @@ def slot_lines(e, m):
         extra.append("read_all=True")
     if m.get("nested_result"):
         extra.append("nested=%r" % m["nested_result"])
+    if m.get("python_result") == "flat_dict" and not is_admit(m) and any(o.get("named") for o in m.get("outputs", [])):
+        # adapters3 (wire6 W6-3): Sequential.layers: the RESULT's dotted fields and @nesting as Python's value
+        extra.append("flat=True")
     if m.get("protocol"):
         extra.append("protocol=%r" % m["protocol"])
     if m.get("output_key"):
@@ -1770,10 +1808,10 @@ def class_lines(e):
     block_parts, trees = [], "None"
     for n, _m in dict_by:
         # (leftovers3 W-LO13: a dict / array form is a DICT naming what follows at NEW, its tensors the named block.
-        # genfix3 G3-5: the core's one-call construction does not deliver an "ignored" param's block yet (the generator
-        # emits the delivering method only for named_arrays / held_arrays), so its tensors go to the delivering method
-        # by the second call below, `_deliver`, until the core takes them in the construction)
+        # adapters3, wire6 W6-4: mojolearn_estimator_new_with_block delivers that block to the "delivered_by" method
+        # itself, so the tensors go in the ONE construction call; the second `_deliver` call is deleted)
         out.append("        %s, _block_%s = _delivered_block(%s, %r)" % (n, n, n, "parameters"))
+        block_parts.append("(_block_%s or [])" % n)
     if delivered and with_method is not None and delivered[0] not in [n for n, _m in held]:
         # nn3's "construct_with": the constructor's named arrays (a dict of name: array)
         block_parts.append("list((%s or {}).items())" % delivered[0])
@@ -1795,9 +1833,6 @@ def class_lines(e):
     out.append("        self._construct((%s%s), %s, arrays=%s, x=%s, trees=%s)" % (
         ", ".join(p["name"] for p in params), "," if len(params) == 1 else "", "kwargs" if kwargs else "None",
         block, x_arg, trees))
-    for n, m in dict_by:
-        out.append("        if _block_%s:" % n)
-        out.append("            self._deliver(%s, dict(_block_%s))" % (slot_name(e, m), n))
     if held:
         out.append("        self.__dict__['_held'] = _held")
     for c in e.get("named_ctors", ()):
@@ -1998,7 +2033,11 @@ def ctor_slot_lines(c):
     params = c["params"]
     slot = ctor_slot(c)
     types = special_types(params)
-    return ["%sD = (%s%s)" % (slot, ", ".join("_REQUIRED" if p.get("required") else default_literal(p)
+    # adapters3 (wire6 W6-5; leftovers3 (a), from_nmtran): a None default is the sentinel `_UNSET`, so the maker sends
+    # ONLY the keywords the caller gave, a given None included (Python's `**params`); the core tells a None left out
+    # (its own value stands) from a None given (it wins)
+    return ["%sD = (%s%s)" % (slot, ", ".join("_REQUIRED" if p.get("required") else
+                                              "_UNSET" if p.get("default") is None else default_literal(p)
                                               for p in params), "," if len(params) == 1 else ""),
             "%sS = (%s%s)" % (slot, ", ".join("(%r, %r, %r)" % (p["name"].encode("utf-8"), types.get(p["name"], ""),
                                                                 # parity-par W-PAR2: JSON text, encoded once (lane
@@ -2051,7 +2090,7 @@ def estimators_py(manifest):
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _held_block, _delivered_block, _flatten_dict, _is_tensor_id,",
             "                       _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,",
-            "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping, _is_bytes_like)", "",
+            "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
@@ -2338,6 +2377,11 @@ def function_lines(f, def_name=None):
     states = {o["name"]: o.get("kind_name") for o in f["outputs"] if o.get("kind") == "state"}
     if states:
         extra.append("states=%s" % py_value(states))
+    follows = {o["name"]: o["dtype_follows"] for o in f["outputs"] if isinstance(o.get("dtype_follows"), str)}
+    if follows:
+        # adapters3 (wire6 W6-6, fast-kernels2 W2): an output allocated in the named input's dtype when that is float64
+        # (linalg.matmul's product)
+        extra.append("follows=%s" % py_value(follows))
     lines = ["%s = _Function(%r, {%s}%s%s%s)" % (slot, f["path"], ", ".join(
         "%r: %r" % kv for kv in special_types(f["params"]).items()),
         ", result_object=True" if f.get("result_object") else "",

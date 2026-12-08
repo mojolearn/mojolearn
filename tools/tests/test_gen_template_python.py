@@ -370,6 +370,28 @@ def test_admit_method_values_in_order_array_block_and_tensor_output():
             "(x,))") in text
 
 
+def test_dict_of_method_takes_pythons_arrays_and_dict_params_by_position():
+    # adapters3 (leftovers3 W-LO14): the conformal fit(X_train, y_train, fit_params) and fit_conformalize(X, y, groups,
+    # fit_params, predict_params): the declared arrays by name and position, the dict params' array entries in the
+    # named block (_dict_of_block), the dict param as its DICT (_dict_of_value); no state_dict argument
+    arrays = [{"name": "X", "dtypes": ["F64"], "rank": [2, 2]}, {"name": "y", "dtypes": ["F64"], "rank": [1, 2]},
+              {"name": "params_arrays", "dtypes": ["F64"], "rank": [1, 2], "variadic": True, "optional": True,
+               "dict_of": ["fit_params", "predict_params"]}]
+    fc = method("fit_conformalize", op="PREDICT", inputs=(), form="result", call="admit", arrays=arrays,
+                arrays_named=True, outputs=[{"name": "self", "kind": "self"}],
+                params=[param("groups", value="None", stage="call"), param("fit_params", value="dict|None", stage="call"),
+                        param("predict_params", value="dict|None", stage="call")])
+    m = manifest(estimator("Cross", role="regressor", methods=[fc]))
+    est, left = offered(m)
+    assert [x["name"] for x in est["Cross"]["offered_methods"]] == ["fit_conformalize"], left
+    text = estimators_text(m)
+    assert ("def fit_conformalize(self, X, y, groups=_D_M_Cross_fit_conformalize[0], "
+            "fit_params=_D_M_Cross_fit_conformalize[1], predict_params=_D_M_Cross_fit_conformalize[2]):") in text
+    assert ("(groups, _dict_of_value(fit_params), _dict_of_value(predict_params)), _D_M_Cross_fit_conformalize, "
+            "_S_M_Cross_fit_conformalize, _dict_of_block({'X': X, 'y': y}, (fit_params, predict_params)))") in text
+    assert "state_dict" not in text.split("def fit_conformalize", 1)[1].split("return self._admit", 1)[0]
+
+
 def test_admit_output_of_an_unknown_kind_is_left():
     odd = method("odd", op="PREDICT", inputs=(), form="result", call="admit", outputs=[{"name": "r", "kind": "blob"}])
     est, left = offered(manifest(estimator("S", role="spec", methods=[odd])))

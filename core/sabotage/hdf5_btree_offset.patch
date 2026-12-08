@@ -1,8 +1,8 @@
 diff --git a/core/hdf5_data.mojo b/core/hdf5_data.mojo
 --- a/core/hdf5_data.mojo
 +++ b/core/hdf5_data.mojo
-@@ -307,7 +307,7 @@
-                 stack.append(child)
+@@ -364,7 +364,7 @@
+                 levels.append(level - 1)
                  continue
              for d in range(rank):  # small-loop(the chunk's offsets)
 -                origin[d] = f.le(k_at + 8 + 8 * d, 8)

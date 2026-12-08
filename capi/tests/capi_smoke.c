@@ -2015,6 +2015,10 @@ static void restore_case(void) {
 #include "smoke_core_params.h" /* lane core-params: nested set_params / get_params keys, parsnip (after smoke_p3vote.h) */
 #include "smoke_recipe.h"    /* lane recipe-core: verify_recipe */
 #include "smoke_wire6.h"     /* lane wire6: the per-call notice channel, the conformal hold of the caller's estimator */
+/* the late lanes (wired by genfix4): after smoke_p3nn2a.h (nn2a_mlp / nn2a_digest) and smoke_p3nn2b2.h (n2b2_call) */
+#include "smoke_mixed_precision.h" /* lane mixed-precision (+2): Sequential.compile(autocast=, grad_scaler=), GradScaler */
+#include "smoke_dist_optim.h" /* lane dist-optim: step_all_reduce / join / leave of the optimizers */
+#include "smoke_dist_train.h" /* lane dist-train: Sequential.fit(devices=, logical_shards=, checkpoint_every=) */
 
 /* ---- lane SFIX-RESTORE: get_feature_names_out OF EVERY CLASS THAT SERVES IT, against the old Python package's rule
  *
@@ -2157,7 +2161,9 @@ int main(int argc, char **argv) {
         /* the second wave (lane integ2) */
         "misc_b2", "p3nn1b", "p3nn2b2", "p3lm3c", "p1c2", "p3nngraph2", "sparse2", "misca2",
         /* the move lanes (lane wire5-core) */
-        "core_params", "recipe"};
+        "core_params", "recipe", "wire6",
+        /* the late lanes (genfix4; "wire6" was run below but missing here, so `capi_smoke wire6` was refused) */
+        "mixed_precision", "dist_optim", "dist_train"};
     if (part) {
         int known = 0;
         for (size_t p = 0; p < sizeof PARTS / sizeof PARTS[0]; p++)
@@ -2301,6 +2307,11 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "core_params")) smoke_core_params();
     if (!part || !strcmp(part, "recipe")) smoke_recipe();
     if (!part || !strcmp(part, "wire6")) smoke_wire6();
+    /* the late lanes (genfix4) */
+    if (!part || !strcmp(part, "mixed_precision")) smoke_mixed_precision();
+    if (!part || !strcmp(part, "dist_optim")) smoke_dist_optim();
+    /* (on a two-GPU pod run it with MOJOLEARN_SMOKE_DEVICES=0,1: dist-train W-1) */
+    if (!part || !strcmp(part, "dist_train")) smoke_dist_train();
     if (failures) {
         fprintf(stderr, "capi_smoke: %d failures\n", failures);
         return 1;

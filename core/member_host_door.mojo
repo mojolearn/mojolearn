@@ -1298,6 +1298,15 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         call.flags |= MEMBER_FIT_OPTIONS  # the member reads its option words for this one fit
         call.params = Int(options.unsafe_ptr())
         call.param_count = len(options)
+    if keywords:
+        # lane dist-train W-4 (wired by genfix4): the fit's keywords that have no option word ("ignored" params with no
+        # pack: Sequential.fit devices / logical_shards / checkpoint_every / checkpoint_path, read by
+        # sequence/sequential_member.mojo _FV_*) reach the member as the reader's FINALS of the fit method, in its
+        # order (`fit_read`, read once above; the same block an admit method gets, without MEMBER_VALUES_GIVEN). A fit
+        # without keywords keeps values 0 (every final reads NONE: its default). No copy: the finals are lent by
+        # pointer for this one call, `fit_read` named again after it
+        call.values = Int(fit_read.finals.unsafe_ptr())
+        call.value_count = len(fit_read.finals)
     member_host_sparse_dst_open(call, sp_held)  # a fit_transform whose result has X's structure (one Bool otherwise)
     var said = MEMBER_DTYPE_UNSAID
     if call.fit_output != 0 and _out_wide(call.dst, False):
@@ -1331,6 +1340,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
         raise error^
     _ = len(eval_codes)  # read by the member through `call.eval_y` during FIT: kept alive past it (W4)
+    _ = len(fit_read.finals)  # read by the member through `call.values` during FIT (dist-train W-4): alive past it
+    call.values = 0
+    call.value_count = 0
     # The member holds THIS fit from here on (lane AUDIT-STATE): what the record keeps of it is put into `kept` now,
     # before any step below can raise, so the owner's record never describes the previous fit of a refitted member.
     kept.cleared = False  # decision (p): the refit was not refused

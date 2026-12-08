@@ -23,3 +23,6 @@ pub use runtime::{
     View, Warning,
     WarningCategory,
 };
+// adapters3 (item 4): an ndarray view of any strides, described for the core (the strided descriptor)
+#[cfg(feature = "ndarray")]
+pub use runtime::StridedView;

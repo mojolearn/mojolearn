@@ -1,0 +1,12 @@
+diff --git a/autograd/amp_ops.mojo b/autograd/amp_ops.mojo
+--- a/autograd/amp_ops.mojo
++++ b/autograd/amp_ops.mojo
+@@ -295,7 +295,7 @@
+     var c = a.p0
+     var scale = c.unsafe_load(AMP_CELL_SCALE)
+     if c.unsafe_load(AMP_CELL_FOUND) != Float32(0.0):
+-        c.unsafe_store(AMP_CELL_SCALE, identical_mul(scale, a.f1))
++        c.unsafe_store(AMP_CELL_SCALE, identical_mul(scale, a.f0))
+         _put_int(c, AMP_CELL_TRACKER, 0)
+         _put_int(c, AMP_CELL_SKIPPED, _word_int(c, AMP_CELL_SKIPPED) + 1)
+     else:

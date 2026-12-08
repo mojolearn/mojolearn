@@ -206,7 +206,7 @@ use crate::runtime::{
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 61188136920747874;
+pub const SCHEMA_HASH: i64 = 821005191870554321;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -56910,6 +56910,9 @@ static M_SGD__SET_T: MethodCell = MethodCell::new(c"SGD", c"set_t");
 static M_SGD__SET_EXP_AVG: MethodCell = MethodCell::new(c"SGD", c"set_exp_avg");
 static M_SGD__SET_EXP_AVG_SQ: MethodCell = MethodCell::new(c"SGD", c"set_exp_avg_sq");
 static M_SGD__PARAM_DEVICE: MethodCell = MethodCell::new(c"SGD", c"param_device");
+static M_SGD__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"SGD", c"step_all_reduce");
+static M_SGD__JOIN: MethodCell = MethodCell::new(c"SGD", c"join");
+static M_SGD__LEAVE: MethodCell = MethodCell::new(c"SGD", c"leave");
 
 impl<'p> SGD<'p> {
     /// A builder with every parameter at the Python class's default.
@@ -57084,6 +57087,34 @@ impl<'p> SGD<'p> {
     pub fn param_device(&self, options: &Options<'_>) -> Result<i64> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_SGD__PARAM_DEVICE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// `step_all_reduce` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_all_reduce(&self, replica_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(replica_grads.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_SGD__STEP_ALL_REDUCE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// `join` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn join(&self, options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_SGD__JOIN.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// `leave` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn leave(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SGD__LEAVE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     /// Number of steps taken (`scalar`, I64).
@@ -57407,6 +57438,9 @@ static M_ADAM__SET_T: MethodCell = MethodCell::new(c"Adam", c"set_t");
 static M_ADAM__SET_EXP_AVG: MethodCell = MethodCell::new(c"Adam", c"set_exp_avg");
 static M_ADAM__SET_EXP_AVG_SQ: MethodCell = MethodCell::new(c"Adam", c"set_exp_avg_sq");
 static M_ADAM__PARAM_DEVICE: MethodCell = MethodCell::new(c"Adam", c"param_device");
+static M_ADAM__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"Adam", c"step_all_reduce");
+static M_ADAM__JOIN: MethodCell = MethodCell::new(c"Adam", c"join");
+static M_ADAM__LEAVE: MethodCell = MethodCell::new(c"Adam", c"leave");
 
 impl<'p> Adam<'p> {
     /// A builder with every parameter at the Python class's default.
@@ -57581,6 +57615,34 @@ impl<'p> Adam<'p> {
     pub fn param_device(&self, options: &Options<'_>) -> Result<i64> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_ADAM__PARAM_DEVICE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// `step_all_reduce` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_all_reduce(&self, replica_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(replica_grads.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_ADAM__STEP_ALL_REDUCE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// `join` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn join(&self, options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_ADAM__JOIN.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// `leave` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn leave(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_ADAM__LEAVE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     /// Number of steps taken (`scalar`, I64).
@@ -57897,6 +57959,9 @@ static M_ADAMW__SET_T: MethodCell = MethodCell::new(c"AdamW", c"set_t");
 static M_ADAMW__SET_EXP_AVG: MethodCell = MethodCell::new(c"AdamW", c"set_exp_avg");
 static M_ADAMW__SET_EXP_AVG_SQ: MethodCell = MethodCell::new(c"AdamW", c"set_exp_avg_sq");
 static M_ADAMW__PARAM_DEVICE: MethodCell = MethodCell::new(c"AdamW", c"param_device");
+static M_ADAMW__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"AdamW", c"step_all_reduce");
+static M_ADAMW__JOIN: MethodCell = MethodCell::new(c"AdamW", c"join");
+static M_ADAMW__LEAVE: MethodCell = MethodCell::new(c"AdamW", c"leave");
 
 impl<'p> AdamW<'p> {
     /// A builder with every parameter at the Python class's default.
@@ -58071,6 +58136,34 @@ impl<'p> AdamW<'p> {
     pub fn param_device(&self, options: &Options<'_>) -> Result<i64> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_ADAMW__PARAM_DEVICE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// `step_all_reduce` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_all_reduce(&self, replica_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(replica_grads.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_ADAMW__STEP_ALL_REDUCE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// `join` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn join(&self, options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_ADAMW__JOIN.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// `leave` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn leave(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_ADAMW__LEAVE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     /// Number of steps taken (`scalar`, I64).
@@ -58365,6 +58458,9 @@ static M_RMSPROP__SET_LR: MethodCell = MethodCell::new(c"RMSprop", c"set_lr");
 static M_RMSPROP__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"RMSprop", c"set_lr_schedule");
 static M_RMSPROP__SET_T: MethodCell = MethodCell::new(c"RMSprop", c"set_t");
 static M_RMSPROP__SET_STATE: MethodCell = MethodCell::new(c"RMSprop", c"set_state");
+static M_RMSPROP__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"RMSprop", c"step_all_reduce");
+static M_RMSPROP__JOIN: MethodCell = MethodCell::new(c"RMSprop", c"join");
+static M_RMSPROP__LEAVE: MethodCell = MethodCell::new(c"RMSprop", c"leave");
 
 impl<'p> RMSprop<'p> {
     /// A builder with every parameter at the Python class's default.
@@ -58445,6 +58541,35 @@ impl<'p> RMSprop<'p> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_RMSPROP__SET_STATE.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
+    }
+
+    /// `step_all_reduce` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_all_reduce(&self, replica_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(replica_grads.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_RMSPROP__STEP_ALL_REDUCE.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// `join` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn join(&self, options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_RMSPROP__JOIN.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// `leave` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn leave(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_RMSPROP__LEAVE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     /// Number of steps taken (`scalar`, I64).
@@ -58659,6 +58784,9 @@ static M_ADAGRAD__SET_LR: MethodCell = MethodCell::new(c"Adagrad", c"set_lr");
 static M_ADAGRAD__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"Adagrad", c"set_lr_schedule");
 static M_ADAGRAD__SET_T: MethodCell = MethodCell::new(c"Adagrad", c"set_t");
 static M_ADAGRAD__SET_STATE: MethodCell = MethodCell::new(c"Adagrad", c"set_state");
+static M_ADAGRAD__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"Adagrad", c"step_all_reduce");
+static M_ADAGRAD__JOIN: MethodCell = MethodCell::new(c"Adagrad", c"join");
+static M_ADAGRAD__LEAVE: MethodCell = MethodCell::new(c"Adagrad", c"leave");
 
 impl<'p> Adagrad<'p> {
     /// A builder with every parameter at the Python class's default.
@@ -58739,6 +58867,35 @@ impl<'p> Adagrad<'p> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_ADAGRAD__SET_STATE.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
+    }
+
+    /// `step_all_reduce` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_all_reduce(&self, replica_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(replica_grads.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_ADAGRAD__STEP_ALL_REDUCE.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// `join` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn join(&self, options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_ADAGRAD__JOIN.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// `leave` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn leave(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_ADAGRAD__LEAVE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     /// Number of steps taken (`scalar`, I64).
@@ -58936,6 +59093,9 @@ static M_LION__SET_LR: MethodCell = MethodCell::new(c"Lion", c"set_lr");
 static M_LION__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"Lion", c"set_lr_schedule");
 static M_LION__SET_T: MethodCell = MethodCell::new(c"Lion", c"set_t");
 static M_LION__SET_STATE: MethodCell = MethodCell::new(c"Lion", c"set_state");
+static M_LION__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"Lion", c"step_all_reduce");
+static M_LION__JOIN: MethodCell = MethodCell::new(c"Lion", c"join");
+static M_LION__LEAVE: MethodCell = MethodCell::new(c"Lion", c"leave");
 
 impl<'p> Lion<'p> {
     /// A builder with every parameter at the Python class's default.
@@ -59016,6 +59176,35 @@ impl<'p> Lion<'p> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_LION__SET_STATE.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
+    }
+
+    /// `step_all_reduce` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_all_reduce(&self, replica_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(replica_grads.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_LION__STEP_ALL_REDUCE.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// `join` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn join(&self, options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_LION__JOIN.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// `leave` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn leave(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_LION__LEAVE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     /// Number of steps taken (`scalar`, I64).
@@ -59230,6 +59419,9 @@ static M_ADAFACTOR__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"Adafactor", 
 static M_ADAFACTOR__SET_T: MethodCell = MethodCell::new(c"Adafactor", c"set_t");
 static M_ADAFACTOR__STATE_DICT: MethodCell = MethodCell::new(c"Adafactor", c"state_dict");
 static M_ADAFACTOR__STATE_ITEMS: MethodCell = MethodCell::new(c"Adafactor", c"state_items");
+static M_ADAFACTOR__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"Adafactor", c"step_all_reduce");
+static M_ADAFACTOR__JOIN: MethodCell = MethodCell::new(c"Adafactor", c"join");
+static M_ADAFACTOR__LEAVE: MethodCell = MethodCell::new(c"Adafactor", c"leave");
 
 impl<'p> Adafactor<'p> {
     /// A builder with every parameter at the Python class's default.
@@ -59302,6 +59494,35 @@ impl<'p> Adafactor<'p> {
     fn state_items(&self, options: &Options<'_>) -> Result<Outputs> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         Ok(self.inner.call_admit(M_ADAFACTOR__STATE_ITEMS.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// `step_all_reduce` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_all_reduce(&self, replica_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(replica_grads.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_ADAFACTOR__STEP_ALL_REDUCE.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// `join` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn join(&self, options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_ADAFACTOR__JOIN.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// `leave` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn leave(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_ADAFACTOR__LEAVE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     /// Number of steps taken (`scalar`, I64).
@@ -59531,6 +59752,9 @@ static M_LAMB__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"LAMB", c"set_lr_s
 static M_LAMB__SET_T: MethodCell = MethodCell::new(c"LAMB", c"set_t");
 static M_LAMB__SET_FLAGS: MethodCell = MethodCell::new(c"LAMB", c"set_flags");
 static M_LAMB__SET_STATE: MethodCell = MethodCell::new(c"LAMB", c"set_state");
+static M_LAMB__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"LAMB", c"step_all_reduce");
+static M_LAMB__JOIN: MethodCell = MethodCell::new(c"LAMB", c"join");
+static M_LAMB__LEAVE: MethodCell = MethodCell::new(c"LAMB", c"leave");
 
 impl<'p> LAMB<'p> {
     /// A builder with every parameter at the Python class's default.
@@ -59620,6 +59844,35 @@ impl<'p> LAMB<'p> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_LAMB__SET_STATE.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
+    }
+
+    /// `step_all_reduce` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_all_reduce(&self, replica_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(replica_grads.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_LAMB__STEP_ALL_REDUCE.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// `join` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn join(&self, options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_LAMB__JOIN.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// `leave` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn leave(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_LAMB__LEAVE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     /// Number of steps taken (`scalar`, I64).
@@ -59823,6 +60076,9 @@ static M_ADAMAX__SET_LR: MethodCell = MethodCell::new(c"Adamax", c"set_lr");
 static M_ADAMAX__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"Adamax", c"set_lr_schedule");
 static M_ADAMAX__SET_T: MethodCell = MethodCell::new(c"Adamax", c"set_t");
 static M_ADAMAX__SET_STATE: MethodCell = MethodCell::new(c"Adamax", c"set_state");
+static M_ADAMAX__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"Adamax", c"step_all_reduce");
+static M_ADAMAX__JOIN: MethodCell = MethodCell::new(c"Adamax", c"join");
+static M_ADAMAX__LEAVE: MethodCell = MethodCell::new(c"Adamax", c"leave");
 
 impl<'p> Adamax<'p> {
     /// A builder with every parameter at the Python class's default.
@@ -59903,6 +60159,35 @@ impl<'p> Adamax<'p> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_ADAMAX__SET_STATE.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
+    }
+
+    /// `step_all_reduce` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_all_reduce(&self, replica_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(replica_grads.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_ADAMAX__STEP_ALL_REDUCE.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// `join` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn join(&self, options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_ADAMAX__JOIN.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// `leave` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn leave(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_ADAMAX__LEAVE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     /// Number of steps taken (`scalar`, I64).
@@ -60113,6 +60398,9 @@ static M_NADAM__SET_LR: MethodCell = MethodCell::new(c"NAdam", c"set_lr");
 static M_NADAM__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"NAdam", c"set_lr_schedule");
 static M_NADAM__SET_T: MethodCell = MethodCell::new(c"NAdam", c"set_t");
 static M_NADAM__SET_STATE: MethodCell = MethodCell::new(c"NAdam", c"set_state");
+static M_NADAM__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"NAdam", c"step_all_reduce");
+static M_NADAM__JOIN: MethodCell = MethodCell::new(c"NAdam", c"join");
+static M_NADAM__LEAVE: MethodCell = MethodCell::new(c"NAdam", c"leave");
 
 impl<'p> NAdam<'p> {
     /// A builder with every parameter at the Python class's default.
@@ -60193,6 +60481,35 @@ impl<'p> NAdam<'p> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_NADAM__SET_STATE.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
+    }
+
+    /// `step_all_reduce` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_all_reduce(&self, replica_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(replica_grads.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_NADAM__STEP_ALL_REDUCE.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// `join` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn join(&self, options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_NADAM__JOIN.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// `leave` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn leave(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_NADAM__LEAVE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     /// Number of steps taken (`scalar`, I64).
@@ -60305,6 +60622,312 @@ impl<'p> NAdam<'p> {
 impl<'p> From<&NAdam<'p>> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
     fn from(e: &NAdam<'p>) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+/// Loss scaling for mixed-precision training, as torch.amp.GradScaler: scale the loss before the backward, unscale the gradients, skip an optimizer step whose gradients hold inf or NaN, and grow or back off the scale.
+///
+/// Made by [`GradScaler::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct GradScaler {
+    inner: Estimator,
+}
+
+/// The builder of [`GradScaler`]: one setter per parameter of the Python class `GradScaler`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct GradScalerBuilder {
+    params: Params,
+}
+
+impl GradScalerBuilder {
+    /// Where the computation runs: None on this library's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+    pub fn device(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"device", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// The first scale. Python default: `65536.0`.
+    pub fn init_scale(mut self, value: f64) -> Self {
+        self.params.put_static(c"init_scale", Value::Float(value));
+        self
+    }
+
+    /// The scale's factor after growth_interval steps without inf or NaN; > 1. Python default: `2.0`.
+    pub fn growth_factor(mut self, value: f64) -> Self {
+        self.params.put_static(c"growth_factor", Value::Float(value));
+        self
+    }
+
+    /// The scale's factor after a step with inf or NaN; < 1. Python default: `0.5`.
+    pub fn backoff_factor(mut self, value: f64) -> Self {
+        self.params.put_static(c"backoff_factor", Value::Float(value));
+        self
+    }
+
+    /// Steps without inf or NaN before the scale grows. Python default: `2000`.
+    pub fn growth_interval(mut self, value: i64) -> Self {
+        self.params.put_static(c"growth_interval", Value::Int(value));
+        self
+    }
+
+    /// False: every method passes through (scale returns its input, step steps). Python default: `True`.
+    pub fn enabled(mut self, value: bool) -> Self {
+        self.params.put_static(c"enabled", Value::Bool(value));
+        self
+    }
+
+    /// Numeric mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`).
+    pub fn numeric_mode(mut self, value: Option<&str>) -> Self {
+        self.params.put_static(c"numeric_mode", match value { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+    /// at fit, as in Python. ARRAY / INTEGERS values are lent to the core (no copy) and kept by the
+    /// estimator.
+    pub fn build(self) -> Result<GradScaler> {
+        Ok(GradScaler { inner: Estimator::make_static(c"GradScaler", self.params)? })
+    }
+}
+
+static M_GRADSCALER__SCALE: MethodCell = MethodCell::new(c"GradScaler", c"scale");
+static M_GRADSCALER__UNSCALE_: MethodCell = MethodCell::new(c"GradScaler", c"unscale_");
+static M_GRADSCALER__STEP: MethodCell = MethodCell::new(c"GradScaler", c"step");
+static M_GRADSCALER__UPDATE: MethodCell = MethodCell::new(c"GradScaler", c"update");
+static M_GRADSCALER__GET_SCALE: MethodCell = MethodCell::new(c"GradScaler", c"get_scale");
+static M_GRADSCALER__GET_GROWTH_FACTOR: MethodCell = MethodCell::new(c"GradScaler", c"get_growth_factor");
+static M_GRADSCALER__GET_BACKOFF_FACTOR: MethodCell = MethodCell::new(c"GradScaler", c"get_backoff_factor");
+static M_GRADSCALER__GET_GROWTH_INTERVAL: MethodCell = MethodCell::new(c"GradScaler", c"get_growth_interval");
+static M_GRADSCALER__IS_ENABLED: MethodCell = MethodCell::new(c"GradScaler", c"is_enabled");
+static M_GRADSCALER__SET_GROWTH_FACTOR: MethodCell = MethodCell::new(c"GradScaler", c"set_growth_factor");
+static M_GRADSCALER__SET_BACKOFF_FACTOR: MethodCell = MethodCell::new(c"GradScaler", c"set_backoff_factor");
+static M_GRADSCALER__SET_GROWTH_INTERVAL: MethodCell = MethodCell::new(c"GradScaler", c"set_growth_interval");
+static M_GRADSCALER__STATE_DICT: MethodCell = MethodCell::new(c"GradScaler", c"state_dict");
+static M_GRADSCALER__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"GradScaler", c"load_state_dict");
+
+impl GradScaler {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> GradScalerBuilder {
+        GradScalerBuilder::default()
+    }
+
+    /// `scale` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn scale(&self, outputs: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(outputs.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_GRADSCALER__SCALE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// `unscale_` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn unscale_(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(grads.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_GRADSCALER__UNSCALE_.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step(&self, params: &[ArrayRef<'_>], grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(params.iter().map(|a| Some(*a)));
+        arrays_.extend(grads.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_GRADSCALER__STEP.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// `update` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn update(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_GRADSCALER__UPDATE.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// `get_scale` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn get_scale(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_GRADSCALER__GET_SCALE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// `get_growth_factor` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn get_growth_factor(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_GRADSCALER__GET_GROWTH_FACTOR.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// `get_backoff_factor` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn get_backoff_factor(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_GRADSCALER__GET_BACKOFF_FACTOR.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// `get_growth_interval` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn get_growth_interval(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_GRADSCALER__GET_GROWTH_INTERVAL.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// `is_enabled` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn is_enabled(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_GRADSCALER__IS_ENABLED.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// `set_growth_factor` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_growth_factor(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_GRADSCALER__SET_GROWTH_FACTOR.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// `set_backoff_factor` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_backoff_factor(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_GRADSCALER__SET_BACKOFF_FACTOR.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// `set_growth_interval` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_growth_interval(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_GRADSCALER__SET_GROWTH_INTERVAL.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn state_dict(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_GRADSCALER__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_GRADSCALER__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
+    /// a fit).
+    pub fn digest(&self) -> Result<String> {
+        self.inner.digest()
+    }
+
+    /// The training digest: 64 lowercase hex digits over the fit's training records ([`Estimator::training_digest`]).
+    pub fn training_digest(&self) -> Result<String> {
+        self.inner.training_digest()
+    }
+
+    /// Python's `numeric_mode_used()`: the numeric mode this model runs in.
+    pub fn numeric_mode_used(&self) -> Result<Mode> {
+        self.inner.numeric_mode_used()
+    }
+
+    /// Python's `vendor_used()`: the vendor of the column this model runs on.
+    pub fn vendor_used(&self) -> Result<Vendor> {
+        self.inner.vendor_used()
+    }
+
+    /// Does the core serve this class's MODEL FILE (save / load)?
+    pub const HAS_MODEL_FILE: bool = false;
+
+    /// The format tag of its model file (None: no model file).
+    pub const MODEL_FORMAT: Option<&'static str> = None;
+
+    /// scikit-learn's `clone`: a new unfitted `GradScaler` with these parameters ([`Estimator::clone_unfitted`]).
+    pub fn clone_unfitted(&self) -> Result<Self> {
+        Ok(GradScaler { inner: self.inner.clone_unfitted()? })
+    }
+
+    /// The warnings the last fit left, in Python's words.
+    pub fn warnings(&self) -> &[Warning] {
+        self.inner.warnings()
+    }
+
+    /// The fitted state as plain data ([`Estimator::save_state`]).
+    pub fn save_state(&self) -> Result<SavedState> {
+        self.inner.save_state()
+    }
+
+    /// A fitted `GradScaler` made again from a state it saved ([`Estimator::restore_state`]); a state of another
+    /// estimator is refused.
+    pub fn restore_state(saved: &SavedState) -> Result<Self> {
+        if saved.estimator() != "GradScaler" {
+            return Err(Error::adapter("TypeError", format!("a saved {} state is no GradScaler", saved.estimator())));
+        }
+        Ok(GradScaler { inner: Estimator::restore_state(saved)? })
+    }
+
+    /// The devices its family has kernels for (the manifest's).
+    pub fn devices() -> &'static [&'static str] {
+        &["cpu", "gpu"]
+    }
+
+    /// The numeric modes its family has kernels for (the manifest's).
+    pub fn modes() -> &'static [&'static str] {
+        &["identical", "fast"]
+    }
+
+    /// The generic estimator under it (methods by name, set_params, get_param, ...).
+    pub fn as_estimator(&self) -> &Estimator {
+        &self.inner
+    }
+
+    /// The generic estimator under it, mutably.
+    pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+        &mut self.inner
+    }
+
+    /// The generic estimator under it, by value.
+    pub fn into_estimator(self) -> Estimator {
+        self.inner
+    }
+
+    /// Frees the core state now and reports the status.
+    pub fn close(self) -> Result<()> {
+        self.inner.close()
+    }
+}
+
+impl From<&GradScaler> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &GradScaler) -> Value {
         Value::from(&e.inner)
     }
 }
@@ -62619,6 +63242,10 @@ impl Sequential {
     /// - `source` (estimator|None, default `None`): A BatchSource streaming the training data (X and y None).
     /// - `steps` (int|None, default `None`): With source: train at most this many batches in this call.
     /// - `y_ndim` (int|None, default `None`): y's rank (1: (n,), 2: (n, o)); filled by the adapter from y.
+    /// - `devices` (int|list|None, default `None`): Train data-parallel on these devices: each batch is split into logical shards, each device runs the same forward and backward on its shards, the gradients are summed in shard order and one optimizer step is taken (None: one device).
+    /// - `logical_shards` (int|None, default `None`): Shards per batch (None: the number of devices). The result depends on logical_shards, never on the number of devices: keep it fixed to move a run between device counts with the same values.
+    /// - `checkpoint_every` (int|None, default `None`): Write checkpoint_path every this many optimizer batches, at a batch boundary; from_checkpoint and fit(resume=True) continue at the next batch.
+    /// - `checkpoint_path` (str|None, default `None`): The checkpoint file each period replaces (with checkpoint_every).
     pub fn fit_with<'a>(&mut self, x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<()> {
         self.inner.fit_spec(M_SEQUENTIAL__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
     }
@@ -62876,6 +63503,11 @@ impl Sequential {
     /// Every validation loss of the last validated fit (`[k]`, F32).
     pub fn validation_loss_curve_(&self) -> Result<Matrix<f32>> {
         self.inner.attribute_matrix(c"validation_loss_curve_")
+    }
+
+    /// With grad_scaler: GradScaler.state_dict()'s values after the last fit or step: scale, growth_factor, backoff_factor, growth_interval and the growth tracker (`[5]`, F64).
+    pub fn grad_scaler_state_(&self) -> Result<Matrix<f64>> {
+        self.inner.attribute_matrix(c"grad_scaler_state_")
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -66021,6 +66653,8 @@ impl DistributedProgramBuilder {
 static M_DISTRIBUTEDPROGRAM__FIT: MethodCell = MethodCell::new(c"DistributedProgram", c"fit");
 static M_DISTRIBUTEDPROGRAM__RUN: MethodCell = MethodCell::new(c"DistributedProgram", c"run");
 static M_DISTRIBUTEDPROGRAM__STATE: MethodCell = MethodCell::new(c"DistributedProgram", c"state");
+static M_DISTRIBUTEDPROGRAM__JOIN: MethodCell = MethodCell::new(c"DistributedProgram", c"join");
+static M_DISTRIBUTEDPROGRAM__LEAVE: MethodCell = MethodCell::new(c"DistributedProgram", c"leave");
 static M_DISTRIBUTEDPROGRAM__RESIDENCY: MethodCell = MethodCell::new(c"DistributedProgram", c"residency");
 static M_DISTRIBUTEDPROGRAM__SAVE: MethodCell = MethodCell::new(c"DistributedProgram", c"save");
 static M_DISTRIBUTEDPROGRAM__CLOSE: MethodCell = MethodCell::new(c"DistributedProgram", c"close");
@@ -66054,7 +66688,24 @@ impl DistributedProgram {
     /// [`Value::Tensors`]).
     pub fn state(&self, options: &Options<'_>) -> Result<AdmitResult> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_DISTRIBUTEDPROGRAM__STATE.get()?, &arrays_, None, &["data", "data", "data", "int", "int", "int", "int"], Some(options))
+        self.inner.call_admit(M_DISTRIBUTEDPROGRAM__STATE.get()?, &arrays_, None, &["data", "data", "data", "int", "int", "int", "int", "int"], Some(options))
+    }
+
+    /// `join` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn join(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_DISTRIBUTEDPROGRAM__JOIN.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
+    /// `leave` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn leave(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_DISTRIBUTEDPROGRAM__LEAVE.get()?, &arrays_, None, &["int"], Some(options))?.word(0)
     }
 
     /// `residency` of the Python class: a typed core admission (its values checked by the core, in Python's

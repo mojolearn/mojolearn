@@ -1,0 +1,13 @@
+diff --git a/autograd/distributed_checkpoint.mojo b/autograd/distributed_checkpoint.mojo
+index 522a942f97..57c7abc729 100644
+--- a/autograd/distributed_checkpoint.mojo
++++ b/autograd/distributed_checkpoint.mojo
+@@ -83,7 +83,7 @@ def restore_distributed_state[E: Exec & Movable & Deinitable](mut d: Distributed
+     d.carry_num = Float32(0)
+     d.carry_den = Float32(0)
+     if distributed_header_words(ck) == DISTRIBUTED_HEADER_WORDS_2:
+-        d.batch = Int(ck.ext_ints[13])
++        d.batch = 0  # SABOTAGE (dist-train arm): the restore drops the data position
+         d.carry_num = bitcast[DType.float32](UInt32(Int(ck.ext_ints[14]) & 0xFFFFFFFF))
+         d.carry_den = bitcast[DType.float32](UInt32(Int(ck.ext_ints[15]) & 0xFFFFFFFF))
+     var scalar_at = 7 + Int(ck.ext_ints[8])

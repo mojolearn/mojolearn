@@ -1,0 +1,12 @@
+diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
+--- a/sequence/seq_wide.mojo
++++ b/sequence/seq_wide.mojo
+@@ -1322,7 +1322,7 @@
+     for j in range(Sk):
+         var p = Scalar[A](0)
+         if j < jmax:
+-            p = _div[A](_exp[A](_sub[A](_lds[S, A](a.p2, base + j), m)), s)
++            p = _div[A](_exp[A](_sub[A](_lds[S, A](a.p2, base + j), m)), _add[A](s, Scalar[A](1)))  # SABOTAGE faults-seq-wide-att-denominator (lane seq-dtypes2, 2026-12-07): the attention weights do not sum to 1, both columns
+         _sts[S, A](a.p2, base + j, p)
+         if drop:
+             var pd = Scalar[A](0)

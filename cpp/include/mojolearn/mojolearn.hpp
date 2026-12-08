@@ -1962,6 +1962,10 @@ public:
         double number = std::numeric_limits<double>::quiet_NaN();  // a number; a one-element numeric array's value too
         AnyArray array;
         std::vector<std::string> texts;  // a TEXT output (get_feature_names_out's names): its values
+        // adapters3 (wire6 W6-3): a TEXT output the core declares of rank 0 (Sequential.layers' layer name) is ONE
+        // string: `text` holds it and `is_text` is set (`texts` holds it too, as its one value)
+        std::string text;
+        bool is_text = false;
         // the states of an ESTIMATOR field, owned until taken (Outputs::take_models), freed with the entry otherwise
         std::shared_ptr<std::vector<detail::Adopted>> states;
     };
@@ -1989,6 +1993,8 @@ public:
     double scalar(std::size_t k) const { return entries_.at(k).number; }
     const AnyArray &array(std::string_view name) const { return at(name).array; }
     const std::vector<std::string> &texts(std::string_view name) const { return at(name).texts; }
+    /// One text (a TEXT output of rank 0; adapters3, wire6 W6-3).
+    const std::string &text(std::string_view name) const { return at(name).text; }
 
     /// Moves output k's array out.
     AnyArray take(std::size_t k) { return std::move(entries_.at(k).array); }
@@ -2143,6 +2149,11 @@ inline Outputs read_result(std::int64_t handle) {
                 if (end == std::string::npos) end = raw.size();
                 e.texts.emplace_back(raw, start, end - start);
                 start = end + 1;
+            }
+            // (adapters3, wire6 W6-3: a TEXT field of rank 0 is one string)
+            if (mojolearn_result_shape(handle, e.name.c_str(), &rank, shape) == 0 && rank == 0) {
+                e.is_text = true;
+                e.text = e.texts.empty() ? std::string() : e.texts.front();
             }
             out.entries_.push_back(std::move(e));
             continue;
@@ -3375,9 +3386,14 @@ private:
         std::int64_t form[8] = {0, 0, 0, 0, 0, 0, 0, 0};
         const std::int64_t features = X.present() && X.rank() == 3 ? X.extent(2) : X.cols();
         const std::int64_t asked = X.present() ? X.rows() : y.rows();
+        // (adapters3, wire6 W6-7: a described y's element dtype in the low byte BESIDE MOJOLEARN_LAYOUT_STRIDED)
+        const std::int64_t y_element =
+            !y.present() ? 0
+            : (y.dtype() & MOJOLEARN_LAYOUT_STRIDED) != 0 && y.data() != nullptr
+                ? ((static_cast<const mojolearn_strided *>(y.data())->dtype & 255) | MOJOLEARN_LAYOUT_STRIDED)
+                : (y.dtype() & (MOJOLEARN_LAYOUT_COLUMN_MAJOR - 1));
         const std::int64_t y_word = y.present()
-                                        ? (y.dtype() & (MOJOLEARN_LAYOUT_COLUMN_MAJOR - 1)) |
-                                              (y.rank() == 2 && y.cols() > 1 ? MOJOLEARN_LAYOUT_Y_MATRIX : 0)
+                                        ? y_element | (y.rank() == 2 && y.cols() > 1 ? MOJOLEARN_LAYOUT_Y_MATRIX : 0)
                                         : -1;
         detail::check(mojolearn_member_output_form(family_, state_, op, flags | x_steps(X), asked, features, targets,
                                                    y_word, form),
@@ -3481,23 +3497,24 @@ protected:
         return block;
     }
 
-    /// lane adapt2 (lm2b GEN 3, offer.dict_delivered): a construction value given as NAMED ARRAYS (Python's dict form),
-    /// sent as None at NEW and handed here to the delivering method's named array block once; a refusal frees the state.
-    void deliver_named(const char *method, const std::vector<std::pair<std::string, Input>> &named) {
-        std::vector<Input> arrays;
-        std::vector<std::string> keys;
-        arrays.reserve(named.size());
-        keys.reserve(named.size());
+    /// lane adapt2 (lm2b GEN 3, offer.dict_delivered): a construction value given as NAMED ARRAYS (Python's dict form):
+    /// `values` with `key` set to the DICT naming each array's element count (leftovers3 W-LO13), the arrays then being
+    /// the construction's block, which mojolearn_estimator_new_with_block delivers to the "delivered_by" method in the
+    /// same call (adapters3, wire6 W6-4; deleted: deliver_named, the second delivering call). Layout only. The pack
+    /// BORROWS `counts` (Pack::add): pass `named_counts(...)` in the same full expression as the construction.
+    static Value named_counts(const std::vector<std::pair<std::string, Input>> &named) {
+        std::vector<std::pair<std::string, double>> counts;
+        counts.reserve(named.size());
         for (const auto &item : named) {  // driver-loop: over the caller's named arrays (once, at construction)
-            keys.push_back(item.first);
-            arrays.push_back(item.second);
+            std::int64_t n = 1;
+            for (std::int64_t j = 0; j < item.second.rank(); ++j) n *= item.second.shape()[j];  // driver-loop: extents
+            counts.emplace_back(item.first, static_cast<double>(n));
         }
-        try {
-            (void)call_admit(detail::method_of(estimator_, method), arrays, keys, {}, Keywords());
-        } catch (...) {
-            reset();
-            throw;
-        }
+        return Value::dict(counts);
+    }
+    static detail::Pack with_value(detail::Pack values, const char *key, const Value &v) {
+        values.add(key, v);
+        return values;
     }
 
     /// lane adapt2 (nn2b2 W2, attribute "param"): the attribute IS the construction value (get_params()[name], the

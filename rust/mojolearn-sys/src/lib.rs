@@ -839,9 +839,9 @@ pub const MOJOLEARN_VERIFY_OUTCOME_NOT_ON_COLUMN: i64 = 4;
 /// two runs of the lane on this column gave two digests (a selected run's repeats: the verify_lanes function)
 pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
-pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 433;
+pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 434;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 61188136920747874;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 821005191870554321;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -3886,6 +3886,18 @@ pub const MOJOLEARN_EST_NADAM_PARAMS: i64 = 9;
 pub const MOJOLEARN_EST_NADAM_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_NADAM_MODES` of the header.
 pub const MOJOLEARN_EST_NADAM_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_GRADSCALER` of the header.
+pub const MOJOLEARN_EST_GRADSCALER: &CStr = c"GradScaler";
+/// `#define MOJOLEARN_EST_GRADSCALER_FAMILY` of the header.
+pub const MOJOLEARN_EST_GRADSCALER_FAMILY: i64 = MOJOLEARN_FAMILY_NN_OPTIM;
+/// `#define MOJOLEARN_EST_GRADSCALER_KIND` of the header.
+pub const MOJOLEARN_EST_GRADSCALER_KIND: i64 = 11;
+/// `#define MOJOLEARN_EST_GRADSCALER_PARAMS` of the header.
+pub const MOJOLEARN_EST_GRADSCALER_PARAMS: i64 = 7;
+/// `#define MOJOLEARN_EST_GRADSCALER_DEVICES` of the header.
+pub const MOJOLEARN_EST_GRADSCALER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_GRADSCALER_MODES` of the header.
+pub const MOJOLEARN_EST_GRADSCALER_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_PARAMGROUP` of the header.
 pub const MOJOLEARN_EST_PARAMGROUP: &CStr = c"ParamGroup";
 /// `#define MOJOLEARN_EST_PARAMGROUP_FAMILY` of the header.

@@ -12705,6 +12705,347 @@ pub mod fft {
 
 }
 
+/// The public module `adapters`.
+pub mod adapters {
+    /// The public module `h5ad`.
+    pub mod h5ad {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::{digest_parts, DigestParts, DigestValue};
+
+        /// Read an AnnData .h5ad file: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, every element by its key in the file ('X', 'obs', 'obs/cell_type', 'obsm/X_pca', 'uns/neighbors/params'). Returns the keys read, the kind of each, and one array per value, named by its key.
+        ///
+        /// Its outputs: `keys` (data), `kinds` (data), `elements` (data). Optional arguments through [`ReadH5ad`].
+        pub fn read_h5ad<'a>(path: &str) -> ReadH5ad<'a> {
+            let mut call = FunctionCall::new();
+            call.value(c"path", Value::Text(path.to_owned()));
+            ReadH5ad { call }
+        }
+
+        /// The call of [`read_h5ad`]: its optional arguments, then [`ReadH5ad::call`].
+        #[must_use]
+        pub struct ReadH5ad<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> ReadH5ad<'a> {
+            /// The elements to read, by their keys in the file (None: every element). Each is read with everything under it: a dataframe with its columns, a dict with its members (default `None`).
+            pub fn keys(mut self, keys: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"keys", keys.into());
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_READ_H5AD)
+            }
+        }
+
+        static F_READ_H5AD: FunctionCell = FunctionCell::new(c"adapters.h5ad.read_h5ad");
+
+    }
+
+    /// The public module `medimage`.
+    pub mod medimage {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::{digest_parts, DigestParts, DigestValue};
+
+        /// Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec, MINC1 or MINC2 .mnc) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
+        ///
+        /// Its outputs: `array` (data), `affine` (data), `spacing` (data), `orientation` (data), `slice_axis` (data), `format` (data), `header` (data), `files` (data), `dtype` (data). Optional arguments through [`ReadImage`].
+        pub fn read_image<'a>(source: impl Into<Value>) -> ReadImage<'a> {
+            let mut call = FunctionCall::new();
+            call.value(c"source", source.into());
+            ReadImage { call }
+        }
+
+        /// The call of [`read_image`]: its optional arguments, then [`ReadImage::call`].
+        #[must_use]
+        pub struct ReadImage<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> ReadImage<'a> {
+            /// For a volume file, the voxel axis to take the slices along (2: the third axis). A DICOM series is always read slice by slice (default `2`).
+            pub fn slice_axis(mut self, slice_axis: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"slice_axis", Value::Int(slice_axis));
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_READ_IMAGE)
+            }
+        }
+
+        static F_READ_IMAGE: FunctionCell = FunctionCell::new(c"adapters.medimage.read_image");
+
+        /// Read a label map as 2-D slices: a volume file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.
+        ///
+        /// Its outputs: `array` (data), `affine` (data), `spacing` (data), `orientation` (data), `slice_axis` (data), `format` (data), `header` (data), `files` (data), `dtype` (data). Optional arguments through [`ReadMask`].
+        pub fn read_mask<'a>(source: impl Into<Value>) -> ReadMask<'a> {
+            let mut call = FunctionCall::new();
+            call.value(c"source", source.into());
+            ReadMask { call }
+        }
+
+        /// The call of [`read_mask`]: its optional arguments, then [`ReadMask::call`].
+        #[must_use]
+        pub struct ReadMask<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> ReadMask<'a> {
+            /// As for read_image; use the same value as for the images (default `2`).
+            pub fn slice_axis(mut self, slice_axis: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"slice_axis", Value::Int(slice_axis));
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_READ_MASK)
+            }
+        }
+
+        static F_READ_MASK: FunctionCell = FunctionCell::new(c"adapters.medimage.read_mask");
+
+        /// One channel per class from a label map, the masks a U-Net fit takes: (n_samples, classes, *spatial) float32, channel c 1.0 where the label is c and 0.0 elsewhere. A label outside [0, classes) raises an error that names it and its position.
+        ///
+        /// Its outputs: `out` (data). Optional arguments through [`OneHot`].
+        pub fn one_hot<'a>(labels: impl Into<ArrayRef<'a>>, classes: i64) -> OneHot<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"labels", labels.into());
+            call.value(c"classes", Value::Int(classes));
+            OneHot { call }
+        }
+
+        /// The call of [`one_hot`]: its optional arguments, then [`OneHot::call`].
+        #[must_use]
+        pub struct OneHot<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> OneHot<'a> {
+            /// Accepted as the Session's device; the masks are written where they are returned (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ONE_HOT)
+            }
+        }
+
+        static F_ONE_HOT: FunctionCell = FunctionCell::new(c"adapters.medimage.one_hot");
+
+        /// Training arrays from image files and their mask files: X, the slices of every image in order, (n_slices, channels, height, width) float32, and masks, their one-hot label maps (n_slices, classes, height, width) float32 for fit(X, masks) with loss='dice' or 'dice_ce'.
+        ///
+        /// Its outputs: `X` (data), `masks` (data). Optional arguments through [`ReadPairs`].
+        pub fn read_pairs<'a>(images: impl Into<Value>, masks: impl Into<Value>, classes: i64) -> ReadPairs<'a> {
+            let mut call = FunctionCall::new();
+            call.value(c"images", images.into());
+            call.value(c"masks", masks.into());
+            call.value(c"classes", Value::Int(classes));
+            ReadPairs { call }
+        }
+
+        /// The call of [`read_pairs`]: its optional arguments, then [`ReadPairs::call`].
+        #[must_use]
+        pub struct ReadPairs<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> ReadPairs<'a> {
+            /// As for read_image, for every file (default `2`).
+            pub fn slice_axis(mut self, slice_axis: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"slice_axis", Value::Int(slice_axis));
+                self
+            }
+
+            /// As for one_hot (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_READ_PAIRS)
+            }
+        }
+
+        static F_READ_PAIRS: FunctionCell = FunctionCell::new(c"adapters.medimage.read_pairs");
+
+        /// Write a label map aligned with an image read by read_image from a volume file: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair), an Analyze pair for an Analyze image, or an MGH file (.mgh, .mgz), with the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Labels the stored dtype cannot hold are scaled into it with the header's slope and intercept, as nibabel stores them. Returns path.
+        ///
+        /// Its outputs: `path` (data). Optional arguments through [`WriteNifti`].
+        pub fn write_nifti<'a>(labels: impl Into<ArrayRef<'a>>, like: i64, path: &str) -> WriteNifti<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"labels", labels.into());
+            call.value(c"like", Value::Int(like));
+            call.value(c"path", Value::Text(path.to_owned()));
+            WriteNifti { call }
+        }
+
+        /// The call of [`write_nifti`]: its optional arguments, then [`WriteNifti::call`].
+        #[must_use]
+        pub struct WriteNifti<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> WriteNifti<'a> {
+            /// The data type stored in the file; 'int16' for more than 255 classes (None: numpy's default, float64) (default `'uint8'`).
+            pub fn dtype(mut self, dtype: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_WRITE_NIFTI)
+            }
+        }
+
+        static F_WRITE_NIFTI: FunctionCell = FunctionCell::new(c"adapters.medimage.write_nifti");
+
+        /// Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Each file keeps the source's transfer syntax when it is uncompressed or Deflated; a source compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or JPEG-LS is written Explicit VR Little Endian. Returns the files written, one per slice in array order.
+        ///
+        /// Its outputs: `files` (data). Optional arguments through [`WriteDicom`].
+        pub fn write_dicom<'a>(labels: impl Into<ArrayRef<'a>>, like: i64, directory: &str) -> WriteDicom<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"labels", labels.into());
+            call.value(c"like", Value::Int(like));
+            call.value(c"directory", Value::Text(directory.to_owned()));
+            WriteDicom { call }
+        }
+
+        /// The call of [`write_dicom`]: its optional arguments, then [`WriteDicom::call`].
+        #[must_use]
+        pub struct WriteDicom<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> WriteDicom<'a> {
+            /// The new series' description (default `'Mojolearn segmentation'`).
+            pub fn series_description(mut self, series_description: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"series_description", Value::Text(series_description.to_owned()));
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_WRITE_DICOM)
+            }
+        }
+
+        static F_WRITE_DICOM: FunctionCell = FunctionCell::new(c"adapters.medimage.write_dicom");
+
+        /// Write a label map in the format of the image it was predicted from: write_nifti (destination a file) for an image read from a NIfTI file, write_dicom (destination a directory) for a DICOM series; dtype and series_description are passed on to the one that takes them. Returns what that writer returns.
+        ///
+        /// Its outputs: `written` (data). Optional arguments through [`WriteMask`].
+        pub fn write_mask<'a>(labels: impl Into<ArrayRef<'a>>, like: i64, destination: &str) -> WriteMask<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"labels", labels.into());
+            call.value(c"like", Value::Int(like));
+            call.value(c"destination", Value::Text(destination.to_owned()));
+            WriteMask { call }
+        }
+
+        /// The call of [`write_mask`]: its optional arguments, then [`WriteMask::call`].
+        #[must_use]
+        pub struct WriteMask<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> WriteMask<'a> {
+            /// write_nifti's dtype (None: its default, 'uint8') (default `None`).
+            pub fn dtype(mut self, dtype: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// write_dicom's series_description (None: its default) (default `None`).
+            pub fn series_description(mut self, series_description: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"series_description", match series_description { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_WRITE_MASK)
+            }
+        }
+
+        static F_WRITE_MASK: FunctionCell = FunctionCell::new(c"adapters.medimage.write_mask");
+
+    }
+
+}
+
 /// The public module `image`.
 pub mod image {
     #[allow(unused_imports)]
@@ -16632,301 +16973,6 @@ pub mod mcrisk {
     }
 
     static F_STRESS_TEST: FunctionCell = FunctionCell::new(c"mcrisk.stress_test");
-
-}
-
-/// The public module `adapters`.
-pub mod adapters {
-    /// The public module `medimage`.
-    pub mod medimage {
-        #[allow(unused_imports)]
-        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
-        #[allow(unused_imports)]
-        use crate::runtime::{digest_parts, DigestParts, DigestValue};
-
-        /// Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).
-        ///
-        /// Its outputs: `array` (data), `affine` (data), `spacing` (data), `orientation` (data), `slice_axis` (data), `format` (data), `header` (data), `files` (data), `dtype` (data). Optional arguments through [`ReadImage`].
-        pub fn read_image<'a>(source: impl Into<Value>) -> ReadImage<'a> {
-            let mut call = FunctionCall::new();
-            call.value(c"source", source.into());
-            ReadImage { call }
-        }
-
-        /// The call of [`read_image`]: its optional arguments, then [`ReadImage::call`].
-        #[must_use]
-        pub struct ReadImage<'a> {
-            call: FunctionCall<'a>,
-        }
-
-        impl<'a> ReadImage<'a> {
-            /// For a volume file, the voxel axis to take the slices along (2: the third axis). A DICOM series is always read slice by slice (default `2`).
-            pub fn slice_axis(mut self, slice_axis: i64) -> Self {
-                let call = &mut self.call;
-                call.value(c"slice_axis", Value::Int(slice_axis));
-                self
-            }
-
-            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-                self.call.keyword(name, value.into());
-                self
-            }
-
-            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-            pub fn call(self) -> Result<Outputs> {
-                self.call.run(&F_READ_IMAGE)
-            }
-        }
-
-        static F_READ_IMAGE: FunctionCell = FunctionCell::new(c"adapters.medimage.read_image");
-
-        /// Read a label map as 2-D slices: a volume file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.
-        ///
-        /// Its outputs: `array` (data), `affine` (data), `spacing` (data), `orientation` (data), `slice_axis` (data), `format` (data), `header` (data), `files` (data), `dtype` (data). Optional arguments through [`ReadMask`].
-        pub fn read_mask<'a>(source: impl Into<Value>) -> ReadMask<'a> {
-            let mut call = FunctionCall::new();
-            call.value(c"source", source.into());
-            ReadMask { call }
-        }
-
-        /// The call of [`read_mask`]: its optional arguments, then [`ReadMask::call`].
-        #[must_use]
-        pub struct ReadMask<'a> {
-            call: FunctionCall<'a>,
-        }
-
-        impl<'a> ReadMask<'a> {
-            /// As for read_image; use the same value as for the images (default `2`).
-            pub fn slice_axis(mut self, slice_axis: i64) -> Self {
-                let call = &mut self.call;
-                call.value(c"slice_axis", Value::Int(slice_axis));
-                self
-            }
-
-            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-                self.call.keyword(name, value.into());
-                self
-            }
-
-            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-            pub fn call(self) -> Result<Outputs> {
-                self.call.run(&F_READ_MASK)
-            }
-        }
-
-        static F_READ_MASK: FunctionCell = FunctionCell::new(c"adapters.medimage.read_mask");
-
-        /// One channel per class from a label map, the masks a U-Net fit takes: (n_samples, classes, *spatial) float32, channel c 1.0 where the label is c and 0.0 elsewhere. A label outside [0, classes) raises an error that names it and its position.
-        ///
-        /// Its outputs: `out` (data). Optional arguments through [`OneHot`].
-        pub fn one_hot<'a>(labels: impl Into<ArrayRef<'a>>, classes: i64) -> OneHot<'a> {
-            let mut call = FunctionCall::new();
-            call.array(c"labels", labels.into());
-            call.value(c"classes", Value::Int(classes));
-            OneHot { call }
-        }
-
-        /// The call of [`one_hot`]: its optional arguments, then [`OneHot::call`].
-        #[must_use]
-        pub struct OneHot<'a> {
-            call: FunctionCall<'a>,
-        }
-
-        impl<'a> OneHot<'a> {
-            /// Accepted as the Session's device; the masks are written where they are returned (default `None`).
-            pub fn device(mut self, device: Option<&str>) -> Self {
-                let call = &mut self.call;
-                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-                self
-            }
-
-            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-                self.call.keyword(name, value.into());
-                self
-            }
-
-            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-            pub fn call(self) -> Result<Outputs> {
-                self.call.run(&F_ONE_HOT)
-            }
-        }
-
-        static F_ONE_HOT: FunctionCell = FunctionCell::new(c"adapters.medimage.one_hot");
-
-        /// Training arrays from image files and their mask files: X, the slices of every image in order, (n_slices, channels, height, width) float32, and masks, their one-hot label maps (n_slices, classes, height, width) float32 for fit(X, masks) with loss='dice' or 'dice_ce'.
-        ///
-        /// Its outputs: `X` (data), `masks` (data). Optional arguments through [`ReadPairs`].
-        pub fn read_pairs<'a>(images: impl Into<Value>, masks: impl Into<Value>, classes: i64) -> ReadPairs<'a> {
-            let mut call = FunctionCall::new();
-            call.value(c"images", images.into());
-            call.value(c"masks", masks.into());
-            call.value(c"classes", Value::Int(classes));
-            ReadPairs { call }
-        }
-
-        /// The call of [`read_pairs`]: its optional arguments, then [`ReadPairs::call`].
-        #[must_use]
-        pub struct ReadPairs<'a> {
-            call: FunctionCall<'a>,
-        }
-
-        impl<'a> ReadPairs<'a> {
-            /// As for read_image, for every file (default `2`).
-            pub fn slice_axis(mut self, slice_axis: i64) -> Self {
-                let call = &mut self.call;
-                call.value(c"slice_axis", Value::Int(slice_axis));
-                self
-            }
-
-            /// As for one_hot (default `None`).
-            pub fn device(mut self, device: Option<&str>) -> Self {
-                let call = &mut self.call;
-                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-                self
-            }
-
-            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-                self.call.keyword(name, value.into());
-                self
-            }
-
-            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-            pub fn call(self) -> Result<Outputs> {
-                self.call.run(&F_READ_PAIRS)
-            }
-        }
-
-        static F_READ_PAIRS: FunctionCell = FunctionCell::new(c"adapters.medimage.read_pairs");
-
-        /// Write a label map aligned with an image read by read_image from a volume file: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair), an Analyze pair for an Analyze image, or an MGH file (.mgh, .mgz), with the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Labels the stored dtype cannot hold are scaled into it with the header's slope and intercept, as nibabel stores them. Returns path.
-        ///
-        /// Its outputs: `path` (data). Optional arguments through [`WriteNifti`].
-        pub fn write_nifti<'a>(labels: impl Into<ArrayRef<'a>>, like: i64, path: &str) -> WriteNifti<'a> {
-            let mut call = FunctionCall::new();
-            call.array(c"labels", labels.into());
-            call.value(c"like", Value::Int(like));
-            call.value(c"path", Value::Text(path.to_owned()));
-            WriteNifti { call }
-        }
-
-        /// The call of [`write_nifti`]: its optional arguments, then [`WriteNifti::call`].
-        #[must_use]
-        pub struct WriteNifti<'a> {
-            call: FunctionCall<'a>,
-        }
-
-        impl<'a> WriteNifti<'a> {
-            /// The data type stored in the file; 'int16' for more than 255 classes (None: numpy's default, float64) (default `'uint8'`).
-            pub fn dtype(mut self, dtype: Option<&str>) -> Self {
-                let call = &mut self.call;
-                call.value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-                self
-            }
-
-            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-                self.call.keyword(name, value.into());
-                self
-            }
-
-            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-            pub fn call(self) -> Result<Outputs> {
-                self.call.run(&F_WRITE_NIFTI)
-            }
-        }
-
-        static F_WRITE_NIFTI: FunctionCell = FunctionCell::new(c"adapters.medimage.write_nifti");
-
-        /// Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Each file keeps the source's transfer syntax when it is uncompressed or Deflated; a source compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or JPEG-LS is written Explicit VR Little Endian. Returns the files written, one per slice in array order.
-        ///
-        /// Its outputs: `files` (data). Optional arguments through [`WriteDicom`].
-        pub fn write_dicom<'a>(labels: impl Into<ArrayRef<'a>>, like: i64, directory: &str) -> WriteDicom<'a> {
-            let mut call = FunctionCall::new();
-            call.array(c"labels", labels.into());
-            call.value(c"like", Value::Int(like));
-            call.value(c"directory", Value::Text(directory.to_owned()));
-            WriteDicom { call }
-        }
-
-        /// The call of [`write_dicom`]: its optional arguments, then [`WriteDicom::call`].
-        #[must_use]
-        pub struct WriteDicom<'a> {
-            call: FunctionCall<'a>,
-        }
-
-        impl<'a> WriteDicom<'a> {
-            /// The new series' description (default `'Mojolearn segmentation'`).
-            pub fn series_description(mut self, series_description: &str) -> Self {
-                let call = &mut self.call;
-                call.value(c"series_description", Value::Text(series_description.to_owned()));
-                self
-            }
-
-            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-                self.call.keyword(name, value.into());
-                self
-            }
-
-            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-            pub fn call(self) -> Result<Outputs> {
-                self.call.run(&F_WRITE_DICOM)
-            }
-        }
-
-        static F_WRITE_DICOM: FunctionCell = FunctionCell::new(c"adapters.medimage.write_dicom");
-
-        /// Write a label map in the format of the image it was predicted from: write_nifti (destination a file) for an image read from a NIfTI file, write_dicom (destination a directory) for a DICOM series; dtype and series_description are passed on to the one that takes them. Returns what that writer returns.
-        ///
-        /// Its outputs: `written` (data). Optional arguments through [`WriteMask`].
-        pub fn write_mask<'a>(labels: impl Into<ArrayRef<'a>>, like: i64, destination: &str) -> WriteMask<'a> {
-            let mut call = FunctionCall::new();
-            call.array(c"labels", labels.into());
-            call.value(c"like", Value::Int(like));
-            call.value(c"destination", Value::Text(destination.to_owned()));
-            WriteMask { call }
-        }
-
-        /// The call of [`write_mask`]: its optional arguments, then [`WriteMask::call`].
-        #[must_use]
-        pub struct WriteMask<'a> {
-            call: FunctionCall<'a>,
-        }
-
-        impl<'a> WriteMask<'a> {
-            /// write_nifti's dtype (None: its default, 'uint8') (default `None`).
-            pub fn dtype(mut self, dtype: Option<&str>) -> Self {
-                let call = &mut self.call;
-                call.value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-                self
-            }
-
-            /// write_dicom's series_description (None: its default) (default `None`).
-            pub fn series_description(mut self, series_description: Option<&str>) -> Self {
-                let call = &mut self.call;
-                call.value(c"series_description", match series_description { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-                self
-            }
-
-            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-                self.call.keyword(name, value.into());
-                self
-            }
-
-            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-            pub fn call(self) -> Result<Outputs> {
-                self.call.run(&F_WRITE_MASK)
-            }
-        }
-
-        static F_WRITE_MASK: FunctionCell = FunctionCell::new(c"adapters.medimage.write_mask");
-
-    }
 
 }
 

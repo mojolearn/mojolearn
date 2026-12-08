@@ -23,7 +23,15 @@ address; the "undefined address" (all bits set) is H5_UNDEF here.
 
 REFUSED BY NAME (the feature and where): a superblock version above 3, sizes of offsets or lengths other than 2, 4
 or 8, a file driver other than the default (a driver information block), and every feature the other parts name.
-Metadata checksums (Jenkins lookup3 of version 2 structures) are not verified: a structure is read as it lies.
+METADATA CHECKSUMS (audit-dist, 2026-12-07; was: not verified): the Jenkins lookup3 sum the format stores after a
+version 2 / 3 superblock, a version 2 object header and each of its continuation blocks, a version 2 B-tree's header
+and nodes, a fractal heap's header, indirect blocks and (when its header says so) direct blocks is computed
+(`h5_lookup3`, libhdf5's H5_checksum_lookup3: `hashlittle` read byte by byte, initval 0) and compared; a mismatch is
+refused by name ("... metadata checksum does not match"), never read as it lies. Each structure is summed once per
+time the reader parses it (no element loop sums anything).
+BOUNDS (audit-dist): every length and offset taken from the file is checked before use in a form that cannot overflow
+(`need`: count <= file length - at); a walk over a structure that points to other structures (B-trees, continuation
+chains, fractal heap blocks) refuses a structure it meets twice or a depth its header does not allow.
 
 CARE: the file is read from disk ONCE per public read (one `read_bytes`); every later step reads these bytes in place.
 No state outside the H5File the caller holds."""
@@ -137,7 +145,9 @@ struct H5File(Movable):
     def need(self, at: Int, count: Int, what: String) raises:
         """Refused when bytes [at, at + count) are not all in the file (a structure cut short or an address past
         the end)."""
-        if at < 0 or count < 0 or at + count > len(self.data):
+        # audit-dist: `count > len - at`, never `at + count > len` (a length word near 2**63 wrapped the sum negative
+        # and passed the old test)
+        if at < 0 or count < 0 or at > len(self.data) or count > len(self.data) - at:
             raise Error("ValueError: " + schema_repr_text(self.path) + " is not a readable HDF5 file: " + what
                 + " at byte " + String(at) + " (" + String(count) + " bytes) runs past the end of the file ("
                 + String(len(self.data)) + " bytes)")
@@ -209,6 +219,8 @@ struct H5File(Movable):
 
     def cstring(self, at: Int, what: String) raises -> String:
         """The NUL-terminated text at byte `at`."""
+        if at < 0 or at >= len(self.data):  # audit-dist: a name offset outside the file was read before the test
+            raise self.bad(what + " outside the file", at)
         var end = at
         while end < len(self.data) and self.data[end] != 0:  # small-loop(one name's bytes)
             end += 1
@@ -227,6 +239,107 @@ struct H5File(Movable):
     def at_address(self) -> Int:
         """The address of the file's first byte (for pointer reads in place)."""
         return Int(self.data.unsafe_ptr())
+
+    def verify_sum(self, start: Int, count: Int, what: String, zero_at: Int = -1) raises:
+        """THE METADATA CHECKSUM (module note): the lookup3 sum of bytes [start, start + count) against the 32-bit
+        little-endian word stored at start + count; `zero_at` (an offset from `start`) the four bytes summed as 0
+        (a direct block's own checksum field, inside the summed range: then the stored word is read there)."""
+        var stored_at = start + count if zero_at < 0 else start + zero_at
+        self.need(start, count, what)
+        self.need(stored_at, 4, what + "'s checksum")
+        var stored = self.le(stored_at, 4)
+        var computed = Int(h5_lookup3(self.at_address() + start, count, zero_at))
+        if stored != computed:
+            raise self.bad(what + "'s metadata checksum does not match (stored " + String(stored) + ", computed "
+                + String(computed) + ")", start)
+
+    def mul(self, a: Int, b: Int, what: String, at: Int) raises -> Int:
+        """a * b for sizes read from the file (a, b >= 0), refused when the product passes 2**62 (audit-dist: an
+        element count times an item size wrapped)."""
+        if a < 0 or b < 0:
+            raise self.bad(what + " of a negative size", at)
+        if a != 0 and b > (1 << 62) // a:
+            raise self.bad(what + " larger than 2**62 bytes", at)
+        return a * b
+
+
+# ---- the metadata checksum: Bob Jenkins' lookup3 (public domain), as libhdf5's H5_checksum_lookup3 computes it
+
+
+@always_inline
+def _rot(x: UInt32, k: Int) -> UInt32:
+    return (x << UInt32(k)) | (x >> UInt32(32 - k))
+
+
+@always_inline
+def _word(p: H5U8P, at: Int, end: Int, zero_at: Int) -> UInt32:
+    """The little-endian word of bytes at .. at + 3 (a byte at or past `end` counts 0: the last block's fall-through;
+    a byte in [zero_at, zero_at + 4) counts 0)."""
+    var v = UInt32(0)
+    for k in range(4):  # small-loop(one word's bytes)
+        var i = at + k
+        if i < end and not (zero_at >= 0 and i >= zero_at and i < zero_at + 4):
+            v |= UInt32(p[i]) << UInt32(8 * k)
+    return v
+
+
+def h5_lookup3(address: Int, count: Int, zero_at: Int = -1, initval: UInt32 = 0) -> UInt32:
+    """`hashlittle(key, count, initval)` of lookup3.c over the `count` bytes at memory `address`, the bytes read one at
+    a time (libhdf5 H5checksum.c H5_checksum_lookup3; endianness-free). Known answers (lookup3.c driver5):
+    "" -> 0xdeadbeef; "Four score and seven years ago" (30 bytes) -> 0x17770551, with initval 1 -> 0xcd628161.
+    `zero_at` >= 0: the four bytes from that offset summed as 0. Wrapping 32-bit arithmetic throughout."""
+    var p = H5U8P(unsafe_from_address=address)
+    var a = UInt32(0xDEADBEEF) + UInt32(count & 0xFFFFFFFF) + initval
+    var b = a
+    var c = a
+    var at = 0
+    var length = count
+    while length > 12:  # small-loop(a metadata structure's 12-byte blocks)
+        a += _word(p, at, count, zero_at)
+        b += _word(p, at + 4, count, zero_at)
+        c += _word(p, at + 8, count, zero_at)
+        # mix(a, b, c)
+        a -= c
+        a ^= _rot(c, 4)
+        c += b
+        b -= a
+        b ^= _rot(a, 6)
+        a += c
+        c -= b
+        c ^= _rot(b, 8)
+        b += a
+        a -= c
+        a ^= _rot(c, 16)
+        c += b
+        b -= a
+        b ^= _rot(a, 19)
+        a += c
+        c -= b
+        c ^= _rot(b, 4)
+        b += a
+        length -= 12
+        at += 12
+    if length == 0:
+        return c
+    # the last block (1 .. 12 bytes; the bytes past the end count 0), then final(a, b, c)
+    a += _word(p, at, count, zero_at)
+    b += _word(p, at + 4, count, zero_at)
+    c += _word(p, at + 8, count, zero_at)
+    c ^= b
+    c -= _rot(b, 14)
+    a ^= c
+    a -= _rot(c, 11)
+    b ^= a
+    b -= _rot(a, 25)
+    c ^= b
+    c -= _rot(b, 16)
+    a ^= c
+    a -= _rot(c, 4)
+    b ^= a
+    b -= _rot(a, 14)
+    c ^= b
+    c -= _rot(b, 24)
+    return c
 
 
 @always_inline
@@ -309,6 +422,8 @@ def h5_from_bytes(path: String, var data: List[UInt8]) raises -> H5File:
         _sizes(f, at)
         var p = at + 12
         f.need(p, 4 * f.so + 4, "the superblock")
+        # audit-dist: the superblock's checksum (its 12 + 4 offsets' bytes, the sum after them)
+        f.verify_sum(at, 12 + 4 * f.so, "the superblock")
         f.base = at
         f.root = f.address(p + 3 * f.so)
     else:

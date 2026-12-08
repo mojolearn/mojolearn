@@ -423,7 +423,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    Sequential.pixel_shuffle: a method without X: Mojo's method forms take X (List[Float32])
    Sequential.pixel_unshuffle: a method without X: Mojo's method forms take X (List[Float32])
    Sequential.compile: a method without X: Mojo's method forms take X (List[Float32])
-   Sequential.fit: the keywords batch_size, shuffle, source, steps, y_ndim have no Mojo form here
+   Sequential.fit: the keywords batch_size, shuffle, source, steps, y_ndim, devices, logical_shards, checkpoint_every, checkpoint_path have no Mojo form here
    Sequential.predict: its keywords dtype are not offered (the core's defaults hold)
    Sequential.predict_proba: its keywords dtype are not offered (the core's defaults hold)
    Sequential.add: a method without X: Mojo's method forms take X (List[Float32])
@@ -735,6 +735,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    LAMB: save / load: the model file does not serve this class
    Adamax: save / load: the model file does not serve this class
    NAdam: save / load: the model file does not serve this class
+   GradScaler: save / load: the model file does not serve this class
    ParamGroup: save / load: the model file does not serve this class
    StepLR: save / load: the model file does not serve this class
    ExponentialLR: save / load: the model file does not serve this class
@@ -903,9 +904,10 @@ from core.member_abi import (
 )
 from core.member_schema_types import SchemaValue, SCHEMA_OP_NAMES
 from core.member_used import member_used_mode_name, member_used_vendor_name
-from core.member_labels import MEMBER_CLASSES_LABELS
+from core.member_labels import MEMBER_CLASSES_LABELS, MEMBER_CLASSES_GIVEN
 from mojo_api.member import (
     Member, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,
+    text_values,
     apply_int32, apply_float64, query_float32, query_float64, query_int32,
     named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text,
     named_numbers, named_array, named_dict, named_integers, named_texts, NamedOutputs,
@@ -914,7 +916,7 @@ from mojo_api.member import (
 )
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 61188136920747874
+comptime MOJO_API_SCHEMA_HASH = 821005191870554321
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -2427,7 +2429,7 @@ struct LogisticRegressionPropensityModel(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`predict` (the Python method predict) through the core's call_named: its RESULT's fields by name."""
@@ -2525,7 +2527,7 @@ struct IPWEstimator(Movable):
         if p:
             fit_keys.append(String("p"))
             fit_values.append(named_array(p.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def conf_int(mut self, *, alpha: Optional[Float64] = None) raises -> NamedOutputs:
         """`conf_int` (the Python method conf_int) through the core's call_named: its RESULT's fields by name."""
@@ -2656,7 +2658,7 @@ struct DRLearner(Movable):
         if W:
             fit_keys.append(String("W"))
             fit_values.append(named_array(W.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], T: Optional[List[Float64]] = None, *, W: Optional[List[Float64]] = None) raises:
         """`fit`: X, y, sample_weight -> self."""
@@ -2668,7 +2670,7 @@ struct DRLearner(Movable):
         if W:
             fit_keys.append(String("W"))
             fit_values.append(named_array(W.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def effect(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`effect` (the Python method effect) through the core's call_named: its RESULT's fields by name."""
@@ -2918,7 +2920,7 @@ struct SLearner(Movable):
         if T:
             fit_keys.append(String("T"))
             fit_values.append(named_array(T.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def effect(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`effect` (the Python method effect) through the core's call_named: its RESULT's fields by name."""
@@ -3009,7 +3011,7 @@ struct TLearner(Movable):
         if T:
             fit_keys.append(String("T"))
             fit_values.append(named_array(T.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def effect(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`effect` (the Python method effect) through the core's call_named: its RESULT's fields by name."""
@@ -3104,7 +3106,7 @@ struct XLearner(Movable):
         if T:
             fit_keys.append(String("T"))
             fit_values.append(named_array(T.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def effect(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`effect` (the Python method effect) through the core's call_named: its RESULT's fields by name."""
@@ -3208,11 +3210,11 @@ struct ElasticNet(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -3332,11 +3334,11 @@ struct Lasso(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -3581,7 +3583,7 @@ struct CNNClassifier(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -3635,9 +3637,9 @@ struct CNNClassifier(Movable):
         """scikit-learn's clone: a new unfitted CNNClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -5697,7 +5699,7 @@ struct DARTRegressor(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`predict`: X -> F64[n]."""
@@ -5823,7 +5825,7 @@ struct DARTClassifier(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -5885,9 +5887,9 @@ struct DARTClassifier(Movable):
         """scikit-learn's clone: a new unfitted DARTClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -6486,7 +6488,7 @@ struct LinearDiscriminantAnalysis(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -6535,7 +6537,7 @@ struct LinearDiscriminantAnalysis(Movable):
         """`fit_transform`: X, y -> F32[n,c]."""
         var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float32](length=size[0] * size[1], fill=0.0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
         return out^
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
@@ -6611,9 +6613,9 @@ struct LinearDiscriminantAnalysis(Movable):
         """scikit-learn's clone: a new unfitted LinearDiscriminantAnalysis of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -6681,7 +6683,7 @@ struct QuadraticDiscriminantAnalysis(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -6763,9 +6765,9 @@ struct QuadraticDiscriminantAnalysis(Movable):
         """scikit-learn's clone: a new unfitted QuadraticDiscriminantAnalysis of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -6847,11 +6849,11 @@ struct BaggingClassifier(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -6945,9 +6947,9 @@ struct BaggingClassifier(Movable):
         """scikit-learn's clone: a new unfitted BaggingClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -7025,11 +7027,11 @@ struct BaggingRegressor(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`predict`: X -> F64[n]."""
@@ -7149,11 +7151,11 @@ struct AdaBoostClassifier(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -7243,9 +7245,9 @@ struct AdaBoostClassifier(Movable):
         """scikit-learn's clone: a new unfitted AdaBoostClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -7309,11 +7311,11 @@ struct AdaBoostRegressor(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -7440,7 +7442,7 @@ struct GridSearchCV(Movable):
         if groups:
             fit_keys.append(String("groups"))
             fit_values.append(named_array(groups.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, *, groups: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self."""
@@ -7495,9 +7497,9 @@ struct GridSearchCV(Movable):
         """scikit-learn's clone: a new unfitted GridSearchCV of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -7588,7 +7590,7 @@ struct RandomizedSearchCV(Movable):
         if groups:
             fit_keys.append(String("groups"))
             fit_values.append(named_array(groups.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, *, groups: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self."""
@@ -7643,9 +7645,9 @@ struct RandomizedSearchCV(Movable):
         """scikit-learn's clone: a new unfitted RandomizedSearchCV of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -7714,7 +7716,7 @@ struct RFE(Movable):
         if feature_importances:
             fit_keys.append(String("feature_importances"))
             fit_values.append(named_bool(feature_importances.value()))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], *, feature_importances: Optional[Bool] = None) raises:
         """`fit`: X, y, sample_weight -> self."""
@@ -7723,7 +7725,7 @@ struct RFE(Movable):
         if feature_importances:
             fit_keys.append(String("feature_importances"))
             fit_values.append(named_bool(feature_importances.value()))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -7749,14 +7751,14 @@ struct RFE(Movable):
         """`fit_transform`: X, y -> F32[n,k]."""
         var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float32](length=size[0] * size[1], fill=0.0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
         return out^
 
     def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> List[Float32]:
         """`fit_transform`: X, y, sample_weight -> F32[n,k]."""
         var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float32](length=size[0] * size[1], fill=0.0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
         return out^
 
     def get_support(mut self) raises -> NamedOutputs:
@@ -7897,7 +7899,7 @@ struct IterativeImputer(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`transform`: X -> F32[n,k]."""
@@ -7907,7 +7909,7 @@ struct IterativeImputer(Movable):
         """`fit_transform`: X, y -> F32[n,k]."""
         var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float32](length=size[0] * size[1], fill=0.0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
         return out^
 
     def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
@@ -8012,11 +8014,11 @@ struct VotingClassifier(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -8088,14 +8090,14 @@ struct VotingClassifier(Movable):
         """`fit_transform`: X, y -> F64[n,m]."""
         var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float64](length=size[0] * size[1], fill=0.0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F64))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F64))
         return out^
 
     def fit_transform(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> List[Float64]:
         """`fit_transform`: X, y, sample_weight -> F64[n,m]."""
         var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float64](length=size[0] * size[1], fill=0.0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F64))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F64))
         return out^
 
     def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
@@ -8131,9 +8133,9 @@ struct VotingClassifier(Movable):
         """scikit-learn's clone: a new unfitted VotingClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -8196,11 +8198,11 @@ struct VotingRegressor(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`predict`: X -> F64[n]."""
@@ -8222,14 +8224,14 @@ struct VotingRegressor(Movable):
         """`fit_transform`: X, y -> F64[n,m]."""
         var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float64](length=size[0] * size[1], fill=0.0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F64))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F64))
         return out^
 
     def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> List[Float64]:
         """`fit_transform`: X, y, sample_weight -> F64[n,m]."""
         var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float64](length=size[0] * size[1], fill=0.0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F64))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F64))
         return out^
 
     def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
@@ -8329,11 +8331,11 @@ struct StackingClassifier(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -8393,14 +8395,14 @@ struct StackingClassifier(Movable):
         """`fit_transform`: X, y -> F64[n,m]."""
         var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float64](length=size[0] * size[1], fill=0.0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F64))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F64))
         return out^
 
     def fit_transform(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> List[Float64]:
         """`fit_transform`: X, y, sample_weight -> F64[n,m]."""
         var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float64](length=size[0] * size[1], fill=0.0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F64))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F64))
         return out^
 
     def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
@@ -8432,9 +8434,9 @@ struct StackingClassifier(Movable):
         """scikit-learn's clone: a new unfitted StackingClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -8498,11 +8500,11 @@ struct StackingRegressor(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`predict`: X -> F64[n]."""
@@ -8524,14 +8526,14 @@ struct StackingRegressor(Movable):
         """`fit_transform`: X, y -> F64[n,m]."""
         var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float64](length=size[0] * size[1], fill=0.0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F64))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F64))
         return out^
 
     def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> List[Float64]:
         """`fit_transform`: X, y, sample_weight -> F64[n,m]."""
         var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float64](length=size[0] * size[1], fill=0.0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F64))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F64))
         return out^
 
     def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
@@ -8621,7 +8623,7 @@ struct OneVsRestClassifier(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -8687,9 +8689,9 @@ struct OneVsRestClassifier(Movable):
         """scikit-learn's clone: a new unfitted OneVsRestClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -8757,7 +8759,7 @@ struct CalibratedClassifierCV(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -8823,9 +8825,9 @@ struct CalibratedClassifierCV(Movable):
         """scikit-learn's clone: a new unfitted CalibratedClassifierCV of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -8883,11 +8885,11 @@ struct MultiOutputRegressor(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`predict`: X -> F64[n,t]."""
@@ -8981,11 +8983,11 @@ struct MultiOutputClassifier(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -9039,9 +9041,9 @@ struct MultiOutputClassifier(Movable):
         """scikit-learn's clone: a new unfitted MultiOutputClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -9556,11 +9558,11 @@ struct ExtraTreesClassifier(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -9656,9 +9658,9 @@ struct ExtraTreesClassifier(Movable):
         """scikit-learn's clone: a new unfitted ExtraTreesClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -9750,11 +9752,11 @@ struct ExtraTreesRegressor(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -11768,7 +11770,7 @@ struct RandomForestClassifier(Movable):
         if feature_importances:
             fit_keys.append(String("feature_importances"))
             fit_values.append(named_bool(feature_importances.value()))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32], *, feature_importances: Optional[Bool] = None) raises:
         """`fit`: X, y, sample_weight -> self."""
@@ -11777,7 +11779,7 @@ struct RandomForestClassifier(Movable):
         if feature_importances:
             fit_keys.append(String("feature_importances"))
             fit_values.append(named_bool(feature_importances.value()))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, *, feature_importances: Optional[Bool] = None) raises:
         """`fit`: X, y -> self."""
@@ -11895,9 +11897,9 @@ struct RandomForestClassifier(Movable):
         """scikit-learn's clone: a new unfitted RandomForestClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -11997,7 +11999,7 @@ struct RandomForestRegressor(Movable):
         if feature_importances:
             fit_keys.append(String("feature_importances"))
             fit_values.append(named_bool(feature_importances.value()))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], *, feature_importances: Optional[Bool] = None) raises:
         """`fit`: X, y, sample_weight -> self."""
@@ -12006,7 +12008,7 @@ struct RandomForestRegressor(Movable):
         if feature_importances:
             fit_keys.append(String("feature_importances"))
             fit_values.append(named_bool(feature_importances.value()))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -12249,7 +12251,7 @@ struct GradientBoosting(Movable):
         if pairs_weight:
             fit_keys.append(String("pairs_weight"))
             fit_values.append(named_array(pairs_weight.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], eval_set: Optional[List[Float64]] = None, group_id: Optional[List[Float64]] = None, subgroup_id: Optional[List[Float64]] = None, pairs: Optional[List[Float64]] = None, pairs_weight: Optional[List[Float64]] = None) raises:
         """`fit`: X, y, sample_weight -> self."""
@@ -12270,7 +12272,7 @@ struct GradientBoosting(Movable):
         if pairs_weight:
             fit_keys.append(String("pairs_weight"))
             fit_values.append(named_array(pairs_weight.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n,k]."""
@@ -12509,7 +12511,7 @@ struct GradientBoostingClassifier(Movable):
         if eval_set:
             fit_keys.append(String("eval_set"))
             fit_values.append(named_array(eval_set.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32], eval_set: Optional[List[Float64]] = None) raises:
         """`fit`: X, y, sample_weight -> self."""
@@ -12518,7 +12520,7 @@ struct GradientBoostingClassifier(Movable):
         if eval_set:
             fit_keys.append(String("eval_set"))
             fit_values.append(named_array(eval_set.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, eval_set: Optional[List[Float64]] = None) raises:
         """`fit`: X, y -> self."""
@@ -12642,9 +12644,9 @@ struct GradientBoostingClassifier(Movable):
         """scikit-learn's clone: a new unfitted GradientBoostingClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -12789,7 +12791,7 @@ struct GradientBoostingRegressor(Movable):
         if eval_set:
             fit_keys.append(String("eval_set"))
             fit_values.append(named_array(eval_set.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], eval_set: Optional[List[Float64]] = None) raises:
         """`fit`: X, y, sample_weight -> self."""
@@ -12798,7 +12800,7 @@ struct GradientBoostingRegressor(Movable):
         if eval_set:
             fit_keys.append(String("eval_set"))
             fit_values.append(named_array(eval_set.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -12933,7 +12935,7 @@ struct OrderedRMSE(Movable):
         if permutation:
             fit_keys.append(String("permutation"))
             fit_values.append(named_array(permutation.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], *, permutation: Optional[List[Float64]] = None) raises:
         """`fit`: X, y, sample_weight -> self."""
@@ -12942,7 +12944,7 @@ struct OrderedRMSE(Movable):
         if permutation:
             fit_keys.append(String("permutation"))
             fit_values.append(named_array(permutation.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -13083,11 +13085,11 @@ struct ExperimentalTwoLevelFeatureFreq(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -13351,11 +13353,11 @@ struct VariogramModel(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def variogram(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`variogram`: X -> F32[n,d]."""
@@ -13473,7 +13475,7 @@ struct SimpleKriging(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def execute(mut self, *, style: Optional[String] = None, backend: Optional[String] = None) raises -> NamedOutputs:
         """`execute` (the Python method execute) through the core's call_named: its RESULT's fields by name."""
@@ -13605,7 +13607,7 @@ struct OrdinaryKriging(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def execute(mut self, *, style: Optional[String] = None, backend: Optional[String] = None) raises -> NamedOutputs:
         """`execute` (the Python method execute) through the core's call_named: its RESULT's fields by name."""
@@ -13750,7 +13752,7 @@ struct UniversalKriging(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def execute(mut self, *, style: Optional[String] = None, backend: Optional[String] = None) raises -> NamedOutputs:
         """`execute` (the Python method execute) through the core's call_named: its RESULT's fields by name."""
@@ -13884,7 +13886,7 @@ struct OrdinaryKriging3D(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def execute(mut self, *, style: Optional[String] = None, backend: Optional[String] = None) raises -> NamedOutputs:
         """`execute` (the Python method execute) through the core's call_named: its RESULT's fields by name."""
@@ -14008,7 +14010,7 @@ struct GaussianProcessRegressor(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -14182,7 +14184,7 @@ struct GaussianProcessClassifier(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -14302,9 +14304,9 @@ struct GaussianProcessClassifier(Movable):
         """scikit-learn's clone: a new unfitted GaussianProcessClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -14881,7 +14883,7 @@ struct PageRank(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def pagerank_(self) raises -> List[Float32]:
         """PageRank score of each node (shape [n], F32)."""
@@ -14955,13 +14957,13 @@ struct Louvain(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit_predict(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
         """`fit_predict`: X, y -> I32[n]."""
         var size = self.member.fit_outputs(MEMBER_OP_PREDICT, rows, cols, 1)
         var out = List[Int32](length=size[0] * size[1], fill=0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, MEMBER_OP_PREDICT, out_matrix(out, size[0], size[1], MEMBER_I32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_PREDICT, out_matrix(out, size[0], size[1], MEMBER_I32))
         return out^
 
     def labels_(self) raises -> List[Float64]:
@@ -15049,13 +15051,13 @@ struct Leiden(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit_predict(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
         """`fit_predict`: X, y -> I32[n]."""
         var size = self.member.fit_outputs(MEMBER_OP_PREDICT, rows, cols, 1)
         var out = List[Int32](length=size[0] * size[1], fill=0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, MEMBER_OP_PREDICT, out_matrix(out, size[0], size[1], MEMBER_I32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_PREDICT, out_matrix(out, size[0], size[1], MEMBER_I32))
         return out^
 
     def labels_(self) raises -> List[Float64]:
@@ -15130,7 +15132,7 @@ struct PAGA(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def connectivities_(self, item: Int) raises -> List[Float64]:
         """Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty: item `item`, float64 row-major."""
@@ -15243,13 +15245,13 @@ struct PhenoGraph(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit_predict(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
         """`fit_predict`: X, y -> I32[n]."""
         var size = self.member.fit_outputs(MEMBER_OP_PREDICT, rows, cols, 1)
         var out = List[Int32](length=size[0] * size[1], fill=0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, MEMBER_OP_PREDICT, out_matrix(out, size[0], size[1], MEMBER_I32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_PREDICT, out_matrix(out, size[0], size[1], MEMBER_I32))
         return out^
 
     def labels_(self) raises -> List[Float64]:
@@ -15350,13 +15352,13 @@ struct HDBSCAN(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit_predict(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
         """`fit_predict`: X, y -> I32[n]."""
         var size = self.member.fit_outputs(MEMBER_OP_PREDICT, rows, cols, 1)
         var out = List[Int32](length=size[0] * size[1], fill=0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, MEMBER_OP_PREDICT, out_matrix(out, size[0], size[1], MEMBER_I32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_PREDICT, out_matrix(out, size[0], size[1], MEMBER_I32))
         return out^
 
     def membership_vector(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
@@ -15977,11 +15979,11 @@ struct KernelRidge(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n,t]."""
@@ -16118,11 +16120,11 @@ struct SVC(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -16224,9 +16226,9 @@ struct SVC(Movable):
         """scikit-learn's clone: a new unfitted SVC of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -16303,11 +16305,11 @@ struct SVR(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -16597,11 +16599,11 @@ struct LinearRegression(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -16701,11 +16703,11 @@ struct Ridge(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n,t]."""
@@ -16832,11 +16834,11 @@ struct LinearSVC(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -16910,9 +16912,9 @@ struct LinearSVC(Movable):
         """scikit-learn's clone: a new unfitted LinearSVC of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -16985,11 +16987,11 @@ struct LinearSVR(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -17280,6 +17282,11 @@ struct SmallByteLanguageModelTrainer(Movable):
         keys.append(String("parameters"))
         if parameters:
             values.append(named_array(parameters.value(), parameters_cols))
+        elif parameters_keys and parameters_arrays:
+            var counts_ = List[Float64]()
+            for a_ in parameters_arrays.value():  # driver-loop: over the named arrays (once)
+                counts_.append(Float64(a_.rows * (a_.cols if a_.cols > 0 else 1)))
+            values.append(named_dict(parameters_keys.value(), counts_))
         else:
             values.append(named_none())
         if data_schedule:
@@ -17304,9 +17311,7 @@ struct SmallByteLanguageModelTrainer(Movable):
         values.append(named_opt_text(device))
         self.member = Member(String("SmallByteLanguageModelTrainer"), keys^, values^)
         if parameters_keys and parameters_arrays:
-            var words_ = List[Int64]()
-            var flags_ = List[Bool]()
-            _ = self.member.call_admit_named(MEMBER_OP_PREDICT, 14, List[String](), List[SchemaValue](), parameters_arrays.value(), parameters_keys.value(), flags_, words_)
+            self.member.construct_block(parameters_arrays.value().copy(), parameters_keys.value(), False)
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SmallByteLanguageModelTrainer (`load`, `clone`)."""
@@ -17483,6 +17488,11 @@ struct LanguageModelTrainer(Movable):
         keys.append(String("parameters"))
         if parameters:
             values.append(named_array(parameters.value(), parameters_cols))
+        elif parameters_keys and parameters_arrays:
+            var counts_ = List[Float64]()
+            for a_ in parameters_arrays.value():  # driver-loop: over the named arrays (once)
+                counts_.append(Float64(a_.rows * (a_.cols if a_.cols > 0 else 1)))
+            values.append(named_dict(parameters_keys.value(), counts_))
         else:
             values.append(named_none())
         if data_schedule:
@@ -17507,9 +17517,7 @@ struct LanguageModelTrainer(Movable):
         values.append(named_opt_text(device))
         self.member = Member(String("LanguageModelTrainer"), keys^, values^)
         if parameters_keys and parameters_arrays:
-            var words_ = List[Int64]()
-            var flags_ = List[Bool]()
-            _ = self.member.call_admit_named(MEMBER_OP_PREDICT, 14, List[String](), List[SchemaValue](), parameters_arrays.value(), parameters_keys.value(), flags_, words_)
+            self.member.construct_block(parameters_arrays.value().copy(), parameters_keys.value(), False)
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LanguageModelTrainer (`load`, `clone`)."""
@@ -17671,6 +17679,11 @@ struct LanguageModelInference(Movable):
         keys.append(String("parameters"))
         if parameters:
             values.append(named_array(parameters.value(), parameters_cols))
+        elif parameters_keys and parameters_arrays:
+            var counts_ = List[Float64]()
+            for a_ in parameters_arrays.value():  # driver-loop: over the named arrays (once)
+                counts_.append(Float64(a_.rows * (a_.cols if a_.cols > 0 else 1)))
+            values.append(named_dict(parameters_keys.value(), counts_))
         else:
             values.append(named_none())
         keys.append(String("threaded"))
@@ -17679,9 +17692,7 @@ struct LanguageModelInference(Movable):
         values.append(named_opt_int(threads))
         self.member = Member(String("LanguageModelInference"), keys^, values^)
         if parameters_keys and parameters_arrays:
-            var words_ = List[Int64]()
-            var flags_ = List[Bool]()
-            _ = self.member.call_admit_named(MEMBER_OP_PREDICT, 25, List[String](), List[SchemaValue](), parameters_arrays.value(), parameters_keys.value(), flags_, words_)
+            self.member.construct_block(parameters_arrays.value().copy(), parameters_keys.value(), False)
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LanguageModelInference (`load`, `clone`)."""
@@ -20118,11 +20129,11 @@ struct LogisticRegression(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -20200,9 +20211,9 @@ struct LogisticRegression(Movable):
         """scikit-learn's clone: a new unfitted LogisticRegression of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -20280,11 +20291,11 @@ struct QNRegressor(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -20421,13 +20432,13 @@ struct UMAP(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> List[Float32]:
         """`fit_transform`: X, y -> F32[n,c]."""
         var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, targets)
         var out = List[Float32](length=size[0] * size[1], fill=0.0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
         return out^
 
     def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
@@ -21589,11 +21600,11 @@ struct MLPRegressor(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def partial_fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`partial_fit`: X, y -> self."""
-        self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), 0)
+        self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n,t]."""
@@ -21769,7 +21780,7 @@ struct MLPClassifier(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -21791,7 +21802,7 @@ struct MLPClassifier(Movable):
         if class_values:
             fit_keys.append(String("classes"))
             fit_values.append(named_array(class_values.value(), 0))
-        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS, fit_keys, fit_values)
+        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
         """`predict`: X -> I32[n]."""
@@ -21897,9 +21908,9 @@ struct MLPClassifier(Movable):
         """scikit-learn's clone: a new unfitted MLPClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -21964,11 +21975,11 @@ struct GaussianNB(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -22003,7 +22014,7 @@ struct GaussianNB(Movable):
         if class_values:
             fit_keys.append(String("classes"))
             fit_values.append(named_array(class_values.value(), 0))
-        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS, fit_keys, fit_values)
+        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def partial_fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32], *, class_values: Optional[List[Float64]] = None) raises:
         """`partial_fit`: X, y, classes, sample_weight -> self."""
@@ -22012,7 +22023,7 @@ struct GaussianNB(Movable):
         if class_values:
             fit_keys.append(String("classes"))
             fit_values.append(named_array(class_values.value(), 0))
-        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS, fit_keys, fit_values)
+        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
         """`predict`: X -> I32[n]."""
@@ -22086,9 +22097,9 @@ struct GaussianNB(Movable):
         """scikit-learn's clone: a new unfitted GaussianNB of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -22155,11 +22166,11 @@ struct MultinomialNB(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -22194,7 +22205,7 @@ struct MultinomialNB(Movable):
         if class_values:
             fit_keys.append(String("classes"))
             fit_values.append(named_array(class_values.value(), 0))
-        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS, fit_keys, fit_values)
+        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def partial_fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32], *, class_values: Optional[List[Float64]] = None) raises:
         """`partial_fit`: X, y, classes, sample_weight -> self."""
@@ -22203,7 +22214,7 @@ struct MultinomialNB(Movable):
         if class_values:
             fit_keys.append(String("classes"))
             fit_values.append(named_array(class_values.value(), 0))
-        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS, fit_keys, fit_values)
+        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
         """`predict`: X -> I32[n]."""
@@ -22273,9 +22284,9 @@ struct MultinomialNB(Movable):
         """scikit-learn's clone: a new unfitted MultinomialNB of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -22344,11 +22355,11 @@ struct BernoulliNB(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -22383,7 +22394,7 @@ struct BernoulliNB(Movable):
         if class_values:
             fit_keys.append(String("classes"))
             fit_values.append(named_array(class_values.value(), 0))
-        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS, fit_keys, fit_values)
+        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def partial_fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32], *, class_values: Optional[List[Float64]] = None) raises:
         """`partial_fit`: X, y, classes, sample_weight -> self."""
@@ -22392,7 +22403,7 @@ struct BernoulliNB(Movable):
         if class_values:
             fit_keys.append(String("classes"))
             fit_values.append(named_array(class_values.value(), 0))
-        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS, fit_keys, fit_values)
+        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
         """`predict`: X -> I32[n]."""
@@ -22462,9 +22473,9 @@ struct BernoulliNB(Movable):
         """scikit-learn's clone: a new unfitted BernoulliNB of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -22533,11 +22544,11 @@ struct ComplementNB(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -22572,7 +22583,7 @@ struct ComplementNB(Movable):
         if class_values:
             fit_keys.append(String("classes"))
             fit_values.append(named_array(class_values.value(), 0))
-        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS, fit_keys, fit_values)
+        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def partial_fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32], *, class_values: Optional[List[Float64]] = None) raises:
         """`partial_fit`: X, y, classes, sample_weight -> self."""
@@ -22581,7 +22592,7 @@ struct ComplementNB(Movable):
         if class_values:
             fit_keys.append(String("classes"))
             fit_values.append(named_array(class_values.value(), 0))
-        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS, fit_keys, fit_values)
+        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
         """`predict`: X -> I32[n]."""
@@ -22651,9 +22662,9 @@ struct ComplementNB(Movable):
         """scikit-learn's clone: a new unfitted ComplementNB of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -22723,11 +22734,11 @@ struct CategoricalNB(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -22762,7 +22773,7 @@ struct CategoricalNB(Movable):
         if class_values:
             fit_keys.append(String("classes"))
             fit_values.append(named_array(class_values.value(), 0))
-        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS, fit_keys, fit_values)
+        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def partial_fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32], *, class_values: Optional[List[Float64]] = None) raises:
         """`partial_fit`: X, y, classes, sample_weight -> self."""
@@ -22771,7 +22782,7 @@ struct CategoricalNB(Movable):
         if class_values:
             fit_keys.append(String("classes"))
             fit_values.append(named_array(class_values.value(), 0))
-        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS, fit_keys, fit_values)
+        self.member.partial_fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
         """`predict`: X -> I32[n]."""
@@ -22853,9 +22864,9 @@ struct CategoricalNB(Movable):
         """scikit-learn's clone: a new unfitted CategoricalNB of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -23056,7 +23067,7 @@ struct KNeighborsClassifier(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -23171,9 +23182,9 @@ struct KNeighborsClassifier(Movable):
         """scikit-learn's clone: a new unfitted KNeighborsClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -23243,7 +23254,7 @@ struct KNeighborsRegressor(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n,t]."""
@@ -23492,7 +23503,7 @@ struct RadiusNeighborsClassifier(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -23595,9 +23606,9 @@ struct RadiusNeighborsClassifier(Movable):
         """scikit-learn's clone: a new unfitted RadiusNeighborsClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -23664,7 +23675,7 @@ struct RadiusNeighborsRegressor(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n,t]."""
@@ -24029,7 +24040,7 @@ struct NonlinearMixedEffects(Movable):
         if COV:
             fit_keys.append(String("COV"))
             fit_values.append(named_array(COV.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -29023,7 +29034,7 @@ struct SGD(Movable):
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("SGD"), keys^, values^)
-        self.member.bind_held(MEMBER_OP_PREDICT, 0, params.copy())
+        self.member.construct_block(params.copy(), List[String](), True)
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SGD (`load`, `clone`)."""
@@ -29249,6 +29260,57 @@ struct SGD(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 30, keys, values, arrays_, flags_, words_)
 
+    def step_all_reduce(mut self, replica_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_all_reduce` (the Python method step_all_reduce): a typed core admission. Outputs: total_norm (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        for k_ in range(len(replica_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(replica_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
+
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+        """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        if address:
+            keys.append(String("address"))
+            values.append(named_text(address.value()))
+        if ranks:
+            keys.append(String("ranks"))
+            values.append(named_int(ranks.value()))
+        if world_size:
+            keys.append(String("world_size"))
+            values.append(named_int(world_size.value()))
+        if connect_timeout:
+            keys.append(String("connect_timeout"))
+            values.append(named_float(connect_timeout.value()))
+        if timeout:
+            keys.append(String("timeout"))
+            values.append(named_float(timeout.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 32, keys, values, arrays_, flags_, words_)
+
+    def leave(mut self) raises -> NamedOutputs:
+        """`leave` (the Python method leave): a typed core admission. Outputs: rounds (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 33, keys, values, arrays_, flags_, words_)
+
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
         return self.member.attribute_int(String("t"))
@@ -29393,7 +29455,7 @@ struct Adam(Movable):
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("Adam"), keys^, values^)
-        self.member.bind_held(MEMBER_OP_PREDICT, 0, params.copy())
+        self.member.construct_block(params.copy(), List[String](), True)
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Adam (`load`, `clone`)."""
@@ -29619,6 +29681,57 @@ struct Adam(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 30, keys, values, arrays_, flags_, words_)
 
+    def step_all_reduce(mut self, replica_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_all_reduce` (the Python method step_all_reduce): a typed core admission. Outputs: total_norm (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        for k_ in range(len(replica_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(replica_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
+
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+        """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        if address:
+            keys.append(String("address"))
+            values.append(named_text(address.value()))
+        if ranks:
+            keys.append(String("ranks"))
+            values.append(named_int(ranks.value()))
+        if world_size:
+            keys.append(String("world_size"))
+            values.append(named_int(world_size.value()))
+        if connect_timeout:
+            keys.append(String("connect_timeout"))
+            values.append(named_float(connect_timeout.value()))
+        if timeout:
+            keys.append(String("timeout"))
+            values.append(named_float(timeout.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 32, keys, values, arrays_, flags_, words_)
+
+    def leave(mut self) raises -> NamedOutputs:
+        """`leave` (the Python method leave): a typed core admission. Outputs: rounds (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 33, keys, values, arrays_, flags_, words_)
+
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
         return self.member.attribute_int(String("t"))
@@ -29759,7 +29872,7 @@ struct AdamW(Movable):
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("AdamW"), keys^, values^)
-        self.member.bind_held(MEMBER_OP_PREDICT, 0, params.copy())
+        self.member.construct_block(params.copy(), List[String](), True)
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named AdamW (`load`, `clone`)."""
@@ -29985,6 +30098,57 @@ struct AdamW(Movable):
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 30, keys, values, arrays_, flags_, words_)
 
+    def step_all_reduce(mut self, replica_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_all_reduce` (the Python method step_all_reduce): a typed core admission. Outputs: total_norm (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        for k_ in range(len(replica_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(replica_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
+
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+        """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        if address:
+            keys.append(String("address"))
+            values.append(named_text(address.value()))
+        if ranks:
+            keys.append(String("ranks"))
+            values.append(named_int(ranks.value()))
+        if world_size:
+            keys.append(String("world_size"))
+            values.append(named_int(world_size.value()))
+        if connect_timeout:
+            keys.append(String("connect_timeout"))
+            values.append(named_float(connect_timeout.value()))
+        if timeout:
+            keys.append(String("timeout"))
+            values.append(named_float(timeout.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 32, keys, values, arrays_, flags_, words_)
+
+    def leave(mut self) raises -> NamedOutputs:
+        """`leave` (the Python method leave): a typed core admission. Outputs: rounds (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 33, keys, values, arrays_, flags_, words_)
+
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
         return self.member.attribute_int(String("t"))
@@ -30120,7 +30284,7 @@ struct RMSprop(Movable):
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("RMSprop"), keys^, values^)
-        self.member.bind_held(MEMBER_OP_PREDICT, 0, params.copy())
+        self.member.construct_block(params.copy(), List[String](), True)
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named RMSprop (`load`, `clone`)."""
@@ -30221,6 +30385,57 @@ struct RMSprop(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 15, keys, values, arrays_, array_keys_, flags_, words_)
 
+    def step_all_reduce(mut self, replica_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_all_reduce` (the Python method step_all_reduce): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        for k_ in range(len(replica_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(replica_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
+
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+        """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        if address:
+            keys.append(String("address"))
+            values.append(named_text(address.value()))
+        if ranks:
+            keys.append(String("ranks"))
+            values.append(named_int(ranks.value()))
+        if world_size:
+            keys.append(String("world_size"))
+            values.append(named_int(world_size.value()))
+        if connect_timeout:
+            keys.append(String("connect_timeout"))
+            values.append(named_float(connect_timeout.value()))
+        if timeout:
+            keys.append(String("timeout"))
+            values.append(named_float(timeout.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 32, keys, values, arrays_, flags_, words_)
+
+    def leave(mut self) raises -> NamedOutputs:
+        """`leave` (the Python method leave): a typed core admission. Outputs: rounds (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 33, keys, values, arrays_, flags_, words_)
+
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
         return self.member.attribute_int(String("t"))
@@ -30310,7 +30525,7 @@ struct Adagrad(Movable):
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("Adagrad"), keys^, values^)
-        self.member.bind_held(MEMBER_OP_PREDICT, 0, params.copy())
+        self.member.construct_block(params.copy(), List[String](), True)
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Adagrad (`load`, `clone`)."""
@@ -30411,6 +30626,57 @@ struct Adagrad(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 15, keys, values, arrays_, array_keys_, flags_, words_)
 
+    def step_all_reduce(mut self, replica_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_all_reduce` (the Python method step_all_reduce): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        for k_ in range(len(replica_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(replica_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
+
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+        """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        if address:
+            keys.append(String("address"))
+            values.append(named_text(address.value()))
+        if ranks:
+            keys.append(String("ranks"))
+            values.append(named_int(ranks.value()))
+        if world_size:
+            keys.append(String("world_size"))
+            values.append(named_int(world_size.value()))
+        if connect_timeout:
+            keys.append(String("connect_timeout"))
+            values.append(named_float(connect_timeout.value()))
+        if timeout:
+            keys.append(String("timeout"))
+            values.append(named_float(timeout.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 32, keys, values, arrays_, flags_, words_)
+
+    def leave(mut self) raises -> NamedOutputs:
+        """`leave` (the Python method leave): a typed core admission. Outputs: rounds (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 33, keys, values, arrays_, flags_, words_)
+
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
         return self.member.attribute_int(String("t"))
@@ -30494,7 +30760,7 @@ struct Lion(Movable):
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("Lion"), keys^, values^)
-        self.member.bind_held(MEMBER_OP_PREDICT, 0, params.copy())
+        self.member.construct_block(params.copy(), List[String](), True)
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Lion (`load`, `clone`)."""
@@ -30595,6 +30861,57 @@ struct Lion(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 15, keys, values, arrays_, array_keys_, flags_, words_)
 
+    def step_all_reduce(mut self, replica_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_all_reduce` (the Python method step_all_reduce): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        for k_ in range(len(replica_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(replica_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
+
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+        """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        if address:
+            keys.append(String("address"))
+            values.append(named_text(address.value()))
+        if ranks:
+            keys.append(String("ranks"))
+            values.append(named_int(ranks.value()))
+        if world_size:
+            keys.append(String("world_size"))
+            values.append(named_int(world_size.value()))
+        if connect_timeout:
+            keys.append(String("connect_timeout"))
+            values.append(named_float(connect_timeout.value()))
+        if timeout:
+            keys.append(String("timeout"))
+            values.append(named_float(timeout.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 32, keys, values, arrays_, flags_, words_)
+
+    def leave(mut self) raises -> NamedOutputs:
+        """`leave` (the Python method leave): a typed core admission. Outputs: rounds (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 33, keys, values, arrays_, flags_, words_)
+
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
         return self.member.attribute_int(String("t"))
@@ -30683,7 +31000,7 @@ struct Adafactor(Movable):
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("Adafactor"), keys^, values^)
-        self.member.bind_held(MEMBER_OP_PREDICT, 0, params.copy())
+        self.member.construct_block(params.copy(), List[String](), True)
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Adafactor (`load`, `clone`)."""
@@ -30769,6 +31086,57 @@ struct Adafactor(Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 17, keys, values, arrays_, flags_, words_)
+
+    def step_all_reduce(mut self, replica_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_all_reduce` (the Python method step_all_reduce): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        for k_ in range(len(replica_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(replica_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
+
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+        """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        if address:
+            keys.append(String("address"))
+            values.append(named_text(address.value()))
+        if ranks:
+            keys.append(String("ranks"))
+            values.append(named_int(ranks.value()))
+        if world_size:
+            keys.append(String("world_size"))
+            values.append(named_int(world_size.value()))
+        if connect_timeout:
+            keys.append(String("connect_timeout"))
+            values.append(named_float(connect_timeout.value()))
+        if timeout:
+            keys.append(String("timeout"))
+            values.append(named_float(timeout.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 32, keys, values, arrays_, flags_, words_)
+
+    def leave(mut self) raises -> NamedOutputs:
+        """`leave` (the Python method leave): a typed core admission. Outputs: rounds (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 33, keys, values, arrays_, flags_, words_)
 
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
@@ -30861,7 +31229,7 @@ struct LAMB(Movable):
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("LAMB"), keys^, values^)
-        self.member.bind_held(MEMBER_OP_PREDICT, 0, params.copy())
+        self.member.construct_block(params.copy(), List[String](), True)
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LAMB (`load`, `clone`)."""
@@ -30975,6 +31343,57 @@ struct LAMB(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 15, keys, values, arrays_, array_keys_, flags_, words_)
 
+    def step_all_reduce(mut self, replica_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_all_reduce` (the Python method step_all_reduce): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        for k_ in range(len(replica_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(replica_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
+
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+        """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        if address:
+            keys.append(String("address"))
+            values.append(named_text(address.value()))
+        if ranks:
+            keys.append(String("ranks"))
+            values.append(named_int(ranks.value()))
+        if world_size:
+            keys.append(String("world_size"))
+            values.append(named_int(world_size.value()))
+        if connect_timeout:
+            keys.append(String("connect_timeout"))
+            values.append(named_float(connect_timeout.value()))
+        if timeout:
+            keys.append(String("timeout"))
+            values.append(named_float(timeout.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 32, keys, values, arrays_, flags_, words_)
+
+    def leave(mut self) raises -> NamedOutputs:
+        """`leave` (the Python method leave): a typed core admission. Outputs: rounds (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 33, keys, values, arrays_, flags_, words_)
+
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
         return self.member.attribute_int(String("t"))
@@ -31060,7 +31479,7 @@ struct Adamax(Movable):
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("Adamax"), keys^, values^)
-        self.member.bind_held(MEMBER_OP_PREDICT, 0, params.copy())
+        self.member.construct_block(params.copy(), List[String](), True)
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Adamax (`load`, `clone`)."""
@@ -31161,6 +31580,57 @@ struct Adamax(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 15, keys, values, arrays_, array_keys_, flags_, words_)
 
+    def step_all_reduce(mut self, replica_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_all_reduce` (the Python method step_all_reduce): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        for k_ in range(len(replica_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(replica_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
+
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+        """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        if address:
+            keys.append(String("address"))
+            values.append(named_text(address.value()))
+        if ranks:
+            keys.append(String("ranks"))
+            values.append(named_int(ranks.value()))
+        if world_size:
+            keys.append(String("world_size"))
+            values.append(named_int(world_size.value()))
+        if connect_timeout:
+            keys.append(String("connect_timeout"))
+            values.append(named_float(connect_timeout.value()))
+        if timeout:
+            keys.append(String("timeout"))
+            values.append(named_float(timeout.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 32, keys, values, arrays_, flags_, words_)
+
+    def leave(mut self) raises -> NamedOutputs:
+        """`leave` (the Python method leave): a typed core admission. Outputs: rounds (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 33, keys, values, arrays_, flags_, words_)
+
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
         return self.member.attribute_int(String("t"))
@@ -31246,7 +31716,7 @@ struct NAdam(Movable):
         keys.append(String("device"))
         values.append(named_opt_text(device))
         self.member = Member(String("NAdam"), keys^, values^)
-        self.member.bind_held(MEMBER_OP_PREDICT, 0, params.copy())
+        self.member.construct_block(params.copy(), List[String](), True)
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named NAdam (`load`, `clone`)."""
@@ -31347,6 +31817,57 @@ struct NAdam(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 15, keys, values, arrays_, array_keys_, flags_, words_)
 
+    def step_all_reduce(mut self, replica_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_all_reduce` (the Python method step_all_reduce): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        for k_ in range(len(replica_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(replica_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 31, keys, values, arrays_, flags_, words_)
+
+    def join(mut self, *, address: Optional[String] = None, ranks: Optional[Int] = None, world_size: Optional[Int] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+        """`join` (the Python method join): a typed core admission. Outputs: self (self)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(self.member.held)):  # driver-loop: over the held arrays
+            arrays_.append(self.member.held[k_])
+        if address:
+            keys.append(String("address"))
+            values.append(named_text(address.value()))
+        if ranks:
+            keys.append(String("ranks"))
+            values.append(named_int(ranks.value()))
+        if world_size:
+            keys.append(String("world_size"))
+            values.append(named_int(world_size.value()))
+        if connect_timeout:
+            keys.append(String("connect_timeout"))
+            values.append(named_float(connect_timeout.value()))
+        if timeout:
+            keys.append(String("timeout"))
+            values.append(named_float(timeout.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 32, keys, values, arrays_, flags_, words_)
+
+    def leave(mut self) raises -> NamedOutputs:
+        """`leave` (the Python method leave): a typed core admission. Outputs: rounds (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 33, keys, values, arrays_, flags_, words_)
+
     def t(self) raises -> Int:
         """Number of steps taken (shape scalar, I64)."""
         return self.member.attribute_int(String("t"))
@@ -31373,6 +31894,249 @@ struct NAdam(Movable):
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted NAdam of the same parameters."""
+        return Self(wrapped=self.member.clone())
+
+    def digest(self) raises -> String:
+        """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
+        return self.member.digest()
+
+    def training_digest(self) raises -> String:
+        """The training digest (64 lowercase hex digits over the training records)."""
+        return self.member.training_digest()
+
+    def numeric_mode_used(self) -> String:
+        """Python's numeric_mode_used(): "identical" or "fast"."""
+        return member_used_mode_name(self.member.used()[2])
+
+    def vendor_used(self) raises -> String:
+        """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
+        return member_used_vendor_name(self.member.used()[1])
+
+    @staticmethod
+    def devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a binary runs one column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target's GPU."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a binary runs its compiled mode."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct GradScaler(Movable):
+    """Loss scaling for mixed-precision training, as torch.amp.GradScaler: scale the loss before the backward, unscale the gradients, skip an optimizer step whose gradients hold inf or NaN, and grow or back off the scale"""
+
+    var member: Member
+
+    def __init__(out self, device: Optional[String] = None, init_scale: Float64 = 65536.0, growth_factor: Float64 = 2.0, backoff_factor: Float64 = 0.5, growth_interval: Int = 2000, enabled: Bool = True, numeric_mode: Optional[String] = None) raises:
+        """Loss scaling for mixed-precision training, as torch.amp.GradScaler: scale the loss before the backward, unscale the gradients, skip an optimizer step whose gradients hold inf or NaN, and grow or back off the scale (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("device"))
+        values.append(named_opt_text(device))
+        keys.append(String("init_scale"))
+        values.append(named_float(init_scale))
+        keys.append(String("growth_factor"))
+        values.append(named_float(growth_factor))
+        keys.append(String("backoff_factor"))
+        values.append(named_float(backoff_factor))
+        keys.append(String("growth_interval"))
+        values.append(named_int(growth_interval))
+        keys.append(String("enabled"))
+        values.append(named_bool(enabled))
+        keys.append(String("numeric_mode"))
+        values.append(named_opt_text(numeric_mode))
+        self.member = Member(String("GradScaler"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named GradScaler (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def scale(mut self, outputs: List[MemberMatrix]) raises -> NamedOutputs:
+        """`scale` (the Python method scale): a typed core admission. Outputs: scaled (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(outputs)):  # driver-loop: over the caller's arrays
+            arrays_.append(outputs[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 40, keys, values, arrays_, flags_, words_)
+
+    def unscale_(mut self, grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`unscale_` (the Python method unscale_): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 41, keys, values, arrays_, flags_, words_)
+
+    def step(mut self, params: List[MemberMatrix], grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step` (the Python method step): a typed core admission. Outputs: total_norm (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(params)):  # driver-loop: over the caller's arrays
+            arrays_.append(params[k_])
+        for k_ in range(len(grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 42, keys, values, arrays_, flags_, words_)
+
+    def update(mut self) raises -> NamedOutputs:
+        """`update` (the Python method update): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 43, keys, values, arrays_, flags_, words_)
+
+    def get_scale(mut self, *, which: Optional[Int] = None) raises -> NamedOutputs:
+        """`get_scale` (the Python method get_scale): a typed core admission. Outputs: value (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if which:
+            keys.append(String("which"))
+            values.append(named_int(which.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 44, keys, values, arrays_, flags_, words_)
+
+    def get_growth_factor(mut self, *, which: Optional[Int] = None) raises -> NamedOutputs:
+        """`get_growth_factor` (the Python method get_growth_factor): a typed core admission. Outputs: value (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if which:
+            keys.append(String("which"))
+            values.append(named_int(which.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 44, keys, values, arrays_, flags_, words_)
+
+    def get_backoff_factor(mut self, *, which: Optional[Int] = None) raises -> NamedOutputs:
+        """`get_backoff_factor` (the Python method get_backoff_factor): a typed core admission. Outputs: value (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if which:
+            keys.append(String("which"))
+            values.append(named_int(which.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 44, keys, values, arrays_, flags_, words_)
+
+    def get_growth_interval(mut self, *, which: Optional[Int] = None) raises -> NamedOutputs:
+        """`get_growth_interval` (the Python method get_growth_interval): a typed core admission. Outputs: value (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if which:
+            keys.append(String("which"))
+            values.append(named_int(which.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 44, keys, values, arrays_, flags_, words_)
+
+    def is_enabled(mut self, *, which: Optional[Int] = None) raises -> NamedOutputs:
+        """`is_enabled` (the Python method is_enabled): a typed core admission. Outputs: value (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if which:
+            keys.append(String("which"))
+            values.append(named_int(which.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 44, keys, values, arrays_, flags_, words_)
+
+    def set_growth_factor(mut self, *, new_factor: Optional[Float64] = None, which: Optional[Int] = None) raises -> NamedOutputs:
+        """`set_growth_factor` (the Python method set_growth_factor): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if new_factor:
+            keys.append(String("new_factor"))
+            values.append(named_float(new_factor.value()))
+        if which:
+            keys.append(String("which"))
+            values.append(named_int(which.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 45, keys, values, arrays_, flags_, words_)
+
+    def set_backoff_factor(mut self, *, new_factor: Optional[Float64] = None, which: Optional[Int] = None) raises -> NamedOutputs:
+        """`set_backoff_factor` (the Python method set_backoff_factor): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if new_factor:
+            keys.append(String("new_factor"))
+            values.append(named_float(new_factor.value()))
+        if which:
+            keys.append(String("which"))
+            values.append(named_int(which.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 45, keys, values, arrays_, flags_, words_)
+
+    def set_growth_interval(mut self, *, new_interval: Optional[Int] = None, which: Optional[Int] = None) raises -> NamedOutputs:
+        """`set_growth_interval` (the Python method set_growth_interval): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if new_interval:
+            keys.append(String("new_interval"))
+            values.append(named_int(new_interval.value()))
+        if which:
+            keys.append(String("which"))
+            values.append(named_int(which.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 45, keys, values, arrays_, flags_, words_)
+
+    def state_dict(mut self) raises -> NamedOutputs:
+        """`state_dict` (the Python method state_dict): a typed core admission. Outputs: state (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
+
+    def load_state_dict(mut self, array_keys_: List[String]) raises -> NamedOutputs:
+        """`load_state_dict` (the Python method load_state_dict): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit_named(MEMBER_OP_PREDICT, 5, keys, values, arrays_, array_keys_, flags_, words_)
+
+    def clone(self) raises -> Self:
+        """scikit-learn's clone: a new unfitted GradScaler of the same parameters."""
         return Self(wrapped=self.member.clone())
 
     def digest(self) raises -> String:
@@ -32541,7 +33305,7 @@ struct Sequential(Movable):
         if restore_best_weights:
             fit_keys.append(String("restore_best_weights"))
             fit_values.append(named_bool(restore_best_weights.value()))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n,o]."""
@@ -32911,6 +33675,10 @@ struct Sequential(Movable):
     def validation_loss_curve_(self) raises -> List[Float32]:
         """Every validation loss of the last validated fit (shape [k], F32)."""
         return self.member.attribute_f32(String("validation_loss_curve_"))
+
+    def grad_scaler_state_(self) raises -> List[Float64]:
+        """With grad_scaler: GradScaler.state_dict()'s values after the last fit or step: scale, growth_factor, backoff_factor, growth_interval and the growth tracker (shape [5], F64)."""
+        return self.member.attribute_f64(String("grad_scaler_state_"))
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
@@ -38058,7 +38826,7 @@ struct DistributedProgram(Movable):
         return self.member.call_admit(MEMBER_OP_PREDICT, 2201, keys, values, arrays_, flags_, words_)
 
     def state(mut self, mut words_: List[Int64]) raises -> NamedOutputs:
-        """`state` (the Python method state): a typed core admission. Outputs: parameters_ (data), first_moments_ (data), second_moments_ (data), epoch (int), step (int), seed (int), logical_shards (int); output k's word (a tensor id, an int) is words_[k]."""
+        """`state` (the Python method state): a typed core admission. Outputs: parameters_ (data), first_moments_ (data), second_moments_ (data), epoch (int), step (int), seed (int), logical_shards (int), batch (int); output k's word (a tensor id, an int) is words_[k]."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -38070,7 +38838,38 @@ struct DistributedProgram(Movable):
         flags_.append(True)
         flags_.append(True)
         flags_.append(True)
+        flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 2202, keys, values, arrays_, flags_, words_)
+
+    def join(mut self, *, address: Optional[String] = None, shards: Optional[Int] = None, connect_timeout: Optional[Float64] = None, timeout: Optional[Float64] = None) raises -> NamedOutputs:
+        """`join` (the Python method join): a typed core admission. Outputs: none."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if address:
+            keys.append(String("address"))
+            values.append(named_text(address.value()))
+        if shards:
+            keys.append(String("shards"))
+            values.append(named_int(shards.value()))
+        if connect_timeout:
+            keys.append(String("connect_timeout"))
+            values.append(named_float(connect_timeout.value()))
+        if timeout:
+            keys.append(String("timeout"))
+            values.append(named_float(timeout.value()))
+        var flags_ = List[Bool]()
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2207, keys, values, arrays_, flags_, words_)
+
+    def leave(mut self, mut words_: List[Int64]) raises -> NamedOutputs:
+        """`leave` (the Python method leave): a typed core admission. Outputs: rounds (int); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2208, keys, values, arrays_, flags_, words_)
 
     def residency(mut self, mut words_: List[Int64]) raises -> NamedOutputs:
         """`residency` (the Python method residency): a typed core admission. Outputs: devices (data), optimizer_elements_per_rank (data), optimizer_ranges (data), n_params (int), parameter_residency (data), optimizer_residency (data), logical_shards (int), transport (data); output k's word (a tensor id, an int) is words_[k]."""
@@ -38779,7 +39578,7 @@ struct PLSRegression(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n,t]."""
@@ -38916,7 +39715,7 @@ struct PLSCanonical(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n,t]."""
@@ -39043,7 +39842,7 @@ struct CCA(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n,t]."""
@@ -40417,7 +41216,7 @@ struct TargetEncoder(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`transform`: X -> F32[n,k]."""
@@ -40427,7 +41226,7 @@ struct TargetEncoder(Movable):
         """`fit_transform`: X, y -> F32[n,k]."""
         var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float32](length=size[0] * size[1], fill=0.0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
         return out^
 
     def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
@@ -40956,7 +41755,7 @@ struct RegressOut(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`transform`: X, y -> F32[n,d]."""
@@ -40966,7 +41765,7 @@ struct RegressOut(Movable):
         """`fit_transform`: X, y -> F32[n,d]."""
         var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float32](length=size[0] * size[1], fill=0.0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
         return out^
 
     def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
@@ -41078,7 +41877,7 @@ struct HighlyVariableGenes(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -41099,7 +41898,7 @@ struct HighlyVariableGenes(Movable):
         """`fit_transform`: X, y -> F32[n,k]."""
         var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float32](length=size[0] * size[1], fill=0.0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
         return out^
 
     def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
@@ -41167,9 +41966,9 @@ struct HighlyVariableGenes(Movable):
         """scikit-learn's clone: a new unfitted HighlyVariableGenes of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -41358,7 +42157,7 @@ struct MultiLabelBinarizer(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -41383,7 +42182,7 @@ struct MultiLabelBinarizer(Movable):
         """`fit_transform`: X, y -> I32[n,k]."""
         var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Int32](length=size[0] * size[1], fill=0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_I32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_I32))
         return out^
 
     def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
@@ -41404,9 +42203,9 @@ struct MultiLabelBinarizer(Movable):
         """scikit-learn's clone: a new unfitted MultiLabelBinarizer of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -42430,7 +43229,7 @@ struct SelectKBest(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`transform`: X -> F32[n,k]."""
@@ -42440,7 +43239,7 @@ struct SelectKBest(Movable):
         """`fit_transform`: X, y -> F32[n,k]."""
         var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float32](length=size[0] * size[1], fill=0.0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
         return out^
 
     def get_support(mut self, *, indices: Optional[Bool] = None) raises -> NamedOutputs:
@@ -43266,11 +44065,11 @@ struct SGDClassifier(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -43344,9 +44143,9 @@ struct SGDClassifier(Movable):
         """scikit-learn's clone: a new unfitted SGDClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -43438,11 +44237,11 @@ struct SGDRegressor(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -43573,11 +44372,11 @@ struct Perceptron(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -43647,9 +44446,9 @@ struct Perceptron(Movable):
         """scikit-learn's clone: a new unfitted Perceptron of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -43739,7 +44538,7 @@ struct PassiveAggressiveClassifier(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -43805,9 +44604,9 @@ struct PassiveAggressiveClassifier(Movable):
         """scikit-learn's clone: a new unfitted PassiveAggressiveClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -43891,7 +44690,7 @@ struct PassiveAggressiveRegressor(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -46273,7 +47072,7 @@ struct CoxPHFitter(Movable):
         if show_progress:
             fit_keys.append(String("show_progress"))
             fit_values.append(named_bool(show_progress.value()))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict_partial_hazard(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`predict_partial_hazard` (the Python method predict_partial_hazard) through the core's call_named: its RESULT's fields by name."""
@@ -46612,7 +47411,7 @@ struct FineGrayFitter(Movable):
         if robust:
             fit_keys.append(String("robust"))
             fit_values.append(named_bool(robust.value()))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict_cumulative_incidence(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`predict_cumulative_incidence` (the Python method predict_cumulative_incidence) through the core's call_named: its RESULT's fields by name."""
@@ -46810,7 +47609,7 @@ struct CauseSpecificCoxFitter(Movable):
         if robust:
             fit_keys.append(String("robust"))
             fit_values.append(named_bool(robust.value()))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict_cumulative_incidence(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`predict_cumulative_incidence` (the Python method predict_cumulative_incidence) through the core's call_named: its RESULT's fields by name."""
@@ -46915,7 +47714,7 @@ struct WeibullAFTFitter(Movable):
         if initial_point:
             fit_keys.append(String("initial_point"))
             fit_values.append(named_array(initial_point.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict_survival_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`predict_survival_function` (the Python method predict_survival_function) through the core's call_named: its RESULT's fields by name."""
@@ -47091,7 +47890,7 @@ struct ExponentialAFTFitter(Movable):
         if initial_point:
             fit_keys.append(String("initial_point"))
             fit_values.append(named_array(initial_point.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict_survival_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`predict_survival_function` (the Python method predict_survival_function) through the core's call_named: its RESULT's fields by name."""
@@ -47267,7 +48066,7 @@ struct LogNormalAFTFitter(Movable):
         if initial_point:
             fit_keys.append(String("initial_point"))
             fit_values.append(named_array(initial_point.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict_survival_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`predict_survival_function` (the Python method predict_survival_function) through the core's call_named: its RESULT's fields by name."""
@@ -47443,7 +48242,7 @@ struct LogLogisticAFTFitter(Movable):
         if initial_point:
             fit_keys.append(String("initial_point"))
             fit_values.append(named_array(initial_point.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, fit_keys, fit_values)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict_survival_function(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`predict_survival_function` (the Python method predict_survival_function) through the core's call_named: its RESULT's fields by name."""
@@ -47622,7 +48421,7 @@ struct RandomSurvivalForest(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`predict` (the Python method predict) through the core's call_named: its RESULT's fields by name."""
@@ -47747,11 +48546,11 @@ struct DecisionTreeClassifier(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -47871,9 +48670,9 @@ struct DecisionTreeClassifier(Movable):
         """scikit-learn's clone: a new unfitted DecisionTreeClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -47956,11 +48755,11 @@ struct DecisionTreeRegressor(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -48112,7 +48911,7 @@ struct RandomTreesEmbedding(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`transform`: X -> F64[n,w]."""
@@ -49307,13 +50106,13 @@ struct Harmony(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`fit_transform`: X, y -> F32[n,d]."""
         var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float32](length=size[0] * size[1], fill=0.0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
         return out^
 
     def embedding_(self) raises -> List[Float32]:
@@ -52069,11 +52868,11 @@ struct PoissonRegressor(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -52167,11 +52966,11 @@ struct GammaRegressor(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -52269,11 +53068,11 @@ struct TweedieRegressor(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -52365,11 +53164,11 @@ struct HuberRegressor(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -52481,11 +53280,11 @@ struct BayesianRidge(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -52613,7 +53412,7 @@ struct ARDRegression(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -52732,7 +53531,7 @@ struct Lars(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -52843,7 +53642,7 @@ struct LassoLars(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -52946,11 +53745,11 @@ struct QuantileRegressor(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -53056,11 +53855,11 @@ struct RidgeClassifier(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -53118,9 +53917,9 @@ struct RidgeClassifier(Movable):
         """scikit-learn's clone: a new unfitted RidgeClassifier of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -53187,11 +53986,11 @@ struct RidgeCV(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -53310,11 +54109,11 @@ struct LassoCV(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -53439,11 +54238,11 @@ struct ElasticNetCV(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -53580,11 +54379,11 @@ struct LogisticRegressionCV(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -53662,9 +54461,9 @@ struct LogisticRegressionCV(Movable):
         """scikit-learn's clone: a new unfitted LogisticRegressionCV of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -53723,11 +54522,11 @@ struct IsotonicRegression(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
         """`fit`: X, y, sample_weight -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -53741,14 +54540,14 @@ struct IsotonicRegression(Movable):
         """`fit_transform`: X, y -> F32[n]."""
         var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float32](length=size[0] * size[1], fill=0.0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
         return out^
 
     def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> List[Float32]:
         """`fit_transform`: X, y, sample_weight -> F32[n]."""
         var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float32](length=size[0] * size[1], fill=0.0)
-        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), 0, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
+        self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
         return out^
 
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
@@ -53854,7 +54653,7 @@ struct NearestCentroid(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -53936,9 +54735,9 @@ struct NearestCentroid(Movable):
         """scikit-learn's clone: a new unfitted NearestCentroid of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -54619,7 +55418,7 @@ struct LabelPropagation(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -54697,9 +55496,9 @@ struct LabelPropagation(Movable):
         """scikit-learn's clone: a new unfitted LabelPropagation of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -54769,7 +55568,7 @@ struct LabelSpreading(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_LABELS)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
@@ -54847,9 +55646,9 @@ struct LabelSpreading(Movable):
         """scikit-learn's clone: a new unfitted LabelSpreading of the same parameters."""
         return Self(wrapped=self.member.clone())
 
-    def classes_text(self) -> List[String]:
-        """classes_ of a fit on TEXT labels (empty after any other fit): the labels sorted by code point, as Python sorts str."""
-        return self.member.classes_text.copy()
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""
@@ -55007,7 +55806,7 @@ struct SVGP(Movable):
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
         """`fit`: X, y -> self."""
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), 0)
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
