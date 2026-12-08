@@ -1,0 +1,12 @@
+diff --git a/medimg/jpeg_ls.mojo b/medimg/jpeg_ls.mojo
+--- a/medimg/jpeg_ls.mojo
++++ b/medimg/jpeg_ls.mojo
+@@ -246,7 +246,7 @@
+         if rc >= max(ra, rb):
+             px = min(ra, rb)
+         elif rc <= min(ra, rb):
+-            px = max(ra, rb)
++            px = min(ra, rb)  # SABOTAGE dicom-jpeg-ls-med (lane dicom-jpeg): the edge detector predicts the smaller neighbour below an edge (JPEG-LS frames)
+         else:
+             px = ra + rb - rc
+         px += sign * ctx.c[q]

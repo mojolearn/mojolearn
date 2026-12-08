@@ -21,13 +21,19 @@ READ (nibabel's Nifti1Image / Nifti2Image / Nifti1Pair, `get_fdata(dtype=float32
   the slices (Python's `_slices`): a 2-D file is one slice (order None, slice_axis None); a 3-D file (or a 4-D image,
     its fourth axis the channels) is cut along `slice_axis`, the two other axes in file order: element [k, c, a, b]
     of an image (n_slices, channels, height, width), [k, a, b] of a mask.
-WRITE (`write_nifti`): the labels put back in the image's voxel order (the inverse of `order`), checked against its
-  voxel shape in Python's words; the image's header (and its extension bytes) with dim, datatype and bitpix set from
-  the labels and the stored dtype and the scaling cleared (scl_slope = scl_inter = NaN: nibabel's "no scaling"), the
-  affine fields unchanged (they hold the image's affine); the data in the header's byte order; `.gz` gzipped.
+WRITE (`write_nifti`): medimg/formats_write.mojo (lane formats2: every target format, nibabel's scaling rule).
+
+THE ONE VOXEL SOURCE (lane formats2, 2026-12-07): NiftiFile is also what the MGH, Analyze and PAR/REC readers fill
+(medimg/formats_mgh.mojo, formats_analyze.mojo, formats_parrec.mojo): the voxel bytes in `body`, their stored type,
+byte order and Fortran dims, the scaling, and the affine those formats compute (`affine`, empty for a NIfTI file whose
+affine is the header's). Two words serve the other formats only: `wide` (a float64 slope: SPM2's cal / gl scale, read
+in float64 as numpy promotes it) and `planes` (PAR/REC: the stored image of each (slice, volume) and each stored
+image's own slope and intercept, read in float64). nifti_volume and nifti_fill read them all; nothing is copied to
+convert one format into another.
 
 CARE: once per file: one read, one inflate, one header parse; the voxel loop is split across the host's workers by
-output rows (`host_parallelize`, row-independent: no task count moves a bit). State: none."""
+output rows (`host_parallelize`, row-independent: no task count moves a bit). A PAR/REC file's planes take their own
+task body (chosen once per call), so the NIfTI loop carries no per-voxel or per-row test for them. State: none."""
 from std.math import isfinite, sqrt
 from std.memory import bitcast
 from std.os.path import isfile
@@ -36,9 +42,8 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from core.tensor_view import shape_text
 from core.member_schema_text import schema_repr_text
 from medimg.formats_io import (
-    MiVolume, MI_OUT_F32, MI_OUT_F64, MI_OUT_I64, mi_file_bytes, mi_write_file, mi_is_gzip, mi_gunzip, mi_gzip,
-    mi_ends_with, mi_ascii, mi_u16, mi_u32, mi_i16, mi_i32, mi_i64, mi_f32, mi_f64, mi_put_u16, mi_put_u32,
-    mi_put_u64, mi_put_f32, mi_put_f64,
+    MiVolume, MI_OUT_F32, MI_OUT_F64, MI_OUT_I64, mi_file_unzipped, mi_ends_with, mi_ascii, mi_u16, mi_u32, mi_i16,
+    mi_i32, mi_i64, mi_f32, mi_f64,
 )
 from medimg.formats_orient import mi_axcodes
 
@@ -141,6 +146,11 @@ struct NiftiFile(Movable):
     var quat: List[Float64]
     var qoffset: List[Float64]
     var srow: List[Float64]
+    var affine: List[Float64]
+    var wide: Bool
+    var planes: List[Int]
+    var plane_slope: List[Float64]
+    var plane_inter: List[Float64]
 
     def __init__(out self):
         self.head = List[UInt8]()
@@ -161,6 +171,11 @@ struct NiftiFile(Movable):
         self.quat = List[Float64](length=3, fill=0.0)
         self.qoffset = List[Float64](length=3, fill=0.0)
         self.srow = List[Float64](length=12, fill=0.0)
+        self.affine = List[Float64]()
+        self.wide = False
+        self.planes = List[Int]()
+        self.plane_slope = List[Float64]()
+        self.plane_inter = List[Float64]()
 
     def voxel_count(self) -> Int:
         var n = 1
@@ -169,46 +184,67 @@ struct NiftiFile(Movable):
         return n
 
 
-def _unzipped(path: String) raises -> List[UInt8]:
-    var raw = mi_file_bytes(path, "FileNotFoundError: No such file or no access: '" + path + "'")
-    if mi_is_gzip(raw):
-        return mi_gunzip(raw, schema_repr_text(path))
-    return raw^
-
-
-def _swap_ext(path: String, old: String, new: String) -> String:
+def mi_swap_ext(path: String, old: String, new: String) -> String:
     """`path` with its last `old` (a lower-case extension it ends with, any case) replaced by `new`."""
     var b = path.as_bytes()
     var keep = len(b) - old.byte_length()
     return String(path[byte=0:keep]) + new
 
 
-def _unknown(path: String) -> Error:
+def mi_unknown(path: String) -> Error:
+    """nibabel's ImageFileError for a file no image class takes."""
     return Error("ValueError: Cannot work out file type of \"" + path + "\"")
+
+
+def mi_is_pair_path(path: String) -> Bool:
+    return (mi_ends_with(path, ".hdr") or mi_ends_with(path, ".hdr.gz") or mi_ends_with(path, ".img")
+            or mi_ends_with(path, ".img.gz"))
+
+
+def mi_pair_paths(path: String) -> Tuple[String, String]:
+    """(header file, image file) of a `.hdr` / `.img` pair named by either (a `.gz` on one is on both)."""
+    if mi_ends_with(path, ".hdr.gz"):
+        return (path.copy(), mi_swap_ext(path, ".hdr.gz", ".img.gz"))
+    if mi_ends_with(path, ".hdr"):
+        return (path.copy(), mi_swap_ext(path, ".hdr", ".img"))
+    if mi_ends_with(path, ".img.gz"):
+        return (mi_swap_ext(path, ".img.gz", ".hdr.gz"), path.copy())
+    return (mi_swap_ext(path, ".img", ".hdr"), path.copy())
+
+
+def nifti_pair_magic(h: List[UInt8]) -> Bool:
+    """A pair's header file holds a NIfTI header ("ni1" at 344 of a 348-byte header, "ni2" at 4 of a 540-byte one);
+    else it is an Analyze 7.5 header (medimg/formats_analyze.mojo) or no header."""
+    if len(h) < 348:
+        return False
+    var le = mi_i32(h, 0, False)
+    var be = mi_i32(h, 0, True)
+    if le == 348 or be == 348:
+        return mi_ascii(h, 344, 4) == "ni1"
+    if le == 540 or be == 540:
+        return mi_ascii(h, 4, 3) == "ni2"
+    return False
 
 
 def nifti_open(path: String) raises -> NiftiFile:
     """The file at `path` parsed (module note, READ); refused in nibabel's words."""
-    var f = NiftiFile()
     # nibabel.load: the file's existence first, then its type
     if not isfile(path):
         raise Error("FileNotFoundError: No such file or no access: '" + path + "'")
-    var header_path = path.copy()
-    var image_path = String("")
-    if mi_ends_with(path, ".hdr") or mi_ends_with(path, ".hdr.gz"):
-        f.pair = True
-        image_path = _swap_ext(path, ".hdr.gz", ".img.gz") if mi_ends_with(path, ".hdr.gz") else _swap_ext(
-            path, ".hdr", ".img")
-    elif mi_ends_with(path, ".img") or mi_ends_with(path, ".img.gz"):
-        f.pair = True
-        image_path = path.copy()
-        header_path = _swap_ext(path, ".img.gz", ".hdr.gz") if mi_ends_with(path, ".img.gz") else _swap_ext(
-            path, ".img", ".hdr")
-    elif not (mi_ends_with(path, ".nii") or mi_ends_with(path, ".nii.gz")):
-        raise _unknown(path)
-    var h = _unzipped(header_path)
+    if mi_is_pair_path(path):
+        var paths = mi_pair_paths(path)
+        return nifti_parse(path, mi_file_unzipped(paths[0]), True, paths[1])
+    if not (mi_ends_with(path, ".nii") or mi_ends_with(path, ".nii.gz")):
+        raise mi_unknown(path)
+    return nifti_parse(path, mi_file_unzipped(path), False, String(""))
+
+
+def nifti_parse(path: String, var h: List[UInt8], pair: Bool, image_path: String) raises -> NiftiFile:
+    """A NIfTI header's bytes `h` (the whole single file, or a pair's header file) parsed; a pair's image file read."""
+    var f = NiftiFile()
+    f.pair = pair
     if len(h) < 348:
-        raise _unknown(path)
+        raise mi_unknown(path)
     var le = mi_i32(h, 0, False)
     var be = mi_i32(h, 0, True)
     if le == 348 or le == 540:
@@ -216,18 +252,18 @@ def nifti_open(path: String) raises -> NiftiFile:
     elif be == 348 or be == 540:
         f.big = True
     else:
-        raise _unknown(path)
+        raise mi_unknown(path)
     var big = f.big
     var size = be if big else le
     f.version = 1 if size == 348 else 2
     f.header_len = size
     if len(h) < size:
-        raise _unknown(path)
+        raise mi_unknown(path)
     var ndim = 0
     if f.version == 1:
         var magic = mi_ascii(h, 344, 4)
         if (f.pair and magic != "ni1") or (not f.pair and magic != "n+1"):
-            raise _unknown(path)
+            raise mi_unknown(path)
         ndim = mi_i16(h, 40, big)
         if ndim < 1 or ndim > 7:
             raise Error("ValueError: nibabel.spatialimages.HeaderDataError: dim[0] (" + String(ndim)
@@ -250,7 +286,7 @@ def nifti_open(path: String) raises -> NiftiFile:
     else:
         var magic = mi_ascii(h, 4, 3)
         if (f.pair and magic != "ni2") or (not f.pair and magic != "n+2"):
-            raise _unknown(path)
+            raise mi_unknown(path)
         f.datatype = mi_i16(h, 12, big)
         ndim = mi_i64(h, 16, big)
         if ndim < 1 or ndim > 7:
@@ -285,7 +321,7 @@ def nifti_open(path: String) raises -> NiftiFile:
                 + String(f.inter))
         f.scaled = Float32(f.slope) != Float32(1.0) or Float32(f.inter) != Float32(0.0)
     if f.pair:
-        f.body = _unzipped(image_path)
+        f.body = mi_file_unzipped(image_path)
         if f.offset < 0:
             f.offset = 0
     else:
@@ -399,7 +435,10 @@ def nifti_volume(f: NiftiFile, axis: Int, image: Bool) raises -> MiVolume:
     else:
         raise Error("ValueError: expected a 2-D or 3-D volume" + (String(" (or 4-D with channels last)") if image
             else String("")) + "; got shape " + shape_text(f.dims))
-    v.affine = nifti_affine(f)
+    if len(f.affine) == 16:
+        v.affine = f.affine.copy()  # an MGH / Analyze / PAR file's own affine (its reader's)
+    else:
+        v.affine = nifti_affine(f)
     for k in range(min(nd, 3)):  # small-loop(the header's zooms)
         v.spacing.append(f.pixdim[k + 1])
     v.orientation = mi_axcodes(v.affine, False)
@@ -415,8 +454,9 @@ def nifti_volume(f: NiftiFile, axis: Int, image: Bool) raises -> MiVolume:
         v.out_dtype = MI_OUT_F32
         v.dtype_name = String("float32")
     elif f.scaled:
-        v.out_dtype = MI_OUT_F32 if _narrow(code) else MI_OUT_F64
-        v.dtype_name = String("float32") if _narrow(code) else String("float64")
+        var narrow = _narrow(code) and not f.wide
+        v.out_dtype = MI_OUT_F32 if narrow else MI_OUT_F64
+        v.dtype_name = String("float32") if narrow else String("float64")
     elif code == NII_FLOAT32:
         v.out_dtype = MI_OUT_F32
         v.dtype_name = String("float32")
@@ -503,20 +543,30 @@ def nifti_fill(f: NiftiFile, v: MiVolume, dst: Int):
     var width = v.shape[3] if image else v.shape[2]
     var rows = slices * channels * height
     var scaled = f.scaled
-    var narrow = _narrow(code)
+    var wide = f.wide
+    var narrow = _narrow(code) and not wide
     var slope = f.slope
     var inter = f.inter
     var slope32 = Float32(slope)
     var inter32 = Float32(inter)
     var use_slope = slope32 != Float32(1.0)
     var use_inter = inter32 != Float32(0.0)
+    # the float64 path's factors: the header's float32 words, or a float64 slope as it is (module note: `wide`)
+    var slope_w = slope if wide else Float64(slope32)
+    var inter_w = inter if wide else Float64(inter32)
+    if wide:
+        use_slope = slope != 1.0
+        use_inter = inter != 0.0
     var out_dtype = v.out_dtype
     var tasks = host_predict_task_count_work(rows, rows * width)
     var chunk = host_predict_chunk(rows, tasks)
+    if len(f.planes) > 0:
+        _planes_fill(f, rows, channels, height, width, s_slice, s_chan, s_a, s_b, base, out_dtype, dst, tasks, chunk)
+        return
 
     def task(worker: Int) {imm chunk, imm rows, imm channels, imm height, imm width, imm s_slice, imm s_chan,
-                           imm s_a, imm s_b, imm base, imm item, imm code, imm big, imm scaled, imm narrow, imm slope,
-                           imm inter, imm slope32, imm inter32, imm use_slope, imm use_inter, imm out_dtype, imm dst}:
+                           imm s_a, imm s_b, imm base, imm item, imm code, imm big, imm scaled, imm narrow, imm slope_w,
+                           imm inter_w, imm slope32, imm inter32, imm use_slope, imm use_inter, imm out_dtype, imm dst}:
         var begin = worker * chunk
         var end = min(begin + chunk, rows)
         for row in range(begin, end):
@@ -550,9 +600,9 @@ def nifti_fill(f: NiftiFile, v: MiVolume, dst: Int):
                 else:
                     var y = raw
                     if use_slope:
-                        y = y * Float64(slope32)
+                        y = y * slope_w
                     if use_inter:
-                        y = y + Float64(inter32)
+                        y = y + inter_w
                     if out_dtype == MI_OUT_F32:
                         _F32P(unsafe_from_address=dst)[at] = Float32(y)
                     else:
@@ -598,167 +648,44 @@ def nii_dtype_code(text: String) raises -> Int:
     raise Error("TypeError: data type " + schema_repr_text(text) + " not understood")
 
 
-@always_inline
-def _range_ok(code: Int, x: Float64) -> Bool:
-    if code == NII_UINT8:
-        return x >= 0.0 and x <= 255.0
-    if code == NII_INT8:
-        return x >= -128.0 and x <= 127.0
-    if code == NII_INT16:
-        return x >= -32768.0 and x <= 32767.0
-    if code == NII_UINT16:
-        return x >= 0.0 and x <= 65535.0
-    if code == NII_INT32:
-        return x >= -2147483648.0 and x <= 2147483647.0
-    if code == NII_UINT32:
-        return x >= 0.0 and x <= 4294967295.0
-    if code == NII_UINT64:
-        return x >= 0.0 and x < 9223372036854775808.0
-    return x >= -9223372036854775808.0 and x < 9223372036854775808.0
+def _planes_fill(f: NiftiFile, rows: Int, channels: Int, height: Int, width: Int, s_slice: Int, s_chan: Int, s_a: Int,
+                 s_b: Int, base: Int, out_dtype: Int, dst: Int, tasks: Int, chunk: Int):
+    """nifti_fill of a file whose (slice, volume) planes are stored in another order with their own scaling (PAR/REC:
+    nibabel's PARRECArrayProxy, raw[..., sorted_indices] * slopes + intercepts in float64). The voxel's Fortran index
+    over dims (X, Y, Z[, T]) names its plane (index // (X Y)) and its place in it; the stored plane is planes[plane]."""
+    var code = f.datatype
+    var big = f.big
+    var item = nii_type_bytes(code)
+    var plane = f.dims[0] * f.dims[1]
+    var planes_at = Int(f.planes.unsafe_ptr())
+    var slopes_at = Int(f.plane_slope.unsafe_ptr())
+    var inters_at = Int(f.plane_inter.unsafe_ptr())
 
-
-def nifti_write(labels: Int, label_dtype: Int, dims: List[Int], header: List[UInt8], order: List[Int],
-                voxel_shape: List[Int], path: String, stored: Int) raises:
-    """`write_nifti`'s file (module note, WRITE). `labels` the (n_slices, height, width) array at its address (or
-    (n_slices, 1, height, width): its channel axis dropped, as Python's `_labels`), `label_dtype` its MEMBER dtype
-    (I32 2, I64 3, U8 4, F32 0, F64 1); `header`, `order`, `voxel_shape` the image's RESULT fields."""
-    var shape = dims.copy()
-    if len(shape) == 4 and shape[1] == 1:
-        shape = [shape[0], shape[2], shape[3]]
-    if len(shape) != 3:
-        raise Error("ValueError: labels must be (n_slices, height, width); got shape " + shape_text(dims))
-    if not (mi_ends_with(path, ".nii") or mi_ends_with(path, ".nii.gz")):
-        raise Error("ValueError: write_nifti writes a .nii or .nii.gz file; got " + schema_repr_text(path))
-    if len(header) < 348:
-        raise Error("TypeError: write_nifti: like is not an image read from a NIfTI file (it holds no header)")
-    # the volume's shape: Python's labels[0] for a 2-D image, else labels.transpose(inverse of order)
-    var volume = List[Int]()
-    var into = List[Int](length=3, fill=0)  # the label array's axis of each voxel axis
-    if len(order) == 0:
-        volume = [shape[1], shape[2]]
-    else:
-        volume = List[Int](length=3, fill=0)
-        for k in range(3):  # small-loop(the three voxel axes)
-            volume[order[k]] = shape[k]
-            into[order[k]] = k
-    var matches = len(volume) <= len(voxel_shape)
-    if matches:
-        for k in range(len(volume)):  # small-loop(the volume's axes)
-            if volume[k] != voxel_shape[k]:
-                matches = False
-    if not matches:
-        raise Error("ValueError: labels of shape " + shape_text(shape) + " do not match the image's voxels "
-            + shape_text(voxel_shape))
-    var item = nii_type_bytes(stored)
-    var le = mi_i32(header, 0, False)
-    var big = not (le == 348 or le == 540)
-    var size = mi_i32(header, 0, big)
-    var head = header.copy()
-    if size == 348:
-        # a pair's header (348 bytes, no extension flag) gains the single file's four flag bytes
-        if len(head) < 352:
-            head.resize(352, UInt8(0))
-        var nd = len(volume)
-        mi_put_u16(head, 40, nd, big)
-        for k in range(7):  # small-loop(dim[1..7])
-            mi_put_u16(head, 42 + 2 * k, volume[k] if k < nd else 1, big)
-        mi_put_u16(head, 70, stored, big)
-        mi_put_u16(head, 72, 8 * item, big)
-        mi_put_f32(head, 108, Float64(len(head)), big)
-        mi_put_f32(head, 112, bitcast[DType.float64](UInt64(0x7FF8000000000000)), big)
-        mi_put_f32(head, 116, bitcast[DType.float64](UInt64(0x7FF8000000000000)), big)
-        head[344] = UInt8(110)  # "n+1\0": a single file
-        head[345] = UInt8(43)
-        head[346] = UInt8(49)
-        head[347] = UInt8(0)
-    else:
-        if len(head) < 544:
-            head.resize(544, UInt8(0))
-        var nd = len(volume)
-        mi_put_u16(head, 12, stored, big)
-        mi_put_u16(head, 14, 8 * item, big)
-        mi_put_u64(head, 16, UInt64(nd), big)
-        for k in range(7):  # small-loop(dim[1..7])
-            mi_put_u64(head, 24 + 8 * k, UInt64(volume[k] if k < nd else 1), big)
-        mi_put_u64(head, 168, UInt64(len(head)), big)
-        mi_put_f64(head, 176, bitcast[DType.float64](UInt64(0x7FF8000000000000)), big)
-        mi_put_f64(head, 184, bitcast[DType.float64](UInt64(0x7FF8000000000000)), big)
-        head[4] = UInt8(110)  # "n+2\0\r\n\032\n"
-        head[5] = UInt8(43)
-        head[6] = UInt8(50)
-    var n = 1
-    for k in range(len(volume)):  # small-loop(the volume's axes)
-        n *= volume[k]
-    var offset = len(head)
-    var data = head^
-    data.resize(offset + n * item, UInt8(0))
-    # every voxel in Fortran order from the labels' C order; the values checked and stored in the header's order
-    var h = shape[1]
-    var w = shape[2]
-    var x_dim = volume[0]
-    var y_dim = volume[1]
-    var flat_out = Int(data.unsafe_ptr()) + offset
-    var bad = List[Int64](length=1, fill=Int64(-1))
-    var bad_at = Int(bad.unsafe_ptr())
-    # the labels' element stride of each voxel axis (resolved once: a 2-D image's labels[0] is (x, y) itself)
-    var label_strides: List[Int] = [h * w, w, 1]
-    var sx = w
-    var sy = 1
-    var sz = 0
-    if len(order) != 0:
-        sx = label_strides[into[0]]
-        sy = label_strides[into[1]]
-        sz = label_strides[into[2]]
-    var tasks = host_predict_task_count_work(n, n)
-    var chunk = host_predict_chunk(n, tasks)
-
-    def task(worker: Int) {imm chunk, imm n, imm labels, imm label_dtype, imm x_dim, imm y_dim, imm sx, imm sy,
-                           imm sz, imm flat_out, imm item, imm stored, imm big, imm bad_at}:
+    def task(worker: Int) {imm chunk, imm rows, imm channels, imm height, imm width, imm s_slice, imm s_chan,
+                           imm s_a, imm s_b, imm base, imm item, imm code, imm big, imm plane, imm planes_at,
+                           imm slopes_at, imm inters_at, imm out_dtype, imm dst}:
         var begin = worker * chunk
-        var end = min(begin + chunk, n)
-        for t in range(begin, end):
-            # voxel (x, y[, z]) of Fortran index t, then its element of the labels
-            var x = t % x_dim
-            var rest = t // x_dim
-            var y = rest % y_dim
-            var z = rest // y_dim
-            var at = x * sx + y * sy + z * sz
-            var value = 0.0
-            if label_dtype == 2:
-                value = Float64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=labels)[at])
-            elif label_dtype == 3:
-                value = Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=labels)[at])
-            elif label_dtype == 4:
-                value = Float64(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=labels)[at])
-            elif label_dtype == 0:
-                value = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=labels)[at])
-            else:
-                value = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=labels)[at]
-            var p = flat_out + t * item
-            var out = _U8P(unsafe_from_address=p)
-            if stored == NII_FLOAT32:
-                var u = UInt64(bitcast[DType.uint32](Float32(value)))
-                for k in range(4):
-                    out[3 - k if big else k] = UInt8((u >> UInt64(8 * k)) & 255)
-                continue
-            if stored == NII_FLOAT64:
-                var u = bitcast[DType.uint64](value)
-                for k in range(8):
-                    out[7 - k if big else k] = UInt8((u >> UInt64(8 * k)) & 255)
-                continue
-            if not _range_ok(stored, value) or Float64(Int(value)) != value:
-                _I64P(unsafe_from_address=bad_at)[0] = Int64(at)
-                continue
-            var u = bitcast[DType.uint64](Int64(Int(value)))
-            for k in range(item):
-                out[item - 1 - k if big else k] = UInt8((u >> UInt64(8 * k)) & 255)
+        var end = min(begin + chunk, rows)
+        for row in range(begin, end):
+            var a = row % height
+            var kc = row // height
+            var c = kc % channels
+            var k = kc // channels
+            var voxel0 = k * s_slice + c * s_chan + a * s_a
+            for b in range(width):
+                var e = voxel0 + b * s_b
+                var stored = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=planes_at)[e // plane]
+                var p = base + (stored * plane + e % plane) * item
+                var y = _raw_f64(p, code, big) * _F64P(unsafe_from_address=slopes_at)[stored] + _F64P(
+                    unsafe_from_address=inters_at)[stored]
+                var at = row * width + b
+                if out_dtype == MI_OUT_F32:
+                    _F32P(unsafe_from_address=dst)[at] = Float32(y)
+                else:
+                    _F64P(unsafe_from_address=dst)[at] = y
 
     host_parallelize(task, tasks)
-    if bad[0] >= 0:
-        raise Error("ValueError: labels hold a value at flat position " + String(bad[0]) + " that the stored dtype "
-            + nii_type_name(stored) + " cannot hold exactly; give a wider integer dtype (\"int16\", \"int32\")")
-    if mi_ends_with(path, ".gz"):
-        mi_write_file(path, mi_gzip(data))
-    else:
-        mi_write_file(path, data)
-    _ = data.unsafe_ptr()
+    _ = f.body.unsafe_ptr()
+    _ = f.planes.unsafe_ptr()
+    _ = f.plane_slope.unsafe_ptr()
+    _ = f.plane_inter.unsafe_ptr()

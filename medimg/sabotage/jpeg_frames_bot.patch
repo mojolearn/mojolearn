@@ -1,0 +1,12 @@
+diff --git a/medimg/jpeg_frames.mojo b/medimg/jpeg_frames.mojo
+--- a/medimg/jpeg_frames.mojo
++++ b/medimg/jpeg_frames.mojo
+@@ -101,7 +101,7 @@
+             var hi = offsets[k + 1] if k + 1 < len(offsets) else -1
+             var spans = List[Int]()
+             for f in range(count):  # driver-loop: over the fragments
+-                if frag_item[f] >= lo and (hi < 0 or frag_item[f] < hi):
++                if frag_item[f] >= lo and (hi < 0 or frag_item[f] <= hi):  # SABOTAGE dicom-jpeg-frames-bot (lane dicom-jpeg): a frame takes the next frame's first fragment (encapsulated multi-fragment frames)
+                     spans.append(frag_start[f])
+                     spans.append(frag_len[f])
+             if len(spans) == 0:

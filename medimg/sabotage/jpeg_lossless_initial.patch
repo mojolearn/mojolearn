@@ -1,0 +1,12 @@
+diff --git a/medimg/jpeg_lossless.mojo b/medimg/jpeg_lossless.mojo
+--- a/medimg/jpeg_lossless.mojo
++++ b/medimg/jpeg_lossless.mojo
+@@ -82,7 +82,7 @@
+             raise Error("NotImplementedError: " + st.what + ": the lossless JPEG restart interval ("
+                 + String(st.restart) + " samples) does not hold whole rows")
+         var bits = JpegBits(st.addr, st.size, st.data_at, False, st.what)
+-        var initial = 1 << (p - pt - 1)
++        var initial = 1 << (p - pt - 2)  # SABOTAGE dicom-jpeg-lossless-initial (lane dicom-jpeg): the first prediction 2^(P - Pt - 2) (JPEG Lossless frames)
+         var first_row = 0
+         for y in range(height):  # driver-loop: over the rows (entropy decoding is sequential)
+             if st.restart > 0 and y > 0 and (y * width) % st.restart == 0:

@@ -1,0 +1,12 @@
+diff --git a/medimg/formats_analyze.mojo b/medimg/formats_analyze.mojo
+--- a/medimg/formats_analyze.mojo
++++ b/medimg/formats_analyze.mojo
+@@ -80,7 +80,7 @@
+             inside = False
+     zooms[0] = -zooms[0]
+     for k in range(3):  # small-loop(the three axes)
+-        var o = origin[k] - 1.0 if any and inside else (d[k] - 1.0) / 2.0
++        var o = origin[k] if any and inside else (d[k] - 1.0) / 2.0  # SABOTAGE formats2-analyze-origin (lane formats2): the SPM origin is taken 0-based (read_image, read_mask, read_pairs of an Analyze pair without a .mat)
+         a[5 * k] = zooms[k]
+         a[4 * k + 3] = -o * zooms[k]
+     _ = dims

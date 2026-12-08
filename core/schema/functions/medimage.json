@@ -5,7 +5,7 @@
   "functions": [
     {
       "name": "read_image", "python": "bindings/mojolearn/adapters/medimage.py",
-      "doc": "Read an image as 2-D slices, channels first: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).",
+      "doc": "Read an image as 2-D slices, channels first: a volume file (NIfTI .nii / .nii.gz, a NIfTI or Analyze .hdr / .img pair, FreeSurfer .mgh / .mgz, Philips .par / .rec) cut along slice_axis, or a DICOM series (a directory of its files, a list of the files, or one .dcm file) in the order of its slices' positions. A DICOM file may be uncompressed (Implicit or Explicit VR Little Endian, Explicit VR Big Endian, Deflated) or compressed with RLE Lossless, JPEG Baseline, JPEG Extended (12-bit), JPEG Lossless or JPEG-LS (lossless and near-lossless); JPEG 2000 files are refused, the JPEG 2000 codec is not included. Voxel values are the file's after its rescale slope and intercept, float32. Returns the image and the file's geometry (affine, spacing, orientation).",
       "signature": ["source", "*", "slice_axis"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.medimage.functions.v1", "operation": 0, "host": "medimg/formats_entry.mojo medimage_fn_entry_v1", "device": "medimg/formats_entry.mojo medimage_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 21, "floats": 0},
@@ -15,7 +15,7 @@
       "params": [
         {"name": "source", "type": "ignored", "required": true, "default": null, "path": "read",
          "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"],
-         "stage": "construct", "value": "str|list", "doc": "A NIfTI file, or a DICOM series: a directory of its files, a list of the files, or one .dcm file."},
+         "stage": "construct", "value": "str|list", "doc": "A volume file (NIfTI, Analyze, MGH / MGZ, PAR/REC), or a DICOM series: a directory of its files, a list of the files, or one .dcm file."},
         {"name": "slice_axis", "type": "number", "default": 2, "pack": {"int": 10},
          "kind_texts": ["", "ValueError: slice_axis must be 0, 1 or 2; got {repr}", "ValueError: slice_axis must be 0, 1 or 2; got {repr}", "ValueError: slice_axis must be 0, 1 or 2; got {repr}", "ValueError: slice_axis must be 0, 1 or 2; got None"],
          "stage": "construct", "value": "int", "doc": "For a volume file, the voxel axis to take the slices along (2: the third axis). A DICOM series is always read slice by slice."}
@@ -23,13 +23,13 @@
       "result_class": {"name": "MedicalImage", "python": "bindings/mojolearn/adapters/medimage.py", "doc": "An image or mask read from a file, with the file's geometry.",
         "fields": {"array": "array", "affine": "affine", "spacing": "spacing", "orientation": "orientation", "slice_axis": "slice_axis", "format": "format", "header": "header", "datasets": "files", "dtype": "dtype"}},
       "outputs": [
-        {"name": "array", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "(n_slices, channels, height, width) float32: one channel, or for a 4-D NIfTI file its fourth axis."},
-        {"name": "affine", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The (4, 4) voxel-to-world matrix: a NIfTI file's best affine (RAS+ millimetres), a DICOM series' first slice (LPS millimetres, mapping (row, column, slice))."},
+        {"name": "array", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "(n_slices, channels, height, width) float32: one channel, or for a 4-D volume file its fourth axis."},
+        {"name": "affine", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The (4, 4) voxel-to-world matrix: a volume file's affine as nibabel reports it (RAS+ millimetres), a DICOM series' first slice (LPS millimetres, mapping (row, column, slice))."},
         {"name": "spacing", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "Voxel size along the file's voxel axes, in millimetres."},
         {"name": "orientation", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The world direction of each voxel axis ('R', 'A', 'S', ...); '' for an axis with none."},
         {"name": "slice_axis", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The voxel axis the slices were taken along; -1 for a 2-D file."},
         {"name": "format", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "'nifti' or 'dicom'."},
-        {"name": "header", "kind": "data", "dtype": "U8", "text": "uint8", "shape": "[...]", "entry": true, "doc": "A NIfTI file's header and extension bytes (empty for DICOM)."},
+        {"name": "header", "kind": "data", "dtype": "U8", "text": "uint8", "shape": "[...]", "entry": true, "doc": "The volume file's header bytes (a NIfTI header and its extensions, an Analyze or MGH header, a PAR file's text; empty for DICOM)."},
         {"name": "files", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The DICOM files in array order (empty for NIfTI)."},
         {"name": "order", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "hidden": true, "doc": "The voxel axes (slice, a, b) the array's axes 0, -2, -1 were taken from; empty for a 2-D file."},
         {"name": "voxel_shape", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "hidden": true, "doc": "The file's voxel shape (its first three axes)."},
@@ -39,7 +39,7 @@
     },
     {
       "name": "read_mask", "python": "bindings/mojolearn/adapters/medimage.py",
-      "doc": "Read a label map as 2-D slices: a NIfTI file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.",
+      "doc": "Read a label map as 2-D slices: a volume file or a DICOM series, as for read_image, holding integer labels 0 to classes - 1. Returns (n_slices, height, width) labels (int64 for integer storage) and the file's geometry.",
       "signature": ["source", "*", "slice_axis"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.medimage.functions.v1", "operation": 1, "host": "medimg/formats_entry.mojo medimage_fn_entry_v1", "device": "medimg/formats_entry.mojo medimage_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 21, "floats": 0},
@@ -49,7 +49,7 @@
       "params": [
         {"name": "source", "type": "ignored", "required": true, "default": null, "path": "read",
          "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"],
-         "stage": "construct", "value": "str|list", "doc": "A NIfTI file or a DICOM series, as for read_image."},
+         "stage": "construct", "value": "str|list", "doc": "A volume file or a DICOM series, as for read_image."},
         {"name": "slice_axis", "type": "number", "default": 2, "pack": {"int": 10},
          "kind_texts": ["", "ValueError: slice_axis must be 0, 1 or 2; got {repr}", "ValueError: slice_axis must be 0, 1 or 2; got {repr}", "ValueError: slice_axis must be 0, 1 or 2; got {repr}", "ValueError: slice_axis must be 0, 1 or 2; got None"],
          "stage": "construct", "value": "int", "doc": "As for read_image; use the same value as for the images."}
@@ -126,7 +126,7 @@
     },
     {
       "name": "write_nifti", "python": "bindings/mojolearn/adapters/medimage.py",
-      "doc": "Write a label map as a NIfTI file (.nii or .nii.gz) aligned with an image read by read_image from a NIfTI file: the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Returns path.",
+      "doc": "Write a label map aligned with an image read by read_image from a volume file: a NIfTI file (.nii, .nii.gz, or a .hdr / .img pair), an Analyze pair for an Analyze image, or an MGH file (.mgh, .mgz), with the image's affine and header (orientation, spacing, coordinate codes), so viewers overlay it on the scan. Labels the stored dtype cannot hold are scaled into it with the header's slope and intercept, as nibabel stores them. Returns path.",
       "signature": ["labels", "like", "path", "*", "dtype"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.medimage.functions.v1", "operation": 4, "host": "medimg/formats_entry.mojo medimage_fn_entry_v1", "device": "medimg/formats_entry.mojo medimage_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 21, "floats": 0},
@@ -139,7 +139,7 @@
       "params": [
         {"name": "like", "type": "number", "required": true, "default": null, "pack": {"int": 12},
          "kind_texts": ["", "TypeError: write_nifti: like is the MedicalImage read_image or read_mask returned", "TypeError: write_nifti: like is the MedicalImage read_image or read_mask returned", "TypeError: write_nifti: like is the MedicalImage read_image or read_mask returned", "TypeError: write_nifti: like is the MedicalImage read_image or read_mask returned"],
-         "stage": "construct", "value": "int", "doc": "The image the labels were predicted from: the RESULT handle read_image answered (read from a NIfTI file)."},
+         "stage": "construct", "value": "int", "doc": "The image the labels were predicted from: the RESULT handle read_image answered (read from a volume file)."},
         {"name": "path", "type": "ignored", "required": true, "default": null, "path": "write",
          "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"],
          "stage": "construct", "value": "str", "doc": "The file to write (.nii or .nii.gz)."},
@@ -152,7 +152,7 @@
     },
     {
       "name": "write_dicom", "python": "bindings/mojolearn/adapters/medimage.py",
-      "doc": "Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Returns the files written, one per slice in array order.",
+      "doc": "Write a label map as a DICOM series aligned with a series read by read_image: one file per slice keeping the source slice's patient, study, frame of reference and geometry and referencing the source image, in a new series of derived images whose pixel values are the labels. Each file keeps the source's transfer syntax when it is uncompressed or Deflated; a source compressed with RLE Lossless, JPEG Baseline, JPEG Extended, JPEG Lossless or JPEG-LS is written Explicit VR Little Endian. Returns the files written, one per slice in array order.",
       "signature": ["labels", "like", "directory", "*", "series_description"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.medimage.functions.v1", "operation": 5, "host": "medimg/formats_entry.mojo medimage_fn_entry_v1", "device": "medimg/formats_entry.mojo medimage_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 21, "floats": 0},

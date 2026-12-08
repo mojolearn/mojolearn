@@ -313,14 +313,29 @@ def mi_inflate(data: List[UInt8], start: Int, window_bits: Int, what: String) ra
 def mi_gzip(data: List[UInt8]) raises -> List[UInt8]:
     """`data` as one gzip member (zlib's deflate, level 1: nibabel's own compresslevel for `.gz` images; windowBits
     15 + 16 writes the gzip header and the CRC-32 / ISIZE trailer)."""
+    return mi_deflate(data, 31, 1)
+
+
+def mi_file_unzipped(path: String) raises -> List[UInt8]:
+    """The bytes of the file at `path`, inflated when they are a gzip file (nibabel's opener for `.gz`, `.mgz`), refused
+    in nibabel's words when no file is there (lane formats2: the one reader every volume format shares)."""
+    var raw = mi_file_bytes(path, "FileNotFoundError: No such file or no access: '" + path + "'")
+    if mi_is_gzip(raw):
+        return mi_gunzip(raw, schema_repr_text(path))
+    return raw^
+
+
+def mi_deflate(data: List[UInt8], window_bits: Int, level: Int) raises -> List[UInt8]:
+    """`data` deflated by zlib (memLevel 8, the default strategy): windowBits 31 a gzip member, -15 a raw stream (a
+    Deflated Explicit VR Little Endian DICOM dataset: pydicom's zlib.compressobj(wbits=-15), level -1 the default)."""
     var slot = MutPointer[ArchiveLibraries, MutUntrackedOrigin](unsafe_from_address=archive_zlib())
     ref library = slot[].zlib.value()
     var state = List[UInt64](length=_ZSTREAM_WORDS, fill=0)
     var ptr = state.unsafe_ptr()
     var u32 = ptr.bitcast[UInt32]()
     var version = library.get_function[Int]("zlibVersion")()
-    var status = library.get_function[Int32]("deflateInit2_")(ptr, Int32(1), Int32(8), Int32(31), Int32(8),
-                                                                Int32(0), version, Int32(112))
+    var status = library.get_function[Int32]("deflateInit2_")(ptr, Int32(level), Int32(8), Int32(window_bits),
+                                                                Int32(8), Int32(0), version, Int32(112))
     if status != 0:
         raise Error("OSError: zlib initialization failed: " + String(status))
     var bound = Int(library.get_function[UInt64]("deflateBound")(ptr, UInt64(len(data))))

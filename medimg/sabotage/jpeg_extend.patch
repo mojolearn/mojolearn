@@ -1,0 +1,11 @@
+diff --git a/medimg/jpeg_base.mojo b/medimg/jpeg_base.mojo
+--- a/medimg/jpeg_base.mojo
++++ b/medimg/jpeg_base.mojo
+@@ -85,6 +85,6 @@
+     if s == 0:
+         return 0
+     if r < (1 << (s - 1)):
+-        return r - (1 << s) + 1
++        return r - (1 << s)  # SABOTAGE dicom-jpeg-extend (lane dicom-jpeg): a negative Huffman difference one too low (every DCT and lossless JPEG frame of read_image, read_mask, read_pairs)
+     return r
+
