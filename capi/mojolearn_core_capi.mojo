@@ -80,7 +80,7 @@ from core.member_host_surface import member_host_defaults, member_host_shape, me
 from core.member_host_door import (
     member_host_apply, member_host_outputs_sized, member_host_labels_restore,
     member_host_named_refusal, member_host_record, MemberNamed,
-    member_host_call, member_host_nested, member_host_grid, member_host_folds,
+    member_host_call, member_host_nested, member_host_grid, member_host_folds, member_host_no_method,
 )
 from core.member_digest import member_digest_hex, member_training_digest_hex
 # lane CORE-VERIFY (ABI 12): the core's mint / fit / free of a table state (moved from this file, unchanged), the digest
@@ -861,8 +861,8 @@ def _method_index(record: MemberSchemaRecord, operation: Int, query: Int) raises
         ref m = e.methods[i]
         if m.op == operation and (m.fit_output if operation == MEMBER_OP_FIT else m.query) == query:
             return i
-    raise Error("ValueError: mojolearn core: " + e.name + " has no method of operation " + String(operation)
-        + " and query " + String(query))
+    # rt-cnn: another class's method of the family in Python's AttributeError words (core/member_host_door.mojo)
+    raise Error(member_host_no_method(record.index, operation, query))
 
 
 #: capi/mojolearn_core.h MOJOLEARN_DTYPE_BOOL (one byte a value, 0 false)
@@ -1468,6 +1468,11 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             block = _array_block(am, entry[].record.name, n_arrays, array_keys, arrays, ranks, shapes, array_dtypes)
             _block_into(block, call, n_arrays, arrays, ranks, shapes, array_dtypes)
         elif n_arrays > 0 and not (op == MEMBER_OP_FIT and query == 0):
+            if op != MEMBER_OP_FIT and entry[].record.named():
+                # rt-cnn (C smoke p3nncnn :728): another class's method of the family (MaxPool2d.set_weights) is
+                # Python's AttributeError, before the block's own words (refusal path only; raises when the class
+                # lacks the method)
+                _ = _method_index(entry[].record, op, method_query)
             return _arguments("mojolearn_member_call_named: n_arrays is " + String(n_arrays) + ": "
                 + entry[].record.name + "'s method of operation " + String(op) + " takes no array block (a fit takes "
                 + "its keyword arrays with operation FIT); pass X, y and the weights")

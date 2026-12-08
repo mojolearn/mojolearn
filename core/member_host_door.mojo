@@ -1885,6 +1885,37 @@ def _call_method(e: SchemaEstimator, operation: Int, query: Int) -> Int:
     return -1
 
 
+def member_host_no_method(index: Int, operation: Int, query: Int) raises -> String:
+    """THE REFUSAL OF A METHOD THIS CLASS DOES NOT HAVE (rt-cnn, C smoke cfcc7709c5 p3nncnn :728, :797): a family whose
+    classes share one query numbering (the CNN layers: set_weights / pin_weights are Conv2d's and Conv1d's, query 4 / 9)
+    answers a call of another class's method in Python's attribute-lookup words ("AttributeError: 'MaxPool2d' object has
+    no attribute 'pin_weights'"); the method's name is read from the neighbouring classes of the same family (the table
+    keeps a family's classes together). No class of the family has it: the core's own words, as before. Refusal path
+    only: nothing is read for a call of a method the class has."""
+    ref e = schema_estimator_ref(index)[]
+    var name = String("")
+    var step = -1
+    while step <= 1 and name.byte_length() == 0:  # small-loop(the two directions)
+        var i = index + step
+        while i >= 0 and i < SCHEMA_ESTIMATOR_COUNT:  # small-loop(the family's classes beside this one: a dozen)
+            ref o = schema_estimator_ref(i)[]
+            if o.family != e.family:
+                break
+            for k in range(len(o.methods)):  # small-loop(that class's methods)
+                if (o.methods[k].op == operation and operation != MEMBER_OP_FIT and o.methods[k].query == query
+                        and query >= 0):
+                    name = o.methods[k].name.copy()
+                    break
+            if name.byte_length() > 0:
+                break
+            i += step
+        step += 2
+    if name.byte_length() > 0:
+        return "AttributeError: '" + e.name + "' object has no attribute '" + name + "'"
+    return ("ValueError: mojolearn core: " + e.name + " has no method of operation " + String(operation)
+        + " and query " + String(query))
+
+
 def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
                      keys: List[String], values: List[SchemaValue], second: MemberMatrix,
                      mut result: List[ResultArray]) raises:
@@ -1953,9 +1984,8 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
     ref e = schema_estimator_ref(record.index)[]  # read in place (lane LOOP-SPINE: was built per call given keywords)
     var m = _call_method(e, operation, query)
     if m < 0:
-        raise Error("ValueError: mojolearn core: " + e.name + " has no method of operation " + String(operation)
-            + " and query " + String(query))
-    var options = split_grid_words(record.grid_dicts, record.grid_keys, record.grid_counts) if grid else (
+        raise Error(member_host_no_method(record.index, operation, query))
+    var options =split_grid_words(record.grid_dicts, record.grid_keys, record.grid_counts) if grid else (
         record.call_words.copy())
     if len(keys) > 0 or defaults:
         # the method's keyword view: an unknown keyword is refused first (Python's call), then every check of its
@@ -2037,8 +2067,7 @@ def member_host_admit_call(plan: MemberPlan, record: MemberSchemaRecord, operati
             m = i
             break
     if m < 0:
-        raise Error("ValueError: mojolearn core: " + e.name + " has no method of operation " + String(operation)
-            + " and query " + String(query))
+        raise Error(member_host_no_method(record.index, operation, query))
     ref view = schema_method_view_ref(record.index, m)[]
     var read = schema_given(view, keys, values)
     schema_check_missing(view, read)
@@ -2123,8 +2152,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     ref e = schema_estimator_ref(record.index)[]
     var m = _call_method(e, operation, query)
     if m < 0:
-        raise Error("ValueError: mojolearn core: " + e.name + " has no method of operation " + String(operation)
-            + " and query " + String(query))
+        raise Error(member_host_no_method(record.index, operation, query))
     ref method = e.methods[m]
     if (method.sparse_output == SCHEMA_SPARSE_OUTPUT_CSR or method.sparse_output == SCHEMA_SPARSE_OUTPUT_SAME) and (
             sparse_given(call.x)):
