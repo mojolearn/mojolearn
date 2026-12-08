@@ -147,14 +147,14 @@ def parse_imports(text):
         k += 1
         if not m:
             continue
-        module, rest = m.group(1), m.group(2)
+        module, rest = m.group(1), m.group(2).split("#", 1)[0]
         if rest.strip().startswith("("):
             rest = rest.strip()[1:]
             while ")" not in rest and k < len(lines):
-                rest += " " + lines[k]
+                # a comment line inside the parentheses names nothing (its words are dropped line by line)
+                rest += " " + lines[k].split("#", 1)[0]
                 k += 1
             rest = rest.split(")", 1)[0]
-        rest = rest.split("#", 1)[0]
         for part in rest.split(","):
             words = part.split()
             if not words:
