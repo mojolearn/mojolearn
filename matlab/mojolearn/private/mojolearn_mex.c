@@ -1491,6 +1491,17 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
         out->numbers[i] = d;
         return;
     }
+    if (cls == mxLOGICAL_CLASS && ml_type_has(types, "integers")) {
+        /* lane wiring-rows (ABI 15): a logical array given where the parameter keeps a named value (a mask or indices:
+         * TotalCountNormalizer's columns): its 0 / 1 as INTEGERS marked MOJOLEARN_VALUE_BOOLS, a mask as Python's bool
+         * array */
+        int64_t cols = 0;
+        out->kinds[i] = MOJOLEARN_VALUE_INTEGERS | MOJOLEARN_VALUE_BOOLS;
+        out->tuples[i] = (const double *)(const void *)ml_row_major_int64(v, shaped, key, &cols);
+        out->numbers[i] = (double)cols;
+        out->integers[i] = (int64_t)n;
+        return;
+    }
     if ((ml_is_integer_class(cls) && (listy || ml_type_has(types, "integers"))) ||
         (ml_type_has(types, "integers") && !listy)) {
         int64_t cols = 0;

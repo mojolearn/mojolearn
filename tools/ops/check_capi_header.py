@@ -239,6 +239,7 @@ def mojo_name(define):
              # (ABI 15, lane parity-wiring W6: decoded at the C entry into an `_IterableCV` state; no schema kind)
              "MOJOLEARN_VALUE_FOLD_PAIRS": ("capi", "CAPI_VALUE_FOLD_PAIRS"),
              "MOJOLEARN_VALUE_BASE1": ("capi", "CAPI_VALUE_BASE1"),  # lane wiring-core
+             "MOJOLEARN_VALUE_BOOLS": ("capi", "CAPI_VALUE_BOOLS"),  # lane wiring-rows (G06 W-G06-1)
              "MOJOLEARN_NESTING_LIST": ("nesting", "RESULT_FORM_LIST"),
              "MOJOLEARN_NESTING_TUPLE": ("nesting", "RESULT_FORM_TUPLE")}
     if define in named:

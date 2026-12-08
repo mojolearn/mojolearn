@@ -520,7 +520,9 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
          * the value is packed by its kind without the flag (lane AUDIT-W2-CAPI: kind 6 | 256 matched no branch below,
          * so a lent ARRAY reached the core with no elements and was read as an empty array) */
         out->kinds[i] = (int64_t)INTEGER(kinds)[i];
-        int64_t kind = out->kinds[i] & 255;
+        /* (lane wiring-rows: MOJOLEARN_VALUE_BOOLS 128, or-ed into an INTEGERS mask, goes to the core with the kind and
+         * is not part of the kind the value is packed by) */
+        int64_t kind = out->kinds[i] & 255 & ~(int64_t)MOJOLEARN_VALUE_BOOLS;
         int lent = (out->kinds[i] & MOJOLEARN_VALUE_LENT) != 0 && out->keep != R_NilValue;
         out->integers[i] = 0;
         out->tuples[i] = NULL;

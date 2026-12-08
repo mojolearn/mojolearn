@@ -1205,6 +1205,18 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
                         pk->kinds[i] |= MOJOLEARN_VALUE_LENT;
                         pk->lent[pk->nlent++] = a.store;
                     }
+                } else if (a.dtype == MOJOLEARN_DTYPE_BOOL && a.rank == 1) {
+                    /* lane wiring-rows (ABI 15): a boolean NDArray is a mask: its 0 / 1 laid out once as INTEGERS marked
+                     * MOJOLEARN_VALUE_BOOLS (a parameter that takes a mask or indices, TotalCountNormalizer's columns,
+                     * reads a mask; any other parameter reads the INTEGERS it is) */
+                    int64_t *w = (int64_t *)ml_salloc(sc, (size_t)(a.count > 0 ? a.count : 1) * sizeof(int64_t));
+                    if (w == NULL) return ml_fail("out of memory");
+                    const uint8_t *bytes = (const uint8_t *)a.data;
+                    for (int64_t j = 0; j < a.count; j++) w[j] = bytes[j] ? 1 : 0;
+                    pk->kinds[i] = MOJOLEARN_VALUE_INTEGERS | MOJOLEARN_VALUE_BOOLS;
+                    pk->integers[i] = a.count;
+                    pk->numbers[i] = 0.0;
+                    pk->tuples[i] = (const double *)(const void *)w;
                 } else if (a.rank == 1 || a.rank == 2) {
                     /* any other dtype: a strided descriptor, admitted and converted once by the core */
                     mojolearn_strided *s = (mojolearn_strided *)ml_salloc(sc, sizeof *s);

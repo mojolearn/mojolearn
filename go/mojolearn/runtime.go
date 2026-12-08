@@ -812,6 +812,9 @@ type Value struct {
 	// caller's slice, f32Rows x f32Cols; lent on a construction (the NN blocks' in-place state)
 	f32              []float32
 	f32Rows, f32Cols int
+	// bools: lane wiring-rows (ABI 15, Bools): an INTEGERS value whose 0 / 1 elements are a boolean mask; its kind word
+	// carries MOJOLEARN_VALUE_BOOLS (TotalCountNormalizer's columns tells a mask from indices by it)
+	bools bool
 }
 
 // the kinds of a nested value before it is laid out as ONE TREE value (pack): never sent as they are
@@ -908,6 +911,18 @@ func (t *treeData) node(v Value) error {
 // lists): MOJOLEARN_VALUE_INTEGERS, read during the call that takes the value, not copied.
 func Integers(v ...int64) Value {
 	return Value{kind: C.MOJOLEARN_VALUE_INTEGERS, integer: int64(len(v)), ints: v}
+}
+
+// Bools is a boolean mask (Python's NumPy bool array or list of bools): MOJOLEARN_VALUE_INTEGERS of 0 / 1 marked
+// MOJOLEARN_VALUE_BOOLS, so a parameter that takes a mask or indices (TotalCountNormalizer's columns) reads a mask.
+func Bools(v ...bool) Value {
+	ints := make([]int64, len(v))
+	for i, b := range v {
+		if b {
+			ints[i] = 1
+		}
+	}
+	return Value{kind: C.MOJOLEARN_VALUE_INTEGERS, integer: int64(len(ints)), ints: ints, bools: true}
 }
 
 // IntegerMatrix is an exact matrix of whole numbers (MOJOLEARN_VALUE_INTEGERS of m.Cols columns), read during the
@@ -1373,6 +1388,9 @@ func pack(keys []string, values []Value) (*packed, error) {
 			p.keys[i] = keyCString(keys[i]) // interned: not freed with the call's strings
 		}
 		p.kinds[i] = C.int64_t(v.kind)
+		if v.bools {
+			p.kinds[i] |= C.MOJOLEARN_VALUE_BOOLS // lane wiring-rows: a boolean mask's 0 / 1 elements
+		}
 		p.numbers[i] = C.double(v.number)
 		p.integers[i] = C.int64_t(v.integer)
 		if v.hasText {

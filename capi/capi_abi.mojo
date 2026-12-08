@@ -27,6 +27,9 @@ comptime CAPI_VALUE_STRIDED = 64
 comptime CAPI_VALUE_FOLD_PAIRS = 17
 #: (capi/mojolearn_core.h MOJOLEARN_VALUE_BASE1; lane wiring-core) or-ed into a FOLD_PAIRS kind: its rows count from 1
 comptime CAPI_VALUE_BASE1 = 512
+#: (capi/mojolearn_core.h MOJOLEARN_VALUE_BOOLS; lane wiring-rows, parity-main G06 W-G06-1) or-ed into an INTEGERS kind:
+#: its 0 / 1 elements are a boolean array's (core/member_schema_types.mojo SCHEMA_INTEGERS_BOOLS on the decoded value)
+comptime CAPI_VALUE_BOOLS = 128
 #: 13 (2026-12-07, lane wire-core: wave 1 of "everything behind the C interface", ONE bump for every addition of the
 #:   sixteen wave-1 lanes; docs/plans/WIRE_WAVE1_CONTRACT.md): the families NN_SESSION 62 .. LM_CAUSAL 72 (63, 64, 66,
 #:   69 reserved), PARALLEL 76, CROSS_VENDOR 77 (COUNT 78); mojolearn_member_call_named takes the ARRAY BLOCK (C54

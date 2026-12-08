@@ -183,6 +183,8 @@ from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from capi.capi_error import capi_error_set, capi_error_get
 # interface version 14 (lane wire5-core; docs/plans/WIRE_MOVE_CONTRACT.md): the move lanes' core entries
 from capi.capi_abi import CAPI_VALUE_TREE, CAPI_VALUE_STRIDED, CAPI_VALUE_FOLD_PAIRS, CAPI_VALUE_BASE1
+from capi.capi_abi import CAPI_VALUE_BOOLS  # lane wiring-rows (parity-main G06 W-G06-1)
+from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
 from core.member_abi import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_DATETIME_NS, MEMBER_I32, MEMBER_U8
 from core.member_labels import MEMBER_CLASSES_GIVEN
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_BLOCK
@@ -2431,10 +2433,19 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
         # says the value's positions count from 1 (Julia, R): FOLD_PAIRS rows (below, in its branch), or an INT /
         # INTEGERS / NUMBERS / ARRAY of positions (`base1_at`: 1 taken off each element once, after the loop; 0, the
         # 1-based "none", becomes the core's -1). One bit test per value
+        # lane wiring-rows (parity-main G06 W-G06-1): MOJOLEARN_VALUE_BOOLS or-ed into an INTEGERS kind says its 0 / 1
+        # elements are a boolean array's (a mask, never positions: no BASE1 shift); marked on the decoded value
+        # (core/member_schema_types.mojo SCHEMA_INTEGERS_BOOLS) after its branch below. One bit test per value
+        var bools = (kind & CAPI_VALUE_BOOLS) != 0
+        if bools:
+            kind &= ~CAPI_VALUE_BOOLS
+            if (kind & ~(CAPI_VALUE_BASE1 | CAPI_VALUE_LENT | CAPI_VALUE_STRIDED)) != CAPI_VALUE_INTEGERS:
+                return _Named.refused(what + ": " + named[i] + " is BOOLS (MOJOLEARN_VALUE_BOOLS) with kind "
+                    + String(kind) + "; the flag marks an INTEGERS value only")
         var base1 = (kind & CAPI_VALUE_BASE1) != 0
         if base1:
             kind &= ~CAPI_VALUE_BASE1
-            if kind != CAPI_VALUE_FOLD_PAIRS:
+            if kind != CAPI_VALUE_FOLD_PAIRS and not bools:
                 base1_at.append(i)
         var lent = False
         if kind >= CAPI_VALUE_LENT and (kind & CAPI_VALUE_LENT) != 0:
@@ -2471,7 +2482,10 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                     + String(kind) + "; the flag marks an ARRAY, INTEGERS or DATETIMES value only")
             var desc = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if tuples != 0 else 0
             try:
-                values.append(_strided_value(desc, kind, named[i]))
+                var strided = _strided_value(desc, kind, named[i])
+                if bools:
+                    strided.integer = Int64(SCHEMA_INTEGERS_BOOLS)  # (lane wiring-rows) a boolean array's elements
+                values.append(strided^)
             except error:
                 return _Named.refused_whole(String(error))  # the admission's own words (Python's class word first)
             continue
@@ -2682,11 +2696,15 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 var whole: SchemaValue
                 if kind == CAPI_VALUE_DATETIMES:
                     whole = SchemaValue(SCHEMA_VALUE_DATETIMES, views^, columns, List[String]())
-                elif columns == 0:
+                elif columns == 0 and not bools:
                     whole = SchemaValue(views^)
                 else:
+                    # (lane wiring-rows: a boolean mask is an ARRAY, as a bool array always reached the core: a float64
+                    # ARRAY of 0 / 1, so a parameter that reads no mask sees the kind it saw before)
                     whole = SchemaValue(SCHEMA_VALUE_ARRAY, views^, columns, List[String]())
                 whole.exact = exact^
+                if bools:
+                    whole.integer = Int64(SCHEMA_INTEGERS_BOOLS)  # (lane wiring-rows) a boolean array's elements
                 values.append(whole^)
             else:
                 var items = List[String](capacity=count)

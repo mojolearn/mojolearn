@@ -115,6 +115,8 @@ _FEATURE_NAMES_IN = b"feature_names_in"
 LAYOUT_Y_MATRIX = _W["LAYOUT_Y_MATRIX"]
 LAYOUT_STRIDED = _W["LAYOUT_STRIDED"]
 VALUE_STRIDED = _W["VALUE_STRIDED"]
+#: lane wiring-rows (capi/mojolearn_core.h MOJOLEARN_VALUE_BOOLS): or-ed into an INTEGERS kind, a boolean array's 0 / 1
+VALUE_BOOLS = _W.get("VALUE_BOOLS", 128)
 #: leftovers3 W-LO9: a None inside NUMBERS / a DICT number is this NaN (a caller's own NaN stays a plain NaN)
 _NONE_NAN = _struct.unpack("<d", _struct.pack("<Q", _W["NONE_NAN_BITS"]))[0]
 LAYOUT_COLUMN_MAJOR = 256
@@ -1436,6 +1438,24 @@ def _is_integer_array(x):
     return getattr(dtype, "kind", None) in ("i", "u") and hasattr(x, "__array_interface__")
 
 
+def _bools_mask_value(named, key, x):
+    """Lane wiring-rows (the manifest's "bools_mask": TotalCountNormalizer's columns, a boolean mask or integer column
+    indices): a bool array or list of bools as INTEGERS | MOJOLEARN_VALUE_BOOLS, an integer array or list of ints as
+    INTEGERS (exact). The core reads which it is and refuses any other in its words (a float array stays the ARRAY it
+    is). True when sent here. One NumPy conversion of the value, nothing per element in Python."""
+    if _np is None or not (hasattr(x, "__array_interface__") or isinstance(x, (list, tuple))):
+        return False
+    a = _np.asarray(x)
+    if a.dtype.kind == "b":
+        _push_array_value(named, key, _VALUE["integers"] | VALUE_BOOLS,
+                          _array_in(a.astype(_np.int64), (DTYPE_I64,), (1, 2), key.decode()))
+        return True
+    if a.dtype.kind in ("i", "u"):
+        _integers_value(named, key, a)
+        return True
+    return False
+
+
 def _pack(named, key, x, vtype):
     """One Python value as the core's named value `key` (bytes). `vtype`: the parameter's manifest value type where
     it matters (array / tuple / list / dict), else ""."""
@@ -1480,6 +1500,8 @@ def _pack(named, key, x, vtype):
         named.push(key, _VALUE["estimator"], integer=x._live())  # the core clones its settings at once
     elif isinstance(x, dict):
         _pack_dict(named, key, x)
+    elif vtype and "bools_mask" in str(vtype).split("|") and _bools_mask_value(named, key, x):
+        pass  # lane wiring-rows: a mask (INTEGERS | BOOLS) or indices (INTEGERS), sent above
     else:
         found = _estimator_list(x)
         if found is not None:

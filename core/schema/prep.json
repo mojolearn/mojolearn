@@ -1083,9 +1083,9 @@
           "doc": "The fraction used by ``exclude_highly_expressed``."
         },
         {
-          "name": "columns", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-          "refuse_text": "NotImplementedError: mojolearn core C API: columns (column indices or a boolean mask) is not supported yet",
-          "kind_texts": ["", "", "", "", ""],
+          "name": "columns", "type": "hook", "hook": "core/prep_schema_hooks.mojo rowtotal_columns_hook", "default": null, "pack": {"word": 5}, "bools_mask": true,
+          "kind_texts": ["ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices", "ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices", "ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices", "ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices", "", "", "", "ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices"],
+          "note": "lane wiring-rows (parity-main G06 W-G06-1): served again (origin/main bindings/prep_scprep_native_door.mojo:283-318 `_column_indices`): a boolean mask (an INTEGERS value given with MOJOLEARN_VALUE_BOOLS) -1 at word 5, integer indices their count k; the elements after the eight words; the mask's length and each index's range checked by the member at fit (core/prep_member.mojo `_fit_sc_rowtotal`). A scalar, a str or a dict is no 1-D array (numpy's ndim 0).",
           "stage": "fit_xy", "value": "array|None", "positions": true,
           "doc": "The columns whose values make up each row's total, as column indices or a boolean mask of length ``n_features``."
         }

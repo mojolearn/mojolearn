@@ -592,6 +592,10 @@ def param_plan(p):
         # lane parity-wiring (round 2): an array param the core keeps as a named value (INTEGERS / ARRAY / TEXTS, as
         # the language's list holds it: ints exact, numbers, texts); every runtime's value encoder sends it as such
         "named_value": bool(p.get("named_value")),
+        # lane wiring-rows (parity-main G06 W-G06-1): a param that tells a boolean mask from integer indices; every
+        # runtime's value encoder sends its language's bool array as INTEGERS | MOJOLEARN_VALUE_BOOLS and an integer
+        # array as INTEGERS (exact), never the float64 ARRAY (the core reads which it is)
+        "bools_mask": bool(p.get("bools_mask")),
     })
 
 

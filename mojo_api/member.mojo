@@ -135,6 +135,7 @@ from core.member_construct_steps import member_construct_steps
 from std.memory import ArcPointer
 from core.member_lent import lent_view_f32, LENT_MIN_ELEMENTS
 from core.member_schema_types import SCHEMA_VALUE_DATETIMES
+from core.member_schema_types import SCHEMA_INTEGERS_BOOLS  # lane wiring-rows: a boolean mask's INTEGERS value
 from core.admission_array import (
     admission_ns_per_tick, admission_ns_ticks, admission_epoch_shift_ticks, ADMIT_DTYPE_DATETIME,
     ADMIT_STRIDED_EPOCH_RATA_DIE,
@@ -324,6 +325,23 @@ def named_integers(values: List[Int64], cols: Int) raises -> SchemaValue:
     else:
         whole = SchemaValue(SCHEMA_VALUE_ARRAY, views^, cols, List[String]())
     whole.exact = values.copy()
+    return whole^
+
+
+def named_bools(values: List[Bool]) raises -> SchemaValue:
+    """Lane wiring-rows (ABI 15; modelled on `named_integers` above): a BOOLEAN MASK, the INTEGERS value of its 0 / 1
+    marked as a boolean array's (C MOJOLEARN_VALUE_BOOLS; core/member_schema_types.mojo SCHEMA_INTEGERS_BOOLS), as the
+    C library decodes it: a parameter that takes a mask or indices (TotalCountNormalizer's columns) reads a mask."""
+    var words = List[Int64](capacity=len(values))
+    var views = List[Float64](capacity=len(values))
+    for k in range(len(values)):  # small-loop(the elements of one parameter value, once per value)
+        words.append(Int64(1) if values[k] else Int64(0))
+        views.append(1.0 if values[k] else 0.0)
+    # an ARRAY vector, as capi `_c_named_into` decodes a BOOLS value (a bool array reaches every other reader as the
+    # float64 ARRAY of 0 / 1 it always did)
+    var whole = SchemaValue(SCHEMA_VALUE_ARRAY, views^, 0, List[String]())
+    whole.exact = words^
+    whole.integer = Int64(SCHEMA_INTEGERS_BOOLS)
     return whole^
 
 
@@ -563,6 +581,12 @@ struct Value(Copyable, Movable):
         """Lane forms-b (the named-value array parameter: MultiLabelBinarizer's classes): exact integers (INTEGERS),
         read back as given."""
         return Value(named_integers(values, 0))
+
+    @staticmethod
+    def bools(values: List[Bool]) raises -> Value:
+        """Lane wiring-rows: a boolean mask (INTEGERS of 0 / 1 marked as a boolean array's), as Python's NumPy bool
+        array: TotalCountNormalizer's columns reads a mask."""
+        return Value(named_bools(values))
 
     @staticmethod
     def texts(values: List[String]) raises -> Value:

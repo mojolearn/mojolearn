@@ -91,6 +91,8 @@ const _TREE_ARRAY = Int64(23)
 const _VALUE_FOLD_PAIRS = Int64(17)
 # (MOJOLEARN_VALUE_BASE1: or-ed into FOLD_PAIRS, the rows count from 1; the core shifts them once)
 const _VALUE_BASE1 = Int64(512)
+# (MOJOLEARN_VALUE_BOOLS, lane wiring-rows: or-ed into INTEGERS, a boolean mask's 0 / 1; never shifted by BASE1)
+const _VALUE_BOOLS = Int64(128)
 # ABI 11 value kinds (capi/mojolearn_core.h MOJOLEARN_VALUE_DATETIMES / _CALLABLE): read here by their header words, so a
 # constants file generated before they were in the manifest still packs them
 const _VALUE_DATETIMES = Int64(13)
@@ -608,6 +610,11 @@ end
 function _pack!(v::_Named, key::String, x, vtype::AbstractString)
     if x === nothing
         _push!(v, key, _VALUE.None)
+    elseif x isa AbstractVector{Bool} && "bools_mask" in split(vtype, '|')
+        # lane wiring-rows (plan "bools_mask": TotalCountNormalizer's columns): a boolean mask as INTEGERS of 0 / 1
+        # marked MOJOLEARN_VALUE_BOOLS (never 1-based: the core shifts no mask); the core reads it as a mask
+        _push!(v, key, _VALUE.integers | _VALUE_BOOLS; number = 0.0, integer = Int64(length(x)),
+               tuple = Int64[b ? 1 : 0 for b in x])
     elseif _is_fold_pairs(x)
         # ABI 15 (lane wiring-core, as Python's `_fold_pairs_value`): explicit folds, (train, test) row positions per
         # fold, laid out as THE FOLDS WORDS (MOJOLEARN_VALUE_FOLD_PAIRS); the core makes its `_IterableCV` splitter.

@@ -502,6 +502,13 @@ def matlab_constants(constants, taken):
 # ---- the estimators
 
 
+def value_type(p):
+    """The value type the gateway reads a parameter by: the manifest's, and (lane wiring-rows, plan "bools_mask":
+    TotalCountNormalizer's columns) "integers" for a param that tells a mask from indices, so the gateway sends a
+    logical array as INTEGERS | MOJOLEARN_VALUE_BOOLS and whole numbers as INTEGERS (mojolearn_mex.c `ml_value`)."""
+    return p["value"] + ("|integers" if p.get("bools_mask") else "")
+
+
 def param_doc(devices, modes, p):
     """A value plan's doc line; `devices` / `modes` the estimator's (a function's: none)."""
     default = "required" if p["required"] else (
@@ -646,7 +653,7 @@ def method_container(m):
 def method_types(m):
     """[(keyword, value type)] of a method plan: its params, then its keyword inputs (plan `keyword_inputs`) in
     MATLAB's value words."""
-    types = [(q["name"], q["value"]) for q in m["params"]]
+    types = [(q["name"], value_type(q)) for q in m["params"]]
     types += list(m["keyword_input_types"])  # (adapters4, difference 7: the plan's one table)
     return types
 
@@ -748,7 +755,7 @@ def schema_file(e, fname=None):
              "s.construct_input = %s;" % m_str(e["construct_input"] or ""),
              "s.model_file = %s;" % ("[]" if e["model_file"] is None else ("true" if e["model_file"] else "false")),
              "s.param_names = %s;" % m_cellstr([p["name"] for p in params]),
-             "s.param_types = %s;" % m_cellstr([p["value"] for p in params]),
+             "s.param_types = %s;" % m_cellstr([value_type(p) for p in params]),
              "s.readings = %s;" % m_cellstr([p["reading"] or "" for p in params]),
              "s.attributes = %s;" % m_cellstr([a["name"] for a in attrs]),
              "s.lists = %s;" % m_cellstr([a["name"] for a in attrs if a["list"]]),
@@ -891,7 +898,7 @@ def function_spec(f):
                 "[%s]" % ", ".join("%d" % a["rank_code"] for a in arrays) if arrays else "zeros(1, 0)",
                 "[%s]" % ", ".join("1" if a["list"] else "0" for a in arrays) if arrays else "zeros(1, 0)",
                 "[%s]" % ", ".join("1" if a["named"] else "0" for a in arrays) if arrays else "zeros(1, 0)",
-                m_cellstr([p["name"] for p in params]), m_cellstr([p["value"] for p in params]),
+                m_cellstr([p["name"] for p in params]), m_cellstr([value_type(p) for p in params]),
                 m_cellstr(visible_outputs(f)), by_key))
 
 

@@ -54,6 +54,60 @@ def column_mask_excl(mask_address: Int, d: Int, excl_address: Int):
     host_parallelize(convert, tasks)
 
 
+def column_mask_excl_words(words_address: Int, d: Int, excl_address: Int):
+    """Lane wiring-rows (parity-main G06 W-G06-1; modelled on `column_mask_excl` above, the same split): the mask
+    given through the C library, `d` float64 words 0 / 1 (a boolean array's elements, the state's NEW words), into the
+    `d` float32 EXCL words at `excl_address`: 0.0 where the word is nonzero (counted), 1.0 where it is zero."""
+    if d <= 0:
+        return
+    var mp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=words_address)
+    var ep = _F32P(unsafe_from_address=excl_address)
+    var tasks = _tasks(d)
+    var chunk = (d + tasks - 1) // tasks
+
+    def convert(t: Int) {imm mp, imm ep, imm chunk, imm d}:
+        var hi = min(t * chunk + chunk, d)
+        for c in range(t * chunk, hi):  # this task's columns: one word in, one word out
+            ep.unsafe_store(c, Float32(0) if mp.unsafe_load(c) != 0.0 else Float32(1))
+
+    host_parallelize(convert, tasks)
+
+
+def column_indices_narrow_words(words_address: Int, count: Int, d: Int, indices_address: Int) -> Int:
+    """Lane wiring-rows (parity-main G06 W-G06-1; modelled on `column_indices_narrow` below, the same split and
+    answer): the `count` column indices given through the C library as float64 words (whole numbers: the core's
+    INTEGERS views, exact below 2**53) as int32 words at `indices_address`; -1 when every index is in [0, d), else the
+    first position whose index is not."""
+    if count <= 0:
+        return -1
+    var tasks = _tasks(count)
+    var chunk = (count + tasks - 1) // tasks
+    var first = List[Int](length=tasks, fill=-1)
+    var fp = _WP(unsafe_from_address=Int(first.unsafe_ptr()))
+    var dp = _I32P(unsafe_from_address=indices_address)
+    var sp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=words_address)
+
+    def narrow(t: Int) {imm sp, imm dp, imm fp, imm chunk, imm count, imm d}:
+        var hi = min(t * chunk + chunk, count)
+        var bad = -1
+        for j in range(t * chunk, hi):  # this task's indices: one test and one word each
+            var v = sp.unsafe_load(j)
+            if v != v or v < 0.0 or v >= Float64(d):
+                if bad < 0:
+                    bad = j
+            else:
+                dp.unsafe_store(j, Int32(Int(v)))
+        fp.unsafe_store(t, bad)
+
+    host_parallelize(narrow, tasks)
+    var answer = -1
+    for t in range(tasks):  # small-loop(one word per task, at most the core count)
+        if answer < 0 and first[t] >= 0:
+            answer = first[t]
+    _ = len(first)
+    return answer
+
+
 def column_indices_narrow(source_address: Int, wide: Bool, count: Int, d: Int, indices_address: Int) -> Int:
     """The `count` column indices at `source_address` (int64 when `wide`, else int32) as int32 words at
     `indices_address`. Returns -1 when every index is in [0, d), else the first position whose index is not (its

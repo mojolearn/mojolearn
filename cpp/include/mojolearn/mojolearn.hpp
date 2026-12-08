@@ -1204,6 +1204,19 @@ public:
         return v;
     }
 
+    /// A boolean mask (lane wiring-rows, ABI 15: MOJOLEARN_VALUE_INTEGERS of 0 / 1 marked MOJOLEARN_VALUE_BOOLS), as
+    /// Python's NumPy bool array: a parameter that takes a mask or indices (TotalCountNormalizer's columns) reads a mask.
+    static Value bools(const std::vector<bool> &mask) {
+        std::vector<std::int64_t> words;
+        words.reserve(mask.size());
+        for (bool b : mask) {
+            words.push_back(b ? 1 : 0);
+        }
+        Value v = integers(std::move(words));
+        v.bools_ = true;
+        return v;
+    }
+
     static Value integers(std::vector<std::int64_t> values, std::int64_t cols = 0) {
         if (cols < 0 || (cols > 0 && static_cast<std::int64_t>(values.size()) % cols != 0)) {
             throw Error("ValueError: mojolearn: an integers value of " + std::to_string(values.size()) +
@@ -1506,6 +1519,7 @@ private:
     std::int64_t integer_ = 0;
     std::string text_;
     bool has_text_ = false;
+    bool bools_ = false;  // lane wiring-rows: an INTEGERS value of a boolean mask (MOJOLEARN_VALUE_BOOLS on its kind)
     std::vector<double> numbers_;  // a NUMBERS or DICT value's numbers
     std::vector<std::int64_t> handles_;
     // an ESTIMATOR / ESTIMATOR_LIST value's nested models' lent buffers (ABI 11, decision (q): a meta-estimator's nested
@@ -1840,6 +1854,9 @@ public:
             // buffer kept
             tuples_.push_back(v.exact_ && !v.exact_->empty() ? reinterpret_cast<const double *>(v.exact_->data())
                                                              : nullptr);
+            if (v.bools_) {
+                kind |= MOJOLEARN_VALUE_BOOLS;  // lane wiring-rows: a boolean mask's 0 / 1 elements
+            }
         } else if (v.kind_ == MOJOLEARN_VALUE_ARRAY) {
             // the ARRAY's shared buffer IS contiguous row-major float64 (Value::array takes a row-major vector, or
             // copies a Matrix<double> row-major once), so it is lent as it is; the core views it only from

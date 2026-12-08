@@ -1299,6 +1299,10 @@ pub enum Value {
         /// Its columns (0: a vector).
         cols: usize,
     },
+    /// A boolean mask (lane wiring-rows, ABI 15: MOJOLEARN_VALUE_INTEGERS of 0 / 1 marked MOJOLEARN_VALUE_BOOLS), as
+    /// Python's NumPy bool array: a parameter that takes a mask or indices (TotalCountNormalizer's `columns`) reads a
+    /// mask. Made by [`Value::bools`].
+    Bools(Vec<bool>),
     /// A list of texts (ABI 10, MOJOLEARN_VALUE_TEXTS: a categories list, a partial_fit's text `classes`); a text
     /// holding a NUL byte cannot be passed and is refused.
     Texts(Vec<String>),
@@ -1487,6 +1491,11 @@ impl Value {
     /// An exact int64 vector value (copied once into the value).
     pub fn integers(data: &[i64]) -> Value {
         Value::Integers { data: data.to_vec(), cols: 0 }
+    }
+
+    /// A boolean mask value (copied once into the value; lane wiring-rows).
+    pub fn bools(data: &[bool]) -> Value {
+        Value::Bools(data.to_vec())
     }
 
     /// A list of texts (copied once into the value).
@@ -1998,6 +2007,14 @@ impl<'v> Packed<'v> {
                 let p = or_null(data).cast::<f64>();
                 let kind = self.lent_kind(sys::MOJOLEARN_VALUE_INTEGERS, data.len());
                 self.row(kind, *cols as f64, data.len() as i64, none, p, ptr::null());
+            }
+            Value::Bools(items) => {
+                // lane wiring-rows (ABI 15): the mask's 0 / 1 as INTEGERS marked MOJOLEARN_VALUE_BOOLS (one copy)
+                let words: Vec<i64> = items.iter().map(|b| i64::from(*b)).collect();
+                let p = or_null(&words).cast::<f64>();
+                let n = words.len() as i64;
+                self.owned_i64.push(words);
+                self.row(sys::MOJOLEARN_VALUE_INTEGERS | sys::MOJOLEARN_VALUE_BOOLS, 0.0, n, none, p, ptr::null());
             }
             Value::Texts(items) => {
                 // "texts[i] points at that many NUL-ended UTF-8 values back to back": packed once (one copy)

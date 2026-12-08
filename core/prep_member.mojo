@@ -350,6 +350,8 @@ from core.prep_encode_onehot_run import (
     onehot_widths, onehot_total, OH_DROP_NONE, OH_DROP_GIVEN,
 )
 from core.member_notices import MEMBER_NOTICE_WORDS, MEMBER_NOTICE_ONEHOT_UNKNOWN, member_notice_add
+# lane wiring-rows (parity-main G06 W-G06-1): the C path's given columns, converted by the door's split passes
+from core.column_subset import column_mask_excl_words, column_indices_narrow_words
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     MEMBER_CAN_SCOPE, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_TEST_ROWS,
@@ -508,6 +510,9 @@ comptime PREP_SC_ROWTOTAL_PARAM_COUNT = 8
 #: Its columns word [5]: every column / a boolean mask's d EXCL words (`call.y`, float32) / k column indices.
 comptime PREP_SC_COLUMNS_ALL = -2
 comptime PREP_SC_COLUMNS_MASK = -1
+#: lane wiring-rows (parity-main G06 W-G06-1): the C path's given columns follow the eight words: [8] their element
+#: count m, then m float64 words (a mask's 0 / 1, or the column indices); core/prep_schema_hooks.mojo writes them
+comptime _SC_ROWTOTAL_TAIL = PREP_SC_ROWTOTAL_PARAM_COUNT
 #: ClippedStandardScaler (lane pyout-w6-L6c; the count-data door's `_scale_fit` / `_scale_transform`). Words
 #: [15, zero_center, clip (max_value given), max_value, the work region word]; a TRANSFORM reads the caller's
 #: current five when it passes them (the door read zero_center / max_value per call). State: mean_ in CENTER, the
@@ -4696,15 +4701,44 @@ def _fit_sc_rowtotal(slot: _Slot, call: _Call) raises:
     var columns = -1
     var n_columns = 0
     var seconds = sx.seconds.copy()
+    # lane wiring-rows (parity-main G06 W-G06-1): columns given through the C library are the state's NEW words (the
+    # schema hook core/prep_schema_hooks.mojo `rowtotal_columns_hook`: [8] the element count m, then m words), read
+    # here once per fit in the old door's order and words (origin/main bindings/prep_scprep_native_door.mojo:296-316)
+    # and converted by the door's split passes (core/column_subset.mojo) into `given_words`, which the program reads as
+    # it read `call.y`. A caller that lends `call.y` (the door's form) is read as before
+    var given_words = List[Float32]()
+    var given_indices = List[Int32]()
+    var columns_view = call[].y  # the columns the program reads: the caller's lent `call.y`, or the words below
+    if form != PREP_SC_COLUMNS_ALL and not call[].y.given() and len(slot[].words) > _SC_ROWTOTAL_TAIL:
+        var m = Int(w[_SC_ROWTOTAL_TAIL])
+        if m < 0 or _SC_ROWTOTAL_TAIL + 1 + m > len(slot[].words):
+            raise Error("member ABI: TotalCountNormalizer's columns words hold " + String(m) + " elements past word "
+                        + String(_SC_ROWTOTAL_TAIL))
+        var src = Int(slot[].words.unsafe_ptr()) + 8 * (_SC_ROWTOTAL_TAIL + 1)
+        if form == PREP_SC_COLUMNS_MASK:
+            if m != d:
+                raise Error("ValueError: a boolean columns mask must have one entry per feature (" + String(d)
+                            + "), got " + String(m))
+            given_words = List[Float32](length=max(d, 1), fill=Float32(0))
+            column_mask_excl_words(src, d, Int(given_words.unsafe_ptr()))
+            columns_view = MemberMatrix(Int(given_words.unsafe_ptr()), 1, max(d, 1), MEMBER_F32)
+        else:
+            given_indices = List[Int32](length=max(m, 1), fill=Int32(0))
+            var bad = column_indices_narrow_words(src, m, d, Int(given_indices.unsafe_ptr()))
+            if bad >= 0:
+                # the refusal's words name the first index out of range (one read, error path only)
+                raise Error("ValueError: column index " + String(Int(w[_SC_ROWTOTAL_TAIL + 1 + bad]))
+                            + " is out of range for " + String(d) + " features")
+            columns_view = MemberMatrix(Int(given_indices.unsafe_ptr()), 1, max(m, 1), MEMBER_I32)
     if form != PREP_SC_COLUMNS_ALL:
         var expected = d if form == PREP_SC_COLUMNS_MASK else form
-        if not call[].y.dense_host(MEMBER_F32 if form == PREP_SC_COLUMNS_MASK else MEMBER_I32) or (
-                call[].y.rows * call[].y.cols != max(expected, 1)):
+        if not columns_view.dense_host(MEMBER_F32 if form == PREP_SC_COLUMNS_MASK else MEMBER_I32) or (
+                columns_view.rows * columns_view.cols != max(expected, 1)):
             raise Error("member ABI: TotalCountNormalizer's columns are its mask's d float32 words or its k int32 "
                         + "indices (`call.y`)")
         columns = len(seconds) + 1
         n_columns = form  # -1: the mask (the builder's n_columns < 0)
-        seconds.append(call[].y.data)
+        seconds.append(columns_view.data)
     var request = RowTotalFit(sx.x.copy(), columns, n_columns, w[3] != 0.0, w[4], median)
     var prog = EncProgram(w[6] != 0.0)
     var chain = call[].fit_output == MEMBER_OP_TRANSFORM
@@ -4728,6 +4762,8 @@ def _fit_sc_rowtotal(slot: _Slot, call: _Call) raises:
     var output = (call[].dst.data if at == 0 else at + 4 * host_words) if chain else 0
     var arena = _enc_run(call, prog, seconds, output, True, at, Int(slot))
     _ = len(prog.consts_f)  # the program's own input words live past the run
+    _ = len(given_words)  # (lane wiring-rows) the columns' words the run read by address live past it
+    _ = len(given_indices)
     var base = _F32P(unsafe_from_address=at if at != 0 else Int(arena.unsafe_ptr()))
     var target = w[2]
     if median:
@@ -7642,6 +7678,11 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             expected += Int(source[8])
         if kind == PREP_KIND_SPLINE and call[].param_count >= PREP_SPLINE_HEADER and source[12] >= 0.0:
             expected += Int(source[12]) * max(Int(source[13]), 0)
+        if (kind == PREP_KIND_SC_ROWTOTAL and call[].param_count > PREP_SC_ROWTOTAL_PARAM_COUNT
+                and source[PREP_SC_ROWTOTAL_PARAM_COUNT] >= 0.0):
+            # lane wiring-rows (parity-main G06 W-G06-1): the given columns' words after the eight (`_SC_ROWTOTAL_TAIL`:
+            # their count m, then m words; written by core/prep_schema_hooks.mojo `rowtotal_columns_hook`)
+            expected += 1 + Int(source[PREP_SC_ROWTOTAL_PARAM_COUNT])
         if _categorical(kind) and call[].param_count >= expected:
             # the given category lists and drop entries (`_enc_sections`)
             expected = _enc_sections(source, call[].param_count, _enc_tail(kind))

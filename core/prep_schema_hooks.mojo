@@ -30,6 +30,7 @@ Serial by nature: one small value read in order.
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_DICT,
     SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
+    SCHEMA_INTEGERS_BOOLS,
 )
 from core.member_schema_text import (
     schema_word_put, schema_hook_refuse, schema_parse_float, schema_characters, schema_float_repr, schema_repr_text,
@@ -399,3 +400,43 @@ def _append_codepoints(mut tail: List[Float64], text: String):
     tail.append(Float64(len(points)))
     for i in range(len(points)):  # small-loop(the code points of one drop value's str)
         tail.append(Float64(points[i]))
+
+
+#: TotalCountNormalizer's columns word (core/prep_member.mojo PREP_SC_COLUMNS_MASK; ALL -2 is the schema's fixed word)
+comptime _COLUMNS_MASK = -1.0
+
+
+def rowtotal_columns_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                          validate: Bool) raises:
+    """Lane wiring-rows (parity-main G06 W-G06-1; modelled on `spline_knots_hook` above and mixedmodels `mm_groups_hook`):
+    TotalCountNormalizer `columns`, the forms origin/main's door took (bindings/prep_scprep_native_door.mojo:283-318
+    `_column_indices`): None every column (the fixed word -2 stays); a BOOLEAN mask (an INTEGERS value given with
+    MOJOLEARN_VALUE_BOOLS: '|b1') -1 at the pack word; integer indices (an INTEGERS value: '<i8' / '<i4') their count
+    there; then, after the eight words, the element count m and the m words. A 2-D value or one of no list kind is the
+    door's "ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices"; a list of floats (no exact
+    integers) its "TypeError: ... got dtype <f8" (the float64 every such value is on the wire). The mask's length and
+    each index's range need X's width: core/prep_member.mojo `_fit_sc_rowtotal` checks them at FIT in the door's words.
+    Once per construction or fit stage, over the given columns (feature metadata); nothing per row."""
+    ref p = e.params[at]
+    ref value = finals[at]
+    if value.kind == SCHEMA_VALUE_NONE:
+        return
+    if (value.kind != SCHEMA_VALUE_NUMBERS and value.kind != SCHEMA_VALUE_ARRAY) or (
+            value.kind == SCHEMA_VALUE_ARRAY and value.cols > 0):
+        _ = schema_hook_refuse(validate, "ValueError: columns must be a 1-D boolean mask or a 1-D list of column "
+                               + "indices")
+        return
+    var count = lent_len(value)
+    var mask = value.integer == Int64(SCHEMA_INTEGERS_BOOLS)
+    var ints = len(value.exact) == count and (count > 0 or mask)
+    if not ints:
+        _ = schema_hook_refuse(validate, "TypeError: columns must be a boolean mask or integer column indices, got "
+                               + "dtype <f8")
+        return
+    schema_word_put(words, p.index, _COLUMNS_MASK if mask else Float64(count))
+    while len(words) < e.words:  # small-loop(the head words before the tail, once)
+        words.append(0.0)
+    words.reserve(len(words) + 1 + count)  # the columns' room once
+    words.append(Float64(count))
+    for k in range(count):  # small-loop(the given columns, once per pack: feature metadata)
+        words.append(Float64(Int(value.exact[k])))

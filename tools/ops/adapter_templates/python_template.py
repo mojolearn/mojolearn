@@ -1141,7 +1141,9 @@ def special_types(params):
         # lane parity-wiring (the manifest's "callable_by_name" / "type_as_name"): the runtime's `_pack` sends one of
         # this package's functions, or a class / numpy dtype, as the text of its name
         marks = (["callable_by_name"] if p.get("callable_by_name") else []) + (
-            ["type_name"] if p.get("type_as_name") else [])
+            ["type_name"] if p.get("type_as_name") else []) + (
+            # lane wiring-rows (plan "bools_mask"): a bool array / list of bools as INTEGERS | BOOLS, ints exact
+            ["bools_mask"] if p.get("bools_mask") else [])
         if marks:
             found[p["name"]] = "|".join([found.get(p["name"], p.get("value", ""))] + marks)
     return found

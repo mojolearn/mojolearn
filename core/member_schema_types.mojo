@@ -55,6 +55,10 @@ comptime SCHEMA_VALUE_CALLABLE = 14
 #: `as_bytes()`), `exact` their lengths, `integer` the count. Read only by a parameter with `takes_bytes`; any other
 #: parameter refuses it in its TEXT kind words.
 comptime SCHEMA_VALUE_BYTES = 15
+#: lane wiring-rows (parity-main G06 W-G06-1): the `integer` word of an INTEGERS value (a NUMBERS / ARRAY value with
+#: `exact`) given with C MOJOLEARN_VALUE_BOOLS (128): its 0 / 1 elements are a BOOLEAN array's (NumPy '|b1', a list of
+#: bools), which a reader that tells a mask from indices reads (TotalCountNormalizer's columns); 0 for every other value
+comptime SCHEMA_INTEGERS_BOOLS = 1
 #: The handle words of an ESTIMATOR_LIST entry that is no estimator (scikit-learn's 'drop' / 'passthrough').
 comptime SCHEMA_HANDLE_DROP = -1
 comptime SCHEMA_HANDLE_PASSTHROUGH = -2

@@ -287,6 +287,22 @@ centers <- function(model, ...) UseMethod("centers")
       bits[i] <- TRUE
       next
     }
+    if (is.logical(v) && is.null(dim(v)) && "bools_mask" %in% parts) {
+      # lane wiring-rows (plan "bools_mask": TotalCountNormalizer's columns): a logical vector is a boolean mask, its
+      # 0 / 1 as INTEGERS marked MOJOLEARN_VALUE_BOOLS (128); never positions (no BASE1); R's NA refused by the glue
+      kinds[i] <- bitwOr(as.integer(.ml_value_kinds[["integers"]]), 128L)
+      tuples[[i]] <- as.integer(v)
+      numbers[i] <- 0
+      next
+    }
+    if (is.numeric(v) && !is.integer(v) && is.null(dim(v)) && "bools_mask" %in% parts &&
+        all(is.finite(v) & v == round(v))) {
+      # (lane wiring-rows) R's whole doubles c(1, 3) are column positions: INTEGERS, as an integer vector
+      kinds[i] <- .ml_value_kinds[["integers"]]
+      tuples[[i]] <- as.integer(v)
+      numbers[i] <- 0
+      next
+    }
     if (is.integer(v) && !is.factor(v) && (length(v) != 1L || !is.null(dim(v))) &&
         any(c("array", "list", "tuple", "integers") %in% parts)) {
       # ABI 10 (decision (c)): INTEGERS STAY INTEGERS: an R integer vector (or matrix) of other than one element is the

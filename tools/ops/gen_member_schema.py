@@ -598,6 +598,10 @@ PARAM_KEYS = {
     # lane parity-wiring (round 2; parity-large-a W-d): an "array" param with no pack, kept as the state's named value
     # (INTEGERS / ARRAY / TEXTS: every adapter's value encoder sends a list of ints, numbers or texts as such)
     "named_value",
+    # lane wiring-rows (parity-main G06 W-G06-1; manifest only): a param that tells a boolean mask from integer indices
+    # (TotalCountNormalizer columns): every adapter sends its language's bool array as INTEGERS | MOJOLEARN_VALUE_BOOLS
+    # and an integer array (ints exact) as INTEGERS, never as the float64 ARRAY
+    "bools_mask",
     } | {
     # pass 3 (C_LIBRARY_PASS3_SPEC.md 3.3, C46-C51): each allowed on its own reading only (READING_KEYS)
     k for keys in READING_KEYS.values() for k in keys}
@@ -5622,7 +5626,7 @@ def manifest_param(p, keyword_only):
         entry["python_pending"] = True
     if p.get("python_hidden"):
         entry["python_hidden"] = True  # genfix round 3: the adapter sends the default; Python shows no such argument
-    for key in ("callable_by_name", "type_as_name", "tree_value", "named_value"):
+    for key in ("callable_by_name", "type_as_name", "tree_value", "named_value", "bools_mask"):
         if p.get(key) is True:
             entry[key] = True  # lane parity-wiring: a function / a class given, sent as the text of its name
     if isinstance(p.get("item_text"), str):

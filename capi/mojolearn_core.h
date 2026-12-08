@@ -879,6 +879,10 @@ typedef struct mojolearn_strided {
 /* ABI 15 (lane wiring-core): or-ed into a FOLD_PAIRS kind: its rows count from 1 (a 1-based language: Julia, R); the
  * core takes 1 off each row once, at admission. No adapter shifts an index. */
 #define MOJOLEARN_VALUE_BASE1 512
+/* ABI 15 (lane wiring-rows): or-ed into an INTEGERS kind: its 0 / 1 elements are a BOOLEAN array's (NumPy bool, a list
+ * of bools, a logical vector), which a parameter that tells a mask from indices reads (TotalCountNormalizer's columns).
+ * Never shifted by MOJOLEARN_VALUE_BASE1. */
+#define MOJOLEARN_VALUE_BOOLS 128
 #define MOJOLEARN_TREE_LIST 20
 #define MOJOLEARN_TREE_TUPLE 21
 #define MOJOLEARN_TREE_DICT 22

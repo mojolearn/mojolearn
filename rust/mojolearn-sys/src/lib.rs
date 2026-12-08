@@ -566,6 +566,9 @@ pub const MOJOLEARN_VALUE_FOLD_PAIRS: i64 = 17;
 /// ABI 15 (lane wiring-core): or-ed into a FOLD_PAIRS kind: its rows count from 1 (a 1-based language: Julia, R); the
 /// core takes 1 off each row once, at admission. No adapter shifts an index.
 pub const MOJOLEARN_VALUE_BASE1: i64 = 512;
+/// ABI 15 (lane wiring-rows): or-ed into an INTEGERS kind: its 0 / 1 elements are a boolean array's (a mask, never
+/// positions).
+pub const MOJOLEARN_VALUE_BOOLS: i64 = 128;
 /// `#define MOJOLEARN_TREE_LIST` of the header.
 pub const MOJOLEARN_TREE_LIST: i64 = 20;
 /// `#define MOJOLEARN_TREE_TUPLE` of the header.

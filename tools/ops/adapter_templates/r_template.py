@@ -725,7 +725,10 @@ def mapped_names(estimators):
 
 def estimator_data(e):
     # (r_key: a reserved word or a name R cannot read bare is quoted; lane adapter-fix)
-    values = ", ".join("%s = %s" % (r_key(p["name"]), json.dumps(p["value"])) for p in e["params"])
+    # (lane wiring-rows, plan "bools_mask": TotalCountNormalizer's columns) "integers|bools_mask" added: R/model.R
+    # `.ml_values` sends a logical vector as INTEGERS | MOJOLEARN_VALUE_BOOLS and an integer vector as INTEGERS
+    values = ", ".join("%s = %s" % (r_key(p["name"]), json.dumps(
+        p["value"] + ("|integers|bools_mask" if p.get("bools_mask") else ""))) for p in e["params"])
     methods = ", ".join(method_data(m) for m in e["offered_methods"])
     attrs = ", ".join(json.dumps(a["name"]) for a in e["attributes"])
     # ABI 7: the devices and numeric modes its family has kernels for (the manifest's)

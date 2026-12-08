@@ -94,3 +94,27 @@ def test_g05_w5_u8_block_is_text_only_when_marked():
     assert "view.dtype == MEMBER_U8 and a.source == SCHEMA_ATTR_BLOCK and (a.dtype == SCHEMA_DTYPE_TEXT or a.dtype_from_block)" not in run
     mm = (ROOT / "mixedmodels" / "mixedmodels_member.mojo").read_text()
     assert "return _Groups(codes^, k, block^, _MM_DTYPE_TEXT, len(text))" in mm
+
+
+# ---- G06 W-G06-1: TotalCountNormalizer columns, a boolean mask or integer indices
+
+
+def test_g06_w1_columns_is_a_bools_mask_hook():
+    tcn = _estimator(_schema("prep.json"), "TotalCountNormalizer")
+    cols = _param(tcn, "columns")
+    assert cols["type"] == "hook" and cols["bools_mask"] is True
+    assert cols["hook"] == "core/prep_schema_hooks.mojo rowtotal_columns_hook"
+    entry = gen.manifest_param(cols, True)
+    assert entry.get("bools_mask") is True
+    from adapter_templates import plan, python_template, julia_template, r_template, matlab_template
+    p = plan.param_plan(entry)
+    assert p["bools_mask"] is True
+    assert "bools_mask" in python_template.special_types([entry])["columns"]
+    assert julia_template.special_types([p]) == [("columns", "array|None|integers|bools_mask")]
+    assert matlab_template.value_type(p) == "array|None|integers"
+    header = (ROOT / "capi" / "mojolearn_core.h").read_text()
+    assert "#define MOJOLEARN_VALUE_BOOLS 128" in header
+    hooks = (ROOT / "core" / "prep_schema_hooks.mojo").read_text()
+    assert "def rowtotal_columns_hook(" in hooks
+    member = (ROOT / "core" / "prep_member.mojo").read_text()
+    assert "column_mask_excl_words(src, d" in member and "column_indices_narrow_words(src, m, d" in member

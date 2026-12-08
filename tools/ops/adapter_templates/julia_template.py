@@ -672,8 +672,11 @@ def constants_jl(plans):
 
 def special_types(params):
     """The value types the runtime needs to read a Julia value (src/runtime.jl `_pack!`): those of the parameters
-    whose value may be an array, a tuple / list of numbers or a dict (plan "structured")."""
-    return [(p["name"], p["value"]) for p in params if p["structured"]]
+    whose value may be an array, a tuple / list of numbers or a dict (plan "structured"). Lane wiring-rows (plan
+    "bools_mask": TotalCountNormalizer's columns): "integers|bools_mask" added, so `_pack!` sends a Vector{Bool} as
+    INTEGERS | MOJOLEARN_VALUE_BOOLS and whole numbers as INTEGERS."""
+    return [(p["name"], p["value"] + ("|integers|bools_mask" if p.get("bools_mask") else ""))
+            for p in params if p["structured"]]
 
 
 def types_literal(pairs):
