@@ -678,8 +678,22 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         if operation != MEMBER_OP_PARTIAL_FIT:
             _feature_names_after_fit(entry, fit_names, names_mode)
         elif step_of_fitted:
+            # lane old-python-core r2 F1: the fit's own warnings (a column-vector y's DataConversionWarning, left on the
+            # channel by `member_state_fit`) follow the step's feature-name warning, as validate_data raises them; one
+            # length test when the fit left none
+            var fit_texts = List[String]()
+            var fit_categories = List[Int]()
+            if len(entry[].record.call_notice_texts) > 0:
+                swap(fit_texts, entry[].record.call_notice_texts)
+                swap(fit_categories, entry[].record.call_notice_categories)
             noticed = _call_notices(entry, call.x.given(), fit_names, names_mode, MEMBER_OP_PARTIAL_FIT, -1,
                                     CAPI_CALL_NOTICES if asks_notices else 0)
+            for i in range(len(fit_texts)):  # small-loop(the fit's warnings: one or a few)
+                entry[].record.add_call_notice(fit_categories[i], fit_texts[i].copy())
+        # lane old-python-core r2 F1: a fit (whole, or a partial step) that left warnings on the channel answers
+        # MOJOLEARN_NOTICED to a caller that asked (MOJOLEARN_CALL_NOTICES); one length test otherwise
+        if asks_notices and len(entry[].record.call_notice_texts) > 0:
+            noticed = True
         _ = len(strided.x)  # read through call's views during the fit
         _ = len(strided.y)
         _ = len(strided.weights)

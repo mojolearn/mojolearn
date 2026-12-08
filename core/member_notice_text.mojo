@@ -12,7 +12,8 @@ every text below, file:line beside each), so every adapter shows the same warnin
   member_notices_render(plan, state)  the warnings of a fitted state's pending notices (its export, then the texts):
                                       what the C entry `mojolearn_estimator_notice` (W1) reads
   member_notice_category_name(c)      the Python class of a category ("UserWarning", "RuntimeWarning",
-                                      "UndefinedMetricWarning": scikit-learn's sklearn.exceptions class)
+                                      "UndefinedMetricWarning", "DataConversionWarning": scikit-learn's
+                                      sklearn.exceptions classes)
 
 The header constants (MOJOLEARN_NOTICE_<CODE>, MOJOLEARN_NOTICE_CATEGORY_<NAME>) are generated from core/
 member_notices.mojo and this file by tools/ops/gen_member_schema.py into capi/mojolearn_estimators.h.
@@ -43,6 +44,14 @@ from umap.spectral_init_notice import umap_init_fallback_words, umap_neighbors_t
 comptime MEMBER_NOTICE_CATEGORY_USER = 1
 comptime MEMBER_NOTICE_CATEGORY_RUNTIME = 2
 comptime MEMBER_NOTICE_CATEGORY_UNDEFINED_METRIC = 3
+#: lane old-python-core r2 F1: scikit-learn's sklearn.exceptions.DataConversionWarning (a UserWarning subclass there;
+#: the Python runtime's own class of that name without scikit-learn): a column-vector y raveled for a fit whose y is a
+#: vector (core/member_state_ops.mojo `member_state_fit`; the old package's bindings/mojolearn/_sk_validate.py:447-455)
+comptime MEMBER_NOTICE_CATEGORY_DATA_CONVERSION = 4
+
+#: scikit-learn's `column_or_1d(y, warn=True)` words (sklearn/utils/validation.py; the old package's
+#: bindings/classical_warnings_unpack.mojo:11 COLUMN_WARNING), raised as MEMBER_NOTICE_CATEGORY_DATA_CONVERSION
+comptime MEMBER_NOTICE_COLUMN_Y_TEXT: StaticString = "A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel()."
 
 
 struct MemberNoticeTexts(Movable):
@@ -70,6 +79,8 @@ def member_notice_category_name(category: Int) -> String:
         return String("RuntimeWarning")
     if category == MEMBER_NOTICE_CATEGORY_UNDEFINED_METRIC:
         return String("UndefinedMetricWarning")
+    if category == MEMBER_NOTICE_CATEGORY_DATA_CONVERSION:
+        return String("DataConversionWarning")
     return String("")
 
 

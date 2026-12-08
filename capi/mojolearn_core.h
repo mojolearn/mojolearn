@@ -255,7 +255,13 @@ extern "C" {
  * New entry: mojolearn_estimator_get_param_times (a DATETIMES parameter's elements in the caller's tick and epoch:
  * the core converts, Julia's get_params no longer turns nanoseconds back into DateTime ticks itself);
  * mojolearn_estimator_attribute_shape_n (up to MOJOLEARN_SHAPE_MAX 8 extents). Meaning widens:
- * an array block's MOJOLEARN_DTYPE_BOOL (16) array is taken where the method declares BOOL / U8 (it was refused). */
+ * an array block's MOJOLEARN_DTYPE_BOOL (16) array is taken where the method declares BOOL / U8 (it was refused).
+ * Lane old-python-core r2 (same bump, signatures unchanged): MOJOLEARN_INPUT_Y_VECTOR 32768 (a method whose y is a
+ * vector); a fit given a DENSE y of one column marked MOJOLEARN_LAYOUT_Y_MATRIX (an (n, 1) matrix) for such a method
+ * ravels it and raises MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION 4 (scikit-learn's DataConversionWarning) through the
+ * per-call notice channel: MOJOLEARN_CALL_NOTICES is now taken by a WHOLE fit too (it was a partial step's), which
+ * answers MOJOLEARN_NOTICED when the fit left a warning; a y without MOJOLEARN_LAYOUT_Y_MATRIX is a vector as before
+ * (no warning). */
 /* 14 (2026-12-07, lane wire5-core: THE MOVE LANES' LOGIC BEHIND THE C INTERFACE, ONE BUMP for every addition;
  * docs/plans/WIRE_MOVE_CONTRACT.md). Every ABI 13 signature is unchanged. New entries: mojolearn_estimator_new_with_block
  * (construction, array block and construct fit in one call), mojolearn_state_save / mojolearn_state_load (THE STATE
@@ -401,7 +407,10 @@ extern "C" {
  * state's next call or fit. A call that raises none answers 0 and costs nothing more. The warnings today: the old
  * Python package's two feature-name UserWarnings ("X has feature names, but <Class> was fitted without feature
  * names"; "X does not have valid feature names, but <Class> was fitted with feature names"), raised only under the
- * names convention of "feature_names_in" (never under "feature_names_by_name", R's: R never warned). */
+ * names convention of "feature_names_in" (never under "feature_names_by_name", R's: R never warned). ABI 15 (lane
+ * old-python-core r2): a WHOLE fit takes the bit too: a fit given a column-vector y for a method whose y is a vector
+ * (MOJOLEARN_INPUT_Y_VECTOR) raises a DataConversionWarning (MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION), answered by
+ * mojolearn_estimator_notice before the family's own fit warnings, which follow it. */
 #define MOJOLEARN_CALL_NOTICES 2305843009213693952
 #define MOJOLEARN_NOTICED 3
 /* 7 (2026-12-06, lane CAPI-DEVICES, ONE BUMP for all of it): one library per column and mode ("DEVICE AND NUMERIC
@@ -959,6 +968,11 @@ typedef struct mojolearn_strided {
 /* ABI 15 (lane wiring-core): X of rank 4 (n x c x h x w, a CNN's images): pass it as n rows of c * h * w columns in C
  * order (the member reads n x CHW; no steps word). SCHEMA_INPUT_X4 in core/member_schema_types.mojo. */
 #define MOJOLEARN_INPUT_X4 16384
+/* ABI 15 (lane old-python-core r2): the method's y is a VECTOR (its schema y has one axis: "y:F32[n]", "y:labels[n]").
+ * A fit given an (n, 1) y with MOJOLEARN_LAYOUT_Y_MATRIX ravels it and raises a DataConversionWarning
+ * (MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION; scikit-learn's column_or_1d). SCHEMA_INPUT_Y_VECTOR in
+ * core/member_schema_types.mojo. */
+#define MOJOLEARN_INPUT_Y_VECTOR 32768
 /* Its output: the estimator itself (fit), rows x mojolearn_member_outputs columns of the output dtype, or one
  * double (mojolearn_member_call's *value: score). */
 #define MOJOLEARN_OUTPUT_SELF 0
@@ -1645,7 +1659,8 @@ int64_t mojolearn_estimator_folds(int64_t state, int64_t fold, const int64_t *tr
  * short is refused, nothing written into it, *length still set: call again with *length + 1 bytes; buf NULL asks
  * the length alone), *length its length in bytes without the NUL and *category its class
  * (MOJOLEARN_NOTICE_CATEGORY_USER 1 UserWarning, _RUNTIME 2 RuntimeWarning, _UNDEFINED_METRIC 3
- * UndefinedMetricWarning: mojolearn_estimators.h). Every pointer may be NULL. */
+ * UndefinedMetricWarning, ABI 15 _DATA_CONVERSION 4 DataConversionWarning: mojolearn_estimators.h). Every pointer may
+ * be NULL. */
 int64_t mojolearn_estimator_notice(int64_t family, int64_t state, int64_t index, char *buf, int64_t cap,
                                    int64_t *length, int64_t *category, int64_t *count);
 
@@ -1764,7 +1779,8 @@ int64_t mojolearn_result_name(int64_t result, int64_t index, char *buf, int64_t 
 /* ABI 11 (THE ONE LIST row 2, audit-p3-f1b): the WARNINGS a RESULT carries (a function call's, a method's), in the
  * order Python raises them: notice `index` (0, 1, ...) into buf (UTF-8 with its NUL; the text buffer protocol: *length
  * first, always; a buffer too short refused, nothing written; buf NULL asks the length) and *category
- * (MOJOLEARN_NOTICE_CATEGORY_USER 1 UserWarning, _RUNTIME 2 RuntimeWarning, _UNDEFINED_METRIC 3 UndefinedMetricWarning).
+ * (MOJOLEARN_NOTICE_CATEGORY_USER 1 UserWarning, _RUNTIME 2 RuntimeWarning, _UNDEFINED_METRIC 3 UndefinedMetricWarning;
+ * the full list in mojolearn_estimators.h).
  * PAST THE END (index >= the notice count, or a RESULT with no warning) answers *category -1 and *length 0 and returns
  * 0: an adapter reads 0, 1, ... until *category is -1 and raises each as its language's warning. A negative index is
  * refused. It reads the RESULT's fields "notices" (TEXT, one value per warning) and "notice_categories" (int64); no

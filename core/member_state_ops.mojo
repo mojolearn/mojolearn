@@ -89,6 +89,12 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_present import member_present_take_y_matrix, member_present_y_role
 from core.member_labels import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
 from core.member_schema_types import SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_Y_LABELS
+# lane old-python-core r2 F1: the column-vector y's DataConversionWarning
+from core.member_schema_types import SCHEMA_INPUT_Y_VECTOR, SCHEMA_INPUT_Y_RAW
+from core.member_abi import MEMBER_CAN_NOTICES
+from core.member_notice_text import (
+    member_notices_render, MEMBER_NOTICE_CATEGORY_DATA_CONVERSION, MEMBER_NOTICE_COLUMN_Y_TEXT,
+)
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.meta_admit import meta_admit_release, MetaAdmitFit
 from core.meta_admit_named import meta_admit_renews, meta_admit_renew
@@ -689,6 +695,23 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     # One AND and one compare for every fit that uses neither
     var y_matrix = member_present_take_y_matrix(call.y)
     var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
+    # lane old-python-core r2 F1 (the old package's bindings/mojolearn/_sk_validate.py:447-455, scikit-learn's
+    # `column_or_1d(y, warn=True)`): an (n, 1) MATRIX y given to a fit whose schema y is a vector (SCHEMA_INPUT_Y_VECTOR)
+    # is raveled (kept as a vector y: the outputs and attributes presented by the fit's y take its rank 1) and raises
+    # the DataConversionWarning after the fit (`_y_column_notice`). A meta-estimator that re-admits its fit (a search,
+    # Stacking, Calibrated) is left to its own notices. CARE: one Bool test for every fit whose y is not a matrix; the
+    # record's input words (read at construction) for the rest, no schema lookup
+    var y_column = False
+    if y_matrix and call.y.cols == 1 and call.y.supplied():
+        var inputs = -1
+        if operation == MEMBER_OP_PARTIAL_FIT:
+            inputs = entry[].record.partial_inputs
+        elif call.fit_output >= 0 and call.fit_output < len(entry[].record.fit_inputs):
+            inputs = entry[].record.fit_inputs[call.fit_output]
+        if (inputs >= 0 and (inputs & SCHEMA_INPUT_Y_VECTOR) != 0 and (inputs & SCHEMA_INPUT_Y_RAW) == 0
+                and not meta_admit_renews(entry[].plan)):
+            y_column = True
+            y_matrix = False
     if call.classes == MEMBER_CLASSES_GIVEN:
         # a y passed at all (decision (o): an empty y is Python's y=[], given) is routed (one body with the Mojo API's
         # Member, `member_state_route_y`)
@@ -735,3 +758,22 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     _ = len(meta_fit.codes)  # read through call's views: alive past the fit
     _ = len(meta_fit.groups)
     _ = len(meta_fit.counts)
+    if y_column:
+        _y_column_notice(entry)  # after keep_fit, which clears the last call's warnings
+
+
+def _y_column_notice(entry: MemberStatePtr) raises:
+    """lane old-python-core r2 F1: the fit's DataConversionWarning (a column-vector y raveled, `member_state_fit`) on
+    the record's per-call notice channel (mojolearn_estimator_notice answers it; the C fit answers MOJOLEARN_NOTICED
+    to a caller that asked with MOJOLEARN_CALL_NOTICES). That channel is answered in place of a family's fit notices,
+    so a family that keeps fit notices (MEMBER_CAN_NOTICES) has them rendered here, after it, in their order (scikit-
+    learn raises the conversion warning in validate_data, before the fit's own). Only a fit given a column y pays it."""
+    entry[].record.add_call_notice(MEMBER_NOTICE_CATEGORY_DATA_CONVERSION, String(MEMBER_NOTICE_COLUMN_Y_TEXT))
+    if (entry[].record.mask & MEMBER_CAN_NOTICES) == 0:
+        return
+    # the kept plan's member carries no capability mask (as capi `mojolearn_estimator_notice` reads it): the record's
+    var plan = entry[].plan.copy()
+    plan.member.capabilities = entry[].record.mask
+    var found = member_notices_render(plan, entry[].state)
+    for i in range(found.count()):  # small-loop(the fit's notices: a few)
+        entry[].record.add_call_notice(found.categories[i], found.texts[i].copy())

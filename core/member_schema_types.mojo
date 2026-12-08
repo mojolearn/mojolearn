@@ -290,6 +290,11 @@ comptime SCHEMA_INPUT_Y_RAW = 8192         # audit-p3-m-xcl X3 ("y:batch[n,c]"):
                                            # c): Harmony's batch covariates; GEN's input form (lane W1C-CORE)
 comptime SCHEMA_INPUT_Y_OPTIONAL = 2048    # y may be left out ("y:...?", Python's y=None); without it a method that
                                            # takes y refuses a missing one in Python's words (lane P3-W1B)
+# lane old-python-core r2 F1: the method's y is a VECTOR (a schema y of one axis: "y:F32[n]", "y:labels[n]",
+# "y:I32codes[n]"; never "y:batch[...]"): a fit given an (n, 1) matrix y (MEMBER_Y_MATRIX) ravels it and raises
+# scikit-learn's DataConversionWarning, as `column_or_1d(y, warn=True)` does (core/member_state_ops.mojo
+# `member_state_fit`). capi MOJOLEARN_INPUT_Y_VECTOR; tools/ops/gen_member_schema.py INPUT_BITS "y_vector"
+comptime SCHEMA_INPUT_Y_VECTOR = 32768
 comptime SCHEMA_OUTPUT_SELF = 0            # the method returns the estimator (fit, partial_fit)
 comptime SCHEMA_OUTPUT_ROWS = 1            # rows x (mojolearn_member_outputs columns) of the output dtype
 comptime SCHEMA_OUTPUT_SCALAR = 2          # one float64 (the call's value: score)
