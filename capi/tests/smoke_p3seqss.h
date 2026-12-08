@@ -331,22 +331,11 @@ static int64_t ssq_fit_x(int64_t family, int64_t state, const float *x, int64_t 
 }
 
 static void ssq_gaussian_hmm_case(void) {
-    /* lane rt-seq: init_params='mc' with startprob_ and transmat_ set before the fit (hmmlearn's attribute assignment,
-     * the blocks FAMILY and FAMILY+1 imported on the unfitted state, as the oracle case below sets them). Since lane
-     * design-choices (decision 6) the core initializes as hmmlearn does: startprob_ and transmat_ rows drawn from
-     * Dirichlet(1/K) by random_state (None: the fixed seed 0), means by k-means. With 's' and 't' in init_params the
-     * separation below rested on that one draw: a near-alternating transmat_ draw outweighs the emission ratio of these
-     * twelve rows (at most e^2 per row with the pooled initial variance), and the smoke at cfcc7709c5 decoded rows 1,
-     * 5, 7, 9, 10 into the other state. A sticky transmat_ (0.9 on the diagonal) makes the separation a property of
-     * the data and the EM, never of one seed; the checks are unchanged */
-    const char *k[3] = {"n_components", "n_iter", "init_params"};
-    int64_t kk[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_TEXT}, ii[3] = {2, 20, 0};
-    double nn[3] = {2.0, 20.0, 0.0};
-    const char *tt[3] = {NULL, NULL, "mc"};
-    const double sticky_start[2] = {0.5, 0.5};
-    const double sticky_trans[4] = {0.9, 0.1, 0.1, 0.9};
+    const char *k[2] = {"n_components", "n_iter"};
+    int64_t kk[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT}, ii[2] = {2, 20};
+    double nn[2] = {2.0, 20.0};
     int64_t family = -1, state = 0;
-    OK(mojolearn_estimator_new_named("GaussianHMM", 3, k, kk, nn, ii, tt, NULL, &family, &state));
+    OK(mojolearn_estimator_new_named("GaussianHMM", 2, k, kk, nn, ii, NULL, NULL, &family, &state));
     CHECK(family == MOJOLEARN_FAMILY_SEQMC, "GaussianHMM family %lld", (long long)family);
     int64_t states[12];
     /* hmmlearn's check_is_fitted before any argument (bindings/seqmc_hmm_door.mojo:388) */
@@ -355,11 +344,6 @@ static void ssq_gaussian_hmm_case(void) {
             "GaussianHMM.predict before fit");
     CHECK(strstr(last_error(), "NotFittedError: This GaussianHMM instance is not fitted yet") != NULL,
           "not fitted words: %s", last_error());
-    /* startprob_ / transmat_ set after the not-fitted check (a state with startprob_ answers, as the door's
-     * check_is_fitted reads it) and before the fit; no MOJOLEARN_IMPORT_DONE: means_ and covars_ come from the fit */
-    OK(mojolearn_member_import(family, state, MOJOLEARN_BLOCK_FAMILY, 0, sticky_start, 1, 2, MOJOLEARN_DTYPE_F64, 0));
-    OK(mojolearn_member_import(family, state, MOJOLEARN_BLOCK_FAMILY + 1, 0, sticky_trans, 2, 2, MOJOLEARN_DTYPE_F64,
-                               0));
     OK(ssq_fit_x(family, state, SSQ_HMM_X, 12, 1));
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, SSQ_HMM_X, 12, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
                              NULL, 0, MOJOLEARN_DTYPE_F32, states, 12, 1, MOJOLEARN_DTYPE_I64, 0, NULL));
