@@ -37,6 +37,10 @@ THE C FORM (core/schema/nn_optim.json):
     Adamax  [1] lr [2] beta1 [3] beta2 [4] eps [5] weight_decay
     NAdam   [1] lr [2] beta1 [3] beta2 [4] eps [5] weight_decay [6] momentum_decay [7] decoupled_weight_decay
     ParamGroup: no words (its given values are its record's: `param_group_read`)
+    GradScaler (kind 11, lane mixed-precision2) [1] init_scale [2] growth_factor [3] backoff_factor [4] growth_interval
+            [5] enabled: torch.amp.GradScaler over the optimizers of this family (autograd/amp_scaler.mojo; its
+            methods Q_GS_* and state_dict / load_state_dict; `step` hands the optimizer's own step block to the
+            optimizer unless a gradient was not finite)
   `params` (Python's first argument) is HELD BY THE ADAPTER: the C core keeps no pointer into a caller's array after a
   call (capi/mojolearn_core.h OWNERSHIP), so the adapter keeps the arrays alive and hands them over (1) once after NEW
   through `bind_params` (the registry: sizes and shapes, parameter groups) and (2) as the leading INOUT arrays of every
@@ -107,6 +111,12 @@ from sequence.opt_entry_device import seq_opt_device_v1
 from sequence.exec_device import DeviceExec
 from autograd.session_tensor_io import session_address_of, session_at, session_tensor_new
 from training.optimizer_public import resident_param_copy_to
+# lane mixed-precision2: the standalone GradScaler (kind 11), the fit's scaler bodies over host words
+from autograd.amp_scaler import (
+    AmpScaler, amp_scaler_open, amp_scaler_scale_value, amp_scaler_scale_into, amp_scaler_unscale,
+    amp_scaler_step_begin, amp_scaler_step_end, amp_scaler_update, amp_scaler_tracker, amp_scaler_load,
+)
+from autograd.amp_words import amp_scaler_admit
 
 # ---- kinds (NEW word 0; docs/plans/C_LIBRARY_NN_SURFACE.md 8: 66.0 .. 66.10)
 comptime OPTIM_SGD = 0
@@ -120,7 +130,10 @@ comptime OPTIM_LAMB = 7
 comptime OPTIM_ADAMAX = 8
 comptime OPTIM_NADAM = 9
 comptime OPTIM_PARAM_GROUP = 10
-comptime OPTIM_KIND_COUNT = 11
+# lane mixed-precision2: torch.amp.GradScaler for the standalone optimizers (autograd/amp_scaler.mojo, the fit's
+# bodies). NEW words [1] init_scale [2] growth_factor [3] backoff_factor [4] growth_interval [5] enabled.
+comptime OPTIM_GRAD_SCALER = 11
+comptime OPTIM_KIND_COUNT = 12
 
 # ---- method queries (core/schema/nn_optim.json)
 comptime Q_BIND = 0               # bind_params(*params, groups=None): the registry (the adapter's call after NEW)
@@ -142,6 +155,13 @@ comptime Q_SET_STATE = 15         # opt.exp_avg / exp_avg_sq / state = arrays (f
 comptime Q_SET_FLAGS = 16         # LAMB opt.flags = value (state word 8; lane parity-nn: the door's seq_word_set 8)
 comptime Q_STATE_ITEMS = 17       # Adafactor's `state`: per parameter row_var / col_var (or variance) (lane parity-nn)
 comptime Q_PARAM_DEVICE = 30      # param_device(j, session=): tensor j as a tensor id of the session (lane parity-nn2)
+# lane mixed-precision2: the GradScaler's methods (kind 11); state_dict / load_state_dict are Q_STATE_DICT / Q_LOAD_STATE_DICT
+comptime Q_GS_SCALE = 40          # scale(outputs): RESULT `scaled`, the outputs times the scale
+comptime Q_GS_UNSCALE = 41        # unscale_(optimizer, grads): grads (INOUT) divided by the scale; finals [0] optimizer
+comptime Q_GS_STEP = 42           # step(optimizer, params, grads, max_norm=None): finals [0] max_norm [1] optimizer
+comptime Q_GS_UPDATE = 43         # update(new_scale=None): finals [0] new_scale
+comptime Q_GS_GET = 44            # get_scale / get_growth_factor / get_backoff_factor / get_growth_interval / is_enabled
+comptime Q_GS_SET = 45            # set_growth_factor / set_backoff_factor / set_growth_interval: finals [0] value [1] which
 
 # ---- export blocks (attributes)
 comptime B_T = MEMBER_BLOCK_FAMILY             # t (int64)
@@ -206,6 +226,8 @@ def optim_kind_name(kind: Int) -> String:
         return String("Adamax")
     if kind == OPTIM_NADAM:
         return String("NAdam")
+    if kind == OPTIM_GRAD_SCALER:
+        return String("GradScaler")
     return String("ParamGroup")
 
 
@@ -350,6 +372,10 @@ struct OptimSlot(Movable, Defaultable):
     var export_f32: List[Float32]
     var export_i32: List[Int32]
     var scalars: List[Float64]
+    # ---- lane mixed-precision2: the GradScaler (kind 11; empty lists for every other kind)
+    var scaler: AmpScaler
+    var gs_grads: List[Int]
+    var gs_counts: List[Int]
 
     def __init__(out self):
         self.generation = 0
@@ -398,6 +424,9 @@ struct OptimSlot(Movable, Defaultable):
         self.export_f32 = List[Float32]()
         self.export_i32 = List[Int32]()
         self.scalars = List[Float64](length=8, fill=0.0)
+        self.scaler = AmpScaler()
+        self.gs_grads = List[Int]()
+        self.gs_counts = List[Int]()
 
 
 @always_inline
@@ -784,6 +813,13 @@ def _new(call: _CallPtr) raises:
     var slot = OptimSlot()
     slot.kind = kind
     if kind == OPTIM_PARAM_GROUP:
+        call[].state = _mint(slot^)
+        return
+    if kind == OPTIM_GRAD_SCALER:
+        # lane mixed-precision2: GradScaler(init_scale=2.**16, growth_factor=2.0, backoff_factor=0.5,
+        # growth_interval=2000, enabled=True), torch's asserts when enabled (autograd/amp_words.mojo)
+        amp_scaler_open(slot.scaler, w.word(1, 65536.0), w.word(2, 2.0), w.word(3, 0.5), w.word(4, 2000.0),
+                        w.word(5, 1.0) != 0.0)
         call[].state = _mint(slot^)
         return
     var name = optim_kind_name(kind)
@@ -1914,6 +1950,24 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("member ABI: an NN_OPTIM member has " + String(B_COUNT) + " blocks")
         block = MEMBER_BLOCK_SCALARS if block == B_COUNT - 1 else MEMBER_BLOCK_FAMILY + block
     var torch = _torch(slot[].kind)
+    if slot[].kind == OPTIM_GRAD_SCALER:
+        # lane mixed-precision2: a GradScaler answers its scalars only (its state is its methods' answers):
+        # [kind, scale (get_scale), growth_factor, backoff_factor, growth_interval, _growth_tracker, enabled, 0]
+        if block != MEMBER_BLOCK_SCALARS:
+            raise Error("AttributeError: 'GradScaler' object has no block " + String(block))
+        ref s = slot[].scaler
+        slot[].scalars[0] = Float64(slot[].kind)
+        slot[].scalars[1] = amp_scaler_scale_value(s)
+        slot[].scalars[2] = Float64(s.growth_factor)
+        slot[].scalars[3] = Float64(s.backoff_factor)
+        slot[].scalars[4] = Float64(s.growth_interval)
+        slot[].scalars[5] = Float64(amp_scaler_tracker(s))
+        slot[].scalars[6] = 1.0 if s.enabled else 0.0
+        slot[].scalars[7] = 0.0
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 8, MEMBER_F64)
+        call[].block = block
+        call[].out_cols = B_COUNT
+        return
     if block == B_T:
         slot[].w_i64[0] = Int64(slot[].groups[0].t if torch and len(slot[].groups) > 0 else Int(slot[].words[0]))
         call[].dst = MemberMatrix(Int(slot[].w_i64.unsafe_ptr()), 1, 1, MEMBER_I64)
@@ -2070,6 +2124,162 @@ def _param_device_torch(slot: _SlotPtr, call: _CallPtr) raises:
         _put_tensor_id(call, "tensor", made[0])
 
 
+# ---------------------------------------------------------------- lane mixed-precision2: the GradScaler (kind 11)
+
+
+def _scaler_optimizer(v: _Vals, k: Int) raises -> Tuple[Int, _SlotPtr]:
+    """The optimizer value at finals k: (its C handle, its slot). An optimizer of this family that steps (not a
+    ParamGroup, not a GradScaler), else torch's isinstance refusal in words."""
+    var given = v.handles(k)
+    if len(given) == 0:
+        raise Error("TypeError: GradScaler: optimizer must be a mojolearn optimizer")
+    var entry = member_state_find(given[0])
+    if entry[].family != MEMBER_FAMILY_NN_OPTIM:
+        raise Error("TypeError: GradScaler: optimizer must be a mojolearn optimizer")
+    var opt = _SlotPtr(unsafe_from_address=_lookup(entry[].state, False))
+    if opt[].kind == OPTIM_PARAM_GROUP or opt[].kind == OPTIM_GRAD_SCALER:
+        raise Error("TypeError: GradScaler: optimizer must be a mojolearn optimizer, got "
+                    + optim_kind_name(opt[].kind))
+    return (given[0], opt)
+
+
+def _scaler_grads(slot: _SlotPtr, arr: _Arrays, first: Int, where: String) raises:
+    """The gradient arrays [first, count) of the call into the slot's kept address / count lists (float32 only:
+    the optimizers' own refusal words)."""
+    slot[].gs_grads.clear()
+    slot[].gs_counts.clear()
+    for i in range(first, arr.count):  # driver-loop: over the gradient tensors (their addresses, no data)
+        if not _f32_ok(arr, i):
+            _check_f32(arr, i, i - first, "grads", where)
+        slot[].gs_grads.append(arr.address(i))
+        slot[].gs_counts.append(arr.elements(i))
+
+
+def _scaler_method(slot: _SlotPtr, call: _CallPtr) raises:
+    """GradScaler's methods (autograd/amp_scaler.mojo: torch.amp.GradScaler's protocol and words)."""
+    var query = call[].block
+    var arr = _Arrays(call)
+    var v = _Vals(call[].values, call[].value_count)
+    if query == Q_GS_SCALE:
+        # scale(outputs): a new array (torch returns outputs * scale), one field per given array, its shape kept
+        for i in range(arr.count):  # driver-loop: over the given outputs (usually one loss)
+            if not _f32_ok(arr, i):
+                _check_f32(arr, i, i, "outputs", "GradScaler.scale")
+            var n = arr.elements(i)
+            var data = List[UInt8](length=n * 4, fill=0)
+            amp_scaler_scale_into(slot[].scaler, arr.address(i), Int(data.unsafe_ptr()), n)
+            var rank = arr.rank(i)
+            var rows = 1 if rank == 0 else arr.dim(i, 0)
+            var cols = 0 if rank <= 1 else n // max(rows, 1)
+            var field = ResultArray(String("scaled") if arr.count == 1 else "scaled." + String(i), MEMBER_F32, rank,
+                                    rows, cols, data^)
+            if rank > 2:
+                for axis in range(rank):  # small-loop(the output's rank, at most 8)
+                    field.shape.append(arr.dim(i, axis))
+            _put(call, field^)
+        return
+    if query == Q_GS_UNSCALE:
+        var o = _scaler_optimizer(v, 0)
+        _scaler_grads(slot, arr, 0, "GradScaler.unscale_")
+        amp_scaler_unscale(slot[].scaler, o[0], slot[].gs_grads, slot[].gs_counts)
+        return
+    if query == Q_GS_STEP:
+        # step(optimizer, params, grads, max_norm=None): the array block is the optimizer's step block (its held
+        # params, then the grads), the finals its step's [max_norm] then the optimizer
+        var o = _scaler_optimizer(v, 1)
+        var opt = o[1]
+        var J = 0
+        if _torch(opt[].kind):
+            for gi in range(len(opt[].groups)):  # driver-loop: over parameter groups
+                J += opt[].groups[gi].count
+        else:
+            J = len(opt[].sizes)
+        if arr.count != 2 * J:
+            raise Error("ValueError: GradScaler.step: " + String(arr.count - J) + " gradients for " + String(J)
+                        + " parameter tensors")
+        _scaler_grads(slot, arr, J, "GradScaler.step")
+        if amp_scaler_step_begin(slot[].scaler, o[0], slot[].gs_grads, slot[].gs_counts):
+            call[].block = Q_STEP
+            if _torch(opt[].kind):
+                _step_torch(opt, call, Q_STEP)
+            else:
+                _seq_step(opt, call)
+            call[].block = Q_GS_STEP
+        amp_scaler_step_end(slot[].scaler, o[0])
+        return
+    if query == Q_GS_UPDATE:
+        var has_new = not v.nil(0)
+        var new_scale = 0.0
+        if has_new:
+            # torch: "new_scale should be a float or a 1-element torch.cuda.FloatTensor or torch.FloatTensor with
+            # requires_grad=False."
+            if v.kind(0) != SCHEMA_VALUE_INT and v.kind(0) != SCHEMA_VALUE_FLOAT:
+                raise Error("AssertionError: new_scale should be a float or a 1-element torch.cuda.FloatTensor or "
+                            + "torch.FloatTensor with requires_grad=False.")
+            new_scale = v.real(0, "new_scale")
+        amp_scaler_update(slot[].scaler, has_new, new_scale)
+        return
+    if query == Q_GS_GET:
+        # finals [0] which: 0 get_scale, 1 get_growth_factor, 2 get_backoff_factor, 3 get_growth_interval,
+        # 4 is_enabled
+        var which = v.integer(0, "which")
+        ref s = slot[].scaler
+        if which == 0:
+            _put_f64(call, "value", amp_scaler_scale_value(s))
+        elif which == 1:
+            _put_f64(call, "value", Float64(s.growth_factor))
+        elif which == 2:
+            _put_f64(call, "value", Float64(s.backoff_factor))
+        elif which == 3:
+            _put_i64(call, "value", s.growth_interval)
+        else:
+            _put_u8(call, "value", s.enabled)
+        return
+    if query == Q_GS_SET:
+        # finals [0] value [1] which: 1 set_growth_factor, 2 set_backoff_factor, 3 set_growth_interval (torch sets
+        # them without checks)
+        var which = v.integer(1, "which")
+        if which == 1:
+            slot[].scaler.growth_factor = Float32(v.real(0, "new_factor"))
+        elif which == 2:
+            slot[].scaler.backoff_factor = Float32(v.real(0, "new_factor"))
+        else:
+            slot[].scaler.growth_interval = v.integer(0, "new_interval")
+        return
+    if query == Q_STATE_DICT:
+        # torch: {"scale", "growth_factor", "backoff_factor", "growth_interval", "_growth_tracker"}, {} when disabled
+        ref s = slot[].scaler
+        if s.enabled:
+            _put_f64(call, "scale", amp_scaler_scale_value(s))
+            _put_f64(call, "growth_factor", Float64(s.growth_factor))
+            _put_f64(call, "backoff_factor", Float64(s.backoff_factor))
+            _put_i64(call, "growth_interval", s.growth_interval)
+            _put_i64(call, "_growth_tracker", amp_scaler_tracker(s))
+        return
+    if query == Q_LOAD_STATE_DICT:
+        if not slot[].scaler.enabled:
+            return
+        var keys: List[String] = ["scale", "growth_factor", "backoff_factor", "growth_interval", "_growth_tracker"]
+        var got = List[Float64](length=5, fill=0.0)
+        var any_key = False
+        var missing = String("")
+        for k in range(5):  # small-loop(the five state words)
+            var found = False
+            got[k] = v.dict_number(0, keys[k], found)
+            if found:
+                any_key = True
+            elif missing == "":
+                missing = keys[k]
+        if not any_key:
+            raise Error("RuntimeError: The source state dict is empty, possibly because it was saved from a disabled "
+                        + "instance of GradScaler.")
+        if missing != "":
+            raise Error("KeyError: '" + missing + "'")
+        amp_scaler_load(slot[].scaler, got[0], got[1], got[2], got[3], got[4])
+        return
+    raise Error("member ABI: GradScaler has no method query " + String(query))
+
+
 # ---------------------------------------------------------------- the entry
 
 
@@ -2078,6 +2288,9 @@ def _method(slot: _SlotPtr, call: _CallPtr) raises:
     var kind = slot[].kind
     if kind == OPTIM_PARAM_GROUP:
         raise Error("NotImplementedError: ParamGroup is a parameter group's settings; it has no method " + String(query))
+    if kind == OPTIM_GRAD_SCALER:
+        _scaler_method(slot, call)  # lane mixed-precision2
+        return
     if query == Q_BIND:
         _bind(slot, call)
         return

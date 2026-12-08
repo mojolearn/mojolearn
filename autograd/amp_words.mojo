@@ -75,6 +75,13 @@ def nn_amp_admit(kind: Int, scaler: Bool, init_scale: Float64, growth_factor: Fl
                     + "not give float32's bits, so the identical build does not train with them; use the fast build")
     if not scaler:
         return
+    amp_scaler_admit(init_scale, growth_factor, backoff_factor, growth_interval)
+
+
+def amp_scaler_admit(init_scale: Float64, growth_factor: Float64, backoff_factor: Float64,
+                     growth_interval: Float64) raises:
+    """GradScaler's own refusals (lane mixed-precision2: the one body of Sequential.compile's grad_scaler and of the
+    standalone nn.GradScaler, autograd/amp_scaler.mojo)."""
     # torch.amp.GradScaler.__init__: `assert growth_factor > 1.0, "The growth factor must be > 1.0."`,
     # `assert backoff_factor < 1.0, "The backoff factor must be < 1.0."`
     if not (growth_factor > 1.0):
