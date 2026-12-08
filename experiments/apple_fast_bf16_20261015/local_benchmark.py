@@ -83,22 +83,26 @@ def run(root, arm, *, source_commit, wheel_manifest, samples, warmup):
                   scope='local operation screening only')
     (directory / 'controller.py').write_bytes(Path(__file__).read_bytes())
     save(directory / 'summary.json', record)
-    if arm == 'candidate-fast':
-        from mojolearn import linalg as api
-        assert api._fast_bf16_available(), 'Candidate not enabled; refuse to time a substitute'
-        function = api.matmul_bf16
-        import mojolearn._mojolearn_linalg as binding
-        record.update(module=str(Path(binding.__file__).resolve()), binary_sha256=digest(binding.__file__),
-                      numeric_mode='fast', source=source_commit, public_api='mojolearn.linalg.matmul_bf16')
-    elif arm == 'released-identical':
-        from mojolearn import linalg as api
-        from mojolearn import _linalg_impl
-        function = api.matmul_bf16
-        binding = _linalg_impl._load()
-        record.update(version=importlib.metadata.version('mojolearn'), numeric_mode='identical',
-                      module=str(Path(binding.__file__).resolve()), binary_sha256=digest(binding.__file__),
-                      wheel_manifest=str(wheel_manifest) if wheel_manifest else None,
-                      wheel_manifest_sha256=digest(wheel_manifest) if wheel_manifest else None)
+    if arm in ('candidate-fast', 'released-identical'):
+        # lane old-python-core r3 X: both arms run the shipped adapter over the core's C library (the old package and
+        # its _linalg_impl loader are deleted). The arm's mode is the loaded library's column (MOJOLEARN_LIB_NAME
+        # chooses the fast library); a library of the other mode is refused, never timed as a substitute.
+        import mojolearn_capi as api
+        from mojolearn_capi import _runtime
+        mode = 'fast' if arm == 'candidate-fast' else 'identical'
+        column = api.column()
+        assert column['numeric_mode'] == mode, 'Loaded %s is not %s; refuse to time a substitute' % (
+            _runtime.LIBRARY_NAME, mode)
+        function = api.linalg.matmul_bf16
+        library = Path(_runtime._LIB._name).resolve()
+        record.update(numeric_mode=mode, module=str(library), binary_sha256=digest(library),
+                      library=_runtime.LIBRARY_NAME, column=column, public_api='mojolearn.linalg.matmul_bf16')
+        if arm == 'candidate-fast':
+            record.update(source=source_commit)
+        else:
+            record.update(version=importlib.metadata.version('mojolearn'),
+                          wheel_manifest=str(wheel_manifest) if wheel_manifest else None,
+                          wheel_manifest_sha256=digest(wheel_manifest) if wheel_manifest else None)
     elif arm == 'torch-mps':
         import torch
         assert torch.backends.mps.is_available(), 'No MPS GPU; CPU fallback is forbidden'
