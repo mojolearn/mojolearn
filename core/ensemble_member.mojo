@@ -247,7 +247,7 @@ from core.member_abi import (
     MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_TEST_ROWS,
     MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_CAN_SCORE, MEMBER_CAN_MULTI_OUTPUT, MEMBER_OP_SCORE,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_EXPORT_OWN, MEMBER_IMPORT_DONE,
-    MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_CAN_TRANSFORM, MEMBER_OP_TRANSFORM,
+    MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_CAN_TRANSFORM, MEMBER_OP_TRANSFORM, MEMBER_FIT_OPTIONS,
     MEMBER_READS_Y_GIVEN, MEMBER_HOME_HOST, MEMBER_CAN_STEPS, MEMBER_CAN_ROW_INDEX, MEMBER_X_UNTESTED,
     MEMBER_Y_UNTESTED, MEMBER_Y_COLUMNS, member_publish, member_call_from_spans, member_unsupported,
 )
@@ -5685,6 +5685,14 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
     plan.block = Int(words[META_RFE_BLOCK])
     plan.squared = words[META_RFE_SQUARED] != 0.0
     plan.importance_word = words[META_RFE_IMPORTANCE_WORD] != 0.0
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].param_count > 0 and call[].params != 0:
+        # RFE.fit(feature_importances=True) (lane parity-main G01; core/schema/ensemble_select.json fit option 0): a
+        # forest's request keeps the final fit's importance word, so estimator_ publishes feature_importances_, as
+        # origin/main's door did (bindings/prep_select_native_door.mojo:463-465 `importance_word and not
+        # final_importances`); the rounds set it whatever the option says. One word read per fit.
+        var fit_options = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
+        if fit_options[0] != 0.0:
+            plan.importance_word = False
     plan.refusal = slot[].refusal.copy()
     # A dotted importance_getter over a META base (lane mf-del5b): THE FORWARDED EXPORT's hops, as the
     # door's `_rfe_native` hands them (`plan.block` is then META_BLOCK_FORWARD).
