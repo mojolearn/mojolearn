@@ -369,6 +369,7 @@
     },
     {
       "name": "LassoCV", "kind": 11, "role": "regressor", "python": "bindings/mojolearn/_linear_cv.py",
+      "conformance_construct": {"alphas": 8, "cv": 3},
       "doc": "Lasso with the penalty chosen by cross-validation along a regularization path.",
       "signature": ["*", "eps", "n_alphas", "alphas", "fit_intercept", "precompute", "max_iter", "tol", "copy_X", "cv", "verbose", "n_jobs", "positive", "random_state", "selection", "numeric_mode", "device"],
       "words": 12,
@@ -409,6 +410,7 @@
     },
     {
       "name": "ElasticNetCV", "kind": 12, "role": "regressor", "python": "bindings/mojolearn/_linear_cv.py",
+      "conformance_construct": {"alphas": 8, "cv": 3},
       "doc": "Elastic net with the penalty chosen by cross-validation along a regularization path.",
       "signature": ["*", "l1_ratio", "eps", "n_alphas", "alphas", "fit_intercept", "precompute", "max_iter", "tol", "cv", "copy_X", "verbose", "n_jobs", "positive", "random_state", "selection", "numeric_mode", "device"],
       "words": 12,
@@ -451,6 +453,7 @@
     },
     {
       "name": "LogisticRegressionCV", "kind": 13, "role": "classifier", "python": "bindings/mojolearn/_linear_logistic_cv.py",
+      "conformance_construct": {"Cs": 4, "cv": 3},
       "doc": "Logistic regression with the regularization chosen by cross-validation.",
       "signature": ["*", "Cs", "fit_intercept", "cv", "dual", "penalty", "scoring", "solver", "tol", "max_iter", "class_weight", "n_jobs", "verbose", "refit", "intercept_scaling", "random_state", "l1_ratios", "numeric_mode", "device"],
       "words": 8,
