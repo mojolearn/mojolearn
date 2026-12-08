@@ -957,3 +957,19 @@ checks/native_tests/nn_cnn_member_check.mojo	x_cnn/sabotage/nncnn_block_identity
 # Caught by test_output_digest_differs. C smoke: none (function_conformance_custom_evidence.json holds refusals only);
 # the ad hoc custom-model evidence (tools/ops/custom_model_evidence.py) would read MATCH for a differing peer model
 checks/native_tests/model_verify_compare.mojo	autograd/sabotage/custom_evidence_compare_digest.patch
+
+# ---- core-admission (lane core-admission, 2026-12-07): array admission, digest object rule and feature names in core
+# (docs/plans/NOT_IN_CORE_2026-12-07.md rows 1-3, 10, 32)
+# faults-core-admission-datetime-seconds: core/admission_array.mojo:360 admission_datetime_ns scales seconds as
+# milliseconds (both columns: host admission); every datetime64[s] X / DATETIMES value. Caught by test_datetime_units
+checks/native_tests/admission_check.mojo	core/sabotage/core_admission_datetime_seconds.patch
+# faults-core-admission-bool-cast: core/admission_array.mojo:419 _f64_bits converts a true element to 2.0 (both columns:
+# host admission); every bool array converted to float64. Caught by test_bool_to_float
+checks/native_tests/admission_check.mojo	core/sabotage/core_admission_bool_cast.patch
+# faults-core-admission-digest-private: core/runtime_digest_value.mojo:219 _parse_record keeps the "_" fields of a record
+# (both columns: host text); digest(value) of an object. Caught by test_digest_record
+checks/native_tests/admission_check.mojo	core/sabotage/core_admission_digest_private.patch
+# faults-core-admission-names-reorder: core/admission_feature_names.mojo:149 feature_names_reorder ignores the permutation
+# of a column-major X (both columns: host admission); a named R table in another column order. Caught by
+# test_names_reorder
+checks/native_tests/admission_check.mojo	core/sabotage/core_admission_names_reorder.patch
