@@ -97,19 +97,19 @@ centers <- function(model, ...) UseMethod("centers")
   X
 }
 
-# X of rank 3 (rows x steps x features: R's array, column-major) as the core's X3 form (capi/mojolearn_core.h
-# MOJOLEARN_X_STEPS: n rows of steps * features columns, column index step * features + feature) and its step count:
-# R's array with its last two axes swapped (one aperm, the only copy, paid by a rank-3 call only) IS that matrix
-# column-major, which the glue passes with MOJOLEARN_LAYOUT_COLUMN_MAJOR for the core's one cast. A matrix: as it is,
-# steps 0.
+# X of rank 3 (rows x steps x features: R's array, column-major) and its step count (capi/mojolearn_core.h
+# MOJOLEARN_X_STEPS): the array itself, which the glue (src/mojolearn_glue.c `ml_x`) passes as one strided descriptor
+# of rank 3 for the core's one conversion (lane adapters-cost: no aperm copy). A matrix: as it is, steps 0. The
+# callers keep a rank-3 X's dimnames off the column names (they name steps, not features).
 .ml_x3 <- function(X) {
   if (is.null(X) || isS4(X) || length(dim(X)) != 3L) return(list(X = X, steps = 0))
   d <- dim(X)
   if (!is.numeric(X) && !is.logical(X)) stop("X of rank 3 must be numeric", call. = FALSE)
-  flat <- aperm(X, c(1L, 3L, 2L))
-  dim(flat) <- c(d[[1L]], d[[2L]] * d[[3L]])
-  storage.mode(flat) <- "double"
-  list(X = flat, steps = d[[2L]])
+  # lane adapters-cost: the array AS R HOLDS IT (the glue's ml_x describes it to the core, which converts it once; the
+  # aperm copy into the X3 columns is gone). An integer or logical array becomes doubles (R's NA stays NaN), as `.check_x`
+  # does for a matrix; a double array is not copied.
+  storage.mode(X) <- "double"
+  list(X = X, steps = d[[2L]])
 }
 
 # "" for a data frame column the core can read (double, integer, logical), else what the column is, in words.
@@ -1004,7 +1004,12 @@ is_live <- function(model) {
   shape <- .ml_estimators[[model$estimator]]$methods[[method]]$shape
   d_shaped <- !is.null(shape) && grepl(",d]", shape, fixed = TRUE)
   # (a sparse X keeps its dimnames too: Matrix's dimnames(); none without X)
-  if (d_shaped && isTRUE(ncol(out) == ncol(X))) dimnames(out) <- dimnames(X) else rownames(out) <- rownames(X)
+  # (a rank-3 X's dimnames name its steps: only its row names carry over)
+  if (d_shaped && length(dim(X)) == 2L && isTRUE(ncol(out) == ncol(X))) {
+    dimnames(out) <- dimnames(X)
+  } else {
+    rownames(out) <- rownames(X)
+  }
   out
 }
 
@@ -1062,7 +1067,7 @@ is_live <- function(model) {
   if (!is.null(sample_weight)) sample_weight <- .check_vector(sample_weight, "sample_weight")
   # X's column names go to the core (reserved keyword "feature_names_by_name", through mojolearn_member_call_named) for a fit
   # without a training-rows output; a fit_predict / fit_transform is taken by position
-  names_in <- if (is.null(X) || isS4(X) || m[[2L]] != 0L) NULL else .ml_feature_names(X)
+  names_in <- if (is.null(X) || isS4(X) || m[[2L]] != 0L || length(dim(X)) != 2L) NULL else .ml_feature_names(X)
   keywords <- .ml_keywords(model, method, ..., .classes = .classes, .names = names_in)
   live <- !is.null(model$state) && isTRUE(.Call(C_ml_is_live, model$state))
   state <- if ((.partial || isTRUE(model$in_place)) && live) {
@@ -1207,7 +1212,7 @@ is_live <- function(model) {
   # ABI 14 (row 32; lane adapters2): a model fitted on named columns hands X's names to the core (reserved keyword
   # "feature_names_by_name", R's convention: adapters3, wire6 W6-1), which matches the columns by name in R's rule and
   # words; a method whose X is not in the fit's feature space (R/frames.R `.ml_positional_methods`) is taken by position
-  if (!is.null(model$feature_names) && !is.null(X) && !isS4(X) && !is.null(colnames(X)) &&
+  if (!is.null(model$feature_names) && !is.null(X) && !isS4(X) && length(dim(X)) == 2L && !is.null(colnames(X)) &&
       !(method %in% .ml_positional_methods)) {
     keywords <- c(keywords, list(feature_names_by_name = colnames(X)))
   }
