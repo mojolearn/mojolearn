@@ -375,6 +375,17 @@ def keyword_args(m, fit_params):
         body.append("        if %s:" % arg)
         body.append("            fit_keys.append(String(%s))" % json.dumps(q["name"]))
         body.append("            fit_values.append(%s)" % line)
+    if m.get("fit_keywords_of") and m["op"] == "FIT":
+        # lane forms-b round 2 (wiring-core's "fit_keywords_of": RFE.fit(**fit_params)): the nested estimator's fit
+        # keywords by name, sent beside the fit's own; the core reads them by that estimator's fit view
+        args += ["fit_params_keys: Optional[List[String]] = None",
+                 "fit_params_values: Optional[List[SchemaValue]] = None"]
+        body += ["        if fit_params_keys and fit_params_values:",
+                 "            ref fk_ = fit_params_keys.value()",
+                 "            ref fv_ = fit_params_values.value()",
+                 "            for k_ in range(min(len(fk_), len(fv_))):  # driver-loop: over the forwarded keywords",
+                 "                fit_keys.append(fk_[k_].copy())",
+                 "                fit_values.append(fv_[k_].copy())"]
     for i in m["inputs"]:
         if i["name"] not in plan.KEYWORD_INPUTS:
             continue
@@ -535,6 +546,20 @@ def method_text(m, fit_params):
     return out
 
 
+def mojo_forms_doc(m):
+    """Lane forms-b round 2 (wiring-core's method keys): what the method also takes, in Mojo's words ("" for none)."""
+    extra = ""
+    if m.get("x_rank4"):
+        # "x_rank4" (MOJOLEARN_INPUT_X4): X is the C form already: n rows of c * h * w values in C order
+        extra += " Images (n, c, h, w) go as x of rows n and cols c * h * w, C order."
+    if m.get("fit_keywords_of"):
+        extra += (" fit_params_keys / fit_params_values: the fit keywords of the estimator given as %s."
+                  % m["fit_keywords_of"])
+    if isinstance(m.get("exog_rows"), dict):
+        extra += " exog: the (series * steps) x exog_cols rows, row-major, series-major."
+    return extra
+
+
 def _method_variant(m, weighted, labels, fit_params):
     args, y_view, w_view, classes = data_args(m, weighted, labels)
     kw_pos, kw_args, kw_body = keyword_args(m, fit_params) if fit_params is not None else ([], [], [])
@@ -552,10 +577,10 @@ def _method_variant(m, weighted, labels, fit_params):
         # adapters4 (genfix4 G4-4): the model's own dtype (F32, F64 or F16 by OUTPUTS): read as float64, which holds
         # each exactly (Mojo's API lists have one element type: never a fixed float32)
         elem, elem_dtype, zero = ELEMENTS["F64"]
-    doc ='        """`%s`: %s -> %s."""' % (m["name"], ", ".join(
+    doc ='        """`%s`: %s -> %s.%s"""' % (m["name"], ", ".join(
         i["name"] for i in m["inputs"] if weighted or i["name"] != "sample_weight"),
                                              "self" if form == "self" else (m["output_dtype"] + (
-                                                 m["output_shape"] or "")))
+                                                 m["output_shape"] or "")), mojo_forms_doc(m))
     if m["op"] == "FIT" and m["fit_output"] is None:
         if labels == TEXT:
             # text labels: packed once and encoded by the core; classes_ read once after the fit (Member.fit_text)
@@ -1356,12 +1381,17 @@ def function_forms_lines(f):
         upper = o["name"].upper()
         if cf["split_by"]:
             lines += ["#: %s's %s is Python's list of arrays: FunctionOutputs.split(%s, FN_%s_%s_SPLIT_BY, "
-                      "FN_%s_%s_SPLIT_MINUS)." % (f["path"], o["name"], json.dumps(o["name"]), base, upper, base, upper),
+                      "FN_%s_%s_SPLIT_MINUS, FN_%s_%s_SPLIT_ENDS)." % (
+                          f["path"], o["name"], json.dumps(o["name"]), base, upper, base, upper, base, upper),
                       "comptime FN_%s_%s_SPLIT_BY = %s" % (base, upper, json.dumps(cf["split_by"])),
-                      "comptime FN_%s_%s_SPLIT_MINUS = %d" % (base, upper, int(o.get("split_minus") or 0))]
+                      "comptime FN_%s_%s_SPLIT_MINUS = %d" % (base, upper, int(o.get("split_minus") or 0)),
+                      # (round 2, wiring-core's "split_ends": 0 lengths, 1 each item's end, 2 CSR offsets)
+                      "comptime FN_%s_%s_SPLIT_ENDS = %d" % (base, upper,
+                                                             {True: 1, "offsets": 2}.get(o.get("split_ends"), 0))]
         elif cf["item_types"] and set(cf["item_types"]) == {"int"}:
             lines.append("#: %s's %s is Python's %s of ints: FunctionOutputs.ints(%s)." % (
                 f["path"], o["name"], cf["container"], json.dumps(o["name"])))
+    lines += function_state_lines(f, base)
     wholes = {}
     for a in f.get("arrays") or []:
         if a.get("part_of"):
@@ -1369,6 +1399,30 @@ def function_forms_lines(f):
     for whole, parts in wholes.items():
         lines.append("#: %s's %s may be given as its record's parts, each an array by its name: %s." % (
             f["path"], whole, ", ".join(parts)))
+    return lines
+
+
+def function_state_lines(f, base):
+    """Lane forms-b round 2 (wiring-core's function output keys) in Mojo's words: a scalar flag (plan "bool_outputs")
+    read with FunctionOutputs.flag; an output of NEW state handles with its families output ("state_family") taken item
+    by item (FunctionOutputs.take_state, FN_<PATH>_<OUTPUT>_STATE_FAMILY); a scalar state handle ("handle_family")
+    taken with its family (FunctionOutputs.take_handle, FN_<PATH>_<OUTPUT>_HANDLE_FAMILY) unless it is the handle of the
+    estimator given as FN_<PATH>_<OUTPUT>_GIVEN_PARAM (FunctionOutputs.handle compares)."""
+    lines = []
+    for name in f.get("bool_outputs") or []:
+        lines.append("#: %s's %s is Python's bool: FunctionOutputs.flag(%s)." % (f["path"], name, json.dumps(name)))
+    for o in f.get("outputs") or []:
+        upper = o["name"].upper()
+        if o.get("state_family"):
+            lines += ["#: %s's %s holds new states (Python's fitted estimators): FunctionOutputs.take_state(%s, "
+                      "FN_%s_%s_STATE_FAMILY, item)." % (f["path"], o["name"], json.dumps(o["name"]), base, upper),
+                      "comptime FN_%s_%s_STATE_FAMILY = %s" % (base, upper, json.dumps(o["state_family"]))]
+        if "handle_family" in o:
+            lines += ["#: %s's %s is a state handle: FunctionOutputs.take_handle(%s, FN_%s_%s_HANDLE_FAMILY), unless "
+                      "FunctionOutputs.handle(%s) is the estimator you gave as FN_%s_%s_GIVEN_PARAM." % (
+                          f["path"], o["name"], json.dumps(o["name"]), base, upper, json.dumps(o["name"]), base, upper),
+                      "comptime FN_%s_%s_HANDLE_FAMILY = %d" % (base, upper, int(o["handle_family"])),
+                      "comptime FN_%s_%s_GIVEN_PARAM = %s" % (base, upper, json.dumps(o.get("given_param") or ""))]
     return lines
 
 

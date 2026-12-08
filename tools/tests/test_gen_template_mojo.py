@@ -214,6 +214,41 @@ def test_function_split_and_parts_lines():
     assert "prep.bin_edges's molecules may be given as its record's parts, each an array by its name: atom_ptr." in text
 
 
+def test_round2_function_output_keys():
+    # lane forms-b round 2: bool_outputs, state_family, handle_family + given_param, split_ends (true / "offsets")
+    f = {"name": "cross_validate", "module": "model_selection", "path": "model_selection.cross_validate", "doc": "CV.",
+         "c_pending": None, "arrays": [], "params": [{"name": "cv", "value": "int|estimator|None"}],
+         "outputs": [{"name": "packed", "kind": "scalar", "text": "bool"},
+                     {"name": "estimator", "kind": "array", "state_family": "estimator_family"},
+                     {"name": "estimator_family", "kind": "array"},
+                     {"name": "splitter", "kind": "scalar", "handle_of": "SPLIT", "handle_family": 37,
+                      "given_param": "cv"},
+                     {"name": "train", "kind": "array", "split_by": "train_ends", "split_ends": True},
+                     {"name": "train_ends", "kind": "array"},
+                     {"name": "members", "kind": "array", "split_by": "offsets", "split_ends": "offsets"},
+                     {"name": "offsets", "kind": "array"}]}
+    text = render(manifest(functions=[f]))[mojo_template.FUNCTIONS_OUT]
+    assert 'FunctionOutputs.flag("packed")' in text
+    assert 'comptime FN_MODEL_SELECTION_CROSS_VALIDATE_ESTIMATOR_STATE_FAMILY = "estimator_family"' in text
+    assert "comptime FN_MODEL_SELECTION_CROSS_VALIDATE_SPLITTER_HANDLE_FAMILY = 37" in text
+    assert 'comptime FN_MODEL_SELECTION_CROSS_VALIDATE_SPLITTER_GIVEN_PARAM = "cv"' in text
+    assert "comptime FN_MODEL_SELECTION_CROSS_VALIDATE_TRAIN_SPLIT_ENDS = 1" in text
+    assert "comptime FN_MODEL_SELECTION_CROSS_VALIDATE_MEMBERS_SPLIT_ENDS = 2" in text
+
+
+def test_round2_method_keys():
+    # lane forms-b round 2: fit_keywords_of (forwarded fit keywords), x_rank4 / exog_rows (doc)
+    fitk = method(fit_keywords_of="estimator")
+    pred = method("predict", "PREDICT", "rows", x_rank4=True)
+    text = render(manifest([estimator(methods=[fitk, pred])]))[OUT]
+    assert "fit_params_keys: Optional[List[String]] = None" in text
+    assert "fit_params_values: Optional[List[SchemaValue]] = None" in text
+    assert "                fit_keys.append(fk_[k_].copy())" in text
+    assert "Images (n, c, h, w) go as x of rows n and cols c * h * w, C order." in text
+    assert "exog: the (series * steps) x exog_cols rows" in mojo_template.mojo_forms_doc(
+        {"exog_rows": {"series_from": "y"}})
+
+
 def test_function_cases_texts_text_arrays_and_a_left_rank():
     f = {"name": "f", "module": "m", "path": "m.f", "doc": "F.", "c_pending": None,
          "arrays": [{"name": "a", "rank": 1, "dtypes": ["TEXT"]}], "outputs": [], "params": []}
