@@ -1,0 +1,12 @@
+diff --git a/chem/host_entry.mojo b/chem/host_entry.mojo
+--- a/chem/host_entry.mojo
++++ b/chem/host_entry.mojo
+@@ -217,7 +217,7 @@
+     if l.m < 1:
+         raise Error("ValueError: " + who + ": no molecules were given")
+     var words = List[Int32](length=max(l.graph_words(), 1), fill=Int32(0))
+-    var starts: List[Int] = [l.atom_ptr(), l.z(), l.chg(), l.arom(), l.hs(), l.iso(), l.bond_ptr(), l.bb(), l.be(),
++    var starts: List[Int] = [l.atom_ptr(), l.z(), l.chg(), l.arom(), l.iso(), l.hs(), l.bond_ptr(), l.bb(), l.be(),  # SABOTAGE coverage-c-graph-hs-isotope-swapped (lane coverage, 2026-12-08): a graph record's num_hs and isotope copied into each other's fields (every column)
+                              l.bt()]
+     for k in range(CHEM_FN_GRAPH_FIELDS):  # driver-loop: over the record's fixed fields (one copy each)
+         var count = l.m + 1 if (k == 0 or k == 6) else (l.b if k >= 7 else l.a)

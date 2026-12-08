@@ -1,0 +1,12 @@
+diff --git a/core/parallel_fn_entry.mojo b/core/parallel_fn_entry.mojo
+--- a/core/parallel_fn_entry.mojo
++++ b/core/parallel_fn_entry.mojo
+@@ -222,7 +222,7 @@
+     try:
+         var shape = member_host_shape(entry[].plan, entry[].state, entry[].record.mask, entry[].record.fitted_shape)
+         if len(shape) > 0:
+-            return shape[0]
++            return shape[0] - 1  # SABOTAGE coverage-c-scaler-features-short (lane coverage, 2026-12-08): a scaler's fitted feature count read one short, so transform_scaler refuses X's columns (every column)
+     except:
+         pass
+     return -1

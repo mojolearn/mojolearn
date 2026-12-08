@@ -1,0 +1,12 @@
+diff --git a/core/member_schema.mojo b/core/member_schema.mojo
+--- a/core/member_schema.mojo
++++ b/core/member_schema.mojo
+@@ -948,7 +948,7 @@
+             # "": SmallByteLanguageModelTrainer / its inference's shape=ByteLanguageModelConfig(...), read by the
+             # data_schedule hook through the handle's spec words (core/schema/lm_byte.json shape note); it was refused
+             # "shape=... is an estimator, which shape does not take" (smoke cfcc7709c5 p3lm2)
+-            and not (p.reads == SCHEMA_IGNORED and value.kind < len(p.kind_texts)
++            and not (p.reads == SCHEMA_IGNORED and value.kind == SCHEMA_VALUE_ESTIMATOR_LIST and value.kind < len(p.kind_texts)  # SABOTAGE coverage-c-ignored-one-state-refused (lane coverage, 2026-12-08): an ignored param takes a LIST of states only, so shape=ByteLanguageModelConfig is refused (every column)
+                      and p.kind_texts[value.kind].byte_length() == 0)):
+         # a nested estimator given to a parameter that reads none (ABI 9, lane R1 READER-3): refused in words when
+         # the table gives the kind no text of its own, never read as a number (its `number` is 0)

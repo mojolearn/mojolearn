@@ -246,6 +246,9 @@ def verify_lane_lines(v, name):
         if mk.get("fit"):
             # p1b V1 (lane wire-gen): the make is fitted on the lane's fixture before it is passed on
             lines.append("    %s.fit = True" % var)
+            # lane coverage (2026-12-08): fitted on its own case arrays instead of the fixture (core `_makes`)
+            for a in mk.get("fit_arrays") or []:
+                lines.append(array_line(var, "fit_arrays", a, w))
         lines.append("    lane.makes.append(%s^)" % var)
     if v["estimator"] != name:
         lines.append("    lane.estimator = String(%s)" % mojo_string(v["estimator"]))

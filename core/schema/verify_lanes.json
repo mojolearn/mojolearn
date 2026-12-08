@@ -1133,6 +1133,16 @@
     {"lane": "seed.mlp_unseeded_again",
      "same_as": "seed.mlp_unseeded",
      "note": "lane coverage round 4: seed.mlp_unseeded's fit once more in the same process: the same digest (same_as) is what 'an unseeded fit gives the same digest twice' means.",
-     "estimator": "MLPClassifier", "construct": {"random_state": null, "hidden_layer_sizes": [4], "max_iter": 5}}
+     "estimator": "MLPClassifier", "construct": {"random_state": null, "hidden_layer_sizes": [4], "max_iter": 5}},
+
+    {"lane": "Embedding.forward",
+     "note": "lane coverage (2026-12-08, rt-cnn cause 4): Embedding's own lane (core/schema/nn_graph_layers.json conformance_verify) digests backward's dW, which does not read the table; this lane gathers ids [0, 2, 2, 3, 1] from the same 4 x 3 table made by name (sequence/nn_graph_layer_member.mojo nn_embedding_new: the matrix_words table read as packed float32, member_words_take_f32), so the digest is the table's rows. Reference OWED until the CPU column's record. Fault arm: sequence/sabotage/c_embedding_table_word_early.patch (the packed table read from one word early).",
+     "estimator": "Embedding", "construct": {"num_embeddings": 4, "embedding_dim": 3, "weight": [[0.5, -1.0, 0.25], [1.5, 0.0, -0.5], [-0.75, 2.0, 1.0], [0.125, -0.25, 0.75]]}, "fit": false,
+     "calls": [{"method": "forward", "arrays": [{"name": "ids", "dtype": "I64", "shape": [5], "values": [0, 2, 2, 3, 1]}], "digest": true}]},
+
+    {"lane": "ParallelQueries.radius_self",
+     "note": "lane coverage (2026-12-08; parity-large-a G02): ParallelQueries' lane (core/schema/parallel.json conformance_verify: NearestNeighbors(n_neighbors=2) fitted on the shared fixture, devices (0,)) with rows_per_shard 5 and query(X=None, method='radius_neighbors', radius=1.0): the fitted rows queried as an explicit X, no row leaving itself out (core/parallel_member.mojo `_query`, origin/main `_parallel_queries` `source = index`), over three row blocks joined into one CSR answer (`_radius_query`). The query call gives no X array (the C call's X absent). No input word to tamper with (a tamper run reports REFUSED). Reference OWED until the CPU column's record. Fault arm: core/sabotage/c_parallel_radius_self_short.patch.",
+     "estimator": "ParallelQueries", "make": [{"estimator": "NearestNeighbors", "construct": {"n_neighbors": 2}, "fit": true}], "refs": {"estimator": 0}, "construct": {"devices": [0], "rows_per_shard": 5}, "fit": false,
+     "calls": [{"method": "query", "keywords": {"method": "radius_neighbors", "radius": 1.0}, "digest": true}]}
   ]
 }

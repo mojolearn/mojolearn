@@ -1,0 +1,12 @@
+diff --git a/transformer/causal_member.mojo b/transformer/causal_member.mojo
+--- a/transformer/causal_member.mojo
++++ b/transformer/causal_member.mojo
+@@ -1627,7 +1627,7 @@
+         var wrote = 0
+         var out = causal_core_generate(m[], ids^, b, l, maximum, o, wrote)
+         var shape: List[Int] = [b, l + wrote]
+-        v.put(_words_field(String("ids"), MEMBER_I32, shape^, Int(out.unsafe_ptr()), 4 * len(out)))
++        v.put(_words_field(String("ids"), MEMBER_I32, shape^, Int(out.unsafe_ptr()) + 4, 4 * len(out) - 4))  # SABOTAGE coverage-c-generate-ids-shift (lane coverage, 2026-12-08): CausalLM.generate's ids copied from the second id on (every column)
+         # lane rt-seq: `out` named again AFTER the copy (AGENTS.md part 6: Mojo frees a local at its last named use; the
+         # argument `len(out)` was that use, so the list could be freed before `_words_field` copied it: smoke
+         # cfcc7709c5 p3lm3 "CausalLM.generate: the prompt changed", the first ids read from a freed block)

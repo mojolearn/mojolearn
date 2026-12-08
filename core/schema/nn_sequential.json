@@ -733,7 +733,7 @@
     {
       "name": "UNet",
       "constructs": "Sequential",
-      "conformance_verify": {"none": "UNet builds a Sequential that must be compiled before it can fit, a chain the core verify's one-call lane form cannot describe; smoke part p3nn2a builds one and reads its layers."},
+      "conformance_verify": {"construct": {"in_channels": 1, "out_channels": 2, "size": 8, "depth": 1, "base_channels": 2}, "fit": false, "calls": [{"method": "layers", "digest": true}], "note": "lane coverage (2026-12-08, rt-cnn cause 6): UNet(1, 2, 8, depth=1, base_channels=2) made by name (smoke part p3nn2a's light model: 22 layers), unfitted; the digest is its layers read (Sequential.layers, core/sequential_layers_result.mojo), which holds the decoder's concat whose sources autograd/sequential_describe.mojo `_v_pair` builds as exact ints. Reference OWED until the CPU column's record. Fault arm: autograd/sabotage/c_unet_concat_source.patch (the up layer's source one past: the construction is refused, 'sources must hold -1 or indices of earlier layers')."},
       "kind": 0,
       "role": "regressor",
       "python": "bindings/mojolearn/_x_sequence_unet.py",

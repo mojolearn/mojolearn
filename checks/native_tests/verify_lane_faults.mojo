@@ -121,5 +121,18 @@ def test_seed_unseeded_model_fit() raises:
     _matched(String("seed.mlp_unseeded_again"))
 
 
+def test_runtime_fixes() raises:
+    # round 4: today's runtime fixes that changed a result, each caught by its own lane (lane coverage round 4)
+    var names: List[String] = [
+        "IPWEstimator", "DRLearner", "SLearner", "TLearner", "XLearner", "NearestNeighborMatch",
+        "parallel_preprocessing.transform_scaler", "UNet", "SGD", "Adam", "AdamW", "RMSprop", "Adagrad", "Lion",
+        "Adafactor", "LAMB", "Adamax", "NAdam", "Mamba1Block", "Mamba2Block", "Mamba3Block", "TransformerBlock",
+        "SmallByteLanguageModelTrainer", "LanguageModelInference", "Embedding.forward",
+        # parity-large-a's restored behaviours with a lane (G02, G05)
+        "ParallelQueries.radius_self", "chem.morgan_fingerprint"]
+    for i in range(len(names)):  # small-loop(the lanes, one run each)
+        _matched(names[i])
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()
