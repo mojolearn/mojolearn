@@ -959,12 +959,14 @@ def conformance_text(conformance, manifest):
            "import Mojolearn", "", "namespace Mojolearn.Tests", "",
            "/-- A case's fixture: rows x cols of X (row-major), y, and y as class codes. -/",
            "structure Fixture where",
-           "  rows : Nat", "  cols : Nat", "  x : Array Float", "  y : Array Float", "  yCodes : Array Int64", "",
+           "  rows : Nat", "  cols : Nat", "  x : Array Float", "  y : Array Float", "  yCodes : Array Int64",
+           "  deriving Inhabited", "",
            "/-- One estimator's case (capi/tests/conformance.json). -/",
            "structure Case where",
            "  estimator : String", "  fixture : String", "  construct : Kwargs", "  fitKeywords : Kwargs",
            "  refusal : Option (String × Value × String × String)", "  unknownKeyword : String", "  labels : Bool",
-           "  digest : Bool", "  fitForm : String", "  beforeFit : Bool", "  gpuOnly : Bool", "",
+           "  digest : Bool", "  fitForm : String", "  beforeFit : Bool", "  gpuOnly : Bool", "  deriving Inhabited",
+           "",
            "def conformanceSchemaHash : UInt64 := %d" % (int(conformance.get("schema_hash", 0)) % 2 ** 64), ""]
     fx_lines = []
     for k, fx in fixtures.items():
