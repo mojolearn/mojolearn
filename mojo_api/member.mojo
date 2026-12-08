@@ -82,7 +82,7 @@ from core.member_host_door import (
 from core.member_host_params import member_host_param_value, member_host_set_params
 from core.member_host_params import member_host_apply_pending, member_host_pending_drop
 from core.member_host_params import (
-    member_host_state_register, member_host_state_unregister, member_host_estimator_value,
+    member_host_state_register, member_host_state_unregister, member_host_estimator_value, member_host_state_refresh,
 )
 from core.member_meta_archive import meta_state_bytes, meta_state_load
 from core.archive_member_common import ARCHIVE_DEVICE_DEFAULT
@@ -681,6 +681,13 @@ struct Member(Movable):
             self.registered = member_host_state_register(self.plan, self.state, self.record)
         return member_host_estimator_value(self.registered)
 
+    def _refresh_registration(mut self) raises:
+        """audit-core CA-3b: a registered state's table entry re-pointed at this value's current plan, state word and
+        record after set_params (which makes the state again) and the fit paths' pending apply; one Int compare when
+        never registered."""
+        if self.registered != 0:
+            member_host_state_refresh(self.registered, self.plan, self.state, self.record)
+
     def family(self) -> Int:
         return self.plan.family
 
@@ -731,6 +738,7 @@ struct Member(Movable):
         # ABI 14 (lane wire5-gen; core-params W5, row 16): a set_params waiting for the next fit takes the state's place
         # first (one compare when none waits); the call then runs on the state it leaves
         member_host_apply_pending(self.plan, self.state, self.record, False)
+        self._refresh_registration()
         call.state = self.state
         self._route_y(call, MEMBER_OP_FIT)  # (adapters3, row 4: y as given, routed by the core)
         # kept on both paths: a fit that raises after the member's own FIT has refitted it (lane AUDIT-STATE)
@@ -847,6 +855,7 @@ struct Member(Movable):
         if operation == MEMBER_OP_PARTIAL_FIT:
             # ABI 14 (core-params W5): a waiting set_params is refused before a partial_fit, in the core's words
             member_host_apply_pending(self.plan, self.state, self.record, True)
+            self._refresh_registration()
             call.state = self.state
             self._route_y(call, MEMBER_OP_PARTIAL_FIT)  # (adapters3, row 4)
             var kept = MemberFitKept()  # kept on both paths, as `_fit` (lane AUDIT-STATE)
@@ -1099,6 +1108,7 @@ struct Member(Movable):
         the state's own, the state is made again from them, a fitted state keeps its fit (carried) or is refused in
         words and left as it was; this Member keeps owning the (new) state."""
         member_host_set_params(self.plan, self.state, self.record, keys, values)  # (the fit carried, labels included)
+        self._refresh_registration()
 
     @staticmethod
     def model_format(estimator: String) raises -> String:
@@ -1380,6 +1390,7 @@ struct Member(Movable):
         # (adapters3, the pending set_params hook, as `_fit`: a replacement waiting for the next fit takes the state's
         # place first; one compare when none waits)
         member_host_apply_pending(self.plan, self.state, self.record, False)
+        self._refresh_registration()
         call.state = self.state
         self._route_y(call, MEMBER_OP_FIT)
         var kept = MemberFitKept()
@@ -1407,6 +1418,7 @@ struct Member(Movable):
         # (adapters3, the pending set_params hook, as `update`: a waiting set_params is refused before a partial_fit,
         # in the core's words; one compare when none waits)
         member_host_apply_pending(self.plan, self.state, self.record, True)
+        self._refresh_registration()
         call.state = self.state
         self._route_y(call, MEMBER_OP_PARTIAL_FIT)
         var kept = MemberFitKept()
