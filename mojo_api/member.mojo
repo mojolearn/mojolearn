@@ -1952,6 +1952,12 @@ struct Member(Movable):
         # place first; one compare when none waits)
         self._take_pending(False)
         call.state = self.state
+        # lane old-python-core r3 MY: y's rank and the column-vector y, as `_fit` (the C RESULT fit's same steps)
+        var y_matrix = member_present_take_y_matrix(call.y)
+        var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
+        var y_column = member_state_y_column(self.record, self.plan, y_matrix, call, MEMBER_OP_FIT)
+        if y_column:
+            y_matrix = False
         self._route_y(call, MEMBER_OP_FIT)
         var tables = List[UInt64]()
         table_x_in(call, self.plan.family, tables)  # lane forms-c
@@ -1962,7 +1968,12 @@ struct Member(Movable):
         except error:
             self.record.keep_fit(kept)
             raise error^
+        kept.y_matrix_set = True
+        kept.y_matrix = y_matrix
+        kept.y_dtype = y_word
         self.record.keep_fit(kept)
+        if y_column:
+            member_state_y_column_notice(self.record, self.plan, self.state)
         _ = len(tables)
         return NamedOutputs(call.value, fields^)
 

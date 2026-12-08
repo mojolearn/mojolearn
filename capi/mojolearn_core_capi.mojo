@@ -88,6 +88,7 @@ from core.member_digest import member_digest_hex, member_training_digest_hex
 from core.member_state_ops import (
     member_state_mint_made, member_state_fit, member_state_free, member_state_new_named, member_state_nested_of,
     member_state_publish_late, member_state_construction_notices, member_state_complex_notices,
+    member_state_y_column, member_state_y_column_notice,  # lane old-python-core r3 MY: a RESULT fit's column y
 )
 from core.member_digest import result_digest_hex
 from core.core_verify import (
@@ -220,6 +221,7 @@ from capi.capi_abi import CAPI_CALL_NOTICES, CAPI_NOTICED
 from core.member_schema_run import schema_feature_names_read, SCHEMA_FEATURE_NAMES_ATTRIBUTE
 # lane core-labels-out (rows 4-9, 24): the presented forms
 from core.member_present import MEMBER_Y_MATRIX, member_present_attribute, PRESENT_TEXTS
+from core.member_present import member_present_take_y_matrix  # lane old-python-core r3 MY
 from core.member_present_entry import member_present_output, member_present_output_into, PRESENT_CALL_RESULT
 from core.member_result import member_result_form, member_result_text_labels
 # lane core-state (rows 15, 19, 21, 28, 29, 31): the state blob, the class-checked load, clone, the one-call
@@ -1668,13 +1670,27 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                         + "other fit is mojolearn_member_fit)")
                 call.fit_output = query
                 call.dst = MemberMatrix()
+                # lane old-python-core r3 MY: y's rank and the column-vector y (ravel + DataConversionWarning), the
+                # steps `member_state_fit` takes for every other fit; one AND and one Bool test without a matrix y
+                var y_matrix = member_present_take_y_matrix(call.y)
+                var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
+                var y_column = member_state_y_column(entry[].record, entry[].plan, y_matrix, call, MEMBER_OP_FIT)
+                if y_column:
+                    y_matrix = False
                 var fitted = MemberFitKept()
                 try:
                     member_host_fit_result(plan, entry[].record, call, named.keys, named.values, fitted, kept)
                 except error:
                     entry[].record.keep_fit(fitted)
                     raise error^
+                fitted.y_matrix_set = True  # the fit's y rank and dtype, as member_state_fit keeps them
+                fitted.y_matrix = y_matrix
+                fitted.y_dtype = y_word
                 entry[].record.keep_fit(fitted)
+                if y_column:
+                    member_state_y_column_notice(entry[].record, entry[].plan, entry[].state)
+                    if notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED
+                        noticed = True
                 _feature_names_after_fit(entry, feature_names, names_mode)
         elif admit or makes_state:
             # interface version 13 (lane wire-core): an admit method (its outputs written by the member into the dst
