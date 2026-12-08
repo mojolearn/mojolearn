@@ -630,7 +630,7 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         var fit = _c_named(n_keywords, keywords, kinds, numbers, integers, texts, tuples, 0, False, List[String](),
                            "mojolearn_member_fit")
         if fit.refusal.byte_length() > 0:
-            return _arguments(fit.refusal)
+            return _named_refusal(fit)
         if not entry[].record.named() and n_keywords > 0:
             return _arguments("mojolearn_member_fit: fit keywords need a state made by mojolearn_estimator_new_named")
         # interface version 14 (lane core-admission W-ADM8): the reserved "feature_names_in" keyword (one compare per
@@ -1268,7 +1268,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         var named = _c_named(n_keywords, keywords, kinds, numbers, integers, texts, tuples, handles, True, order,
                              "mojolearn_member_call_named")
         if named.refusal.byte_length() > 0:
-            return _arguments(named.refusal)
+            return _named_refusal(named)
         # interface version 14 (lane core-admission W-ADM8): the reserved "feature_names_in" keyword taken out (one
         # compare per keyword; nothing for a call without keywords)
         var feature_names = List[String]()
@@ -2021,17 +2021,37 @@ struct _Named(Movable):
     var keys: List[String]
     var values: List[SchemaValue]
     var refusal: String
+    # lane audit-move-c (wire5-core doubt 3): the refusal is the core's own raised words, class word included (a
+    # strided value's admission, core/admission_array.mojo: Python's TypeError / ValueError), kept whole by
+    # `_named_refusal`, never prefixed again
+    var whole: Bool
 
     def __init__(out self, var keys: List[String], var values: List[SchemaValue]):
         self.keys = keys^
         self.values = values^
         self.refusal = String("")
+        self.whole = False
 
     @staticmethod
     def refused(var text: String) -> _Named:
         var out = _Named(List[String](), List[SchemaValue]())
         out.refusal = text^
         return out^
+
+    @staticmethod
+    def refused_whole(var text: String) -> _Named:
+        var out = _Named(List[String](), List[SchemaValue]())
+        out.refusal = text^
+        out.whole = True
+        return out^
+
+
+def _named_refusal(named: _Named) -> Int:
+    """The argument refusal of a caller's named values: `_arguments` (the library's prefix), or the core's raised
+    words as they are (`_Named.whole`)."""
+    if named.whole:
+        return _arguments_as_raised(named.refusal.copy())
+    return _named_refusal(named)
 
 
 def _nested_of(handle: Int64) -> SchemaNested:
@@ -2152,7 +2172,7 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
             try:
                 values.append(_strided_value(desc, kind, named[i]))
             except error:
-                return _Named.refused(what + ": " + String(error))
+                return _Named.refused_whole(String(error))  # the admission's own words (Python's class word first)
             continue
         if kind == CAPI_VALUE_TREE:
             # interface version 14 (lane core-params W3, applied by lane wire5-core): A NESTED VALUE of the caller's
@@ -2450,7 +2470,7 @@ def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers:
         var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, takes_handles,
                              List[String](), what, lends=True)  # a construction: MOJOLEARN_VALUE_LENT arrays are views
         if given.refusal.byte_length() > 0:
-            return _arguments(given.refusal)
+            return _named_refusal(given)
         # ONE TIMING: only the construct stage refuses here (an unknown name, the constructor's checks); the
         # words are packed without refusing; the fit stages are checked by mojolearn_member_fit. One copy of these
         # steps, shared with the Mojo adapter (core/member_host_door.mojo `member_host_new_named`). A META estimator
@@ -3083,7 +3103,7 @@ def mojolearn_estimator_set_params(state: Int, n: Int, keys: Int, kinds: Int, nu
     var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, List[String](),
                          "mojolearn_estimator_set_params", lends=True)  # a construction: LENT arrays are views
     if given.refusal.byte_length() > 0:
-        return _arguments(given.refusal)
+        return _named_refusal(given)
     try:
         var entry = _entry_here(state, "mojolearn_estimator_set_params")
         # decision (r): THE BODY IS THE CORE'S (core/member_host_params.mojo `member_host_set_params`, lane W2-CORE:
@@ -3144,7 +3164,7 @@ def mojolearn_estimator_new_framework(framework: Int, model: Int, mode: Int, n: 
     var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, List[String](),
                          "mojolearn_estimator_new_framework", lends=True)
     if given.refusal.byte_length() > 0:
-        return _arguments(given.refusal)
+        return _named_refusal(given)
     try:
         var made = member_host_framework_state(_c_text(framework), _c_text(model), _c_text(mode), given.keys,
                                                given.values)
@@ -3169,7 +3189,7 @@ def mojolearn_estimator_method_for(state: Int, method: Int, n: Int, keys: Int, k
     var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, List[String](),
                          "mojolearn_estimator_method_for")
     if given.refusal.byte_length() > 0:
-        return _arguments(given.refusal)
+        return _named_refusal(given)
     try:
         var entry = _entry_here(state, "mojolearn_estimator_method_for")
         if not entry[].record.named():
@@ -3337,7 +3357,7 @@ def mojolearn_estimator_grid(state: Int, grid: Int, key: Int, n: Int, kinds: Int
         var given = _c_named(n, 0, kinds, numbers, integers, texts, tuples, handles, True, order,
                              "mojolearn_estimator_grid")
         if given.refusal.byte_length() > 0:
-            return _arguments(given.refusal)
+            return _named_refusal(given)
         var entry = _entry_here(state, "mojolearn_estimator_grid")
         member_host_grid(entry[].record, grid, wanted, given.values)
         return CAPI_OK
@@ -3631,7 +3651,7 @@ def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, num
         var named = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, order,
                              "mojolearn_function_outputs")
         if named.refusal.byte_length() > 0:
-            return _arguments(named.refusal)
+            return _named_refusal(named)
         var given = _c_views(n_arrays, array_keys, 0, ranks, shapes, 0, "mojolearn_function_outputs array")
         var sizes = function_sizes(function, named.keys, named.values, given.keys, given.views)
         var r = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_ranks)
@@ -3668,7 +3688,7 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
         var named = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, order,
                              "mojolearn_function_call")
         if named.refusal.byte_length() > 0:
-            return _arguments(named.refusal)
+            return _named_refusal(named)
         var given = _c_views(n_arrays, array_keys, arrays, ranks, shapes, dtypes, "mojolearn_function_call array")
         var outs = _c_views(n_dst, 0, dsts, dst_ranks, dst_shapes, dst_dtypes, "mojolearn_function_call dst")
         var handle = function_run(function, named.keys, named.values, given.keys, given.views, outs.views, values,
