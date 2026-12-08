@@ -65,6 +65,13 @@ Julia arrays: a vector for one value per row, a matrix otherwise.
 With `using SparseArrays`, a `SparseMatrixCSC` (or its `transpose`) is read where it is by the methods that take a sparse
 `X`; every other method copies it once into a dense matrix.
 
+A table is a NamedTuple of column vectors (the Tables.jl column table: `Tables.columntable(df)` from a DataFrame).
+Number columns are read where they are. Text columns (strings, `missing` for a missing value) are laid out once for
+the call, and a `CategoricalArray` (with `using CategoricalArrays`) is read by its codes and levels. The gradient
+boosting estimators read text and categorical columns as categories where `cat_features` names them, at `fit!` and in
+`eval_set`; every other estimator takes a table of number columns only. Keep the table unchanged until the call
+returns; a fitted model keeps its own copy of the categories it learned.
+
 ## Fitted attributes
 
 ```julia

@@ -699,6 +699,19 @@ def column_doc(e, p):
     return ""
 
 
+def table_doc(e):
+    """lane forms-c (plan TABLE_FORM): the docstring's lines on THE TABLE X, read from the plans: an estimator whose
+    family reads text columns (`text_x`) says so; one whose methods take a table (`x_table`) of numbers says that; none
+    for an estimator whose methods take no table."""
+    if not any(_plan_of(m).get("x_table") for m in e["offered_methods"]):
+        return []
+    if e.get("text_x"):
+        return ["`X` may also be a table: a NamedTuple of column vectors (a Tables.jl column table, as "
+                "`Tables.columntable(df)` gives it). Number columns are read as they are; text columns (strings, "
+                "with `missing`) and CategoricalArrays are categories, read where `cat_features` names them.", ""]
+    return ["`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).", ""]
+
+
 def estimator_doc(e):
     jname = e["julia_name"]
     shown = []
@@ -710,6 +723,7 @@ def estimator_doc(e):
     if e.get("construct_input") == "data":
         lines += ["The model is made from `data` (a matrix, or a Vector for one signal) at construction: there is no "
                   "`fit!` to call.", ""]
+    lines += table_doc(e)
     if e["params"]:
         lines.append("# Keywords")
         for p in e["params"]:
@@ -946,6 +960,10 @@ def slot_keywords(e, m):
     x = next((i for i in m["inputs"] if i["name"] == "X"), None)
     if x is not None and x["dtype"] in ("given", "C64"):
         out.append("x_dtype = :%s" % x["dtype"])
+    if m.get("x_table"):
+        # lane forms-c (plan TABLE_FORM, method key x_table): X may be a table (a NamedTuple of column vectors), sent
+        # as one mojolearn_table with MOJOLEARN_X_TABLE (src/runtime.jl `_table_arg`); any other method refuses one
+        out.append("x_table = true")
     # (ABI 14, lane adapters2: a y goes as the caller holds it and the core routes it by the method's schema: the
     # "y_rows" form of a method without X is gone)
     return out

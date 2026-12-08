@@ -3,7 +3,7 @@
 # runtime.jl: THE JULIA ADAPTER'S RUNTIME over libmojolearn_core (capi/mojolearn_core.h, the interface version of the
 # manifest it was generated from, ABI 11; lanes A-JULIA, A2-JULIA, A3-JULIA, W2-GEN, 2026-12-06). Mojolearn is beta. The
 # only hand-written Julia of the package besides src/Mojolearn.jl and the optional
-# SparseArrays extension (ext/MojolearnSparseArraysExt.jl). Nothing here names an
+# SparseArrays and CategoricalArrays extensions (ext/MojolearnSparseArraysExt.jl, ext/MojolearnCategoricalArraysExt.jl). Nothing here names an
 # estimator, a parameter, a default, a choice or an attribute's storage: estimators are made BY NAME from named
 # values (mojolearn_estimator_new_with_handles: the core's defaults, checks, refusal texts and stages), fitted and
 # called by the operation words the core gives for each method (read once when the package loads), and their
@@ -116,8 +116,29 @@ const _SIZE_FIT_OUTPUT = Int64(281474976710656)     # ABI 10: a fit output's ask
 const _SPARSE_CSR = Int64(1)
 const _SPARSE_CSC = Int64(2)
 const _SPARSE_ONE_BASED = Int64(1)
+# ABI 15 (MOJOLEARN_SPARSE_COUNTED): the descriptor carries its arrays' element counts in three words after the twelve
+# (`_Sparse`'s last three fields); the core refuses a short array in words before reading it
+const _SPARSE_COUNTED = Int64(8)
 const _VENDORS = (:cpu, :metal, :cuda, :hip)
-const _NOTICE_CATEGORIES = (:UserWarning, :RuntimeWarning, :UndefinedMetricWarning)
+# the Python warning class of each MOJOLEARN_NOTICE_CATEGORY_* word (capi/mojolearn_estimators.h, 1 .. 7)
+const _NOTICE_CATEGORIES = (:UserWarning, :RuntimeWarning, :UndefinedMetricWarning, :DataConversionWarning,
+                            :DeprecationWarning, :ComplexWarning, :NumericProfileSpeedWarning)
+# ABI 15 (lane forms-c; capi/mojolearn_core.h "A TABLE X"): the table X's words (`_table_arg`)
+const _X_TABLE = Int64(8192)                # x_dtype: x is a mojolearn_table (6 words) of mojolearn_column pieces
+const _TABLE_WORDS = 6
+const _COLUMN_WORDS = 12
+const _COLUMN_NUMBERS = Int64(1)            # data: a rank-1 mojolearn_strided
+const _COLUMN_CELLS = Int64(2)              # data: uint8 tags; aux: int64 words; text + offsets: the text cells
+const _COLUMN_CODES = Int64(5)              # data: a mojolearn_strided of codes; aux: `count` category pieces
+const _COLUMN_ONE_BASED = Int64(1)          # a CODES piece's flags: code c is category c - 1, 0 missing
+const _CELL_NONE = UInt8(0)                 # `nothing`: the missing category, not a number
+const _CELL_INTEGER = UInt8(1)              # an integer or Bool: its Int64 value in the word
+const _CELL_REAL = UInt8(2)                 # a float: its Float64 bits in the word
+const _CELL_TEXT = UInt8(3)                 # text: its UTF-8 bytes (as the String holds them)
+const _CELL_NA = UInt8(4)                   # `missing`: the missing category, NaN as a number
+const _CELL_WIDE = UInt8(5)                 # an unsigned integer at or above 2^63: its Float64 bits in the word
+const _CELL_OVERFLOW = UInt8(6)             # an integer outside the 64-bit range (refused in words)
+const _CELL_OTHER = UInt8(8)                # any other value (refused in words)
 
 # ---- the C entries: one typed Ref each, filled ONCE by `_load_library` (Libdl.dlsym); every call goes through its
 # pointer (`ccall(_fp_x[], ...)`), never a lookup by name.
@@ -1387,7 +1408,7 @@ end
 _weights_arg(w) = _array_arg(w, "sample_weight"; accept = (_DTYPE_F32, _DTYPE_F64), ranks = (1,))
 
 # A SPARSE X (ABI 10, decision (g); capi/mojolearn_core.h `mojolearn_sparse`): one borrowed descriptor of twelve 8-byte
-# words, passed where the dense pointer goes with x_dtype MOJOLEARN_LAYOUT_SPARSE. Julia's standard sparse matrix is
+# words (fifteen with MOJOLEARN_SPARSE_COUNTED, ABI 15: the extension always sets it and the three counts), passed where the dense pointer goes with x_dtype MOJOLEARN_LAYOUT_SPARSE. Julia's standard sparse matrix is
 # SparseArrays' (an optional integration: ext/MojolearnSparseArraysExt.jl adds `_sparse_descriptor` for a
 # SparseMatrixCSC, CSC, and for its transpose, CSR; indices from 1: MOJOLEARN_SPARSE_ONE_BASED). Its arrays are passed
 # by pointer, never copied, and kept alive through the call by `keep`.
@@ -1404,6 +1425,11 @@ struct _Sparse
     pointer_dtype::Int64
     flags::Int64
     reserved::Int64
+    # ABI 15 (MOJOLEARN_SPARSE_COUNTED in flags): the element counts of `pointers`, `indices` and `data`, which the
+    # extension knows from its vectors; the core checks them against the shape and nnz (words 13 .. 15)
+    pointer_count::Int64
+    index_count::Int64
+    data_count::Int64
 end
 struct _SparseHold
     ref::Base.RefValue{_Sparse}
@@ -1416,6 +1442,147 @@ _sparse_descriptor(X) = nothing
 # takes dense X only (its last word the largest element count made dense; 0: the core's 5e7)
 const _SPARSE_DENSIFY = Int64(4)
 
+# ---- THE TABLE X (lane forms-c, ABI 15; capi/mojolearn_core.h "A TABLE X", plan TABLE_FORM "julia")
+#
+# An X whose columns are not all of one number type: a NamedTuple of column vectors (Tables.jl's column table shape;
+# `Tables.columntable(df)` gives one from a DataFrame; no dependency is added). It travels as ONE borrowed
+# mojolearn_table (6 words) of mojolearn_column pieces (12 words each), passed where x goes with MOJOLEARN_X_TABLE:
+#   - a column of numbers (any eltype with a dtype word, Bool, DateTime): one NUMBERS piece, its rank-1 strided
+#     descriptor (`_describe`: by pointer, never copied; the core converts once);
+#   - a CategoricalArray (the CategoricalArrays extension's `_codes_of`): one CODES piece, its refs by their strided
+#     descriptor (unsigned, from 1, 0 missing: MOJOLEARN_COLUMN_ONE_BASED; no code is shifted here) and its levels as
+#     one category piece (NUMBERS for number levels, else CELLS);
+#   - any other column (strings with `missing`, a Vector{Any}, numbers with `missing`): one CELLS piece, its cells laid
+#     out ONCE (`_cells_piece!`): a tag per row, an Int64 word per row, the texts' UTF-8 bytes back to back and rows + 1
+#     offsets. `missing` is MOJOLEARN_CELL_NA (the missing category; NaN as a number), `nothing` CELL_NONE.
+# Nothing is encoded, sorted, hashed or parsed here: the core keys the categories (GradientBoosting's cat_features) and
+# refuses in words what it cannot read. LIFETIME: the table words, the piece blocks, the laid-out cells, the descriptors
+# and the caller's columns are held by the `_TableHold` (`keep`), which the call's GC.@preserve keeps alive until the C
+# call returns; the core copies what a fitted model keeps (the category map). Cost: a numeric matrix X never reaches
+# this code (one `isa NamedTuple` test in `_x_arg`); a table pays one descriptor per number column and one pass over the
+# cells of each text column (serial by nature: Julia objects are read one at a time).
+struct _TableHold
+    words::Vector{Int64}    # the mojolearn_table: rows, cols, n_pieces, pieces, flags, reserved
+    keep::Vector{Any}       # the piece blocks, the laid-out cells, the descriptors and the caller's columns
+end
+_data_ptr(h::_TableHold) = Ptr{Cvoid}(pointer(h.words))
+
+# A CategoricalArray's (refs, levels), or nothing: ext/MojolearnCategoricalArraysExt.jl adds the method (a weak
+# dependency); without it no column is categorical here (its CategoricalValues are cells of another kind, refused in
+# words by the core)
+_codes_of(col) = nothing
+
+_word(p::Ptr) = reinterpret(Int64, UInt64(UInt(p)))
+
+# One mojolearn_column (12 words, the header's field order) appended to `block`
+function _piece!(block::Vector{Int64}, kind::Int64, feature::Int64, rows::Int64, flags::Int64, data::Ptr, aux::Ptr,
+                 text::Ptr, offsets::Ptr, count::Int64)
+    push!(block, kind, feature, rows, flags, _word(data), _word(aux), _word(text), _word(offsets), 0, 0, count, 0)
+    return block
+end
+
+# One NUMBERS piece: the column's rank-1 strided descriptor (`_describe`, by pointer)
+function _numbers_piece!(block::Vector{Int64}, keep::Vector{Any}, col::AbstractVector, feature::Int64)
+    d = _describe(col, "X column $(feature + 1)")
+    push!(keep, d)
+    return _piece!(block, _COLUMN_NUMBERS, feature, Int64(length(col)), Int64(0), _data_ptr(d), C_NULL, C_NULL, C_NULL,
+                   Int64(0))
+end
+
+# One CELLS piece: each cell's exact kind as its tag, its value word (an integer's value, a float's Float64 bits) and
+# its text's bytes as the String holds them (no validation, no conversion of the text)
+function _cells_piece!(block::Vector{Int64}, keep::Vector{Any}, col::AbstractVector, feature::Int64)
+    n = length(col)
+    tags = Vector{UInt8}(undef, max(n, 1))
+    words = zeros(Int64, max(n, 1))
+    offsets = Vector{Int64}(undef, n + 1)
+    offsets[1] = 0
+    io = IOBuffer()
+    r = 0
+    for v in col  # (serial by nature: one Julia object per cell)
+        r += 1
+        tag = _CELL_OTHER
+        if v isa AbstractString || v isa Symbol
+            write(io, v)
+            tag = _CELL_TEXT
+        elseif v === missing
+            tag = _CELL_NA
+        elseif v === nothing
+            tag = _CELL_NONE
+        elseif v isa Integer
+            if typemin(Int64) <= v <= typemax(Int64)
+                words[r] = Int64(v)
+                tag = _CELL_INTEGER
+            elseif v isa Unsigned && v <= typemax(UInt64)
+                words[r] = reinterpret(Int64, Float64(v))
+                tag = _CELL_WIDE
+            else
+                tag = _CELL_OVERFLOW
+            end
+        elseif v isa Union{Float16,Float32,Float64}
+            words[r] = reinterpret(Int64, Float64(v))
+            tag = _CELL_REAL
+        end
+        tags[r] = tag
+        offsets[r + 1] = position(io)
+    end
+    text = take!(io)
+    isempty(text) && push!(text, 0x00)  # (a valid address for a column without text)
+    push!(keep, tags, words, offsets, text)
+    return _piece!(block, _COLUMN_CELLS, feature, Int64(n), Int64(0), pointer(tags), pointer(words), pointer(text),
+                   pointer(offsets), Int64(0))
+end
+
+# One CODES piece: the refs by their descriptor (from 1: MOJOLEARN_COLUMN_ONE_BASED), the levels as its one category
+# piece (its own block of 12 words, at `aux`)
+function _codes_piece!(block::Vector{Int64}, keep::Vector{Any}, refs::AbstractVector, levels::AbstractVector,
+                       feature::Int64)
+    d = _describe(refs, "X column $(feature + 1) codes")
+    cats = Int64[]
+    _number_column(levels) ? _numbers_piece!(cats, keep, levels, feature) : _cells_piece!(cats, keep, levels, feature)
+    push!(keep, d, cats)
+    return _piece!(block, _COLUMN_CODES, feature, Int64(length(refs)), _COLUMN_ONE_BASED, _data_ptr(d), pointer(cats),
+                   C_NULL, C_NULL, Int64(1))
+end
+
+# A column the core reads as numbers by its descriptor: an eltype with a dtype word (numbers, Bool) or a DateTime
+_number_column(col::AbstractVector) = _dword(eltype(col)) >= 0 || eltype(col) <: Dates.DateTime
+
+# The table X as the core takes it: (the hold, rows, cols, MOJOLEARN_X_TABLE). Every column is one piece in X's column
+# order; the rows are the first column's length (the core refuses a piece of other rows in words).
+function _table_arg(X::NamedTuple, arg::AbstractString = "X")
+    cols = Int64(length(X))
+    rows = Int64(0)
+    block = Int64[]
+    keep = Any[X]
+    j = Int64(0)
+    for col in values(X)  # driver-loop: over the table's columns
+        col isa AbstractVector ||
+            throw(ArgumentError("$arg: a table's column is a vector; column $(j + 1) is a $(typeof(col))"))
+        j == 0 && (rows = Int64(length(col)))
+        codes = _codes_of(col)
+        if codes !== nothing
+            _codes_piece!(block, keep, codes[1], codes[2], j)
+        elseif _number_column(col)
+            _numbers_piece!(block, keep, col, j)
+        else
+            _cells_piece!(block, keep, col, j)
+        end
+        j += 1
+    end
+    isempty(block) && append!(block, zeros(Int64, _COLUMN_WORDS))  # (a valid address for a table of no column)
+    push!(keep, block)
+    words = Int64[rows, cols, cols, _word(pointer(block)), 0, 0]
+    return _Arr(_TableHold(words, keep), rows, cols, _X_TABLE, false, Int64(2), Int64(0))
+end
+
+# An array of a call's array block given as a table: a fit's eval_set X (rank 2, rows x cols, MOJOLEARN_X_TABLE); the
+# core refuses a table given as any other array in words
+function _table_block(a::NamedTuple, key::AbstractString)
+    t = _table_arg(a, key)
+    return (t.data, Int64(2), Int64[t.rows, t.cols], _X_TABLE)
+end
+
 # The X argument of a method: nothing (a method without X, or an optional X not given); a sparse matrix as its descriptor
 # (MOJOLEARN_SPARSE_DENSIFY for a method that takes dense X only: the core decides and densifies, ABI 14 row 34); else
 # by THE COPY RULE (`_array_arg`) in the dtypes the method reads: X in its own dtype ("given", a DateTime X described as
@@ -1424,12 +1591,18 @@ const _SPARSE_DENSIFY = Int64(4)
 # flags' step field (0 for a matrix). (Deleted: the rank refusals, `_x3_arg`'s permuting copy, `_given_x_arg`'s copies.)
 function _x_arg(X, s)
     X === nothing && return _NO_ARR, Int64(0)
+    if X isa NamedTuple
+        # lane forms-c: THE TABLE X, for a method whose plan takes one (x_table); one type test for every other X
+        s.x_table || throw(ArgumentError("$(s.name) takes X as an array, not a table (a NamedTuple of columns)"))
+        return _table_arg(X), Int64(0)
+    end
     hold = _sparse_descriptor(X)
     if hold !== nothing
         d = hold.ref[]
         if !_has(s.inputs, _INPUT.sparse)
             hold.ref[] = _Sparse(d.layout, d.rows, d.cols, d.nnz, d.data, d.data_dtype, d.indices, d.index_dtype,
-                                 d.pointers, d.pointer_dtype, d.flags | _SPARSE_DENSIFY, Int64(0))
+                                 d.pointers, d.pointer_dtype, d.flags | _SPARSE_DENSIFY, Int64(0), d.pointer_count,
+                                 d.index_count, d.data_count)
         end
         return _Arr(hold, d.rows, d.cols, _LAYOUT_SPARSE, false, Int64(2), Int64(0)), Int64(0)
     end
@@ -1523,13 +1696,16 @@ mutable struct _Method
     # `array_kw` is given (`_fit!`), every other fit keeps its path
     rich_kw::Any
     array_kw::Vector{String}
+    # lane forms-c (plan method key x_table): X may be a table (`_table_arg`: a NamedTuple of column vectors)
+    x_table::Bool
 end
 _Method(estimator, name, shape, types; call::Symbol = :core, outputs = String[], positions = String[],
         position_params = String[], result_object = String[], nested::Bool = false, x_dtype::Symbol = :core,
-        rich = nothing, sparse_out::Bool = false, rich_kw = nothing, array_kw = String[]) =
+        rich = nothing, sparse_out::Bool = false, rich_kw = nothing, array_kw = String[], x_table::Bool = false) =
     _Method(estimator, name, shape, types, 0, 0, 0, 0, -1, 0, -1, "mojolearn: the package is not loaded", call,
             String[o for o in outputs], String[p for p in positions], String[p for p in position_params],
-            String[a for a in result_object], nested, x_dtype, rich, sparse_out, rich_kw, String[a for a in array_kw])
+            String[a for a in result_object], nested, x_dtype, rich, sparse_out, rich_kw, String[a for a in array_kw],
+            x_table)
 
 # lane wire-gen2 (C60 "output" "same" / "csr"): a sparse X's answer from the RESULT's fields (data; indices / indptr /
 # shape when the core gives them, 0-based CSR of the logical matrix; absent: X's own structure). The SparseArrays
@@ -1567,7 +1743,9 @@ _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, held
 
 # One array of a C54 block as the core takes it: `_function_array` (ABI 13 / 14: an array the method declares float32
 # only is cast once by the core when given in another dtype or layout; nothing is narrowed here).
-_rich_array(a, dtypes::Vector{String}, key::String) = _function_array(a, key)
+# lane forms-c: a table (a NamedTuple of columns) as MOJOLEARN_X_TABLE (`_table_block`: a fit's eval_set X; the core
+# refuses it in words as any other array)
+_rich_array(a, dtypes::Vector{String}, key::String) = a isa NamedTuple ? _table_block(a, key) : _function_array(a, key)
 
 # THE RICH CALL of `s` on `m` (mojolearn_member_call_named with the array block and the dst block): `args` the Julia
 # call's positional arguments (Python's positions in order; more go to a *args array list), `kwargs` the keywords.
@@ -1836,8 +2014,9 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     classes = ya.data === nothing ? Int64(0) : _CLASSES_GIVEN
     wa = w === nothing ? _NO_ARR : _weights_arg(w)
     kw = _keywords(kwargs, s.types, s.position_params)
-    # (adapters3, wire6 W6-2: a partial step asks for its warnings; `noticed` set when it left some)
-    flags = (s.op == _OP_PARTIAL_FIT ? (_OP_PARTIAL_FIT | _CALL_NOTICES) : Int64(0)) | steps
+    # (adapters3, wire6 W6-2: a partial step asks for its warnings; ABI 15, lane old-python-core r2: a WHOLE fit too,
+    # so an (n, 1) matrix y for a vector-y method raises its DataConversionWarning; `noticed` set when it left some)
+    flags = (s.op == _OP_PARTIAL_FIT ? _OP_PARTIAL_FIT : Int64(0)) | _CALL_NOTICES | steps
     noticed = Ref(false)
     xd, yd, wd = xa.data, ya.data, wa.data
     out = _serially(m) do
@@ -2766,6 +2945,9 @@ function load_model(::Type{Estimator{N}}, bytes::AbstractVector{UInt8}; device =
     end
     m = _model(Estimator{N}, state[], family[], Pair{Symbol,Any}[])
     m.fitted = true
+    # ABI 15 (lane old-python-core r2): the load's warnings (a .npy header's invalid escape: DeprecationWarning), kept on
+    # the state until its first call or fit, read once here (none: one count call)
+    _warn_notices(m)
     return m
 end
 load_model(::Type{Estimator{N}}, path::AbstractString; device = nothing) where {N} =
