@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""THE FIRST FOUR FAMILIES' ROUTE ROWS (Scaler, KMeans, Linear, Forest): moved unchanged from
-core/member_route_resolve.mojo `_own_route` by lane split-build, 2026-12-08, into a rows file of their own, so a
-family unit of the split C library (core/split_unit.mojo) can hold them; the resolver keeps their refusal and calls
-`own_route_row` exactly where `_own_route` built the plan. core/member_route_resolve.mojo's module note gives the
+"""THE RESOLVER'S OWN CLASSICAL ROUTE ROWS (Scaler, KMeans, Linear): moved unchanged from
+core/member_route_resolve.mojo `_own_route` by lane split-build, 2026-12-08, into a rows file of their own, so the
+classical unit of the split C library (core/split_unit.mojo) can hold them (Forest's row, the fourth, is
+core/member_route_rows_forest.mojo, in the trees unit); the resolver keeps their refusal and calls `own_route_row`
+exactly where `_own_route` built the plan. core/member_route_resolve.mojo's module note gives the
 entries of each column (its table "family / CPU column / GPU column").
 
 A GPU column's names are compiled only in a GPU build (`comptime if not MEMBER_ROUTE_COLUMN_HOST`), as before. Like
@@ -39,32 +40,21 @@ from x_linear.ridge_descriptor_host import ridge_fit_host_v1
 from x_linear.ridge_descriptor_device import ridge_fit_device_v1
 from x_linear.tsqr_descriptor_host import x_linear_tsqr_host_v1
 from x_linear.tsqr_descriptor_device import x_linear_tsqr_device_v1
-# RandomForest
-from ensemble.forest_member import forest_member_v2
-from ensemble.mojolearn_rf_host_run import rf_host_forest_entry_native
-from ensemble.mojolearn_rf_gpu_run import rf_gpu_forest_entry_native
-from core.forest_fit_request import XF_OP_COUNT
 # LinearRegression / Ridge score (fifth: the x_metrics R^2 program, lane M-NB SHARED NEED 2)
 from x_metrics.descriptor_schema import MP_OPERATION_COUNT
 from x_metrics.descriptor_host import metrics_program_host_v1
 from x_metrics.descriptor_device import metrics_program_device_v1
-# lane M-TREES: the Forest row's x_trees glue (`third`: apply, staged_predict, predict_with_leaves)
-from core.member_route_rows_fam2c import forest_auxiliary_route
-from xtrees.glue_runs import x_trees_glue_v1
-from xtrees.glue_abi import XT_OP_COUNT
-
 #: The families of this rows file (the resolver's refusal words list them in MEMBER_ROUTE_FAMILIES).
-comptime OWN_ROUTE_FAMILIES = "Scaler (34), KMeans (24), Linear (0), Forest (14)"
+comptime OWN_ROUTE_FAMILIES = "Scaler (34), KMeans (24), Linear (0)"
 
 
 def own_route_serves(family: Int) -> Bool:
-    """The four families with their row in this file."""
-    return (family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_KMEANS or family == MEMBER_FAMILY_LINEAR
-            or family == MEMBER_FAMILY_FOREST)
+    """The three families with their row in this file (Forest's is core/member_route_rows_forest.mojo)."""
+    return family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_KMEANS or family == MEMBER_FAMILY_LINEAR
 
 
 def own_route_row(family: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
-    """The plan of one of this file's four families (the request already admitted by the resolver's refusal rule:
+    """The plan of one of this file's three families (the request already admitted by the resolver's refusal rule:
     core/member_route_resolve.mojo `_own_route`). Once per state, at its construction."""
     comptime m = MEMBER_ROUTE_MODE
     comptime v = MEMBER_ROUTE_VENDOR
@@ -90,11 +80,6 @@ def own_route_row(family: Int, device: Int, mode: Int, vendor: Int) raises -> Me
             # bindings/member_linear_boundary_door.mojo:83 `linear_member_metrics`)
             route.fifth = EntryRef(metrics_program_host_v1, entry_ref_word(m, v, MP_OPERATION_COUNT))
             route.has_fifth = True
-        else:
-            # `third` the x_trees glue: RandomForest's apply / staged_predict / predict_with_leaves (lane M-TREES)
-            route = forest_auxiliary_route(m, v,
-                EntryRef(rf_host_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)),
-                EntryRef(x_trees_glue_v1, entry_ref_word(m, v, XT_OP_COUNT)))
     else:
         if family == MEMBER_FAMILY_SCALER:
             route = scaler_route_row(m, v,
@@ -113,17 +98,11 @@ def own_route_row(family: Int, device: Int, mode: Int, vendor: Int) raises -> Me
             # score: the x_metrics R^2 program of this column (lane M-NB SHARED NEED 2)
             route.fifth = EntryRef(metrics_program_device_v1, entry_ref_word(m, v, MP_OPERATION_COUNT))
             route.has_fifth = True
-        else:
-            route = forest_auxiliary_route(m, v,
-                EntryRef(rf_gpu_forest_entry_native, entry_ref_word(m, v, XF_OP_COUNT)),
-                EntryRef(x_trees_glue_v1, entry_ref_word(m, v, XT_OP_COUNT)))
     if family == MEMBER_FAMILY_SCALER:
         plan.member = MemberRef(EntryRef(scaler_member_v2, 0), 0)
     elif family == MEMBER_FAMILY_KMEANS:
         plan.member = MemberRef(EntryRef(kmeans_member_v2, 0), 0)
-    elif family == MEMBER_FAMILY_LINEAR:
-        plan.member = MemberRef(EntryRef(linear_member_v2, 0), 0)
     else:
-        plan.member = MemberRef(EntryRef(forest_member_v2, 0), 0)
+        plan.member = MemberRef(EntryRef(linear_member_v2, 0), 0)
     plan.route = route
     return plan^

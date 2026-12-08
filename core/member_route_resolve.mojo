@@ -79,9 +79,11 @@ from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE,
     member_route_device_refusal, member_route_mode_refusal, member_route_vendor_refusal, member_route_column_name,
 )
-# Scaler / KMeans / Linear / Forest: their rows (and the entries above them) moved unchanged to
-# core/member_route_rows_own.mojo by lane split-build, 2026-12-08, so a unit of the split C library can hold them
+# Scaler / KMeans / Linear and Forest: their rows (and the entries above them) moved unchanged to
+# core/member_route_rows_own.mojo and core/member_route_rows_forest.mojo by lane split-build, 2026-12-08, so the units
+# of the split C library can hold them (classical and trees)
 from core.member_route_rows_own import own_route_serves, own_route_row
+from core.member_route_rows_forest import forest_route_serves, forest_route_row
 # The pass 2 families (module note)
 from core.member_route_rows_fam2a import fam2a_route_serves, fam2a_route
 from core.member_route_rows_fam2b import fam2b_route_serves, fam2b_route
@@ -177,8 +179,9 @@ comptime MEMBER_ROUTE_KIND_ANY = -2
 
 
 def _own_serves(family: Int) -> Bool:
-    """The four families whose rows this resolver held (core/member_route_rows_own.mojo since lane split-build)."""
-    return own_route_serves(family)
+    """The four families whose rows this resolver held (core/member_route_rows_own.mojo and
+    core/member_route_rows_forest.mojo since lane split-build)."""
+    return own_route_serves(family) or forest_route_serves(family)
 
 
 @always_inline
@@ -475,5 +478,8 @@ def _own_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Membe
             + MEMBER_ROUTE_FAMILIES)
     if refusal.byte_length() > 0:
         raise Error(refusal)
-    # the rows' statements, unchanged (core/member_route_rows_own.mojo since lane split-build, 2026-12-08)
+    # the rows' statements, unchanged (core/member_route_rows_own.mojo and core/member_route_rows_forest.mojo since
+    # lane split-build, 2026-12-08)
+    if forest_route_serves(family):
+        return forest_route_row(family, device, mode, vendor)
     return own_route_row(family, device, mode, vendor)
