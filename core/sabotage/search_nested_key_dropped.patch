@@ -1,0 +1,13 @@
+diff --git a/core/meta_admit_search.mojo b/core/meta_admit_search.mojo
+index 48cf4bd849..360d444e31 100644
+--- a/core/meta_admit_search.mojo
++++ b/core/meta_admit_search.mojo
+@@ -782,7 +782,7 @@ def _nested_apply(record: MemberSchemaRecord, grid: _GridIndex, c: _Candidate, k
+             continue
+         ref key = record.grid_keys[k]
+         var value = record.grid_values[grid.starts[k] + c.picks[k]].copy()
+-        _nested_set(keys, values, key, value, made)
++        _ = value^  # SABOTAGE faults-search-nested-key-dropped (lane parity-large-c, 2026-12-08): the nested key not applied
+ 
+ 
+ def _nested_set(keys: List[String], mut values: List[SchemaValue], key: String, value: SchemaValue,
