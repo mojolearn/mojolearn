@@ -122,6 +122,10 @@ static void fam2a_methods(const fam2a_case *k, int64_t family, int64_t state, co
         OK(mojolearn_estimator_method(k->est, NULL, m, name, (int64_t)sizeof name, NULL, &op, &fo, &inputs, &output, &odt,
                                       &role, &query));
         if (op == MOJOLEARN_OP_FIT && fo == 0) continue; /* fit itself: done */
+        /* get_feature_names_out (MOJOLEARN_OP_NAMES, a TEXT RESULT) is not a mojolearn_member_call operation: it is read
+           through mojolearn_member_call_named (smoke_lack_b.h `lackb_names`); IsotonicRegression gained it with
+           scikit-learn's (rt-classical: this loop sized it and called it as a plain output) */
+        if (op == MOJOLEARN_OP_NAMES) continue;
         int64_t out_op = op == MOJOLEARN_OP_FIT ? fo : op;
         int64_t oc = 1, od = -1;
         if (output != MOJOLEARN_OUTPUT_SCALAR) {
