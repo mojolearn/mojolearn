@@ -1,0 +1,17 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -3087,11 +3087,11 @@ def _add_base(dst: Int, count: Int, dtype: Int, base: Int):
+     if mask == MEMBER_I64:
+         var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
+         for k in range(count):  # small-loop(the read's positions, once per read)
+-            w[k] += Int64(base)
++            w[k] += Int64(0)  # SABOTAGE coverage-c-index-base-not-applied (lane coverage, 2026-12-08): the base is not added to I64 positions
+     elif mask == MEMBER_I32:
+         var w = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
+         for k in range(count):  # small-loop(the read's positions, once per read)
+-            w[k] += Int32(base)
++            w[k] += Int32(0)  # SABOTAGE coverage-c-index-base-not-applied (lane coverage, 2026-12-08): the base is not added to I32 positions
+     elif mask == MEMBER_F64:
+         var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)
+         for k in range(count):  # small-loop(the read's positions, once per read)
