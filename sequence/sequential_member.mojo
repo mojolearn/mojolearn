@@ -4900,8 +4900,21 @@ def sequential_recipe_load(state: Int, doc: JsonDoc, spec: Int) raises:
     recipe carries them), the parameter groups none, the kept program rebuilt at its next use. Once per verify call; the
     layers loop is over the model's structure."""
     var slot = _SlotP(unsafe_from_address=_lookup(state, False))
-    var rows = json_member(doc, spec, "description")
-    var o = json_member(doc, spec, "options")
+    # lane audit-wide: the form's members in ONE walk (description, options and lane seq-dtypes2's dtype: three
+    # json_member walks before, the dtype's a third walk every float32 recipe paid); the first of a repeated name, as
+    # json_member's
+    var rows = -1
+    var o = -1
+    var dn = -1
+    if json_kind(doc, spec) == JSON_OBJECT:
+        for q in range(len(doc.names[spec])):  # small-loop(the members of the recipe's sequential object)
+            ref nm = doc.names[spec][q]
+            if rows < 0 and nm == "description":
+                rows = doc.kids[spec][q]
+            elif o < 0 and nm == "options":
+                o = doc.kids[spec][q]
+            elif dn < 0 and nm == "dtype":
+                dn = doc.kids[spec][q]
     if json_kind(doc, rows) != JSON_ARRAY or json_kind(doc, o) != JSON_OBJECT:
         raise Error("ValueError: Refused: a sequential model gives exactly one of 'layers' (the method calls) or "
             + "'description' (the model's layer table)")
@@ -4965,8 +4978,7 @@ def sequential_recipe_load(state: Int, doc: JsonDoc, spec: Int) raises:
     slot[].pg_no_decay = List[String]()
     slot[].pg_words = List[Float64]()
     # lane seq-dtypes2: the recipe's dtype (absent: float32): the model is rebuilt in it, as .to(dtype=) of a model
-    # with no parameters yet (later fits and predicts run in it)
-    var dn = json_member(doc, spec, "dtype")
+    # with no parameters yet (later fits and predicts run in it); its member was found in the walk above
     var wide = MEMBER_F32
     if dn >= 0:
         var text = json_string(doc, dn)
@@ -4981,5 +4993,6 @@ def sequential_recipe_load(state: Int, doc: JsonDoc, spec: Int) raises:
         if wide == WIDE_F64:
             raise Error(WIDE_MPS_F64)
     if wide != slot[].wide:
+        _wide_settle(slot)  # lane audit-wide: a held wide session's words first (one compare when none)
         _wide_convert(slot, wide)
     _changed(slot)
