@@ -46,7 +46,7 @@ scans (split), one request on the column (its bodies split across the cores or r
 gathers split across the host cores (`_take_rows`). Nothing per row in a serial loop here: the loops below run over
 the folds, the levels, the three quantile models or a call's few values.
 """
-from core.seed_none import seed_of_none
+from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
 from std.memory import alloc, bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -672,7 +672,7 @@ def _seed(s: _StatePtr, who: String) raises -> UInt64:
         return UInt64(s[].seed)
     # lane seeds: None is core/seed_none.mojo `seed_of_none` (the one meaning of a None seed); the 63-bit mask is the
     # door's packing and stays here
-    return seed_of_none(who) & UInt64(0x7FFFFFFFFFFFFFFF)
+    return seed_of_none(SEED_NONE_SPLITTER, who) & UInt64(0x7FFFFFFFFFFFFFFF)
 
 
 # ---------------------------------------------------------------- the RESULT fields

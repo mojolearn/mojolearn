@@ -80,7 +80,7 @@ per row, built across the host's workers).
 from std.sys.info import size_of
 from std.memory import bitcast, unsafe_memcpy
 from std.math import floor, isinf, isnan
-from core.seed_none import seed_of_none
+from core.seed_none import seed_of_none, SEED_NONE_SPLITTER, SEED_NONE_SEARCH
 from std.os import getenv
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
@@ -264,10 +264,10 @@ def _known_kind(kind: Int) -> Bool:
 # ---------------------------------------------------------------- seeds, sizes, codes
 
 
-def _entropy_seed() raises -> UInt64:
+def _entropy_seed(group: Int) raises -> UInt64:
     """random_state=None's seed: core/seed_none.mojo `seed_of_none`, the one meaning of a None seed (lane seeds: the
     door's `os.urandom(8)`, little-endian; core/msel_fn_entry.mojo imports this name)."""
-    return seed_of_none(String(""))
+    return seed_of_none(group, String(""))
 
 
 def _sabotage() -> Bool:
@@ -454,7 +454,7 @@ def split_spec_of_handle(handle: Int) raises -> MselSplitSpec:
                         + " is past an int64")
         spec.k = Int(parsed.integer)
     if split_seed_fresh(words):
-        spec.seed = MselSeed(_entropy_seed(), False)  # once, as the Python admission's msel_seed reads os.urandom
+        spec.seed = MselSeed(_entropy_seed(SEED_NONE_SPLITTER), False)  # once, as the Python admission's msel_seed reads os.urandom
     if kind == MSEL_SPEC_REPEATED_KFOLD or kind == MSEL_SPEC_REPEATED_STRATIFIED_KFOLD:
         # the Python admission's strict order (msel_split_spec_unpack.mojo:136-157): the seed, then the repeats'
         # fold count (n_repeats > 0 was refused at construction)
@@ -1007,7 +1007,7 @@ def _split(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("The groups parameter contains fewer than 2 unique groups (" + classes_text + "). "
                     + "LeaveOneGroupOut expects at least 2.")
     if slot[].fresh:
-        slot[].spec.seed = MselSeed(_entropy_seed(), False)  # the door's os.urandom(8), per split call
+        slot[].spec.seed = MselSeed(_entropy_seed(SEED_NONE_SPLITTER), False)  # the door's os.urandom(8), per split call
     if kind == MSEL_SPEC_REPEATED_KFOLD or kind == MSEL_SPEC_REPEATED_STRATIFIED_KFOLD:
         msel_repeated_check(slot[].spec.seed)
         slot[].spec.k = _repeated_folds(words)
@@ -1233,7 +1233,7 @@ def _grid_iter(slot: _SlotPtr, call: _CallPtr) raises:
         n_iter = total
     var seed = UInt64(0)
     if words[SPLIT_W_SEED_NONE] != 0.0:
-        seed = _entropy_seed()
+        seed = _entropy_seed(SEED_NONE_SEARCH)  # ParameterSampler
     else:
         var bits = _seed_bits(words)
         if bitcast[DType.int64](bits) < 0:

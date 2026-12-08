@@ -53,7 +53,7 @@ word carries it exactly (x_cnn/cnn_member.mojo's form).
 Python-free; once per construction (never inside a forward or a backward). Serial by nature.
 """
 from std.math import isfinite
-from core.seed_none import seed_of_none
+from core.seed_none import seed_of_none, SEED_NONE_MODEL
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
@@ -300,7 +300,7 @@ def _random_seed(v: SchemaValue, what: String) raises -> UInt64:
 def _entropy() raises -> UInt64:
     """random_state=None's seed (`XseqStream(None)`): core/seed_none.mojo `seed_of_none`, the one meaning of a None
     seed (lane seeds)."""
-    return seed_of_none(String(""))
+    return seed_of_none(SEED_NONE_MODEL, String(""))
 
 
 # ---------------------------------------------------------------- Conv2d / Conv1d

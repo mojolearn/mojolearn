@@ -81,7 +81,7 @@ from core.member_abi import (
     MEMBER_F64, MEMBER_I32, MEMBER_I64,
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
-from core.seed_none import seed_of_none
+from core.seed_none import seed_of_none, SEED_NONE_SEARCH
 from core.member_families import MEMBER_FAMILY_SPLIT  # lane lack-a3 (scorer_)
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT, MEMBER_ROUTE_COLUMN_HOST
 from core.member_route_resolve import member_route, member_route_words
@@ -554,7 +554,7 @@ def _seed_word(state: SchemaValue) raises -> Int:
     words. None is core/seed_none.mojo `seed_of_none` once per fit (lane seeds: the one meaning of a None seed; was
     its own /dev/urandom read of seven bytes); the 52-bit fold is the sampler's packing and stays here."""
     if state.kind == SCHEMA_VALUE_NONE:
-        return Int(seed_of_none(String("")) >> 12)  # 52 random bits
+        return Int(seed_of_none(SEED_NONE_SEARCH, String("")) >> 12)  # 52 random bits
     if state.kind == SCHEMA_VALUE_BOOL:
         raise Error("TypeError: random_state must be None or a non-negative native integer")
     if state.kind != SCHEMA_VALUE_INT:

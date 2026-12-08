@@ -49,7 +49,7 @@ CARE: once per call: the door's scans (each split across the host cores by its c
 one entry call. Nothing per row here beyond the door's own work; the NaN scan of a block runs across the cores (the
 door's was a serial slow path). State: none (two libraries in one process share nothing of this file).
 """
-from core.seed_none import seed_of_none
+from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
@@ -245,7 +245,7 @@ def _seed(q: WP, who: String) raises -> UInt64:
         return UInt64(q[_I_SEED])
     # lane seeds: None is core/seed_none.mojo `seed_of_none` (the one meaning of a None seed); the 63-bit mask is the
     # door's packing and stays here
-    return seed_of_none(who) & UInt64(0x7FFFFFFFFFFFFFFF)
+    return seed_of_none(SEED_NONE_SPLITTER, who) & UInt64(0x7FFFFFFFFFFFFFFF)
 
 
 def _capacity(q: WP, slot: Int, need: Int) raises:

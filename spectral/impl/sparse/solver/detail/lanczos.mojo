@@ -194,7 +194,7 @@ from checks.numerics import (
     identical_sqrt,
 )
 from spectral.checks.device_io import download_f32, upload_f32
-from core.seed_none import seed_of_none
+from core.seed_none import seed_of_none, SEED_NONE_SOLVER
 from spectral.checks.symmetric_eig_host import (
     SAB_ROTATE_UNFUSED,
     SAB_SWEEP_CAP,
@@ -2851,7 +2851,7 @@ def _lanczos_seed_or_entropy(config: LanczosSolverConfig) raises -> UInt64:
     else:
         # lane seeds: the one meaning of a None seed (core/seed_none.mojo), not the clock (two solves in one clock
         # tick drew the same start; the clock is no seed source)
-        return seed_of_none(String("lanczos"))
+        return seed_of_none(SEED_NONE_SOLVER, String("lanczos"))
 
 
 def lanczos_compute_eigenpairs(

@@ -100,6 +100,7 @@ from core.msel_split_spec_run import (
 # ONE BODY (audit p3-f8): the SPLIT member's and the spec RUN's own helpers, not copies of them (the lane had copied
 # `_entropy_seed`, `_sabotage`, `_size_word`, the group encoder and the plan fill `_take` into this file)
 from core.msel_split_spec_run import _take
+from core.seed_none import SEED_NONE_SPLITTER
 from core.split_member import (
     split_spec_of_handle, split_is_splitter, SPLIT_W_KIND, _entropy_seed, _sabotage, _size_word, _value_codes,
 )
@@ -326,7 +327,7 @@ def _seed(q: _IntP, f: _F64P, slot: Int) raises -> MselSeed:
     if f[5] != 0.0:
         return MselSeed(0, True)
     if f[4] != 0.0:
-        return MselSeed(_entropy_seed(), False)
+        return MselSeed(_entropy_seed(SEED_NONE_SPLITTER), False)  # train_test_split
     var bits = q[slot]
     if bits < 0:
         return MselSeed(0, True)

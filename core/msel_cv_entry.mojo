@@ -78,7 +78,7 @@ core/meta_admit_search.mojo `meta_search_fitted_words`; msel_fn_entry's helpers 
 """
 from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
-from core.seed_none import seed_of_none
+from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
 from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_OP_PREDICT,
@@ -956,7 +956,7 @@ def _seed(q: _IntP) raises -> UInt64:
         return UInt64(fn_word_int(q, 19))
     # lane seeds: None is core/seed_none.mojo `seed_of_none` (the one meaning of a None seed; was its own
     # /dev/urandom read, a file open per call and a short read taken silently)
-    return seed_of_none(String(""))
+    return seed_of_none(SEED_NONE_SPLITTER, String(""))  # learning_curve and permutation_test_score
 
 
 # ---------------------------------------------------------------- 5 permutation_test_score
