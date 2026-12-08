@@ -80,7 +80,7 @@ comptime AMP_PREP_OPT = 0        # sequence/ops.mojo op_opt's kinds (i0 the kind
 comptime AMP_PREP_LAMB = 1       # LAMB: bc1 into F5, sqrt(bc2) into F6 (i2 = 1: bias_correction)
 comptime AMP_PREP_RADAM = 2      # RAdam: the step scale A into F5, 1 when rectified into F6
 comptime AMP_PREP_ADADELTA = 3   # Adadelta: no step scalar, the counter only
-comptime AMP_PREP_ADAFACTOR = 4  # Adafactor: beta2_t's weight t^beta2_decay into F5 (f3 beta2_decay), rho into F6
+comptime AMP_PREP_ADAFACTOR = 4  # Adafactor: beta2_t's weight t^beta2_decay into F5 (i3 beta2_decay's float64 bits), rho into F6
 
 #: lane mixed-precision2: the gated element codes of the optimizers whose step was host-advanced (autograd/
 #: nn_optim_ops.mojo dispatches them: their bodies live beside the bodies they gate). Each reads the cell at p6.
@@ -241,7 +241,7 @@ def op_amp_prepare(t: Int, a: Args):
 def op_amp_prepare64(t: Int, a: Args):
     """One thread: OP_AMP_PREPARE's float64 families (lane mixed-precision2). i1 AMP_PREP_OPT with i0 OPT_NADAM
     (opt_scalars' NAdam arm, word for word: f1 beta1, f2 beta2, f7 momentum_decay; the mu product in the cell),
-    AMP_PREP_RADAM (amp_radam_scalars: f1, f2) or AMP_PREP_ADAFACTOR (adafactor_update's w = t^beta2_decay, f3, and
+    AMP_PREP_RADAM (amp_radam_scalars: f1, f2) or AMP_PREP_ADAFACTOR (adafactor_update's w = t^beta2_decay, i3 its float64 bits, and
     rho = min(lr, 1 / sqrt(t))); f0 lr; t the TAKEN count. Launched only where float64 exists on the column (the
     drivers refuse these optimizers with the scaler on an Apple GPU: autograd/amp.mojo)."""
     var c = a.p0
@@ -254,7 +254,9 @@ def op_amp_prepare64(t: Int, a: Args):
         var sc = amp_radam_scalars(a.f1, a.f2, taken, lr)
         _amp_put_scalars(c, sc[0], sc[1], a.f7)
     elif family == AMP_PREP_ADAFACTOR:
-        _amp_put_scalars(c, Float32(identical_pow64(Float64(taken), Float64(a.f3))),
+        # audit-amp: beta2_decay is the float64 of i3's bits (adafactor_update's exponent, exactly)
+        var decay = bitcast[DType.float64](Int64(a.i3))
+        _amp_put_scalars(c, Float32(identical_pow64(Float64(taken), decay)),
                          Float32(min(Float64(lr), Float64(1.0) / sqrt(Float64(taken)))), a.f7)
     else:
         var pw1 = ftz(identical_mul(c.unsafe_load(AMP_CELL_PW1), a.f1))

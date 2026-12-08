@@ -3965,7 +3965,7 @@ def _model_fit_state[
                         comptime if T.AMP:
                             if amp_scaled:
                                 # lane mixed-precision2: GradScaler.step(Adafactor): the taken count, w and rho
-                                amp_adafactor_prepare(ex, amp_cell, lr_t, Float32(-0.8))
+                                amp_adafactor_prepare(ex, amp_cell, lr_t, -0.8)
                         for j in range(len(cfg.af_tensors)):  # driver-loop: over parameter tensors on the executor
                             var tensor = cfg.af_tensors[j]
                             var off = tensor[0]
@@ -4019,7 +4019,7 @@ def _model_fit_state[
                     comptime if T.AMP:
                         if amp_scaled:
                             # lane mixed-precision2: GradScaler.step(Adafactor): the taken count, w and rho
-                            amp_adafactor_prepare(ex, amp_cell, step_lr, Float32(-0.8))
+                            amp_adafactor_prepare(ex, amp_cell, step_lr, -0.8)
                     for j in range(len(cfg.af_tensors)):  # driver-loop: over parameter tensors on the executor
                         var tensor = cfg.af_tensors[j]
                         var off = tensor[0]
