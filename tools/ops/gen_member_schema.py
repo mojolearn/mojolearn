@@ -3535,7 +3535,7 @@ def load():
 
 
 #: genfix (round 5): the last load_all's estimators and function paths (see load_all)
-LOADED = {"estimators": [], "function_paths": frozenset()}
+LOADED = {"estimators": [], "function_paths": frozenset(), "verify_lanes": []}
 
 
 def load_all():
@@ -3550,6 +3550,9 @@ def load_all():
     _ABI.update(abi)
     estimators = []
     for path in sorted(SCHEMA_DIR.glob("*.json")):
+        if path.name == VERIFY_LANES_FILE:
+            # genfix3 (core-verify-commands W-VC2): the core verify's own lanes, no estimator file (`check_verify_lanes`)
+            continue
         doc = parse_json(path)
         if doc is None:
             continue
@@ -3585,6 +3588,7 @@ def load_all():
     # lane VERIFY-COVER: the core verify's lanes need every estimator read (genfix2, W-LO6: and the functions, whose
     # state a make may be)
     check_conformance_verify(estimators, functions)
+    LOADED["verify_lanes"] = check_verify_lanes(estimators, functions)
     constants = load_constants()
     if not _PROBLEMS:
         for e in estimators:
@@ -6616,7 +6620,10 @@ VERIFY_CALL_KEYS = {"method", "keywords", "input",
 #: nn3's fill rules of a method's C54 arrays (core/verify_types.mojo VERIFY_FILL_*; G4)
 VERIFY_FILLS = ("nn3_ramp",)
 #: the keys of one call of the multi-call form (nn1 W9, G4)
-VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywords", "note"}
+VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywords", "note",
+                     # genfix3 (core-verify-commands W-VC2): true on the ONE call whose first float32 word the tamper
+                     # moves (core VerifyCall.tamper; core/core_verify.mojo `_calls_digest`)
+                     "tamper"}
 # (lane wire5-gen, leftovers3 W-LO10: genfix2's "before_make" call key is GONE: core VerifyCall.before_make and
 # `_calls_before` were removed by leftovers3; the one mechanism is the lane's own "files", which a tamper changes)
 
@@ -6672,7 +6679,7 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
         return {m.get("name") for m in cls.get("methods", []) if isinstance(m, dict) and not m.get("c_pending")}
 
     methods = served(t)
-    seen, digests = set(), 0
+    seen, digests, tampers = set(), 0, 0
     as_index = {}
     ran_on = []  # the class each call ran on (None: not known here)
     for k, c in enumerate(calls):
@@ -6719,6 +6726,13 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
             seen.add(c["as"])
         if c.get("digest"):
             digests += 1
+        if "tamper" in c:
+            # genfix3 (W-VC2): true only, on one call of the lane
+            if c["tamper"] is not True:
+                problem(w, "tamper takes true (this call's first float32 word is the one the tamper moves)")
+            tampers += 1
+    if tampers > 1:
+        problem(where, "two calls say \"tamper\": true; the tamper moves one call's word")
     if first and digests:
         problem(where, "calls run before the fit (calls_first) digest nothing: the fitted state is digested")
     elif not first and digests != 1:
@@ -6829,11 +6843,12 @@ def _construct_of(by_name, name, w):
     return dict(cv["construct"])
 
 
-def check_conformance_verify(estimators, functions=()):
+def check_conformance_verify(estimators, functions=(), classes=None):
     """Rule zero of every `conformance_verify` (module note above), resolved into `e["_verify"]` (or the one sentence
     into `e["_verify_none"]`) for `conformance_entry`. Once per load, after every estimator is read (and the function
-    schemas: genfix2, a make that is a function's state, W-LO6)."""
-    by_name = {e.get("name"): e for e in estimators}
+    schemas: genfix2, a make that is a function's state, W-LO6). genfix3: `classes`, the schema's estimators when
+    `estimators` are core/schema/verify_lanes.json's lanes (`check_verify_lanes`: a lane is no class)."""
+    by_name = {e.get("name"): e for e in (estimators if classes is None else classes)}
     by_path = {str(f.get("_path")): f for f in functions if isinstance(f, dict)}
     for e in estimators:
         cv = e.get("conformance_verify")
@@ -7082,11 +7097,93 @@ def check_conformance_verify(estimators, functions=()):
         e["_verify"].update(extra)
 
 
-def conformance_text(estimators, digest):
+#: genfix3 (lane core-verify-commands W-VC2, 2026-12-07): core/schema/verify_lanes.json, THE CORE VERIFY'S OWN LANES
+#: (the old single-family verify commands' cases: graph., distributed., partitioned.). Not an estimator file: load_all
+#: skips it in the estimator walk and `check_verify_lanes` reads it. Top level {"source", "lanes"}; each lane is a
+#: `conformance_verify` form (VERIFY_KEYS but "none": a lane of this file runs) whose "estimator" builds it, plus
+#:   "lane"     its name (the verify lane's name, reference key "estimator:<lane>"; no schema class of that name)
+#:   "same_as"  another lane of this file whose digest this lane's must equal in the same run (core VerifyLane.same_as)
+#:   "expect"   {"values": [numbers], "atol": number >= 0}: the analytic oracle of the digested call's first numeric
+#:              field (core VerifyLane.expect_values / expect_atol)
+#:   "profile", "old_case": which old command and case it stands for (core/verify_profiles.mojo runs a profile by the
+#:              lane name's prefix; read by no generator)
+VERIFY_LANES_FILE = "verify_lanes.json"
+VERIFY_LANE_KEYS = (VERIFY_KEYS - {"none"}) | {"lane", "same_as", "expect", "profile", "old_case"}
+
+
+def check_verify_lanes(estimators, functions=()):
+    """Rule zero of core/schema/verify_lanes.json (VERIFY_LANES_FILE note): [{"name": lane, "verify": the resolved
+    conformance_verify form with "same_as", "expect_values", "expect_atol"}] in the file's order, for
+    `conformance_text` (capi/tests/conformance.json "verify_lanes", which tools/ops/gen_verify_table.py emits as
+    estimator lanes after the schema's)."""
+    path = SCHEMA_DIR / VERIFY_LANES_FILE
+    if not path.exists():
+        return []
+    doc = parse_json(path)
+    if doc is None:
+        return []
+    if not _keys(doc, {"source", "lanes"}, path.name):
+        return []
+    lanes = doc.get("lanes")
+    if not isinstance(lanes, list):
+        problem(path.name, "lanes is a list of lanes")
+        return []
+    classes = {e.get("name") for e in estimators}
+    names = [x.get("lane") for x in lanes if isinstance(x, dict)]
+    pseudo, extras = [], []
+    for k, x in enumerate(lanes):
+        w = "%s lanes[%d]" % (path.name, k)
+        if not isinstance(x, dict) or not _keys(x, VERIFY_LANE_KEYS, w):
+            continue
+        name = x.get("lane")
+        if not isinstance(name, str) or not name or "\n" in name or name in classes or names.count(name) != 1:
+            problem(w, "lane %r is a name of its own (one line, no schema class, once in the file)" % (name,))
+            continue
+        w = "%s %s" % (path.name, name)
+        if not isinstance(x.get("estimator"), str):
+            problem(w, "estimator names the schema class that builds the lane")
+            continue
+        extra = {}
+        if "same_as" in x:
+            if x["same_as"] == name or x["same_as"] not in names:
+                problem(w, "same_as %r names no other lane of %s" % (x["same_as"], path.name))
+                continue
+            extra["same_as"] = x["same_as"]
+        if "expect" in x:
+            ex = x["expect"]
+            values = ex.get("values") if isinstance(ex, dict) else None
+            atol = ex.get("atol", 0.0) if isinstance(ex, dict) else None
+            if (set(ex) - {"values", "atol"} if isinstance(ex, dict) else True) or not isinstance(values, list) \
+                    or not values or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in values) \
+                    or not isinstance(atol, (int, float)) or isinstance(atol, bool) or atol < 0:
+                problem(w, "expect is {\"values\": [one or more numbers], \"atol\": a number >= 0}")
+                continue
+            extra["expect_values"] = [float(v) for v in values]
+            extra["expect_atol"] = float(atol)
+        cv = {key: value for key, value in x.items() if key in VERIFY_KEYS}
+        pseudo.append({"name": name, "_file": path.name, "conformance_verify": cv})
+        extras.append(extra)
+    check_conformance_verify(pseudo, functions, classes=estimators)
+    out = []
+    for e, extra in zip(pseudo, extras):
+        if "_verify" not in e:
+            continue  # its problem is recorded
+        if "expect_values" in extra and not (e["_verify"].get("calls") or e["_verify"].get("call")):
+            problem("%s %s" % (path.name, e["name"]), "expect checks a digested call's output: give \"calls\"")
+            continue
+        v = dict(e["_verify"])
+        v.update(extra)
+        out.append({"name": e["name"], "verify": v})
+    return out
+
+
+def conformance_text(estimators, digest, verify_lanes=None):
     fx = fixtures()
     out = {"generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
            "schema_hash": digest, "fixture": fx["shared"], "fixtures": fx,
-           "estimators": [conformance_entry(e) for e in estimators]}
+           "estimators": [conformance_entry(e) for e in estimators],
+           # genfix3 (W-VC2): core/schema/verify_lanes.json's lanes (`check_verify_lanes`), read by gen_verify_table only
+           "verify_lanes": list(LOADED["verify_lanes"] if verify_lanes is None else verify_lanes)}
     return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
 
 
