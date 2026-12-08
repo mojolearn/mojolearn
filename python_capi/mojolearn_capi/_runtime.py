@@ -1230,7 +1230,272 @@ def _x_in(X, arg="X", x3=False, xdtype=None, x4=False):
         found = _x3_in(X, arg)
         if found is not None:
             return found
+    # lane old-python-core r2 F8: an X whose columns are not all numbers is THE TABLE X (`_table_in`); a numeric one
+    # keeps the matrix path below (a list of rows is laid out by numpy once, as before)
+    found = _table_in(X, arg)
+    if found is not None:
+        return found
     return _matrix_in(X, arg)
+
+
+# ---- lane old-python-core r2 F8: THE TABLE X (capi/mojolearn_core.h MOJOLEARN_X_TABLE, mojolearn_table /
+# mojolearn_column; core/admission_table.mojo). An X with text, Python cells, fixed-width text, Arrow string or
+# categorical columns travels as ONE table of column pieces: numbers by their strided descriptor, a numpy U / S column
+# by its cells' address, an Arrow chunk by its C data interface structs (the PyCapsule interface), a pandas
+# Categorical by its codes and its categories, and Python cells (an object column, list rows, a pandas object or Python
+# string column) laid out once as tag + value word + UTF-8 text per row. UNPACK only: nothing is encoded, sorted,
+# hashed, parsed or checked here; the core keys the values, keeps the category map (GradientBoosting's cat_features)
+# and refuses in the old package's words. Taken only for such an X: a numeric X never reaches this code beyond one
+# type test (a DataFrame: one look at its dtypes).
+
+X_TABLE = _W.get("X_TABLE", 8192)
+_COLUMN_NUMBERS, _COLUMN_CELLS, _COLUMN_FIXED_TEXT, _COLUMN_ARROW, _COLUMN_CODES = 1, 2, 3, 4, 5
+_FIXED_UCS4, _FIXED_SWAPPED = 1, 2
+(_CELL_NONE, _CELL_INTEGER, _CELL_REAL, _CELL_TEXT, _CELL_NA, _CELL_WIDE, _CELL_OVERFLOW, _CELL_BAD_TEXT,
+ _CELL_OTHER) = range(9)
+_INT64_LOW, _INT64_END = -(1 << 63), 1 << 63
+
+
+class _Column(ctypes.Structure):
+    _fields_ = [("kind", c_int64), ("feature", c_int64), ("rows", c_int64), ("flags", c_int64), ("data", c_void_p),
+                ("aux", c_void_p), ("text", c_void_p), ("offsets", c_void_p), ("itemsize", c_int64),
+                ("stride", c_int64), ("count", c_int64), ("reserved", c_int64)]
+
+
+class _Table(ctypes.Structure):
+    _fields_ = [("rows", c_int64), ("cols", c_int64), ("n_pieces", c_int64), ("pieces", c_void_p),
+                ("flags", c_int64), ("reserved", c_int64)]
+
+
+#: CPython's PyCapsule_GetPointer as a private prototype (the Arrow PyCapsule interface's two capsules)
+_CAPSULE_POINTER = ctypes.PYFUNCTYPE(c_void_p, ctypes.py_object, c_char_p)(("PyCapsule_GetPointer", ctypes.pythonapi))
+#: numpy's exact scalar classes -> how a cell of that class is laid out (built at the first table)
+_NP_CELL_KINDS = None
+
+
+def _np_cell_kinds():
+    global _NP_CELL_KINDS
+    if _NP_CELL_KINDS is None:
+        kinds = {}
+        if _np is not None:
+            for names, kind in ((("int8", "int16", "int32", "int64", "intc", "longlong"), "i"),
+                                (("uint8", "uint16", "uint32", "uint64", "uintc", "ulonglong"), "u"),
+                                (("float32", "float64"), "f"), (("bool_",), "i"), (("str_",), "s"),
+                                (("bytes_",), "y")):
+                for name in names:
+                    cls = getattr(_np, name, None)
+                    if cls is not None:
+                        kinds[cls] = kind
+        _NP_CELL_KINDS = kinds
+    return _NP_CELL_KINDS
+
+
+def _cells_piece(cells, n, feature, keep):
+    """One CELLS piece of `n` Python cells: each cell's EXACT kind as its tag (the old door admitted a cell by its exact
+    class: int, float, bool, str, bytes, None, pandas.NA, numpy's integer / bool / float32 / float64 / str_ / bytes_
+    scalars), its value word (an integer's value, a real's float64 bits) and its text as UTF-8 (bytes as they are).
+    Serial by nature: Python objects are read one at a time under the interpreter."""
+    size = max(n, 1)
+    tags = (ctypes.c_uint8 * size)()
+    words = (c_int64 * size)()
+    reals = (c_double * size).from_buffer(words)
+    offsets = (c_int64 * (n + 1))()
+    chunks = []
+    pos = 0
+    npk = _np_cell_kinds()
+    for r, v in enumerate(cells):
+        t = type(v)
+        tag = _CELL_OTHER
+        text = None
+        if t is str:
+            try:
+                text = v.encode("utf-8")
+                tag = _CELL_TEXT
+            except UnicodeEncodeError:
+                tag = _CELL_BAD_TEXT
+        elif t is float:
+            reals[r] = v
+            tag = _CELL_REAL
+        elif t is int or t is bool:
+            if _INT64_LOW <= v < _INT64_END:
+                words[r] = int(v)
+                tag = _CELL_INTEGER
+            else:
+                tag = _CELL_OVERFLOW
+        elif v is None:
+            tag = _CELL_NONE
+        elif t is bytes:
+            text, tag = v, _CELL_TEXT
+        else:
+            kind = npk.get(t)
+            if kind == "s":
+                try:
+                    text = str.encode(v, "utf-8")
+                    tag = _CELL_TEXT
+                except UnicodeEncodeError:
+                    tag = _CELL_BAD_TEXT
+            elif kind == "y":
+                text, tag = bytes(v), _CELL_TEXT
+            elif kind == "f":
+                reals[r] = float(v)
+                tag = _CELL_REAL
+            elif kind == "i":
+                words[r] = int(v)
+                tag = _CELL_INTEGER
+            elif kind == "u":
+                whole = int(v)
+                if whole < _INT64_END:
+                    words[r] = whole
+                    tag = _CELL_INTEGER
+                else:
+                    reals[r] = float(whole)
+                    tag = _CELL_WIDE
+            elif t.__name__ == "NAType" and t.__module__.startswith("pandas"):
+                tag = _CELL_NA
+        if text is not None:
+            chunks.append(text)
+            pos += len(text)
+        tags[r] = tag
+        offsets[r + 1] = pos
+    blob = b"".join(chunks) or b"\0"
+    address = ctypes.cast(ctypes.c_char_p(blob), c_void_p).value
+    keep.extend((tags, words, reals, offsets, blob))
+    return _Column(_COLUMN_CELLS, feature, n, 0, ctypes.addressof(tags), ctypes.addressof(words), address,
+                   ctypes.addressof(offsets), 0, 0, 0, 0)
+
+
+def _numbers_piece(arr, feature, keep):
+    """One NUMBERS piece: a 1-D array by its strided descriptor (no copy; the core converts once)."""
+    found = _strided_in(arr, "X column %d" % feature)
+    keep.append(found.keep)
+    return _Column(_COLUMN_NUMBERS, feature, int(arr.shape[0]), 0, found.addr, None, None, None, 0, 0, 0, 0)
+
+
+def _fixed_piece(arr, feature, keep):
+    """One FIXED_TEXT piece: a 1-D numpy unicode (U, UCS4) or bytes (S) column by its cells' address (any stride)."""
+    ai = arr.__array_interface__
+    flags = _FIXED_UCS4 if arr.dtype.kind == "U" else 0
+    if arr.dtype.kind == "U" and not arr.dtype.isnative:
+        flags |= _FIXED_SWAPPED
+    keep.append(arr)
+    return _Column(_COLUMN_FIXED_TEXT, feature, int(arr.shape[0]), flags, ai["data"][0] + ai.get("offset", 0), None,
+                   None, None, int(arr.dtype.itemsize), int(arr.strides[0]), 0, 0)
+
+
+def _arrow_pieces(arr, feature, keep, pieces):
+    """An Arrow array or chunked array: one ARROW piece per chunk, its ArrowArray / ArrowSchema from the chunk's own
+    `__arrow_c_array__` (the capsules kept alive through the call: their destructors release the structs)."""
+    for chunk in (arr.chunks if hasattr(arr, "chunks") else [arr]):
+        schema, array = chunk.__arrow_c_array__()
+        keep.extend((chunk, schema, array))
+        pieces.append(_Column(_COLUMN_ARROW, feature, len(chunk), 0, _CAPSULE_POINTER(array, b"arrow_array"),
+                              _CAPSULE_POINTER(schema, b"arrow_schema"), None, None, 0, 0, 0, 0))
+
+
+def _array_pieces(arr, feature, keep, pieces):
+    """A 1-D numpy column by its kind: numbers, fixed-width text, or Python cells (an object column)."""
+    kind = arr.dtype.kind
+    if kind in "US":
+        pieces.append(_fixed_piece(arr, feature, keep))
+    elif kind == "O":
+        pieces.append(_cells_piece(arr, len(arr), feature, keep))
+    else:
+        pieces.append(_numbers_piece(arr, feature, keep))
+
+
+def _index_pieces(index, feature, keep):
+    """A pandas Index (a Categorical's categories) as pieces: Arrow-backed by its chunks, else by its numpy values."""
+    pieces = []
+    storage = getattr(getattr(index, "array", None), "_pa_array", None)
+    if storage is not None:
+        _arrow_pieces(storage, feature, keep, pieces)
+    else:
+        _array_pieces(index.to_numpy(), feature, keep, pieces)
+    return pieces
+
+
+def _pandas_pieces(column, feature, keep, pieces):
+    """One pandas column (a Series): Arrow-backed storage by its chunks, a Categorical by its codes and categories,
+    anything else by the numpy array pandas gives (numbers, or the object cells of an object or Python string
+    column)."""
+    values = column.array
+    storage = getattr(values, "_pa_array", None)
+    if storage is not None:
+        _arrow_pieces(storage, feature, keep, pieces)
+        return
+    categories = getattr(column.dtype, "categories", None)
+    if categories is not None and hasattr(values, "codes"):
+        codes = _np.asarray(values.codes)
+        cats = _index_pieces(categories, feature, keep)
+        block = (_Column * max(len(cats), 1))(*cats)
+        described = _strided_in(codes, "X column %d codes" % feature)
+        keep.extend((block, described.keep, codes))
+        pieces.append(_Column(_COLUMN_CODES, feature, len(codes), 0, described.addr, ctypes.addressof(block), None,
+                              None, 0, 0, len(cats), 0))
+        return
+    _array_pieces(column.to_numpy(), feature, keep, pieces)
+
+
+def _pandas_numeric(dtype):
+    """Whether a pandas column keeps the matrix path (numpy lays the frame out, as before): every dtype but text.
+    Arrow-backed, string, object and text-category columns are the table's."""
+    if getattr(dtype, "pyarrow_dtype", None) is not None or getattr(dtype, "storage", None) is not None:
+        return False
+    categories = getattr(dtype, "categories", None)
+    if categories is not None:
+        return (getattr(categories.dtype, "kind", "O") not in "OUS"
+                and getattr(categories.dtype, "storage", None) is None)
+    return getattr(dtype, "kind", "O") not in "OUS"
+
+
+def _table_in(X, arg="X"):
+    """THE TABLE X of a fit or a call, or None for an X of numbers (the matrix path): a pandas DataFrame with a text,
+    category or Arrow-backed column, a pyarrow Table / RecordBatch, a 2-D numpy object / unicode / bytes array, or a
+    list of rows that numpy lays out as anything but numbers (a row of a str, bytes or None cell). A list of number
+    rows is answered by the matrix path from the one numpy layout made here."""
+    module = type(X).__module__
+    rows = cols = 0
+    keep = [X]
+    pieces = []
+    if module.startswith("pandas") and getattr(X, "ndim", 0) == 2 and hasattr(X, "dtypes") and hasattr(X, "iloc"):
+        if all(_pandas_numeric(dtype) for dtype in X.dtypes):
+            return None
+        rows, cols = (int(s) for s in X.shape)
+        for j in range(cols):
+            _pandas_pieces(X.iloc[:, j], j, keep, pieces)
+    elif module.startswith("pyarrow") and hasattr(X, "num_columns") and hasattr(X, "column"):
+        rows, cols = int(X.num_rows), int(X.num_columns)
+        for j in range(cols):
+            column = X.column(j)
+            name = str(column.type)
+            if name in ("string", "large_string", "utf8", "large_utf8") or name.startswith("dictionary<"):
+                _arrow_pieces(column, j, keep, pieces)
+            else:
+                for chunk in (column.chunks if hasattr(column, "chunks") else [column]):
+                    pieces.append(_numbers_piece(chunk.to_numpy(zero_copy_only=False), j, keep))
+    elif _np is not None and type(X) is _np.ndarray:
+        if X.ndim != 2 or X.dtype.kind not in "OUS":
+            return None
+        rows, cols = (int(s) for s in X.shape)
+        for j in range(cols):
+            _array_pieces(X[:, j], j, keep, pieces)
+    elif _np is not None and isinstance(X, (list, tuple)) and len(X) and isinstance(X[0], (list, tuple)):
+        arr = _np.asarray(X)
+        dated = arr.dtype.kind == "O" and arr.size and isinstance(arr.flat[0], _datetime.date)
+        if arr.ndim != 2 or arr.dtype.kind not in "OUS" or dated:
+            if dated:
+                return _matrix_in(X, arg)  # a list of datetime rows keeps its datetime64 layout (`_strided_in`)
+            found = _matrix_in(arr, arg)
+            found.keep, found.copied = (found.keep, arr, X), True
+            return found
+        rows, cols = (int(s) for s in arr.shape)
+        for j in range(cols):
+            pieces.append(_cells_piece([row[j] for row in X], rows, j, keep))
+    else:
+        return None
+    block = (_Column * max(len(pieces), 1))(*pieces)
+    table = _Table(rows, cols, len(pieces), ctypes.addressof(block), 0, 0)
+    return _In(ctypes.addressof(table), rows, cols, X_TABLE, (table, block, keep), True, 2)
 
 
 X_STEPS_SHIFT = 16

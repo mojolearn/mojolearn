@@ -9,18 +9,11 @@ Moved from the old package's test module (bindings/mojolearn/tests/test_gbdt_bou
 were. The fixture helpers (_gci_*, gci_reference) are imported from their one home,
 tests/proving/test_proving_categories.py. These are Python-boundary tests (AGENTS.md "Testing is in Mojo").
 
-MISSING CAPABILITY (lane old-python-core r2 F6, 2026-12-08): the C interface takes no text or categorical X. The old
-package admitted text cells, object / U / S arrays, pandas categoricals and Arrow string columns in its own door
-(bindings/gbdt_category_unpack.mojo: cell admission, the category map stored with the model, the refusals "X[i][j]
-is not a number", "outside cat_features", "only the cat_features columns may hold text", the Arrow type names). In
-mojolearn_capi, X goes through `_runtime._x_in` -> `_strided_in` -> `_describe`, whose `_STRIDED_CODES` hold numbers,
-bools and datetimes only: an X of numpy kind U, S or O (which is what list rows with str cells, object / text arrays
-and a DataFrame with a text, category or Arrow string column become) is refused with "X holds elements of type ...,
-which the core does not read". What is owed is in the core: a TEXT (or per-column text) X descriptor in
-capi/mojolearn_core.h, the category-cell admission and map of gbdt_category_unpack.mojo moved into core with its
-refusal texts, and, in `_runtime.py`, the presentation of a pandas Categorical / Arrow column (codes + categories, an
-Arrow C array) to that descriptor. Each test that needs it is marked xfail(strict=True) with that reason, so it fails
-the suite the day it starts passing and the mark must be taken off.
+THE TABLE X (lane old-python-core r2 F8, 2026-12-08): these forms reach the core as one table of column pieces
+(capi/mojolearn_core.h MOJOLEARN_X_TABLE; `_runtime._table_in` lays them out, UNPACK only), admitted in core
+(core/admission_table.mojo: the keys, the refusals in the old door's words) and read by GradientBoosting's
+cat_features (gbdt/gbdt_member.mojo `_table_keys`: the category map fitted, stored with the model, applied at
+predict). The xfail marks of lane F6 are gone: every test here passes by design.
 
 PARALLEL PLAN: every test is independent (each fits its own estimators; the module-scope reference is read only), so
 `pytest -n <cores>` splits them over every core.
@@ -46,16 +39,6 @@ except ImportError:  # the pandas and Arrow input forms below skip without it
     _gci_pd = None
 _gci_needs_pandas = pytest.mark.skipif(_gci_pd is None, reason="pandas is not installed")
 
-#: the one missing capability every marked test needs (see the module docstring)
-_NO_TEXT_X = pytest.mark.xfail(
-    strict=True,
-    reason="the C interface takes no text / categorical X: _runtime._describe refuses numpy kind U / S / O (no TEXT X "
-           "descriptor in capi/mojolearn_core.h; the category-cell admission, category map and refusal texts of "
-           "bindings/gbdt_category_unpack.mojo are not in core; no pandas Categorical / Arrow column presentation in "
-           "_runtime.py)")
-
-
-@_NO_TEXT_X
 def test_object_array_matches_list_rows(gci_reference):
     cat, num, y = _gci_data()
     X = np.empty((_GCI_N, 2), dtype=object)
@@ -69,7 +52,6 @@ def test_object_array_matches_list_rows(gci_reference):
     np.testing.assert_array_equal(_gci_fit_predict(wide[:, ::2], y), gci_reference)
 
 
-@_NO_TEXT_X
 def test_unicode_and_bytes_arrays_with_numeric_text(gci_reference):
     cat, num, y = _gci_data()
     # repr round-trips a float64, so the parsed column holds the same values
@@ -80,7 +62,6 @@ def test_unicode_and_bytes_arrays_with_numeric_text(gci_reference):
     np.testing.assert_array_equal(_gci_fit_predict(S, y), gci_reference)
 
 
-@_NO_TEXT_X
 def test_unicode_array_numeric_column_refused_in_words():
     cat, num, y = _gci_data()
     U = np.array([[cat[i], "x" if i == 7 else "1.0"] for i in range(_GCI_N)])
@@ -93,7 +74,6 @@ def _gci_frame(cat, num, dtype):
     return df
 
 
-@_NO_TEXT_X
 @_gci_needs_pandas
 @pytest.mark.parametrize("dtype", [object, "category"])
 def test_pandas_columns_match_list_rows(gci_reference, dtype):
@@ -101,7 +81,6 @@ def test_pandas_columns_match_list_rows(gci_reference, dtype):
     np.testing.assert_array_equal(_gci_fit_predict(_gci_frame(cat, num, dtype), y), gci_reference)
 
 
-@_NO_TEXT_X
 @_gci_needs_pandas
 def test_pandas_python_string_column(gci_reference):
     cat, num, y = _gci_data()
@@ -112,7 +91,6 @@ def test_pandas_python_string_column(gci_reference):
     np.testing.assert_array_equal(_gci_fit_predict(_gci_frame(cat, num, dtype), y), gci_reference)
 
 
-@_NO_TEXT_X
 @_gci_needs_pandas
 def test_pandas_category_codes_are_not_the_categories(gci_reference):
     # the same values with categories in another order: other codes, same categories
@@ -121,7 +99,6 @@ def test_pandas_category_codes_are_not_the_categories(gci_reference):
     np.testing.assert_array_equal(_gci_fit_predict(df, y), gci_reference)
 
 
-@_NO_TEXT_X
 @_gci_needs_pandas
 def test_pandas_missing_is_one_category():
     cat, num, y = _gci_data()
@@ -134,7 +111,6 @@ def test_pandas_missing_is_one_category():
     np.testing.assert_array_equal(_gci_fit_predict(as_na, y), expected)
 
 
-@_NO_TEXT_X
 @_gci_needs_pandas
 def test_predict_maps_unseen_values_through_the_stored_map():
     cat, num, y = _gci_data()
@@ -165,7 +141,6 @@ def _gci_arrow_dtype(storage):
         pytest.skip("this pandas has no " + storage + " string dtype")
 
 
-@_NO_TEXT_X
 @_gci_needs_pandas
 def test_arrow_string_column_matches_list_rows(gci_reference):
     # pandas 2 ``string[pyarrow]``; pandas 3's default ``str`` with pyarrow
@@ -174,7 +149,6 @@ def test_arrow_string_column_matches_list_rows(gci_reference):
     np.testing.assert_array_equal(_gci_fit_predict(df, y), gci_reference)
 
 
-@_NO_TEXT_X
 @_gci_needs_pandas
 def test_arrow_large_string_and_chunked(gci_reference):
     pa = pytest.importorskip("pyarrow")
@@ -187,7 +161,6 @@ def test_arrow_large_string_and_chunked(gci_reference):
         np.testing.assert_array_equal(_gci_fit_predict(df, y), gci_reference)
 
 
-@_NO_TEXT_X
 @_gci_needs_pandas
 def test_arrow_sliced_chunk_offsets(gci_reference):
     # a chunk that is a slice of a larger array: its offset is not 0
@@ -198,7 +171,6 @@ def test_arrow_sliced_chunk_offsets(gci_reference):
     np.testing.assert_array_equal(_gci_fit_predict(_gci_pd.DataFrame({"c": column, "x": num}), y), gci_reference)
 
 
-@_NO_TEXT_X
 @_gci_needs_pandas
 def test_arrow_dictionary_column(gci_reference):
     pa = pytest.importorskip("pyarrow")
@@ -208,7 +180,6 @@ def test_arrow_dictionary_column(gci_reference):
     np.testing.assert_array_equal(_gci_fit_predict(_gci_pd.DataFrame({"c": column, "x": num}), y), gci_reference)
 
 
-@_NO_TEXT_X
 @_gci_needs_pandas
 def test_arrow_missing_is_one_category():
     cat, num, y = _gci_data()
@@ -219,7 +190,6 @@ def test_arrow_missing_is_one_category():
     np.testing.assert_array_equal(_gci_fit_predict(df, y), expected)
 
 
-@_NO_TEXT_X
 @_gci_needs_pandas
 def test_arrow_categories_of_a_categorical(gci_reference):
     # pandas 3 keeps str categories in an Arrow-backed Index
@@ -228,7 +198,6 @@ def test_arrow_categories_of_a_categorical(gci_reference):
     np.testing.assert_array_equal(_gci_fit_predict(_gci_frame(cat, num, dtype), y), gci_reference)
 
 
-@_NO_TEXT_X
 @_gci_needs_pandas
 def test_arrow_fit_object_predict_agree(gci_reference):
     # the same text is the same category whatever storage predict receives
@@ -237,7 +206,6 @@ def test_arrow_fit_object_predict_agree(gci_reference):
     np.testing.assert_array_equal(model.predict(_gci_frame(cat, num, object)), gci_reference)
 
 
-@_NO_TEXT_X
 @_gci_needs_pandas
 def test_arrow_column_outside_cat_features_refused():
     cat, num, y = _gci_data()
@@ -247,7 +215,6 @@ def test_arrow_column_outside_cat_features_refused():
         _gci_model().fit(df, y)
 
 
-@_NO_TEXT_X
 @_gci_needs_pandas
 def test_arrow_numeric_type_refused_by_name():
     pa = pytest.importorskip("pyarrow")
@@ -257,7 +224,6 @@ def test_arrow_numeric_type_refused_by_name():
         _gci_model().fit(_gci_pd.DataFrame({"c": column, "x": num}), y)
 
 
-@_NO_TEXT_X
 @_gci_needs_pandas
 def test_text_in_numeric_pandas_column_refused():
     cat, num, y = _gci_data()
