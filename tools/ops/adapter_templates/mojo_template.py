@@ -1159,6 +1159,11 @@ def functions_text(plans):
         if not f.get("c_pending"):
             out.append("#: %s" % f["doc"].replace("\n", " "))
             out.append("comptime FN_%s = %s" % (f["path"].replace(".", "_").upper(), json.dumps(f["path"])))
+            for name in f["by_key_outputs"][:1]:
+                # adapters4 (genfix4 G4-1): the output of one RESULT field per key (mojo_api/functions.mojo
+                # function_call_by_key: its fields follow the visible outputs, each by its key); a function has one
+                out.append("#: The output of %s that is one field per key: pass it to function_call_by_key." % f["path"])
+                out.append("comptime FN_%s_BY_KEY = %s" % (f["path"].replace(".", "_").upper(), json.dumps(name)))
     for c in plans["constants"]:
         held = mojo_constant(c)
         if held is not None:

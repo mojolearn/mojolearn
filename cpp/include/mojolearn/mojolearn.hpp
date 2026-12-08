@@ -1968,6 +1968,9 @@ public:
         bool is_text = false;
         // the states of an ESTIMATOR field, owned until taken (Outputs::take_models), freed with the entry otherwise
         std::shared_ptr<std::vector<detail::Adopted>> states;
+        // adapters4 (genfix4 G4-1, the manifest's "fields_by_key": read_h5ad's elements): one entry per key, named by
+        // the key, each in its own dtype and rank (every RESULT field no other output names), in the RESULT's order
+        std::vector<Entry> fields;
     };
 
     std::size_t size() const noexcept { return entries_.size(); }
@@ -1995,6 +1998,8 @@ public:
     const std::vector<std::string> &texts(std::string_view name) const { return at(name).texts; }
     /// One text (a TEXT output of rank 0; adapters3, wire6 W6-3).
     const std::string &text(std::string_view name) const { return at(name).text; }
+    /// The fields of a fields-by-key output, one per key (adapters4, genfix4 G4-1: read_h5ad's elements).
+    const std::vector<Entry> &fields(std::string_view name) const { return at(name).fields; }
 
     /// Moves output k's array out.
     AnyArray take(std::size_t k) { return std::move(entries_.at(k).array); }
@@ -3832,7 +3837,10 @@ namespace detail {
 /// visible outputs' names and kinds and its thread word; then called by id (no name lookup per call).
 class FunctionTable {
 public:
-    explicit FunctionTable(const char *path) {
+    /// `by_key` (adapters4, genfix4 G4-1; generated from the manifest's "fields_by_key"): the outputs that are one
+    /// RESULT field per key; every RESULT field no output names goes into that output's `fields`.
+    explicit FunctionTable(const char *path, std::initializer_list<const char *> by_key = {})
+        : by_key_(by_key.begin(), by_key.end()) {
         check_library();
         check(mojolearn_function_find(path, &id_), "function_find");
         std::int64_t n_params = 0, n_arrays = 0, n_outputs = 0, devices = 0, modes = 0, flags = 0;
@@ -3915,6 +3923,7 @@ private:
         result.entries_.resize(n);
         std::vector<void *> dsts(slots, nullptr);
         std::vector<const std::int64_t *> dst_shapes(slots, nullptr);
+        std::size_t by_key = n;  // adapters4 (genfix4 G4-1): the fields-by-key output's index (n: none)
         for (std::size_t k = 0; k < n; ++k) {
             Outputs::Entry &e = result.entries_[k];
             e.name = names_[k];
@@ -3922,6 +3931,10 @@ private:
             e.present = out_dtypes[k] >= 0;
             const std::int64_t *s = &out_shapes[k * MOJOLEARN_FUNCTION_RANK_MAX];
             dst_shapes[k] = s;
+            if (!by_key_.empty() && std::find(by_key_.begin(), by_key_.end(), e.name) != by_key_.end()) {
+                by_key = k;  // read from the RESULT after the call: every field no output names
+                continue;
+            }
             // kept in the RESULT (no dst): an output the entry shapes (rank -1) or one with an extent known only after
             // the call (-1 on its counted axis, which may be past the first: capi/mojolearn_core.h "THE SIZING CALL")
             bool after_call = out_ranks[k] < 0 || out_ranks[k] > MOJOLEARN_FUNCTION_RANK_MAX;
@@ -3977,13 +3990,21 @@ private:
                 if (e.kind != MOJOLEARN_OUTPUT_KIND_SCALAR && dsts[k] == nullptr && e.name == field.name) visible = &e;
             }
             if (visible == nullptr) {
-                result.entries_.push_back(std::move(field));
+                if (by_key < n) {
+                    // adapters4 (genfix4 G4-1): a field no output names is one key's field of the fields-by-key output
+                    result.entries_[by_key].present = true;
+                    result.entries_[by_key].fields.push_back(std::move(field));
+                } else {
+                    result.entries_.push_back(std::move(field));
+                }
                 continue;
             }
             visible->present = field.present;
             visible->number = field.number;
             visible->array = std::move(field.array);
             visible->texts = std::move(field.texts);
+            visible->text = std::move(field.text);
+            visible->is_text = field.is_text;
             visible->states = std::move(field.states);
         }
         return result;
@@ -3994,6 +4015,7 @@ private:
     bool gil_free_ = false;  // describe's flags carry MOJOLEARN_GIL_FREE: calls may run on several threads at once
     std::vector<std::string> names_;
     std::vector<std::int64_t> kinds_;
+    std::vector<std::string> by_key_;  // the fields-by-key outputs (adapters4, genfix4 G4-1)
 };
 
 } // namespace detail

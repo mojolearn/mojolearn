@@ -1102,6 +1102,10 @@ def function_text(f, slot):
         call = "Runtime.functionFilled %d %s %s %s %s %s %s" % (
             slot, lean_string(f["path"]), lean_string(src), lean_string(farrays[0]), lean_string(fparams[0]),
             source, kw)
+    elif f["by_key_outputs"]:
+        # adapters4 (genfix4 G4-1): an output of one RESULT field per key (a Value.fields by key)
+        call = "Runtime.functionByKey %d %s (%s) %s %s" % (slot, lean_string(f["path"]), arr, kw,
+                                                           lean_string(f["by_key_outputs"][0]))
     else:
         call = "Runtime.function %d %s (%s) %s" % (slot, lean_string(f["path"]), arr, kw)
     forms = text_forms_literal(f)

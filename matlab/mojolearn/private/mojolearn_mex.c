@@ -2997,7 +2997,7 @@ static void ml_rich_array(const mxArray *a, const char *key, const void **data, 
     *dtype = f.dtype;
 }
 
-/* 'function_call', id, keys, values, types, array_keys, arrays, array_ranks -> [names (cell row), outputs (cell row),
+/* 'function_call', id, keys, values, types, array_keys, arrays, array_ranks[, by_key] -> [names (cell row), outputs (cell row),
  * notice_texts, notice_categories]: ONE CALL of function `id` with its named values and arrays (a list of arrays is its
  * key repeated, one per item, by Model.m). Every visible output in order: a scalar one number ([] when absent for these
  * values), an ARRAY of rank 0 .. 2 whose size the call gives allocated here as its MATLAB array and written by the core
@@ -3010,6 +3010,8 @@ static void cmd_function_call(ML_ARGS) {
     ml_named v;
     ml_named_of(prhs[2], prhs[3], prhs[4], &v);
     const mxArray *akeys_in = prhs[5], *arrays = prhs[6], *ranks_in = prhs[7];
+    /* adapters4 (genfix4 G4-1): an optional 9th argument, the outputs of one RESULT field per key (a cellstr) */
+    const mxArray *by_key = nrhs > 8 && mxIsCell(prhs[8]) ? prhs[8] : NULL;
     size_t na = mxIsCell(arrays) ? mxGetNumberOfElements(arrays) : 0;
     if ((na > 0 && (!mxIsCell(akeys_in) || mxGetNumberOfElements(akeys_in) != na)) ||
         (na > 0 && mxGetNumberOfElements(ranks_in) != na)) {
@@ -3092,6 +3094,33 @@ static void cmd_function_call(ML_ARGS) {
         if (okind[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) {
             double x = values[scalar++];
             if (sdtypes[k] >= 0) mxSetCell(outs, (mwIndex)k, ml_scalar(x));
+            continue;
+        }
+        int keyed = 0;
+        for (size_t j = 0; by_key != NULL && j < mxGetNumberOfElements(by_key); j++) {
+            keyed |= !strcmp(ml_text(mxGetCell(by_key, (mwIndex)j), "a fields-by-key output"), oname[k]);
+        }
+        if (keyed && result != 0) {
+            /* adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank: every
+             * RESULT field no output of the function names, as two cell rows {names; values} (Model.m makes the
+             * containers.Map: a key such as 'obs/cell_type.codes' is no struct field name) */
+            int64_t count = 0;
+            int64_t rc = ml_result_count(result, &count);
+            if (rc != 0) ml_raise_core_freeing("result_count", rc, result);
+            char **fnames = (char **)mxMalloc(sizeof(char *) * (count > 0 ? (size_t)count : 1));
+            int64_t n_keyed = 0;
+            for (int64_t i = 0; i < count; i++) {
+                char *name = ml_result_name_at(result, i);
+                int named = !strcmp(name, "notices") || !strcmp(name, "notice_categories") || name[0] == '@';
+                for (int64_t q = 0; q < n_out && !named; q++) named = !strcmp(name, oname[q]);
+                if (!named) fnames[n_keyed++] = name;
+            }
+            mxArray *pair = mxCreateCellMatrix(2, (mwSize)n_keyed);
+            for (int64_t i = 0; i < n_keyed; i++) {
+                mxSetCell(pair, (mwIndex)(2 * i), ml_cstr(fnames[i]));
+                mxSetCell(pair, (mwIndex)(2 * i + 1), ml_result_field(result, fnames[i]));
+            }
+            mxSetCell(outs, (mwIndex)k, pair);
             continue;
         }
         if (dsts[k] != NULL || sdtypes[k] < 0 || result == 0) continue;

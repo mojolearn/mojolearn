@@ -3836,6 +3836,9 @@ type Output struct {
 	Scalar float64
 	Array  Array
 	Absent bool
+	// Fields: an output that is one RESULT field per key (adapters4, genfix4 G4-1: read_h5ad's elements), each
+	// named by its key and in its own dtype and rank, in the RESULT's order (Outputs.Get reads one by key)
+	Fields Outputs
 	// Warnings: set only on the one entry (Name "", Absent) that carries the call's warnings (Outputs.Warnings)
 	Warnings []Warning
 }
@@ -3919,6 +3922,19 @@ type function struct {
 	// lists: the function has an ARRAY LIST or per-item output (generated from the manifest): its RESULT's other
 	// fields are read too
 	lists bool
+	// byKey: the outputs that are one RESULT field per key (adapters4, genfix4 G4-1; generated from the manifest's
+	// "fields_by_key"): every RESULT field no output names goes into that output's Fields
+	byKey []string
+}
+
+// isByKey: output name is one of the function's fields-by-key outputs (a handful of names at most).
+func (f *function) isByKey(name string) bool {
+	for _, n := range f.byKey {
+		if n == name {
+			return true
+		}
+	}
+	return false
 }
 
 // rank1or2 is the manifest rank of an array that may be a vector or a matrix ("[n] or [n,k]").
@@ -4078,6 +4094,9 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	for k := 0; k < nOut; k++ {
 		out[k].Name = f.names[k]
 		s := sshapes[k*width : k*width+width]
+		if len(f.byKey) > 0 && f.isByKey(f.names[k]) {
+			continue // its fields are read from the RESULT after the call (adapters4, genfix4 G4-1)
+		}
 		if sdtypes[k] < 0 {
 			out[k].Absent = true
 			continue
@@ -4161,6 +4180,20 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 			continue
 		}
 		if out[k].Absent || out[k].Array != nil || result == 0 {
+			continue
+		}
+		if len(f.byKey) > 0 && f.isByKey(f.names[k]) {
+			// adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank: every
+			// RESULT field no output of the function names
+			read := make(map[string]bool, nOut)
+			for _, n := range f.names {
+				read[n] = true
+			}
+			fields, err := resultOutputs(result, read)
+			if err != nil {
+				return nil, err
+			}
+			out[k].Fields = fields
 			continue
 		}
 		a, err := resultField(result, f.names[k], f.cnames[k])

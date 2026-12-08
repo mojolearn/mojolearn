@@ -424,6 +424,12 @@ opaque methodInfo (cls method : @& String) : IO (Array Int64)
 opaque function (slot : UInt32) (path : @& String) (arrays : @& Array (String × Option NDArray))
     (values : @& Kwargs) : IO Value
 
+/-- A function whose output `byKey` is ONE RESULT FIELD PER KEY (adapters4, genfix4 G4-1: read_h5ad's `elements`):
+that output is a `Value.fields` of every RESULT field no other output names, each by its key in its own dtype. -/
+@[extern "ml_lean_function_by_key"]
+opaque functionByKey (slot : UInt32) (path : @& String) (arrays : @& Array (String × Option NDArray))
+    (values : @& Kwargs) (byKey : @& String) : IO Value
+
 /-- A function whose arrays and structure text the adapter fills from ONE value (the digest of any value): a numeric
 array goes whole as `source`; any other value as its structure text (`paramKey`) and the arrays inside it (the list
 `arrayKey`). -/

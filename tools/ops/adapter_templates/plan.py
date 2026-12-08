@@ -586,7 +586,23 @@ def output_plan(o):
         "positions": bool(o.get("positions")),
         "dtype_follows": o.get("dtype_follows"),
         "kinds": o.get("kinds"),
+        # adapters4 (genfix4 G4-1): the earlier TEXT output whose keys name this output's RESULT fields, or None
+        "fields_by_key": fields_by_key(o),
+        "per_item": o.get("per_item"),
+        "list": bool(o.get("list")),
+        # a list output read as "<prefix><i>" fields ("list" or "per_item"; never a fields_by_key one)
+        "item_list": bool(o.get("list") or o.get("per_item")) and not fields_by_key(o),
     })
+
+
+def fields_by_key(o):
+    """FIELDS BY KEY (adapters4, genfix4 G4-1: read_h5ad's `elements`): the name of the earlier TEXT output whose
+    items name this output's fields, or None. Such an output is ONE RESULT FIELD PER KEY, named by the key itself, each
+    in its own dtype and rank (read from the RESULT: mojolearn_result_get / _shape); its fields are every RESULT field
+    not named by another output of the function. A runtime answers its language's map {field name: value} (a rank-0
+    TEXT field its string). Never a "<list>_<output>_<i>" ARRAY LIST read (`item_list` is False for it)."""
+    v = o.get("fields_by_key")
+    return v if isinstance(v, str) and v else None
 
 
 #: the C55 output kinds that make a method's call the rich form (the MATLAB runtime's call_rich, the Julia runtime's
@@ -940,6 +956,11 @@ def function_plan(f):
         "dst_pairs": [(p.get("name", ""), p["dst_of"]) for p in f.get("params") or [] if p.get("dst_of")],
         "follows": [(o.get("name", ""), o["dtype_follows"]) for o in f.get("outputs") or []
                     if isinstance(o.get("dtype_follows"), str)],
+        # adapters4 (genfix4 G4-1): the outputs read as one RESULT field per key (`fields_by_key`), in output order
+        "by_key_outputs": [o.get("name", "") for o in f.get("outputs") or [] if fields_by_key(o)],
+        # the outputs read as "<prefix><i>" fields (a "list" or "per_item" output; a fields_by_key one never)
+        "item_list_outputs": [o.get("name", "") for o in f.get("outputs") or []
+                              if (o.get("list") or o.get("per_item")) and not fields_by_key(o)],
         "structured_params": [(p.get("name", ""), p.get("value", "")) for p in f.get("params") or []
                               if param_plan(p)["structured"]],
     })

@@ -1519,6 +1519,39 @@ static lean_object *ml_result_all(int64_t result, int single) {
     return ml_v_obj(V_FIELDS, fields);
 }
 
+/* adapters4 (genfix4 G4-1): a FIELDS-BY-KEY output (read_h5ad's elements): every RESULT field none of the function's
+ * `n` visible outputs (`names`) names, each by its key in its own dtype and rank, as a Value.fields in the RESULT's
+ * order (the core's own "@" fields and the notice fields left out). Once per call. */
+static lean_object *ml_result_keyed(int64_t result, char *const *names, int64_t n) {
+    int64_t count = 0;
+    int64_t rc = ml_result_count(result, &count);
+    if (rc != 0) {
+        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_count", rc));
+        return NULL;
+    }
+    lean_object *fields = ml_empty_array();
+    for (int64_t k = 0; k < count; k++) {
+        char name[ML_NAME_CAP];
+        int64_t len = 0;
+        rc = ml_result_name(result, k, name, sizeof name, &len);
+        if (rc != 0) {
+            lean_dec(fields);
+            snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_name", rc));
+            return NULL;
+        }
+        int named = ml_reserved_field(name);
+        for (int64_t q = 0; q < n && !named; q++) named = names[q] != NULL && !strcmp(names[q], name);
+        if (named) continue;
+        lean_object *v = ml_result_field(result, name);
+        if (v == NULL) {
+            lean_dec(fields);
+            return NULL;
+        }
+        fields = lean_array_push(fields, ml_pair(lean_mk_string(name), v));
+    }
+    return ml_v_obj(V_FIELDS, fields);
+}
+
 /* A handle-valued or meta-estimator RESULT attribute, by its "@form" word (the header's MOJOLEARN_RESULT_FORM_*) */
 static lean_object *ml_result_by_form(int64_t result, const char *attribute) {
     int64_t form = MOJOLEARN_RESULT_FORM_FIELDS, rows, cols, dtype;
@@ -2932,9 +2965,24 @@ static void ml_fslot_drop(ml_fslot *f) {
 /* ONE FUNCTION CALL: arrays as (key, Option NDArray) in the signature's order (an absent optional one none; a list's
  * items under its key repeated), values by name. The outputs the core sizes before the call are allocated as Lean
  * arrays and written by the core in place; the rest come from the RESULT. One output: itself; several: Value.fields. */
+static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_obj_arg arrays, b_lean_obj_arg values,
+                                     const char *by_key);
+
 LEAN_EXPORT lean_obj_res ml_lean_function(uint32_t slot, b_lean_obj_arg path, b_lean_obj_arg arrays,
                                           b_lean_obj_arg values, lean_obj_arg world) {
     (void)world;
+    return ml_function_body(slot, path, arrays, values, NULL);
+}
+
+/* adapters4 (genfix4 G4-1): a function whose output `by_key` is one RESULT field per key (Runtime.functionByKey). */
+LEAN_EXPORT lean_obj_res ml_lean_function_by_key(uint32_t slot, b_lean_obj_arg path, b_lean_obj_arg arrays,
+                                                 b_lean_obj_arg values, b_lean_obj_arg by_key, lean_obj_arg world) {
+    (void)world;
+    return ml_function_body(slot, path, arrays, values, lean_string_cstr(by_key));
+}
+
+static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_obj_arg arrays, b_lean_obj_arg values,
+                                     const char *by_key) {
     ML_ENSURE();
     ml_scratch sc = {0};
     ml_pack pk;
@@ -3029,6 +3077,7 @@ LEAN_EXPORT lean_obj_res ml_lean_function(uint32_t slot, b_lean_obj_arg path, b_
             n_values++;
             continue;
         }
+        if (by_key != NULL && f->names[k] != NULL && !strcmp(f->names[k], by_key)) continue; /* read after the call */
         int known = f->kinds[k] == MOJOLEARN_OUTPUT_KIND_ARRAY && dranks[k] >= 0 && dranks[k] <= 8 &&
                     ddtypes[k] >= 0 && ml_tag_of_code(ddtypes[k]) >= 0 && ddtypes[k] != MOJOLEARN_DTYPE_TEXT;
         for (int64_t j = 0; known && j < dranks[k]; j++) known = dshapes_w[8 * k + j] >= 0;
@@ -3072,6 +3121,9 @@ LEAN_EXPORT lean_obj_res ml_lean_function(uint32_t slot, b_lean_obj_arg path, b_
                 v = ml_v_obj(V_ARRAY, outs[k]);
             }
             outs[k] = NULL;
+        } else if (by_key != NULL && result != 0 && f->names[k] != NULL && !strcmp(f->names[k], by_key)) {
+            /* adapters4 (genfix4 G4-1): one field per key, every RESULT field no visible output names */
+            v = ml_result_keyed(result, f->names, no);
         } else if (result != 0 && ml_result_has(result, f->names[k])) {
             v = ml_result_field(result, f->names[k]);
         } else {

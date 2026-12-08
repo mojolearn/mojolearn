@@ -675,10 +675,26 @@ classdef Model < handle
             end
             vtypes = mojolearn.Model.types_of(vkeys, spec.param_names, spec.param_types);
             vvals = cellfun(@(v) mojolearn.Model.core_value(v), vvals, 'UniformOutput', false);
-            [onames, outs, nt, nc] = mojolearn.internal.mojolearn_mex('function_call', id, vkeys, vvals, vtypes, akeys, arrays, ranks);
+            if isfield(spec, 'by_key') && ~isempty(spec.by_key)
+                % adapters4 (genfix4 G4-1): the outputs of one RESULT field per key come back as {names; values}
+                [onames, outs, nt, nc] = mojolearn.internal.mojolearn_mex('function_call', id, vkeys, vvals, vtypes, ...
+                                                                          akeys, arrays, ranks, spec.by_key);
+            else
+                [onames, outs, nt, nc] = mojolearn.internal.mojolearn_mex('function_call', id, vkeys, vvals, vtypes, ...
+                                                                          akeys, arrays, ranks);
+            end
             % new states adopted FIRST, then the warnings (a warning the caller made an error must not leave states
             % nothing owns; audit-matlab)
             outs = cellfun(@(v) mojolearn.Model.adopt_field(v), outs, 'UniformOutput', false);
+            if isfield(spec, 'by_key') && ~isempty(spec.by_key)
+                for k = find(ismember(onames, spec.by_key))
+                    % a containers.Map {key -> its field} (a key such as 'obs/cell_type.codes' is no struct field)
+                    pair = outs{k};
+                    if iscell(pair) && size(pair, 1) == 2
+                        outs{k} = containers.Map(pair(1, :), pair(2, :), 'UniformValues', false);
+                    end
+                end
+            end
             mojolearn.Model.warn(nt, nc);
         end
     end

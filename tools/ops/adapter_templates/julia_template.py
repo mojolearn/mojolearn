@@ -1149,6 +1149,9 @@ def function_slot(f):
         # adapters3 (wire6 W6-6): an output allocated in its input's dtype when that is float64 (matmul's product)
         kws.append("follows = Dict{String,String}(%s)" % ", ".join("%s => %s" % (jl_string(k), jl_string(v))
                                                                     for k, v in follows))
+    if f["by_key_outputs"]:
+        # adapters4 (genfix4 G4-1): an output that is one RESULT field per key (read_h5ad's elements): a Dict
+        kws.append("by_key = %s" % jl_strings(f["by_key_outputs"]))
     return "_Function(%s, %s%s)" % (jl_string(f["path"]), types_literal(f["structured_params"]),
                                     "; " + ", ".join(kws) if kws else "")
 

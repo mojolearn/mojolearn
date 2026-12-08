@@ -1569,7 +1569,10 @@ def function_lines(f, scope_names, scope):
     out.append("/// %s" % comment(f["doc"]))
     out.append("/// Python: %s. Returns %s." % (python_signature(f), returns))
     out.append("inline %s %s(%s) {" % (ret, name, ", ".join(params)))
-    out.append("    static const detail::FunctionTable table(%s);  // found once per process" % cstr(f["path"]))
+    # adapters4 (genfix4 G4-1): an output of one RESULT field per key (Outputs::fields)
+    by_key = (", {%s}" % ", ".join(cstr(n) for n in f["by_key_outputs"])) if f["by_key_outputs"] else ""
+    out.append("    static const detail::FunctionTable table(%s%s);  // found once per process" % (cstr(f["path"]),
+                                                                                                by_key))
     if filled:
         src_arg = next(p.split("&")[-1] for p in params if p.startswith("const DigestValue &"))
         out.append("    const detail::DigestParts parts_ = detail::digest_parts(%s);  // the one encoder, once" % src_arg)

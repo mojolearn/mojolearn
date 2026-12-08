@@ -2354,6 +2354,8 @@ def function_lines(f, def_name=None):
     lists = {a["name"]: ("named" if a.get("named") else "list") for a in f["arrays"] if a.get("list")}
     list_outputs = {}
     for o in f["outputs"]:
+        if o["fields_by_key"]:
+            continue  # adapters4 (genfix4 G4-1): one field per key, never a "<prefix><i>" list (`by_key` below)
         if o.get("per_item"):
             list_outputs[o["name"]] = "%s_%s_" % (o["per_item"], o["name"])
         elif o.get("list"):
@@ -2393,6 +2395,9 @@ def function_lines(f, def_name=None):
         # adapters3 (wire6 W6-6, fast-kernels2 W2): an output allocated in the named input's dtype when that is float64
         # (linalg.matmul's product)
         extra.append("follows=%s" % py_value(follows))
+    if f["by_key_outputs"]:
+        # adapters4 (genfix4 G4-1): an output that is one RESULT field per key (read_h5ad's elements), a dict
+        extra.append("by_key=%s" % py_value(tuple(f["by_key_outputs"])))
     lines = ["%s = _Function(%r, {%s}%s%s%s)" % (slot, f["path"], ", ".join(
         "%r: %r" % kv for kv in special_types(f["params"]).items()),
         ", result_object=True" if f.get("result_object") else "",

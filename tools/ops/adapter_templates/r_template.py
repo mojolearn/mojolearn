@@ -979,6 +979,9 @@ def functions_r(plans):
         if named:
             extra += ", named = c(%s)" % ", ".join(json.dumps(n) for n in named)
         extra += function_rich_data(f)
+        if f["by_key_outputs"]:
+            # adapters4 (genfix4 G4-1): an output of one RESULT field per key (a named list; src glue `by_key`)
+            extra += ", by_key = c(%s)" % ", ".join(json.dumps(n) for n in f["by_key_outputs"])
         rows.append("  %s = list(arrays = c(%s), values = c(%s), outputs = c(%s)%s)" % (
             json.dumps(f["path"]), ", ".join(json.dumps(a["name"]) for a in f["arrays"]),
             ", ".join("%s = %s" % (r_key(p["name"]), json.dumps(p["value"])) for p in f["params"]),

@@ -1457,8 +1457,11 @@ def function_go(names, f):
     if filled:
         return filled_function_go(names, f, go, var, filled)
     options, made = option_funcs(names, go, "function %s" % f["path"], f["params"], "Option", "With")
-    lists = any(o.get("list") or o.get("per_item") or o.get("dtype") == "as_item" for o in f["outputs"])
-    out = ["var %s = &function{path: %s%s}" % (var, go_str(f["path"]), ", lists: true" if lists else ""), "",
+    # adapters4 (genfix4 G4-1): a list output is keyed on "list" / "per_item" only (plan `item_list_outputs`); an
+    # output of one RESULT field per key ("fields_by_key", dtype "as_item") is read into its Fields (`byKey`)
+    lists = bool(f["item_list_outputs"])
+    by_key = ", byKey: []string{%s}" % ", ".join(go_str(n) for n in f["by_key_outputs"]) if f["by_key_outputs"] else ""
+    out = ["var %s = &function{path: %s%s%s}" % (var, go_str(f["path"]), ", lists: true" if lists else "", by_key), "",
            "// %s is %s: %s" % (go, f["path"], sentence(f["doc"]))]
     if docs:
         out.append("// Its arrays: %s." % "; ".join(docs))

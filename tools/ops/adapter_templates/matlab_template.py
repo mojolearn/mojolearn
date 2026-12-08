@@ -774,14 +774,16 @@ def function_spec(f):
     plan's public arrays and values."""
     arrays = f["public_arrays"]
     params = f["public_params"]
+    # adapters4 (genfix4 G4-1): an output of one RESULT field per key (a containers.Map: Model.call_function_all)
+    by_key = (", 'by_key', {%s}" % m_cellstr(f["by_key_outputs"])) if f["by_key_outputs"] else ""
     return ("struct('positional', {%s}, 'array_names', {%s}, 'array_ranks', %s, 'array_lists', logical(%s), "
-            "'array_named', logical(%s), 'param_names', {%s}, 'param_types', {%s}, 'output_names', {%s})" % (
+            "'array_named', logical(%s), 'param_names', {%s}, 'param_types', {%s}, 'output_names', {%s}%s)" % (
                 m_cellstr(f["positional"]), m_cellstr([a["name"] for a in arrays]),
                 "[%s]" % ", ".join("%d" % a["rank_code"] for a in arrays) if arrays else "zeros(1, 0)",
                 "[%s]" % ", ".join("1" if a["list"] else "0" for a in arrays) if arrays else "zeros(1, 0)",
                 "[%s]" % ", ".join("1" if a["named"] else "0" for a in arrays) if arrays else "zeros(1, 0)",
                 m_cellstr([p["name"] for p in params]), m_cellstr([p["value"] for p in params]),
-                m_cellstr([o["name"] for o in f["outputs"]])))
+                m_cellstr([o["name"] for o in f["outputs"]]), by_key))
 
 
 def matlab_qualified(f):

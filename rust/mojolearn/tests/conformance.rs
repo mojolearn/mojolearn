@@ -548,7 +548,8 @@ fn numbers(out: &FunctionOutput) -> Vec<f64> {
             ArrayData::U8(v) => v.iter().map(|&x| f64::from(x)).collect(),
         },
         // a TEXT field has no numbers (`same_bits` compares texts as texts below)
-        FunctionOutput::Texts(_) | FunctionOutput::Text(_) => Vec::new(),
+        // (adapters4: a fields-by-key output's fields are compared field by field by `same_bits`)
+        FunctionOutput::Texts(_) | FunctionOutput::Text(_) | FunctionOutput::Fields(_) => Vec::new(),
     }
 }
 
@@ -562,6 +563,7 @@ fn same_bits(a: &Outputs, b: &Outputs) -> bool {
                 (FunctionOutput::Scalar(_), FunctionOutput::Scalar(_)) => true,
                 (FunctionOutput::Texts(x), FunctionOutput::Texts(y)) => x == y,
                 (FunctionOutput::Text(x), FunctionOutput::Text(y)) => x == y,
+                (FunctionOutput::Fields(x), FunctionOutput::Fields(y)) => same_bits(x, y),
                 _ => false,
             };
             let (va, vb) = (numbers(oa), numbers(ob));

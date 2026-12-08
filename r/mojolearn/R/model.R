@@ -1852,10 +1852,14 @@ print.mojolearn_model <- function(x, ...) {
   raw <- names(info$texts)[vapply(info$texts, function(t) t %in% c("utf8", "json", "uint8"), logical(1))]
   out <- .ml_classed(.Call(C_ml_function_call, id, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples,
                            v$handles, array_keys, lapply(arrays, .ml_function_array),
-                           if (is.null(raw)) character(0) else as.character(raw)))
+                           if (is.null(raw)) character(0) else as.character(raw),
+                           # adapters4 (genfix4 G4-1): the outputs of one RESULT field per key (a named list each)
+                           if (is.null(info$by_key)) character(0) else as.character(info$by_key)))
   # the function's warnings (its RESULT's notices: ABI 11 mojolearn_result_notice), raised as Python raises them
   .ml_warn_result(out)
   out <- lapply(out, .ml_function_output)
+  # (adapters4, genfix4 G4-1: a fields-by-key output's fields of rank above 2 take their R extents the same way)
+  for (k in intersect(names(out), info$by_key)) out[[k]] <- lapply(out[[k]], .ml_function_output)
   # ABI 11: an output that is an estimator (MOJOLEARN_DTYPE_ESTIMATOR: from_nmtran, check_cv, get_scorer) is a NEW
   # state the caller owns: the glue adopts each handle into an external pointer with its finalizer (one, or a list);
   # here each becomes a model of the class the core names (`.ml_wrap_state`), as load_model's

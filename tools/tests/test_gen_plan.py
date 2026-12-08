@@ -159,3 +159,14 @@ def test_function_signature_forms():
     fp = plan.build_plans(manifest())["functions"][0]
     assert fp["signature_forms"] == [("y", "array"), ("w", "array_keyword"), ("out", "dst")]
     assert fp["dst_pairs"] == [("out", "score")] and fp["signature_params"] == ["out"]
+
+
+def test_fields_by_key_is_no_item_list():
+    # adapters4 (genfix4 G4-1): read_h5ad's elements is one RESULT field per key; a per-item output stays a list
+    fp = plan.function_plan({"path": "adapters.h5ad.read_h5ad", "outputs": [
+        {"name": "keys", "kind": "data", "dtype": "TEXT"},
+        {"name": "elements", "kind": "data", "dtype": "as_item", "fields_by_key": "keys"},
+        {"name": "train", "kind": "data", "dtype": "as_item", "per_item": "arrays"}]})
+    assert fp["by_key_outputs"] == ["elements"] and fp["item_list_outputs"] == ["train"]
+    assert [o["fields_by_key"] for o in fp["outputs"]] == [None, "keys", None]
+    assert [o["item_list"] for o in fp["outputs"]] == [False, False, True]

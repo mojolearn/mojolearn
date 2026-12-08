@@ -4457,11 +4457,13 @@ class _Function:
                  # params, state outputs
                  "result_class", "texts", "json_text", "states", "ints_exact",
                  # adapters3 (wire6 W6-6): {output: the input whose float64 dtype it is allocated in} (matmul's product)
-                 "follows")
+                 "follows",
+                 # adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (read_h5ad's elements)
+                 "by_key")
 
     def __init__(self, path, types, result_object=False, json_outputs=(), dtypes=None, lists=None,
                  list_outputs=None, sparse_outputs=(), star=None, result_class=None, texts=None, json_text=(),
-                 states=None, ints_exact=(), follows=None):
+                 states=None, ints_exact=(), follows=None, by_key=()):
         """ABI 11 (lane W2-GEN): `dtypes` {array: its manifest dtype names} (the dtypes passed by pointer as they are;
         an array not named takes the four core reals); `lists` {array: "list" | "named"} (an ARRAY LIST: the caller
         gives a sequence of arrays, or a dict of them for "named"; the key is repeated once per item, or
@@ -4489,6 +4491,7 @@ class _Function:
         self.json_text = frozenset(json_text)
         self.ints_exact = frozenset(ints_exact)  # leftovers3 W-LO12: a list of ints only is INTEGERS
         self.follows = dict(follows or {})
+        self.by_key = frozenset(by_key)
         self.states = dict(states or {})
         self.result_type = None
         self.id = -1
@@ -4707,7 +4710,8 @@ def _function_call(f, arrays, values, outs=()):
                 d_shapes[k] = ctypes.addressof(shape_arr)
             elif f.out_kinds[k] == OUTPUT_KIND_ARRAY and s_dtypes[k] in _DST_CODES and all(e >= 0 for e in ext) \
                     and f.out_names[k] not in f.json_outputs and f.out_names[k] not in f.list_outputs \
-                    and f.out_names[k] not in f.sparse_outputs and f.out_names[k] not in f.states:
+                    and f.out_names[k] not in f.sparse_outputs and f.out_names[k] not in f.states \
+                    and f.out_names[k] not in f.by_key:
                 # ABI 11: a complex / U8 / U32 / I8 / BF16 output too, in its own dtype (BF16 as its raw words)
                 code = s_dtypes[k]
                 follow = f.follows.get(f.out_names[k])
@@ -4745,6 +4749,11 @@ def _function_call(f, arrays, values, outs=()):
                     scalar += 1
                 elif dsts[k] is not None:
                     outputs[k] = dsts[k] if (s_ranks[k] or f.out_names[k] in given) else dsts[k][0]
+                elif f.out_names[k] in f.by_key:
+                    # adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank:
+                    # every RESULT field no other output names, as {name: value} in the RESULT's order
+                    outputs[k] = {name: _result_field(result.value, name) for name in _result_names(result.value)
+                                  if name not in f.out_names} if result.value else {}
                 elif f.out_names[k] in f.list_outputs and result.value:
                     # ABI 11: a "list" / "per_item" output: its fields "<prefix><i>" (or a named item's name) in order
                     outputs[k] = _list_fields(result.value, f.list_outputs[f.out_names[k]])

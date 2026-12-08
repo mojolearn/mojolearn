@@ -4701,6 +4701,9 @@ pub enum FunctionOutput {
     Texts(Vec<String>),
     /// One text (adapters3, wire6 W6-3: a TEXT field the core declares of rank 0, Sequential.layers' layer name).
     Text(String),
+    /// One field per key (adapters4, genfix4 G4-1: the manifest's "fields_by_key", read_h5ad's elements): every
+    /// RESULT field no other output names, each named by its key and in its own dtype and rank, in the RESULT's order.
+    Fields(Outputs),
 }
 
 /// The outputs of a function call, or of a method whose outputs are a RESULT, by name, in their order (an output that
@@ -4755,6 +4758,14 @@ impl Outputs {
     pub fn text(&self, name: &str) -> Option<&str> {
         match self.get(name) {
             Some(FunctionOutput::Text(t)) => Some(t),
+            _ => None,
+        }
+    }
+
+    /// Output `name` as its fields by key (adapters4, genfix4 G4-1: read_h5ad's elements; `fields.get(key)`).
+    pub fn fields(&self, name: &str) -> Option<&Outputs> {
+        match self.get(name) {
+            Some(FunctionOutput::Fields(f)) => Some(f),
             _ => None,
         }
     }
@@ -4844,13 +4855,22 @@ fn find_function(path: &CStr) -> Result<FunctionMeta> {
 /// looks nothing up).
 pub(crate) struct FunctionCell {
     path: &'static CStr,
+    /// adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (generated from the manifest's
+    /// "fields_by_key"; empty for most functions)
+    by_key: &'static [&'static CStr],
     meta: OnceLock<Result<FunctionMeta>>,
 }
 
 impl FunctionCell {
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) const fn new(path: &'static CStr) -> Self {
-        FunctionCell { path, meta: OnceLock::new() }
+        FunctionCell { path, by_key: &[], meta: OnceLock::new() }
+    }
+
+    /// A function with outputs of one RESULT field per key (adapters4, genfix4 G4-1: read_h5ad's elements).
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such an output
+    pub(crate) const fn with_by_key(path: &'static CStr, by_key: &'static [&'static CStr]) -> Self {
+        FunctionCell { path, by_key, meta: OnceLock::new() }
     }
 
     fn get(&self) -> Result<&FunctionMeta> {
@@ -4903,6 +4923,13 @@ fn element_size(dtype: i64) -> usize {
 /// Every field of a RESULT, by name in its order (mojolearn_result_count / _name; ABI 9): a TEXT field
 /// (get_feature_names_out's names) as its texts, every other as an array.
 fn read_fields(result: i64) -> Result<Outputs> {
+    read_fields_except(result, &[], true)
+}
+
+/// Every field of a RESULT but those named in `skip` (adapters4, genfix4 G4-1: a fields-by-key output's fields are
+/// every field no other output names), with the RESULT's warnings when `notices` (a fields-by-key output leaves them to
+/// the call's own Outputs).
+fn read_fields_except(result: i64, skip: &[(CString, i64)], notices: bool) -> Result<Outputs> {
     let mut count = 0i64;
     // SAFETY: a live result handle; count a live local ("count may NOT be NULL"). A result read takes no lock ("may be
     // READ ... from any thread").
@@ -4928,11 +4955,15 @@ fn read_fields(result: i64) -> Result<Outputs> {
         if name.as_c_str() == c"notices" || name.as_c_str() == c"notice_categories" {
             continue;
         }
+        if skip.iter().any(|(n, _)| n.as_c_str() == name.as_c_str()) {
+            continue;
+        }
         if let Some(field) = read_field(result, &name)? {
             items.push((name.to_string_lossy().into_owned(), field));
         }
     }
-    Ok(Outputs { items, warnings: read_notices(result)? })
+    let warnings = if notices { read_notices(result)? } else { Vec::new() };
+    Ok(Outputs { items, warnings })
 }
 
 /// THE WARNINGS OF A RESULT (ABI 11, mojolearn_result_notice): notice 0, 1, ... until *category answers -1, each by the
@@ -5209,8 +5240,10 @@ impl<'a> FunctionCall<'a> {
                 }
             }
             given_dtypes.push(None);
+            // adapters4 (genfix4 G4-1): a fields-by-key output is read from the RESULT after the call
+            let by_key = cell.by_key.iter().any(|k| *k == name.as_c_str());
             match known {
-                Some(shape) if *kind == sys::MOJOLEARN_OUTPUT_KIND_ARRAY && dtype >= 0 => {
+                Some(shape) if *kind == sys::MOJOLEARN_OUTPUT_KIND_ARRAY && dtype >= 0 && !by_key => {
                     let count = shape.iter().try_fold(1usize, |acc, &e| product(acc, e))?;
                     let (data, p) = alloc_output(dtype, count)?;
                     dsts.push(p);
@@ -5290,6 +5323,12 @@ impl<'a> FunctionCall<'a> {
                 }
                 continue;
             }
+            if result.0 != 0 && cell.by_key.iter().any(|k| *k == name.as_c_str()) {
+                // adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank: every
+                // RESULT field no output of the function names
+                items.push((shown, FunctionOutput::Fields(read_fields_except(result.0, &meta.outputs, false)?)));
+                continue;
+            }
             match buffer {
                 Some(data) => items.push((shown, FunctionOutput::Array(NdArray { shape, data, dtype }))),
                 None if result.0 != 0 && dtype >= 0 => {
@@ -5320,7 +5359,7 @@ pub fn check_result_object(class: &str) -> Result<Outputs> {
 pub fn call_function(path: &str, arrays: &[(&str, ArrayRef<'_>)], values: &[(&str, Value)]) -> Result<Outputs> {
     let path = c_string(path, "a function path")?;
     let meta = find_function(&path)?;
-    let cell = FunctionCell { path: c"", meta: OnceLock::new() };
+    let cell = FunctionCell { path: c"", by_key: &[], meta: OnceLock::new() };
     let _ = cell.meta.set(Ok(meta));
     let mut call = FunctionCall::new();
     for (k, a) in arrays {

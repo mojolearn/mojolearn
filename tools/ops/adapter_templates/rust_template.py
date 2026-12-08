@@ -1837,7 +1837,11 @@ def function_rs(f, ind, names):
             "%s        self.call.run(&%s)" % (pad, cell),
             "%s    }" % pad,
             "%s}" % pad, "",
-            "%sstatic %s: FunctionCell = FunctionCell::new(%s);" % (pad, cell, c_lit(f["path"])), ""]
+            # adapters4 (genfix4 G4-1): an output of one RESULT field per key (FunctionOutput::Fields)
+            ("%sstatic %s: FunctionCell = FunctionCell::with_by_key(%s, &[%s]);" % (
+                pad, cell, c_lit(f["path"]), ", ".join(c_lit(n) for n in f["by_key_outputs"]))
+             if f["by_key_outputs"] else
+             "%sstatic %s: FunctionCell = FunctionCell::new(%s);" % (pad, cell, c_lit(f["path"]))), ""]
     return out
 
 
