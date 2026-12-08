@@ -3,8 +3,8 @@
 // The estimator classes of the C++ adapter (tools/ops/adapter_templates/cpp_template.py). Regenerate with
 // python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang cpp.
 //
-// NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
-//   ProphetForecaster: fit takes X of shape [o]: the runtime passes a matrix only in this pass
+// NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
+//   ProphetForecaster: fit takes X of shape [o]: the runtime passes a matrix or a rank-3 array
 //   CausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 //   ParallelCausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 //   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
@@ -25368,12 +25368,13 @@ public:
     }
 
     /// step: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: total_norm (data).
-    Outputs step(const std::vector<Input> &params, const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
+    Outputs step(const Model &optimizer, const std::vector<Input> &grads, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "step");
         std::vector<Input> arrays_;
-        arrays_.insert(arrays_.end(), params.begin(), params.end());
+        arrays_.insert(arrays_.end(), held_of(optimizer).begin(), held_of(optimizer).end());
         arrays_.insert(arrays_.end(), grads.begin(), grads.end());
-        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+        const Value optimizer_value_(optimizer);
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords, {{"optimizer", &optimizer_value_}}).outputs;
     }
 
     /// update: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).

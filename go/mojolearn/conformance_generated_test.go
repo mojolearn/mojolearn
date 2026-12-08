@@ -4,7 +4,7 @@
 // The language-neutral conformance cases as Go data; conformance_test.go replays them.
 // Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang go.
 //
-// NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
+// NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
 //   SPoC: LEFT: fit_form epochs: conformance_test.go caseXY has no Go replay of it
 //   VAR: LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit
 //   STL: LEFT: an X-less, y-less fit: conformance_test.go passes X on every fit

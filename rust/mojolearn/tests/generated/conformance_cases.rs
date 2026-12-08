@@ -3885,7 +3885,7 @@ pub static SKIPPED: &[(&str, &str)] = &[
     ("InverseRealSHT", "own_smoke"),
     ("RealVectorSHT", "own_smoke"),
     ("InverseRealVectorSHT", "own_smoke"),
-    ("ProphetForecaster", "fit takes X of shape [o]: the runtime passes a matrix only in this pass"),
+    ("ProphetForecaster", "fit takes X of shape [o]: the runtime passes a matrix or a rank-3 array"),
     ("HostGBDT", "own_smoke"),
     ("HostGBDT.from_file", "own_smoke"),
     ("ConstantKernel", "spec"),

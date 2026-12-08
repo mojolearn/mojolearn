@@ -6,7 +6,7 @@
 # import (python_capi/mojolearn_capi/__init__.py).
 # Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang python.
 #
-# NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
+# NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
 #   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 #   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 #   ParallelByteLanguageModelTrainer.close: Python: the method close is the runtime's
@@ -94,7 +94,8 @@ from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _No
                        _ParamAttribute, _held_block, _delivered_block, _flatten_dict, _is_tensor_id,
                        _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,
                        _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,
-                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET)
+                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,
+                       _held_of)
 
 _INF = float("inf")
 _NAN = float("nan")
@@ -32908,17 +32909,16 @@ class GradScaler(_Estimator):
         """
         return self._admit(_M_GradScaler_unscale_, (optimizer,), _D_M_GradScaler_unscale_, _S_M_GradScaler_unscale_, (grads,))
 
-    def step(self, optimizer, grads, max_norm=_D_M_GradScaler_step[0], *params):
+    def step(self, optimizer, grads, max_norm=_D_M_GradScaler_step[0]):
         """The fitted estimator's `step`: the core runs it and returns its output.
 
         Parameters
         ----------
-        *params : array (F32)
         *grads : array (F32)
         max_norm : float or None, default=None
         optimizer : estimator
         """
-        return self._admit(_M_GradScaler_step, (max_norm, optimizer), _D_M_GradScaler_step, _S_M_GradScaler_step, (params, grads))
+        return self._admit(_M_GradScaler_step, (max_norm, optimizer), _D_M_GradScaler_step, _S_M_GradScaler_step, (_held_of(optimizer), grads))
 
     def update(self, new_scale=_D_M_GradScaler_update[0]):
         """The fitted estimator's `update`: the core runs it and returns its output.

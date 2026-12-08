@@ -298,6 +298,8 @@ comptime FN_NHOOD_ENRICHMENT = "nhood_enrichment"
 comptime FN_CO_OCCURRENCE = "co_occurrence"
 #: Read an AnnData .h5ad file: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, every element by its key in the file ('X', 'obs', 'obs/cell_type', 'obsm/X_pca', 'uns/neighbors/params'). Returns the keys read, the kind of each, and one array per value, named by its key.
 comptime FN_ADAPTERS_H5AD_READ_H5AD = "adapters.h5ad.read_h5ad"
+#: The output of adapters.h5ad.read_h5ad that is one field per key: pass it to function_call_by_key.
+comptime FN_ADAPTERS_H5AD_READ_H5AD_BY_KEY = "elements"
 #: Load a saved model for prediction on the CPU: the CPU model chosen from the file's format.
 comptime FN_HOST_MODEL = "host_model"
 #: Predict on the CPU with a saved model: host_model(path).predict(X).

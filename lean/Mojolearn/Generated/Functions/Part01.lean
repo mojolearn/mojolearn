@@ -248,7 +248,7 @@ namespace Mojolearn.Adapters.H5ad
 
 /-- Read an AnnData .h5ad file: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, every element by its key in the file ('X', 'obs', 'obs/cell_type', 'obsm/X_pca', 'uns/neighbors/params'). Returns the keys read, the kind of each, and one array per value, named by its key. Python's `adapters.h5ad.read_h5ad`; returns its output (several: `Value.fields` by name: keys, kinds, elements). -/
 def readH5ad (path : Arg) (keys : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 133 "adapters.h5ad.read_h5ad" (#[]) (Runtime.given #[("path", path), ("keys", keys)] kwargs)
+  Runtime.functionShaped 133 "adapters.h5ad.read_h5ad" (#[]) (Runtime.given #[("path", path), ("keys", keys)] kwargs) "elements" #[]
 
 end Mojolearn.Adapters.H5ad
 
@@ -304,7 +304,7 @@ namespace Mojolearn.Linalg
 
 /-- Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product. Arrays: `a` (F32/F64/I32/I64/BF16/I8), `b` (F32/F64/I32/I64/BF16/I8). Python's `linalg.matmul`; returns its output. -/
 def matmul (a : NDArray) (b : NDArray) (transposeA : Arg := .unset) (transposeB : Arg := .unset) (identical : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 144 "linalg.matmul" (#[("a", (Option.some a)), ("b", (Option.some b))]) (Runtime.given #[("transpose_a", transposeA), ("transpose_b", transposeB), ("identical", identical), ("device", device)] kwargs)
+  Runtime.functionShaped 144 "linalg.matmul" (#[("a", (Option.some a)), ("b", (Option.some b))]) (Runtime.given #[("transpose_a", transposeA), ("transpose_b", transposeB), ("identical", identical), ("device", device)] kwargs) "" #[("product", "a")]
 
 /-- The numeric mode of this library's linalg kernels ('identical' or 'fast'), checked against its GEMM profile. Python's `linalg.numeric_mode`; returns its output. -/
 def numericMode (kwargs : Kwargs := #[]) : IO Value :=

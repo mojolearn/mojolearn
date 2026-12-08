@@ -5,7 +5,7 @@
 //! (read by name: the core knows where each is stored). Regenerate with
 //! `python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang rust`.
 //!
-//! NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
+//! NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
 //!   SplitConformalRegressor.estimator_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
 //!   SplitConformalClassifier.estimator_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
 //!   CrossConformalRegressor.estimator_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
@@ -201,7 +201,7 @@
 use crate::runtime::{
     Device, Element, Error, Estimator, FunctionOutput, Labels, Matrix, MatrixViewMut, MethodCell, Mode,
     NdArray, Options, Outputs, ParamValue, Params, Result, SavedState, Target, Value, Vendor, View, Warning,
-    AdmitResult, ArrayRef, SparseMatrix, SparseOutput,
+    AdmitResult, ArrayRef, SparseMatrix, SparseOutput, HeldArrays,
 };
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
@@ -57322,6 +57322,16 @@ impl<'p> From<&SGD<'p>> for Value {
     }
 }
 
+impl<'p> HeldArrays for SGD<'p> {
+    fn held_arrays(&self) -> &[ArrayRef<'_>] {
+        &self.held
+    }
+
+    fn held_value(&self) -> Value {
+        Value::from(self)
+    }
+}
+
 /// Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32.
 ///
 /// Made by [`Adam::builder`] with the Python class's parameters: only the ones set are sent; the core
@@ -57840,6 +57850,16 @@ impl<'p> From<&Adam<'p>> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
     fn from(e: &Adam<'p>) -> Value {
         Value::from(&e.inner)
+    }
+}
+
+impl<'p> HeldArrays for Adam<'p> {
+    fn held_arrays(&self) -> &[ArrayRef<'_>] {
+        &self.held
+    }
+
+    fn held_value(&self) -> Value {
+        Value::from(self)
     }
 }
 
@@ -58364,6 +58384,16 @@ impl<'p> From<&AdamW<'p>> for Value {
     }
 }
 
+impl<'p> HeldArrays for AdamW<'p> {
+    fn held_arrays(&self) -> &[ArrayRef<'_>] {
+        &self.held
+    }
+
+    fn held_value(&self) -> Value {
+        Value::from(self)
+    }
+}
+
 /// RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place.
 ///
 /// Made by [`RMSprop::builder`] with the Python class's parameters: only the ones set are sent; the core
@@ -58696,6 +58726,16 @@ impl<'p> From<&RMSprop<'p>> for Value {
     }
 }
 
+impl<'p> HeldArrays for RMSprop<'p> {
+    fn held_arrays(&self) -> &[ArrayRef<'_>] {
+        &self.held
+    }
+
+    fn held_value(&self) -> Value {
+        Value::from(self)
+    }
+}
+
 /// Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place.
 ///
 /// Made by [`Adagrad::builder`] with the Python class's parameters: only the ones set are sent; the core
@@ -59017,6 +59057,16 @@ impl<'p> From<&Adagrad<'p>> for Value {
     }
 }
 
+impl<'p> HeldArrays for Adagrad<'p> {
+    fn held_arrays(&self) -> &[ArrayRef<'_>] {
+        &self.held
+    }
+
+    fn held_value(&self) -> Value {
+        Value::from(self)
+    }
+}
+
 /// Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place.
 ///
 /// Made by [`Lion::builder`] with the Python class's parameters: only the ones set are sent; the core
@@ -59323,6 +59373,16 @@ impl<'p> From<&Lion<'p>> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
     fn from(e: &Lion<'p>) -> Value {
         Value::from(&e.inner)
+    }
+}
+
+impl<'p> HeldArrays for Lion<'p> {
+    fn held_arrays(&self) -> &[ArrayRef<'_>] {
+        &self.held
+    }
+
+    fn held_value(&self) -> Value {
+        Value::from(self)
     }
 }
 
@@ -59636,6 +59696,16 @@ impl<'p> From<&Adafactor<'p>> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
     fn from(e: &Adafactor<'p>) -> Value {
         Value::from(&e.inner)
+    }
+}
+
+impl<'p> HeldArrays for Adafactor<'p> {
+    fn held_arrays(&self) -> &[ArrayRef<'_>] {
+        &self.held
+    }
+
+    fn held_value(&self) -> Value {
+        Value::from(self)
     }
 }
 
@@ -59994,6 +60064,16 @@ impl<'p> From<&LAMB<'p>> for Value {
     }
 }
 
+impl<'p> HeldArrays for LAMB<'p> {
+    fn held_arrays(&self) -> &[ArrayRef<'_>] {
+        &self.held
+    }
+
+    fn held_value(&self) -> Value {
+        Value::from(self)
+    }
+}
+
 /// Adamax, as torch.optim.Adamax, over float32 arrays updated in place.
 ///
 /// Made by [`Adamax::builder`] with the Python class's parameters: only the ones set are sent; the core
@@ -60301,6 +60381,16 @@ impl<'p> From<&Adamax<'p>> for Value {
     /// The estimator as a nested estimator value (its handle; the core clones its settings).
     fn from(e: &Adamax<'p>) -> Value {
         Value::from(&e.inner)
+    }
+}
+
+impl<'p> HeldArrays for Adamax<'p> {
+    fn held_arrays(&self) -> &[ArrayRef<'_>] {
+        &self.held
+    }
+
+    fn held_value(&self) -> Value {
+        Value::from(self)
     }
 }
 
@@ -60626,6 +60716,16 @@ impl<'p> From<&NAdam<'p>> for Value {
     }
 }
 
+impl<'p> HeldArrays for NAdam<'p> {
+    fn held_arrays(&self) -> &[ArrayRef<'_>] {
+        &self.held
+    }
+
+    fn held_value(&self) -> Value {
+        Value::from(self)
+    }
+}
+
 /// Loss scaling for mixed-precision training, as torch.amp.GradScaler: scale the loss before the backward, unscale the gradients, skip an optimizer step whose gradients hold inf or NaN, and grow or back off the scale.
 ///
 /// Made by [`GradScaler::builder`] with the Python class's parameters: only the ones set are sent; the core
@@ -60743,11 +60843,11 @@ impl GradScaler {
     /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step(&self, params: &[ArrayRef<'_>], grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+    pub fn step(&self, optimizer: &dyn HeldArrays, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
-        arrays_.extend(params.iter().map(|a| Some(*a)));
+        arrays_.extend(optimizer.held_arrays().iter().map(|a| Some(*a)));
         arrays_.extend(grads.iter().map(|a| Some(*a)));
-        Ok(self.inner.call_admit(M_GRADSCALER__STEP.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+        Ok(self.inner.call_admit_with(M_GRADSCALER__STEP.get()?, &arrays_, None, &["data"], Some(options), &[(c"optimizer", optimizer.held_value())])?.outputs)
     }
 
     /// `update` of the Python class: a typed core admission (its values checked by the core, in Python's

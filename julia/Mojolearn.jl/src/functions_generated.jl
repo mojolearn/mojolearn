@@ -3,7 +3,7 @@
 # The public functions of the core, each in its module's submodule (constants_generated.jl defines the
 # submodules); each function's slot holds its id, found once when the package loads. Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang julia.
 #
-# NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
+# NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
 #   linalg.matmul_int8.a_exponents: LEFT: a C-only part of a: Julia passes a whole and the core reads no separate a_exponents from Julia
 #   linalg.matmul_int8.b_exponents: LEFT: a C-only part of b: Julia passes b whole and the core reads no separate b_exponents from Julia
 #   linalg.matmul_int15.a_lo: LEFT: a C-only part of a: Julia passes a whole and the core reads no separate a_lo from Julia
@@ -148,7 +148,7 @@ const _F_spatial_autocorr = _Function("spatial_autocorr", _NO_TYPES)
 const _F_ripley = _Function("ripley", Dict{String,String}("window" => "str|tuple|list|array|None"))
 const _F_nhood_enrichment = _Function("nhood_enrichment", _NO_TYPES)
 const _F_co_occurrence = _Function("co_occurrence", Dict{String,String}("interval" => "int|list|tuple|array"))
-const _F_adapters_h5ad_read_h5ad = _Function("adapters.h5ad.read_h5ad", Dict{String,String}("keys" => "list|None"))
+const _F_adapters_h5ad_read_h5ad = _Function("adapters.h5ad.read_h5ad", Dict{String,String}("keys" => "list|None"); by_key = String["elements"])
 const _F_host_model = _Function("host_model", _NO_TYPES)
 const _F_host_predict = _Function("host_predict", _NO_TYPES)
 const _F_host_predict_proba = _Function("host_predict_proba", _NO_TYPES)

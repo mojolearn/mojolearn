@@ -12749,7 +12749,7 @@ pub mod adapters {
             }
         }
 
-        static F_READ_H5AD: FunctionCell = FunctionCell::new(c"adapters.h5ad.read_h5ad");
+        static F_READ_H5AD: FunctionCell = FunctionCell::shaped(c"adapters.h5ad.read_h5ad", &[c"elements"], &[]);
 
     }
 
@@ -13740,7 +13740,7 @@ pub mod linalg {
         }
     }
 
-    static F_MATMUL: FunctionCell = FunctionCell::new(c"linalg.matmul");
+    static F_MATMUL: FunctionCell = FunctionCell::shaped(c"linalg.matmul", &[], &[(c"product", c"a")]);
 
     /// The numeric mode of this library's linalg kernels ('identical' or 'fast'), checked against its GEMM profile.
     ///

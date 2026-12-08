@@ -5172,11 +5172,11 @@ func CoOccurrenceDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnAdaptersH5adReadH5ad = &function{path: "adapters.h5ad.read_h5ad", lists: true}
+var fnAdaptersH5adReadH5ad = &function{path: "adapters.h5ad.read_h5ad", byKey: []string{"elements"}}
 
 // AdaptersH5adReadH5ad is adapters.h5ad.read_h5ad: Read an AnnData .h5ad file: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, every element by its key in the file ('X', 'obs', 'obs/cell_type', 'obsm/X_pca', 'uns/neighbors/params'). Returns the keys read, the kind of each, and one array per value, named by its key.
 // Its options: AdaptersH5adReadH5adPath, AdaptersH5adReadH5adKeys.
-// It returns the function's outputs by name: keys (data), kinds (data), elements (data). A list output's items are Items(name).
+// It returns the function's outputs by name: keys (data), kinds (data), elements (data).
 func AdaptersH5adReadH5ad(opts ...Option) (Outputs, error) {
 	return fnAdaptersH5adReadH5ad.call(nil, opts)
 }
@@ -5745,7 +5745,7 @@ func ImageResampleToSpacingDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnLinalgMatmul = &function{path: "linalg.matmul"}
+var fnLinalgMatmul = &function{path: "linalg.matmul", follows: map[string]string{"product": "a"}}
 
 // LinalgMatmul is linalg.matmul: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product.
 // Its arrays: a (F32/F64/I32/I64/BF16/I8); b (F32/F64/I32/I64/BF16/I8).

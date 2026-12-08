@@ -4,7 +4,7 @@
 // The public constants of the core.
 // Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang go.
 //
-// NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
+// NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
 //   models.FAMILIES: Go: no constant form for its value
 //   models.PATTERNS: Go: no constant form for its value
 //   models.config.INTERFACE_DEFAULTS: Go: no constant form for its value

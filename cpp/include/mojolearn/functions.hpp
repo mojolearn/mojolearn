@@ -3,7 +3,7 @@
 // The public functions of the C++ adapter, one namespace per module (tools/ops/adapter_templates/cpp_template.py). Each
 // finds its function ONCE per process by its path (mojolearn_function_find) and calls it by id.
 //
-// NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
+// NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
 //   fft.fft: writes out in place: the C++ runtime passes arrays read-only in this pass
 //   fft.ifft: writes out in place: the C++ runtime passes arrays read-only in this pass
 //   fft.rfft: writes out in place: the C++ runtime passes arrays read-only in this pass
@@ -4571,7 +4571,7 @@ struct read_h5ad_params {
 /// Read an AnnData .h5ad file: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, every element by its key in the file ('X', 'obs', 'obs/cell_type', 'obsm/X_pca', 'uns/neighbors/params'). Returns the keys read, the kind of each, and one array per value, named by its key.
 /// Python: read_h5ad(path, *, keys=None). Returns the outputs by name: keys (data), kinds (data), elements (data).
 inline Outputs read_h5ad(const read_h5ad_params &params = read_h5ad_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("adapters.h5ad.read_h5ad");  // found once per process
+    static const detail::FunctionTable table("adapters.h5ad.read_h5ad", {"elements"});  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
@@ -5066,7 +5066,7 @@ struct matmul_params {
 /// Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product.
 /// Python: matmul(a, b, *, transpose_a=False, transpose_b=False, out=None, identical=True, device=None). Returns the array product (F32 [m,n]) (given out=, it is written there and the array returned is empty).
 inline AnyArray matmul(const Input &a, const Input &b, const matmul_params &params = matmul_params(), const Output *out = nullptr, const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("linalg.matmul");  // found once per process
+    static const detail::FunctionTable table("linalg.matmul", {}, {{"product", "a"}});  // found once per process
     static const char *const names[] = {"a", "b"};
     const Input arrays[] = {a, b};
     detail::Pack values = params.pack();

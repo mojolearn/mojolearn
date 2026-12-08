@@ -3695,7 +3695,7 @@ def co_occurrence(coords, clusters, *, interval=_FD_F_co_occurrence[0], n_splits
     """
     return _function_call(_F_co_occurrence, (('coords', coords), ('clusters', clusters)), (('interval', interval, _FD_F_co_occurrence[0]), ('n_splits', n_splits, _FD_F_co_occurrence[1]), ('n_jobs', n_jobs, _FD_F_co_occurrence[2]), ('backend', backend, _FD_F_co_occurrence[3]), ('show_progress_bar', show_progress_bar, _FD_F_co_occurrence[4]), ('numeric_mode', numeric_mode, _FD_F_co_occurrence[5]), ('device', device, _FD_F_co_occurrence[6])))
 
-_F_adapters_h5ad_read_h5ad = _Function('adapters.h5ad.read_h5ad', {'keys': 'list|None'})
+_F_adapters_h5ad_read_h5ad = _Function('adapters.h5ad.read_h5ad', {'keys': 'list|None'}, by_key=('elements',))
 _FD_F_adapters_h5ad_read_h5ad = (None,)
 
 

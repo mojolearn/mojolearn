@@ -4,7 +4,7 @@
 // The estimators of the Go adapter and the data its runtime (runtime.go) reads.
 // Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang go.
 //
-// NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
+// NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
 //   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   CoxTimeVaryingFitter.converged_: no typed accessor for dtype BOOL: read it with Attribute
@@ -45970,8 +45970,8 @@ func GradScalerUnscaleOptimizer(v Estimator) CallOption {
 var gradScalerStepMethod = &methodInfo{name: "step", op: opPredict, fitOutput: 0, query: 42, takesY: false, noX: true, result: false}
 
 // Step runs the Python method step (a typed core admission: the values in Python's order, checked by the core). Its keyword options: GradScalerStepMaxNorm, GradScalerStepOptimizer; it returns total_norm (data).
-func (e *GradScaler) Step(params []Array, grads []Array, optimizer Estimator, opts ...CallOption) (Array, error) {
-	arrs_, keys_ := append(append([]Array{}, params...), grads...), []string(nil)
+func (e *GradScaler) Step(grads []Array, optimizer Estimator, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := append(append([]Array{}, heldOf(optimizer)...), grads...), []string(nil)
 	r, err := e.base().callAdmit(gradScalerStepMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{GradScalerStepOptimizer(optimizer)}, opts...))
 	if err != nil {
 		return nil, err

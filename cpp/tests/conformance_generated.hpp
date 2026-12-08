@@ -1496,7 +1496,7 @@ inline constexpr std::array<Skipped, 251> skipped = {{
     Skipped{"VAR", "LEFT: estimators.hpp has no C++ class or fit for it (its LEFT line)", false, nullptr},
     Skipped{"STL", "LEFT: estimators.hpp has no C++ class or fit for it (its LEFT line)", false, nullptr},
     Skipped{"AutoARIMA", "LEFT: estimators.hpp has no C++ class or fit for it (its LEFT line)", false, nullptr},
-    Skipped{"ProphetForecaster", "fit takes X of shape [o]: the runtime passes a matrix only in this pass", false, nullptr},
+    Skipped{"ProphetForecaster", "fit takes X of shape [o]: the runtime passes a matrix or a rank-3 array", false, nullptr},
     Skipped{"GradientBoosting", "LEFT: estimators.hpp has no C++ class or fit for it (its LEFT line)", false, nullptr},
     Skipped{"GradientBoostingClassifier", "LEFT: estimators.hpp has no C++ class or fit for it (its LEFT line)", false, nullptr},
     Skipped{"GradientBoostingRegressor", "LEFT: estimators.hpp has no C++ class or fit for it (its LEFT line)", false, nullptr},

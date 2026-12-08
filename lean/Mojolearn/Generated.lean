@@ -3,7 +3,7 @@
 -- Every generated part of the Lean adapter (lean/Mojolearn.lean imports this module).
 -- Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang lean.
 --
--- NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):
+-- NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
 --   NearestNeighborMatch.match: Lean: the method match is a Lean keyword
 --   Cholesky.profile_jitter: one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only
 --   ProphetForecaster.add_seasonality: returns the model from an operation that is not a fit: the runtime has no such call
