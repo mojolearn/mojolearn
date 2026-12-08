@@ -233,8 +233,7 @@ def _require_same_bits(
 
 
 def _require_binding_profile() raises:
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL and not BYTE_LM_FAST_APPLE:
-        raise Error("byte LM binding requires IDENTICAL (or FAST on Apple)")
+    # fast-kernels (2026-12-07): every GPU build of both modes (training/byte_lm.mojo `_require_profile`).
     if String(COMPILED_VENDOR) != "cuda" and String(COMPILED_VENDOR) != "hip" and String(COMPILED_VENDOR) != "metal":
         raise Error("byte LM binding requires CUDA, HIP or Metal")
 
