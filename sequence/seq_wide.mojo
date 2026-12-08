@@ -95,10 +95,25 @@ from autograd.import_ops import (
     IMP_ELU,
 )
 from autograd.nn_optim import (
-    NN_SCHED_MULTI_STEP, nn_multi_step_count, nn_sched_per_step, nn_epoch_lr, nn_step_lrs,
+    NN_SCHED_MULTI_STEP, nn_multi_step_count, nn_sched_per_step,
 )
 from core.normal_dist_helpers_run import erfc64
 from core.tails64 import log1p64, expm1_64
+# lane audit-wide (2026-12-07): the embedding's run-sorted scatter-add (the float32 tape's bodies, one body), the
+# schedules' binary64 cosine, the training session's store
+from std.math import floor
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from autograd.embedding_ops import (
+    op_emb_scan_begin, op_emb_scan_perm, op_emb_sort_pack, op_emb_sort_stage, op_emb_sort_begin, embedding_plan,
+    embedding_sort_length, AG_EMB_PLAN_AUTO, AG_EMB_PLAN_SORT,
+)
+from sequence.lr_table import cos_sin_pi
+from autograd.nn_optim import (
+    NN_SCHED_COSINE, NN_SCHED_WARM_RESTARTS, NN_SCHED_LINEAR_WARMUP, NN_SCHED_ONE_CYCLE, NN_SCHED_CYCLIC,
+    NN_SCHED_LINEAR, NN_SCHED_CONSTANT_FACTOR, NN_SCHED_POLYNOMIAL, NN_SCHED_WARMUP_COSINE, nn_factor,
+    nn_cyclic_value,
+)
 
 comptime BP = MutPointer[UInt8, MutUntrackedOrigin]
 
@@ -176,7 +191,7 @@ comptime W_BN_DX = 53        # p5 += gamma rstd (dy - mean(dy) - x_hat mean(dy x
 comptime W_CAST_IDS = 54     # int32 p1[t] = the caller's element t as an embedding id (num i6), flag p2 on a bad id
 comptime W_GATHER32 = 55     # int32 p2[t] = p0[perm p1[i1 + t // i0] i0 + t % i0]
 comptime W_EMB_FWD = 56      # p2[t] = table p1[id p0[t // i0] i0 + t % i0]
-comptime W_EMB_BWD = 57      # dtable p2[t] = sum of p1's rows whose id p0 is row t // i0 (i1 ids)
+comptime W_EMB_BWD = 57      # dtable p2[t] = sum of p1's rows at positions perm p4[run_begin p3[t // i0] .. [+1]) (i0 dim)
 comptime W_MM_NT = 58        # p3 (R, O) = p0 (R, K) @ p1^T (O, K) + p2 (i2 bias); i0 K, i1 O
 comptime W_MM_ACC = 59       # p2 (R, K) += p0 (R, O) @ p1 (O, K); i0 K, i1 O
 comptime W_RNN_STEP = 60     # (b, j) at time i1 from time i2 (-1: the zero state): one step of cell i3
@@ -199,6 +214,10 @@ comptime W_ACC_GRAD = 76     # p1[t] = p1[t] + p0[t] (accumulation), or p1[t] = 
 comptime W_LOSS2 = 77        # row t of i0: the remaining losses (module note of `_loss2_body`)
 comptime W_LABEL_CODE = 78   # int32 p1[t] = the class (bytes p2, i6 of them) equal to label t (CastIn words), flag p3
 comptime W_CLIP_COEF = 79    # one thread: A p1[0] = min(1, f0 / (sqrt(sum of i0 blocks p0) + 1e-6)) (clip_grad_norm_)
+# lane audit-wide: the embedding backward's runs, by the float32 tape's own bodies (autograd/embedding_ops.mojo: the
+# scan's or the bitonic sort's launches, i7 which: 0 scan_begin, 1 scan_perm, 2 sort_pack, 3 sort_stage, 4 sort_begin;
+# p0 .. p2 and i0 .. i2 are its Args words)
+comptime W_EMB_RUN = 80
 
 comptime _TPB = 256
 comptime _FOLD_ROWS = 64
@@ -509,10 +528,10 @@ def _act[A: DType](code: Int, x: Scalar[A]) -> Scalar[A]:
 
 @always_inline
 def _act_vjp[A: DType](code: Int, y: Scalar[A], g: Scalar[A]) -> Scalar[A]:
-    """ATen's backward formulas at the output y: threshold_backward (g where y > 0), sigmoid_backward
-    g (1 - y) y, tanh_backward g (1 - y y)."""
+    """ATen's backward formulas at the output y: threshold_backward (y <= 0 ? 0 : g, so a NaN output passes g:
+    lane audit-wide, it read y > 0 before), sigmoid_backward g (1 - y) y, tanh_backward g (1 - y y)."""
     if code == LAYER_RELU:
-        return g if y > Scalar[A](0) else Scalar[A](0)
+        return Scalar[A](0) if y <= Scalar[A](0) else g
     if code == LAYER_SIGMOID:
         return _mul[A](_mul[A](g, _sub[A](Scalar[A](1), y)), y)
     return _mul[A](g, _sub[A](Scalar[A](1), _mul[A](y, y)))
@@ -907,13 +926,14 @@ def _win(o: Int, In: Int, On: Int, K: Int, St: Int, P: Int, mode: Int) -> Tuple[
 @always_inline
 def _pool_max_at[S: DType, A: DType](a: WArgs, plane: Int, H: Int, W: Int, y0: Int, y1: Int, x0: Int,
                                      x1: Int) -> Tuple[Int, Scalar[A]]:
-    """The window's max (the first maximum in row-major order; a NaN wins and stays) and its flat position."""
+    """The window's max and its flat position: ATen's max_pool rule `(val > maxval) || isnan(val)` in row-major order
+    (the first of equal maxima; a NaN wins, the last NaN's position; lane audit-wide: the first NaN's before)."""
     var best = Scalar[A](0)
     var at = -1
     for y in range(max(y0, 0), min(y1, H)):
         for x in range(max(x0, 0), min(x1, W)):
             var v = _lds[S, A](a.p0, (plane + y) * W + x)
-            if at < 0 or (best == best and (v > best or v != v)):
+            if at < 0 or v > best or v != v:
                 best = v
                 at = y * W + x
     return (at, best)
@@ -922,7 +942,9 @@ def _pool_max_at[S: DType, A: DType](a: WArgs, plane: Int, H: Int, W: Int, y0: I
 @always_inline
 def _pool_fwd_body[S: DType, A: DType](t: Int, a: WArgs):
     """Window t of a max (i5 0), average (1: the window's size divides, padding counted) or adaptive average (2)
-    pool. p0 x, p1 out; i1 H | W << 32, i2 OH | OW << 32, i3 KH KW SH SW, i4 PH PW."""
+    pool. p0 x, p1 out; i1 H | W << 32, i2 OH | OW << 32, i3 KH KW SH SW, i4 PH PW. A training max pool (i6 1) also
+    keeps the window's argmax (its flat position in the plane, int32) at p2[t] for the backward (lane audit-wide: the
+    backward recomputed every window that reads an input element, KH KW loads a window, before)."""
     var H = _lo(a.i1)
     var W = _hi(a.i1)
     var OH = _lo(a.i2)
@@ -935,7 +957,10 @@ def _pool_fwd_body[S: DType, A: DType](t: Int, a: WArgs):
     var wy = _win(oy, H, OH, _q(a.i3, 0), _q(a.i3, 2), _q(a.i4, 0), mode)
     var wx = _win(ox, W, OW, _q(a.i3, 1), _q(a.i3, 3), _q(a.i4, 1), mode)
     if mode == 0:
-        _sts[S, A](a.p1, t, _pool_max_at[S, A](a, plane, H, W, wy[0], wy[1], wx[0], wx[1])[1])
+        var mx = _pool_max_at[S, A](a, plane, H, W, wy[0], wy[1], wx[0], wx[1])
+        _sts[S, A](a.p1, t, mx[1])
+        if a.i6 != 0:
+            a.p2.bitcast[Int32]().unsafe_store(t, Int32(mx[0]))
         return
     var s = Scalar[A](0)
     for y in range(max(wy[0], 0), min(wy[1], H)):
@@ -947,8 +972,8 @@ def _pool_fwd_body[S: DType, A: DType](t: Int, a: WArgs):
 
 @always_inline
 def _pool_bwd_body[S: DType, A: DType](t: Int, a: WArgs):
-    """Input element t's gradient: the sum of the windows that read it (a max window only when t is its first
-    maximum, recomputed), each window's gradient times 1 (max) or 1 / its size. p0 x, p1 gout, p2 gin."""
+    """Input element t's gradient: the sum of the windows that read it (a max window only when t is its argmax, the
+    forward's kept word p3), each window's gradient times 1 (max) or 1 / its size. p0 x, p1 gout, p2 gin."""
     var H = _lo(a.i1)
     var W = _hi(a.i1)
     var OH = _lo(a.i2)
@@ -964,7 +989,6 @@ def _pool_bwd_body[S: DType, A: DType](t: Int, a: WArgs):
     var r = t // W
     var iy = r % H
     var pl = r // H
-    var plane = pl * H
     var oplane = pl * OH
     var acc = Scalar[A](0)
     var oy0 = 0
@@ -988,7 +1012,7 @@ def _pool_bwd_body[S: DType, A: DType](t: Int, a: WArgs):
                 continue
             var g = _lds[S, A](a.p1, (oplane + oy) * OW + ox)
             if mode == 0:
-                if _pool_max_at[S, A](a, plane, H, W, wy[0], wy[1], wx[0], wx[1])[0] == iy * W + ix:
+                if _i32(a.p3, (oplane + oy) * OW + ox) == iy * W + ix:
                     acc = _add[A](acc, g)
             else:
                 acc = _add[A](acc, _div[A](g, Scalar[A]((wy[1] - wy[0]) * (wx[1] - wx[0]))))
@@ -1535,7 +1559,9 @@ def _loss2_term[A: DType](kind: Int, variant: Int, p: Scalar[A], y: Scalar[A], k
         var d = _sub[A](p, y)
         var ad = _abs[A](d)
         if kind == WIDE_LOSS_HUBER:
-            if ad <= k:
+            # ATen's huber_loss: |d| < delta takes the square (lane audit-wide: `<=` before; the two forms meet at
+            # |d| = delta in exact arithmetic, not always in its rounding); its backward is d up to |d| = delta
+            if ad < k:
                 return (_mul[A](half, _mul[A](d, d)), d)
             return (_mul[A](k, _sub[A](ad, _mul[A](half, k))), _mul[A](k, _sgn[A](d)))
         if k == zero:
@@ -2046,14 +2072,34 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         var n = t // Dm
         a.p2.bitcast[Scalar[S]]().unsafe_store(t, a.p1.bitcast[Scalar[S]]().unsafe_load(_i32(a.p0, n) * Dm + t - n * Dm))
     elif OP == W_EMB_BWD:
+        # lane audit-wide: the run-sorted scatter-add (the row's positions in ascending order, from the runs below):
+        # O(ids) work a table word's run, where the scan over every id of the batch was O(vocab ids) a step; the same
+        # fold order (ascending position), so the same words
         var Dm = a.i0
         var row = t // Dm
         var d = t - row * Dm
         var acc = Scalar[A](0)
-        for k in range(a.i1):
-            if _i32(a.p0, k) == row:
-                acc = _add[A](acc, _lds[S, A](a.p1, k * Dm + d))
+        for r in range(_i32(a.p3, row), _i32(a.p3, row + 1)):
+            acc = _add[A](acc, _lds[S, A](a.p1, _i32(a.p4, r) * Dm + d))
         _sts[S, A](a.p2, t, acc)
+    elif OP == W_EMB_RUN:
+        var g = Args()
+        g.p0 = FP(unsafe_from_address=Int(a.p0))
+        g.p1 = FP(unsafe_from_address=Int(a.p1))
+        g.p2 = FP(unsafe_from_address=Int(a.p2))
+        g.i0 = a.i0
+        g.i1 = a.i1
+        g.i2 = a.i2
+        if a.i7 == 0:
+            op_emb_scan_begin(t, g)
+        elif a.i7 == 1:
+            op_emb_scan_perm(t, g)
+        elif a.i7 == 2:
+            op_emb_sort_pack(t, g)
+        elif a.i7 == 3:
+            op_emb_sort_stage(t, g)
+        else:
+            op_emb_sort_begin(t, g)
     elif OP == W_MM_NT:
         var K = a.i0
         var O = a.i1
@@ -2264,6 +2310,242 @@ def _take(mut size: Int, nbytes: Int) -> Int:
     return at
 
 
+# ---------------------------------------------------------------- the training session (lane audit-wide)
+#
+# Before this lane every wide train_step / train_steps / loss_and_grads / apply_gradients uploaded params_ and the
+# three optimizer buffers and downloaded them again (4 n words each way and four waits a call). As the float32 model
+# does (sequence/model_train_session_device.mojo), a wide model's steps now keep them in a SESSION between calls: one
+# arena of four ranges [params | moment | variance | third], each 64-byte aligned (`wide_session_span`), owned by this
+# store, keyed by the member slot's address and a token. The first step uploads the slot's arrays once (or leaves the
+# ranges for the step to initialise); every later step reads and writes the arena in place, its launches addressing
+# it directly (an arena offset relative to the call's own run: `_step`), and uploads only its batch and downloads only
+# its loss words. The member slot's arrays are stale while the session is held; every other member operation settles
+# first (one download of the four ranges into the slot's arrays, then the session ends), and a freed model's session
+# is dropped. The store keeps at most _WS_SLOTS sessions and _WS_KEEP_BYTES bytes (memory reasoning: a few models
+# trained at once; not any model or data shape); past that a step runs as before (no session). A session is pinned
+# from its lookup until its step has run. Module state: this one SharedSlot (named per numeric tier, as the float32
+# store), no other module variable.
+
+comptime _WS_SLOTS = 16
+comptime _WS_KEEP_BYTES = 1 << 32
+comptime _WS_DEV = TARGET_COLUMN != COLUMN_CPU
+
+
+struct WideSessionStore(Defaultable, Movable):
+    var owners: List[Int]
+    var tokens: List[Int]
+    var sizes: List[Int]
+    var pins: List[Int]
+    var dev: List[DeviceBuffer[DType.uint8]]
+    var host: List[List[Float64]]
+    var bytes: Int
+    var next: Int
+    var lock: List[Int64]
+
+    def __init__(out self):
+        self.owners = List[Int]()
+        self.tokens = List[Int]()
+        self.sizes = List[Int]()
+        self.pins = List[Int]()
+        self.dev = List[DeviceBuffer[DType.uint8]]()
+        self.host = List[List[Float64]]()
+        self.bytes = 0
+        self.next = 0
+        self.lock = List[Int64](length=1, fill=Int64(0))
+
+
+comptime _WS_NAME = (
+    "MojolearnSequentialWideSessionIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "MojolearnSequentialWideSessionFastV1"
+)
+comptime _WSTORE = SharedSlot[WideSessionStore, _WS_NAME]
+comptime _WSP = MutPointer[WideSessionStore, MutUntrackedOrigin]
+
+
+def wide_session_span(n: Int, dtype: Int) -> Int:
+    """The bytes of one of a session's four ranges (n words of the model dtype, 64-byte aligned)."""
+    return (n * wide_item(dtype) + 63) // 64 * 64
+
+
+def _ws_store() raises -> _WSP:
+    return _WSP(unsafe_from_address=Int(_WSTORE.get_or_create_ptr()))
+
+
+def _ws_lock(s: _WSP):
+    shared_slot_lock(rebind[MutPointer[Int64, MutUntrackedOrigin]](s[].lock.unsafe_ptr()))
+
+
+def _ws_unlock(s: _WSP):
+    shared_slot_unlock(rebind[MutPointer[Int64, MutUntrackedOrigin]](s[].lock.unsafe_ptr()))
+
+
+def _ws_find(s: _WSP, owner: Int) -> Int:
+    for i in range(len(s[].owners)):  # driver-loop: over kept sessions (at most _WS_SLOTS), owner lookup
+        if s[].owners[i] == owner:
+            return i
+    return -1
+
+
+def _ws_base(s: _WSP, i: Int) -> Int:
+    comptime if _WS_DEV:
+        return Int(s[].dev[i].unsafe_ptr())
+    else:
+        return Int(s[].host[i].unsafe_ptr())
+
+
+def _ws_free(s: _WSP, i: Int) raises:
+    """Free session i (unpinned), after every queued launch that may still read it."""
+    comptime if _WS_DEV:
+        sequence_ctx().synchronize()
+        _ = s[].dev.pop(i)
+    else:
+        _ = s[].host.pop(i)
+    s[].bytes -= s[].sizes[i]
+    _ = s[].owners.pop(i)
+    _ = s[].tokens.pop(i)
+    _ = s[].sizes.pop(i)
+    _ = s[].pins.pop(i)
+
+
+def _ws_copy(s: _WSP, i: Int, off: Int, host: Int, nbytes: Int, up: Bool) raises:
+    """nbytes between host memory and session i's arena at `off` (up: into the arena, queued; else out, waited)."""
+    if host == 0 or nbytes <= 0:
+        return
+    comptime if _WS_DEV:
+        var ctx = sequence_ctx()
+        var view = s[].dev[i].create_sub_buffer[DType.uint8](off, nbytes)
+        if up:
+            ctx.enqueue_copy(dst_buf=view, src_ptr=MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=host))
+        else:
+            ctx.enqueue_copy(dst_ptr=MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=host), src_buf=view)
+            ctx.synchronize()
+        _ = view^
+    else:
+        var base = _ws_base(s, i)
+        if up:
+            unsafe_memcpy(dest=_bp(base + off), src=_bp(host), count=nbytes)
+        else:
+            unsafe_memcpy(dest=_bp(host), src=_bp(base + off), count=nbytes)
+
+
+def seq_wide_session_find(owner: Int, token: Int) raises -> Int:
+    """The arena address of the owner's session with this token, PINNED (seq_wide_session_unpin after the step), or 0
+    when the store holds none: the caller's token then names a session that is gone (`seq_wide_session_lost`)."""
+    var s = _ws_store()
+    _ws_lock(s)
+    var i = _ws_find(s, owner)
+    var at = 0
+    if i >= 0 and s[].tokens[i] == token:
+        s[].pins[i] += 1
+        at = _ws_base(s, i)
+    _ws_unlock(s)
+    return at
+
+
+def seq_wide_session_lost() -> Error:
+    return Error("RuntimeError: Sequential: the model's training session was lost; the steps since its parameters "
+                 + "were last read cannot be recovered")
+
+
+def seq_wide_session_open(owner: Int, n: Int, dtype: Int, p: Int, m: Int, v: Int, w: Int) raises -> Tuple[Int, Int]:
+    """Open the owner's session (PINNED): the four ranges of n words, each given host array (address; 0: none, the
+    step initialises that range) uploaded once. Returns (token, arena address), or (0, 0) when the store is full (the
+    step then runs on the slot's arrays, as before). A stale session of the owner (no live token names it) goes."""
+    var span = wide_session_span(n, dtype)
+    var size = 4 * span
+    var s = _ws_store()
+    _ws_lock(s)
+    try:
+        var old = _ws_find(s, owner)
+        if old >= 0:
+            if s[].pins[old] > 0:
+                raise Error("RuntimeError: Sequential: the model's training session is in use by another call")
+            _ws_free(s, old)
+        if len(s[].owners) >= _WS_SLOTS or s[].bytes + size > _WS_KEEP_BYTES:
+            _ws_unlock(s)
+            return (0, 0)
+        comptime if _WS_DEV:
+            s[].dev.append(sequence_ctx().enqueue_create_buffer[DType.uint8](size))
+        else:
+            s[].host.append(List[Float64](length=size // 8, fill=0.0))
+        s[].next += 1
+        var token = s[].next
+        s[].owners.append(owner)
+        s[].tokens.append(token)
+        s[].sizes.append(size)
+        s[].pins.append(1)
+        s[].bytes += size
+        var i = len(s[].owners) - 1
+        var item_bytes = n * wide_item(dtype)
+        _ws_copy(s, i, 0, p, item_bytes, True)
+        _ws_copy(s, i, span, m, item_bytes, True)
+        _ws_copy(s, i, 2 * span, v, item_bytes, True)
+        _ws_copy(s, i, 3 * span, w, item_bytes, True)
+        comptime if _WS_DEV:
+            # the host arrays may go right after this call (a caller's zeros): the uploads are done first (once a
+            # session)
+            sequence_ctx().synchronize()
+        var at = _ws_base(s, i)
+        _ws_unlock(s)
+        return (token, at)
+    except error:
+        _ws_unlock(s)
+        raise error^
+
+
+def seq_wide_session_unpin(owner: Int):
+    """Drop the pin of seq_wide_session_find / _open. Non-raising."""
+    try:
+        var s = _ws_store()
+        _ws_lock(s)
+        var i = _ws_find(s, owner)
+        if i >= 0 and s[].pins[i] > 0:
+            s[].pins[i] -= 1
+        _ws_unlock(s)
+    except:
+        pass
+
+
+def seq_wide_session_settle(owner: Int, token: Int, n: Int, dtype: Int, p: Int, m: Int, v: Int, w: Int) raises:
+    """End the owner's session: its four ranges into the host arrays p, m, v, w (n words each; an address 0 is
+    skipped: a drop), then it is freed. Raises when the token names a session the store no longer holds."""
+    var s = _ws_store()
+    _ws_lock(s)
+    try:
+        var i = _ws_find(s, owner)
+        if i < 0 or s[].tokens[i] != token:
+            raise seq_wide_session_lost()
+        if s[].pins[i] > 0:
+            raise Error("RuntimeError: Sequential: the model's training session is in use by another call")
+        var span = wide_session_span(n, dtype)
+        var item_bytes = n * wide_item(dtype)
+        _ws_copy(s, i, 0, p, item_bytes, False)
+        _ws_copy(s, i, span, m, item_bytes, False)
+        _ws_copy(s, i, 2 * span, v, item_bytes, False)
+        _ws_copy(s, i, 3 * span, w, item_bytes, False)
+        _ws_free(s, i)
+        _ws_unlock(s)
+    except error:
+        _ws_unlock(s)
+        raise error^
+
+
+def seq_wide_session_drop(owner: Int):
+    """Free the owner's session without reading it (a freed model). Non-raising."""
+    try:
+        var s = _ws_store()
+        _ws_lock(s)
+        var i = _ws_find(s, owner)
+        if i >= 0 and s[].pins[i] == 0:
+            try:
+                _ws_free(s, i)
+            except:
+                pass
+        _ws_unlock(s)
+    except:
+        pass
+
+
 # ---------------------------------------------------------------- the plan (model structure, once per call)
 
 
@@ -2292,8 +2574,12 @@ struct WidePlan(Copyable, Movable):
     var ids: Bool
     var state: List[Int]
     var num_ids: Int
+    # lane audit-wide: per layer batch_norm's momentum as the user's binary64 (`_dec64` of the description's float32
+    # word), once per plan (0 for every other layer)
+    var mom: List[Float64]
 
     def __init__(out self):
+        self.mom = List[Float64]()
         self.n = 0
         self.kinds = List[Int]()
         self.in_count = List[Int]()
@@ -2434,6 +2720,30 @@ def _xa(spec: ModelSpec, i: Int, k: Int) -> Int:
     return spec.xargs[SPEC2_ARGS * i + k]
 
 
+def _dec64(m: Float32) -> Float64:
+    """The binary64 the user wrote for a word the description keeps in float32 (batch_norm's momentum: its a1 holds
+    the float32's bits, autograd/model_blocks.mojo bn_momentum): the shortest decimal of at most 9 significant digits
+    that rounds to m, as the nearest binary64 (PyTorch keeps the Python float: 0.1, not 0.100000001490116). lane
+    audit-wide: a float64 model's running statistics used the float32 word widened. A word outside (1e-22, 1) is
+    widened as it is. Host integer and binary64 arithmetic (powers of ten exact to 10^22, one correctly rounded
+    division), no libm: the same word on every column. Once per plan and batch_norm layer."""
+    var v = Float64(m)
+    if not (v > 1.0e-22 and v < 1.0):
+        return v
+    var p = 1.0
+    while v * p < 1.0:  # small-loop(the decimal exponent of a word in (1e-22, 1): at most 22)
+        p *= 10.0
+    var q = p
+    for _ in range(9):  # small-loop(significant digits, at most 9)
+        if q > 1.0e22:
+            break
+        var c = Float64(Int(v * q + 0.5)) / q
+        if Float32(c) == m:
+            return c
+        q *= 10.0
+    return v
+
+
 def seq_wide_plan(spec: ModelSpec, scal: List[Float64], dtype: Int) raises -> WidePlan:
     """The plan of a parsed description for a model of `dtype`, refusing by name a layer with no wide form (before
     anything is read or uploaded). `scal`: the description's one float per layer as the user passed it."""
@@ -2469,6 +2779,7 @@ def seq_wide_plan(spec: ModelSpec, scal: List[Float64], dtype: Int) raises -> Wi
         plan.bias.append(spec.arg1[i] if k == LAYER_LINEAR else 0)
         plan.farg.append(scal[i] if i < len(scal) else Float64(spec.farg[i]))
         plan.src.append(spec.arg0[i] if k == LAYER_RESIDUAL else -2)
+        plan.mom.append(_dec64(bn_momentum(spec.xargs, i)) if k == LAYER_BATCH_NORM else 0.0)
     plan.D = spec.n_inputs
     plan.O = spec.out_features()
     plan.NP = spec.n_params
@@ -2644,6 +2955,16 @@ def _layout(mut lay: _Lay, mut size: Int, plan: WidePlan, rows: Int, train: Bool
             lay.act.append(_take(size, rows * plan.out_count[i] * es))
         else:
             lay.act.append(in_act if shape_only else _take(size, rows * plan.out_count[i] * es))
+            if train and (k == LAYER_MAXPOOL1D or k == LAYER_MAXPOOL2D):
+                # lane audit-wide: the windows' argmax words (int32) the backward reads
+                lay.fx.append(_take(size, rows * plan.out_count[i] * 4))
+            elif train and k == LAYER_EMBEDDING:
+                # lane audit-wide: the backward's runs (autograd/embedding_ops.mojo): run_begin (V + 1), perm and the
+                # sort's keys (the padded power of two of the batch's ids: the larger plan's words)
+                var ids = embedding_sort_length(rows * plan.in_count[i])
+                lay.fx.append(_take(size, (_xa(spec, i, 0) + 1) * 4))
+                lay.fx.append(_take(size, ids * 4))
+                lay.fx.append(_take(size, ids * 4))
         if k == LAYER_LAYER_NORM:
             var r = rows * plan.in_count[i] // plan.in_w[i]
             lay.mean.append(_take(size, r * ea))
@@ -3053,6 +3374,9 @@ def _forward2[S: DType, A: DType, DEV: Bool](
         var p = _pool(spec, i)
         a.p1 = _bp(out)
         _pool_args(a, p)
+        if train and p.mode == 0:
+            a.p2 = _bp(rt.at(lay.f(i, 0)))  # lane audit-wide: the argmax words the backward reads
+            a.i6 = 1
         rt.launch[S, A, W_POOL_FWD](a, cnt, cnt * max(1, (p.H // p.OH + 1) * (p.W // p.OW + 1)))
     elif k == LAYER_BATCH_NORM:
         var C = spec.in_shape[i].d[0]
@@ -3071,7 +3395,7 @@ def _forward2[S: DType, A: DType, DEV: Bool](
         st.i2 = B
         st.i3 = 1 if train else 0
         st.f0 = wide_word[A](plan.farg[i])
-        st.f1 = wide_word[A](Float64(bn_momentum(spec.xargs, i)))
+        st.f1 = wide_word[A](plan.mom[i])  # lane audit-wide: the user's binary64 momentum, not its float32 word
         rt.launch[S, A, W_BN_STATS](st, C, B * R * C)
         a.p1 = _bp(par)
         a.p2 = _bp(par + C * ES)
@@ -3306,6 +3630,8 @@ def _backward2[S: DType, A: DType, DEV: Bool](
             a.p0 = _bp(xin)
             a.p1 = _bp(gi)
             a.p2 = _bp(rt.at(gin))
+            if p.mode == 0:
+                a.p3 = _bp(rt.at(lay.f(i, 0)))  # the forward's argmax words
             _pool_args(a, p)
             var n_in = B * plan.in_count[i]
             rt.launch[S, A, W_POOL_BWD](a, n_in, n_in * 4 * p.KH * p.KW)
@@ -3338,13 +3664,62 @@ def _backward2[S: DType, A: DType, DEV: Bool](
             d.i2 = B * R
             rt.launch[S, A, W_BN_DX](d, cnt)
     elif k == LAYER_EMBEDDING:
-        a.p0 = _bp(xin)
+        # lane audit-wide: the float32 tape's run-sorted scatter-add (autograd/embedding_ops.mojo
+        # embedding_runs_into's launches, its plan rule), then one fold a table word over its own run
+        var V = _xa(spec, i, 0)
+        var n = B * plan.in_count[i]
+        var begin = rt.at(lay.f(i, 0))
+        var perm = rt.at(lay.f(i, 1))
+        var keys = rt.at(lay.f(i, 2))
+        var ra = WArgs()
+        ra.p0 = _bp(xin)
+        ra.p1 = _bp(begin)
+        ra.i0 = n
+        ra.i1 = -1  # no padding_idx (the description's embedding has none)
+        if embedding_plan(AG_EMB_PLAN_AUTO, V, n) == AG_EMB_PLAN_SORT:
+            var padded = embedding_sort_length(n)
+            var pk = WArgs()
+            pk.p0 = _bp(xin)
+            pk.p1 = _bp(keys)
+            pk.p2 = _bp(perm)
+            pk.i0 = n
+            pk.i1 = -1
+            pk.i2 = V
+            pk.i7 = 2
+            rt.launch[S, A, W_EMB_RUN](pk, padded)
+            var kk = 2
+            while kk <= padded:  # driver-loop: over sort network merge sizes (log2 of the batch's ids)
+                var jj = kk // 2
+                while jj > 0:  # driver-loop: over sort network stages
+                    var sa = WArgs()
+                    sa.p0 = _bp(keys)
+                    sa.p1 = _bp(perm)
+                    sa.i0 = kk
+                    sa.i1 = jj
+                    sa.i7 = 3
+                    rt.launch[S, A, W_EMB_RUN](sa, padded // 2)
+                    jj //= 2
+                kk *= 2
+            var sb = WArgs()
+            sb.p0 = _bp(keys)
+            sb.p1 = _bp(begin)
+            sb.i0 = padded
+            sb.i7 = 4
+            rt.launch[S, A, W_EMB_RUN](sb, V + 1, (V + 1) * 32)
+        else:
+            ra.i7 = 0
+            rt.launch[S, A, W_EMB_RUN](ra, V + 1, (V + 1) * n)
+            var pm = ra
+            pm.p2 = _bp(perm)
+            pm.i7 = 1
+            rt.launch[S, A, W_EMB_RUN](pm, V, V * n)
         a.p1 = _bp(gi)
         a.p2 = _bp(gpar)
+        a.p3 = _bp(begin)
+        a.p4 = _bp(perm)
         a.i0 = _xa(spec, i, 1)
-        a.i1 = B * plan.in_count[i]
-        var nt = _xa(spec, i, 0) * _xa(spec, i, 1)
-        rt.launch[S, A, W_EMB_BWD](a, nt, nt * a.i1)
+        var nt = V * a.i0
+        rt.launch[S, A, W_EMB_BWD](a, nt, nt + n * a.i0)
     elif k == LAYER_GELU or k == LAYER_SILU or k == LAYER_SOFTPLUS or k == LAYER_LEAKY_RELU or k == LAYER_ELU:
         if gin >= 0:
             a.p0 = _bp(xin)
@@ -3688,8 +4063,11 @@ def _base_epoch_lr(cfg: WideConfig, base: Float64, epoch: Int) raises -> Float64
     """autograd/model.mojo epoch_lr's schedules in float64 (constant, step: lr gamma^(epoch // step), exponential:
     lr gamma^epoch). The epoch's rate from a base rate (compile's lr, or a parameter group's: one schedule scales every group, as a
     torch scheduler scales each group's initial rate). lane seq-dtypes2: multi_step (lr gamma^k, k the milestones
-    passed), cosine, cosine_warm_restarts, linear, constant_factor and polynomial are the float32 path's own
-    (autograd/nn_optim.mojo nn_epoch_lr: a float32 word, widened)."""
+    passed). lane audit-wide: cosine, cosine_warm_restarts, linear, constant_factor and polynomial in binary64 too
+    (PyTorch computes a rate as a Python float; they were the float32 path's float32 words widened, so a float64
+    model's rate was rounded to float32): the same closed forms and epoch rules as autograd/nn_optim.mojo
+    nn_epoch_lr / nn_factor, the cosine by sequence/lr_table.mojo's portable binary64 series. Host scalars, once an
+    epoch and run."""
     if cfg.sched == 0:
         return base
     if cfg.sched <= 2:
@@ -3704,7 +4082,125 @@ def _base_epoch_lr(cfg: WideConfig, base: Float64, epoch: Int) raises -> Float64
         return base * identical_pow64(cfg.gamma, Float64(km))
     if nn_sched_per_step(cfg.sched):
         return base
-    return Float64(nn_epoch_lr(cfg.sched, Float32(base), cfg.sched_args, epoch))
+    ref args = cfg.sched_args
+    if cfg.sched == NN_SCHED_COSINE:
+        # torch CosineAnnealingLR's closed form at every epoch (period 2 T_max: past T_max it rises again)
+        var period = Int(args[0])
+        var done = epoch % (2 * period)
+        if done > period:
+            done = 2 * period - done
+        return _cosine64(base, args[1], done, period)
+    if cfg.sched == NN_SCHED_WARM_RESTARTS:
+        var period = Int(args[0])
+        var mult = Int(args[2])
+        var cur = epoch
+        while cur >= period:  # driver-loop: over the restarts before this epoch (logarithmic for T_mult > 1)
+            cur -= period
+            period *= mult
+        return _cosine64(base, args[1], cur, period)
+    if cfg.sched == NN_SCHED_LINEAR or cfg.sched == NN_SCHED_CONSTANT_FACTOR or cfg.sched == NN_SCHED_POLYNOMIAL:
+        return identical_mul64(base, nn_factor(cfg.sched, args, epoch))
+    return base
+
+
+def _cos_pi64(p_in: Float64) -> Float64:
+    """cos(pi p) for any p: reduced exactly into [0, 1] (cos is even and 2-periodic), then sequence/lr_table.mojo
+    cos_sin_pi's binary64 series (host arithmetic, every product pinned: the same word on every column)."""
+    var p = p_in if p_in >= 0.0 else -p_in
+    p = p - 2.0 * floor(p * 0.5)
+    if p > 1.0:
+        p = 2.0 - p
+    return cos_sin_pi(p)[0]
+
+
+def _cosine64(lr: Float64, eta_min: Float64, done: Int, period: Int) -> Float64:
+    """eta_min + (lr - eta_min)(1 + cos(pi done / period)) / 2 (done 0: lr itself), torch's closed form in binary64."""
+    if done <= 0:
+        return lr
+    return eta_min + identical_mul64(lr - eta_min, 1.0 + _cos_pi64(Float64(done) / Float64(period))) / 2.0
+
+
+def _step_rate64(sched: Int, lr: Float64, args: List[Float64], t: Int) -> Float64:
+    """The binary64 rate of one-based optimizer step t of a per-step schedule (lane audit-wide; the float32 path's
+    table is autograd/nn_optim.mojo nn_step_lrs, the float32 word of the same values):
+      linear_warmup  lr t / w over the warmup, then lr + (0 - lr) (t - w) / (total - w), 0 from total on
+      warmup_cosine  the same warmup, then eta + (lr - eta)(1 + cos(pi (t - w) / (total - w))) / 2, eta from total on
+      cyclic         nn_cyclic_value (already binary64), unrounded
+      one_cycle      torch OneCycleLR's phases at its step t - 1: (end, start rate, end rate), linear
+                     (end - start) pct + start or cosine end + (start - end) / 2 (cos(pi pct) + 1)."""
+    if sched == NN_SCHED_CYCLIC:
+        var base = lr if args[0] == -1.0 else args[0]
+        return nn_cyclic_value(base, args, t - 1)
+    if sched == NN_SCHED_ONE_CYCLE:
+        var total = Int(args[0])
+        var linear = args[4] != 0.0
+        var three = args[5] != 0.0
+        var init = lr / args[2]
+        var low = init / args[3]
+        var e1 = identical_mul64(args[1], Float64(total)) - 1.0
+        var e2 = identical_mul64(identical_mul64(2.0, args[1]), Float64(total)) - 2.0
+        # the phase of torch's step s: the first whose end is >= s, the last one past every end
+        var s = Float64(t - 1)
+        var start = 0.0
+        var end = e1
+        var pa = init
+        var pb = lr
+        if s > e1:
+            start = e1
+            if three and s <= e2:
+                end = e2
+                pa = lr
+                pb = init
+            else:
+                if three:
+                    start = e2
+                    pa = init
+                else:
+                    pa = lr
+                end = Float64(total - 1)
+                pb = low
+        if end == start:
+            return pb
+        var pct = (s - start) / (end - start)
+        if linear:
+            return identical_mul64(pb - pa, pct) + pa
+        return pb + identical_mul64((pa - pb) / 2.0, _cos_pi64(pct) + 1.0)
+    var w = Int(args[0])
+    var total = Int(args[1])
+    var lo = args[2] if sched == NN_SCHED_WARMUP_COSINE else 0.0
+    if t <= w:
+        return identical_mul64(lr, Float64(t)) / Float64(w)
+    if total < 0:
+        return lr
+    if t >= total:
+        return lo
+    var k = Float64(t - w)
+    var span = Float64(total - w)
+    if sched == NN_SCHED_LINEAR_WARMUP:
+        return lr + identical_mul64(lo - lr, k) / span
+    return lo + identical_mul64(lr - lo, 1.0 + _cos_pi64(k / span)) / 2.0
+
+
+def _step_lrs64(sched: Int, lr: Float64, args: List[Float64], first: Int, count: Int) raises -> List[Float64]:
+    """The binary64 rates of one-based optimizer steps first .. first + count - 1 of a per-step schedule, filled once
+    a fit or call (nn_step_lrs' refusal of one_cycle past total_steps), split across the host's workers."""
+    if sched == NN_SCHED_ONE_CYCLE:
+        var total = Int(args[0])
+        if first + count - 1 > total:
+            raise Error("ValueError: model fit: one_cycle's total_steps is " + String(total)
+                        + " and this fit runs optimizer steps " + String(first) + " to " + String(first + count - 1))
+    var n = max(count, 1)
+    var rates = List[Float64](length=n, fill=lr)
+    var dst = Int(rates.unsafe_ptr())
+    var tasks = host_predict_task_count_work(n, 64 * n)
+    var chunk = host_predict_chunk(n, tasks)
+    def task(worker: Int) {imm dst, imm sched, imm lr, imm args, imm first, imm count, imm chunk}:
+        for k in range(worker * chunk, min((worker + 1) * chunk, count)):
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)[k] = _step_rate64(sched, lr, args,
+                                                                                               first + k)
+    host_parallelize(task, tasks)
+    _ = rates.unsafe_ptr()
+    return rates^
 
 
 def _cast_args(mut a: WArgs, c: CastIn, raw_addr: Int):
@@ -4026,7 +4522,8 @@ def _fit[S: DType, A: DType](
         min(1, max_norm / (norm + 1e-6)) on the column, every word scaled) and clip_grad_value_, after it;
       param_groups: one optimizer configuration a run of parameter words (cfg.runs);
       the losses and optimizers of `_loss2_body` / `_opt2_body`; the schedules of `_base_epoch_lr` and the
-        per-step ones (linear_warmup, one_cycle, cyclic, warmup_cosine: the float32 path's table, nn_step_lrs)."""
+        per-step ones (linear_warmup, one_cycle, cyclic, warmup_cosine: `_step_lrs64`, the binary64 values of the
+        float32 path's nn_step_lrs table)."""
     comptime DEV = TARGET_COLUMN != COLUMN_CPU
     comptime ES = size_of[Scalar[S]]()
     comptime EA = size_of[Scalar[A]]()
@@ -4174,12 +4671,14 @@ def _fit[S: DType, A: DType](
     var runs = _runs(plan, cfg)
     var nbatch = (N + bs - 1) // bs
     var per_epoch = (nbatch + cfg.accum - 1) // cfg.accum
-    # the per-step schedules' rates, once a fit (one table a run's base rate)
-    var tables = List[List[Float32]]()
+    # the per-step schedules' rates, once a fit (one table a run's base rate; binary64, lane audit-wide)
+    var tables = List[List[Float64]]()
     if nn_sched_per_step(cfg.sched):
         for j in range(len(runs)):  # driver-loop: over runs (once a fit)
-            tables.append(nn_step_lrs(cfg.sched, Float32(runs[j].lr), cfg.sched_args, cfg.start_step + 1,
+            tables.append(_step_lrs64(cfg.sched, runs[j].lr, cfg.sched_args, cfg.start_step + 1,
                                       cfg.epochs * per_epoch))
+    # the epoch's rate of each run, once an epoch (lane audit-wide: it was recomputed every batch and run)
+    var elrs = List[Float64](length=len(runs), fill=0.0)
     var mus = List[Float64](length=len(runs), fill=cfg.mu_prod)
     var monitor = EpochMonitor(cfg.tol, cfg.patience)
     var step = cfg.start_step
@@ -4191,6 +4690,9 @@ def _fit[S: DType, A: DType](
     var run_epochs = 0
     for ep in range(cfg.epochs):  # driver-loop: over epochs
         var e = cfg.start_epoch + ep
+        if len(tables) == 0:
+            for j in range(len(runs)):  # driver-loop: over the optimizer's runs (model structure), once an epoch
+                elrs[j] = _base_epoch_lr(cfg, runs[j].lr, e)
         var pa = WArgs()
         pa.p0 = _bp(rt.at(o_perm))
         if cfg.shuffle:
@@ -4303,9 +4805,7 @@ def _fit[S: DType, A: DType](
             step += 1
             var local = step - cfg.start_step - 1
             for j in range(len(runs)):  # driver-loop: over the optimizer's runs (model structure)
-                var lr = _base_epoch_lr(cfg, runs[j].lr, e)
-                if len(tables) > 0:
-                    lr = Float64(tables[j][local])
+                var lr = tables[j][local] if len(tables) > 0 else elrs[j]
                 var mu = mus[j]
                 _opt_launch[S, A, DEV](rt, cfg, runs[j], lr, step, mu, o_p, gp, o_m, o_v, o_w)
                 mus[j] = mu
@@ -4461,12 +4961,17 @@ comptime WIDE_PART_FORWARD = 4  # forward: the training-mode output (dropout at 
 def _step[S: DType, A: DType](
     plan: WidePlan, cfg: WideConfig, part: Int, X: CastIn, Y: CastIn, lens: List[Int32], nsteps: Int, batch: Int,
     mut st: WideState, grads_in: Int, mut grads_out: List[UInt8], mut losses: List[Float64], out_addr: Int,
+    sess: Int = 0,
 ) raises:
-    """One wide step call (the parts above) on the column; no session is held between calls: every call uploads the
-    model's buffers, runs, and reads back what it changed (the parameters, the optimizer buffers, the losses, the
-    gradient, the output). Targets: class indices (the float32 step's rule: cross_entropy / nll in [0, outputs),
-    bce_with_logits 0 or 1) or dense values. cfg.start_epoch is the held epoch (the schedule's), cfg.start_step the
-    optimizer steps taken (the bias corrections', the dropout masks')."""
+    """One wide step call (the parts above) on the column. Targets: class indices (the float32 step's rule:
+    cross_entropy / nll in [0, outputs), bce_with_logits 0 or 1) or dense values. cfg.start_epoch is the held epoch
+    (the schedule's), cfg.start_step the optimizer steps taken (the bias corrections', the dropout masks').
+    lane audit-wide: `sess` is the model's training session's arena (module note of the session store; 0: none). With
+    a session the parameters and the optimizer buffers are its ranges, read and written in place (cfg.given_params /
+    given_moments then mean "already there": nothing is uploaded, and nothing but the losses and a requested gradient
+    is read back); without one the call uploads st's buffers and reads back what it changed, as before. The
+    optimizer buffers are set up only for the parts that step (train_step / train_steps / apply_gradients) and for a
+    session's first call."""
     comptime DEV = TARGET_COLUMN != COLUMN_CPU
     comptime ES = size_of[Scalar[S]]()
     comptime EA = size_of[Scalar[A]]()
@@ -4476,6 +4981,7 @@ def _step[S: DType, A: DType](
     var XE = 4 if plan.ids else ES
     var n = X.rows if part != WIDE_PART_APPLY else 0
     var has_len = len(lens) > 0
+    var stepping = part == WIDE_PART_STEP or part == WIDE_PART_APPLY
     var size = 0
     var o_x = _take(size, n * D * XE)
     var o_y = _take(size, n * 4 if cfg.codes else n * O * ES)
@@ -4488,12 +4994,13 @@ def _step[S: DType, A: DType](
                 o_yraw = _take(size, Y.nbytes())
     var o_flag = _take(size, 64)
     var o_len = _take(size, n * 4 if has_len else 0)
-    var o_p = _take(size, NP * ES)
+    var held = NP * ES if sess == 0 else 0
+    var o_p = _take(size, held)
     var o_g = _take(size, NP * ES)
-    var o_m = _take(size, NP * ES)
-    var o_v = _take(size, NP * ES)
-    var o_w = _take(size, NP * ES)
-    var o_p32 = _take(size, NP * 4)
+    var o_m = _take(size, held if stepping else 0)
+    var o_v = _take(size, held if stepping else 0)
+    var o_w = _take(size, held if stepping else 0)
+    var o_p32 = _take(size, NP * 4 if not cfg.given_params else 0)
     var nsq = (NP + 1023) // 1024
     var o_sq = _take(size, nsq * EA)
     var o_coef = _take(size, 4 * EA)
@@ -4529,42 +5036,58 @@ def _step[S: DType, A: DType](
                     raise Error("ValueError: y must hold class indices in [0, " + String(classes) + ")")
             else:
                 rt.launch[S, A, W_CAST_IN](cy, n * O)
-    if cfg.given_params:
-        rt.put(o_p, Int(st.params.unsafe_ptr()), NP * ES)
-    else:
+    if sess != 0:
+        # the session's ranges, addressed as offsets from this call's run (rt.at(o) is the absolute address)
+        var span = (NP * ES + 63) // 64 * 64
+        o_p = sess - rt.base
+        o_m = o_p + span
+        o_v = o_p + 2 * span
+        o_w = o_p + 3 * span
+    if not cfg.given_params:
         _init_params[S, A, DEV](rt, plan, cfg.seed, o_p32)
         var wa = WArgs()
         wa.p0 = _bp(rt.at(o_p32))
         wa.p1 = _bp(rt.at(o_p))
         rt.launch[S, A, W_WIDEN32](wa, NP)
+    elif sess == 0:
+        rt.put(o_p, Int(st.params.unsafe_ptr()), NP * ES)
     var za = WArgs()
     za.p0 = _bp(rt.at(o_g))
     za.f0 = wide_word[A](0.0)
     rt.launch[S, A, W_FILL](za, NP)
-    if cfg.given_moments:
-        rt.put(o_m, Int(st.moment.unsafe_ptr()), NP * ES)
-        rt.put(o_v, Int(st.variance.unsafe_ptr()), NP * ES)
-        if len(st.third) == NP * ES:
-            rt.put(o_w, Int(st.third.unsafe_ptr()), NP * ES)
-        else:
+    if stepping or sess != 0:
+        if cfg.given_moments:
+            if sess == 0:
+                rt.put(o_m, Int(st.moment.unsafe_ptr()), NP * ES)
+                rt.put(o_v, Int(st.variance.unsafe_ptr()), NP * ES)
+                if len(st.third) == NP * ES:
+                    rt.put(o_w, Int(st.third.unsafe_ptr()), NP * ES)
+                else:
+                    za.p0 = _bp(rt.at(o_w))
+                    rt.launch[S, A, W_FILL](za, NP)
+        elif part != WIDE_PART_EVAL and part != WIDE_PART_FORWARD:
+            # a fresh optimizer state (the parts that step, and a session's first loss_and_grads); evaluate and forward
+            # never touch a session's buffers
+            za.p0 = _bp(rt.at(o_m))
+            rt.launch[S, A, W_FILL](za, NP)
             za.p0 = _bp(rt.at(o_w))
             rt.launch[S, A, W_FILL](za, NP)
-    else:
-        za.p0 = _bp(rt.at(o_m))
-        rt.launch[S, A, W_FILL](za, NP)
-        za.p0 = _bp(rt.at(o_w))
-        rt.launch[S, A, W_FILL](za, NP)
-        var zv = WArgs()
-        zv.p0 = _bp(rt.at(o_v))
-        zv.f0 = wide_word[A](cfg.f2 if cfg.opt == 4 else 0.0)
-        rt.launch[S, A, W_FILL](zv, NP)
+            var zv = WArgs()
+            zv.p0 = _bp(rt.at(o_v))
+            zv.f0 = wide_word[A](cfg.f2 if cfg.opt == 4 else 0.0)
+            rt.launch[S, A, W_FILL](zv, NP)
     var runs = _runs(plan, cfg)
     var mus = List[Float64](length=len(runs), fill=cfg.mu_prod)
     var step = cfg.start_step
-    var tables = List[List[Float32]]()
-    if nn_sched_per_step(cfg.sched) and (part == WIDE_PART_STEP or part == WIDE_PART_APPLY):
+    # the rates, once a call (binary64, lane audit-wide): a per-step schedule's table, else the held epoch's rate
+    var tables = List[List[Float64]]()
+    var elrs = List[Float64](length=len(runs), fill=0.0)
+    if stepping:
         for j in range(len(runs)):  # driver-loop: over runs (once a call)
-            tables.append(nn_step_lrs(cfg.sched, Float32(runs[j].lr), cfg.sched_args, step + 1, max(nsteps, 1)))
+            if nn_sched_per_step(cfg.sched):
+                tables.append(_step_lrs64(cfg.sched, runs[j].lr, cfg.sched_args, step + 1, max(nsteps, 1)))
+            else:
+                elrs[j] = _base_epoch_lr(cfg, runs[j].lr, cfg.start_epoch)
     losses.clear()
     var count = nsteps if part == WIDE_PART_STEP else 1
     for s in range(count):  # driver-loop: over the call's batches (train_steps' steps)
@@ -4631,29 +5154,41 @@ def _step[S: DType, A: DType](
             rt.launch[S, A, W_SCALE](cv, NP)
         step += 1
         for j in range(len(runs)):  # driver-loop: over the optimizer's runs (model structure)
-            var lr = _base_epoch_lr(cfg, runs[j].lr, cfg.start_epoch)
-            if len(tables) > 0:
-                lr = Float64(tables[j][step - cfg.start_step - 1])
+            var lr = tables[j][step - cfg.start_step - 1] if len(tables) > 0 else elrs[j]
             var mu = mus[j]
             _opt_launch[S, A, DEV](rt, cfg, runs[j], lr, step, mu, o_p, gp, o_m, o_v, o_w)
             mus[j] = mu
     if part != WIDE_PART_APPLY and part != WIDE_PART_FORWARD:
-        for s in range(count):  # driver-loop: over the call's batches (one loss word each)
-            losses.append(_read_word[S, A, DEV](rt, o_acc + 4 * EA * s + EA))
+        # the call's loss words in one read (lane audit-wide: one read and one wait a batch before)
+        var words = List[Float64](length=(4 * EA * count + 7) // 8, fill=0.0)
+        rt.get(Int(words.unsafe_ptr()), o_acc, 4 * EA * count)
+        var wp = Int(words.unsafe_ptr())
+        for s in range(count):  # driver-loop: over the call's batches (one loss word each, host words)
+            comptime if A == DType.float64:
+                losses.append(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=wp)[4 * s + 1])
+            else:
+                losses.append(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=wp)[4 * s + 1]))
+        _ = words.unsafe_ptr()
     if part == WIDE_PART_GRADS:
         grads_out = List[UInt8](length=NP * ES, fill=0)
         rt.get(Int(grads_out.unsafe_ptr()), o_g, NP * ES)
-    if part == WIDE_PART_STEP or part == WIDE_PART_APPLY:
-        st.params = List[UInt8](length=NP * ES, fill=0)
-        st.moment = List[UInt8](length=NP * ES, fill=0)
-        st.variance = List[UInt8](length=NP * ES, fill=0)
-        st.third = List[UInt8](length=NP * ES, fill=0)
-        rt.get(Int(st.params.unsafe_ptr()), o_p, NP * ES)
-        rt.get(Int(st.moment.unsafe_ptr()), o_m, NP * ES)
-        rt.get(Int(st.variance.unsafe_ptr()), o_v, NP * ES)
-        rt.get(Int(st.third.unsafe_ptr()), o_w, NP * ES)
+    if stepping:
+        if sess == 0:
+            st.params = List[UInt8](length=NP * ES, fill=0)
+            st.moment = List[UInt8](length=NP * ES, fill=0)
+            st.variance = List[UInt8](length=NP * ES, fill=0)
+            st.third = List[UInt8](length=NP * ES, fill=0)
+            rt.get(Int(st.params.unsafe_ptr()), o_p, NP * ES)
+            rt.get(Int(st.moment.unsafe_ptr()), o_m, NP * ES)
+            rt.get(Int(st.variance.unsafe_ptr()), o_v, NP * ES)
+            rt.get(Int(st.third.unsafe_ptr()), o_w, NP * ES)
         st.steps = step
         st.mu_prod = mus[0] if len(mus) > 0 else cfg.mu_prod
+    comptime if DEV:
+        if sess != 0:
+            # lane audit-wide: nothing read the session's last writes back (apply_gradients reads nothing): the
+            # call's launches finish before its own arena goes and before the session can be settled or freed
+            rt.ctx.value().synchronize()
     _ = lens.unsafe_ptr()
     _ = rt^
 
@@ -4661,18 +5196,19 @@ def _step[S: DType, A: DType](
 def seq_wide_step(
     dtype: Int, plan: WidePlan, cfg: WideConfig, part: Int, X: CastIn, Y: CastIn, lens: List[Int32], nsteps: Int,
     batch: Int, mut st: WideState, grads_in: Int, mut grads_out: List[UInt8], mut losses: List[Float64],
-    out_addr: Int,
+    out_addr: Int, sess: Int = 0,
 ) raises:
-    """A wide model's step call (WIDE_PART_*) on the library's column."""
+    """A wide model's step call (WIDE_PART_*) on the library's column; `sess` its training session's arena (0: none;
+    lane audit-wide, the module note of the session store)."""
     if dtype == WIDE_F64:
         comptime if TARGET_COLUMN == COLUMN_APPLE:
             raise Error(WIDE_MPS_F64)
         else:
             _step[DType.float64, DType.float64](plan, cfg, part, X, Y, lens, nsteps, batch, st, grads_in, grads_out,
-                                                losses, out_addr)
+                                                losses, out_addr, sess)
             return
     _step[DType.float16, DType.float32](plan, cfg, part, X, Y, lens, nsteps, batch, st, grads_in, grads_out, losses,
-                                        out_addr)
+                                        out_addr, sess)
 
 
 # ---------------------------------------------------------------- predict
@@ -4686,8 +5222,10 @@ comptime _PREDICT_CHUNK = 4096
 
 def _predict[S: DType, A: DType](
     plan: WidePlan, params: List[UInt8], X: CastIn, transform: Int, classes: List[UInt8], class_item: Int,
-    dst_addr: Int, lens: List[Int32],
+    dst_addr: Int, lens: List[Int32], sess: Int = 0,
 ) raises:
+    """lane audit-wide: `sess` the model's training session's arena (0: none): its parameter range is read in place
+    (a held session's words are the model's; nothing is uploaded), else `params` is uploaded."""
     comptime DEV = TARGET_COLUMN != COLUMN_CPU
     comptime ES = size_of[Scalar[S]]()
     comptime EA = size_of[Scalar[A]]()
@@ -4704,7 +5242,7 @@ def _predict[S: DType, A: DType](
         o_xraw = _take(size, X.nbytes())
     var o_flag = _take(size, 64)
     var o_len = _take(size, N * 4 if len(lens) > 0 else 0)
-    var o_p = _take(size, NP * ES)
+    var o_p = _take(size, NP * ES if sess == 0 else 0)
     var labels = transform == WIDE_OUT_LABELS
     var o_out = _take(size, N * 4 if labels else N * O * ES)
     var o_cls = _take(size, len(classes))
@@ -4713,7 +5251,10 @@ def _predict[S: DType, A: DType](
     _layout(lay, size, plan, chunk, False, ES, EA)
     var rt = WideRun[DEV](size)
     _cast_x[S, A, DEV](rt, plan, X, o_xraw, o_x, o_flag)
-    rt.put(o_p, Int(params.unsafe_ptr()), NP * ES)
+    if sess != 0:
+        o_p = sess - rt.base  # the session's parameter range, addressed from this call's run
+    else:
+        rt.put(o_p, Int(params.unsafe_ptr()), NP * ES)
     if len(lens) > 0:
         rt.put(o_len, Int(lens.unsafe_ptr()), N * 4)
     if labels:
@@ -4756,17 +5297,18 @@ def _predict[S: DType, A: DType](
 
 def seq_wide_predict(
     dtype: Int, plan: WidePlan, params: List[UInt8], X: CastIn, transform: Int, classes: List[UInt8],
-    class_item: Int, dst_addr: Int, lens: List[Int32],
+    class_item: Int, dst_addr: Int, lens: List[Int32], sess: Int = 0,
 ) raises:
     """A wide model's predict (WIDE_OUT_*) of X into the caller's dst (the model's dtype, or the classes' for labels);
-    `lens` the rows' sequence lengths (empty: none)."""
+    `lens` the rows' sequence lengths (empty: none); `sess` the model's session arena (0: none; lane audit-wide)."""
     if dtype == WIDE_F64:
         comptime if TARGET_COLUMN == COLUMN_APPLE:
             raise Error(WIDE_MPS_F64)
         else:
-            _predict[DType.float64, DType.float64](plan, params, X, transform, classes, class_item, dst_addr, lens)
+            _predict[DType.float64, DType.float64](plan, params, X, transform, classes, class_item, dst_addr, lens,
+                                                   sess)
             return
-    _predict[DType.float16, DType.float32](plan, params, X, transform, classes, class_item, dst_addr, lens)
+    _predict[DType.float16, DType.float32](plan, params, X, transform, classes, class_item, dst_addr, lens, sess)
 
 
 # ---------------------------------------------------------------- conversions between the model dtypes (to())
@@ -4794,6 +5336,54 @@ def seq_wide_convert(src: Int, src_dtype: Int, dst: Int, dst_dtype: Int, n: Int)
                 MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=dst)[i] = Float16(v)
             else:
                 MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)[i] = Float32(v)
+    host_parallelize(task, tasks)
+
+
+def seq_wide_gather(dst: Int, src: Int, index: Int, off: Int, size: Int, item: Int):
+    """dst[j] = src[index[off + j]] for j < size (item bytes a word; `index` the float32 layout map's words, exact
+    integers below 2^24): one tensor of state_dict's PACK in the model's dtype, contiguous ranges across the host's
+    workers (lane audit-wide: a serial per-word copy before)."""
+    var tasks = host_predict_task_count_work(max(1, size), max(1, size))
+    var chunk = host_predict_chunk(max(1, size), tasks)
+    def task(worker: Int) {imm dst, imm src, imm index, imm off, imm size, imm item, imm chunk}:
+        var ix = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=index)
+        for j in range(worker * chunk, min((worker + 1) * chunk, size)):
+            unsafe_memcpy(dest=_bp(dst + item * j), src=_bp(src + item * Int(ix[off + j])), count=item)
+    host_parallelize(task, tasks)
+
+
+#: load_state_dict's source word kinds (`seq_wide_place`)
+comptime WIDE_SRC_F32 = 0
+comptime WIDE_SRC_F64 = 1
+comptime WIDE_SRC_F16 = 2
+comptime WIDE_SRC_BF16 = 3
+
+
+def seq_wide_place(dst: Int, dst_dtype: Int, src: Int, src_kind: Int, index: Int, off: Int, size: Int):
+    """dst[index[off + j]] = src[j] for j < size, each word converted once from its kind (WIDE_SRC_*: exact to
+    binary64) into the model's dtype (float64 as it is, float16 one rounding): one tensor of load_state_dict's
+    admission, contiguous ranges across the host's workers (lane audit-wide: a serial per-word loop before)."""
+    var tasks = host_predict_task_count_work(max(1, size), max(1, size))
+    var chunk = host_predict_chunk(max(1, size), tasks)
+    def task(worker: Int) {imm dst, imm dst_dtype, imm src, imm src_kind, imm index, imm off, imm size, imm chunk}:
+        var ix = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=index)
+        for j in range(worker * chunk, min((worker + 1) * chunk, size)):
+            var v: Float64
+            if src_kind == WIDE_SRC_F64:
+                v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[j]
+            elif src_kind == WIDE_SRC_F32:
+                v = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src)[j])
+            else:
+                var bits = MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=src)[j]
+                if src_kind == WIDE_SRC_F16:
+                    v = Float64(bitcast[DType.float16](bits))
+                else:
+                    v = Float64(bitcast[DType.float32](UInt32(bits) << 16))
+            var at = Int(ix[off + j])
+            if dst_dtype == WIDE_F64:
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)[at] = v
+            else:
+                MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=dst)[at] = Float16(v)
     host_parallelize(task, tasks)
 
 

@@ -1,7 +1,7 @@
 diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
 --- a/sequence/seq_wide.mojo
 +++ b/sequence/seq_wide.mojo
-@@ -1322,7 +1322,7 @@
+@@ -1346,7 +1346,7 @@
      for j in range(Sk):
          var p = Scalar[A](0)
          if j < jmax:

@@ -144,6 +144,7 @@ from autograd.nn_optim import NN_SCHED_PLATEAU, nn_optim_admit
 from autograd.nn_pgseq import PGSEQ_GROUP_WORDS
 from autograd.nn_losses3_ops import NN_LOSS_MARK, NN_LOSS_WORDS
 from autograd.model_blocks import block_param_names, is_block
+from autograd.model_blocks import LAYER_BATCH_NORM  # lane audit-wide: the layer a wide training forward writes
 from autograd.batch_source import batch_source_fit_words, BatchSourcePtr
 from autograd.session_member import session_batch_source_open, session_batch_source_moved
 from autograd.sliding_window import (
@@ -170,6 +171,13 @@ from sequence.seq_wide import (
 from sequence.seq_wide import (
     WideData, WideState, seq_wide_step, WIDE_PART_STEP, WIDE_PART_GRADS, WIDE_PART_APPLY, WIDE_PART_EVAL,
     WIDE_PART_FORWARD,
+)
+# lane audit-wide: the wide model's training session (parameters and optimizer buffers resident between steps) and the
+# state_dict / load_state_dict words across the host's workers
+from sequence.seq_wide import (
+    seq_wide_session_open, seq_wide_session_find, seq_wide_session_unpin, seq_wide_session_settle,
+    seq_wide_session_drop, seq_wide_session_lost, seq_wide_gather, seq_wide_place, WIDE_SRC_F32, WIDE_SRC_F64,
+    WIDE_SRC_F16, WIDE_SRC_BF16,
 )
 from autograd.model import FS_MU
 from autograd.sequential_compile_admit import (
@@ -395,10 +403,20 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
     var w_moment: List[UInt8]
     var w_variance: List[UInt8]
     var w_curve: List[Float64]
-    # lane seq-dtypes2: a wide model's third optimizer buffer (centered rmsprop's momentum), the wide training session
-    # of train_step / train_steps / loss_and_grads / apply_gradients (sequence/seq_wide.mojo WideSession; 0: none)
+    # lane seq-dtypes2: a wide model's third optimizer buffer (centered rmsprop's momentum)
     var w_third: List[UInt8]
     var w_grads: List[UInt8]
+    # lane audit-wide: the wide training session's token (sequence/seq_wide.mojo, the session store's module note; 0:
+    # none: while one is held the w_* buffers are stale and every other operation settles first, `_wide_settle`), and
+    # the kept plan and compile words of the kept program (rebuilt with it: `_changed`, `_program`, `_wide_convert`
+    # clear the marks; a wide call parsed the program and resolved the parameter groups' layout every call before)
+    var w_session: Int
+    var w_session_n: Int
+    var w_session_dirty: Bool  # a step wrote the session (else the slot's arrays still hold its words)
+    var w_plan: WidePlan
+    var w_plan_ok: Bool
+    var w_cfg: WideConfig
+    var w_cfg_ok: Bool
 
     def __init__(out self):
         self.generation = 0
@@ -472,6 +490,13 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
         self.w_curve = List[Float64]()
         self.w_third = List[UInt8]()
         self.w_grads = List[UInt8]()
+        self.w_session = 0
+        self.w_session_n = 0
+        self.w_session_dirty = False
+        self.w_plan = WidePlan()
+        self.w_plan_ok = False
+        self.w_cfg = WideConfig()
+        self.w_cfg_ok = False
 
 
 struct SeqMemberStore(Defaultable, Movable):
@@ -488,8 +513,9 @@ struct SeqMemberStore(Defaultable, Movable):
 
 
 # V2 (leftovers3): lm_dims; V3 (lane mixed-precision): amp_out; V4 (merge with lane seq-dtypes): the wide model's
-# fields as well (a slot layout change takes a new name and version together)
-comptime _STORE = SharedSlot[SeqMemberStore, "MojolearnSequentialMemberStoreV4", 4]
+# fields as well; V5 (lane audit-wide): the wide session's token and the kept wide plan and compile words (a slot
+# layout change takes a new name and version together)
+comptime _STORE = SharedSlot[SeqMemberStore, "MojolearnSequentialMemberStoreV5", 5]
 comptime _SlotP = MutPointer[SeqMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -646,6 +672,8 @@ def _changed(slot: _SlotP):
     their next use."""
     slot[].prog_ok = False
     slot[].layer_words = List[Float64]()
+    slot[].w_plan_ok = False  # lane audit-wide: the kept wide plan and compile words go with the program
+    slot[].w_cfg_ok = False
 
 
 def _fit_scalars_into(slot: _SlotP) raises:
@@ -699,6 +727,8 @@ def _program(slot: _SlotP, width: Int, sample: List[Int], ranked: Bool) raises:
     var counts = model_counts_native(slot[].prog, slot[].prog_scal)
     slot[].prog_params = counts[0]
     slot[].prog_outputs = counts[1]
+    slot[].w_plan_ok = False  # lane audit-wide: the kept wide plan and compile words are this program's
+    slot[].w_cfg_ok = False
     _fit_scalars_into(slot)
     slot[].prog_width = width
     slot[].prog_ranked = ranked
@@ -2237,26 +2267,13 @@ def _record_into(mut records: List[Int], layer: Int, which: Int, addr: Int, npy:
         records.append(0)
 
 
-def _load_state_dict(slot: _SlotP, call: _CallP) raises:
-    """load_state_dict(state, *, source, names, prefix, strict) (the door's `sequential_load_weights`, in its order and
-    words). VALUES: [0] state (a path str, or None when the mapping's tensors are the call's named arrays), [1]
-    source, [2] names (the C form: a dict {name: layer index}), [3] prefix, [4] strict. The safetensors file is read
-    by the core's reader (transformer/safetensors_core.mojo; float16 and bfloat16 widened exactly)."""
-    if len(slot[].desc.layers) == 0:
-        raise Error("ValueError: add at least one layer before load_state_dict")
-    var path_given = seq_value_kind(call, 0) == SCHEMA_VALUE_TEXT
-    var kind = String("safetensors") if path_given else String("torch")
-    if not seq_value_none(call, 1):
-        kind = seq_value_text(call, 1, "source")
-    if kind != "torch" and kind != "safetensors":
-        raise Error("ValueError: source must be 'torch' or 'safetensors'")
-    if (kind == "safetensors") != path_given:
-        raise Error("TypeError: safetensors takes a path; torch takes a mapping of names to tensors")
-    var prefix = String("")
+def _load_names(call: _CallP, mut prefix: String, mut renamed: Dict[Int, String]) raises:
+    """load_state_dict's VALUES [3] prefix and [2] names (a layer's tensor name stem is prefix + its name, else its
+    index), their words and refusals (lane audit-wide moved them here from `_load_state_dict`, so a float64 /
+    float16 model's exact load, `_wide_load_state_dict`, names its tensors the same way). Once a load."""
     if not seq_value_none(call, 3):
         prefix = seq_value_text(call, 3, "prefix")
     # names: {name: layer index} (a C dict maps texts to numbers)
-    var renamed = Dict[Int, String]()
     if not seq_value_none(call, 2):
         if seq_value_kind(call, 2) != SCHEMA_VALUE_DICT:
             raise Error("TypeError: names must be a dict of layer index to name")
@@ -2273,6 +2290,26 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises:
             # the inverted form {name: layer index} (a C dict of numbers)
             for j in range(len(v[].keys)):  # small-loop(the renamed layers)
                 renamed[Int(v[].numbers[j])] = v[].keys[j].copy()
+
+
+def _load_state_dict(slot: _SlotP, call: _CallP) raises:
+    """load_state_dict(state, *, source, names, prefix, strict) (the door's `sequential_load_weights`, in its order and
+    words). VALUES: [0] state (a path str, or None when the mapping's tensors are the call's named arrays), [1]
+    source, [2] names (the C form: a dict {name: layer index}), [3] prefix, [4] strict. The safetensors file is read
+    by the core's reader (transformer/safetensors_core.mojo; float16 and bfloat16 widened exactly)."""
+    if len(slot[].desc.layers) == 0:
+        raise Error("ValueError: add at least one layer before load_state_dict")
+    var path_given = seq_value_kind(call, 0) == SCHEMA_VALUE_TEXT
+    var kind = String("safetensors") if path_given else String("torch")
+    if not seq_value_none(call, 1):
+        kind = seq_value_text(call, 1, "source")
+    if kind != "torch" and kind != "safetensors":
+        raise Error("ValueError: source must be 'torch' or 'safetensors'")
+    if (kind == "safetensors") != path_given:
+        raise Error("TypeError: safetensors takes a path; torch takes a mapping of names to tensors")
+    var prefix = String("")
+    var renamed = Dict[Int, String]()
+    _load_names(call, prefix, renamed)
     var strict = seq_value_truthy(call, 4) if not seq_value_none(call, 4) else True
     # the tensors the model reads, in layer order
     var requests = List[_Request]()
@@ -2777,6 +2814,8 @@ def sequential_model_bytes(route: DeviceRoute, state: Int) raises -> List[UInt8]
     file the Python package's save_checkpoint / export writes for the same model, byte for byte."""
     var slot = _SlotP(unsafe_from_address=_lookup(state, False))
     _settle(slot, _entry_of(route))
+    if slot[].w_session != 0:
+        _wide_settle(slot)  # lane audit-wide: a wide model's session settles as the float32 one does
     var ck = _checkpoint(slot, len(slot[].fit_state) != FIT_STATE_WORDS)
     var bytes = List[UInt8]()
     _ = checkpoint_body(ck, bytes)
@@ -3057,9 +3096,11 @@ def _load_checkpoint_into(slot: _SlotP, ck: Checkpoint, name: String) raises:
         swap(slot[].w_moment, wide.moment)
         swap(slot[].w_variance, wide.variance)
         swap(slot[].w_curve, wide.curve)
+        swap(slot[].w_third, wide.third)  # lane audit-wide: centered RMSprop's third buffer (empty when not kept)
         slot[].params = List[Float32]()
         slot[].moment = List[Float32]()
         slot[].variance = List[Float32]()
+        slot[].third = List[Float32]()
 
 
 def _read_bytes(path: String) raises -> List[UInt8]:
@@ -3345,6 +3386,8 @@ def _wide_convert(slot: _SlotP, target: Int) raises:
         slot[].w_params = List[UInt8]()
         slot[].w_curve = List[Float64]()
     slot[].wide = target
+    slot[].w_plan_ok = False  # lane audit-wide: the kept wide plan names its dtype
+    slot[].w_cfg_ok = False
 
 
 # ---------------------------------------------------------------- the admit methods' dispatch
@@ -3436,7 +3479,11 @@ def _wide_method_name(query: Int) -> String:
 def _wide_admit(slot: _SlotP, call: _CallP, query: Int) raises:
     """The admit methods of a float64 / float16 model (lane seq-dtypes): the containers (description only), to(),
     save_checkpoint and export run as for float32; every other method runs float32 models only and is refused by name
-    with the way back (its float32 body reads params_ as float32 words)."""
+    with the way back (its float32 body reads params_ as float32 words). lane audit-wide: the steps and evaluate use
+    the wide training session; every other method settles it first (one Int compare when none is held)."""
+    if (query != _Q_TRAIN_STEP and query != _Q_TRAIN_STEPS and query != _Q_LOSS_AND_GRADS and query != _Q_APPLY
+            and query != _Q_EVALUATE and query != _Q_FORWARD):
+        _wide_settle(slot)
     if (query == _Q_RESIDUAL_BLOCK or query == _Q_PARALLEL or query == _Q_GATED or query == _Q_ENCODER
             or query == _Q_DECODER):
         _container(slot, call, query)
@@ -3651,10 +3698,98 @@ def _wide_refuse(slot: _SlotP, what: String) -> Error:
         + " is available for float32 models (call .to(dtype='float32') first)")
 
 
-def _wide_plan(slot: _SlotP) raises -> WidePlan:
-    """The kept program's plan for the model's dtype (the kept program: `_program` / `_fitted_program` ran first)."""
+def _wide_plan(slot: _SlotP) raises:
+    """The kept program's plan for the model's dtype into slot.w_plan (the kept program: `_program` /
+    `_fitted_program` ran first), built once per program rebuild (lane audit-wide: the description was parsed and
+    the plan built every call before). Callers read it in place (`ref plan = slot[].w_plan`). Per call: one Bool
+    test."""
+    if slot[].w_plan_ok:
+        return
     var spec = parse_model(slot[].prog, model_float_words(slot[].prog_scal))
-    return seq_wide_plan(spec, slot[].prog_scal, slot[].wide)
+    slot[].w_plan = seq_wide_plan(spec, slot[].prog_scal, slot[].wide)
+    slot[].w_plan_ok = True
+
+
+def _wide_cfg(slot: _SlotP) raises -> WideConfig:
+    """The kept compile words of a wide model (`_wide_config`, its refusals in its words), built once per program or
+    compile change (lane audit-wide: param_groups' tensor layout, a list of strings, was built every step call);
+    each call takes its own copy (it sets the call's seed, batch and held state). `_wide_plan` ran first."""
+    if not slot[].w_cfg_ok:
+        slot[].w_cfg = _wide_config(slot, slot[].w_plan)
+        slot[].w_cfg_ok = True
+    return slot[].w_cfg.copy()
+
+
+def _wide_session_ensure(slot: _SlotP, n_params: Int) raises -> Int:
+    """lane audit-wide: the arena of the model's training session, PINNED (seq_wide_session_unpin after the call): the
+    held one, or one opened with the slot's words (params_, and the optimizer buffers it holds, zeros for those it does
+    not: the session store's four ranges always hold words), so that predict / predict_proba / evaluate / a forward
+    read the parameters on the column in place, as the float32 model's resident block does, instead of uploading
+    them every call. 0: no session (no parameters of this size, or a full store: the call uploads as before)."""
+    var owner = Int(slot)
+    if slot[].w_session != 0:
+        if slot[].w_session_n == n_params:
+            var at = seq_wide_session_find(owner, slot[].w_session)
+            if at == 0:
+                slot[].w_session = 0
+                slot[].w_session_n = 0
+                raise seq_wide_session_lost()
+            return at
+        _wide_settle(slot)
+    var whole = n_params * wide_item(slot[].wide)
+    if not slot[].has_params or len(slot[].w_params) != whole:
+        return 0
+    var zeros = List[UInt8]()
+    var m = Int(slot[].w_moment.unsafe_ptr())
+    var v = Int(slot[].w_variance.unsafe_ptr())
+    var w = Int(slot[].w_third.unsafe_ptr())
+    if len(slot[].w_moment) != whole or len(slot[].w_variance) != whole or len(slot[].w_third) != whole:
+        zeros = List[UInt8](length=whole, fill=0)
+        if len(slot[].w_moment) != whole:
+            m = Int(zeros.unsafe_ptr())
+        if len(slot[].w_variance) != whole:
+            v = Int(zeros.unsafe_ptr())
+        if len(slot[].w_third) != whole:
+            w = Int(zeros.unsafe_ptr())
+    var r = seq_wide_session_open(owner, n_params, slot[].wide, Int(slot[].w_params.unsafe_ptr()), m, v, w)
+    _ = zeros.unsafe_ptr()
+    _ = slot[].w_params.unsafe_ptr()
+    _ = slot[].w_moment.unsafe_ptr()
+    _ = slot[].w_variance.unsafe_ptr()
+    _ = slot[].w_third.unsafe_ptr()
+    if r[1] != 0:
+        slot[].w_session = r[0]
+        slot[].w_session_n = n_params
+        slot[].w_session_dirty = False
+    return r[1]
+
+
+def _wide_settle(slot: _SlotP) raises:
+    """lane audit-wide: end the wide training session (the session store's module note), its parameters and optimizer
+    buffers into the slot's w_* arrays (one download of the four ranges): every wide operation but the steps and
+    evaluate settles first. One Int compare when none is held."""
+    if slot[].w_session == 0:
+        return
+    var token = slot[].w_session
+    var n = slot[].w_session_n
+    var item = wide_item(slot[].wide)
+    slot[].w_session = 0
+    slot[].w_session_n = 0
+    if not slot[].w_session_dirty:
+        # nothing wrote it (predict, evaluate, a forward without batch_norm): the slot's arrays are its words
+        seq_wide_session_drop(Int(slot))
+        return
+    slot[].w_session_dirty = False
+    slot[].w_params = List[UInt8](length=n * item, fill=0)
+    slot[].w_moment = List[UInt8](length=n * item, fill=0)
+    slot[].w_variance = List[UInt8](length=n * item, fill=0)
+    slot[].w_third = List[UInt8](length=n * item, fill=0)
+    seq_wide_session_settle(Int(slot), token, n, slot[].wide, Int(slot[].w_params.unsafe_ptr()),
+                            Int(slot[].w_moment.unsafe_ptr()), Int(slot[].w_variance.unsafe_ptr()),
+                            Int(slot[].w_third.unsafe_ptr()))
+    _ = slot[].w_params.unsafe_ptr()
+    _ = slot[].w_third.unsafe_ptr()
+    slot[].token = seq_resident_token()  # w_params was written: the predict's kept blocks are never read again
 
 
 def _wide_fit(slot: _SlotP, call: _CallP) raises:
@@ -3722,10 +3857,11 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: X has a different feature count or sample shape from the imported weights")
     _program(slot, 0 if ranked else d, sample, ranked)
     var n_out = slot[].prog_outputs
-    var plan = _wide_plan(slot)
+    _wide_plan(slot)
+    ref plan = slot[].w_plan
     if d != plan.D:
         raise Error("model fit: X must be (n_samples, " + String(plan.D) + ")")
-    var cfg = _wide_config(slot, plan)
+    var cfg = _wide_cfg(slot)
     var loss = cfg.loss
     var opt = cfg.opt
     cfg.restore_best = restore_best
@@ -3792,10 +3928,6 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
         if slot[].fit_state[FS_OPT] != Int64(opt) or Int(slot[].fit_state[FS_NPARAMS]) != plan.NP:
             raise Error("ValueError: resume=True continues the optimizer the model was fitted with; call compile "
                 + "with it, or fit without resume")
-        st.params = slot[].w_params.copy()
-        st.moment = slot[].w_moment.copy()
-        st.variance = slot[].w_variance.copy()
-        st.third = slot[].w_third.copy()
         cfg.given_params = True
         cfg.given_moments = True
         cfg.start_epoch = Int(slot[].fit_state[FS_EPOCH])
@@ -3804,9 +3936,26 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
         if cfg.mu_prod == 0.0:
             cfg.mu_prod = 1.0
     elif warm:
-        st.params = slot[].w_params.copy()
         cfg.given_params = True
-    var k = seq_wide_fit(slot[].wide, plan, cfg, data, st)
+    # lane audit-wide: the slot's buffers are LENT to the fit (swapped in, and back on a refusal; the fit reads them
+    # once into its arena and answers new ones): each was copied before
+    if cfg.given_params:
+        swap(st.params, slot[].w_params)
+    if cfg.given_moments:
+        swap(st.moment, slot[].w_moment)
+        swap(st.variance, slot[].w_variance)
+        swap(st.third, slot[].w_third)
+    var k = 0
+    try:
+        k = seq_wide_fit(slot[].wide, plan, cfg, data, st)
+    except error:
+        if cfg.given_params:
+            swap(st.params, slot[].w_params)
+        if cfg.given_moments:
+            swap(st.moment, slot[].w_moment)
+            swap(st.variance, slot[].w_variance)
+            swap(st.third, slot[].w_third)
+        raise error^
     _ = classes.unsafe_ptr()
     # the fitted fields (`_fitted`'s, the float32 lists empty but the curve and the training-state words, which the
     # checkpoint writes); a resumed fit's curve continues the earlier one
@@ -3828,10 +3977,11 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
     state[FS_SEED_LO] = Int64(seed_lo)
     state[FS_SEED_HI] = Int64(seed_hi)
     state[FS_MU] = bitcast[DType.int64](st.mu_prod)
-    slot[].w_params = st.params^
-    slot[].w_moment = st.moment^
-    slot[].w_variance = st.variance^
-    slot[].w_third = st.third^
+    # an owned field leaves its aggregate by swap (lane audit-wide: `st.params^` moved fields out of `st`)
+    swap(slot[].w_params, st.params)
+    swap(slot[].w_moment, st.moment)
+    swap(slot[].w_variance, st.variance)
+    swap(slot[].w_third, st.third)
     slot[].w_curve = curve^
     slot[].params = List[Float32]()
     slot[].moment = List[Float32]()
@@ -4006,25 +4156,25 @@ def _wide_config(slot: _SlotP, plan: WidePlan) raises -> WideConfig:
 comptime NN_SCHED_MULTI_STEP_W = 3  # autograd/nn_optim.mojo NN_SCHED_MULTI_STEP
 
 
-def _wide_held(slot: _SlotP, mut cfg: WideConfig, mut st: WideState, n_params: Int):
+def _wide_held(slot: _SlotP, mut cfg: WideConfig, n_params: Int, in_session: Bool):
     """The held training state a wide step continues (the float32 step's rule: this model's and this optimizer's):
-    its buffers, epoch, step and nadam product; the parameters alone otherwise (or none: a fresh init)."""
+    cfg's given_params / given_moments, epoch, step and nadam product; the parameters alone otherwise (or none: a
+    fresh init). lane audit-wide: in a training session the parameters and buffers are its ranges (the same rule on
+    the training-state words decides whether the buffers continue); nothing is copied here (the step reads the
+    session, or the slot's arrays lent to it: `_wide_step`; each was copied into the call's state before)."""
     var item = wide_item(slot[].wide)
-    if slot[].has_params and len(slot[].w_params) == n_params * item:
-        st.params = slot[].w_params.copy()
-        cfg.given_params = True
-        ref held = slot[].fit_state
-        if (len(held) == FIT_STATE_WORDS and held[FS_VALID] == 1 and Int(held[FS_OPT]) == cfg.opt
-                and Int(held[FS_NPARAMS]) == n_params and len(slot[].w_moment) == n_params * item):
-            st.moment = slot[].w_moment.copy()
-            st.variance = slot[].w_variance.copy()
-            st.third = slot[].w_third.copy()
-            cfg.given_moments = True
-            cfg.start_epoch = Int(held[FS_EPOCH])
-            cfg.start_step = Int(held[FS_STEP])
-            cfg.mu_prod = bitcast[DType.float64](held[FS_MU])
-            if cfg.mu_prod == 0.0:
-                cfg.mu_prod = 1.0
+    if not (in_session or (slot[].has_params and len(slot[].w_params) == n_params * item)):
+        return
+    cfg.given_params = True
+    ref held = slot[].fit_state
+    if (len(held) == FIT_STATE_WORDS and held[FS_VALID] == 1 and Int(held[FS_OPT]) == cfg.opt
+            and Int(held[FS_NPARAMS]) == n_params and (in_session or len(slot[].w_moment) == n_params * item)):
+        cfg.given_moments = True
+        cfg.start_epoch = Int(held[FS_EPOCH])
+        cfg.start_step = Int(held[FS_STEP])
+        cfg.mu_prod = bitcast[DType.float64](held[FS_MU])
+        if cfg.mu_prod == 0.0:
+            cfg.mu_prod = 1.0
 
 
 def _wide_lengths_flat(a: SeqArray, n: Int, plan: WidePlan, name: String) raises -> List[Int32]:
@@ -4057,8 +4207,10 @@ def _wide_bytes(values: List[Float64], dtype: Int) -> List[UInt8]:
 def _wide_step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
     """train_step / train_steps / loss_and_grads / apply_gradients / evaluate of a float64 / float16 model (lane
     seq-dtypes2): `_step`'s admissions in its order and words, then sequence/seq_wide.mojo `seq_wide_step`. Arrays
-    cross in the model's dtype: the gradient in and out, the losses; no device session is held between calls (each
-    call uploads the held buffers and reads back what it changed)."""
+    cross in the model's dtype: the gradient in and out, the losses. lane audit-wide: the parameters and optimizer
+    buffers stay on the column between calls in the model's training session (the float32 model's rule; each call
+    uploaded and read back all four before), the call uploads its batch and reads back its losses (and
+    loss_and_grads' gradient)."""
     var who = _step_name(part, stacked)
     if len(slot[].desc.layers) == 0:
         raise Error("ValueError: add at least one layer before " + who)
@@ -4119,17 +4271,26 @@ def _wide_step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
         if has_params and (d != slot[].n_features or ranked != slot[].ranked or sample != slot[].sample):
             raise Error("ValueError: X has a different feature count or sample shape from the model's parameters")
     _program(slot, 0 if ranked else d, sample, ranked)
-    var plan = _wide_plan(slot)
+    _wide_plan(slot)
+    ref plan = slot[].w_plan
     var n_params = plan.NP
     var n_out = slot[].prog_outputs
-    var cfg = _wide_config(slot, plan)
+    var cfg = _wide_cfg(slot)
     var loss = cfg.loss
     var seed = 0
     if not apply and seq_value_kind(call, 0) != SCHEMA_VALUE_NONE:
         seed = seq_value_int(call, 0, "seed", 0)
     cfg.seed = UInt64(seed)
-    var st = WideState()
-    _wide_held(slot, cfg, st, n_params)
+    # lane audit-wide: the training session (sequence/seq_wide.mojo, the session store's module note): a held one is
+    # found (its ranges are the parameters and buffers), else the parts that step open one; a session of another
+    # parameter count (the model changed under it) settles first
+    var in_session = False
+    if slot[].w_session != 0:
+        if slot[].w_session_n != n_params:
+            _wide_settle(slot)
+        else:
+            in_session = True
+    _wide_held(slot, cfg, n_params, in_session)
     if evaluate:
         cfg.given_moments = False
     # the targets: class indices (cross_entropy, nll, bce_with_logits) or dense rows of the outputs
@@ -4175,12 +4336,84 @@ def _wide_step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
         wpart = WIDE_PART_EVAL
     var grads_out = List[UInt8]()
     var losses = List[Float64]()
-    seq_wide_step(slot[].wide, plan, cfg, wpart, x, y, lens, steps, batch, st, grads_in, grads_out, losses, 0)
+    # lane audit-wide: the session after every admission (a refusal leaves no pin and no half-opened session): a held
+    # one pinned, or one opened by a part that steps (and by loss_and_grads of a model with parameters: a fresh
+    # model's loss_and_grads keeps no initialisation a later train_step of another seed would continue), the slot's
+    # arrays uploaded once. With no session (evaluate without one, a full store) the slot's arrays are LENT to the
+    # call (swapped in and back: each was copied before).
+    var owner = Int(slot)
+    var stepping = wpart == WIDE_PART_STEP or apply
+    var sess = 0
+    var opened = False
+    if in_session:
+        sess = seq_wide_session_find(owner, slot[].w_session)
+        if sess == 0:
+            slot[].w_session = 0
+            slot[].w_session_n = 0
+            raise seq_wide_session_lost()
+    elif stepping or (wpart == WIDE_PART_GRADS and has_params):
+        var whole = n_params * wide_item(slot[].wide)
+        var zeros = List[UInt8]()
+        var third = Int(slot[].w_third.unsafe_ptr())
+        if cfg.given_moments and len(slot[].w_third) != whole:
+            zeros = List[UInt8](length=whole, fill=0)  # a held state with no third buffer: it starts at 0
+            third = Int(zeros.unsafe_ptr())
+        var r = seq_wide_session_open(owner, n_params, slot[].wide,
+                                      Int(slot[].w_params.unsafe_ptr()) if cfg.given_params else 0,
+                                      Int(slot[].w_moment.unsafe_ptr()) if cfg.given_moments else 0,
+                                      Int(slot[].w_variance.unsafe_ptr()) if cfg.given_moments else 0,
+                                      third if cfg.given_moments else 0)
+        _ = zeros.unsafe_ptr()
+        _ = slot[].w_params.unsafe_ptr()
+        if r[1] != 0:
+            sess = r[1]
+            opened = True
+            slot[].w_session = r[0]
+            slot[].w_session_n = n_params
+            slot[].w_session_dirty = False
+    var st = WideState()
+    var lent = sess == 0 and cfg.given_params
+    var lent_m = sess == 0 and cfg.given_moments
+    if lent:
+        swap(st.params, slot[].w_params)
+    if lent_m:
+        swap(st.moment, slot[].w_moment)
+        swap(st.variance, slot[].w_variance)
+        swap(st.third, slot[].w_third)
+    try:
+        seq_wide_step(slot[].wide, plan, cfg, wpart, x, y, lens, steps, batch, st, grads_in, grads_out, losses, 0,
+                      sess)
+    except error:
+        if sess != 0:
+            seq_wide_session_unpin(owner)
+        if opened:
+            seq_wide_session_drop(owner)  # the slot's arrays are still the truth: nothing ran on the new session
+            slot[].w_session = 0
+            slot[].w_session_n = 0
+        if lent:
+            swap(st.params, slot[].w_params)
+        if lent_m:
+            swap(st.moment, slot[].w_moment)
+            swap(st.variance, slot[].w_variance)
+            swap(st.third, slot[].w_third)
+        raise error^
+    if sess != 0:
+        seq_wide_session_unpin(owner)
+        if stepping or wpart == WIDE_PART_GRADS:
+            slot[].w_session_dirty = True  # its words differ from the slot's arrays now (loss_and_grads: batch_norm)
+    if not stepping:
+        # evaluate / loss_and_grads read the lent arrays and wrote nothing into them
+        if lent:
+            swap(st.params, slot[].w_params)
+        if lent_m:
+            swap(st.moment, slot[].w_moment)
+            swap(st.variance, slot[].w_variance)
+            swap(st.third, slot[].w_third)
     _ = lens.unsafe_ptr()
     if evaluate:
         call[].value = losses[0]
         return
-    if wpart == WIDE_PART_STEP or apply:
+    if stepping:
         # PACK: the fields a step writes (the float32 step's), the held state continued
         var state = List[Int64](length=FIT_STATE_WORDS, fill=0)
         state[FS_VALID] = 1
@@ -4195,10 +4428,12 @@ def _wide_step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
             slot[].n_iter = 0
             slot[].curve = List[Float32]()
             slot[].w_curve = List[Float64]()
-        slot[].w_params = st.params^
-        slot[].w_moment = st.moment^
-        slot[].w_variance = st.variance^
-        slot[].w_third = st.third^
+        if sess == 0:
+            # the read-back buffers into the slot (an owned field leaves its aggregate by swap)
+            swap(slot[].w_params, st.params)
+            swap(slot[].w_moment, st.moment)
+            swap(slot[].w_variance, st.variance)
+            swap(slot[].w_third, st.third)
         slot[].fit_state = state^
         slot[].has_params = True
         slot[].token = seq_resident_token()
@@ -4252,7 +4487,8 @@ def _wide_forward(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: X has a different feature count from the model")
     var rows = x.rows
     _fitted_program(slot)
-    var plan = _wide_plan(slot)
+    _wide_plan(slot)
+    ref plan = slot[].w_plan
     var n_out = slot[].prog_outputs
     var cfg = WideConfig()
     cfg.given_params = True
@@ -4260,13 +4496,38 @@ def _wide_forward(slot: _SlotP, call: _CallP) raises:
         cfg.seed = (UInt64(Int(slot[].fit_state[FS_SEED_HI])) << 32) | UInt64(Int(slot[].fit_state[FS_SEED_LO]))
         cfg.start_step = Int(slot[].fit_state[FS_STEP])
     var st = WideState()
-    st.params = slot[].w_params.copy()
     var lens = _wide_lengths(seq_array(call, 1), rows, plan, "lengths")
     var out = List[UInt8](length=rows * n_out * wide_item(slot[].wide), fill=0)
     var g = List[UInt8]()
     var losses = List[Float64]()
-    seq_wide_step(slot[].wide, plan, cfg, WIDE_PART_FORWARD, x, x, lens, 1, rows, st, 0, g, losses,
-                  Int(out.unsafe_ptr()))
+    # lane audit-wide: a model without batch_norm writes nothing in a training forward: it reads the parameters in
+    # the model's session in place (held, or opened with the slot's words); a batch_norm model's training forward
+    # updates its running statistics, which forward never keeps: it settles the session and runs on the slot's
+    # parameters, LENT to the call (swapped in and back; they were copied before)
+    var writes = False
+    for i in range(plan.n):  # driver-loop: over layers (model structure)
+        if plan.kinds[i] == LAYER_BATCH_NORM:
+            writes = True
+    var sess = 0
+    if writes:
+        _wide_settle(slot)
+    else:
+        sess = _wide_session_ensure(slot, plan.NP)
+    if sess == 0:
+        swap(st.params, slot[].w_params)
+    try:
+        seq_wide_step(slot[].wide, plan, cfg, WIDE_PART_FORWARD, x, x, lens, 1, rows, st, 0, g, losses,
+                      Int(out.unsafe_ptr()), sess)
+    except error:
+        if sess != 0:
+            seq_wide_session_unpin(Int(slot))
+        else:
+            swap(st.params, slot[].w_params)
+        raise error^
+    if sess != 0:
+        seq_wide_session_unpin(Int(slot))
+    else:
+        swap(st.params, slot[].w_params)
     _ = lens.unsafe_ptr()
     var shape: List[Int] = [rows, n_out]
     seq_result_append(call, seq_result_shaped(String("output"), slot[].wide, shape, out^))
@@ -4329,35 +4590,21 @@ def _wide_state_dict(slot: _SlotP, call: _CallP) raises:
         if is_block(layer.code):
             name = String(layer_at) + block_param_names(layer.code, layer.args, 0)[which]
         var bytes = List[UInt8](length=item * size, fill=0)
-        var dst = Int(bytes.unsafe_ptr())
-        for j in range(size):  # PACK: the tensor's words gathered by the layout map (one copy, as the float32 export's)
-            unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + item * j),
-                          src=_U8P(unsafe_from_address=src + item * Int(exported[off + j])), count=item)
+        # PACK: the tensor's words gathered by the layout map (one copy, as the float32 export's), across the host's
+        # workers (lane audit-wide: a serial per-word copy before)
+        seq_wide_gather(Int(bytes.unsafe_ptr()), src, Int(exported.unsafe_ptr()), off, size, item)
         seq_result_append(call, seq_result_shaped(name^, slot[].wide, dims, bytes^))
     _ = exported.unsafe_ptr()
     _ = slot[].w_params.unsafe_ptr()
 
 
-def _elem_f64(addr: Int, dtype: Int, j: Int) raises -> Float64:
-    """Element j of a C-ordered weight array of a float dtype as float64 (exact)."""
-    if dtype == MEMBER_F64:
-        return _F64P(unsafe_from_address=addr)[j]
-    if dtype == MEMBER_F32:
-        return Float64(_F32P(unsafe_from_address=addr)[j])
-    var bits = MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=addr)[j]
-    if dtype == SEQ_DTYPE_F16:
-        return Float64(bitcast[DType.float16](bits))
-    if dtype == SEQ_DTYPE_BF16:
-        return Float64(bitcast[DType.float32](UInt32(bits) << 16))
-    raise Error("TypeError: a weight must be a float16, bfloat16, float32 or float64 array")
-
-
 def _wide_load_state_dict(slot: _SlotP, call: _CallP) raises:
     """load_state_dict of a float64 / float16 model: `_load_state_dict` (its names, strictness, shapes and the sample
-    it sizes the model for, its words), then the parameters in the model's dtype: from a mapping of tensors named as
-    state_dict names them (no prefix or renames), every word is the tensor's own value converted once (the float32
-    export's layout map places it); otherwise (a safetensors file, renamed or prefixed names) the float32 words the
-    import read, converted once (exact for float16, bfloat16 and float32 tensors)."""
+    it sizes the model for, its words), then the parameters in the model's dtype: from a mapping of tensors, every
+    word is the tensor's own value converted once (the float32 export's layout map places it), the tensors named as
+    `_load_state_dict` names them (prefix and names included: lane audit-wide, a prefixed or renamed mapping took the
+    float32 import's words before, so a float64 tensor was rounded through float32); from a safetensors file the
+    float32 words the import read, converted once (exact: the reader admits float16, bfloat16 and float32 tensors)."""
     var target = slot[].wide
     _load_state_dict(slot, call)
     var n = len(slot[].params)
@@ -4365,8 +4612,10 @@ def _wide_load_state_dict(slot: _SlotP, call: _CallP) raises:
     var bytes = List[UInt8](length=n * item, fill=0)
     seq_wide_convert(Int(slot[].params.unsafe_ptr()), MEMBER_F32, Int(bytes.unsafe_ptr()), target, n)
     slot[].w_params = bytes^
-    var plain = (seq_value_kind(call, 0) != SCHEMA_VALUE_TEXT and seq_value_none(call, 2) and seq_value_none(call, 3))
-    if plain:
+    if seq_value_kind(call, 0) != SCHEMA_VALUE_TEXT:
+        var prefix = String("")
+        var renamed = Dict[Int, String]()
+        _load_names(call, prefix, renamed)
         var exported = List[Float32]()
         var shapes = List[Int](length=4 * len(slot[].desc.layers) * _EXPORT_SHAPE_WORDS + 8, fill=0)
         var count = _wide_export_index(slot, call, exported, shapes)
@@ -4374,6 +4623,7 @@ def _wide_load_state_dict(slot: _SlotP, call: _CallP) raises:
         for k in range(call[].array_count):  # driver-loop: over the mapping's tensors (once per load)
             by_name[seq_array_key(call, k)] = k
         var dst = Int(slot[].w_params.unsafe_ptr())
+        var index = Int(exported.unsafe_ptr())
         var base = 0
         for t in range(count):  # driver-loop: over the model's parameter tensors
             var layer_at = shapes[base]
@@ -4385,22 +4635,30 @@ def _wide_load_state_dict(slot: _SlotP, call: _CallP) raises:
                 size *= shapes[base + 4 + k]
             base += 4 + rank
             ref layer = slot[].desc.layers[layer_at]
-            var name = String(layer_at) + (".bias" if which == 1 else ".weight")
+            var stem = prefix + (renamed[layer_at] if layer_at in renamed else String(layer_at))
+            var name = stem + (".bias" if which == 1 else ".weight")
             if is_block(layer.code):
-                name = String(layer_at) + block_param_names(layer.code, layer.args, 0)[which]
+                name = stem + block_param_names(layer.code, layer.args, 0)[which]
             if name not in by_name:
                 continue
             var a = seq_array(call, by_name[name])
             if a.count() != size:
                 continue
-            for j in range(size):  # admission: the tensor's words, each converted once into its place
-                var v = _elem_f64(a.data, a.dtype, j)
-                var at = dst + item * Int(exported[off + j])
-                if target == WIDE_F64:
-                    _F64P(unsafe_from_address=at)[0] = v
-                else:
-                    MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=at)[0] = Float16(v)
+            var kind: Int
+            if a.dtype == MEMBER_F64:
+                kind = WIDE_SRC_F64
+            elif a.dtype == MEMBER_F32:
+                kind = WIDE_SRC_F32
+            elif a.dtype == SEQ_DTYPE_F16:
+                kind = WIDE_SRC_F16
+            elif a.dtype == SEQ_DTYPE_BF16:
+                kind = WIDE_SRC_BF16
+            else:
+                raise Error("TypeError: a weight must be a float16, bfloat16, float32 or float64 array")
+            # admission: the tensor's words, each converted once into its place, across the host's workers
+            seq_wide_place(dst, target, a.data, kind, index, off, size)
         _ = exported.unsafe_ptr()
+        _ = slot[].w_params.unsafe_ptr()
     slot[].params = List[Float32]()
     slot[].w_moment = List[UInt8]()
     slot[].w_variance = List[UInt8]()
@@ -4453,11 +4711,22 @@ def _wide_predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
         raise Error("TypeError: a " + wide_dtype_name(slot[].wide) + " Sequential writes "
             + wide_dtype_name(slot[].wide) + " outputs")
     _fitted_program(slot)
-    var plan = _wide_plan(slot)
+    _wide_plan(slot)
+    ref plan = slot[].w_plan
     # lane seq-dtypes2: the rows' lengths (the recurrent cells' packed steps, the attention's key padding)
     var lens = _wide_lengths(seq_array(call, 0), n, plan, "lengths")
-    seq_wide_predict(slot[].wide, plan, slot[].w_params, _cast_in(x, "X"), transform, slot[].classes, item, dst.data,
-                     lens)
+    # lane audit-wide: the parameters stay on the column between predicts (the model's session, read in place: the
+    # float32 model's resident block's rule); every predict uploaded params_ before
+    var sess = _wide_session_ensure(slot, plan.NP)
+    try:
+        seq_wide_predict(slot[].wide, plan, slot[].w_params, _cast_in(x, "X"), transform, slot[].classes, item,
+                         dst.data, lens, sess)
+    except error:
+        if sess != 0:
+            seq_wide_session_unpin(Int(slot))
+        raise error^
+    if sess != 0:
+        seq_wide_session_unpin(Int(slot))
     _ = slot[].w_params.unsafe_ptr()
     _ = lens.unsafe_ptr()
 
@@ -4495,7 +4764,11 @@ def _wide_export(slot: _SlotP, call: _CallP) raises:
 
 
 def _wide_operation(slot: _SlotP, call: _CallP, operation: Int) raises:
-    """A member operation of a float64 / float16 model (no training session: nothing to settle)."""
+    """A member operation of a float64 / float16 model. lane audit-wide: fit, export (params_ and the optimizer
+    buffers are read from the slot) and import settle the wide training session first; predict and predict_proba
+    read it in place; outputs reads neither."""
+    if operation == MEMBER_OP_FIT or operation == MEMBER_OP_EXPORT or operation == MEMBER_OP_IMPORT:
+        _wide_settle(slot)
     if operation == MEMBER_OP_FIT:
         _wide_fit(slot, call)
     elif operation == MEMBER_OP_PREDICT:
@@ -4517,13 +4790,16 @@ def _wide_back(slot: _SlotP, dtype: Int):
     slot[].params = List[Float32]()
     slot[].moment = List[Float32]()
     slot[].variance = List[Float32]()
+    slot[].third = List[Float32]()
     slot[].wide = dtype
 
 
 def _wide_checkpoint(slot: _SlotP, export: Bool) raises -> Checkpoint:
     """The checkpoint of a float64 / float16 model: the float32 builder over the parameters (and optimizer buffers)
     rounded to float32 once, so the file is a float32 checkpoint as well, then the wide record with the model's own
-    words (autograd/model_checkpoint.mojo SEQ_WIDE_MARK). Once per save."""
+    words (autograd/model_checkpoint.mojo SEQ_WIDE_MARK). Once per save. lane audit-wide: the third optimizer buffer
+    (centered RMSprop's) too, in both parts: the float32 builder refused a wide centered-RMSprop model's save before
+    ("has no optimizer_w_"), and the record did not keep it (a resume after a load restarted it at 0)."""
     var dtype = slot[].wide
     var item = wide_item(dtype)
     var n = len(slot[].w_params) // item
@@ -4531,18 +4807,31 @@ def _wide_checkpoint(slot: _SlotP, export: Bool) raises -> Checkpoint:
     seq_wide_convert(Int(slot[].w_params.unsafe_ptr()), dtype, Int(p32.unsafe_ptr()), MEMBER_F32, n)
     var m32 = List[Float32](length=n, fill=0.0)
     var v32 = List[Float32](length=n, fill=0.0)
+    var t32 = List[Float32]()
     if len(slot[].w_moment) == len(slot[].w_params) and len(slot[].w_variance) == len(slot[].w_params):
         seq_wide_convert(Int(slot[].w_moment.unsafe_ptr()), dtype, Int(m32.unsafe_ptr()), MEMBER_F32, n)
         seq_wide_convert(Int(slot[].w_variance.unsafe_ptr()), dtype, Int(v32.unsafe_ptr()), MEMBER_F32, n)
+        if len(slot[].w_third) == len(slot[].w_params):
+            t32 = List[Float32](length=n, fill=0.0)
+            seq_wide_convert(Int(slot[].w_third.unsafe_ptr()), dtype, Int(t32.unsafe_ptr()), MEMBER_F32, n)
     slot[].params = p32^
     slot[].moment = m32^
     slot[].variance = v32^
+    slot[].third = t32^
     slot[].wide = MEMBER_F32
     try:
         var ck = _checkpoint(slot, export)
         _wide_back(slot, dtype)
-        model_checkpoint_wide_append(ck, dtype, slot[].w_params, slot[].w_moment, slot[].w_variance, slot[].w_curve,
-                                     export)
+        # the record keeps the third buffer when the float32 part does (nn_opt_keeps_third: centered RMSprop)
+        ref c = slot[].compiled
+        var keeps3 = len(c) >= SEQ_COMPILE_WORDS and nn_opt_keeps_third(Int(c[SEQ_C_OPT]), Int(c[SEQ_C_FLAGS]))
+        var none = List[UInt8]()
+        if keeps3:
+            model_checkpoint_wide_append(ck, dtype, slot[].w_params, slot[].w_moment, slot[].w_variance,
+                                         slot[].w_curve, export, slot[].w_third)
+        else:
+            model_checkpoint_wide_append(ck, dtype, slot[].w_params, slot[].w_moment, slot[].w_variance,
+                                         slot[].w_curve, export, none)
         return ck^
     except error:
         _wide_back(slot, dtype)
@@ -4565,12 +4854,16 @@ def _sequential_member(operation: Int, address: Int) raises -> Int:
                 _session_end(slot, _entry(call), False)  # the device session's buffers go with the state
             except:
                 pass
+        if slot[].w_session != 0:
+            seq_wide_session_drop(Int(slot))  # lane audit-wide: the wide session's arena goes with the state
         _ = _lookup(call[].state, True)
         call[].state = 0
         return 0
     if operation == MEMBER_OP_TRANSFORM:
         if (call[].flags & MEMBER_VALUES_GIVEN) == 0:
             _settle(slot, _entry(call))
+            if slot[].w_session != 0:
+                _wide_settle(slot)  # lane audit-wide: a layer or compile change settles the wide session too
         _transform(slot, call)
         return 0
     if slot[].wide != MEMBER_F32:
@@ -4719,8 +5012,21 @@ def sequential_recipe_load(state: Int, doc: JsonDoc, spec: Int) raises:
     recipe carries them), the parameter groups none, the kept program rebuilt at its next use. Once per verify call; the
     layers loop is over the model's structure."""
     var slot = _SlotP(unsafe_from_address=_lookup(state, False))
-    var rows = json_member(doc, spec, "description")
-    var o = json_member(doc, spec, "options")
+    # lane audit-wide: the form's members in ONE walk (description, options and lane seq-dtypes2's dtype: three
+    # json_member walks before, the dtype's a third walk every float32 recipe paid); the first of a repeated name, as
+    # json_member's
+    var rows = -1
+    var o = -1
+    var dn = -1
+    if json_kind(doc, spec) == JSON_OBJECT:
+        for q in range(len(doc.names[spec])):  # small-loop(the members of the recipe's sequential object)
+            ref nm = doc.names[spec][q]
+            if rows < 0 and nm == "description":
+                rows = doc.kids[spec][q]
+            elif o < 0 and nm == "options":
+                o = doc.kids[spec][q]
+            elif dn < 0 and nm == "dtype":
+                dn = doc.kids[spec][q]
     if json_kind(doc, rows) != JSON_ARRAY or json_kind(doc, o) != JSON_OBJECT:
         raise Error("ValueError: Refused: a sequential model gives exactly one of 'layers' (the method calls) or "
             + "'description' (the model's layer table)")
@@ -4784,8 +5090,7 @@ def sequential_recipe_load(state: Int, doc: JsonDoc, spec: Int) raises:
     slot[].pg_no_decay = List[String]()
     slot[].pg_words = List[Float64]()
     # lane seq-dtypes2: the recipe's dtype (absent: float32): the model is rebuilt in it, as .to(dtype=) of a model
-    # with no parameters yet (later fits and predicts run in it)
-    var dn = json_member(doc, spec, "dtype")
+    # with no parameters yet (later fits and predicts run in it); its member was found in the walk above
     var wide = MEMBER_F32
     if dn >= 0:
         var text = json_string(doc, dn)
@@ -4800,5 +5105,6 @@ def sequential_recipe_load(state: Int, doc: JsonDoc, spec: Int) raises:
         if wide == WIDE_F64:
             raise Error(WIDE_MPS_F64)
     if wide != slot[].wide:
+        _wide_settle(slot)  # lane audit-wide: a held wide session's words first (one compare when none)
         _wide_convert(slot, wide)
     _changed(slot)
