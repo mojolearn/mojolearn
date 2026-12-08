@@ -19,7 +19,13 @@ layout the caller names (core/member_convert.mojo `member_convert`, row tasks ov
 THE HANDLE is opaque to every adapter: (1 << 62) | (generation << 32) | (slot + 1), never 0. The tag bit 62 tells a
 result handle from a member state handle (core/member_state_table.mojo: (generation << 32) | (slot + 1), the same
 form without the tag; audit P3-F0-AUDIT: without it a state handle given as a result read whatever result held the
-same slot and generation), so the generation wraps below 2^30. A freed, stale, foreign or made-up handle is refused
+same slot and generation), so the generation wraps below 2^30.
+
+DEVICE BUFFERS (lane care-spine, care-classical WIRING W1): a result may OWN image pool buffers (`ResultDevice`:
+the image entry, its free operation and the buffer id; `result_hold_device` at mint, `result_device` to read one),
+freed through that entry at its release and never copied to the host unless a reader asks for host bytes (lu_factor's
+resident pair: lu_solve solves on them, as the old Python pair's device holders did). The core keeps words only, no
+device code. A freed, stale, foreign or made-up handle is refused
 in words, never a dangling pointer. A result may be read from any thread; reading a result concurrently with its
 free stays the caller's contract (as for a member state). A read answers a pointer into the result's own heap
 block (allocated once at mint, never moved: a later mint allocates its own block and only appends chunk words),
@@ -47,6 +53,7 @@ from core.member_abi import (
 )
 from core.member_convert import member_convert
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.entry_table import EntryRef, entry_ref_call
 
 comptime _CHUNK = 256
 #: The chunk words of the store, fixed at creation: at most _CHUNKS * _CHUNK (1,048,576) live results at once.
@@ -258,14 +265,35 @@ struct ResultArray(Copyable, Movable):
         return self.rows if axis == 0 else self.cols
 
 
+struct ResultDevice(Copyable, Movable):
+    """A DEVICE BUFFER A RESULT OWNS (lane care-spine, care-classical WIRING W1): an image's pool buffer `handle`, freed
+    with the result through the image entry that made it (`entry`, operation `free_op`: the image's own free, e.g.
+    x_decomp's XD_DEV_FREE). `name` names it for the readers (`result_device`); its words never come to the host unless
+    a reader asks (a field holds the host bytes a reader of host words gets). The core holds the entry and the handle
+    only: no device code here, so the CPU column builds this file unchanged (a CPU library never mints one)."""
+    var name: String
+    var entry: EntryRef
+    var free_op: Int
+    var handle: Int
+
+    def __init__(out self, var name: String, entry: EntryRef, free_op: Int, handle: Int):
+        self.name = name^
+        self.entry = entry
+        self.free_op = free_op
+        self.handle = handle
+
+
 struct FunctionResult(Movable):
-    """A kept result: the public function it came from (its id in the function table) and its fields."""
+    """A kept result: the public function it came from (its id in the function table), its fields and the device
+    buffers it owns (empty for every result but a device-resident one; freed at its release)."""
     var function: Int
     var arrays: List[ResultArray]
+    var devices: List[ResultDevice]
 
     def __init__(out self, function: Int, var arrays: List[ResultArray]):
         self.function = function
         self.arrays = arrays^
+        self.devices = List[ResultDevice]()
 
 
 comptime FunctionResultPtr = MutPointer[FunctionResult, MutUntrackedOrigin]
@@ -300,7 +328,8 @@ struct ResultStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[ResultStore, "MojolearnFunctionResultsV1", 1]
+# V2 (lane care-spine): FunctionResult gained `devices`; two libraries of one process must agree on its layout
+comptime _STORE = SharedSlot[ResultStore, "MojolearnFunctionResultsV2", 1]
 comptime _EntryPtr = MutPointer[ResultEntry, MutUntrackedOrigin]
 
 
@@ -394,8 +423,32 @@ def result_release(handle: Int):
     if address != 0:
         # freed outside the lock: the bytes are this result's alone once its slot is no longer live
         var kept = FunctionResultPtr(unsafe_from_address=address)
+        for d in range(len(kept[].devices)):  # driver-loop: over the result's device buffers (none or a few)
+            # lane care-spine (W1): each owned device buffer freed through the image that made it; never raises
+            try:
+                var word: List[Int] = [kept[].devices[d].handle]
+                _ = entry_ref_call(kept[].devices[d].entry, kept[].devices[d].free_op, List[Int](), word,
+                                   List[Float64]())
+            except:
+                pass  # a free that fails leaves the pool buffer to the image's teardown; the result goes regardless
         kept.unsafe_deinit_pointee()
         kept.free()
+
+
+def result_hold_device(handle: Int, var name: String, entry: EntryRef, free_op: Int, device: Int) raises:
+    """Lane care-spine (care-classical WIRING W1): result `handle` OWNS device buffer `device` of the image behind
+    `entry` from here on, freed at its release (`free_op` the image's free). The minting caller attaches it before it
+    hands the handle out (no reader runs concurrently). Once per owned buffer, at mint."""
+    result_at(handle)[].devices.append(ResultDevice(name^, entry, free_op, device))
+
+
+def result_device(result: FunctionResultPtr, name: String) -> Int:
+    """The device buffer `name` the result owns, -1 when it owns none of that name (a result made on another route).
+    A scan of its few device holds, once per read."""
+    for d in range(len(result[].devices)):  # small-loop(the result's device buffers: none or a few)
+        if result[].devices[d].name == name:
+            return result[].devices[d].handle
+    return -1
 
 
 def result_field(result: FunctionResultPtr, name: String) raises -> Int:
